@@ -33,7 +33,7 @@ use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
 use slean_kernel_lean::headers::{ImportRead, Module};
 use slean_kernel_lean::open;
-use slean_olean::equiv::EXPORTED_AXIOMS;
+use slean_olean::equiv::{DECLARED_KINDS, EXPORTED_AXIOMS};
 use slean_olean::image::Image;
 use slean_olean_abi::reader::{Imported, WentBy};
 use slean_pack::held::{Found, Held};
@@ -136,11 +136,11 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
     compute_ext_entries_with(env, None)
 }
 
-/// [`compute_ext_entries`], with `axioms` for the entries of `exportedAxiomsExt`, if somebody gives them, whatever function the list of
-/// extensions has for them.
+/// [`compute_ext_entries`] for a `written` module with the constants of `kenv`: with `axioms` for the entries of `exportedAxiomsExt`, whatever function the list of
+/// extensions has for them, and with those of `privateConstKindsExt` that are so.
 fn compute_ext_entries_with(
     env: LeanEnvironment,
-    axioms: Option<&LArray<Obj>>,
+    written: Option<(&LArray<Obj>, &KernelEnvironment)>,
 ) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
     code_exts_are_lean_s(&p_exts)?;
@@ -154,7 +154,7 @@ fn compute_ext_entries_with(
                 "a table of Lean's, whose function is a program's",
             );
         }
-        if let Some(axioms) = axioms
+        if let Some((axioms, _)) = written
             && lean_types::names::is(p_ext.name(), EXPORTED_AXIOMS)
         {
             let axioms = axioms.clone().into_obj();
@@ -166,7 +166,7 @@ fn compute_ext_entries_with(
             AsyncModeView::Async { .. } => AsyncMode::sync(),
             _ => e.async_mode().clone(),
         };
-        let state = crate::env::environment::persistent_state_ref(
+        let whole = crate::env::environment::persistent_whole_state(
             || {
                 crate::lean_globals::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
                     .get()
@@ -183,8 +183,16 @@ fn compute_ext_entries_with(
         if !crate::env::environment::has_state(&env, e) {
             continue;
         }
-        let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
-        all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
+        let exports = Closure::cast_ref(p_ext.export_entries_fn());
+        crate::env::pack_read::build_what_it_made_for(exports.as_obj(), whole.as_obj());
+        let oe = exports.apply2(env.clone().into_obj(), whole.state().clone());
+        let mut oe = OLeanEntries::from_obj(oe);
+        if let Some((_, kenv)) = written
+            && lean_types::names::is(p_ext.name(), DECLARED_KINDS)
+        {
+            oe = crate::core::original_const_kind::those_that_are_so(&oe, kenv);
+        }
+        all.push((p_ext.name().clone(), oe));
     }
     let filter = |level: OLeanLevel| -> Entries {
         let mut out = LArray::new();
@@ -384,68 +392,73 @@ fn write_module_slean(
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = Part::Olean.beside(target).to_string_lossy().into_owned();
-    let saved = Saved::of(
-        env,
-        FilePath::mk(lean_obj::LString::new(&olean)),
-        write_ir,
-        read,
-    )?;
+    let fname = FilePath::mk(lean_obj::LString::new(&olean));
+    let given = Given::of(env, fname, write_ir, read)?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
-    let bytes = pack_bytes(&main_name, stem, saved, &at)?;
+    let bytes = pack_bytes(&main_name, stem, given, &at)?;
     let Some(((made_at, given), imported)) = made_at.zip(imported) else {
         slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
         return Ok(Obj::boxed(0));
     };
     // (Lake puts it in its place, with what this says of it. An importer that's told of a module's `.olean` files has them made of the
     // pack that's in their place by then.)
-    let packs = imported.iter().filter_map(|(path, root, pack)| {
-        let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
-        if pack.is_none() {
-            slean_rt::containers::asked::everything("an import that is no pack");
+    let read = imported.iter().filter_map(|(path, root, pack)| {
+        use crate::elab::import::ReadFrom;
+        use slean_olean_abi::reader;
+        let pack = pack.or_else(|| reader::pack_of(*root)).map(ReadFrom::Pack);
+        let from = pack.or_else(|| reader::file_of(path, *root).map(ReadFrom::File));
+        if from.is_none() {
+            slean_rt::containers::asked::everything("an import, and nobody knows of which file");
         }
-        Some((path.as_str(), pack?))
+        Some((path.as_str(), from?))
     });
-    slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;
+    let bytes = slean_pack::made_of::with(bytes, given, read).map_err(|e| at(&e))?;
     std::fs::write(&made_at, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
-/// spec 017 DEC-9: the parts as one module pack: slean-pack's stock adapter, the regions cached.
+/// spec 017 DEC-15: the module's own file, made straight of what its official files would have, and compared with what the kernel took in once it's there. None of
+/// these is made, unless something is wrong: then they say what.
 fn pack_bytes(
     main_name: &Name,
     stem: &str,
-    saved: Saved,
+    given: Given,
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     let module = lean_types::names::kept(main_name);
-    let of = |p| -> Option<(Part, &[u8])> {
-        let p: &slean_olean::image::Part = p;
-        Some((Part::split(p.path().to_str()?)?.1, p.bytes()))
-    };
-    let hashes: Vec<_> = saved.files().filter_map(of).collect();
-    let hashes = slean_pack::records::part_hashes_record(&hashes);
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     let proofs = crate::env::native_slean::take_proof_entries();
-    // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
-    // importing it read instead of making the files again from the pack to hash them.
-    let mut extra = vec![slean_pack::adapter::part_hashes_section(hashes)];
+    let mut extra = Vec::new();
     if !proofs.is_empty() {
-        extra.push(slean_pack::adapter::proof_cache_section(
-            slean_pack::records::proof_cache_record(proofs),
-        ));
+        extra.push(slean_pack::records::section(proofs));
     }
-    // spec 017 FR62, FR69: its `.ilean` and its C, last of them (just before the `LakeTraces`
-    // slot).
+    // spec 017 FR62, FR69: its `.ilean` and its C.
     use crate::env::native_slean::{ModuleText, take_text};
     if let Some(json) = take_text(stem, ModuleText::Ilean) {
-        extra.push(slean_pack::ilean::module_section(&module, &json));
+        extra.push(slean_pack::ilean::section(&json));
     }
     if let Some(c) = take_text(stem, ModuleText::C) {
-        extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
+        extra.push(slean_pack::c_text::section(&c));
     }
-    let (data, code) = (&saved.data, saved.code.as_ref());
-    slean_pack::adapter::module_pack(&module, data, code, extra).map_err(|e| at(&e))
+    let bytes = match given.file(&module, &extra)? {
+        Some(bytes) => bytes,
+        None => {
+            let saved = given.saved()?;
+            let (data, code) = (&saved.data, saved.code.as_ref());
+            slean_pack::adapter::module_pack(&module, data, code, extra).map_err(|e| at(&e))?
+        }
+    };
+    // (whichever way it was made: no file is written that wasn't compared)
+    let bytes = Arc::new(bytes);
+    let file = slean_pack::raw::Pack::open(bytes.clone()).map_err(|e| at(&e))?;
+    given
+        .taken
+        .check_file(&file, &given.read.itself, &given.rests_on)
+        .map_err(kernel_error)?;
+    check_open(&given.taken, open::asked_for())?;
+    drop(file);
+    Ok(Arc::unwrap_or_clone(bytes))
 }
 
 /// spec 017 FR46: writes the code that `leanir` makes of the module `main` after the module: `parts`, its `.ir.sig`
@@ -548,17 +561,26 @@ struct Saved {
     code: Option<Image>,
 }
 
-impl Saved {
-    /// The files that `writeModule env fname writeIR` writes, each with its constants' prefix trees ([`setup_tries`]).
-    ///
-    /// An error unless they say what the kernel took in, and no more than that, over the import that `read` this, and what its
-    /// constants rest on.
+/// What a module's files get: Lean's own objects, and what the kernel took in, with which the finished files are compared.
+struct Given {
+    main: Name,
+    kenv: KernelEnvironment,
+    taken: TakenIn,
+    read: Arc<ImportRead>,
+    rests_on: AxiomsSaid,
+    /// Each official file's path and what it has: those with its constants, and those with its code, where these are asked for.
+    data: LArray<Prod<FilePath, ModuleData>>,
+    code: Option<LArray<Prod<FilePath, ModuleData>>>,
+}
+
+impl Given {
+    /// What the files get that `writeModule env fname writeIR` writes. (Its official files have their constants' prefix trees besides: [`files_of`].)
     fn of(
         env: LeanEnvironment,
         fname: FilePath,
         write_ir: bool,
         read: Arc<ImportRead>,
-    ) -> Result<Saved, IoError> {
+    ) -> Result<Given, IoError> {
         let kenv = env.checked().get().clone();
         let taken = TakenIn::of_import(&kenv, &read);
         let header = crate::env::environment::header_ref(&env);
@@ -568,11 +590,11 @@ impl Saved {
         let axioms = crate::env::collect_axioms::entries(&env, compared);
         let rests_on = AxiomsSaid::of(&axioms);
         let entries_of = |env| -> Result<_, IoError> {
-            let entries = compute_ext_entries_with(env, Some(&axioms))?;
+            let entries = compute_ext_entries_with(env, Some((&axioms, &kenv)))?;
             Ok(LOption::some(entries))
         };
         let mut code = None;
-        let parts = if header.is_module() {
+        let data = if header.is_module() {
             let ext_entries = entries_of(env.clone())?;
             let mut parts = LArray::new();
             for level in [
@@ -600,21 +622,80 @@ impl Saved {
             let data = mk_module_data(env, OLeanLevel::Private, &entries)?;
             LArray::from_vec(vec![Prod::new(fname, data)])
         };
+        Ok(Given {
+            main,
+            kenv,
+            taken,
+            read,
+            rests_on,
+            data,
+            code,
+        })
+    }
+
+    /// The module's own file, or `None` where something in it can't be in one.
+    fn file(
+        &self,
+        module: &slean_base::names::Name,
+        extra: &[slean_pack::write::Section],
+    ) -> Result<Option<Vec<u8>>, IoError> {
+        let code = self.code.iter().flat_map(|code| code.iter());
+        let parts = self
+            .data
+            .iter()
+            .zip(0u8..)
+            .chain(code.zip(slean_pack::format::Level::Ir as u8..));
+        fn part((p, level): (&Prod<FilePath, ModuleData>, u8)) -> (String, u8, &Obj) {
+            (
+                p.fst().to_string().as_str().to_owned(),
+                level,
+                p.snd().as_obj(),
+            )
+        }
+        let ir = Name::str(self.main.clone(), lean_obj::LString::new("ir"));
+        let keys = [self.main.as_obj(), ir.as_obj()];
+        let parts: Vec<_> = parts.map(part).collect();
+        // (what can't be saved can be a change that the kernel has a name for)
+        let changed = |e: String| {
+            check_own(&self.taken, &self.kenv)
+                .err()
+                .unwrap_or_else(|| user_error(&e))
+        };
+        slean_olean_abi::externs::module_file(module, keys, &parts, extra).map_err(changed)
+    }
+
+    /// The module's official files. An error unless they say what the kernel took in, and no more than that, over the import that `read` this, and what its
+    /// constants rest on.
+    fn saved(&self) -> Result<Saved, IoError> {
+        let Given {
+            main,
+            kenv,
+            taken,
+            read,
+            rests_on,
+            data,
+            code,
+        } = self;
         // (All of it is saved before any of it is compared: saving runs the file's own code. What can't be saved at all, a string that
         // is no text, can be a change that the kernel has a name for.)
-        let changed = |e| check_own(&taken, &kenv).err().unwrap_or(e);
-        let data = files_of(&main, &parts).map_err(changed)?;
-        let code = code.map(|parts| code_files(&main, &parts)).transpose()?;
+        let changed = |e| check_own(taken, kenv).err().unwrap_or(e);
+        let data = files_of(main, data).map_err(changed)?;
+        let code = code
+            .as_ref()
+            .map(|parts| code_files(main, parts))
+            .transpose()?;
         let wrong = |e: slean_olean::Error| user_error(&e.to_string());
         let data = Image::of_saved(data).map_err(wrong)?;
         taken
-            .check_saved(&data, &read.itself, &rests_on)
+            .check_saved(&data, &read.itself, rests_on)
             .map_err(kernel_error)?;
-        check_open(&taken, open::asked_for())?;
+        check_open(taken, open::asked_for())?;
         let code = code.map(code_image).transpose()?;
         Ok(Saved { data, code })
     }
+}
 
+impl Saved {
     /// Its files, in the order that Lean writes them.
     fn files(&self) -> impl Iterator<Item = &slean_olean::image::Part> {
         let images = std::iter::once(&self.data).chain(&self.code);
@@ -644,7 +725,7 @@ fn write_module_files(
     write_ir: bool,
     read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
-    let saved = Saved::of(env, fname, write_ir, read)?;
+    let saved = Given::of(env, fname, write_ir, read)?.saved()?;
     write_files(saved.files()).map(|()| Obj::boxed(0))
 }
 
@@ -934,7 +1015,7 @@ fn set_imported_entries_in(
         // reading the module's entries later (`[init]`'s scan of every module) reads no object
         // mapped from the module's file; but one standing for a pack-held
         // module's deferred entries (spec 017 FR59) is placed.
-        if crate::env::pack_read::entries_len(&entries) == 0 {
+        if entries.stays_empty() {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -1150,7 +1231,7 @@ fn set_imported_ir_entries_in(
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
                 // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
                 // array is made all the same.
-                let empty = crate::env::pack_read::entries_len(&entries) == 0;
+                let empty = entries.stays_empty();
                 states = crate::env::environment::modify_state_impl_port(
                     d.to_env_extension(),
                     states,
@@ -1422,7 +1503,7 @@ fn get_data(m: &ImportedModule, level: OLeanLevel) -> Option<ModuleData> {
     };
     first_of(m.parts(), level as usize)
 }
-fn main_module(m: &ImportedModule) -> Option<ModuleData> {
+pub(crate) fn main_module(m: &ImportedModule) -> Option<ModuleData> {
     if m.to_effective_import().has_data() {
         let all = m.to_effective_import().to_import().import_all();
         get_data(
@@ -1801,8 +1882,13 @@ fn is_prop_cheap(find: &dyn Fn(&Name) -> Option<ConstantInfo>, ty: &Expr) -> boo
 /// Whether the two have one name, one type and the same universe parameters.
 fn alike(cinfo1: &ConstantInfo, cinfo2: &ConstantInfo) -> bool {
     let (v1, v2) = (to_constant_val(cinfo1), to_constant_val(cinfo2));
+    // (asked of the rows where they're there: two types that nobody has read aren't made for it, spec 017 FR83)
+    let same = |a: &Expr, b: &Expr| {
+        let by_rows = slean_pages::same(a.as_obj(), b.as_obj());
+        by_rows.unwrap_or_else(|| slean_leanobj::expr_eq::expr_eqv(a, b))
+    };
     v1.name() == v2.name()
-        && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
+        && same(v1.r#type(), v2.r#type())
         && names_eq(v1.level_params(), v2.level_params())
 }
 /// `subsumesInfo constMap cinfo₁ cinfo₂`: the same theorem or axiom, `cinfo₁` possibly richer (a
@@ -2141,7 +2227,7 @@ fn handed_on(
     if !same || !are_the_same(base.imported_entries(), now) {
         return None;
     }
-    crate::env::parallel_import::recheck(descr, now.as_obj(), ctx, base.state(), "spec 044 FR18");
+    crate::env::parallel_import::recheck(descr, now, ctx, base.state(), "spec 044 FR18");
     // (an object of its own around the state: spec 044 FR52)
     let slot = PersistentEnvExtensionState::<Obj, Obj>::mk(now.clone(), base.state().clone());
     let beats = slean_rt::alloc::get_num_heartbeats();
@@ -3178,13 +3264,9 @@ fn finalize_loop(
         };
         let sequential = || {
             crate::env::session_base::acting(|| {
-                lean_obj::closure::decode_est_out(
-                    Closure::cast_ref(descr.add_imported_fn()).apply3(
-                        s.imported_entries().clone().into_obj(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ),
-                )
+                let entries = s.imported_entries();
+                let ctx = ctx.clone().into_obj();
+                crate::env::env_extension::imported_state(&descr, entries, ctx)
             })
         };
         if crate::env::environment::is_a_program_s(&descr) {

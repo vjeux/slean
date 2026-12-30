@@ -32,8 +32,11 @@ pub mod env;
 pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.
 pub mod file;
+/// spec 012 FR45: what somebody has found, found again by one look.
+pub mod found;
 pub mod fsgate;
 pub mod goes;
+pub mod grows;
 pub mod hash;
 /// spec 001 FR5: which of the engine's numbers are heartbeats.
 pub mod heartbeats;
@@ -99,6 +102,7 @@ pub mod slots;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
 pub mod stack;
+pub mod starts;
 pub mod step;
 /// spec 002 FR43: the symbols in C of Lean's names.
 pub mod symbol;
@@ -189,13 +193,6 @@ pub const INTERPRETER_PREFERS_NATIVE: bool = true;
 /// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 
-/// Where the seal of `file` is.
-pub fn seal_path(file: &Path) -> PathBuf {
-    let mut s = file.as_os_str().to_owned();
-    s.push(".seal");
-    PathBuf::from(s)
-}
-
 /// The name of a user's secret, in the directory where it is.
 const SECRET: &str = "key";
 
@@ -212,12 +209,6 @@ pub fn key_path() -> Option<PathBuf> {
 pub fn secret_key(purpose: &str) -> Result<Key, String> {
     let path = key_path().ok_or("no place for slean's key: neither XDG_CONFIG_HOME nor HOME")?;
     secret_at(&path, true).map(|s| derive(purpose, &s))
-}
-
-/// [`secret_key`] of a secret of its own in `dir`, a directory that nobody but this user can read: for what is
-/// kept there alone.
-pub fn secret_key_in(dir: &Path, purpose: &str) -> Result<Key, String> {
-    secret_at(&dir.join(SECRET), true).map(|s| derive(purpose, &s))
 }
 
 /// The key of `purpose` when this user's secret already exists (a reader with nothing to check
@@ -451,11 +442,10 @@ fn alone(test: &str) -> Option<std::process::Output> {
     if alone.is_set() {
         return None;
     }
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(alone.name, "1")
-        .output()
-        .unwrap();
+    let mut run = std::process::Command::new(std::env::current_exe().unwrap());
+    run.args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(alone.name, "1");
+    let out = starts::output(&mut run, None).unwrap();
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(said.contains("running 1 test"), "no test {test}: {said}");
     Some(out)

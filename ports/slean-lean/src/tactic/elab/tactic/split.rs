@@ -2,6 +2,7 @@
 //! helpers (the `where` functions, with their lazy hints); `throwTermUnsupported`, whose hint
 //! quotes `split at h`, is the compiled original.
 
+use crate::core::rt::message::cat;
 use crate::tactic::elab::tactic::basic::lift_meta_tactic;
 use crate::tactic::elab::tactic::elab_term::get_fvar_id;
 use crate::tactic::elab::tactic::location::{expand_opt_location, match_opt_at};
@@ -38,16 +39,6 @@ use lean_obj::Value as _;
 
 fn msg(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-fn cat(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .unwrap_or_else(|| msg(""))
 }
 
 fn nil() -> lean_types::lean::message::MessageData {

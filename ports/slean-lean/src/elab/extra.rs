@@ -5,6 +5,7 @@
 //! `default_or_ofNonempty%`, the `for_in%`/`for_in'%` elaborators and v4.37's `%[…]` list
 //! literal tree (`elabListLitAux`).
 
+use crate::core::rt::message::cat as compose_all;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
@@ -449,12 +450,6 @@ pub fn apply_coe_go(
         }
         _ => unreachable!("Tree has four constructors"),
     }
-}
-
-fn compose_all(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| text(""));
-    it.fold(first, MessageData::compose)
 }
 
 pub(crate) fn option_expr_msg(o: &LOption<Expr>) -> MessageData {

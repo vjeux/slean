@@ -52,8 +52,6 @@ lean_obj::import! {
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__4_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 1;
     pap fn rce_mk_initial_pap(init: Obj) -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 2;
-    pap fn rce_add_imported_pap(init: Obj) -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 4;
     // `finalizeImport := fun d => d.switch`: `SMap.switch` itself (its `_redArg`, which the
     // compiled code specializes)
     pap fn rxe_switch_pap() -> Closure = "l_Lean_SMap_switch___redArg" / 1;
@@ -88,7 +86,7 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
     let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name(&["reducibilityCore"]),
         shared(rce_mk_initial_pap(init.clone())).into_obj(),
-        shared(rce_add_imported_pap(init.clone())).into_obj(),
+        shared(crate::env::env_extension::imports_as(init.clone())).into_obj(),
         shared(rce_add_entry_pap()).into_obj(),
         shared(rce_export_entries_ex_pap()).into_obj(),
         shared(rce_stats_pap()).into_obj(),
@@ -194,16 +192,6 @@ pub fn rce_replay_l(_old: &Obj, new_state: &Obj, new_items: Obj, other: Obj) -> 
     boxed
 )]
 pub fn rce_mk_initial_l(init: Obj) -> Obj {
-    lean_obj::closure::est_out(Ok(init))
-}
-
-/// `addImportedFn := fun _ _ => pure {}` (`_lam_6`, given `{}`).
-#[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn rce_add_imported_l(init: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
 

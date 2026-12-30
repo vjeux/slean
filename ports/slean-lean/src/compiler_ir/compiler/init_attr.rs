@@ -815,7 +815,7 @@ pub fn run_init_attr_for_mod(
         })
     })?;
     if let (Some(since), Some(key), Some(idle)) = (since, key, idle) {
-        IDLE.note(since, key, idle);
+        slean_base::mem::for_the_process(|| IDLE.note(since, key, idle));
     }
     Ok(none)
 }

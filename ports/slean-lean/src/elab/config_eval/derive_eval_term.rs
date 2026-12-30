@@ -6,9 +6,9 @@
 
 use super::basic::info_enabled;
 use super::derive_eval_config_item::add_const_info;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{arg, args, is_of_kind, name};
 use crate::elab::quotation::match_syntax::{decl, namespace, term_kind};
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as command_kind;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, Syntax};

@@ -236,8 +236,10 @@ impl Here {
     }
 
     /// The row of `module`, if it's one of the directory's.
-    pub fn row_of(&self, module: &Name) -> Option<u32> {
-        row_of(&self.pack, module).filter(|&row| self.has(row))
+    pub fn row_of(&self, module: &Name) -> Result<Option<u32>, Unread> {
+        let row = row_of(&self.pack, module);
+        let row = row.map_err(|e| Arc::new(install::Error::Pack(self.path.clone(), e)))?;
+        Ok(row.filter(|&row| self.has(row)))
     }
 
     /// Those of the directory's modules that are what this pack holds of them: no file has what somebody has built since
@@ -395,7 +397,7 @@ pub fn module_in(view: &impl View, dir: &Path, module: &Name) -> Result<Option<F
         Own::Unsaid => {
             for here in packages(view, dir) {
                 let here = here?;
-                if let Some(row) = here.row_of(module) {
+                if let Some(row) = here.row_of(module)? {
                     return Ok(Some(Found::Held(Held::Package(here.path, row))));
                 }
             }
@@ -499,28 +501,40 @@ pub(crate) fn module_at(stem: &Path) -> Option<Held> {
         let module = modname::of_path(stem.strip_prefix(dir).ok()?)?;
         let mut packs = packages(&Now, dir).flatten();
         packs.find_map(|here| {
-            let row = here.row_of(&module)?;
+            let row = here.row_of(&module).ok()??;
             Some(Held::Package(here.path, row))
         })
     })
 }
 
-/// The row of `module` in the package's pack `pack`, by its index, or `at`, if that's its row.
-pub fn row_at(pack: &Pack, module: &Name, at: Option<u32>) -> Option<u32> {
+/// The row of `module` in the package's pack `pack`, by its index, or `at`, if that's its row: none where it has no such module, or no index.
+pub fn row_at(
+    pack: &Pack,
+    module: &Name,
+    at: Option<u32>,
+) -> Result<Option<u32>, crate::raw::Error> {
     let module = modname::of_files(module);
-    let modules = pack.modules().ok()?;
-    let tt = TermTables::of(pack).ok()?;
-    let is = |row: &u32| {
-        let name = modules.get(*row).ok().map(|m| m.name);
-        name.is_some_and(|name| matches!(tt.is_name(name, &module), Ok(true)))
+    let (modules, names) = (pack.modules()?, TermTables::of(pack)?);
+    let is = |row: u32| names.is_name(modules.get(row)?.name, &module);
+    if let Some(at) = at.filter(|at| *at < modules.len())
+        && is(at)?
+    {
+        return Ok(Some(at));
+    }
+    let index = match crate::index::Index::of(pack) {
+        Err(crate::raw::Error::Missing(_)) => return Ok(None),
+        index => index?,
     };
-    let index = || crate::index::Index::of(pack).ok();
-    at.filter(is)
-        .or_else(|| index()?.modules(module.lean_hash()).find(is))
+    for row in index.modules(module.lean_hash()) {
+        if is(row)? {
+            return Ok(Some(row));
+        }
+    }
+    Ok(None)
 }
 
 /// The row of `module` in the package's pack `pack`.
-pub fn row_of(pack: &Pack, module: &Name) -> Option<u32> {
+pub fn row_of(pack: &Pack, module: &Name) -> Result<Option<u32>, crate::raw::Error> {
     row_at(pack, module, None)
 }
 
@@ -684,7 +698,7 @@ pub fn is_another_s(path: &Path) -> bool {
 }
 
 /// The first bytes of the file at `path`, which say what kind of pack it is and whose; `None` of one that has fewer.
-fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
+fn head(path: &Path) -> Option<[u8; crate::raw::MADE_AT + 16]> {
     let mut head = [0; _];
     let mut file = std::fs::File::open(path).ok()?;
     std::io::Read::read_exact(&mut file, &mut head).ok()?;
@@ -707,7 +721,8 @@ pub fn find(dir: &Path, module: &Name) -> Option<Held> {
 /// version of what it imports: `False` followed from the two, with no axiom, Dec 21.)
 pub fn hide(dir: &Path, module: &Name) -> std::io::Result<()> {
     let mut packs = packages(&Now, dir).flatten();
-    if !packs.any(|here| here.row_of(module).is_some()) {
+    // (one that nobody can read may have it)
+    if !packs.any(|here| !matches!(here.row_of(module), Ok(None))) {
         return Ok(());
     }
     let own = modname::path(dir, module, Part::Slean);
@@ -774,71 +789,67 @@ pub fn identity(held: &Held) -> Result<String, String> {
     })
 }
 
-/// The content id of the module where it is held: a module pack's own (a package pack's module
-/// has none of its own: `None`).
-pub fn module_id(held: &Held) -> Option<[u8; 16]> {
-    match held {
-        Held::Own(p) => {
-            let pack = install::open(p).ok()?;
-            adapter::module_identity(&pack).ok().map(|(_, id)| id)
+/// A number for each part file of a module, and the content id of the pack that has the module.
+pub type PartHashes = (Vec<(Part, u64)>, [u8; 32]);
+
+/// spec 017 FR50: what the module's own pack at `path` says itself for each of its part files ([`adapter::part_hashes`]), read each time.
+pub fn part_sums_of(path: &Path) -> Option<PartHashes> {
+    let pack = install::open(path).ok()?;
+    let own = pack.profile == crate::format::Profile::Module as u8;
+    let sums = own.then(|| adapter::part_hashes(&pack))??;
+    Some((sums, pack.key().content_id()))
+}
+
+/// spec 017 FR50: what stands for each part file of the module whose own pack is at `path` in Lake's traces: Lake's hash of the official file, once a build of Lake's has
+/// written that down there ([`crate::grown::Hashes`]), which all of slean's do. So it's what the trace of a module above says that official Lean made. Else, where `lean -o`
+/// was run by itself, what the pack says ([`part_sums_of`]).
+pub fn part_hashes_of(path: &Path) -> Option<PartHashes> {
+    let (sums, id) = part_sums_of(path)?;
+    // (of another pack they say nothing: a build may have put its own there since)
+    let hashes = crate::lake_traces::hashes_in(path).filter(|its| its.of == id);
+    Some((hashes.map_or(sums, |its| its.each), id))
+}
+
+/// spec 017 FR50: [`part_hashes_of`] for whoever believes nothing that's written down: all of the pack is read, and what it says and what was written there is worked out
+/// again.
+pub fn part_hashes_looked_at(path: &Path) -> Result<PartHashes, String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let pack = install::open(path).map_err(|e| at(&e))?;
+    if !pack.form().part_sums_are_right() {
+        return Err(at(&crate::raw::Error::Altered));
+    }
+    let id = pack.key().content_id();
+    if crate::lake_traces::hashes_in(path).is_some_and(|its| its.of == id) {
+        return official_hashes(path).map(|its| (its.each, its.of));
+    }
+    let sums = adapter::part_hashes(&pack).ok_or_else(|| at(&"no module's own pack"))?;
+    Ok((sums, id))
+}
+
+/// spec 017 FR50: Lake's hash of each official file that the module's own pack at `path` gives, worked out of these files.
+pub fn official_hashes(path: &Path) -> Result<crate::grown::Hashes, String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let pack = install::open(path).map_err(|e| at(&e))?;
+    let (mut each, mut of_no_part) = (Vec::new(), None);
+    let files = adapter::for_each_module_file(&pack, |info, bytes| {
+        match Part::of_level(info.level) {
+            Some(part) => each.push((part, crate::records::lake_hash(&bytes))),
+            None => of_no_part = Some(info.level),
         }
-        Held::Package(..) => None,
+        Ok(())
+    });
+    files.map_err(|e| at(&e))?;
+    match (of_no_part, each.is_empty()) {
+        (Some(level), _) => Err(at(&format!("a part of level {level}"))),
+        (None, true) => Err(at(&"no module's own pack")),
+        (None, false) => Ok(crate::grown::Hashes {
+            of: pack.key().content_id(),
+            each,
+        }),
     }
 }
 
-/// spec 017 FR50: Lake's hashes of the module's part files as its module pack records them, read
-/// each time (every rebuild of the module rewrites it); `None` for a package pack's module (a CDN
-/// install's traces record them) or a module pack written before the record.
-pub fn part_hashes(held: &Held) -> Option<Vec<(Part, u64)>> {
-    let Held::Own(p) = held else {
-        return None;
-    };
-    part_hashes_of(p).map(|(hashes, _)| hashes)
-}
-
-/// The [`part_hashes`] of the module's own pack at `path`, and that pack's content id.
-pub fn part_hashes_of(path: &Path) -> Option<(Vec<(Part, u64)>, [u8; 32])> {
-    let pack = install::open(path).ok()?;
-    let own = pack.profile == crate::format::Profile::Module as u8;
-    let hashes = own.then(|| adapter::part_hashes(&pack))??;
-    Some((hashes, pack.key().content_id()))
-}
-
-/// spec 017 FR50: a module's own pack at `path` that records `hashes` of its parts from now on: they are what its parts
-/// have, and it said something else, being put there by hand. It's written again beside, and takes the place of the one
-/// there, with its time: whoever has that one open or mapped keeps it.
-pub fn record_part_hashes(path: &Path, hashes: &[(Part, u64)]) -> Result<(), String> {
-    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-    let _alone = crate::lake_traces::lock(path, std::fs::File::lock);
-    let pack = install::open(path).map_err(|e| at(&e))?;
-    let time = std::fs::metadata(path).and_then(|m| slean_base::file::written(&m));
-    let time = time.map_err(|e| at(&e))?;
-    let sections = pack.sections.iter().map(|s| crate::write::Section {
-        kind: s.kind,
-        level: s.level,
-        rows: s.rows,
-        bytes: pack.bytes()[s.range.clone()].to_vec(),
-    });
-    let mut sections: Vec<_> = sections.collect();
-    let record = adapter::part_hashes_section(crate::records::record_of_part_hashes(hashes));
-    let its = sections.iter_mut().find(|s| s.kind == record.kind);
-    *its.ok_or_else(|| at(&"no record of its parts' hashes"))? = record;
-    let (bytes, _) = crate::write::bytes_as(pack.profile, &pack.toolchain, &sections);
-    drop(pack);
-    install::let_go(path);
-    slean_base::observe::mutate("write", path);
-    slean_base::replace::replace_with(path, |new| {
-        std::fs::write(new, &bytes)?;
-        std::fs::File::options()
-            .write(true)
-            .open(new)?
-            .set_modified(time)
-    })
-    .map_err(|e| at(&e))
-}
-
-/// spec 017 FR48: what a module's own pack records of its content: Lake's hashes of its part files ([`part_hashes_bytes`]), as
-/// `lean -o` recorded them. A proof-term cache entry that names an import by them is still good when the same module is
+/// spec 017 FR48: what a module's own pack says of its content: what stands for its part files ([`part_hashes_bytes`]). A proof-term cache entry that names an import by them is still good when the same module is
 /// written again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -923,7 +934,11 @@ mod tests {
             (Profile::Package, Own::Unsaid),
             (Profile::Module, Own::Pack(core.clone())),
         ] {
-            std::fs::write(&core, crate::write::to_bytes(profile, "t", &[]).0).unwrap();
+            let bytes = match profile {
+                Profile::Module => crate::adapter::empty_module(&name!("core").into(), Vec::new()),
+                _ => crate::merge::package(&[]).unwrap(),
+            };
+            std::fs::write(&core, bytes).unwrap();
             assert_eq!(own_by(&olean, &Now), says);
             assert_eq!(own_by(&olean, &Observed), says);
         }

@@ -16,6 +16,7 @@ use slean_term::decl::{
 use slean_term::{
     BinderInfo, ExprId, Frozen, LevelId, LevelsId, Local, NameId, Store, Terms as _, TermsMut,
 };
+use slean_test_env::on_threads;
 
 /// The threads each file is checked on.
 const THREADS: [usize; 5] = [1, 2, 4, 16, 64];
@@ -144,20 +145,18 @@ impl File {
     }
 }
 
-/// The check of `file` with `opts`, which must end.
-fn check(file: &Arc<(Frozen, Vec<ExportDecl>)>, opts: CheckOptions) -> CheckReport {
+/// The check of `file` with `opts` on so many threads, which must end.
+fn check(file: &Arc<(Frozen, Vec<ExportDecl>)>, threads: usize, opts: CheckOptions) -> CheckReport {
     let (tx, rx) = mpsc::channel();
-    let (file, threads) = (file.clone(), opts.threads);
-    std::thread::spawn(move || tx.send(check_export_nbe(&file.0, &file.1, &opts)).ok());
+    let file = file.clone();
+    // (however many processors there are)
+    slean_base::concurrency::set_budget(THREADS[THREADS.len() - 1]);
+    std::thread::spawn(move || {
+        let check = || check_export_nbe(&file.0, &file.1, &opts);
+        tx.send(on_threads(threads, check)).ok()
+    });
     rx.recv_timeout(Duration::from_secs(120))
         .unwrap_or_else(|_| panic!("{threads} threads: the check does not end"))
-}
-
-fn on(threads: usize) -> CheckOptions {
-    CheckOptions {
-        threads,
-        ..CheckOptions::default()
-    }
 }
 
 /// The places of the declarations a check refused, its verdict's last.
@@ -196,18 +195,16 @@ fn the_first_wrong_declaration_of_the_file_is_the_verdict() {
         let file = s.done();
         for threads in THREADS {
             for _ in 0..4 {
-                let r = check(&file, on(threads));
+                let r = check(&file, threads, CheckOptions::default());
                 assert_eq!(refused(&r), wrong[..1], "{threads} threads");
             }
         }
         // Every one, when asked to go on.
-        let all = check(
-            &file,
-            CheckOptions {
-                keep_going: true,
-                ..on(4)
-            },
-        );
+        let keep_going = CheckOptions {
+            keep_going: true,
+            ..CheckOptions::default()
+        };
+        let all = check(&file, 4, keep_going);
         let found: Vec<usize> = all.errors.iter().map(|e| e.decl).collect();
         assert_eq!(found, wrong);
     }
@@ -230,7 +227,7 @@ fn a_wrong_declaration_ends_the_checks_after_it() {
         }
         let file = s.done();
         for threads in THREADS {
-            let r = check(&file, on(threads));
+            let r = check(&file, threads, CheckOptions::default());
             assert_eq!(refused(&r), [wrong], "{before} before, {threads} threads");
         }
     }
@@ -313,9 +310,9 @@ fn what_rests_on_a_wrong_declaration_is_not_checked() {
                     keep_going: true,
                     only: only.clone(),
                     not_accepted: not_accepted.clone(),
-                    ..on(threads)
+                    ..CheckOptions::default()
                 };
-                let r = check(&file, opts);
+                let r = check(&file, threads, opts);
                 let found: Vec<usize> = r.errors.iter().map(|e| e.decl).collect();
                 assert_eq!(
                     found, all,
@@ -346,7 +343,7 @@ fn a_later_constant_is_unknown_on_any_number_of_threads() {
     let file = s.done();
     for threads in THREADS {
         for _ in 0..4 {
-            let r = check(&file, on(threads));
+            let r = check(&file, threads, CheckOptions::default());
             assert_eq!(refused(&r), [early], "{threads} threads");
             let held = r.errors[0].error.held().map(|x| x.detail);
             let Some(Detail::UnknownConstant(n)) = held else {
@@ -366,7 +363,7 @@ fn a_right_file_is_accepted_on_any_number_of_threads() {
     }
     let file = s.done();
     for threads in THREADS {
-        let r = check(&file, on(threads));
+        let r = check(&file, threads, CheckOptions::default());
         assert!(r.result.is_ok(), "{threads} threads: {:?}", r.result);
     }
 }
@@ -393,38 +390,14 @@ fn a_check_that_panics_decides_nothing() {
     }
     let values = TheoremSource(Arc::new(Panics(s.name("panics"))));
     let file = s.done();
-    for threads in [2, 16] {
-        let r = check(
-            &file,
-            CheckOptions {
-                theorem_values: Some(values.clone()),
-                ..on(threads)
-            },
-        );
+    for threads in THREADS {
+        let opts = CheckOptions {
+            theorem_values: Some(values.clone()),
+            ..CheckOptions::default()
+        };
+        let r = check(&file, threads, opts);
         let e = r.result.expect_err("no verdict");
         assert_eq!((e.decl, e.name.as_str()), (k, "panics"), "{e:?}");
         assert_eq!(e.error.failure(), Failure::Decline, "{e:?}");
     }
-}
-
-/// spec 014 FR48: a check of few declarations that its first worker finishes in its head start
-/// runs on that worker alone, at any number of threads; one that takes longer has the others too;
-/// a check of many starts every worker at once.
-#[test]
-fn a_check_of_few_declarations_starts_its_other_workers_only_if_it_takes_time() {
-    let few = File::new(0).done();
-    let after = |head_start| CheckOptions {
-        head_start,
-        ..on(4)
-    };
-    // As long as the check takes, on a machine however busy.
-    let hour = std::time::Duration::from_secs(3600);
-    assert_eq!(check(&few, after(hour)).workers, 1);
-    let workers = check(&few, after(std::time::Duration::ZERO)).workers;
-    assert!((1..=4).contains(&workers), "{workers}");
-    let mut s = File::new(0);
-    for i in 0..400 {
-        s.compare(&format!("right{i}"), 0, true);
-    }
-    assert_eq!(check(&s.done(), after(hour)).workers, 4);
 }

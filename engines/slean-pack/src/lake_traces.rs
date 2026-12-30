@@ -1,41 +1,34 @@
 //! spec 017 DEC-10, FR60: Lake's records of the modules a pack holds (each module's build trace,
-//! `.trace`, and its artifacts' hashes, `.hash`) kept in the pack's `LakeTraces` section instead of
-//! files of their own: a Mathlib install leaves 72,936 fewer files. The section is outside the
-//! pack's content id, and always its last: a module pack ends with it empty (its slot, which
-//! [`crate::adapter::module_pack`] reserves), filled in place ([`fill_pack`]) when Lake writes the
-//! module's records; a CDN install fills a package pack's with the records of every package it
-//! holds (spec 035 FR21).
+//! `.trace`, and its artifacts' hashes, `.hash`) kept in the pack instead of
+//! files of their own: a Mathlib install leaves 72,936 fewer files. They stand behind the pack's pieces ([`crate::form::behind`]), and aren't
+//! part of what the pack is. A module's own has them once Lake has built the module ([`fill_pack`]); an object of the CDN's comes with those of
+//! every package it holds (spec 035 FR22).
 //!
 //! slean-lake reads and writes a record ([`get`], [`put`], [`clear`]) through the pack holding its
 //! module: the module's own `.slean` when it was built here, else its package's CDN pack. A
-//! module whose own `.slean` has no slot (written before it) and a module of no pack (`.olean`
-//! files: `SLEAN_PACK=0`, DEC-10 item 5) keep Lake's files.
+//! module of no pack (`.olean` files: `SLEAN_PACK=0`, DEC-10 item 5) keeps Lake's files.
 //!
-//! The section's bytes: [`MAGIC`], the number of records, then each record (its key, its
-//! modification time and its bytes) in key order, then the first 8 bytes of the digest of everything before it: they tell
-//! a record that was torn from a whole one, and let nobody in. Behind that a module's own pack may have what slean's Lake writes down for itself
-//! ([`crate::grown`]). **Both together have one id, in the pack's directory, and that's what a reader goes by** ([`read_whole`]): the system can end a write
-//! between two pages when the process is stopped, and then the new records stand before the old rest, with their own digest right.
+//! The bytes: [`MAGIC`], the number of records, then each record (its key, its
+//! modification time and its bytes) in key order. Behind that a module's own pack may have what slean's Lake writes down for itself
+//! ([`crate::grown`]). **Both together have one checksum ([`crate::form::behind`]), and that's what a reader goes by** ([`read_whole`]): the system can end a write
+//! between two pages when the process is stopped, and then the new records stand before the old rest.
 //! A key is the record's path relative to its package's build directory
 //! (`lib/lean/A/B.trace`, `ir/A/B.c.hash`), behind its package's name and a `/` in a package pack.
-//! Bytes that do not decode (cut short by a crash, another version's) hold no record: their
-//! modules are built again.
+//! Bytes that are cut short, or of another layout, hold no record: their modules are built again.
 
-use crate::format::{Codec, SectionKind};
-use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
-use crate::grown::{Grown, Kept};
+use crate::form::behind::{self, Behind};
+use crate::grown::{Grown, Hashes, Kept};
 use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
 use slean_base::shares::Shares;
 use slean_base::sync::{Arc, RwLock};
-use slean_olean::file::{Version, read_whole_at};
+use slean_olean::file::Version;
 use std::collections::BTreeMap;
-use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-/// The section's first bytes (its layout's version in the last).
-pub const MAGIC: [u8; 8] = *b"SLNTRCS1";
+/// The records' first bytes (their layout's version in the last).
+pub const MAGIC: [u8; 8] = *b"SLNTRCS2";
 
 /// One record: its bytes and modification time (seconds and nanoseconds since the epoch).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,13 +60,13 @@ fn is_own(rel: &str) -> bool {
     }
 }
 
-/// The section bytes holding `records`.
+/// The bytes of `records`.
 pub fn encode(records: &Records) -> Vec<u8> {
     let size: usize = records
         .iter()
         .map(|(k, r)| 4 + k.len() + 12 + 4 + r.data.len())
         .sum();
-    let mut out = Vec::with_capacity(8 + 8 + size + 8);
+    let mut out = Vec::with_capacity(8 + 8 + size);
     out.extend_from_slice(&MAGIC);
     out.extend_from_slice(&(records.len() as u64).to_le_bytes());
     for (k, r) in records {
@@ -84,28 +77,14 @@ pub fn encode(records: &Records) -> Vec<u8> {
         out.extend_from_slice(&(r.data.len() as u32).to_le_bytes());
         out.extend_from_slice(&r.data);
     }
-    let sum = slean_base::hash::digest(&out);
-    out.extend_from_slice(&sum[..8]);
     out
 }
 
-/// The records section bytes hold (none for an empty section); `None` when they do not decode, or aren't what their own digest stands for. (Of a pack's section its id in the
-/// directory is asked: [`read_whole`].)
-pub fn decode(b: &[u8]) -> Option<Records> {
-    let (records, behind) = parse(b)?;
-    let its = &b[..b.len() - behind.len()];
-    let is_whole = || {
-        let (body, sum) = its.split_last_chunk::<8>()?;
-        Some(slean_base::hash::digest(body)[..8] == *sum)
-    };
-    (its.is_empty() || is_whole()?).then_some(records)
-}
-
-/// The records in the section bytes `b`, and what stands behind them: what slean's own `lake build` writes down of a module ([`crate::grown::Kept`]). (Nobody has asked yet
-/// whether they're whole.)
+/// The records in `b`, and what stands behind them: what slean's own `lake build` writes down of a module ([`crate::grown::Kept`]). (Whether they're whole says the
+/// checksum of both.) What a module's `lean` has left there for its Lake ([`crate::made_of`]) is neither.
 fn parse(b: &[u8]) -> Option<(Records, &[u8])> {
-    if b.is_empty() {
-        return Some((Records::new(), b));
+    if b.starts_with(crate::made_of::HEAD) {
+        return Some((Records::new(), &[]));
     }
     if b.get(..8)? != MAGIC {
         return None;
@@ -134,289 +113,27 @@ fn parse(b: &[u8]) -> Option<(Records, &[u8])> {
             },
         );
     }
-    // (the digest of all that comes before it)
-    take(8)?;
     Some((records, &b[at..]))
 }
 
-/// The empty `LakeTraces` section a module pack ends with: its slot.
-pub fn slot_section() -> crate::write::Section {
-    crate::write::Section {
-        kind: SectionKind::LakeTraces,
-        level: 0,
-        rows: 0,
-        bytes: Vec::new(),
+/// `bytes` without what Lake keeps in a module's pack, its times above all. Two builds of one module
+/// have the same (spec 040 FR9), and so has one that Lake has written nothing into yet.
+pub fn without_lake_records(bytes: Vec<u8>) -> Vec<u8> {
+    behind::without(bytes).unwrap_or_else(|no_pack| no_pack)
+}
+
+/// The records in what stands behind a pack's pieces, `its`, and what's behind them: none where somebody is writing them, or was stopped at it.
+fn traces_of(its: Behind) -> Option<(Records, Vec<u8>)> {
+    match its {
+        Behind::Nothing => Some(Default::default()),
+        Behind::Part => None,
+        Behind::Whole(its) => parse(&its).map(|(records, behind)| (records, behind.to_vec())),
     }
 }
 
-/// spec 017 DEC-10: the optional sections a pack ends with, in this order, outside its content
-/// id: each written where the sections before it end.
-pub const TRAILING: [SectionKind; 3] = [
-    SectionKind::Ilean,
-    SectionKind::CText,
-    SectionKind::LakeTraces,
-];
-
-/// The [`TRAILING`] sections filled in place ([`fill_slot`]), which a pack written to be filled has,
-/// empty ones included. A module's C is written with its pack: a pack without it has no section for
-/// it, and gets none behind the records it may already hold.
-pub const SLOTS: [SectionKind; 2] = [SectionKind::Ilean, SectionKind::LakeTraces];
-
-/// The raw pack `raw` written to `dst` with an empty section of each [`SLOTS`] kind it lacks
-/// (its slots), last: its directory longer by as many entries, which moves every section by the
-/// same multiple of [`SECTION_ALIGN`], their bytes and the content id unchanged (DEC-10 item 4): what
-/// a decode with slots gives.
-#[cfg(test)]
-pub(crate) fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
-    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", dst.display());
-    let align = |n: usize| n.div_ceil(SECTION_ALIGN) * SECTION_ALIGN;
-    if raw.len() < HEADER_LEN || raw[..8] != PACK_MAGIC || u32_at(raw, 80) != 0 {
-        return Err(err(&"not a raw pack"));
-    }
-    let n = u32_at(raw, 84) as usize;
-    let dir_end = HEADER_LEN + n * DIR_ENTRY_LEN;
-    let entries = raw
-        .get(HEADER_LEN..dir_end)
-        .ok_or_else(|| err(&"cut short"))?;
-    let kind_of = |e: &[u8]| u16::from_le_bytes([e[0], e[1]]);
-    let missing: Vec<SectionKind> = SLOTS
-        .iter()
-        .copied()
-        .filter(|k| {
-            !entries
-                .chunks(DIR_ENTRY_LEN)
-                .any(|e| kind_of(e) == *k as u16)
-        })
-        .collect();
-    if missing.is_empty() {
-        return std::fs::write(dst, raw).map_err(|e| err(&e));
-    }
-    let added = missing.len() * DIR_ENTRY_LEN;
-    let data_start = align(dir_end);
-    let shift = (align(dir_end + added) - data_start) as u64;
-    let mut head = Vec::with_capacity(align(dir_end + added));
-    head.extend_from_slice(&raw[..HEADER_LEN]);
-    head[84..88].copy_from_slice(&((n + missing.len()) as u32).to_le_bytes());
-    for e in entries.chunks(DIR_ENTRY_LEN) {
-        let mut e = e.to_vec();
-        let offset = u64_at(&e, 24) + shift;
-        e[24..32].copy_from_slice(&offset.to_le_bytes());
-        head.extend_from_slice(&e);
-    }
-    let end = align(raw.len()) as u64 + shift;
-    for k in &missing {
-        head.extend_from_slice(&entry(*k, 0, end, &[]));
-    }
-    head.resize(align(head.len()), 0);
-    let mut f = std::fs::File::create(dst).map_err(|e| err(&e))?;
-    f.write_all(&head)
-        .and_then(|()| f.write_all(&raw[data_start.min(raw.len())..]))
-        .and_then(|()| f.set_len(end))
-        .map_err(|e| err(&e))
-}
-
-/// A directory entry as `write::head` lays it out (kind, level, codec, rows, raw and stored
-/// lengths, offset, id) for a raw section of `bytes` at `offset`.
-fn entry(kind: SectionKind, rows: u64, offset: u64, bytes: &[u8]) -> [u8; DIR_ENTRY_LEN] {
-    let mut e = [0u8; DIR_ENTRY_LEN];
-    e[0..2].copy_from_slice(&(kind as u16).to_le_bytes());
-    e[3] = Codec::Raw as u8;
-    e[8..16].copy_from_slice(&rows.to_le_bytes());
-    e[16..24].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
-    e[24..32].copy_from_slice(&offset.to_le_bytes());
-    e[32..40].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
-    e[40..56].copy_from_slice(&crate::write::section_id(bytes));
-    e
-}
-
-/// A raw pack's directory entry of a [`TRAILING`] kind: where it is, the section's place and its id, where
-/// the sections before it end (the others, and the trailing ones before it), and the entries of
-/// the trailing ones after it.
-struct Slot {
-    entry_at: u64,
-    offset: u64,
-    stored: u64,
-    id: [u8; 16],
-    before_end: u64,
-    later: Vec<(u64, SectionKind)>,
-}
-
-fn u32_at(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(b[at..at + 4].try_into().expect("4 bytes"))
-}
-
-fn u64_at(b: &[u8], at: usize) -> u64 {
-    u64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
-}
-
-/// The slot of `kind` in the raw pack `f` (`None`: not a raw pack, no such section, one not where
-/// the sections before it end, a directory past the file's end or a section longer than the file;
-/// an empty trailing section may lie past its end, where [`fill_slot`] places the next one).
-fn slot(f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
-    let len = f.metadata().ok()?.len();
-    slot_of(len, |to, at| read_whole_at(f, to, at), kind)
-}
-
-/// [`slot`] of a file of `len` bytes, which `read` reads from a place on.
-fn slot_of(
-    len: u64,
-    read: impl Fn(&mut [u8], u64) -> std::io::Result<()>,
-    kind: SectionKind,
-) -> Option<Slot> {
-    let me = TRAILING.iter().position(|k| *k == kind)?;
-    let mut head = [0u8; HEADER_LEN];
-    read(&mut head, 0).ok()?;
-    if head[..8] != PACK_MAGIC
-        || u32_at(&head, 8) != REVISION
-        || !crate::raw::is_ours(&head)
-        || head[13] != Codec::Raw as u8
-        || u32_at(&head, 80) != 0
-        // (which module's would it be?)
-        || (kind == SectionKind::CText && crate::raw::is_package(&head))
-    {
-        return None;
-    }
-    let n = u32_at(&head, 84) as usize;
-    let dir_len = n.checked_mul(DIR_ENTRY_LEN)?;
-    if HEADER_LEN.checked_add(dir_len)? as u64 > len {
-        return None;
-    }
-    let mut dir = vec![0u8; dir_len];
-    read(&mut dir, HEADER_LEN as u64).ok()?;
-    let mut found = None;
-    let mut later = Vec::new();
-    let mut before_end = 0u64;
-    for i in 0..n {
-        let e = &dir[i * DIR_ENTRY_LEN..(i + 1) * DIR_ENTRY_LEN];
-        let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
-        let end = offset.checked_add(stored)?;
-        if stored > len {
-            return None;
-        }
-        let at = (HEADER_LEN + i * DIR_ENTRY_LEN) as u64;
-        let k = u16::from_le_bytes([e[0], e[1]]);
-        match TRAILING.iter().position(|t| *t as u16 == k) {
-            Some(j) if j == me => {
-                let id: [u8; 16] = e[40..56].try_into().expect("16 bytes");
-                found = Some((at, offset, stored, id));
-            }
-            Some(j) if j > me => later.push((at, TRAILING[j])),
-            _ => before_end = before_end.max(end),
-        }
-    }
-    let (entry_at, offset, stored, id) = found?;
-    let before_end = before_end
-        .div_ceil(SECTION_ALIGN as u64)
-        .checked_mul(SECTION_ALIGN as u64)?;
-    (offset >= before_end).then_some(Slot {
-        entry_at,
-        offset,
-        stored,
-        id,
-        before_end,
-        later,
-    })
-}
-
-/// Where the module's sections end in the raw pack `bytes`, and where the entry of its `LakeTraces` slot stands in the
-/// directory: none in what isn't a raw pack with such a slot (spec 017 FR60). Lake's own build trace in that slot (whose `cmd_log`
-/// holds a `LEAN_PATH` naming the workspace), and any stale tail past it, are behind that end.
-fn payload_of(bytes: &[u8]) -> Option<(usize, usize)> {
-    if bytes.len() < HEADER_LEN
-        || bytes[..8] != PACK_MAGIC
-        || u32_at(bytes, 8) != REVISION
-        || bytes[13] != Codec::Raw as u8
-        || u32_at(bytes, 80) != 0
-    {
-        return None;
-    }
-    let sections = u32_at(bytes, 84) as usize;
-    let dir_end = HEADER_LEN.checked_add(sections.checked_mul(DIR_ENTRY_LEN)?)?;
-    let dir = bytes.get(HEADER_LEN..dir_end)?;
-    let mut slot = None;
-    let mut before_end = dir_end as u64;
-    for (i, e) in dir.chunks_exact(DIR_ENTRY_LEN).enumerate() {
-        let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
-        match u16::from_le_bytes([e[0], e[1]]) == SectionKind::LakeTraces as u16 {
-            true => slot = Some((HEADER_LEN + i * DIR_ENTRY_LEN, offset)),
-            false => before_end = before_end.max(offset.saturating_add(stored)),
-        }
-    }
-    let (entry, traces_offset) = slot?;
-    let aligned = before_end
-        .div_ceil(SECTION_ALIGN as u64)
-        .saturating_mul(SECTION_ALIGN as u64);
-    let end = usize::try_from(aligned).map_or(bytes.len(), |end| end.min(bytes.len()));
-    (traces_offset >= aligned).then_some((end, entry))
-}
-
-/// `bytes` without what Lake keeps in a module's raw pack, its times above all: the pack up to its
-/// [`SectionKind::LakeTraces`] slot, the slot's entry in the directory zeroed. Two builds of one module
-/// have the same (spec 040 FR9), and so has one whose slot nobody has filled yet.
-pub fn without_lake_records(mut bytes: Vec<u8>) -> Vec<u8> {
-    if let Some((end, entry)) = payload_of(&bytes) {
-        bytes.truncate(end);
-        bytes[entry..entry + DIR_ENTRY_LEN].fill(0);
-    }
-    bytes
-}
-
-/// The section of [`TRAILING`] kind `kind` of the pack at `path`, mapped (the whole file that is read for it,
-/// [`crate::install::raw_file`], read-only, with the section's range in it): a large section's bytes stay the file's pages,
-/// which the kernel can drop, rather than a copy in the process's heap (a package pack's `Ilean`
-/// section, read by Lake's every job: 450 MB of Mathlib's held by each build). `None` when the
-/// pack has no such section or cannot be mapped.
-pub fn map_slot(
-    path: &Path,
-    kind: SectionKind,
-) -> Option<(
-    Arc<slean_olean::archive::ReadOnlyMap>,
-    std::ops::Range<usize>,
-)> {
-    let map = crate::install::raw_file(path).ok()?.mapped().ok()?;
-    // (where it lies is asked of the bytes that it's taken from: a build may be filling the file)
-    let read = |to: &mut [u8], at: u64| {
-        let from = usize::try_from(at)
-            .ok()
-            .and_then(|at| map.get(at..)?.get(..to.len()));
-        to.copy_from_slice(from.ok_or(std::io::ErrorKind::UnexpectedEof)?);
-        Ok(())
-    };
-    let s = slot_of(map.len() as u64, read, kind)?;
-    let start = usize::try_from(s.offset).ok()?;
-    let end = start.checked_add(usize::try_from(s.stored).ok()?)?;
-    (end <= map.len()).then_some((map, start..end))
-}
-
-/// The id of the section of [`TRAILING`] kind `kind` of the raw pack at `path`, which stands for its bytes: the pack's
-/// content id says nothing of them.
-pub fn slot_id(path: &Path, kind: SectionKind) -> Option<[u8; 16]> {
-    let f = slean_base::observe::open(path).ok()?;
-    Some(slot(&f, kind)?.id)
-}
-
-/// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
-/// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
-pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
-    let f = slean_base::observe::open(path).ok()?;
-    bytes_of(&f, &slot(&f, kind)?)
-}
-
-/// The bytes of the section that the entry `s` of the pack `f` names.
-fn bytes_of(f: &std::fs::File, s: &Slot) -> Option<Vec<u8>> {
-    let mut bytes = vec![0u8; usize::try_from(s.stored).ok()?];
-    read_whole_at(f, &mut bytes, s.offset).ok()?;
-    Some(bytes)
-}
-
-/// `bytes` (of `rows` rows) written as the section of [`TRAILING`] kind `kind` of the raw pack at
-/// `path`, in place: where the sections before it end, then its directory entry, the trailing
-/// sections after it left empty after it (to be filled again). The content id covers none of
-/// them (spec 017 DEC-10 item 4); the file is never cut (a reader may have it mapped), and a fill a
-/// crash cut short leaves the old entry over bytes that do not decode.
-pub fn fill_slot(path: &Path, kind: SectionKind, bytes: &[u8], rows: u64) -> Result<(), String> {
-    let filled = to_fill(path).and_then(|mut f| fill_slot_in(&mut f, kind, bytes, rows));
-    filled.map_err(|e| format!("{}: {e}", path.display()))
+/// [`traces_of`] the pack `f`. `None` of what's no pack.
+fn traces_in(f: &std::fs::File) -> Option<Option<(Records, Vec<u8>)>> {
+    Some(traces_of(behind::of(f).ok()??))
 }
 
 /// The pack at `path`, to read and to fill.
@@ -427,80 +144,47 @@ fn to_fill(path: &Path) -> std::io::Result<std::fs::File> {
         .open(path)
 }
 
-/// [`fill_slot`] of the pack `f`.
-fn fill_slot_in(
-    f: &mut std::fs::File,
-    kind: SectionKind,
-    bytes: &[u8],
-    rows: u64,
-) -> std::io::Result<()> {
-    let none = || std::io::Error::other(format!("no {kind:?} section to fill"));
-    let s = slot(f, kind).ok_or_else(none)?;
-    f.seek(SeekFrom::Start(s.before_end))?;
-    f.write_all(bytes)?;
-    let mut write_entry = |at: u64, e: &[u8; DIR_ENTRY_LEN]| {
-        f.seek(SeekFrom::Start(at))?;
-        f.write_all(&e[..56])
-    };
-    write_entry(s.entry_at, &entry(kind, rows, s.before_end, bytes))?;
-    let end =
-        (s.before_end + bytes.len() as u64).div_ceil(SECTION_ALIGN as u64) * SECTION_ALIGN as u64;
-    for (at, k) in s.later {
-        write_entry(at, &entry(k, 0, end, &[]))?;
+/// `bytes` written behind the pieces of the pack `f`, in the place of what was there.
+fn fill(f: &std::fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    match behind::write(f, bytes)? {
+        true => Ok(()),
+        false => Err(std::io::Error::other("no pack, which could have records")),
     }
-    Ok(())
 }
 
-/// The records in the `LakeTraces` section of the raw pack at `path`; `None` when it is not a raw
-/// pack or has no such section.
+/// The records in the pack at `path`; `None` when it is no pack.
 pub fn read_pack(path: &Path) -> Option<Records> {
     read_whole(path).map(|(records, _)| records)
 }
 
-/// The records in the `LakeTraces` section of the raw pack at `path`, and what stands behind them: both as one process has written them, together. `None` when it is not a
-/// raw pack or has no such section; none of either where a write of them was cut short.
+/// The records in the pack at `path`, and what stands behind them: both as one process has written them, together. `None` when it's no pack; none of either where a write of
+/// them was cut short.
 pub(crate) fn read_whole(path: &Path) -> Option<(Records, Vec<u8>)> {
     let read = || traces_in(&slean_base::observe::open(path).ok()?);
     match read()? {
         Some(all) => Some(all),
-        // Another process is filling the section, or one was stopped at it: then there is no record.
+        // Another process is writing them, or one was stopped at it: then there is none.
         None => {
-            let _filled = lock(path, std::fs::File::lock_shared);
+            let _filled = lock(path, true);
             read().map(Option::unwrap_or_default)
         }
     }
 }
 
-/// The records of the pack `f` and what's behind them, for [`read_whole`]: none where they aren't what the directory's id of the section stands for. `None` where there's no
-/// such section.
-fn traces_in(f: &std::fs::File) -> Option<Option<(Records, Vec<u8>)>> {
-    let s = slot(f, SectionKind::LakeTraces)?;
-    let bytes = bytes_of(f, &s)?;
-    let is_whole = bytes.is_empty() || crate::write::section_id(&bytes) == s.id;
-    let all = || parse(&bytes).map(|(records, behind)| (records, behind.to_vec()));
-    Some(is_whole.then(all).flatten())
+/// spec 017 FR50: Lake's hashes of the official files of the module whose own pack is at `path`, as the last build wrote them there; of which pack, they say.
+pub fn hashes_in(path: &Path) -> Option<Hashes> {
+    Kept::hashes_of(&read_whole(path)?.1)
 }
 
-/// The pack at `path` locked (by `how`) against the other processes that fill its records, as long
-/// as the file is open; against none where the file system has no locks. (Windows' locks keep every
-/// other handle from the file's bytes, this process's own too.)
-pub(crate) fn lock(
-    path: &Path,
-    how: fn(&std::fs::File) -> std::io::Result<()>,
-) -> Option<std::fs::File> {
-    if cfg!(windows) {
-        return None;
-    }
-    let pack = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(path)
-        .ok()?;
-    how(&pack).ok()?;
+/// The pack at `path` locked against the other processes that fill its records, or `shared` with those that read them, as long
+/// as the file is open; against none where the file system has no locks.
+fn lock(path: &Path, shared: bool) -> Option<std::fs::File> {
+    let pack = to_fill(path).ok()?;
+    slean_base::sync::lock_file(&pack, shared).ok()?;
     Some(pack)
 }
 
-/// `records` written into the `LakeTraces` slot of the raw pack at `path`, in place ([`fill_slot`]).
+/// `records` written into the pack at `path`, in place.
 pub fn fill_pack(path: &Path, records: &Records) -> Result<(), String> {
     fill_with(path, records, &[])
 }
@@ -508,7 +192,8 @@ pub fn fill_pack(path: &Path, records: &Records) -> Result<(), String> {
 /// [`fill_pack`], with `behind` behind the records.
 fn fill_with(path: &Path, records: &Records, behind: &[u8]) -> Result<(), String> {
     let bytes = [&encode(records), behind].concat();
-    fill_slot(path, SectionKind::LakeTraces, &bytes, records.len() as u64)
+    let filled = to_fill(path).and_then(|f| fill(&f, &bytes));
+    filled.map_err(|e| format!("{}: {e}", path.display()))
 }
 
 // ----- slean-lake's records, by the pack holding them -----
@@ -516,7 +201,7 @@ fn fill_with(path: &Path, records: &Records, behind: &[u8]) -> Result<(), String
 /// The pack holding a record, and its key there.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Holder {
-    /// The module's own `.slean` (built here): its slot is written.
+    /// The module's own `.slean` (built here): its records are written.
     Own(PathBuf),
     /// Its package's CDN pack: read only.
     Package(PathBuf),
@@ -538,7 +223,8 @@ type Cell = Arc<RwLock<State>>;
 /// What a pack's cell knows.
 enum State {
     Unread,
-    NoSlot,
+    /// It's no pack.
+    None,
     /// Its records, and of a module's own pack whether the module has stayed as it was, by what stood behind them then ([`Kept::stayed_of`]).
     Held(Records, Option<u64>),
 }
@@ -547,7 +233,7 @@ impl From<Option<(Records, Vec<u8>)>> for State {
     fn from(r: Option<(Records, Vec<u8>)>) -> State {
         let held =
             |(records, behind): (Records, Vec<u8>)| State::Held(records, Kept::stayed_of(&behind));
-        r.map_or(State::NoSlot, held)
+        r.map_or(State::None, held)
     }
 }
 
@@ -585,7 +271,7 @@ pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
 }
 
 /// The pack holding the record at `path`, and its key there: the module's own `.slean` when the
-/// module is that (with a slot) and the record is of what it holds ([`is_own`]), else the CDN's `cdn.package.slean` (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
+/// module is that and the record is of what it holds ([`is_own`]), else the CDN's `cdn.package.slean`. None when the module is its `.olean` files (`crate::held::own_by`): the records of
 /// the build that wrote those are files too. (Read from the `.slean` an earlier build of slean's had
 /// left, they said that stock Lake's later files were up to date with that build's source, Dec 21.)
 fn holder(path: &Path) -> Option<(Holder, String)> {
@@ -595,8 +281,8 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
         match h {
             Holder::Own(own) => match own_files(&own) {
                 Own::Pack(own) => {
-                    let has_a_slot = is_own(&rel) && records_of(&own, Whose::Own).is_some();
-                    return has_a_slot.then_some((Holder::Own(own), rel));
+                    let has_it = is_own(&rel) && records_of(&own, Whose::Own).is_some();
+                    return has_it.then_some((Holder::Own(own), rel));
                 }
                 Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
@@ -642,7 +328,7 @@ enum Whose {
     Now,
 }
 
-/// The cell of a pack's records, read on first use (once for the links of one package's file), when it has a slot.
+/// The cell of a pack's records, read on first use (once for the links of one package's file), if it's a pack.
 fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
     let known = PACKS.get(pack);
     let version = match (whose, &known) {
@@ -670,21 +356,21 @@ fn records_of(pack: &Path, whose: Whose) -> Option<Cell> {
             })
         }
     };
-    let has_slot = |state: &State| match state {
+    let is_a_pack = |state: &State| match state {
         State::Unread => None,
-        State::NoSlot => Some(false),
+        State::None => Some(false),
         State::Held(..) => Some(true),
     };
-    let known = has_slot(&cell.read().unwrap_or_else(|e| e.into_inner()));
-    let has_slot = known.or_else(|| {
+    let known = is_a_pack(&cell.read().unwrap_or_else(|e| e.into_inner()));
+    let is_a_pack = known.or_else(|| {
         let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
         if matches!(*state, State::Unread) {
             // Read under the cell's lock: the links of one file read it once.
             *state = read_whole(pack).into();
         }
-        has_slot(&state)
+        is_a_pack(&state)
     });
-    (has_slot == Some(true)).then_some(cell)
+    (is_a_pack == Some(true)).then_some(cell)
 }
 
 /// Has the module's own pack at `own` read again at its next use, and which of the module's files say
@@ -723,7 +409,7 @@ fn path_of(h: &Holder) -> &Path {
 }
 
 /// The record at `path` when a pack holds its module (`None` also when the pack holds no such
-/// record: Lake's own file is read only for a module no pack with a slot holds).
+/// record: Lake's own file is read only for a module that no pack holds).
 pub fn get(path: &Path) -> Option<Record> {
     let (h, key) = holder(path)?;
     let cell = records_of(path_of(&h), h.whose())?;
@@ -771,7 +457,7 @@ pub fn get_now(path: &Path) -> Option<Record> {
 }
 
 /// `data` written as the record at `path` into its module's own `.slean`, in place: whether it
-/// was (a module no own `.slean` with a slot holds keeps Lake's file).
+/// was (a module that isn't its own `.slean` keeps Lake's file).
 pub fn put(path: &Path, data: &[u8]) -> bool {
     write(
         path,
@@ -818,7 +504,7 @@ fn write(path: &Path, record: Option<Record>) -> bool {
         return false;
     };
     let mut state = cell.write().unwrap_or_else(|e| e.into_inner());
-    let _alone = lock(pack, std::fs::File::lock);
+    let _alone = lock(pack, false);
     // (as they are now, and nobody else changes them: of what isn't whole there's nothing to keep)
     let now = slean_base::observe::open(pack).ok();
     let mut now = now
@@ -864,7 +550,7 @@ pub fn copy_with(
 }
 
 /// Gives the module's pack `pack`, which nobody else has yet, `records` as Lake's, each by its path and what it says, and none of
-/// those at `without`; and `kept`, what slean's own Lake writes down of the module. (Nothing where it has no slot.)
+/// those at `without`; and `kept`, what slean's own Lake writes down of the module. (Nothing where it's no pack.)
 pub fn fill_new(
     pack: &Path,
     records: &[(PathBuf, String)],
@@ -938,11 +624,8 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
     let Some(key) = own_key(trace) else {
         return Ok(false);
     };
-    let mut f = to_fill(own)?;
-    // (Windows' locks keep every other handle from the file's bytes, this process's own too)
-    if !cfg!(windows) {
-        f.lock()?;
-    }
+    let f = to_fill(own)?;
+    slean_base::sync::lock_file(&f, false)?;
     let Some((mut records, behind)) = traces_in(&f).flatten() else {
         return Ok(false);
     };
@@ -960,9 +643,7 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
         _ => return Ok(false),
     }
     slean_base::observe::mutate("write", own);
-    let bytes = [encode(&records), behind].concat();
-    let rows = records.len() as u64;
-    let filled = fill_slot_in(&mut f, SectionKind::LakeTraces, &bytes, rows);
+    let filled = fill(&f, &[encode(&records), behind].concat());
     // (compared while it's open: the number of a file that's gone can be another one's)
     let is_there = filled.and_then(|()| {
         let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
@@ -1007,18 +688,9 @@ pub fn is_copy_with(
             .is_ok_and(|from| without_lake_records(from) == without_lake_records(there))
 }
 
-/// The records in the raw pack `bytes`: none in one without a slot, or whose slot is being filled ([`traces_in`]).
+/// The records in the pack `bytes`: none where somebody is writing them, or in what's no pack.
 fn records_in(bytes: &[u8]) -> Option<Records> {
-    let (_, entry) = payload_of(bytes)?;
-    let entry = bytes.get(entry..entry + DIR_ENTRY_LEN)?;
-    let at = |field| usize::try_from(u64_at(entry, field)).ok();
-    let (offset, stored) = (at(24)?, at(32)?);
-    let its = bytes.get(offset..offset.checked_add(stored)?)?;
-    let is_whole = its.is_empty() || crate::write::section_id(its) == entry[40..56];
-    is_whole
-        .then(|| parse(its))
-        .flatten()
-        .map(|(records, _)| records)
+    traces_of(behind::of_bytes(bytes)?).map(|(records, _)| records)
 }
 
 /// Every record the packs under `dir` hold, at the path Lake would have written it as a file:
@@ -1101,52 +773,12 @@ fn forget(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::name;
 
-    /// Whether a pack with a slot holds the module of the record at `path`: its record is read there,
+    /// Whether a pack holds the module of the record at `path`: its record is read there,
     /// never from a file of its own.
     fn held(path: &Path) -> bool {
         holder(path).is_some()
-    }
-
-    /// spec 003 FR18: a pack whose header counts more directory entries than its file holds, or
-    /// whose directory holds a section longer than the file or ending past the address space, has
-    /// no slot: nothing is sized by those counts (a reader allocated the directory the header
-    /// claimed).
-    #[test]
-    fn a_slot_past_the_file_is_refused() {
-        let dir = std::env::temp_dir().join(format!("slean-slot-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join("A.slean");
-        let raw = crate::write::to_bytes(crate::format::Profile::Module, "test", &[]).0;
-        write_with_slots(&raw, &p).unwrap();
-        assert_eq!(read_slot(&p, SectionKind::LakeTraces), Some(Vec::new()));
-        let good = std::fs::read(&p).unwrap();
-        let mut many = good.clone();
-        many[84..88].copy_from_slice(&u32::MAX.to_le_bytes());
-        std::fs::write(&p, &many).unwrap();
-        assert_eq!(
-            read_slot(&p, SectionKind::LakeTraces),
-            None,
-            "a directory past the file"
-        );
-        let mut long = good.clone();
-        long[HEADER_LEN + 32..HEADER_LEN + 40].copy_from_slice(&(1u64 << 40).to_le_bytes());
-        std::fs::write(&p, &long).unwrap();
-        assert_eq!(
-            read_slot(&p, SectionKind::LakeTraces),
-            None,
-            "a section longer than the file"
-        );
-        let mut far = good;
-        far[HEADER_LEN + 24..HEADER_LEN + 32].copy_from_slice(&u64::MAX.to_le_bytes());
-        far[HEADER_LEN + 32..HEADER_LEN + 40].copy_from_slice(&1u64.to_le_bytes());
-        std::fs::write(&p, &far).unwrap();
-        assert_eq!(
-            read_slot(&p, SectionKind::LakeTraces),
-            None,
-            "a section past the end of the address space"
-        );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn rec(data: &[u8], mtime: (i64, u32)) -> Record {
@@ -1156,8 +788,7 @@ mod tests {
         }
     }
 
-    /// spec 017 FR60: records round-trip through the section's bytes, in key order; an empty
-    /// section holds none; bytes cut short, altered or of another layout hold none.
+    /// spec 017 FR60: records come back from their bytes, in key order; bytes that are cut short, or of another layout, hold none.
     #[test]
     fn records_round_trip_and_damaged_bytes_hold_none() {
         let mut records = Records::new();
@@ -1168,20 +799,17 @@ mod tests {
         );
         records.insert("ir/A/B.c.hash".into(), rec(b"", (0, 0)));
         let b = encode(&records);
-        assert_eq!(decode(&b), Some(records.clone()));
-        assert_eq!(decode(&[]), Some(Records::new()));
-        assert_eq!(decode(&b[..b.len() - 1]), None, "cut short");
-        let mut altered = b.clone();
-        altered[20] ^= 1;
-        assert_eq!(decode(&altered), None, "altered");
+        assert_eq!(parse(&b), Some((records, &[][..])));
+        assert!((0..b.len()).all(|n| parse(&b[..n]).is_none()), "cut short");
         let mut other = b;
-        other[7] = b'2';
-        assert_eq!(decode(&other), None, "another layout");
+        other[7] = b'1';
+        assert_eq!(parse(&other), None, "another layout");
         assert!(is_record_path("lib/lean/A.trace") && is_record_path("ir/A.c.hash"));
         assert!(!is_record_path("lib/lean/A.ilean") && !is_record_path("lib/lean/A.slean"));
         assert_eq!(
-            time_of(std::time::UNIX_EPOCH - std::time::Duration::new(3, 1)),
-            (-4, 999_999_999)
+            // (Windows counts a time in 100 ns)
+            time_of(std::time::UNIX_EPOCH - std::time::Duration::new(3, 100)),
+            (-4, 999_999_900)
         );
         assert_eq!(module_of("lib/lean/A/B.olean.server.hash"), Some("A/B"));
         assert_eq!(module_of("ir/A/B.c.hash"), Some("A/B"));
@@ -1190,20 +818,19 @@ mod tests {
         assert_eq!(module_of("lib/libFoo.a.trace"), None, "no module's");
     }
 
-    /// spec 017 FR60, spec 043 FR34: a write into a module's slot that a stop cut short anywhere leaves the module's records and what's written down behind them as they were
-    /// before or as they are to be, both of one write, or neither: never the new trace of one that stayed with the mark that it ran. (By the records' own digest it would.)
+    /// spec 017 FR60, spec 043 FR34: a write behind a module's pack that a stop cut short anywhere leaves the module's records and what's written down behind them as they were
+    /// before or as they are to be, both of one write, or neither: never the new trace of one that stayed with the mark that it ran, though each of the two is whole there.
     #[test]
     fn a_write_that_was_cut_short_leaves_nothing() {
         let dir = std::env::temp_dir().join(format!("slean-cut-short-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("A.slean");
-        let raw = crate::write::to_bytes(crate::format::Profile::Module, "test", &[]).0;
-        write_with_slots(&raw, &p).unwrap();
+        let pack = module_pack_bytes();
+        std::fs::write(&p, &pack).unwrap();
         let key = "lib/lean/A.trace".to_string();
-        let grown = Some(Grown::found(1, [1, 1]));
         let kept = Kept {
             finds: 3,
-            grown,
+            grown: Some(Grown::found(1, [1, 1])),
             ..Kept::default()
         };
         let fill = |says: &str, behind: &[u8]| {
@@ -1213,12 +840,9 @@ mod tests {
         };
         let ran = kept.to_bytes();
         let stayed = Kept::once_it_stayed(&ran).unwrap();
-        // (the new inputs' trace is another one, of the same length and of another)
-        for says in [
-            "{\"depHash\": \"2\"}",
-            "{\"depHash\": \"2\", \"longer\": 1}",
-        ] {
-            let old = fill("{\"depHash\": \"1\"}", &ran);
+        // (the new inputs' trace is another one, of the same length, longer, or shorter)
+        for says in [r#"{"of": "2"}"#, r#"{"of": "2", "longer": 1}"#, "{}"] {
+            let old = fill(r#"{"of": "1"}"#, &ran);
             let new = fill(says, &stayed);
             let of = |bytes: &[u8]| {
                 std::fs::write(&p, bytes).unwrap();
@@ -1227,31 +851,24 @@ mod tests {
             let (before, after) = (of(&old), of(&new));
             assert_eq!(Kept::stayed_of(&before.1), None);
             assert_eq!(Kept::stayed_of(&after.1), Some(3));
-            // the section's bytes go first, from their start, and the entry in the directory behind them
-            let entry = slot(&std::fs::File::open(&p).unwrap(), SectionKind::LakeTraces).unwrap();
-            let (entry, start) = (entry.entry_at as usize, entry.offset as usize);
-            let old: Vec<u8> = [old.clone(), vec![0; new.len().saturating_sub(old.len())]].concat();
+            // (it's one write, from the end of the pack's pieces on)
             let mut torn = 0;
-            for end in start..=new.len() {
-                let mut cut = old.clone();
-                cut[start..end].copy_from_slice(&new[start..end]);
+            for end in pack.len()..=new.len() {
+                let mut cut = new[..end].to_vec();
+                cut.extend(old.iter().skip(end));
                 let is = of(&cut);
-                assert!(is == before || is == Default::default(), "{end}: {is:?}");
-                // (what the records' own digest says of it)
-                let its = read_slot(&p, SectionKind::LakeTraces).unwrap();
-                let by_itself = decode(&its).zip(parse(&its));
-                torn += usize::from(by_itself.is_some_and(|(records, (_, behind))| {
+                assert!(
+                    is == before || is == after || is == Default::default(),
+                    "{end}: {is:?}"
+                );
+                assert!(is == after || end < new.len());
+                // (as they'd be read by whoever doesn't ask the checksum)
+                let by_itself = cut.get(pack.len() + 20..).and_then(parse);
+                torn += usize::from(by_itself.is_some_and(|(records, behind)| {
                     records == after.0 && Kept::stayed_of(behind).is_none()
                 }));
             }
-            assert_eq!(torn > 0, says.len() == "{\"depHash\": \"1\"}".len());
-            for end in entry..=entry + 56 {
-                let mut cut = new.clone();
-                cut[end..entry + 56].copy_from_slice(&old[end..entry + 56]);
-                std::fs::write(&p, &cut).unwrap();
-                let is = read_whole(&p).unwrap_or_default();
-                assert!(is == after || is == Default::default(), "{end}: {is:?}");
-            }
+            assert_eq!(torn > 0, says.len() == r#"{"of": "1"}"#.len());
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1276,56 +893,34 @@ mod tests {
         }
     }
 
-    /// A module pack as `lean -o` writes it: one table, then the slot.
-    fn module_pack_bytes() -> Vec<u8> {
-        let sections = vec![
-            crate::write::Section {
-                kind: SectionKind::Str,
-                level: 0,
-                rows: 1,
-                bytes: vec![7u8; 100],
-            },
-            slot_section(),
-        ];
-        crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0
+    /// Bytes that don't pack.
+    fn mark() -> [u8; 100] {
+        std::array::from_fn(|i| (i as u32 + 1).wrapping_mul(0x9E37_79B1).to_le_bytes()[2])
     }
 
-    /// spec 017 FR69: a module's C is between the two sections filled in place: Lake's records, filled
-    /// again and again after it, leave it as it is, and it is outside the content id. A pack that
-    /// holds records and no C, copied with its slots, gets no section for it (one after the records
-    /// would be written over them).
+    /// A module's pack with [`mark`] in it, as its C.
+    fn module_pack_bytes() -> Vec<u8> {
+        crate::adapter::empty_module(&name!("M").into(), vec![crate::c_text::section(&mark())])
+    }
+
+    /// spec 017 FR69: a module's C is a part of its pack: Lake's records, written again and again behind it, leave it as it is.
+    /// A module without C has none, and a package's pack says nobody's.
     #[test]
-    fn a_module_s_c_is_between_the_sections_filled_in_place() {
+    fn a_module_s_c_stays_as_it_is_under_lake_s_records() {
         let d = std::env::temp_dir().join(format!("slean-pack-c-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let pack = |name: &str, c: Option<&[u8]>| {
-            let table = |kind, bytes: &[u8]| crate::write::Section {
-                kind,
-                level: 0,
-                rows: 1,
-                bytes: bytes.to_vec(),
-            };
-            let mut sections = vec![
-                table(SectionKind::Str, &[7u8; 100]),
-                table(SectionKind::Ilean, b"ilean"),
-            ];
-            sections.extend(c.map(|c| crate::c_text::section(c).unwrap()));
-            sections.push(slot_section());
-            let bytes = crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0;
+            let its = c.map(crate::c_text::section).into_iter().collect();
             let path = d.join(name);
-            std::fs::write(&path, &bytes).unwrap();
-            (path, bytes[48..80].to_vec())
+            std::fs::write(&path, crate::adapter::empty_module(&name!("M").into(), its)).unwrap();
+            path
         };
-        let ((with, id), (without, same_id)) =
-            (pack("A.slean", Some(b"int a;\n")), pack("B.slean", None));
-        assert_eq!(id, same_id);
+        let (with, without) = (pack("A.slean", Some(b"int a;\n")), pack("B.slean", None));
         let c = |p: &Path| crate::c_text::of(p);
-        // (a package's pack says nobody's C)
         let of_package = d.join("package.slean");
-        let mut bytes = std::fs::read(&with).unwrap();
-        bytes[crate::format::PROFILE_AT] = crate::format::Profile::Package as u8;
-        std::fs::write(&of_package, bytes).unwrap();
+        let its = crate::install::open(&with).unwrap();
+        std::fs::write(&of_package, crate::merge::package(&[&its]).unwrap()).unwrap();
         assert!(c(&with).is_some() && crate::c_text::id(&with).is_some());
         assert!(c(&of_package).is_none() && crate::c_text::id(&of_package).is_none());
         for n in [1000, 3, 50] {
@@ -1338,17 +933,13 @@ mod tests {
             }
             assert_eq!(c(&with).as_deref(), Some(&b"int a;\n"[..]));
             assert_eq!(c(&without), None);
-            let copy = d.join("C.slean");
-            write_with_slots(&std::fs::read(&without).unwrap(), &copy).unwrap();
-            assert_eq!(read_pack(&copy), Some(records));
-            assert_eq!(read_slot(&copy, SectionKind::CText), None);
         }
         assert_eq!(c(&d.join("none.slean")), None);
         let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 040 FR11: two builds of a module are compared without what Lake keeps in its pack, whose
-    /// traces hold times and messages, and with everything else: another byte of a section shows. What
+    /// traces hold times and messages, and with everything else: another byte of a piece shows. What
     /// is no pack is compared whole.
     #[test]
     fn two_builds_of_a_module_differ_only_in_lakes_records() {
@@ -1370,98 +961,75 @@ mod tests {
         assert_eq!(
             without(&module_pack_bytes()),
             without(&first),
-            "nothing in the slot yet"
+            "nothing written yet"
         );
         let mut other = second.clone();
-        let at = other.windows(100).position(|w| w == [7u8; 100]).unwrap();
-        other[at] = 8;
+        let at = other.windows(100).position(|w| w == mark()).unwrap();
+        other[at] ^= 8;
         assert_ne!(without(&other), without(&second));
         assert_eq!(without(b"no pack"), b"no pack");
         std::fs::remove_dir_all(&d).unwrap();
     }
 
-    /// spec 017 DEC-10 item 4, FR60: a pack's slot is outside its content id, filled in place
-    /// (the content id and the other sections unchanged, the pack still open), filled again with
-    /// fewer records, and read back.
+    /// spec 017 DEC-10 item 4, FR60: Lake's records are no part of what a module's pack is: written behind it, and again fewer of them, they leave the pack
+    /// and its identity as they were, and are read back, whatever is left behind them of longer ones. Of ones that were cut short, or that are being
+    /// written, nothing is read; what stands there of the module's `lean` ([`crate::made_of`]) is no record.
     #[test]
-    fn a_slot_is_filled_in_place_outside_the_content_id() {
+    fn records_behind_a_pack_are_no_part_of_it() {
         let d = std::env::temp_dir().join(format!("slean-pack-slot-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let p = d.join("M.slean");
         let bytes = module_pack_bytes();
-        let id_of = |b: &[u8]| b[48..80].to_vec();
-        let without_slot = crate::write::to_bytes(
-            crate::format::Profile::Module,
-            "t",
-            &[crate::write::Section {
-                kind: SectionKind::Str,
-                level: 0,
-                rows: 1,
-                bytes: vec![7u8; 100],
-            }],
-        )
-        .0;
-        assert_eq!(
-            id_of(&bytes),
-            id_of(&without_slot),
-            "the slot is not in the id"
-        );
+        let id = |b: Vec<u8>| crate::raw::Pack::of_bytes(b).unwrap().content_id;
         std::fs::write(&p, &bytes).unwrap();
-        assert_eq!(read_pack(&p), Some(Records::new()), "an empty slot");
+        assert_eq!(read_pack(&p), Some(Records::new()), "none yet");
         let mut records = Records::new();
         records.insert("lib/lean/M.trace".into(), rec(b"{\"x\": 1}", (5, 6)));
-        records.insert(
-            "lib/lean/M.olean.hash".into(),
-            rec(b"0123456789abcdef", (5, 6)),
-        );
-        fill_pack(&p, &records).unwrap();
-        assert_eq!(read_pack(&p), Some(records.clone()));
-        let after = std::fs::read(&p).unwrap();
-        assert_eq!(id_of(&after), id_of(&bytes), "the content id unchanged");
-        let pack = crate::raw::Pack::of_bytes(after).unwrap();
-        assert_eq!(pack.section(SectionKind::Str).unwrap().0, &[7u8; 100][..]);
-        records.remove("lib/lean/M.trace");
-        fill_pack(&p, &records).unwrap();
-        assert_eq!(read_pack(&p), Some(records.clone()));
-        assert!(crate::raw::Pack::of_bytes(std::fs::read(&p).unwrap()).is_ok());
-        // A pack without a slot holds no records and cannot be filled; written with one (a CDN
-        // install's), it opens with the same content id and sections, and is filled.
-        std::fs::write(&p, &without_slot).unwrap();
+        let hash = rec(b"0123456789abcdef", (5, 6));
+        records.insert("lib/lean/M.olean.hash".into(), hash);
+        for _ in 0..2 {
+            fill_pack(&p, &records).unwrap();
+            assert_eq!(read_pack(&p), Some(records.clone()));
+            let after = std::fs::read(&p).unwrap();
+            // (its length, its checksum, and itself)
+            assert_eq!(after.len(), bytes.len() + 20 + encode(&records).len());
+            let left = [&after[..], b"of a longer one"].concat();
+            assert_eq!(records_in(&left), Some(records.clone()));
+            assert_eq!(after[..bytes.len()], bytes[..]);
+            assert_eq!(id(after.clone()), id(bytes.clone()));
+            assert_eq!(records_in(&after), Some(records.clone()));
+            for cut in [bytes.len() + 1, bytes.len() + 21, after.len() - 1] {
+                std::fs::write(&p, &after[..cut]).unwrap();
+                assert_eq!(read_pack(&p), Some(Records::new()), "{cut}");
+                assert_eq!(records_in(&after[..cut]), None);
+            }
+            for at in bytes.len()..after.len() {
+                let mut other = after.clone();
+                other[at] ^= 1;
+                assert_eq!(records_in(&other), None, "{at}");
+            }
+            std::fs::write(&p, &after).unwrap();
+            records.remove("lib/lean/M.trace");
+        }
+        let given = crate::made_of::Given {
+            source: 1,
+            setup: [2; 32],
+        };
+        let made = crate::made_of::with(bytes, given, std::iter::empty()).unwrap();
+        std::fs::write(&p, made).unwrap();
+        assert_eq!(read_pack(&p), Some(Records::new()));
+        // (what's no pack has none, and gets none)
+        std::fs::write(&p, "no pack").unwrap();
         assert_eq!(read_pack(&p), None);
         assert!(fill_pack(&p, &Records::new()).is_err());
-        let q = d.join("P.slean");
-        write_with_slots(&without_slot, &q).unwrap();
-        let with = std::fs::read(&q).unwrap();
-        assert_eq!(id_of(&with), id_of(&without_slot));
-        let pack = crate::raw::Pack::of_bytes(with).unwrap();
-        assert_eq!(pack.section(SectionKind::Str).unwrap().0, &[7u8; 100][..]);
-        assert_eq!(read_pack(&q), Some(Records::new()));
-        fill_pack(&q, &records).unwrap();
-        assert_eq!(read_pack(&q), Some(records.clone()));
-        write_with_slots(&std::fs::read(&q).unwrap(), &p).unwrap();
-        assert_eq!(read_pack(&p), Some(records.clone()), "a slot kept as it is");
-        // Both trailing sections (a CDN install's): `Ilean` filled first, then `LakeTraces` after
-        // it; filling `Ilean` again leaves `LakeTraces` empty after it, to be filled again.
-        assert_eq!(read_slot(&q, SectionKind::Ilean), Some(Vec::new()));
-        fill_slot(&q, SectionKind::Ilean, b"ileans", 1).unwrap();
-        fill_pack(&q, &records).unwrap();
-        assert_eq!(read_slot(&q, SectionKind::Ilean).unwrap(), b"ileans");
-        assert_eq!(read_pack(&q), Some(records.clone()));
-        fill_slot(&q, SectionKind::Ilean, b"more ileans", 1).unwrap();
-        assert_eq!(read_pack(&q), Some(Records::new()));
-        fill_pack(&q, &records).unwrap();
-        assert_eq!(read_slot(&q, SectionKind::Ilean).unwrap(), b"more ileans");
-        assert_eq!(read_pack(&q), Some(records));
-        let with = std::fs::read(&q).unwrap();
-        assert_eq!(id_of(&with), id_of(&without_slot));
-        assert!(crate::raw::Pack::of_bytes(with).is_ok());
+        assert_eq!(std::fs::read(&p).unwrap(), b"no pack");
         let _ = std::fs::remove_dir_all(d);
     }
 
     /// spec 017 FR60, spec 031 FR117: a record is read from its module's own `.slean` when it has
     /// one, else from its package's CDN pack (under the package's name); written and cleared in
-    /// the own `.slean` (removing a file Lake left); a module of no pack with a slot keeps Lake's
+    /// the own `.slean` (removing a file Lake left); a module of no pack keeps Lake's
     /// files.
     #[test]
     fn records_are_read_and_written_through_the_pack_holding_their_module() {
@@ -1526,8 +1094,8 @@ mod tests {
         let root = d.join("ws/.lake/build/lib/lean");
         std::fs::create_dir_all(&root).unwrap();
         assert!(!held(&root.join("R.trace")) && !put(&root.join("R.trace"), b"{}"));
-        // A module whose own `.slean` has no slot (written before it): Lake's files.
-        let old = crate::write::to_bytes(crate::format::Profile::Module, "t", &[]).0;
+        // A module whose own `.slean` is one that an earlier slean wrote: Lake's files.
+        let old = [&b"SLEANPK\x01"[..], &[0; 200]].concat();
         std::fs::write(lib.join("A/D.slean"), old).unwrap();
         assert!(!held(&lib.join("A/D.trace")) && !put(&lib.join("A/D.trace"), b"{}"));
         forget(&d);
@@ -1536,7 +1104,7 @@ mod tests {
 
     /// spec 031 FR139: a module's pack out of Lake's artifact cache is copied with the records of the build that puts it there: those
     /// replace what the cached one says, what is to be without is, the others and every other section stay; the cached one stays
-    /// as it was. A file that's there already isn't written over, and a pack without a slot is copied as it is.
+    /// as it was. A file that's there already isn't written over, and what's no pack is copied as it is.
     #[test]
     fn a_pack_is_copied_with_other_records() {
         let d = std::env::temp_dir().join(format!("slean-pack-copied-{}", std::process::id()));
@@ -1587,8 +1155,8 @@ mod tests {
         let of_none = [(d.join("elsewhere/M.trace"), "no record".to_string())];
         assert!(!is_copy_with(&cached, &own, &of_none, |_, _| true));
         let mut other = std::fs::read(&own).unwrap();
-        let at = other.windows(100).position(|w| w == [7u8; 100]).unwrap();
-        other[at] = 8;
+        let at = other.windows(100).position(|w| w == mark()).unwrap();
+        other[at] ^= 8;
         std::fs::write(&own, other).unwrap();
         assert!(!is("this build's"), "another module's bytes");
         assert!(!is_copy_with(&cached, &lib.join("N.slean"), &[], |_, _| {
@@ -1787,9 +1355,7 @@ mod tests {
         let build = d.join("ws/.lake/build");
         std::fs::create_dir_all(build.join("lib/lean")).unwrap();
         std::fs::write(build.join("lib/lean/A.slean"), module_pack_bytes()).unwrap();
-        // (Windows has no lock that leaves the file's bytes to other handles.)
-        let processes = if cfg!(windows) { 1 } else { records.len() };
-        let writers: Vec<_> = (0..processes)
+        let writers: Vec<_> = (0..records.len())
             .map(|i| {
                 std::process::Command::new(std::env::current_exe().unwrap())
                     .args([
@@ -1808,94 +1374,28 @@ mod tests {
             assert!(w.status.success(), "{}", String::from_utf8_lossy(&w.stdout));
         }
         let there = read_pack(&build.join("lib/lean/A.slean")).unwrap();
-        let mut keys = records[..processes].concat();
+        let mut keys = records.concat();
         keys.sort_unstable();
         assert_eq!(there.keys().collect::<Vec<_>>(), keys);
         let _ = std::fs::remove_dir_all(d);
     }
 
-    /// spec 017 FR60: `without_lake_records` leaves out a raw module pack's trailing
-    /// `LakeTraces` slot (and any un-truncated tail past a shorter refill) while keeping every
-    /// compiled section and `SectionKind::Ilean`.
+    /// spec 017 FR60: `without_lake_records` leaves out what Lake wrote behind a module's pack, and nothing else: of what is no pack, nothing.
     #[test]
-    fn lake_traces_slot_lies_past_the_modules_sections() {
-        let end_of = |bytes: &[u8]| without_lake_records(bytes.to_vec()).len();
+    fn a_pack_without_lake_s_records_is_the_pack() {
         let d = std::env::temp_dir().join(format!("slean-payload-end-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        let ws = b"/tmp/share-checkout-one";
-        let pack = d.join("A.slean");
-        let base = crate::write::to_bytes(
-            crate::format::Profile::Module,
-            "t",
-            &[
-                crate::write::Section {
-                    kind: SectionKind::Str,
-                    level: 0,
-                    rows: 1,
-                    bytes: vec![7u8; 100],
-                },
-                crate::write::Section {
-                    kind: SectionKind::Ilean,
-                    level: 0,
-                    rows: 0,
-                    bytes: Vec::new(),
-                },
-                slot_section(),
-            ],
-        )
-        .0;
-        std::fs::write(&pack, base).unwrap();
-        // Fill `Ilean` with path-free JSON, then fill `LakeTraces` with a trace naming `ws`.
-        let ilean_bytes = br#"{"version":4,"module":"A","directImports":[],"references":{}}"#;
-        fill_slot(&pack, SectionKind::Ilean, ilean_bytes, 1).unwrap();
-        let mut trace_rec = BTreeMap::new();
-        trace_rec.insert(
-            "lib/lean/A.trace".to_string(),
-            Record {
-                mtime: (1, 0),
-                data: format!(
-                    "{{\"log\":[\"LEAN_PATH={}/lib\"]}}",
-                    std::str::from_utf8(ws).unwrap()
-                )
-                .into_bytes(),
-            },
-        );
-        fill_pack(&pack, &trace_rec).unwrap();
-        let bytes = std::fs::read(&pack).unwrap();
-        let end = end_of(&bytes);
-        assert!(
-            end < bytes.len(),
-            "LakeTraces must lie past the module's sections"
-        );
-        assert!(
-            !bytes[..end].windows(ws.len()).any(|w| w == ws),
-            "LakeTraces workspace path must lie outside scanned prefix"
-        );
-        assert!(
-            bytes[end..].windows(ws.len()).any(|w| w == ws),
-            "workspace path is indeed inside LakeTraces"
-        );
-        assert!(
-            bytes[..end]
-                .windows(ilean_bytes.len())
-                .any(|w| w == ilean_bytes),
-            "Ilean section remains inside scanned prefix"
-        );
-        // Refilling with a shorter trace still excludes the stale tail past `end`.
-        trace_rec.get_mut("lib/lean/A.trace").unwrap().data = b"{}".to_vec();
-        fill_pack(&pack, &trace_rec).unwrap();
-        let bytes2 = std::fs::read(&pack).unwrap();
-        let end2 = end_of(&bytes2);
-        assert_eq!(end2, end);
-        assert!(!bytes2[..end2].windows(ws.len()).any(|w| w == ws));
-        // A path embedded in `Ilean` (a real module output) IS caught inside `..end`.
-        fill_slot(&pack, SectionKind::Ilean, ws, 1).unwrap();
-        let bytes3 = std::fs::read(&pack).unwrap();
-        let end3 = end_of(&bytes3);
-        assert!(bytes3[..end3].windows(ws.len()).any(|w| w == ws));
-        // Non-pack bytes scan whole.
-        assert_eq!(end_of(ws), ws.len());
+        let (pack, its) = (d.join("A.slean"), module_pack_bytes());
+        std::fs::write(&pack, &its).unwrap();
+        for trace in [&[1u8; 5000][..], b"{}"] {
+            let records = [("lib/lean/A.trace".to_string(), rec(trace, (1, 0)))].into();
+            fill_pack(&pack, &records).unwrap();
+            let now = std::fs::read(&pack).unwrap();
+            assert!(now.len() > its.len() + trace.len());
+            assert!(without_lake_records(now) == its);
+        }
+        assert_eq!(without_lake_records(b"no pack".to_vec()), b"no pack");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

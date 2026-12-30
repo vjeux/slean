@@ -1838,7 +1838,7 @@ fn process_header_body(
     let stop_time = mono_seconds();
     // spec 031 FR147
     let modules = crate::env::environment::header_ref(&header_env).module_names();
-    slean_base::imported::are_there(modules.len());
+    slean_rt::runs::imports_are_there(modules.len());
     // (what the imports took isn't counted: it goes by what's in them and by how much of it this thread did, and each
     // command's context has the count at its start)
     slean_rt::alloc::set_heartbeats(before);

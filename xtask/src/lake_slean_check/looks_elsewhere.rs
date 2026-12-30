@@ -222,9 +222,10 @@ pub(super) fn wrong(
                 "{side}: the file that a module's code writes isn't there after the edits\n{then}"
             ));
         }
-        // (that modules stay at all: one that asked for nothing)
-        if side == "slean" && then.contains("Built P.Stays") {
-            wrong.push(format!("a module that asked for nothing was built\n{then}"));
+        // (On this version every module above an edit is built again, and no run writes down what it asks: `slean-lake`'s `kept::is_on`. Once it does, a module that asked for nothing stays, and
+        // this line says the opposite, as on `main`.)
+        if side == "slean" && !then.contains("Built P.Stays") {
+            wrong.push(format!("a module above an edit stayed as it was\n{then}"));
         }
     }
     Ok(wrong)

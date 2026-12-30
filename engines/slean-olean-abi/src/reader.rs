@@ -43,11 +43,6 @@ fn failure() -> String {
     slean_base::os_error::text(&std::io::Error::last_os_error())
 }
 
-/// The C library's text for the error number `e` (`strerror`).
-fn strerror_of(e: libc::c_int) -> String {
-    slean_base::os_error::text(&std::io::Error::from_raw_os_error(e))
-}
-
 /// spec 036 FR3: the error of a region file whose mapping failed (`mmap_errno`: the failed `mmap`'s
 /// error number, 0 for none) and whose `size`-byte buffer could not be allocated either, in Lean
 /// v4.37's words (src/library/module.cpp): why the mapping failed and, on Linux when it ran out of
@@ -55,7 +50,10 @@ fn strerror_of(e: libc::c_int) -> String {
 fn allocation_failed(path: &str, size: usize, mmap_errno: libc::c_int) -> String {
     let mut m = format!("failed to allocate {size} bytes for file '{path}'");
     if mmap_errno != 0 {
-        m += &format!(" after mapping it failed: {}", strerror_of(mmap_errno));
+        m += &format!(
+            " after mapping it failed: {}",
+            slean_rt::io::c_words(mmap_errno)
+        );
     }
     if cfg!(target_os = "linux") && mmap_errno == libc::ENOMEM {
         m += "; the process may have reached its memory mapping limit, which can be raised with \
@@ -73,6 +71,16 @@ fn read_failed(path: &str, error: Option<String>) -> String {
         Some(e) => format!("failed to read file '{path}': {e}"),
         None => format!("failed to read file '{path}'"),
     }
+}
+
+/// Lean's words where the file at `path` can't be opened, or something else that's to be done with it (`what`) fails with `e`: on Windows Lean's runtime gives
+/// the system's number for the first, and the C library's words for all others.
+fn failed_to(what: &str, path: &str, e: &std::io::Error) -> String {
+    let why = match e.raw_os_error() {
+        Some(number) if cfg!(windows) && what == "open" => number.to_string(),
+        _ => crate::externs::words(e),
+    };
+    format!("failed to {what} file '{path}': {why}")
 }
 
 /// `readn`: read until `buf` is full, end of file or an error (then -1).
@@ -137,14 +145,10 @@ struct SharedRegion {
     base_addr: usize,
     is_mmap: bool,
     sealed: Option<std::sync::Arc<str>>,
+    /// On Windows: how often it was given to somebody who hasn't freed it ([`SharedRegion::is_read`]).
+    readers: std::sync::atomic::AtomicUsize,
     /// The regions that earlier reads of the path made of a file, whose bytes stay, too ([`identity_of`]).
-    earlier: Vec<Earlier>,
-}
-
-/// A region that isn't the latest of its path any more: its root, and what was read into it.
-struct Earlier {
-    root: usize,
-    read: Read,
+    earlier: Vec<SharedRegion>,
 }
 
 /// What a read read, for a later one to ask whether the file still holds it ([`same_identity`],
@@ -215,14 +219,15 @@ struct Bytes {
 impl Bytes {
     /// Their digest: of what the region holds itself, not of the file read again (a mount can serve a mapping
     /// older bytes than a read). `None` when they don't begin as the file did when the region was made: its
-    /// root would be another version's. A mapping's pages are given back, as after a walk ([`finish`]).
-    fn digest(&self) -> Option<[u8; 32]> {
+    /// root would be another version's. A mapping's pages are given back, as after a walk ([`finish`]). `known`: what somebody has taken of them.
+    fn digest(&self, known: Option<[u8; 32]>) -> Option<[u8; 32]> {
         // SAFETY: a region's bytes, which stay (spec 003 FR17).
         let bytes = unsafe { std::slice::from_raw_parts(self.at as *const u8, self.size) };
         let (first, rest) = bytes.split_at(self.head.len);
         let first = first.to_vec();
         let same = first == self.head.bytes[..self.head.len];
-        let digest = same.then(|| slean_base::hash::digest_parts(&[&first, rest]));
+        let taken = || known.unwrap_or_else(|| slean_base::hash::digest_parts(&[&first, rest]));
+        let digest = same.then(taken);
         #[cfg(unix)]
         if self.is_mmap {
             // SAFETY: drops only pages of the file's private mapping that nothing wrote.
@@ -256,6 +261,9 @@ struct Left {
     at: slean_base::hash::table::FxHashMap<(u128, usize), usize>,
     /// Another walk has to follow, whatever files it leaves ([`going_round`]).
     again: bool,
+    /// On Windows: what it has read, each region by its file's key and where it lies ([`let_go`]).
+    #[cfg(windows)]
+    read: Vec<(u128, usize)>,
 }
 
 /// A file whose whole bytes are read after the first walk of an import that reads it.
@@ -353,7 +361,11 @@ pub fn reading_for<R>(since: u64, mut walk: impl FnMut() -> R) -> R {
         left.files[i].ask();
     });
     TOOK.set((0, 0));
-    walk()
+    let found = walk();
+    // (nobody has what the first walk returned, and nobody frees it. Only now: what both read stays there meanwhile)
+    #[cfg(windows)]
+    left.read.iter().for_each(|&(key, at)| let_go(key, at));
+    found
 }
 
 /// Whether the walk that this thread makes is an import's first, for one that has come again to a module that
@@ -384,7 +396,7 @@ impl Read {
             return None;
         };
         *digest.of.get_or_init(|| {
-            let of = digest.bytes.digest()?;
+            let of = digest.bytes.digest(None)?;
             let (_, recorded) = crate::valid_cache::recorded_digest(&id, Policy::DATA);
             recorded.is_none_or(|r| r == of).then_some(of)
         })
@@ -461,13 +473,34 @@ impl SharedRegion {
         since != 0 && at >= since && !is_too_early(at, self.seen)
     }
 
-    /// What was read into the region of the path that has the root `root`: this one, or an earlier one.
-    fn read_into(&self, root: usize) -> Option<&Read> {
-        if self.root == root {
-            return Some(&self.read);
+    /// This one, and the earlier ones of its path.
+    fn all(&self) -> impl Iterator<Item = &SharedRegion> {
+        std::iter::once(self).chain(&self.earlier)
+    }
+
+    /// The region of the path that has the root `root`: this one, or an earlier one.
+    fn of_root(&self, root: usize) -> Option<&SharedRegion> {
+        self.all().find(|r| r.root == root)
+    }
+
+    /// Whether it's Windows' and lies in its file, where nobody can shorten or replace that meanwhile. (`is_mmap` is also said of a copy at its base address, but none of a file's is
+    /// made as one: [`Where::AtBase`].)
+    fn is_in_its_file(&self) -> bool {
+        cfg!(windows) && self.is_mmap && matches!(self.read.source, Source::File(_))
+    }
+
+    /// Whether it's there still: on Windows one that lies in its file goes from there once each who was given it has let go of it ([`let_go`]).
+    fn is_there(&self) -> bool {
+        let readers = || self.readers.load(std::sync::atomic::Ordering::Relaxed);
+        !self.is_in_its_file() || readers() != 0
+    }
+
+    /// It's given to somebody. (While the table is locked, so that nobody takes it from its place.)
+    fn is_read(&self) {
+        if self.is_in_its_file() {
+            self.readers
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
-        let earlier = self.earlier.iter().find(|e| e.root == root);
-        earlier.map(|e| &e.read)
     }
 
     /// Whether it was read with the dependency regions `deps`, in order.
@@ -595,7 +628,8 @@ fn leave(path: &str, key: u128, root: usize, read: &Read, compare: bool) -> bool
 fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
     let (read, loaded, known, seen) = {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let r = t.get(&key).filter(|r| r.is_of(deps))?;
+        let r = t.get(&key).filter(|r| r.is_there() && r.is_of(deps))?;
+        r.is_read();
         (r.read.clone(), r.loaded(), r.found_the_same(), r.seen)
     };
     let leave = |compare| leave(path, key, loaded.root as usize, &read, compare);
@@ -611,6 +645,8 @@ fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
         })
     };
     if !same {
+        #[cfg(windows)]
+        let_go(key, loaded.buffer as usize);
         return None;
     }
     takes(seen);
@@ -645,8 +681,10 @@ pub fn first_changed(
         let key = slean_olean::archive::path_key(path.as_bytes());
         let latest = {
             let t = shared().read().unwrap_or_else(|e| e.into_inner());
-            t.get(&key)
-                .map(|r| (r.read.clone(), r.root == *root, r.found_the_same()))
+            t.get(&key).map(|r| {
+                let is_it = r.root == *root && r.is_there();
+                (r.read.clone(), is_it, r.found_the_same())
+            })
         };
         let same = match latest {
             None => other(i),
@@ -694,7 +732,7 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Tol
     let key = slean_olean::archive::path_key(path.as_bytes());
     let t = shared().read().unwrap_or_else(|e| e.into_inner());
     let r = t.get(&key)?;
-    let Some(read) = r.read_into(root) else {
+    let Some(SharedRegion { read, .. }) = r.of_root(root) else {
         return matches!(r.read.source, Source::File(_)).then_some(None);
     };
     match read.source {
@@ -743,7 +781,7 @@ pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
     let read = {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
         let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-        r.read_into(root)?.clone()
+        r.of_root(root)?.read.clone()
     };
     let taken = read.digest.is_some().then(|| read.take_digest()).flatten();
     taken.or_else(|| crate::valid_cache::digest_file(path, &id))
@@ -752,10 +790,7 @@ pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
 /// spec 043 FR25: the seal at the end of the region file `path`, and what it says, this user's word for what is in the
 /// file; or what stock Lean says of a file that is no region file, and else why slean reads no such snapshot.
 pub fn seal_of(path: &str) -> Result<(String, Vec<String>), String> {
-    let e = |what: &str, e: std::io::Error| {
-        let e = slean_base::os_error::text(&e);
-        format!("failed to {what} file '{path}': {e}")
-    };
+    let e = |what: &str, e: std::io::Error| failed_to(what, path, &e);
     let file = std::fs::File::open(path).map_err(|x| e("open", x))?;
     let size = file.metadata().map_err(|x| e("stat", x))?.len();
     let header = Header::of(&file, size).map_err(|x| e("read", x))?;
@@ -844,17 +879,20 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         base_addr: loaded.base_addr,
         is_mmap: loaded.is_mmap,
         sealed: loaded.sealed.clone(),
+        readers: 0.into(),
         earlier: Vec::new(),
     };
+    region.is_read();
     let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-    let Some(was) = t.insert(key, region) else {
+    let Some(mut was) = t.insert(key, region) else {
         return;
     };
-    let mut earlier = was.earlier;
+    let mut earlier = std::mem::take(&mut was.earlier);
     if matches!(was.read.source, Source::File(_)) {
-        let (root, read) = (was.root, was.read);
-        earlier.push(Earlier { root, read });
+        earlier.push(was);
     }
+    // (what lay where this one does was the same)
+    earlier.retain(|e| e.buffer != loaded.buffer as usize);
     if let Some(now) = t.get_mut(&key) {
         now.earlier = earlier;
     }
@@ -865,7 +903,10 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
 enum Where {
     /// In the file, which is mapped at the region's base address.
     File,
-    /// In a copy at its base address.
+    /// The same, where a region of the same bytes was that all who read it have freed ([`map_again`]).
+    #[cfg(windows)]
+    Again,
+    /// In a copy at its base address: only of bytes that were given ([`read_bytes_with`]).
     AtBase,
     /// In a copy at another address, as something else lies at its base address.
     Elsewhere,
@@ -876,7 +917,15 @@ enum Where {
 impl Where {
     /// `CompactedRegion.isMemoryMapped`
     fn is_mmap(self) -> bool {
-        matches!(self, Where::File | Where::AtBase)
+        self.is_file() || self == Where::AtBase
+    }
+
+    fn is_file(self) -> bool {
+        #[cfg(windows)]
+        if self == Where::Again {
+            return true;
+        }
+        self == Where::File
     }
 }
 
@@ -896,20 +945,114 @@ fn freed_are_gone() -> bool {
     slean_base::debug("freed-gone")
 }
 
-/// The program is done with the region of `size` bytes at `buffer`: nothing can be read there any more, where [`freed_are_gone`]. (One on the
-/// heap, which shares its pages, stays as it is.)
+/// The program is done with the region of `size` bytes at `buffer`, which it read from `path`: nothing can be read there any more, where [`freed_are_gone`].
+/// (One on the heap, which shares its pages, stays as it is.) On Windows it's one less who was given it ([`let_go`]).
 ///
 /// # Safety
-/// A region that a read gave, which nobody else was given.
-pub(crate) unsafe fn close_freed(buffer: usize, size: usize) {
+/// A region that a read gave, once for each time that it was given. Nobody else was given it, where [`freed_are_gone`].
+pub(crate) unsafe fn close_freed(path: &str, buffer: usize, size: usize) {
     #[cfg(unix)]
     if freed_are_gone() && buffer.is_multiple_of(slean_os::page_size()) {
         // SAFETY: whole pages, of a mapping of this region alone: the caller's contract.
         let done = unsafe { slean_olean::archive::close(buffer as *mut u8, size) };
         done.expect("a freed region is still readable");
     }
-    #[cfg(not(unix))]
-    let _ = (buffer, size);
+    let _ = (path, size);
+    #[cfg(windows)]
+    let_go(slean_olean::archive::path_key(path.as_bytes()), buffer);
+}
+
+/// spec 003 FR17: on Windows one who was given the region at `buffer` of the file of key `key` is done with it. With the last of them a region that lies in
+/// its file goes from there, so that the program may write over the file. Its place stays taken, with nothing there: what slean keeps by an address means that
+/// region still, as on the other systems, where it stays.
+#[cfg(windows)]
+fn let_go(key: u128, buffer: usize) {
+    let its = |t: &SharedRegions| {
+        let mut all = t.get(&key)?.all();
+        let its = all.find(|r| r.buffer == buffer && r.is_in_its_file() && r.is_there())?;
+        // (before it goes: the same bytes are known by it, should they be read again)
+        Some(its.read.clone())
+    };
+    let Some(read) = its(&shared().read().unwrap_or_else(|e| e.into_inner())) else {
+        return;
+    };
+    read.take_digest();
+    // (nobody is given it meanwhile)
+    let t = shared().write().unwrap_or_else(|e| e.into_inner());
+    let mut all = t.get(&key).into_iter().flat_map(SharedRegion::all);
+    let its = all.find(|r| r.read.nth == read.nth && r.is_there());
+    let last = |r: &SharedRegion| r.readers.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) == 1;
+    if its.is_some_and(last) {
+        // SAFETY: a view that `map_at` or `map_again` made, and nothing of slean's reads a region that all have let go of.
+        unsafe { slean_olean::archive::take_out(buffer as *mut u8) };
+    }
+}
+
+/// spec 003 FR17: an import that this process keeps is given to somebody else as well: he was given its regions, too, `regions`, each by its path and its root, and
+/// frees them by himself. `false`, and none is his, where one of them isn't there any more, which can only be on Windows.
+pub fn are_read_again(regions: impl Iterator<Item = (String, usize)>) -> bool {
+    if !cfg!(windows) {
+        return true;
+    }
+    // (locked as a whole, so that nobody takes one from its place meanwhile)
+    let t = shared().read().unwrap_or_else(|e| e.into_inner());
+    let mut its = Vec::new();
+    for (path, root) in regions {
+        let key = slean_olean::archive::path_key(path.as_bytes());
+        // (what was made of a pack's rows is in no file)
+        let Some(latest) = t.get(&key) else {
+            continue;
+        };
+        match latest.of_root(root) {
+            Some(r) if r.is_there() => its.push(r),
+            None if matches!(latest.read.source, Source::Bytes(_)) => {}
+            _ => return false,
+        }
+    }
+    its.into_iter().for_each(SharedRegion::is_read);
+    true
+}
+
+/// What an import's first walk reads is let go of after the second ([`reading_for`]).
+fn read_for_now(key: u128, loaded: Loaded) -> Loaded {
+    let _ = key;
+    #[cfg(windows)]
+    LATER.with_borrow_mut(|l| {
+        if let Some(l) = l {
+            l.read.push((key, loaded.buffer as usize));
+        }
+    });
+    loaded
+}
+
+/// On Windows: the file `file` of the path of key `key`, `size` bytes long, at its base address `base`, where nothing is but was once a region of the path's with
+/// the same bytes that all have freed; and the digest of these. (It's this thread's turn to read the path, and nobody else puts anything there.)
+#[cfg(windows)]
+fn map_again(
+    file: slean_olean::archive::RawFile,
+    key: u128,
+    size: usize,
+    base: u64,
+) -> Option<(*mut u8, [u8; 32])> {
+    let was = {
+        let t = shared().read().unwrap_or_else(|e| e.into_inner());
+        let mut all = t.get(&key)?.all();
+        let its = all.find(|r| r.buffer as u64 == base && r.size == size && !r.is_there())?;
+        (*its.read.digest.as_ref()?.of.get()?)?
+    };
+    let at = base as *mut u8;
+    // SAFETY: an empty place, and what's put there is read while it's there.
+    unsafe {
+        let there = slean_olean::archive::put_back(file, size, at);
+        let digest = || slean_base::hash::digest(std::slice::from_raw_parts(at, size));
+        if there && digest() == was {
+            return Some((at, was));
+        }
+        if there {
+            slean_olean::archive::take_out(at);
+        }
+    }
+    None
 }
 
 /// Frees the bytes of a region refused by its read ([`finish`]), which nothing refers to.
@@ -921,6 +1064,8 @@ unsafe fn release(buffer: *mut u8, size: usize, lies: Where) {
     unsafe {
         match lies {
             Where::Heap => libc::free(buffer as *mut libc::c_void),
+            #[cfg(windows)]
+            Where::Again => slean_olean::archive::take_out(buffer),
             _ => slean_olean::archive::unmap_at(buffer, size),
         }
     }
@@ -969,7 +1114,7 @@ pub unsafe fn read_file_with(
     let key = slean_olean::archive::path_key(path.as_bytes());
     // (this thread's turn lasts until the region is noted, or refused)
     let _turn = match shareable.then(|| shared_or_turn(path, key, &deps)) {
-        Some(Ok(l)) => return Ok(l),
+        Some(Ok(l)) => return Ok(read_for_now(key, l)),
         Some(Err(turn)) => Some(turn),
         None => None,
     };
@@ -980,7 +1125,7 @@ pub unsafe fn read_file_with(
     slean_base::toolchain::note_another_s_module(path.as_ref());
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
         #[cfg(unix)]
-        let (file, file_id, told, size, header, buffer, lies, head, began) = {
+        let (file, file_id, told, size, header, buffer, lies, head, began, known) = {
             let cpath = CString::new(path)
                 .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
             // SAFETY: a valid C string.
@@ -1035,26 +1180,30 @@ pub unsafe fn read_file_with(
                     (p, lies)
                 }
             };
-            (file, file_id, told, size, header, buffer, lies, head, began)
+            (
+                file, file_id, told, size, header, buffer, lies, head, began, None,
+            )
         };
         #[cfg(windows)]
-        let (file, file_id, told, size, header, buffer, lies, head, began) = {
+        let (file, file_id, told, size, header, buffer, lies, head, began, known) = {
             use std::io::{Read, Seek, SeekFrom};
+            use std::os::windows::fs::OpenOptionsExt as _;
             use std::os::windows::io::AsRawHandle;
-            let mut file = std::fs::File::open(path)
-                .map_err(|e| format!("failed to open file '{path}': {e}"))?;
-            let meta = file
-                .metadata()
-                .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
+            use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ};
+            // (not while somebody writes it)
+            let mut how = std::fs::File::options();
+            how.read(true)
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
+            let mut file = how.open(path).map_err(|e| failed_to("open", path, &e))?;
+            let meta = file.metadata().map_err(|e| failed_to("stat", path, &e))?;
             let file_id = FileId::of(&meta);
             let told = told_if_needed(path, &file_id, policy, || false);
             let size = meta.len() as usize;
             let mut start = [0u8; HEADER_SIZE];
             let mut n = 0usize;
             while n < HEADER_SIZE {
-                let r = file
-                    .read(&mut start[n..])
-                    .map_err(|e| format!("failed to read file '{path}': {e}"))?;
+                let r = file.read(&mut start[n..]);
+                let r = r.map_err(|e| failed_to("read", path, &e))?;
                 if r == 0 {
                     break;
                 }
@@ -1063,10 +1212,19 @@ pub unsafe fn read_file_with(
             let header = Header::parse(&start[..n]).map_err(|w| w.at(path))?;
             let began = Head::new(&start[..n.min(size)]);
             let handle = file.as_raw_handle() as isize;
-            let at_base = slean_olean::archive::map_at(handle, 0, size, header.base_addr, false);
-            let (buffer, lies) = match at_base {
-                Ok(p) => (p, Where::File),
-                Err(_) => {
+            let base = header.base_addr;
+            let at_base = slean_olean::archive::map_at(handle, 0, size, base, false);
+            let again = || {
+                let (p, digest) = map_again(handle, key, size, base)?;
+                Some((p, Where::Again, Some(digest)))
+            };
+            let at_base = match at_base {
+                Ok(p) => Some((p, Where::File, None)),
+                Err(_) => shareable.then(again).flatten(),
+            };
+            let (buffer, lies, known) = match at_base {
+                Some(it) => it,
+                None => {
                     // (Lean's Windows reader names no mapping error.)
                     let (p, lies) = elsewhere(size, header.base_addr)
                         .ok_or_else(|| allocation_failed(path, size, 0))?;
@@ -1081,7 +1239,7 @@ pub unsafe fn read_file_with(
                             return Err(format!("failed to read file '{path}'"));
                         }
                     }
-                    (p, lies)
+                    (p, lies, None)
                 }
             };
             (
@@ -1094,6 +1252,7 @@ pub unsafe fn read_file_with(
                 lies,
                 None::<[u8; 16]>,
                 began,
+                known,
             )
         };
         // What will tell else, its digest: of any file that may be read again ([`again_and_again`]), or that
@@ -1120,7 +1279,7 @@ pub unsafe fn read_file_with(
             is_mmap,
             head: began,
         };
-        let digest = (wanted && !later).then(|| bytes.digest());
+        let digest = (wanted && !later).then(|| bytes.digest(known));
         if digest == Some(None) && !last {
             // SAFETY: nothing refers to the bytes yet.
             unsafe { release(buffer, size, lies) };
@@ -1168,7 +1327,7 @@ pub unsafe fn read_file_with(
     if shareable {
         shared_note(key, at, read, &dep_views, &loaded);
     }
-    Ok(loaded)
+    Ok(read_for_now(key, loaded))
 }
 
 /// spec 017 FR44: a region given as its file's bytes (a part of a `.slean`, decoded in memory),
@@ -1642,7 +1801,7 @@ unsafe fn finish(
         // SAFETY: the region's own mapping, the file's where `may` is true; nothing writes there once it's false.
         _ => unsafe { slean_olean::archive::let_write(buffer, size, may) },
     };
-    if lies == Where::File
+    if lies.is_file()
         && (fixed || policy.allow_code)
         && let Err(e) = writes(true)
     {
@@ -1651,7 +1810,7 @@ unsafe fn finish(
     // SAFETY: the reader stays inside the data section.
     match unsafe { r.read(&lib_relocs, closure_table) } {
         Ok(root) => {
-            if (fixed || lies != Where::File)
+            if (fixed || !lies.is_file())
                 && !policy.allow_code
                 && let Err(e) = writes(false)
             {
@@ -1970,7 +2129,8 @@ mod tests {
     /// hint at the mapping limit, and the read's error.
     #[test]
     fn region_read_failures_are_told_in_lean_v4_37s_words() {
-        let enomem = strerror_of(libc::ENOMEM);
+        use slean_rt::io::c_words;
+        let enomem = c_words(libc::ENOMEM);
         assert_eq!(
             allocation_failed("M.olean", 4096, 0),
             "failed to allocate 4096 bytes for file 'M.olean'"
@@ -1987,12 +2147,12 @@ mod tests {
             allocation_failed("M.olean", 4096, libc::EEXIST),
             format!(
                 "failed to allocate 4096 bytes for file 'M.olean' after mapping it failed: {}",
-                strerror_of(libc::EEXIST)
+                c_words(libc::EEXIST)
             )
         );
         assert_eq!(
-            read_failed("M.olean", Some(strerror_of(libc::EIO))),
-            format!("failed to read file 'M.olean': {}", strerror_of(libc::EIO))
+            read_failed("M.olean", Some(c_words(libc::EIO))),
+            format!("failed to read file 'M.olean': {}", c_words(libc::EIO))
         );
         assert_eq!(
             read_failed("M.olean", None),
@@ -2269,6 +2429,72 @@ mod tests {
             drop(map);
             std::fs::remove_file(&path).unwrap();
         }
+    }
+
+    /// spec 003 FR17: on Windows a program may write over a file once the region was freed as often as it was given, and not before: to who read it, to an import,
+    /// however often that walked over it, and to who got one again that was kept. What another version says lies elsewhere then, and the same bytes lie where
+    /// they lay.
+    #[test]
+    #[cfg(windows)]
+    fn a_region_goes_from_its_file_with_its_last_reader() {
+        let base = 0x23_4500_0000;
+        let dir = std::env::temp_dir().join(format!("slean-views-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("M.olean");
+        let path = path.to_str().unwrap();
+        let write = |text: &'static [u8]| std::fs::write(path, region_of(text, base));
+        // SAFETY: regions of the test's own.
+        let read = || unsafe { read_file_with(path, vec![], Policy::DATA) }.unwrap();
+        // SAFETY: once for each that was read, and it isn't looked at afterwards.
+        let free = |l: &Loaded| unsafe { close_freed(path, l.buffer as usize, l.size) };
+        let says = |l: &Loaded| (text_at(l.root as usize), l.buffer as u64 == base);
+
+        write(b"x").unwrap();
+        let (one, two) = (read(), read());
+        assert!(write(b"y").is_err());
+        free(&one);
+        assert_eq!(says(&two), ("x".into(), true));
+        assert!(write(b"y").is_err());
+        free(&two);
+        write(b"x").unwrap();
+        let import = || reading_for(an_import(), read);
+        let first = import();
+        let kept = || [(path.to_owned(), first.root as usize)].into_iter();
+        assert!(import().buffer == first.buffer && are_read_again(kept()));
+        for _ in 0..3 {
+            assert_eq!(says(&first), ("x".into(), true));
+            assert!(write(b"y").is_err());
+            free(&first);
+        }
+        assert!(!are_read_again(kept()));
+        write(b"y").unwrap();
+        let other = read();
+        assert_eq!(says(&other), ("y".into(), false));
+        write(b"x").unwrap();
+        let again = read();
+        assert_eq!(says(&again), ("x".into(), true));
+        assert_eq!(says(&other), ("y".into(), false));
+        // while others read it and free it
+        slean_base::sync::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..200 {
+                        let its = read();
+                        assert_eq!(says(&its), ("x".into(), true));
+                        free(&its);
+                    }
+                });
+            }
+        });
+        free(&again);
+        for _ in 0..200 {
+            let its = read();
+            assert_eq!(says(&its), ("x".into(), true));
+            free(&its);
+            write(b"y").unwrap();
+            write(b"x").unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 011 FR32: the rule of an import, held at each of its steps. Another version of a module's file is

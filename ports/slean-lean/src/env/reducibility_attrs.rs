@@ -4,9 +4,9 @@
 //! local state, the status writes, and the attribute handler's checks (`validate`, `addAttr`).
 
 use crate::data::monad::Dict;
-use crate::env::environment::{add_entry, get_module_idx_for_q, module_entries_for_names};
+use crate::env::environment::{add_entry, get_module_idx_for_q, imported_module_entries};
 use crate::env::scoped_env_extension as scoped;
-use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Monad, Name};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::WriteLogApi as _;
@@ -20,7 +20,6 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{SMapExt, TreeMapExt};
-use std::cmp::Ordering;
 
 type Status = Boxed<ReducibilityStatus>;
 type CoreExt = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -70,35 +69,6 @@ fn extra_ext() -> &'static ScopedEnvExtension<Obj, Obj, Obj> {
 fn status_of(o: &Obj) -> ReducibilityStatus {
     Status::cast_ref(o).get()
 }
-/// `Array.binSearch` of `(declName, _)` by `Name.quickLt` on the first components: Lean's index
-/// sequence.
-fn bin_search<'a>(es: &'a LArray<Obj>, k: &Name) -> Option<&'a Obj> {
-    let n = es.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = es.get(m)?;
-        match quick_cmp(Prod::<Name, Obj>::cast_ref(a).fst(), k) {
-            Ordering::Less => {
-                if m < hi {
-                    lo = m + 1;
-                } else {
-                    return None;
-                }
-            }
-            Ordering::Greater => {
-                if m == 0 || m - 1 < lo {
-                    return None;
-                }
-                hi = m - 1;
-            }
-            Ordering::Equal => return Some(a),
-        }
-    }
-}
 
 /// `getReducibilityStatusCore env declName`: a pure function of the environment object and the
 /// name, memoized per thread by their identities (slean-env's `IdMemo`, which holds both; the
@@ -142,10 +112,10 @@ pub fn reducibility_status_in(
 ) -> ReducibilityStatus {
     let inst = Inhabited::mk(CORE_DEFAULT.get().clone());
     let es = slean_record::unrecorded(|| {
-        module_entries_for_names(inst, core_ext(), env, idx, OLeanLevel::Exported)
+        imported_module_entries(inst, core_ext(), env, idx, OLeanLevel::Exported)
     });
-    bin_search(&es, n)
-        .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))
+    crate::env::pack_read::module_pair(es, n)
+        .map(|status| status_of(&status))
         .unwrap_or(ReducibilityStatus::Semireducible)
 }
 
@@ -256,6 +226,7 @@ pub fn set_reducibility_status_core(
 /// `addAttr`, private): ported at `CoreM`.
 pub mod handler {
     use super::*;
+    use crate::core::rt::message::cat;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
     use lean_types::lean::exception::Exception;
@@ -293,13 +264,6 @@ pub mod handler {
     fn text(s: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
-    /// `m!` interpolation: the pieces composed left to right.
-    fn cat(parts: Vec<MessageData>) -> MessageData {
-        let mut it = parts.into_iter();
-        let first = it.next().unwrap_or_else(|| text(""));
-        it.fold(first, MessageData::compose)
-    }
-
     /// `throwUnknownConstant constName` at `CoreM` (Lean.Exception): `Unknown constant` at the
     /// current reference, `mkUnknownIdentifierMessageCore`'s note added when the name is a
     /// private or privately imported declaration, tagged `unknownIdentifierMessageTag`.

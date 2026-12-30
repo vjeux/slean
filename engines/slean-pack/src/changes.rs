@@ -5,10 +5,9 @@
 //! or by the order of the imports isn't the answer for a name.
 
 use crate::adapter::{Error, PartInfo, part_infos};
+use crate::form::gathered::{Gathered, Map};
 use crate::format::{ConstRow, NONE, Ref, const_kind};
-use crate::merge::{Map, thaw_pack_tables};
 use crate::raw::{Consts, Error as PackError, Lists, Pack, Values};
-use crate::tables::{ListTable, ValueTable};
 use crate::terms::TermTables;
 use slean_base::hash::string_hash;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
@@ -268,6 +267,7 @@ pub const BY_NAME: &[(NameLit, Key, As)] = &[
     (name!("Lean.auxParentProjInfoExt"), Key::First, As::Entry),
     (name!("Lean.Meta.congrKindsExt"), Key::First, As::Entry),
     (name!("Lean.Meta.funIndInfoExt"), Key::First, As::Entry),
+    (name!("Lean.Meta.structuralRecArgPosExt"), Key::First, As::Entry),
     (name!("_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.sparseCasesOnInfoExt"), Key::First, As::Entry),
     (name!("Lean.Elab.Structural.eqnInfoExt"), Key::First, As::Entry),
     (name!("Lean.Elab.WF.eqnInfoExt"), Key::First, As::Entry),
@@ -333,20 +333,26 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Elab.Do.controlInfoElemAttribute"),
     name!("Lean.Elab.Do.doElemElabAttribute"),
     name!("Lean.Elab.Tactic.Do.SpecAttr.mvcgenSimpExt"),
+    name!("Lean.Elab.Tactic.Do.SpecAttr.mvcgenSimpExt.moduleSummary"),
     name!("Lean.Elab.Tactic.Grind.grindTacElabAttribute"),
     name!("Lean.Elab.Tactic.Grind.symDSimprocElabAttribute"),
     name!("Lean.Elab.Tactic.Grind.symDischargerElabAttribute"),
     name!("Lean.Elab.Tactic.Grind.symSimprocElabAttribute"),
     name!("Lean.Elab.Tactic.Omega.bitvec_to_nat"),
+    name!("Lean.Elab.Tactic.Omega.bitvec_to_nat.moduleSummary"),
     name!("Lean.Elab.Tactic.Try.trySuggestionExtension"),
     name!("Lean.Elab.Tactic.Try.tryTacticElabAttribute"),
     name!("Lean.Elab.Tactic.VCGen.frameProcExt"),
+    name!("Lean.Elab.Tactic.VCGen.rintroExt"),
+    name!("Lean.Elab.Tactic.VCGen.vcgenSimpExt"),
     name!("Lean.Elab.Tactic.tacticElabAttribute"),
     name!("Lean.Elab.Term.Quotation.precheckAttribute"),
     name!("Lean.Elab.Term.termElabAttribute"),
     name!("Lean.Elab.WF.wfPreprocessSimpExtension"),
+    name!("Lean.Elab.WF.wfPreprocessSimpExtension.moduleSummary"),
     name!("Lean.Elab.deprecatedArgExt"),
     name!("Lean.Elab.deprecatedSyntaxExt"),
+    name!("Lean.Elab.deprecatedSyntaxReplacementExt"),
     name!("Lean.Elab.macroAttribute"),
     name!("Lean.LibrarySuggestions.librarySuggestionsAttr"),
     name!("Lean.LibrarySuggestions.librarySuggestionsExt"),
@@ -365,11 +371,17 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Meta.Grind.homoSourceTypesExt"),
     name!("Lean.Meta.Grind.liaExt"),
     name!("Lean.Meta.Grind.normExt"),
+    name!("Lean.Meta.Grind.normExt.moduleSummary"),
+    name!("Lean.Meta.Grind.normSymExt"),
     name!("Lean.Meta.Monotonicity.monotoneExt"),
     name!("Lean.Meta.NormCast.normCastExt.down"),
+    name!("Lean.Meta.NormCast.normCastExt.down.moduleSummary"),
     name!("Lean.Meta.NormCast.normCastExt.squash"),
+    name!("Lean.Meta.NormCast.normCastExt.squash.moduleSummary"),
     name!("Lean.Meta.NormCast.normCastExt.up"),
+    name!("Lean.Meta.NormCast.normCastExt.up.moduleSummary"),
     name!("Lean.Meta.NormCast.pushCastExt"),
+    name!("Lean.Meta.NormCast.pushCastExt.moduleSummary"),
     name!("Lean.Meta.Rfl.reflExt"),
     name!("Lean.Meta.Simp.simprocDeclExt"),
     name!("Lean.Meta.Simp.simprocExtension"),
@@ -378,6 +390,7 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Meta.Symm.symmExt"),
     name!("Lean.Meta.Tactic.BVDecide.bvNormalizeExt"),
     name!("Lean.Meta.Tactic.BVDecide.metaIntToBitVecExt"),
+    name!("Lean.Meta.Tactic.BVDecide.metaIntToBitVecExt.moduleSummary"),
     name!("Lean.Meta.Tactic.BVDecide.symIntToBitVecExt"),
     name!("Lean.Meta.Tactic.Cbv.cbvSimprocDeclExt"),
     name!("Lean.Meta.coeExt"),
@@ -386,8 +399,11 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.Meta.defaultInstanceExtension"),
     name!("Lean.Meta.eqnOptionsExt"),
     name!("Lean.Meta.instanceExtension"),
+    name!("Lean.Meta.instanceExtension.moduleSummary"),
     name!("Lean.Meta.sevalSimpExtension"),
+    name!("Lean.Meta.sevalSimpExtension.moduleSummary"),
     name!("Lean.Meta.simpExtension"),
+    name!("Lean.Meta.simpExtension.moduleSummary"),
     name!("Lean.Meta.unificationHintExtension"),
     name!("Lean.Parser.Tactic.Doc.knownTacticTagExt"),
     name!("Lean.Parser.Tactic.Doc.tacticAlternativeExt"),
@@ -409,6 +425,7 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.aliasExtension"),
     name!("Lean.attributeExtension"),
     name!("Lean.bool_to_prop"),
+    name!("Lean.bool_to_prop.moduleSummary"),
     name!("Lean.builtinInitAttr"),
     name!("Lean.deprecatedModuleExt"),
     name!("Lean.errorExplanationExt"),
@@ -417,6 +434,7 @@ pub const UNNOTED: &[NameLit] = &[
     name!("Lean.indirectModUseExt"),
     name!("Lean.regularInitAttr"),
     name!("Std.Internal.treeTacExt"),
+    name!("Std.Internal.treeTacExt.moduleSummary"),
     name!("_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt"),
     name!("_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt"),
     name!("_private.Lean.Elab.Tactic.Grind.Annotated.0.Lean.Elab.Tactic.Grind.grindAnnotatedExt"),
@@ -426,6 +444,7 @@ pub const UNNOTED: &[NameLit] = &[
     name!("_private.Lean.ExtraModUses.0.Lean.isExtraRevModUseExt"),
     name!("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerDenyListExt"),
     name!("_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsSimpExtension"),
+    name!("_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsSimpExtension.moduleSummary"),
     name!("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.symbolPrioExt"),
     name!("_private.Lean.Widget.UserWidget.0.Lean.Widget.moduleRegistry"),
     name!("_private.Lean.Widget.UserWidget.0.Lean.Widget.panelWidgetsExt"),
@@ -521,8 +540,8 @@ impl Side<'_> {
                 level.into(),
                 self.map.list(level_params)?,
                 self.map.expr(ty)?,
-                some(value, &|x| self.map.expr(x))?,
-                some(extra, &|x| self.map.value(x))?,
+                some(value, &|x| Ok(self.map.expr(x)?))?,
+                some(extra, &|x| Ok(self.map.value(x)?))?,
             ];
             self.row(name, says)
         };
@@ -598,10 +617,10 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
         let its = all.get_mut(part.module as usize);
         let its = its.ok_or_else(|| bad("a part's module"))?;
         for id in part.consts.0..part.consts.1 {
-            its.push(terms.name(consts.get(id)?.name)?.hash());
+            its.push(terms.name_hash(consts.get(id)?.name)?);
         }
         for name in lists.get(part.extra)? {
-            its.push(terms.name(name)?.hash());
+            its.push(terms.name_hash(name)?);
         }
         for table in values.get(part.entries)?.fields() {
             let Ref::Value(table) = table? else {
@@ -629,7 +648,7 @@ pub fn names_in(pack: &Pack) -> Result<Vec<Vec<u64>>> {
                 let Ref::Name(about) = about else {
                     return Err(bad("an entry that is about a name"));
                 };
-                its.push(terms.name(about)?.hash());
+                its.push(terms.name_hash(about)?);
             }
         }
     }
@@ -647,7 +666,7 @@ pub fn functions_beside(pack: &Pack) -> Result<Vec<u64>> {
     let mut all = Vec::new();
     for part in part_infos(pack)?.iter().filter(|part| !part.is_module) {
         for name in lists.get(part.extra)? {
-            all.push(terms.name(name)?.hash());
+            all.push(terms.name_hash(name)?);
         }
     }
     all.sort_unstable();
@@ -655,15 +674,10 @@ pub fn functions_beside(pack: &Pack) -> Result<Vec<u64>> {
     Ok(all)
 }
 
-/// The same of a module that stock Lean wrote, `olean` and the files beside it.
-pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
-    let mut images = vec![Image::open_module(olean)?];
-    let ir = [FilePart::IrSig, FilePart::Ir].map(|p| p.beside(olean));
-    if ir.iter().all(|f| f.exists()) {
-        images.push(Image::open_chain(&ir)?);
-    }
+/// The same of a module that's in no pack but in `files`, Lean's own.
+pub fn names_in_files(files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
     let mut all = Vec::new();
-    for img in images {
+    for img in images_of(files)? {
         for part in img.parts() {
             let m = ModuleData::read(&img, part.root())?;
             let mut names: Vec<_> = m
@@ -693,6 +707,66 @@ pub fn names_in_olean(olean: &Path) -> Result<Vec<u64>> {
     all.sort_unstable();
     all.dedup();
     Ok(all)
+}
+
+/// Hashes of names, looked for in files of Lean's own as words. A name is an object there that has its hash in it, at an address that 8 divides (where [`names_in_files`] and Lean's programs
+/// read it), but for the name without parts, which is none. So a module in whose files one is no word says nothing of the name, and its code doesn't name it; and nobody has to look at what its
+/// objects are, thousands of modules' for the few names of an edit.
+pub struct Words<'a> {
+    hashes: &'a BTreeSet<u64>,
+    /// Which two bytes one of them ends in, a bit for each. (An address has none there, and an object's head few.)
+    ends: Box<[u64; 1024]>,
+}
+
+impl<'a> Words<'a> {
+    pub fn of(hashes: &'a BTreeSet<u64>) -> Words<'a> {
+        let mut ends = Box::new([0; 1024]);
+        for hash in hashes {
+            let end = (hash >> 48) as usize;
+            ends[end / 64] |= 1 << (end % 64);
+        }
+        Words { hashes, ends }
+    }
+
+    /// Those that are words in one of `files`, and the one of the name without parts, if it's among them.
+    pub fn in_files(&self, files: &[(FilePart, &Path)]) -> Result<Vec<u64>> {
+        const NO_PARTS: u64 = slean_base::names::ANONYMOUS_HASH;
+        let mut found: BTreeSet<u64> = self.hashes.get(&NO_PARTS).into_iter().copied().collect();
+        for img in images_of(files)? {
+            for part in img.parts() {
+                // (an address that 8 divides is such a place in the file, too, where the one that the file begins at is)
+                if !part.base().is_multiple_of(8) {
+                    return Err(Error::Pack(PackError::Truncated("a file's address")));
+                }
+                for word in part.bytes().as_chunks::<8>().0 {
+                    let word = u64::from_le_bytes(*word);
+                    let end = (word >> 48) as usize;
+                    if self.ends[end / 64] >> (end % 64) & 1 == 1 && self.hashes.contains(&word) {
+                        found.insert(word);
+                    }
+                }
+            }
+        }
+        Ok(found.into_iter().collect())
+    }
+}
+
+/// The files of a module as they were saved: the data's together, and the code's.
+pub(crate) fn images_of(files: &[(FilePart, &Path)]) -> Result<Vec<Image>> {
+    let mut images = Vec::new();
+    for chain in [&FilePart::DATA[..], &FilePart::CODE[..]] {
+        let its = |part: &FilePart| {
+            files
+                .iter()
+                .find(|(of, _)| of == part)
+                .map(|(_, file)| file)
+        };
+        let its: Vec<_> = chain.iter().filter_map(its).collect();
+        if !its.is_empty() {
+            images.push(Image::open_chain(&its)?);
+        }
+    }
+    Ok(images)
 }
 
 /// How the rows `new` differ from `old`, each for a name.
@@ -755,24 +829,20 @@ pub fn steps(old: &Pack, new: &Pack) -> Result<[std::result::Result<Changed, Str
     if old.modules()?.len() != 1 || new.modules()?.len() != 1 {
         return each(Err("a pack of several modules"));
     }
-    if (old.profile, old.toolchain) != (new.profile, new.toolchain) {
-        return each(Err("another Lean's"));
+    if old.profile != new.profile {
+        return each(Err("what it is"));
     }
     let store = Store::new();
-    let mut b = store.builder();
-    let (mut values, mut lists) = (ValueTable::default(), ListTable::new());
+    let mut all = Gathered::new(store.builder());
     let mut side = |p| {
-        let terms = TermTables::of(p)?;
-        let ids = terms.thaw_into(&mut b)?;
-        let scratch = (&mut Vec::new(), &mut Vec::new());
         Ok::<_, Error>(Side {
-            terms,
+            terms: TermTables::of(p)?,
             values: p.values()?,
             lists: p.lists()?,
             consts: p.consts()?,
             module: p.modules()?.get(0)?.name,
             parts: part_infos(p)?,
-            map: thaw_pack_tables(p, ids, &mut values, &mut lists, 0, 0, scratch.0, scratch.1)?,
+            map: all.add(p)?,
         })
     };
     let (mut old, mut new) = (side(old)?, side(new)?);

@@ -30,13 +30,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 017 FR45), the object must be installed as the dependency's package pack,
       `cdn.package.slean` (FR22), its Lake files not fetched (FR23: the pack holds them), no
-      `.olean` file written, only the other dependency and the workspace built (the raw pack it made kept in the
-      cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
-      object while the workspace is described (FR9), and after `lake clean` a build installs it
-      again rather than building it (FR4), linking the raw pack the first install kept (FR24).
-      An object of two packages lies in the directory of each: with `lake env`, `lean`, a program and
-      `leanchecker` find the modules where stock Lean does, after one is edited, forged, deleted, updated
-      or cleaned (FR22, spec 017 FR80).
+      `.olean` file written, only the other dependency and the workspace built, and a second build must fetch
+      and build nothing; its first build prefetches the object while the workspace is described (FR9), and after
+      `lake clean` a build installs it again rather than building it (FR4): the one copy in the cache (FR24).
       The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
       slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
       An object of two packages lies in the directory of each: with `lake env`, `lean`, a program and
@@ -567,23 +563,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         .skip(before_clean)
         .map(|l| format!("{l}\n"))
         .collect();
-    // spec 035 FR24: installed as a link to the raw pack the first native install kept in the
-    // cache (one copy), not decoded again.
+    // spec 035 FR24: it's the file that is in the cache, and no other of it is there.
     let kept: Vec<PathBuf> = std::fs::read_dir(cache.join("slean/cdn"))
         .map(|rd| {
             rd.filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.to_string_lossy().ends_with(".raw.slean"))
+                .filter(|p| slean_base::part::Part::Slean.is(p))
                 .collect()
         })
         .unwrap_or_default();
-    #[cfg(unix)]
-    let linked = {
-        use std::os::unix::fs::MetadataExt as _;
-        let ino = |p: &Path| std::fs::metadata(p).map(|m| (m.dev(), m.ino())).ok();
-        kept.len() == 1 && ino(&kept[0]).is_some() && ino(&kept[0]) == ino(&store)
-    };
-    #[cfg(not(unix))]
-    let linked = kept.len() == 1;
+    let linked = kept.len() == 1 && slean_olean::file::same_file(&kept[0], &store);
     let refilled = clean.code == 0
         && c1.code == 0
         && c1.out.contains("Built Consumer")
@@ -597,14 +585,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "10. native, lake clean, build   exit {}  {}",
         c1.code,
         if refilled {
-            "the dependency's package pack prefetched and linked from the one the first install kept, not built"
+            "the dependency's package pack linked from the cache again, not built"
         } else {
             "WRONG"
         }
     );
     if !refilled {
         failures.push(format!(
-            "a native build after lake clean (store {}, linked from the kept pack {linked}, kept {kept:?}):\n{}{}\n{}{}\nSLEAN_LOG=cdn since the clean:\n{clog}",
+            "a native build after lake clean (store {}, the one file in the cache {linked}, there {kept:?}):\n{}{}\n{}{}\nSLEAN_LOG=cdn since the clean:\n{clog}",
             store.is_file(),
             clean.out,
             clean.err,

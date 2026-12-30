@@ -61,12 +61,9 @@ pub fn room() -> Option<Room> {
     match ROOM.compare_exchange(NOWHERE, mine, SeqCst, SeqCst) {
         Ok(_) => there(mine),
         Err(first) => {
+            let Room { at, len } = Room::of(mine);
             // SAFETY: the addresses reserved above, which nobody else knows of.
-            #[cfg(target_os = "linux")]
-            unsafe {
-                let Room { at, len } = Room::of(mine);
-                libc::munmap(at as *mut core::ffi::c_void, len)
-            };
+            unsafe { super::pages::free(at, len) };
             there(first)
         }
     }
@@ -74,20 +71,11 @@ pub fn room() -> Option<Room> {
 
 /// 2^`size` new addresses, as [`ROOM`] has them.
 fn reserve(size: u32) -> Option<usize> {
-    // SAFETY: new addresses, wherever the system has them, and no memory below them.
     #[cfg(target_os = "linux")]
-    unsafe {
-        let (len, flags) = (
-            1 << size,
-            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE,
-        );
-        let at = libc::mmap(core::ptr::null_mut(), len, libc::PROT_NONE, flags, -1, 0);
-        if at == libc::MAP_FAILED {
-            return None;
-        }
-        // (a dump of the process would have all of it, and whoever writes one would read all of it)
-        libc::madvise(at, len, libc::MADV_DONTDUMP);
-        Some(at as usize | size as usize)
+    {
+        let at = super::pages::reserve(1 << size)?;
+        super::pages::is_in_no_dump(at, 1 << size);
+        Some(at | size as usize)
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -125,9 +113,28 @@ pub fn made_by(maker: Maker) {
 /// Somebody read at `addr`, where nothing can be read.
 pub fn read(addr: usize) -> Answer {
     match MAKER.there() {
-        Some(maker) if is_late(addr) => (maker.read)(addr),
+        Some(maker) if is_late(addr) => answering(|| (maker.read)(addr)),
         _ => Answer::NotOurs,
     }
+}
+
+thread_local! {
+    /// Whether the calling thread is in a signal's handler that makes what it was about to read ([`answers`]). (It's a word of the thread's own memory: a handler may
+    /// ask for it.)
+    static ANSWERS: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Whether this is a signal's handler that makes what the thread was about to read: it may wait for nobody, since the thread itself may have begun with what it needs.
+pub fn answers() -> bool {
+    ANSWERS.with(core::cell::Cell::get)
+}
+
+/// `f`, as such a handler.
+pub(crate) fn answering<T>(f: impl FnOnce() -> T) -> T {
+    let before = ANSWERS.with(|answers| answers.replace(true));
+    let its = f();
+    ANSWERS.with(|answers| answers.set(before));
+    its
 }
 
 /// The process's handler for such reads, which asks [`read`]: said by the runtime, which has it.

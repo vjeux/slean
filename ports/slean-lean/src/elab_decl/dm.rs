@@ -271,16 +271,7 @@ pub use crate::core::rt::names::name as name_of;
 pub use crate::core::rt::message::of_str as text;
 
 /// `m!"…"`: the chunks in order, each `toMessageData`'d, appended left to right (`expandInterpolatedStr`).
-pub fn msg(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    // An `m!` of no nonempty chunk is `toMessageData ""`.
-    let mut it = parts.into_iter();
-    let Some(first) = it.next() else {
-        return text("");
-    };
-    it.fold(first, compose)
-}
+pub use crate::core::rt::message::cat as msg;
 
 /// `toMessageData e` of an expression (`MessageData.ofExpr`).
 pub fn of_expr(e: &Expr) -> lean_types::lean::message::MessageData {

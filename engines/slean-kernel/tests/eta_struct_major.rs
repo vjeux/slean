@@ -25,10 +25,7 @@ fn verdict(text: &'static str) -> Result<(), CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-        let opts = CheckOptions {
-            threads: 2,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
             .ok();
     });

@@ -11,6 +11,7 @@
 
 use crate::core::rt::message as msg;
 use crate::core::rt::monad_env::eval_const;
+use crate::elab::port_util::arg;
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
@@ -924,11 +925,6 @@ pub fn doc_m_exec_get_names(t: &mut TermM<'_>, ids: &Syntax) -> R<LArray<LOption
         }
     }
     Ok(LArray::from_vec(out))
-}
-
-/// `stx[i]`.
-pub fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `DocArg.syntax`: the syntax an argument was drawn from.

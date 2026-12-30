@@ -1,5 +1,6 @@
 //! slean_lean::env::import_walk: an import's walk over its modules, as stock Lean's.
 
+use slean_pack::form::layout::module;
 use std::path::Path;
 
 /// What the `lean` of the toolchain `of` prints for `env_import_walk.lean ARGS`, which says how the lines read; with `threads` of them.
@@ -163,10 +164,10 @@ fn an_error_leaves_no_module_that_its_import_was_in() {
 }
 
 /// spec 012 FR2, spec 017 FR58: a module's pack that opens, and says what it imports, and that can't be built, ends the import where Lean would read the
-/// module: with that error, which names the file, though the walk came to another one behind it; and what's left is what Lean had come to there.
+/// module: with that error, which names the file, though the walk came to another one behind it; and what's left is what Lean had come to there. So does a constant that can't be read: on Lean
+/// 4.37 an import makes them all, for its prefix trees. (On `main` it reads none, spec 012 FR45, and whoever asks for one is told.)
 #[test]
 fn what_cannot_be_built_ends_an_import_where_lean_reads_it() {
-    use slean_pack::format::{CONST_ROW_LEN, SectionKind};
     let toolchains = slean_test_env::stock_lean().zip(slean_test_env::slean_toolchain());
     let Some((stock, slean)) = toolchains else {
         return;
@@ -183,16 +184,24 @@ fn what_cannot_be_built_ends_an_import_where_lean_reads_it() {
     // (as it is, `D` is no error: the one that isn't there is)
     let right = leaves(&slean, &dir, &["A", "B"]);
     assert!(right.ends_with(" | #[A, D] | [A, D]"), "{right}");
-    // Its constant has a kind that there isn't, in a pack that says so of itself.
     let path = dir.join("D.slean");
-    let mut raw = std::fs::read(&path).unwrap();
-    let pack = slean_pack::raw::Pack::of_bytes(raw.clone()).unwrap();
-    let (constants, _) = pack.section(SectionKind::Const).unwrap();
-    let from = constants.as_ptr().addr() - pack.bytes().as_ptr().addr();
-    let rows = raw[from..from + constants.len()].chunks_mut(CONST_ROW_LEN);
-    // (its kind lies behind its name's 32 bits)
-    rows.for_each(|row| row[4] = 0xff);
-    std::fs::write(&path, slean_pack::write::sealed_again(raw)).unwrap();
+    let its = std::fs::read(&path).unwrap();
+    let changed = || slean_pack::form::changed::Apart::of(&its).unwrap();
+    // What it says are its entries are none, in a pack that says so of itself: they're its imports.
+    let mut wrong = changed();
+    let imports = wrong.word_of_module(0, module::IMPORTS).unwrap().to_vec();
+    let entries = wrong.word_of_module(0, module::ENTRIES).unwrap();
+    entries.copy_from_slice(&imports);
+    std::fs::write(&path, wrong.file()).unwrap();
+    let said = leaves(&slean, &dir, &["A", "B"]);
+    assert!(
+        said.starts_with("failed to read './D.slean': ") && said.ends_with(" | #[A] | [A]"),
+        "{said}"
+    );
+    // Its constant has a kind that there isn't.
+    let mut wrong = changed();
+    wrong.no_constants().unwrap();
+    std::fs::write(&path, wrong.file()).unwrap();
     let said = leaves(&slean, &dir, &["A", "B"]);
     assert!(
         said.starts_with("failed to read './D.slean': ") && said.ends_with(" | #[A] | [A]"),

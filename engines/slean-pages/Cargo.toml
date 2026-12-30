@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# For tests: pages of another size than the system's (`memory::a_page`).
+testing = []
+
 [dependencies]
 libc = { workspace = true }
 lean-obj = { path = "../lean-obj" }
@@ -16,4 +20,5 @@ slean-pack = { path = "../slean-pack" }
 slean-term = { path = "../slean-term" }
 
 [dev-dependencies]
+slean-pack = { path = "../slean-pack", features = ["testing"] }
 slean-test-env = { path = "../slean-test-env" }

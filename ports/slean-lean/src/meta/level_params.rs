@@ -100,7 +100,7 @@ impl Ilp<'_> {
         }
         let r = self.visit_core(e);
         if shared {
-            self.cache.insert(e.clone(), r.clone());
+            slean_base::mem::with_room(&mut self.cache).insert(e.clone(), r.clone());
         }
         r
     }

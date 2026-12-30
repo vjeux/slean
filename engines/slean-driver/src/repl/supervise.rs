@@ -131,7 +131,7 @@ fn connect_or_start(sock: &std::path::Path) -> Result<ReplStream, String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log);
-    slean_base::thread::with_room(|| cmd.spawn()).map_err(|e| {
+    slean_base::starts::spawn(&mut cmd).map_err(|e| {
         format!(
             "slean repl: cannot start a server at {}: {e}",
             sock.display()
@@ -233,7 +233,7 @@ impl Worker {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
-        let mut child = slean_base::thread::with_room(|| worker.spawn())
+        let mut child = slean_base::starts::spawn(&mut worker)
             .map_err(|e| format!("slean repl: cannot start its worker: {e}"))?;
         let stdin = child.stdin.take();
         let stdout = child

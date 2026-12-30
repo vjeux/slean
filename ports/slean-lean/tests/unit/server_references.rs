@@ -48,21 +48,9 @@ fn a_held_ilean_loads_from_its_tree() {
     let held = d.join("build/lib/lean/Lib");
     std::fs::create_dir_all(&held).unwrap();
     // A module pack holding it (spec 017 FR62).
-    let pack = slean_pack::write::to_bytes(
-        slean_pack::format::Profile::Module,
-        "t",
-        &[
-            slean_pack::write::Section {
-                kind: slean_pack::format::SectionKind::Str,
-                level: 0,
-                rows: 1,
-                bytes: vec![7u8; 10],
-            },
-            slean_pack::ilean::module_section(&slean_base::name!("Lib.A").into(), json.as_bytes()),
-            slean_pack::lake_traces::slot_section(),
-        ],
-    )
-    .0;
+    let module = slean_base::name!("Lib.A").into();
+    let ilean = slean_pack::ilean::section(json.as_bytes());
+    let pack = slean_pack::adapter::empty_module(&module, vec![ilean]);
     std::fs::write(held.join("A.slean"), pack).unwrap();
     let loose = d.join("loose");
     std::fs::create_dir_all(&loose).unwrap();

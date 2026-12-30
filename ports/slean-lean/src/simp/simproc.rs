@@ -599,39 +599,6 @@ fn simproc_decl_state(
     ))
 }
 
-/// `as.binSearch k lt` (`Array.binSearch` with its default bounds) for `lt` comparing declaration
-/// names by `Name.quickLt` (`SimprocDecl.lt`).
-fn bin_search_decl(
-    es: &LArray<Obj>,
-    decl_name: &Name,
-) -> Option<lean_types::lean::meta::tactic::simp::simproc::SimprocDecl> {
-    use lean_types::lean::meta::tactic::simp::simproc::{SimprocDecl, SimprocDeclApi};
-    let lt = |a: &Name, b: &Name| crate::data::data::name::quick_lt(a, b);
-    let n = es.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
-    loop {
-        let m = (lo + hi) / 2;
-        let a = SimprocDecl::cast_ref(es.get(m).expect("in bounds"));
-        if lt(a.decl_name(), decl_name) {
-            if m + 1 <= hi {
-                lo = m + 1;
-            } else {
-                return None;
-            }
-        } else if lt(decl_name, a.decl_name()) {
-            if m == 0 || m - 1 < lo {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(a.clone());
-        }
-    }
-}
-
 /// `getSimprocDeclKeys? declName`: an imported declaration's keys from its module's entries, a
 /// local one's from the new entries, else a builtin's.
 pub fn get_simproc_decl_keys_q(
@@ -652,14 +619,18 @@ pub fn get_simproc_decl_keys_q(
                     .clone()
                     .into_obj(),
             );
-            let es = crate::env::environment::get_module_entries(
+            let es = crate::env::environment::asked_module_entries(
                 inst,
                 simproc_decl_ext(),
                 &env,
                 mod_idx,
                 lean_types::lean::environment::OLeanLevel::Exported,
             );
-            bin_search_decl(&es, decl_name).map(|d| d.keys().clone())
+            let its = crate::env::pack_read::named_entry(es, decl_name);
+            its.map(|d| {
+                let d = lean_types::lean::meta::tactic::simp::simproc::SimprocDecl::cast_ref(&d);
+                d.keys().clone()
+            })
         }
         None => lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
             Name,
@@ -777,10 +748,22 @@ pub fn get_simproc_from_decl_impl(
     opts: &lean_types::lean::data::options::Options,
     decl_name: &Name,
 ) -> IoRes<Proc> {
-    let Some(info) = crate::env::environment::find_q(env.clone(), decl_name.clone(), false)
-        .get()
-        .cloned()
-    else {
+    use crate::env::environment::{eval_const, find, type_among};
+    let types = [N_SIMPROC_TYPE.get(), N_DSIMPROC_TYPE.get()];
+    match type_among(env, decl_name, &types) {
+        Some(Some(0)) => {
+            return Ok(Proc::inl(of_except(eval_const(
+                env, opts, decl_name, true,
+            ))?));
+        }
+        Some(Some(_)) => {
+            return Ok(Proc::inr(of_except(eval_const(
+                env, opts, decl_name, true,
+            ))?));
+        }
+        _ => {}
+    }
+    let Some(info) = find(env, decl_name, false) else {
         let s = slean_init::core_data::init::meta::defs::name_internal_meta_to_string(
             decl_name.clone(),
             true,
@@ -788,18 +771,6 @@ pub fn get_simproc_from_decl_impl(
         return user_error(format!("Unknown constant `{}`", s.as_str()));
     };
     let ty = crate::data::vocab::declaration::ci_type(&info);
-    if let ExprView::Const { decl_name: c, .. } = ty.view() {
-        if c == N_SIMPROC_TYPE.get() {
-            return Ok(Proc::inl(of_except(crate::env::environment::eval_const(
-                env, opts, decl_name, true,
-            ))?));
-        }
-        if c == N_DSIMPROC_TYPE.get() {
-            return Ok(Proc::inr(of_except(crate::env::environment::eval_const(
-                env, opts, decl_name, true,
-            ))?));
-        }
-    }
     user_error(format!(
         "Simproc `{}` has an unexpected type: Expected `Simproc` or `DSimproc`, but found `{}`",
         user_name_string(decl_name),

@@ -300,7 +300,7 @@ fn repeated(key: Digest) -> bool {
         return true;
     }
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    let n = seen.entry(key).or_insert(0);
+    let n = slean_base::mem::for_the_process(|| seen.entry(key).or_insert(0));
     *n += 1;
     *n >= 2
 }

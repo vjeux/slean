@@ -344,15 +344,15 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "packs",
-        code: "slean-pack compact.rs, write.rs, ilean.rs, cdn/install.rs",
-        piece: "a section's stretch of 8 MiB, compressed or taken apart; a million rows; a file that's written",
+        code: "slean-pack form/write.rs, write.rs, ilean.rs, cdn/install.rs",
+        piece: "a piece of a table, packed; a file that's written",
         left: "some passes over all rows, one after another",
         gains: Input {
-            what: "the packs of 915 modules in one, and that compressed",
+            what: "the files of 915 modules in one",
             run: Run::Packs("web"),
         },
         loses: Input {
-            what: "the packs of 40 modules",
+            what: "the files of 40 modules",
             run: Run::Packs("chain"),
         },
     },
@@ -679,10 +679,9 @@ fn command(
         Run::Packs(package) => {
             whole(lake(package))?;
             let mut c = own("pack-package")?;
-            c.arg(kit.dir.join(package).join(".lake/build/lib/lean"));
-            c.arg(kit.dir.join("one.slean"))
-                .arg("--compact")
-                .arg(kit.dir.join("one.compact"));
+            c.arg(kit.dir.join(package).join(".lake/build"));
+            c.arg(package);
+            c.arg(kit.dir.join("one.slean"));
             c
         }
         Run::Server {

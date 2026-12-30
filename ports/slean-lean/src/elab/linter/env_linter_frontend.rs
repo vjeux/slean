@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::message::cat;
 use crate::elab_decl::util::text as msg;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Prod;
@@ -100,14 +101,6 @@ fn decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
 
 type R<T> = Result<T, Exception>;
 type HashMapOf<V> = lean_types::lean_std::data::hash_map::basic::HashMap<Name, V>;
-
-/// `m!"…"`: the pieces composed from the left.
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    parts
-        .into_iter()
-        .reduce(MessageData::compose)
-        .unwrap_or_else(|| msg(""))
-}
 
 /// `toMessageData n` for a `Nat`: its decimal text.
 fn nat_msg(n: &Nat) -> MessageData {
@@ -790,6 +783,7 @@ pub mod basic_startup {
 /// The `builtin_env_linter` attribute (`builtin_initialize registerBuiltinAttribute { name :=
 /// `builtin_env_linter, … }` in `Lean.Linter.EnvLinter.Basic`).
 pub mod builtin_env_linter_attr {
+    use crate::core::rt::message::cat;
     use lean_types::lean::environment::WriteLogApi as _;
     use slean_rt::containers::TreeMapExt as _;
 
@@ -807,13 +801,6 @@ pub mod builtin_env_linter_attr {
 
     fn s(t: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
-    }
-
-    fn cat(parts: Vec<MessageData>) -> MessageData {
-        parts
-            .into_iter()
-            .reduce(MessageData::compose)
-            .expect("a message")
     }
 
     use crate::core::rt::names::name;

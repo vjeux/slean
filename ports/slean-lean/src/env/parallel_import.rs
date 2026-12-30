@@ -24,6 +24,7 @@
 //! `IO.setStderr` are per thread) and printed at its index. With `SLEAN_DEBUG=recheck` the loop makes
 //! every such state, too, and compares the two ([`recheck`]).
 
+use crate::env::env_extension::{imported_state, looks_at_entries};
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::graph::Walk;
 use lean_obj::monad::LeanRef;
@@ -254,13 +255,11 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
 
 /// `SLEAN_DEBUG=recheck`: the state that `ext` has from elsewhere is made by its `addImportedFn` as well, with the context `ctx`, and the process ends where the two aren't the same
 /// ([`Walk::runs`]). Nobody counts the heartbeats of that.
-pub(crate) fn recheck(ext: &Ext, entries: &Obj, ctx: &Obj, state: &Obj, why: &str) {
+pub(crate) fn recheck(ext: &Ext, entries: &LArray<LArray<Obj>>, ctx: &Obj, state: &Obj, why: &str) {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     if slean_base::rechecking() {
         let beats = slean_rt::alloc::get_num_heartbeats();
-        let f = Closure::cast_ref(ext.add_imported_fn());
-        let args = (entries.clone(), ctx.clone(), Obj::boxed(0));
-        let leans = decode_est_out(f.apply3(args.0, args.1, args.2));
+        let leans = imported_state(ext, entries, ctx.clone());
         let mut walk = Walk::new(usize::MAX).runs().thunks();
         let differ = leans.map_or(Some("Lean's fails"), |l| walk.differ(state, &l));
         assert_eq!(differ, None, "slean recheck ({why}): {}", ext.name());
@@ -271,7 +270,7 @@ pub(crate) fn recheck(ext: &Ext, entries: &Obj, ctx: &Obj, state: &Obj, why: &st
 /// Runs the `addImportedFn` of `ext` on `entries` in the import's context `ctx` on this thread, with
 /// what it prints captured. `for_good`: the environment is never freed ([`start`]).
 fn run(ext: &Ext, entries: Obj, ctx: Obj, for_good: bool) -> Done {
-    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    let entries = LArray::from_obj(entries);
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
     let into = |r: &Obj| slean_init::system::init::system::io::of_buffer(r.clone());
     let (old_out, old_err) = (
@@ -279,10 +278,7 @@ fn run(ext: &Ext, entries: Obj, ctx: Obj, for_good: bool) -> Done {
         io::set_stderr(into(&err_ref)),
     );
     let before = slean_rt::alloc::get_num_heartbeats();
-    let (r, acted) = crate::env::session_base::acting(|| {
-        let f = Closure::cast_ref(ext.add_imported_fn());
-        decode_est_out(f.apply3(entries, ctx, Obj::boxed(0)))
-    });
+    let (r, acted) = crate::env::session_base::acting(|| imported_state(ext, &entries, ctx));
     let heartbeats = slean_rt::alloc::get_num_heartbeats().wrapping_sub(before);
     io::set_stdout(old_out);
     io::set_stderr(old_err);
@@ -312,7 +308,10 @@ pub fn start(
     is_there: &mut dyn FnMut(&Ext) -> bool,
     entries: impl Fn(&Ext) -> Vec<Entries>,
 ) -> Prefetch {
-    let pure = descrs.iter().filter(|d| is_pure(d) && !is_there(d));
+    // (one that looks at no entries is run in no time)
+    let pure = descrs
+        .iter()
+        .filter(|d| is_pure(d) && !is_there(d) && looks_at_entries(d));
     let its = pure.map(|d| (d, entries(d)));
     let its = its.map(|(d, es)| (es[0].iter().map(|a| a.len()).sum::<usize>(), d, es));
     let mut all: Vec<_> = its.filter(|(n, ..)| *n > 0).collect();
@@ -394,7 +393,7 @@ impl Prefetch {
         if let Ok(state) = &r
             && !done.acted
         {
-            recheck(ext, entries[0].as_obj(), ctx, state, "spec 017 FR10");
+            recheck(ext, &entries[0], ctx, state, "spec 017 FR10");
         }
         self.cells.extend(done.cells);
         Some((r, done.acted))

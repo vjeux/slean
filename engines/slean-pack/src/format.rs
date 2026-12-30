@@ -1,28 +1,6 @@
-//! The on-disk layout of a slean pack (spec 017 DEC-9): the header, the directory, the section
-//! kinds and the row schemas every table follows.
-//!
-//! A pack is little-endian. Its first [`HEADER_LEN`] bytes are the header, then its directory's
-//! entries of [`DIR_ENTRY_LEN`] bytes each, then the sections, each starting on a [`SECTION_ALIGN`]
-//! boundary. A reference is a row index of a table, checked against that table's row count where it is
-//! read; within a table a row references only earlier rows (children first). Nothing on disk is an
-//! address.
-
-/// The first 8 bytes of every pack.
-pub const MAGIC: [u8; 8] = *b"SLEANPK\x01";
-/// The format revision this crate reads and writes.
-pub const REVISION: u32 = 2;
-/// The header's length.
-pub const HEADER_LEN: usize = 128;
-/// Where in the header the number of the slean that made the pack is (spec 017 FR73, 16 bytes).
-pub const MADE_AT: usize = 88;
-
-/// Where a pack's header says what kind it is ([`Profile`]).
-pub const PROFILE_AT: usize = 12;
-/// One directory entry's length.
-pub const DIR_ENTRY_LEN: usize = 64;
-/// Every section starts on this boundary (a cache line: the whole file is mapped once, and rows
-/// are read in place).
-pub const SECTION_ALIGN: usize = 64;
+//! What the tables of a file of Lean's modules have ([`crate::form::layout`] says where and how): the rows of its values, constants and modules, and what a row
+//! refers to. A reference is a row's number in a table, checked against that table's length where it's read; within a table a row refers only to earlier rows.
+//! Nothing on disk is an address.
 
 /// What a pack holds: its profile (spec 017 DEC-9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,16 +14,6 @@ pub enum Profile {
     /// The IR parts of one module: what `leanir` writes in the `.ir` of a module whose code is generated after its own
     /// pack is written, and, the first of them alone, in its `.ir.sig` (spec 017 FR46). No reader of modules takes one.
     Code = 2,
-}
-
-/// How a section's bytes are stored.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Codec {
-    /// The rows as they are read: mapped in place.
-    Raw = 0,
-    /// Structural columns in zstd frames (perf-db's compact codec); unpacks to `Raw`.
-    Compact = 1,
 }
 
 /// A module's level, as Lean's `OLeanLevel` plus the IR parts.
@@ -62,75 +30,49 @@ pub enum Level {
     Ir = 3,
 }
 
-/// The kinds of sections. Each table kind's rows follow [`schema`].
+/// The kinds of tables that a file has, as an error names them, or somebody asks for one's rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[repr(u16)]
 pub enum SectionKind {
-    /// Names: slean-term's 24-byte `NameNode` rows.
-    Name = 1,
-    /// Generic closure-free values: [`ValueRow`]s.
-    Value = 2,
-    /// The values' field references: u64 [`Ref`]s.
-    ValueRefs = 3,
+    /// Names.
+    Name,
+    /// Lean's data without closures.
+    Value,
+    /// What the values refer to.
+    ValueRefs,
     /// The values' scalar bytes.
-    ValueScalars = 4,
-    /// Id lists (names of `all`, `ctors`, level parameters): u32 offsets then u32 ids.
-    List = 5,
-    /// Typed constants: [`ConstRow`]s.
-    Const = 6,
+    ValueScalars,
+    /// Lists of names (of `all`, `ctors`, level parameters).
+    List,
+    /// Constants: [`ConstRow`]s.
+    Const,
     /// Modules: [`ModuleRow`]s.
-    Module = 7,
-    /// The name index of the modules and the constants (package packs).
-    Index = 8,
-    /// The name index of the IR declarations.
-    IrIndex = 9,
-    /// Universe levels: slean-term's 24-byte `LevelNode` rows.
-    Level = 12,
-    /// Expressions: slean-term's 16-byte `ExprNode` rows, then their cold fields' table (spec 017
-    /// DEC-11, `slean_term::rows`).
-    Expr = 13,
-    /// Strings: offsets, then UTF-8 bytes.
-    Str = 14,
-    /// Level lists: offsets, then u32 level ids.
-    Levels = 15,
-    /// Big naturals: offsets, then little-endian magnitudes.
-    Nat = 16,
-    /// Metadata maps: offsets, then one record per `KVMap`.
-    MData = 17,
-    /// Syntax trees inside metadata: offsets, then one record per node.
-    Syntax = 18,
-    /// The module files' part headers (the stock adapter writes them back as they were).
-    Parts = 19,
-    /// spec 017 FR48 tier 2: the proof-term cache entries a module's elaboration stored.
-    ProofCache = 20,
-    /// spec 017 FR50: Lake's hashes of a module pack's part files (`computeBinFileHash` of each
-    /// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`), taken from the bytes
-    /// `lean -o` saved: [`crate::records::part_hashes_record`]'s layout.
-    PartHashes = 21,
-    /// spec 017 DEC-10, FR60: Lake's records of the modules the pack holds (their build traces and
-    /// artifacts' hashes: [`crate::lake_traces`]'s layout), always the pack's last section; a module
-    /// pack's is empty as `lean -o` writes it, filled in place when Lake writes them.
-    LakeTraces = 22,
-    /// spec 017 DEC-10, FR62: the `.ilean` files of the modules the pack holds ([`crate::ilean`]'s
-    /// layout), before `LakeTraces`.
-    Ilean = 23,
-    /// spec 017 FR69: the C of the module whose own pack this is ([`crate::c_text`]'s layout),
-    /// between `Ilean` and `LakeTraces`.
-    CText = 24,
-}
-
-impl SectionKind {
-    /// spec 017 DEC-10 item 4: whether a pack's content id covers sections of this kind: its
-    /// Lean-semantic ones, not Lake's records nor the proofs its elaboration cached.
-    pub fn in_content_id(self) -> bool {
-        !matches!(
-            self,
-            SectionKind::ProofCache
-                | SectionKind::LakeTraces
-                | SectionKind::Ilean
-                | SectionKind::CText
-        )
-    }
+    Module,
+    /// The constants by their names.
+    Index,
+    /// The functions by their names.
+    IrIndex,
+    /// Universe levels.
+    Level,
+    /// Expressions.
+    Expr,
+    /// Strings.
+    Str,
+    /// Lists of levels.
+    Levels,
+    /// Naturals from 2^64 on.
+    Nat,
+    /// Metadata of expressions.
+    MData,
+    /// Syntax trees in metadata.
+    Syntax,
+    /// The heads of the modules' official files.
+    Parts,
+    /// spec 017 FR48 tier 2: the proofs that a module's elaboration keeps ([`crate::records`]).
+    ProofCache,
+    /// spec 017 FR62: the modules' `.ilean`s ([`crate::ilean`]).
+    Ilean,
+    /// spec 017 FR69: the C of the module whose own pack this is ([`crate::c_text`]).
+    CText,
 }
 
 /// A reference held in a value's field: its space in the top byte, its index below.
@@ -168,6 +110,15 @@ impl Ref {
     /// of 2^63 or more would read as another).
     pub fn scalar(v: u64) -> Option<Ref> {
         (v < 1 << 63).then_some(Ref::Scalar(v))
+    }
+
+    /// The name's row, where it's a name: the anonymous one, `Name.anonymous`, is no object but a boxed 0, and has the row 0.
+    pub fn name(self) -> Option<u32> {
+        match self {
+            Ref::Name(row) => Some(row),
+            Ref::Scalar(0) => Some(0),
+            _ => None,
+        }
     }
 
     /// The 64-bit encoding: a scalar is its 63-bit value with the top bit set (a boxed Lean
@@ -226,22 +177,6 @@ pub mod value_kind {
     pub const MAX_CTOR_TAG: u8 = 244;
 }
 
-/// One value row, 12 bytes on disk: `{kind u8, tag u8, 0 u16, refs_at u32, scalars_at u32}`. Its
-/// references run from `refs_at` to the next row's `refs_at` (the section's reference count for
-/// the last row) and its scalars from `scalars_at` to the next row's `scalars_at` likewise.
-/// `count` is kept in memory only, by the builder.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct ValueRow {
-    pub kind: u8,
-    pub tag: u8,
-    pub count: u32,
-    pub refs_at: u32,
-    pub scalars_at: u32,
-}
-
-/// A value row's length on disk.
-pub const VALUE_ROW_LEN: usize = 12;
-
 /// A constant's kinds, in `Lean.ConstantInfo`'s constructor order.
 pub mod const_kind {
     pub const AXIOM: u8 = 0;
@@ -254,11 +189,9 @@ pub mod const_kind {
     pub const REC: u8 = 7;
 }
 
-/// One constant, 32 bytes: `{name u32, kind u8, flags u8, level u8, pad u8, level_params u32
-/// (list), type u32 (expr), value u32 (expr or NONE), extra u32 (value or NONE), module u32,
-/// pad u32}`. `extra` holds the kind's other fields (hints, safety, `all`, the inductive,
-/// constructor and recursor data) as one value row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// One constant: its name, its kind ([`const_kind`]) and flags, the level that it's of, its level parameters (a list), its type, its value (or [`NONE`]), the
+/// kind's other fields as one value (hints, safety, `all`, the inductive, constructor and recursor data; or [`NONE`]), and its module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ConstRow {
     pub name: u32,
     pub kind: u8,
@@ -271,12 +204,10 @@ pub struct ConstRow {
     pub module: u32,
 }
 
-/// A constant row's length on disk.
-pub const CONST_ROW_LEN: usize = 32;
 /// The `value` or `extra` of a constant that has none.
 pub const NONE: u32 = u32::MAX;
 
-/// One module, 64 bytes: its name, flags, imports (a value), the constants of each level
+/// One module: its name, flags, imports (a value), the constants of each level
 /// (`[start, end)` of the constant table, one range per data level), its extra constant names
 /// (a list), its entries per data level (values), its IR parts (values), and in the pack of an install the package that
 /// it's of ([`crate::raw::Pack::package_of`]).
@@ -292,127 +223,4 @@ pub struct ModuleRow {
     /// A name of one component, Lake's name of the package. The anonymous one (0) where the pack doesn't say, a module's own
     /// and that of Lean's library.
     pub package: u32,
-}
-
-/// A module row's length on disk.
-pub const MODULE_ROW_LEN: usize = 64;
-
-/// A field of a fixed-size row, for codecs that split rows into columns.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Field {
-    /// Byte offset in the row.
-    pub offset: u16,
-    /// Width in bytes.
-    pub width: u8,
-    /// What the field holds.
-    pub kind: FieldKind,
-}
-
-/// What a row field holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldKind {
-    /// A row index of the given table (delta-codable: children first within one table).
-    Id(SectionKind),
-    /// A [`Ref`] word.
-    Ref,
-    /// Plain scalar data.
-    Scalar,
-    /// Derived from the row's structure (recomputed at unpack, zeroed for the content id).
-    Derived,
-}
-
-/// A table's row schema: its row length and fields. Sections that are byte arrays (scalars,
-/// lists' offsets and ids, slean-term's store) have none.
-#[derive(Clone, Copy, Debug)]
-pub struct Schema {
-    pub row_len: usize,
-    pub fields: &'static [Field],
-}
-
-const fn f(offset: u16, width: u8, kind: FieldKind) -> Field {
-    Field {
-        offset,
-        width,
-        kind,
-    }
-}
-
-/// The schema of a table kind, `None` for byte-array sections.
-pub fn schema(kind: SectionKind) -> Option<Schema> {
-    use FieldKind::*;
-    use SectionKind as K;
-    static VALUE: [Field; 4] = [
-        f(0, 1, Scalar),
-        f(1, 1, Scalar),
-        f(4, 4, Scalar),
-        f(8, 4, Scalar),
-    ];
-    static CONST: [Field; 9] = [
-        f(0, 4, Id(K::Name)),
-        f(4, 1, Scalar),
-        f(5, 1, Scalar),
-        f(6, 1, Scalar),
-        f(8, 4, Id(K::List)),
-        f(12, 4, Id(K::Expr)),
-        f(16, 4, Id(K::Expr)),
-        f(20, 4, Id(K::Value)),
-        f(24, 4, Id(K::Module)),
-    ];
-    match kind {
-        K::Value => Some(Schema {
-            row_len: VALUE_ROW_LEN,
-            fields: &VALUE,
-        }),
-        K::Const => Some(Schema {
-            row_len: CONST_ROW_LEN,
-            fields: &CONST,
-        }),
-        _ => None,
-    }
-}
-
-/// The 32-bit on-disk form of a [`Ref`]: the space in the top 3 bits, the payload in the low 29.
-/// A boxed scalar that does not fit in 29 bits is space 7, an index into the section of wide
-/// scalars ([`SectionKind::ValueRefs`]' trailer).
-pub mod ref32 {
-    use super::Ref;
-    pub const PAYLOAD_BITS: u32 = 29;
-    pub const MAX_INDEX: u32 = (1 << PAYLOAD_BITS) - 1;
-    pub const WIDE: u32 = 7;
-
-    /// The word for `r`, pushing a wide scalar to `wide` when it needs one; an error for an index
-    /// not below `most` (spec 017 FR71; at most [`MAX_INDEX`]` + 1`), naming its table.
-    pub fn encode(r: Ref, wide: &mut Vec<u64>, most: u32) -> Result<u32, crate::raw::Error> {
-        use super::SectionKind as K;
-        let (space, v, table) = match r {
-            Ref::Scalar(v) if v <= MAX_INDEX as u64 => return Ok(v as u32),
-            Ref::Scalar(v) => {
-                wide.push(v);
-                (WIDE, wide.len() - 1, K::ValueRefs)
-            }
-            Ref::Value(i) => (1, i as usize, K::Value),
-            Ref::Name(i) => (2, i as usize, K::Name),
-            Ref::Level(i) => (3, i as usize, K::Level),
-            Ref::Expr(i) => (4, i as usize, K::Expr),
-            Ref::Str(i) => (5, i as usize, K::Str),
-            Ref::Nat(i) => (6, i as usize, K::Value),
-        };
-        let v = crate::tables::number(table, v, most.min(MAX_INDEX + 1))?;
-        Ok((space << PAYLOAD_BITS) | v)
-    }
-
-    /// Decodes [`encode`]'s word; `None` for a wide index past `wide`.
-    pub fn decode(w: u32, wide: &[u64]) -> Option<Ref> {
-        let v = w & MAX_INDEX;
-        Some(match w >> PAYLOAD_BITS {
-            0 => Ref::Scalar(v as u64),
-            1 => Ref::Value(v),
-            2 => Ref::Name(v),
-            3 => Ref::Level(v),
-            4 => Ref::Expr(v),
-            5 => Ref::Str(v),
-            6 => Ref::Nat(v),
-            _ => Ref::Scalar(*wide.get(v as usize)?),
-        })
-    }
 }

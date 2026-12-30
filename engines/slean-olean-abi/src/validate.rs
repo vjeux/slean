@@ -476,7 +476,7 @@ fn pointer(
 }
 
 /// The invariants of the object with tag `tag` that `data` begins with, written at `addr`, beyond its layout: a string's
-/// terminator, UTF-8 and character count; a bignum's digits right after it (`check`: the region at its base).
+/// terminator, UTF-8, character count and no marks; a bignum's digits right after it (`check`: the region at its base).
 fn invariants(data: &[u8], tag: u8, addr: u64, check: bool) -> Result<(), String> {
     let field = |i: usize| u64_at(data, i);
     match tag {
@@ -498,6 +498,10 @@ fn invariants(data: &[u8], tag: u8, addr: u64, check: bool) -> Result<(), String
             let count = text.bytes().filter(|b| b & 0xC0 != 0x80).count() as u64;
             if count != chars {
                 return Err(format!("a string of {count} characters claiming {chars}"));
+            }
+            // (Lean writes none. One of the runtime's says that nobody has looked yet whether this is a text, and whoever does takes it away: in memory that can't be written.)
+            if data[6] != 0 {
+                return Err(format!("a string with the marks {:#x}", data[6]));
             }
         }
         MPZ => {
@@ -721,7 +725,7 @@ mod tests {
     }
 
     /// spec 017 FR22: a bignum whose digits pointer leaves the object, a string without its
-    /// terminator or with a wrong character count, and an array over its capacity are refused.
+    /// terminator, with a wrong character count or with a mark of the runtime's, and an array over its capacity are refused.
     #[test]
     fn bad_bignums_strings_and_arrays_are_refused() {
         let mut r = Region::new();
@@ -742,6 +746,13 @@ mod tests {
         let at = (s - BASE) as usize + 24;
         data[at..at + 8].copy_from_slice(&5u64.to_le_bytes());
         assert!(check(&data).unwrap_err().reason.contains("characters"));
+        for mark in [1, 0x40, 0x80, 0xff] {
+            let mut r = Region::new();
+            let s = r.string("ab");
+            let mut data = r.root(s);
+            data[(s - BASE) as usize + 6] = mark;
+            assert!(check(&data).unwrap_err().reason.contains("marks"));
+        }
         let mut r = Region::new();
         let a = r.addr();
         r.header(0, 0, ARRAY);

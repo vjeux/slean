@@ -190,7 +190,9 @@ fn walked(lean: &Path, work: &Path, file: &str, error: Option<&str>) -> Result<W
         let (said, _) = line.split_once(what)?;
         said.rsplit(' ').next()?.parse().ok()
     };
-    let lines: Vec<&str> = err.lines().filter(|l| l.starts_with("walk: ")).collect();
+    // (what an import read ahead has a line of its own, which says of no load)
+    let lines = err.lines().filter(|l| l.starts_with("walk: "));
+    let lines: Vec<&str> = lines.filter(|l| l.contains(" loads, ")).collect();
     let of = |what: &str| lines.first().and_then(|l| before(l, what));
     let packs = err.lines().filter(|l| l.starts_with("pack: "));
     let packs = packs.filter(|l| before(l, " parts gone through").is_some_and(|n| n > 1));
@@ -396,15 +398,16 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
                 names(&want)
             ));
         }
-        // spec 017 FR75: these are the files whose hashes the pack records.
+        // spec 017 FR50: the pack says what stands for each of them.
         let recorded = slean_pack::adapter::part_hashes(&pack).unwrap_or_default();
-        let hash = |(e, b): &(String, Vec<u8>)| (e.clone(), slean_pack::records::lake_hash(b));
-        let mut hashes: Vec<(String, u64)> = got.iter().map(hash).collect();
-        for (part, h) in recorded {
-            hashes.retain(|x| *x != (part.ext().to_owned(), h));
-        }
-        if !hashes.is_empty() {
-            return Err(at(&format!("recorded with other hashes: {hashes:?}")));
+        let stands = |ext: &String| recorded.iter().any(|(part, _)| part.ext() == ext);
+        let missing: Vec<&String> = got
+            .iter()
+            .map(|(ext, _)| ext)
+            .filter(|e| !stands(e))
+            .collect();
+        if !missing.is_empty() {
+            return Err(at(&format!("nothing stands for {missing:?}")));
         }
         let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
         println!(
@@ -596,27 +599,15 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
     if code == 0 || !out.contains("unknown module prefix 'core'") {
         return Err(format!("import core: {code}\n{out}"));
     }
-    // The profile (byte 12) of a module's own pack; and in a module's own, the levels of its first and its last
-    // data part exchanged (the first byte of each part's row).
-    let mut of_two = both.clone();
-    of_two[12] = slean_pack::format::Profile::Module as u8;
-    let mut order = packs[1].clone();
-    let pack = open(&order)?;
-    let parts = pack
-        .sections
-        .iter()
-        .find(|s| s.kind == slean_pack::format::SectionKind::Parts);
-    let start = parts.ok_or("Two.slean: no parts")?.range.start;
-    let of: Vec<usize> = slean_pack::adapter::part_infos(&pack)
-        .map_err(|e| e.to_string())?
-        .iter()
-        .scan(start, |at, p| {
-            let row = *at;
-            *at += slean_pack::raw::PART_HEAD_LEN + 8 + p.lean_version.len() + p.githash.len();
-            Some(row)
-        })
-        .collect();
-    order.swap(of[0], of[2]);
+    // The library's file, said to be a module's own; and a module's own, the levels of its first and its last data part exchanged.
+    use slean_pack::form::changed::{Apart, called};
+    use slean_pack::form::layout::{Table, part};
+    let of_two = called(both.clone(), slean_pack::format::Profile::Module);
+    let mut order = Apart::of(&packs[1]).ok_or("Two.slean: not a file of ours")?;
+    let exchanged =
+        order.change_columns(Table::Part, part::COLUMNS, |columns| columns[1].swap(0, 2));
+    exchanged.ok_or("Two.slean: no parts")?;
+    let order = order.file();
     for (what, b, says) in [
         ("two modules", of_two, "a module's own pack, of 2 modules"),
         ("parts out of order", order, "out of place"),

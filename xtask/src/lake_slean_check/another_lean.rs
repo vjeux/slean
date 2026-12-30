@@ -135,7 +135,7 @@ pub(super) fn wrong(
     let pack = ws.join(".lake/build/lib/lean/Old.slean");
     let mut bytes = std::fs::read(&pack).map_err(|e| failed(&pack, e))?;
     let number = slean_base::made::number_of(&"0".repeat(40), slean_base::made::REBUILDS);
-    let at = slean_pack::format::MADE_AT;
+    let at = slean_pack::raw::MADE_AT;
     bytes[at..at + number.len()].copy_from_slice(&number);
     std::fs::remove_file(&pack).map_err(|e| failed(&pack, e))?;
     std::fs::write(&pack, bytes).map_err(|e| failed(&pack, e))?;

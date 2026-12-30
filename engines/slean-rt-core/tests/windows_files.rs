@@ -470,7 +470,17 @@ fn a_link_and_a_read_only_file_are_removed() {
     let mut may = std::fs::metadata(&file).unwrap().permissions();
     may.set_readonly(true);
     std::fs::set_permissions(&file, may).unwrap();
+    // (spec 035 FR24: another name of it is read-only as before, and what it says is there)
+    let other = dir.join("other-name.txt");
+    std::fs::hard_link(&file, &other).unwrap();
     assert!(remove(&file) && !file.exists());
+    let still = std::fs::metadata(&other).unwrap().permissions().readonly();
+    assert!(
+        still,
+        "the other name of a file that was removed is writable now"
+    );
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "x");
+    assert!(remove(&other) && !other.exists());
     // (a junction, which every user may make)
     let link = dir.join("link");
     let made = std::process::Command::new("cmd")
@@ -481,6 +491,45 @@ fn a_link_and_a_read_only_file_are_removed() {
     assert!(link.join("precious.txt").exists());
     assert!(remove(&link) && !link.exists() && kept.exists());
     assert!(!remove(&dir.join("kept")) && kept.exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// spec 035 FR24: `IO.FS.rename` leaves a read-only file where it is, as Lean's does, by a short path and by one that's longer than what Windows' own functions take. (It's slean's own files
+/// that are replaced by [`slean_base::replace::place`].)
+#[test]
+fn a_rename_leaves_a_read_only_file() {
+    use slean_rt_core::io::lean_io_rename;
+    let dir = std::env::temp_dir().join(format!("slean-stays-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for within in [
+        dir.join("short"),
+        dir.join("d".repeat(120)).join("d".repeat(120)),
+    ] {
+        std::fs::create_dir_all(&within).unwrap();
+        let at = |name: &str| within.join(name);
+        let rename = |from: &str, to: &str| {
+            let name = |of| Owned::string(at(of).to_str().unwrap().as_bytes()).into_raw();
+            let (from, to) = (name(from), name(to));
+            // SAFETY: both names are this call's own, and so is the `IO` result.
+            unsafe {
+                let said = lean_io_rename(from, to);
+                [from, to].map(|name| lean_dec(name));
+                let ok = lean_io_result_is_ok(said);
+                lean_dec(said);
+                ok
+            }
+        };
+        let holds = |name: &str| std::fs::read_to_string(at(name)).unwrap();
+        std::fs::write(at("new"), "new").unwrap();
+        std::fs::write(at("old"), "old").unwrap();
+        slean_base::replace::is_not_written_any_more(&at("old")).unwrap();
+        assert!(!rename("new", "old"), "{}", within.display());
+        assert_eq!((holds("new"), holds("old")), ("new".into(), "old".into()));
+        // (and any other is replaced)
+        std::fs::write(at("other"), "other").unwrap();
+        assert!(rename("new", "other"), "{}", within.display());
+        assert_eq!(holds("other"), "new");
+    }
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

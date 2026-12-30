@@ -1,10 +1,7 @@
-//! spec 017 FR48 tier 2, FR50: the records a module pack carries beside its tables, in the layouts
-//! module packs hold: the proof-term cache (the `ProofCache` section) and Lake's hashes of the module's
-//! part files (the `PartHashes` section).
+//! spec 017 FR48 tier 2: the proof-term cache that a module's own file has beside the module.
 
 use crate::format::SectionKind;
 use crate::raw::Pack;
-use slean_base::part::Part;
 
 /// Lake's hash of a file's bytes (`computeBinFileHash`, `Hash.ofByteArray`: MurmurHash64A, seed 11,
 /// mixed into `Hash.nil`, which is the anonymous name's).
@@ -13,153 +10,55 @@ pub fn lake_hash(bytes: &[u8]) -> u64 {
     slean_term::hash::lean_mix_hash(nil, slean_term::hash::murmur64a(bytes, 11))
 }
 
-/// spec 017 FR50: one module's part hashes as a module pack records them: the number of parts,
-/// then each part's level ([`Part::level`]) and Lake's hash of its bytes ([`lake_hash`]).
-pub fn part_hashes_record<B: AsRef<[u8]>>(parts: &[(Part, B)]) -> Vec<u8> {
-    let of = |(p, b): &(Part, B)| (*p, lake_hash(b.as_ref()));
-    let hashes: Vec<_> = parts.iter().map(of).collect();
-    record_of_part_hashes(&hashes)
-}
-
-/// [`part_hashes_record`] of parts whose hashes are known.
-pub fn record_of_part_hashes(hashes: &[(Part, u64)]) -> Vec<u8> {
-    let known: Vec<(u8, u64)> = (0u8..)
-        .zip(Part::LEVELS)
-        .filter_map(|(level, part)| {
-            let (_, h) = hashes.iter().find(|(p, _)| *p == part)?;
-            Some((level, *h))
-        })
-        .collect();
-    let mut out = vec![known.len() as u8];
-    for (i, h) in known {
-        out.push(i);
-        out.extend_from_slice(&h.to_le_bytes());
-    }
-    out
-}
-
-/// spec 017 FR50: the part hashes that a module pack records ([`part_hashes_record`]).
-pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<(Part, u64)>, String> {
-    let (&n, parts) = b.split_first().ok_or("no part hashes")?;
-    if parts.len() != 9 * usize::from(n) {
-        return Err("part hashes of another length than they say".into());
-    }
-    let hash = |e: &[u8]| {
-        let part = Part::of_level(e[0]).ok_or("a part hash of no part")?;
-        let mut h = [0u8; 8];
-        h.copy_from_slice(&e[1..9]);
-        Ok((part, u64::from_le_bytes(h)))
-    };
-    parts.chunks_exact(9).map(hash).collect()
-}
-
-/// spec 017 FR48 tier 2: the proof-term cache record of `entries` (a key, the hash of a theorem's
-/// statement and proof syntax, and its blob, opaque here): the entries sorted by key, one per key
-/// (the first given), as a count (`u32`), a table of (key, offset, length: 32 + 8 + 8 bytes) and
-/// the blobs, offsets counted from the record's start.
-pub fn proof_cache_record(mut entries: Vec<([u8; 32], Vec<u8>)>) -> Vec<u8> {
+/// spec 017 FR48 tier 2: the proofs that a module's own file keeps, `entries`: a key each, the hash of a theorem's statement and proof syntax, and its blob, opaque
+/// here. One per key, the first given.
+pub fn section(mut entries: Vec<([u8; 32], Vec<u8>)>) -> crate::write::Section {
+    // order: by their keys, so that one is found by halves; of one key the first given comes first
     entries.sort_by_key(|a| a.0);
     entries.dedup_by(|b, a| a.0 == b.0);
-    // (spec 017 FR71: the count is 32 bits; a cache may hold fewer entries, never others)
-    entries.truncate(u32::MAX as usize);
-    let mut out = (entries.len() as u32).to_le_bytes().to_vec();
-    let mut off = (4 + 48 * entries.len()) as u64;
-    for (k, blob) in &entries {
-        out.extend_from_slice(k);
-        out.extend_from_slice(&off.to_le_bytes());
-        out.extend_from_slice(&(blob.len() as u64).to_le_bytes());
-        off += blob.len() as u64;
-    }
-    for (_, blob) in &entries {
-        out.extend_from_slice(blob);
-    }
-    out
+    crate::write::Section::Proofs(entries)
 }
 
-fn le_u64(b: &[u8]) -> Option<u64> {
-    let mut a = [0u8; 8];
-    a.copy_from_slice(b.get(..8)?);
-    Some(u64::from_le_bytes(a))
-}
-
-/// The blob of `key` in a [`proof_cache_record`] (binary search in place), if it holds one.
-pub fn proof_cache_find<'a>(record: &'a [u8], key: &[u8; 32]) -> Option<&'a [u8]> {
-    let mut n = [0u8; 4];
-    n.copy_from_slice(record.get(..4)?);
-    let n = u32::from_le_bytes(n) as usize;
-    let row = |i: usize| record.get(4 + 48 * i..4 + 48 * (i + 1));
-    let (mut lo, mut hi) = (0, n);
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let r = row(mid)?;
-        match r[..32].cmp(key) {
-            std::cmp::Ordering::Less => lo = mid + 1,
-            std::cmp::Ordering::Greater => hi = mid,
-            std::cmp::Ordering::Equal => {
-                let off = le_u64(&r[32..40])? as usize;
-                let len = le_u64(&r[40..48])? as usize;
-                return record.get(off..off.checked_add(len)?);
-            }
-        }
-    }
-    None
-}
-
-/// All `(key, blob)` entries stored in a [`proof_cache_record`], in order.
-pub fn proof_cache_entries(record: &[u8]) -> impl Iterator<Item = ([u8; 32], &[u8])> {
-    let n = record.get(..4).map_or(0, |b| {
-        let mut a = [0u8; 4];
-        a.copy_from_slice(b);
-        u32::from_le_bytes(a) as usize
-    });
-    (0..n).filter_map(move |i| {
-        let r = record.get(4 + 48 * i..4 + 48 * (i + 1))?;
-        let key: [u8; 32] = r[..32].try_into().ok()?;
-        let off = le_u64(&r[32..40])? as usize;
-        let len = le_u64(&r[40..48])? as usize;
-        let blob = record.get(off..off.checked_add(len)?)?;
-        Some((key, blob))
-    })
-}
-
-/// The keys of a [`proof_cache_record`], in order.
-pub fn proof_cache_keys(record: &[u8]) -> impl Iterator<Item = [u8; 32]> + '_ {
-    let n = record.get(..4).map_or(0, |b| {
-        let mut a = [0u8; 4];
-        a.copy_from_slice(b);
-        u32::from_le_bytes(a) as usize
-    });
-    (0..n).filter_map(move |i| record.get(4 + 48 * i..4 + 48 * i + 32)?.try_into().ok())
-}
-
-/// spec 017 FR48 tier 2: the proof-term cache a module pack stores, mapped, its entries looked
-/// up in place (nothing decoded).
+/// spec 017 FR48 tier 2: the proof-term cache that a module's own file has, its entries looked up in place.
 pub struct ProofCache {
     pack: std::sync::Arc<Pack>,
 }
 
 impl ProofCache {
-    /// The proof-term cache of the module pack at `path`; `None` when it is no pack or stores
-    /// none.
+    /// The proof-term cache of the module's own file at `path`; `None` when it is none or stores none.
     pub fn of_path(path: &std::path::Path) -> Option<ProofCache> {
         let pack = crate::install::open(path).ok()?;
-        pack.section(SectionKind::ProofCache).ok()?;
-        Some(ProofCache { pack })
+        let cache = ProofCache { pack };
+        (cache.len() > 0).then_some(cache)
     }
 
-    fn record(&self) -> &[u8] {
-        self.pack
-            .section(SectionKind::ProofCache)
-            .map_or(&[], |(b, _)| b)
+    fn len(&self) -> u32 {
+        self.pack.form().rows(SectionKind::ProofCache)
+    }
+
+    /// The entry `i`, in the order of their keys: its key, and what's kept under it.
+    fn entry(&self, i: u32) -> Option<(&[u8; 32], &[u8])> {
+        let entry = self.pack.form().bytes_of(SectionKind::ProofCache, i);
+        entry.ok()?.split_first_chunk()
     }
 
     /// The blob stored for `key`, if any.
     pub fn find(&self, key: &[u8; 32]) -> Option<&[u8]> {
-        proof_cache_find(self.record(), key)
+        let (mut from, mut to) = (0, self.len());
+        while from < to {
+            let mid = from + (to - from) / 2;
+            let (its, blob) = self.entry(mid)?;
+            match its.cmp(key) {
+                std::cmp::Ordering::Less => from = mid + 1,
+                std::cmp::Ordering::Greater => to = mid,
+                std::cmp::Ordering::Equal => return Some(blob),
+            }
+        }
+        None
     }
 
     /// The keys it stores, in order.
     pub fn keys(&self) -> impl Iterator<Item = [u8; 32]> + '_ {
-        proof_cache_keys(self.record())
+        (0..self.len()).filter_map(|i| Some(*self.entry(i)?.0))
     }
 }

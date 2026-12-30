@@ -37,7 +37,7 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
     if let Some((held, _)) = crate::build::native_slean::held(&m) {
         // spec 017 FR74: its own file, which was damaged, is built again, as an `.olean` is that doesn't validate.
-        if matches!(&held, slean_pack::held::Held::Own(own) if slean_pack::install::open(own).is_err())
+        if matches!(&held, slean_pack::held::Held::Own(own) if !slean_pack::install::is_whole(own))
         {
             return false;
         }

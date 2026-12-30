@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
     "  cdn publish --repo OWNER/REPO --object PROJECT=FILE [--object ...] [--dry-run]
-      Publishes each object FILE (`cdn build`: a compact package pack) as PROJECT (`lean`,
+      Publishes each object FILE (`cdn build`: a library's file) as PROJECT (`lean`,
       `mathlib@` and the release's tag) on its channel's release of the CDN repository (spec 035): creates the
       release if it is missing (never the latest release), uploads the objects, named by their
       BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to change the
@@ -34,9 +34,9 @@ pub const USAGE: &str =
       DIR (spec 035 FR18, FR22: a release's, or any whose Lean core is a package pack), where stock
       Lean compiled the modules (`lake exe cache get`, then its `lake build`; one that slean compiled
       is refused): `lake build` there first, which should find all of them, then each `.olean`'s
-      module pack merged into one package pack holding their Lake files (FR23) in compact
-      encoding, OUT/PROJECT.slean, their Lake files as OUT/PROJECT.lake.tar.zst (for an
-      install with SLEAN_PACK=0), and the digest of each file that it was made of as
+      module pack merged into one library's file with their Lake files (FR23), as a project has it,
+      OUT/PROJECT.slean, their Lake files as OUT/PROJECT.lake.tar.zst (for an install with
+      SLEAN_PACK=0), and the digest of each file that it was made of as
       OUT/PROJECT.files.zst (FR54); prints the `cdn publish` call that publishes the three.
   cdn get --base URL [--project PROJECT] --workspace DIR
       Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
@@ -165,7 +165,7 @@ fn build(args: &Args) -> Result<(), String> {
 /// The object and Lake files of `project` (FR6, FR22) from the Lake workspace `ws`, after
 /// `toolchain`'s `lake build` there (its modules built for stock Lean, `SLEAN_PACK=0`: their
 /// `.olean` files, `.hash` files and traces): the module pack of every module the workspace's
-/// packages built, merged into one compact package pack ([`pack_object`]), and its Lake files,
+/// packages built, put together into one file ([`pack_object`]), and its Lake files,
 /// written to `out`, with the revisions it was built from beside the object (DEC-5). Returns the
 /// object's and the Lake files' paths. `cdn build` first checks that `toolchain` is slean's;
 /// integration checks building for a `file://` mirror may use any toolchain.
@@ -250,9 +250,9 @@ fn are_of(files: &[File], entry: &Entry) -> bool {
 }
 
 /// spec 035 FR22: the object `OUT/PROJECT.slean`: the module pack of every module the workspace's
-/// packages built (`libs`, their `.olean` files), merged into one package pack (spec 017 FR53)
-/// holding its modules' Lake files (FR23), in compact encoding (FR52), and beside it the Lean it
-/// was built with. Returns it and its modules' Lake files ([`lake_files`]).
+/// packages built (`libs`, their `.olean` files), merged into one library's file (spec 017 FR53) with its
+/// modules' Lake files ([`slean_pack::cdn::object`]), and beside it the Lean it was built with. Returns it and
+/// its modules' Lake files ([`lake_files`]).
 #[allow(clippy::type_complexity)]
 fn pack_object(
     ws: &Path,
@@ -295,29 +295,27 @@ fn pack_object(
             slean_pack::raw::Pack::of_bytes(b).map_err(|e| format!("{}: {e}", o.display()))
         })
         .collect::<Result<_, _>>()?;
-    // (each with its package, for whose directory it's installed: FR22)
-    let modules = oleans.iter().map(|(_, _, package)| *package).zip(&opened);
-    let raw = slean_pack::merge::packages_of(modules).map_err(|e| format!("{project}: {e}"))?;
-    drop(opened);
-    // FR23: its modules' Lake files in its own sections, so that an install as a package pack
-    // fetches it alone.
-    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
-    let mut modules =
-        slean_pack::adapter::module_names(&pack).map_err(|e| format!("{project}: {e}"))?;
+    let name = |pack| slean_pack::adapter::module_identity(pack).map(|(name, _)| name);
+    let modules = opened.iter().map(name).collect::<Result<Vec<_>, _>>();
+    let mut modules = modules.map_err(|e| format!("{project}: {e}"))?;
     modules.sort();
     modules.dedup();
     let files = lake_files(ws, &modules, stock_s)?;
-    let raw = slean_pack::cdn::install::with_lake_files(pack.bytes(), files.clone())
+    // (each with its package, for whose directory it's installed: FR22)
+    let packages = oleans.iter().map(|(_, _, package)| *package);
+    let made = slean_pack::cdn::object::make(packages.zip(opened), files.clone())
         .map_err(|e| format!("{project}: {e}"))?;
-    drop(pack);
-    names_no_path_of(ws, project, &raw)?;
-    let raw_len = raw.len();
-    let raw = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
-    let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
-        .map_err(|e| format!("{project}: {e}"))?;
+    // (its pieces are packed, and so is what Lake wrote: a path in one isn't seen)
+    let apart = slean_pack::form::changed::Apart::of(&made);
+    let apart = apart.ok_or_else(|| format!("{project}: it can't be taken apart"))?;
+    let of_lake = files.iter().map(|(_, its)| its);
+    for its in apart.pieces.iter().chain(of_lake) {
+        names_no_path_of(ws, project, its)?;
+    }
+    drop(apart);
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let object = out.join(format!("{project}.slean"));
-    std::fs::write(&object, &compact).map_err(|e| format!("{}: {e}", object.display()))?;
+    std::fs::write(&object, &made).map_err(|e| format!("{}: {e}", object.display()))?;
     let beside = out.join(format!("{project}.{FILES}"));
     std::fs::write(&beside, list).map_err(|e| format!("{}: {e}", beside.display()))?;
     let lean = toolchain.join("bin/lean");
@@ -335,20 +333,19 @@ fn pack_object(
     std::fs::write(&sidecar, serde_json::to_string_pretty(&channel).unwrap())
         .map_err(|e| format!("{}: {e}", sidecar.display()))?;
     eprintln!(
-        "cdn build: {} modules of {} as a package pack, {} MB compact ({} MB raw), channel {}, in {:.0} s",
+        "cdn build: {} modules of {} as one library's file, {} MB, channel {}, in {:.0} s",
         oleans.len(),
         ws.display(),
-        compact.len() >> 20,
-        raw_len >> 20,
+        made.len() >> 20,
         channel.tag(),
         t.elapsed().as_secs_f64()
     );
     Ok((object, files))
 }
 
-/// An object's channel and index entry (FR1, FR2, FR22): its digest and size (of the compact
-/// file), its pack's content id (the first 16 bytes), its modules (sorted); its channel from the
-/// file `cdn build` wrote beside it.
+/// An object's channel and index entry (FR1, FR2, FR22): its digest and size, its pack's content id (the
+/// first 16 bytes), its modules (sorted); its channel from the file `cdn build` wrote beside it. One without its
+/// modules' Lake files is refused (FR23).
 fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
     let sidecar = path.with_extension(format!("slean.{PACK_SIDECAR}"));
@@ -356,26 +353,15 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         &std::fs::read_to_string(&sidecar).map_err(|e| format!("{}: {e}", sidecar.display()))?,
     )
     .map_err(|e| format!("{}: {e}", sidecar.display()))?;
-    let bytes = std::fs::read(path).map_err(|e| at(&e))?;
-    let raw = if slean_pack::compact::is_compact(&bytes) {
-        slean_pack::compact::decode_owned(bytes).map_err(|e| at(&e))?
-    } else {
-        bytes
-    };
-    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| {
-        at(&format!(
-            "not a pack (`cdn build` writes one; spec 035 FR22): {e}"
-        ))
-    })?;
+    let pack = slean_pack::install::open(path)
+        .map_err(|e| format!("no object (`cdn build` writes one; spec 035 FR22): {e}"))?;
     let modules = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
     let mut modules: Vec<String> = modules.iter().map(Name::to_string).collect();
     modules.sort();
     modules.dedup();
-    // FR23: whether it holds its modules' Lake files (`cdn build` puts them in).
-    let lake_files_in_pack = pack
-        .sections
-        .iter()
-        .any(|s| s.kind == slean_pack::format::SectionKind::LakeTraces && s.rows > 0);
+    if slean_pack::lake_traces::read_pack(path).is_none_or(|r| r.is_empty()) {
+        return Err(at(&"its modules' Lake files aren't in it (spec 035 FR23)"));
+    }
     let (size, digest) = slean_pack::cdn::digest_file(path)?;
     let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     let entry = Entry {
@@ -387,7 +373,6 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         modules,
         modules_asset: None,
         lake_files: None,
-        lake_files_in_pack,
         files: None,
         packages: vec![],
     };
@@ -419,18 +404,15 @@ fn get(args: &Args) -> Result<(), String> {
     .clone();
     let project = entry.project.as_str();
     let object = fetcher.fetch(&entry)?;
-    // spec 035 FR22, spec 017 FR45: the object as a package pack, or with `SLEAN_PACK=0` its
-    // modules' `.olean` files; FR23: an object holding its Lake files installs as a package pack
-    // without them.
+    // spec 035 FR22, spec 017 FR45: the object itself, or with `SLEAN_PACK=0` its modules' `.olean` files beside their Lake files
     let mode = slean_pack::cdn::install::mode_from_env();
-    let lake = if mode == slean_pack::cdn::install::Mode::Pack && entry.lake_files_in_pack {
-        None
-    } else {
-        Some(
+    let lake = match mode {
+        slean_pack::cdn::install::Mode::Pack => None,
+        slean_pack::cdn::install::Mode::Hydrate => Some(
             fetcher
                 .fetch_lake_files(&entry)?
                 .ok_or_else(|| format!("{project}: no Lake files in the index"))?,
-        )
+        ),
     };
     let done =
         slean_pack::cdn::install::install(&object, &entry, lake.as_deref(), &packages, mode)?;
@@ -982,7 +964,6 @@ mod tests {
             modules: vec!["Init".into()],
             modules_asset: None,
             lake_files: None,
-            lake_files_in_pack: false,
             files: None,
             packages: vec![],
         }

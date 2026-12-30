@@ -447,6 +447,12 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             let mut parser = WinGetopt::new(raw_args);
             while let Some((c, opt_val)) = parser.next_opt() {
                 threads_asked |= c == c_int::from(b'j');
+                if let Some(wrong) = parser.wrong.take() {
+                    let program = core::ffi::CStr::from_ptr(*argv).to_string_lossy();
+                    crate::io::eprintln(crate::frame::Owned::string(
+                        format!("{program}: {wrong}").as_bytes(),
+                    ));
+                }
                 let arg = match opt_val {
                     None => lean_box(0),
                     Some(v) => {

@@ -4,9 +4,13 @@
 //! constructor 0 with `size : Nat` and `buckets : Array (AssocList α β)`. An `AssocList` is `nil`
 //! (the scalar 0) or `cons k v tail` (constructor 1). A new key is consed at the head of its
 //! bucket. Which bucket that is, and when there are more, slean-base's [`Buckets`] says.
+//!
+//! A map can be one that's made when somebody first reads it ([`later`], spec 017 FR101). Each function here makes it, but for a question about one key, which what it's made
+//! of may answer by itself.
 
 use crate::containers::key::{Key, KeyOps, Static};
 use crate::containers::walked::Walk;
+pub use lean_obj::later;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_base::buckets::Buckets;
@@ -58,6 +62,9 @@ pub(crate) fn raw_parts(m: &Obj) -> (&Nat, &LArray<Obj>) {
 
 /// The number of a well-formed map's entries.
 pub(crate) fn size_obj(m: &Obj) -> usize {
+    if let Some(n) = later::size_to_be(m) {
+        return n;
+    }
     raw_parts(m)
         .0
         .to_small()
@@ -116,9 +123,18 @@ pub(crate) fn find_entry_with<'a>(
     m: &'a Obj,
     k: &Obj,
 ) -> Option<(&'a Obj, &'a Obj)> {
+    if let Some(found) = later::of(m).and_then(|of| of.find(k)) {
+        return found;
+    }
     let buckets = buckets_of(m);
     let i = index_in(buckets, ops.hash(k));
     find_in(|a, b| ops.eq(a, b), buckets.get(i).expect("in bounds"), k)
+}
+
+/// Whether `m` has the key `k`.
+pub(crate) fn has_key_obj<K: Key>(m: &Obj, k: &K) -> bool {
+    let says = later::of(m).and_then(|of| of.has(k.as_obj()));
+    says.unwrap_or_else(|| find_entry_obj(m, k).is_some())
 }
 
 /// The first cell of the bucket `l` that has the key `k`, to be written to: it and the cells before
@@ -249,11 +265,12 @@ pub(crate) fn insert_obj<K: Key>(m: Obj, k: K, v: Obj, replace_existing: bool) -
 
 pub(crate) fn insert_with(
     ops: &impl KeyOps,
-    mut m: Obj,
+    m: Obj,
     k: Obj,
     v: Obj,
     replace_existing: bool,
 ) -> Obj {
+    let mut m = later::to_change(m);
     let buckets = buckets_of(&m);
     let i = index_in(buckets, ops.hash(&k));
     let bkt = buckets.get(i).expect("in bounds");
@@ -290,7 +307,8 @@ pub(crate) fn erase_obj<K: Key>(m: Obj, k: &K) -> Obj {
     erase_with(&Static::<K>::OPS, m, k.as_obj())
 }
 
-pub(crate) fn erase_with(ops: &impl KeyOps, mut m: Obj, k: &Obj) -> Obj {
+pub(crate) fn erase_with(ops: &impl KeyOps, m: Obj, k: &Obj) -> Obj {
+    let mut m = later::to_change(m);
     let (size, buckets) = raw_parts(&m);
     let i = index_in(buckets, ops.hash(k));
     let bkt = buckets.get(i).expect("in bounds");
@@ -401,7 +419,7 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
         find_entry_obj(self.obj(), k).map(|(k, _)| K::cast_ref(k))
     }
     fn contains(&self, k: &K) -> bool {
-        find_entry_obj(self.obj(), k).is_some()
+        has_key_obj(self.obj(), k)
     }
     fn insert(self, k: K, v: V) -> Self {
         Self::from_obj(insert_obj(self.into_obj(), k, v.into_obj(), true))
@@ -436,15 +454,18 @@ pub(crate) mod raw_ops {
 pub mod raw {
     use super::*;
 
-    /// Whether no bucket of `m` has an entry, whatever the map says of its size.
+    /// Whether no bucket of `m` has an entry, whatever the map says of its size. (One that says how many it will have needn't be made for that.)
     pub fn holds_nothing(m: &Obj) -> bool {
-        buckets_of(m).iter().all(|b| cell(b).is_none())
+        later::size_to_be(m).is_none() && buckets_of(m).iter().all(|b| cell(b).is_none())
     }
 
     /// If `m` is a map: the key of the entry that a fold visits first, if it has one. (For an object of which nobody knows what it is: each step asks. An
     /// object can have more fields than its type, spec 016 FR18.)
     pub fn first_key(m: &Obj) -> Option<Option<&Obj>> {
-        let map = m.ctor_of(0, 2, 0)?;
+        let map = match later::of(m) {
+            Some(_) => m.structure(2, 0)?,
+            None => m.ctor_of(0, 2, 0)?,
+        };
         let buckets = Some(map.field(1)).filter(|b| b.is_array())?;
         lean_obj::numbers::looks_into(m);
         let buckets = LArray::<Obj>::cast_ref(buckets).iter();
@@ -480,10 +501,11 @@ pub mod raw {
     /// `Const.alter m a f`: what `f` makes of the value of `a`, or of none, takes its place.
     pub fn alter(
         ops: &impl KeyOps,
-        mut m: Obj,
+        m: Obj,
         k: Obj,
         f: impl FnOnce(Option<Obj>) -> Option<Obj>,
     ) -> Obj {
+        let mut m = later::to_change(m);
         let buckets = buckets_of(&m);
         if buckets.is_empty() {
             return m;
@@ -510,7 +532,8 @@ pub mod raw {
         m
     }
     /// `filter f m`: the entries that `keep` keeps, each bucket's in the other order.
-    pub fn filter(mut m: Obj, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> Obj {
+    pub fn filter(m: Obj, mut keep: impl FnMut(&Obj, &Obj) -> bool) -> Obj {
+        let mut m = later::to_change(m);
         let mut c = m.make_mut().expect("a map");
         let mut buckets = LArray::<Obj>::from_obj(c.take(1));
         let mut size = 0;
@@ -542,7 +565,10 @@ pub mod raw {
     }
     /// The field `size`, which is any number in a `Raw` made by hand.
     pub fn size_field(m: &Obj) -> &Nat {
-        raw_parts(m).0
+        match later::size_to_be(m).and(m.ctor()) {
+            Some(c) => Nat::cast_ref(c.field(0)),
+            None => raw_parts(m).0,
+        }
     }
     /// The field `buckets`.
     pub fn bucket_array(m: &Obj) -> &LArray<Obj> {

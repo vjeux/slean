@@ -4,11 +4,12 @@
 
 #![forbid(unsafe_code)]
 
-use crate::elab::config_eval::derive_helpers::cat as md_cat;
 use crate::elab::macro_m::{MResult, MacroM};
+use crate::elab::port_util::cat as md_cat;
 use crate::elab::quot::{arg, args, is_none, is_of_kind, matches_null, name, num_args};
 use crate::elab::quotation::match_syntax::term_kind as term_k;
 use crate::elab_decl::util::text as md;
+use crate::parser::safe::extension::alias_entries as parser_aliases;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, NameView, Result as EResult, State, Syntax,
@@ -995,8 +996,7 @@ fn pd_process_alias(
     let alias = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &crate::elab::quot::get_id(id),
     );
-    let info = crate::parser::safe::extension::alias_entries::get_parser_alias_info(&alias)
-        .map_err(io_err(m))?;
+    let info = parser_aliases::get_parser_alias_info(&alias).map_err(io_err(m))?;
     add_alias_info(m, id, &info)?;
     let mut a2 = Vec::new();
     for x in a {
@@ -1060,10 +1060,8 @@ fn pd_process_alias(
     };
     let stx = match ps.len() {
         0 => {
-            crate::parser::safe::extension::alias_entries::ensure_constant_parser_alias(
-                alias.clone(),
-            )
-            .map_err(io_err(m))?;
+            parser_aliases::ensure(parser_aliases::get_const_alias, alias.clone())
+                .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
                 &q,
@@ -1072,7 +1070,7 @@ fn pd_process_alias(
             )
         }
         1 => {
-            crate::parser::safe::extension::alias_entries::ensure_unary_parser_alias(alias.clone())
+            parser_aliases::ensure(parser_aliases::get_unary_alias, alias.clone())
                 .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
@@ -1082,10 +1080,8 @@ fn pd_process_alias(
             )
         }
         2 => {
-            crate::parser::safe::extension::alias_entries::ensure_binary_parser_alias(
-                alias.clone(),
-            )
-            .map_err(io_err(m))?;
+            parser_aliases::ensure(parser_aliases::get_binary_alias, alias.clone())
+                .map_err(io_err(m))?;
             let q = term_quot(m);
             app(
                 &q,
@@ -1140,8 +1136,7 @@ fn pd_process_nullary_or_cat(
             is_descr: false,
         }) => {
             let c = decl.clone();
-            let info = crate::parser::safe::extension::alias_entries::get_parser_alias_info(&id)
-                .map_err(io_err(m))?;
+            let info = parser_aliases::get_parser_alias_info(&id).map_err(io_err(m))?;
             if *info.decl_name() == c {
                 ensure_no_prec(m, stx)?;
                 return pd_process_alias(m, ctx, st, &ident, &[]);

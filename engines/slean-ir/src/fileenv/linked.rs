@@ -85,7 +85,7 @@ fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>, Version), String> {
     let code = code.transpose().map_err(e)?;
     let (img, olean, version, identity) = if let Some(pack) = m.pack() {
         let src = PackSrc::open(pack).map_err(e)?;
-        let row = src.module_row(&m.name);
+        let row = src.module_row(&m.name).map_err(e)?;
         let row = row.ok_or_else(|| e(format!("not in {}", pack.display())))?;
         let img = code.unwrap_or_else(|| Src::Pack(src.clone(), row));
         let key = src.pack_key();
@@ -115,7 +115,7 @@ fn core_attrs_of(src: &Arc<PackSrc>, row: u32) -> Result<Attrs, String> {
     let part = src.olean_part(row).ok_or("a module without its data")?;
     let (tt, values) = src.views()?;
     let r = Ref::Value(part.entries);
-    Module::attrs_in(&Md::Pack(PackObj { src, tt, values, r }, part))
+    Module::attrs_in(&Md::Pack(PackObj::new(src, tt, values, r), part))
 }
 
 /// Whether the module whose files are `root` with an ending has one that says its code, or there may be one of a module
@@ -206,7 +206,7 @@ impl Linked {
                 match &whole {
                     None => self.files.load_module(&import, dirs)?,
                     Some(src) => {
-                        if seen.insert(import.clone()) && src.module_row(&import).is_none() {
+                        if seen.insert(import.clone()) && src.module_row(&import)?.is_none() {
                             let m = &self.files.mods[i].name;
                             return Err(format!(
                                 "{m} imports {import}, which is not among the modules to load"
@@ -391,8 +391,7 @@ impl Linked {
         for m in modules.iter().map(|&i| &self.files.mods[i]) {
             let mut dec = Decoder::new();
             for &p in &m.decls {
-                let d = m.img.with(p, |o| dec.decl(o, None))?;
-                if let Decl::Fdecl { body, .. } = d.map_err(|e| format!("{}: {e}", m.name))? {
+                if let Decl::Fdecl { body, .. } = m.img.read(p, |o| dec.decl(o, None))? {
                     body.callees(&mut named);
                 }
                 if named.drain(..).any(is_it) {
@@ -500,7 +499,7 @@ impl Linked {
                 .map(|m| initializes(m))
                 .transpose();
         };
-        let Some(row) = src.module_row(m) else {
+        let Some(row) = src.module_row(m)? else {
             return Ok(None);
         };
         let (img, olean) = (Src::Pack(src.clone(), row), Olean::Pack(src.clone(), row));
@@ -512,7 +511,11 @@ impl Linked {
     fn find_core(&self, f: &Name) -> Option<(usize, At)> {
         let own = self.own.len();
         match &self.files.mods.get(own)?.img {
-            Src::Pack(src, WHOLE) => src.ir_row(f).map(|r| (own, At::Row(Ref::Value(r)))),
+            Src::Pack(src, WHOLE) => {
+                let row = src.ir_row(f);
+                let row = row.unwrap_or_else(|e| crate::interp::unreadable(e));
+                row.map(|r| (own, At::Row(Ref::Value(r))))
+            }
             _ => self.files.declared(f).find(|(m, _)| *m >= own),
         }
     }
@@ -542,9 +545,8 @@ impl Linked {
                     ..
                 }),
             ) => {
-                let row = src
-                    .module_row(m)
-                    .ok_or_else(|| "it is not there".to_string());
+                let row = src.module_row(m)?;
+                let row = row.ok_or_else(|| "it is not there".to_string());
                 row.and_then(|row| read(&Src::Pack(src.clone(), row)))
             }
             (None, _) => match mods.iter().find(|of| of.name == *m) {
@@ -580,7 +582,7 @@ impl Linked {
                     let mut found = None;
                     for m in of.into_iter().chain(0..src.module_count()) {
                         if has(m)? {
-                            found = src.module_name(m);
+                            found = Some(src.module_name(m)?);
                             break;
                         }
                     }
@@ -668,8 +670,7 @@ impl Linked {
         // (the names that it has read of the module, for the next)
         let mut decoder = self.decoders[m].lock().unwrap();
         let decode = |o: AnyObj<'_>| decoder.decl(o, Some(f.clone()));
-        let d = self.files.mods[m].img.with(p, decode)?;
-        d.map_err(|e| format!("decoding the IR of {f}: {e}"))
+        self.files.mods[m].img.read(p, decode)
     }
 
     /// The IR declaration `f`; with `body`, the names in its body are the functions they mean
@@ -678,7 +679,7 @@ impl Linked {
     fn decl(&self, f: &Name, body: bool) -> Option<Decl> {
         let (m, p) = self.find(f)?;
         let d = self.written_at(m, p, f);
-        let mut d = d.unwrap_or_else(|e| crate::interp::throw(e));
+        let mut d = d.unwrap_or_else(|e| crate::interp::unreadable(e));
         if body {
             d = d.as_in_c(&|c| self.files.constructor(c));
         }
@@ -740,7 +741,7 @@ impl Linked {
             let d = d.ok_or_else(|| format!("no function {name}"))?;
             compile_in(Some(Owner::Library), &d)
         });
-        let mut code = code.unwrap_or_else(|e| crate::interp::throw(e));
+        let mut code = code.unwrap_or_else(|e| crate::interp::unreadable(e));
         if name.is_a_builds() {
             code.library = self.number;
         }
@@ -760,8 +761,7 @@ impl Linked {
     fn signature_at(&self, m: usize, p: At, f: &Name) -> Result<DeclSig, String> {
         let mut decoder = self.decoders[m].lock().unwrap();
         let read = |o: AnyObj<'_>| decoder.decl_signature(o, Some(f.clone()));
-        let d = self.files.mods[m].img.with(p, read)?;
-        d.map_err(|e| format!("decoding the IR of {f}: {e}"))
+        self.files.mods[m].img.read(p, read)
     }
 
     /// The code of the function `f`, which is at `p` in module `m`, whose body is read when it first runs: `None` for
@@ -849,12 +849,11 @@ impl Linked {
         let mut externs = Vec::new();
         for &p in &m.decls {
             // `Decl.extern`
-            let d = m.img.with(p, |o| match o.tag() {
-                Ok(1) => dec.decl(o, None).map(Some),
-                Ok(_) => Ok(None),
-                Err(e) => Err(e),
+            let d = m.img.read(p, |o| match o.tag()? {
+                1 => dec.decl(o, None).map(Some),
+                _ => Ok(None),
             })?;
-            externs.extend(d.map_err(|e| format!("{}: {e}", m.name))?);
+            externs.extend(d);
         }
         let mut exports = Vec::new();
         for (d, symbol) in &self.own_attrs(i)?.exports {
@@ -956,11 +955,11 @@ impl Env for Linked {
     fn export_name(&self, f: &Name) -> Option<String> {
         if f.is_a_builds() {
             let attrs = self.own_attrs(self.shared_of(f)?);
-            let attrs = attrs.unwrap_or_else(|e| crate::interp::throw(e));
+            let attrs = attrs.unwrap_or_else(|e| crate::interp::unreadable(e));
             return attrs.exports.get(&f.plain()).cloned();
         }
         let attrs = self.core_attrs(f);
-        let attrs = attrs.unwrap_or_else(|e| crate::interp::throw(e));
+        let attrs = attrs.unwrap_or_else(|e| crate::interp::unreadable(e));
         attrs.exports.get(&f.plain()).cloned()
     }
 
@@ -977,7 +976,7 @@ impl Env for Linked {
             }
             None => self.core_attrs(&d),
         };
-        let attrs = attrs.unwrap_or_else(|e| crate::interp::throw(e));
+        let attrs = attrs.unwrap_or_else(|e| crate::interp::unreadable(e));
         attrs.builtin_inits.iter().any(is)
     }
 
@@ -1103,7 +1102,7 @@ impl JitEnv for Linked {
         let read = || {
             let (m, p) = self.find(f)?;
             let d = self.signature_at(m, p, f);
-            let d = d.unwrap_or_else(|e| crate::interp::throw(e));
+            let d = d.unwrap_or_else(|e| crate::interp::unreadable(e));
             let d = match d.is_extern {
                 true => self.decl(f, false)?,
                 false => Decl::Fdecl {
@@ -1214,11 +1213,11 @@ impl Modules for Linked {
         let lean = self.files.mods.get(self.own.len());
         let named = match (self.place(m), lean.map(|of| &of.olean)) {
             (None, Some(Olean::Pack(src, WHOLE))) => {
-                let row = src.module_row(m).ok_or("it is not there")?;
+                let row = src.module_row(m)?.ok_or("it is not there")?;
                 let part = src.olean_part(row).ok_or("a module without its data")?;
                 let (tt, values) = src.views()?;
                 let r = Ref::Value(part.entries);
-                named_in(&Md::Pack(PackObj { src, tt, values, r }, part)).map(|data| Named {
+                named_in(&Md::Pack(PackObj::new(src, tt, values, r), part)).map(|data| Named {
                     data,
                     ..Named::default()
                 })

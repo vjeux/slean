@@ -21,6 +21,7 @@ use slean_kernel::nbe::{Buffers, Worker, check_export_nbe};
 use slean_kernel::{CheckError, CheckOptions, Env, EnvLoader, Loading};
 use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
 use slean_term::{Local, NameId, Store, Terms, TermsMut};
+use slean_test_env::on_threads;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -48,11 +49,8 @@ fn verdict(text: &'static str, threads: usize) -> Result<(), CheckError> {
         .stack_size(64 << 20)
         .spawn(move || {
             let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-            let opts = CheckOptions {
-                threads,
-                ..CheckOptions::default()
-            };
-            tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+            let opts = CheckOptions::default();
+            tx.send(on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &opts)).result)
                 .ok();
         })
         .expect("spawn");
@@ -85,7 +83,6 @@ fn a_recursor_s_counts_are_not_summed_in_32_bits() {
     let text = text.replace(counts, past);
     let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
     let opts = CheckOptions {
-        threads: 1,
         keep_going: true,
         ..CheckOptions::default()
     };
@@ -235,11 +232,8 @@ fn the_anonymous_name_is_a_name_like_any_other() {
         let text = format!("{start}{text}");
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read");
         for threads in [1, 4] {
-            let opts = CheckOptions {
-                threads,
-                ..CheckOptions::default()
-            };
-            let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
+            let opts = CheckOptions::default();
+            let r = on_threads(threads, || check_export_nbe(&ex.store, &ex.decls, &opts)).result;
             assert_eq!(r.is_ok(), ok, "{what}: {r:?}");
         }
     }
@@ -704,13 +698,10 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
         env.add(info, 0);
     }
 
-    struct SerialLoader;
-    impl EnvLoader for SerialLoader {
+    struct LoadsNothing;
+    impl EnvLoader for LoadsNothing {
         fn load(&self, _: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
             Ok(None)
-        }
-        fn serial(&self, _: NameId) -> Option<u64> {
-            Some(1)
         }
     }
 
@@ -718,13 +709,13 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
         std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn_scoped(s, || {
-                let loading = Loading::new(SerialLoader);
+                let loading = Loading::new(LoadsNothing);
                 let bufs = Buffers::small();
 
                 // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
                 let mut ls_s1 = LevelsId::EMPTY;
                 let bufs = {
-                    let mut w: Worker<'_, true, false, SerialLoader> =
+                    let mut w: Worker<'_, true, false, LoadsNothing> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
                     let r1 = w.check_decoded(false, |local| {
@@ -763,7 +754,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
                 // Session 2: `[1, 3]` gets the same overlay `LevelsId`; invalid `all_eq` must reject.
                 let mut ls_s2 = LevelsId::EMPTY;
                 let r2 = {
-                    let mut w: Worker<'_, true, false, SerialLoader> =
+                    let mut w: Worker<'_, true, false, LoadsNothing> =
                         Worker::with_loader(&frozen, &env, bufs, &loading);
                     w.set_stack_room(64 << 20);
                     w.check_decoded(false, |local| {
@@ -869,11 +860,8 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
     for bad in bad_cases {
         let decls = vec![base_ax.clone(), bad];
         for threads in [1, 4] {
-            let opts = CheckOptions {
-                threads,
-                ..CheckOptions::default()
-            };
-            let r = check_export_nbe(&frozen, &decls, &opts).result;
+            let opts = CheckOptions::default();
+            let r = on_threads(threads, || check_export_nbe(&frozen, &decls, &opts)).result;
             let err = r.expect_err("ExprId::NONE declaration must be rejected");
             assert!(
                 err.error
@@ -1380,10 +1368,7 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
             &frozen,
             &base_env,
             &ordered_decls,
-            &CheckOptions {
-                threads: 1,
-                ..CheckOptions::default()
-            },
+            &CheckOptions::default(),
         )
         .result
         .is_ok(),
@@ -1397,14 +1382,13 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
     }
     let only_bad = [ordered_decls[0].clone(), bad_decl];
     for threads in [1, 4] {
-        let opts = CheckOptions {
-            threads,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         assert!(
-            slean_kernel::nbe::check_nbe_with_env(&frozen, &fresh_env, &only_bad, &opts)
-                .result
-                .is_err(),
+            on_threads(threads, || slean_kernel::nbe::check_nbe_with_env(
+                &frozen, &fresh_env, &only_bad, &opts
+            ))
+            .result
+            .is_err(),
             "invalid_defeq via premature Pi binder close must be rejected (threads={threads})"
         );
     }
@@ -1824,14 +1808,13 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         bad_decl,
     ];
     for threads in [1, 4] {
-        let opts = CheckOptions {
-            threads,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         assert!(
-            slean_kernel::nbe::check_nbe_with_env(&frozen, &env, &bad_decls, &opts)
-                .result
-                .is_err(),
+            on_threads(threads, || slean_kernel::nbe::check_nbe_with_env(
+                &frozen, &env, &bad_decls, &opts
+            ))
+            .result
+            .is_err(),
             "nested Prop aux recursor must not eta-project non-Prop fields (threads={threads})"
         );
     }
@@ -2208,14 +2191,13 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
         bad_decl,
     ];
     for threads in [1, 4] {
-        let opts = CheckOptions {
-            threads,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         assert!(
-            slean_kernel::nbe::check_nbe_with_env(&frozen, &env, &bad_decls, &opts)
-                .result
-                .is_err(),
+            on_threads(threads, || slean_kernel::nbe::check_nbe_with_env(
+                &frozen, &env, &bad_decls, &opts
+            ))
+            .result
+            .is_err(),
             "Prop recursor with extra level_param must not eta-project non-Prop fields (threads={threads})"
         );
     }
@@ -2309,11 +2291,8 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
     for bad in bad_cases {
         let decls = vec![poly_decl.clone(), bad];
         for threads in [1, 4] {
-            let opts = CheckOptions {
-                threads,
-                ..CheckOptions::default()
-            };
-            let err = check_export_nbe(&frozen, &decls, &opts)
+            let opts = CheckOptions::default();
+            let err = on_threads(threads, || check_export_nbe(&frozen, &decls, &opts))
                 .result
                 .expect_err("mismatched universe level arity must be rejected without panicking");
             assert!(

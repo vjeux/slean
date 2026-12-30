@@ -5,10 +5,11 @@
 #![forbid(unsafe_code)]
 
 use super::macro_rules::attributes;
+use crate::core::rt::message::cat as msg;
 use crate::elab::macro_arg_util::command_quot;
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
 use crate::elab::quotation::match_syntax::term_kind as term;
-use crate::elab::quotation::precheck::unsupported;
 use crate::elab::syntax::cmd_k as cmd;
 use crate::elab::syntax::{expand_no_kind_macro_rules_aux, opt_node};
 use crate::elab_decl::util::text as s;
@@ -27,10 +28,6 @@ lean_obj::import! {
     fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> = "l_Lean_Elab_Command_elabSyntax"(stx, m..2);
     /// `evalOptPrio prio?`, as a MacroM closure.
     pap fn eval_opt_prio_pap(prio: Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
-}
-
-fn msg(parts: Vec<MessageData>) -> MessageData {
-    parts.into_iter().reduce(MessageData::compose).unwrap()
 }
 
 /// `throwError msg` at `CommandElabM`.

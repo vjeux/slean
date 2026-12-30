@@ -2,6 +2,7 @@
 //! Apache 2.0; author Joe Hendrix): the `#check_tactic` and `#check_tactic_failure` elaborators and
 //! the `#check_simp` macros.
 
+use crate::core::rt::message::cat as msg;
 use crate::core::rt::monad_env::throw_error_at;
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::port_util::text;
@@ -136,13 +137,6 @@ use lean_types::lean::message::MessageDataApi as _;
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
 type MessageData = lean_types::lean::message::MessageData;
-
-/// `m!"…"`: the interpolated pieces joined left to right.
-fn msg(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().expect("m! has a piece");
-    it.fold(first, MessageData::compose)
-}
 
 /// `runTermElabM fun _ => body stx`.
 fn run_term_elab_m(

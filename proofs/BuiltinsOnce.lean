@@ -4,25 +4,30 @@
 Each question that `Meta` asks the kernel, and each declaration that it's given, began with finding out which of `Nat`, `String`, `Bool` and their operations the environment
 has, and whether they have the shapes that the kernel's rules for literals go by: some thirty constants, each looked up with all that belongs to it. That took most of a small
 question's time. Now the environment keeps what was found (`Env::builtins`) until one of its constants is another. Which of its constants are a Lean release's own
-(`Env::own`, asked by an export's check) has been kept in the same way.
+(`Env::own`, asked by an export's check) has been kept in the same way. And so is which of the operations on numbers are Lean's (`Env::checked`, asked by an export's check, too):
+before, each worker asked the kernel for itself whether each of them meets its equations, 1 to 2 ms, and looked for each declaration whether that was still of the same constants.
 
 This file proves:
-- `answer_is_of_now`: whatever was added, replaced and hidden, however the store grew, and whoever asked before, what's given is what would be found in the constants
-  as they are now. Nobody ever gets what was so before a change.
+- `answer_is_of_now`: whatever was added, replaced and hidden, however the store grew, and whoever asked before, what's given is right of the constants as they are now.
+  Nobody ever gets what was so before a change. What's right is, of the shapes and of a release's own, what would be found now (`answer_is_what_would_be_found`); and of
+  the operations on numbers, that each of those that are said to be Lean's was found to be by a check of these constants, or by its digest.
 - `kept_is_found`: where `Env::builtins` gives something, and the check has no constants of its own, the way before (`Vk::find_builtins`) finds the same, whatever this question has
   loaded already or could load. So the shapes come out the same (`same_shapes`). Elsewhere the way before is what runs.
 
 ## What's taken as given
 
 - An environment has one store of terms all its life, which only grows, and a number in it stays what it is. So what was found with a store is found with one that has grown
-  (`stays`). For `Env::own` the store never grows: only an export's check asks for it, whose store is whole. A question's own terms lie over that store and show it as it is.
+  (`stays`). For `Env::own` and `Env::checked` the store never grows: only an export's check asks for them, whose store is whole. A question's own terms lie over that store and show
+  it as it is.
 - `Builtins::of` asks for no name but those in `asked_for` (`reads`). `Env::own` is asked for the same names each time, by `Vk::own` alone.
+- What a check says of an operation's equations is right of the environment's constants: it's this kernel's own check, in a session of its own, which has none but these. Of one that
+  comes to its bound nothing is said, and then the operation isn't native. So whoever gets an answer of another worker's gets what that one's check has shown.
 - A constant changes by `&mut Env` alone, and whoever asks has `&Env`: so nobody asks in the middle of a change, and of several that ask at once one finds it for all
   (`OnceLock`).
 
 | here | in the code | as read |
 |---|---|---|
-| `Env.has`, and that a change is all that empties `Env.found` | `engines/slean-kernel/src/env.rs` `Env::changes` | `c863a055` |
+| `Env.has`, and that a change is all that empties `Env.found` | `engines/slean-kernel/src/env.rs` `Env::changes` | `771bd664` |
 | `Step.add` | `engines/slean-kernel/src/env.rs` `Env::push` | `cf5616b7` |
 | the same | `engines/slean-kernel/src/env.rs` `Env::add` | `d1f395d6` |
 | the same, read in place | `engines/slean-kernel/src/env.rs` `Env::add_decl` | `56832c08` |
@@ -30,13 +35,16 @@ This file proves:
 | `Step.hide` | `engines/slean-kernel/src/env.rs` `Env::hide` | `28e1e4a0` |
 | `Step.ask`, `Answer`: a release's own | `engines/slean-kernel/src/env.rs` `Env::own` | `6d79d928` |
 | `Step.ask`, `Answer`, and `Walk` | `engines/slean-kernel/src/env.rs` `Env::builtins` | `e695edcd` |
+| `Step.ask`: the operations on numbers, by one for all | `engines/slean-kernel/src/env.rs` `Env::checks` | `cf78202c` |
+| `Answer` | `engines/slean-kernel/src/env.rs` `Env::checked` | `eef38f6b` |
+| who asks that first: a session that begins, with no constants of its own | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins_first` | `6246fa8f` |
 | the names, by a store's numbers: kept for good, since those stay (`Looks`) | `engines/slean-kernel/src/env.rs` `Env::names` | `4c64e2ce` |
 | that they're all the store's: no number of a session's own | `engines/slean-kernel/src/names.rs` `Names::is_of_base` | `ec80f226` |
 | `asked` | `engines/slean-kernel/src/builtins.rs` `asked_for` | `f77f5f6a` |
 | `shapes`, which asks for those alone | `engines/slean-kernel/src/builtins.rs` `Builtins::of` | `97fd445e` |
 | `related` | `engines/slean-term/src/decl.rs` `ConstantInfo::related` | `ef26b51a` |
-| `Finds`, and who asks: with no constants of its own (`alone`) | `engines/slean-kernel/src/nbe/mod.rs` `Vk::find_builtins` | `bd05a5aa` |
-| that with a loader the shapes are all | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins` | `db7560fe` |
+| `Finds`, and who asks: with no constants of its own (`alone`) | `engines/slean-kernel/src/nbe/mod.rs` `Vk::find_builtins` | `3d85f130` |
+| that with a loader the shapes are all; and without one, which operations are found to be Lean's | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins` | `679db1de` |
 | `Brings.known` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_const` | `90cde2a1` |
 | `Brings.held`, `Brings.heldFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_slow` | `2cefd05d` |
 | `Brings.error`, `Brings.hasNone`, `Brings.loads`, `Brings.loadsFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::load_const` | `416924b8` |
@@ -57,11 +65,11 @@ structure Env (Store Name Const B : Type) where
 
 section Kept
 
-variable [DecidableEq Name] (grows : Store → Store → Prop) (find : Store → (Name → Option Const) → Option B)
+variable [DecidableEq Name] (grows : Store → Store → Prop) (right : Store → (Name → Option Const) → B → Prop)
 
-/-- What's found when it's looked for: `find`, which is `own::own_of`, that always finds something, or the built-ins' shapes. Those give nothing, too, where the kernel's names were
-asked for before the store had them all: that's kept for good (`Env::names`). -/
-def Looks (e : Env Store Name Const B) (a : Option B) : Prop := a = find e.store e.has ∨ a = none
+/-- What's found when it's looked for: something that's right of the constants, or nothing. (The built-ins' shapes give nothing where a constant isn't there, or where the kernel's names
+were asked for before the store had them all: that's kept for good, `Env::names`.) -/
+def Looks (e : Env Store Name Const B) (a : Option B) : Prop := ∀ b, a = some b → right e.store e.has b
 
 /-- What happens to one, in any order. -/
 inductive Step : Env Store Name Const B → Env Store Name Const B → Prop where
@@ -74,19 +82,19 @@ inductive Step : Env Store Name Const B → Env Store Name Const B → Prop wher
   /-- More terms and names are decoded into the store. What was found stays. -/
   | grow (e) (s : Store) (g : grows e.store s) : Step e { e with store := s }
   /-- Somebody asks, and nothing was found since the last change: it's looked for, and kept, also that there's nothing. -/
-  | ask (e) (a) (nobody : e.found = none) (is : Looks find e a) : Step e { e with found := some a }
+  | ask (e) (a) (nobody : e.found = none) (is : Looks right e a) : Step e { e with found := some a }
 
 /-- What an environment can be: made empty, and whatever happened to it since. -/
 inductive Reached (s : Store) : Env Store Name Const B → Prop where
   | new : Reached s ⟨s, fun _ => none, none⟩
-  | step {e e'} (r : Reached s e) (h : Step grows find e e') : Reached s e'
+  | step {e e'} (r : Reached s e) (h : Step grows right e e') : Reached s e'
 
 /-- What whoever asks is given: what's kept, or what he finds. -/
-def Answer (e : Env Store Name Const B) (a : Option B) : Prop := e.found = some a ∨ e.found = none ∧ Looks find e a
+def Answer (e : Env Store Name Const B) (a : Option B) : Prop := e.found = some a ∨ e.found = none ∧ Looks right e a
 
-/-- What's kept is what would be found now. -/
-theorem kept_is_of_now (stays : ∀ s s' has b, grows s s' → find s has = some b → find s' has = some b)
-    {s : Store} {e : Env Store Name Const B} (r : Reached grows find s e) {b : B} (h : e.found = some (some b)) : find e.store e.has = some b := by
+/-- What's kept is right of the constants as they are now. -/
+theorem kept_is_of_now (stays : ∀ s s' has b, grows s s' → right s has b → right s' has b)
+    {s : Store} {e : Env Store Name Const B} (r : Reached grows right s e) {b : B} (h : e.found = some (some b)) : right e.store e.has b := by
   induction r with
   | new => cases h
   | step _ st ih =>
@@ -95,17 +103,21 @@ theorem kept_is_of_now (stays : ∀ s s' has b, grows s s' → find s has = some
     | replace n c there => cases h
     | hide n => cases h
     | grow s' g => exact stays _ _ _ _ g (ih h)
-    | ask a nobody is =>
-      have : a = some b := by simpa using h
-      subst this
-      exact (is.resolve_right (by simp)).symm
+    | ask a nobody is => exact is b (by simpa using h)
 
-/-- **Whoever is given something is given what would be found in the constants as they are now.** -/
-theorem answer_is_of_now (stays : ∀ s s' has b, grows s s' → find s has = some b → find s' has = some b)
-    {s : Store} {e : Env Store Name Const B} (r : Reached grows find s e) {b : B} (h : Answer find e (some b)) : find e.store e.has = some b := by
+/-- **Whoever is given something is given what's right of the constants as they are now.** -/
+theorem answer_is_of_now (stays : ∀ s s' has b, grows s s' → right s has b → right s' has b)
+    {s : Store} {e : Env Store Name Const B} (r : Reached grows right s e) {b : B} (h : Answer right e (some b)) : right e.store e.has b := by
   rcases h with h | ⟨_, h⟩
-  · exact kept_is_of_now grows find stays r h
-  · exact (h.resolve_right (by simp)).symm
+  · exact kept_is_of_now grows right stays r h
+  · exact h b rfl
+
+/-- So of what's found by a function, `Builtins::of` and `own::own_of`, it's what that would find now. -/
+theorem answer_is_what_would_be_found (find : Store → (Name → Option Const) → Option B)
+    (stays : ∀ s s' has b, grows s s' → find s has = some b → find s' has = some b) {s : Store} {e : Env Store Name Const B}
+    (r : Reached grows (fun s has b => find s has = some b) s e) {b : B} (h : Answer (fun s has b => find s has = some b) e (some b)) :
+    find e.store e.has = some b :=
+  answer_is_of_now grows _ stays r h
 
 end Kept
 
@@ -291,6 +303,7 @@ end Before
 
 #print axioms kept_is_of_now
 #print axioms answer_is_of_now
+#print axioms answer_is_what_would_be_found
 #print axioms walk_closes
 #print axioms brings_nothing
 #print axioms kept_is_found

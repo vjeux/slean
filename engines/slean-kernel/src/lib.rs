@@ -181,8 +181,6 @@ pub(crate) fn quotient_name_taken(
 /// What [`nbe::check_export_nbe`] checks and measures.
 #[derive(Clone, Debug)]
 pub struct CheckOptions {
-    /// Kernel threads.
-    pub threads: usize,
     /// Check only these declarations (indices into the export's declarations); all
     /// declarations are still in the environment.
     pub only: Option<Vec<usize>>,
@@ -204,9 +202,6 @@ pub struct CheckOptions {
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
     pub session_budget: Option<usize>,
-    /// How long the first worker of a check of few declarations checks alone before the others start
-    /// (spec 014 FR48).
-    pub head_start: std::time::Duration,
 }
 
 /// Theorem values kept outside the store the declarations' terms are in (`leanchecker` and
@@ -245,7 +240,6 @@ impl std::fmt::Debug for TheoremSource {
 impl Default for CheckOptions {
     fn default() -> Self {
         CheckOptions {
-            threads: 1,
             only: None,
             slowest: 0,
             progress: None,
@@ -254,7 +248,6 @@ impl Default for CheckOptions {
             no_texts: Vec::new(),
             theorem_values: None,
             session_budget: None,
-            head_start: std::time::Duration::from_millis(3),
         }
     }
 }
@@ -272,8 +265,7 @@ pub struct CheckReport {
     /// Those of the declarations that were to be checked that weren't found right and aren't among the failures: they rest on one of these or on one of
     /// [`CheckOptions::not_accepted`], they come after the first rejection, or no thread was left to check them.
     pub left_out: Vec<usize>,
-    /// The workers that checked, at most [`CheckOptions::threads`]: a check of few declarations
-    /// that its first worker finishes alone starts no other (spec 014 FR48).
+    /// How many threads checked something, as they came and went.
     pub workers: usize,
 }
 

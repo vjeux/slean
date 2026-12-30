@@ -4,8 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::elab::port_util::unsupported;
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_ident, matches_null, name};
-use crate::elab::quotation::precheck::unsupported;
 use lean_obj::{LString, Nat, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};

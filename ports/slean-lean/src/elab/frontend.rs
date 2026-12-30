@@ -713,11 +713,17 @@ fn check_imports(
     let Some(written) = written else {
         return Ok(None);
     };
-    let is_the_source_s =
-        |read: &ImportRead| read.itself.imports == source && read.itself.is_module == is_module;
     let read = crate::env::module_data::import_of(written);
-    let says_now = || ImportRead::by(crate::env::environment::header_ref(written));
-    if !(read.as_deref()).map_or_else(|_| is_the_source_s(&says_now()), is_the_source_s) {
+    // (one that slean made itself of other modules, by `importModules`, is as good: the module is written with that one's header, and its importers read
+    // what it was checked over)
+    let is_right = match &read {
+        Ok(read) => read.itself.is_module == is_module,
+        Err(_) => {
+            let says = ImportRead::by(crate::env::environment::header_ref(written)).itself;
+            says.imports == source && says.is_module == is_module
+        }
+    };
+    if !is_right {
         return Err(slean_init::system::init::system::io_error::user_error(
             LString::new(
                 "import failed: the module's header isn't what its source says: the file's own code changed the environment's",

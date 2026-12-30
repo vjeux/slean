@@ -510,9 +510,10 @@ fn spine_hash_from<'a>(mut h: u32, args: impl Iterator<Item = &'a V>) -> u32 {
     h
 }
 
-/// A direct-mapped table of `N` copies of `x`, on the heap.
-fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
-    match vec![x; N].into_boxed_slice().try_into() {
+/// A direct-mapped table of `N` slots, on the heap, each of them `zeros`. So the system gives its memory only as slots are written, and a worker that checks little is made at
+/// once. (With something else in them the five tables took 0.3 of a worker's 0.36 ms.) Why that says nothing wrong: [`Buffers::with`].
+fn table<T: Clone, const N: usize>(zeros: T) -> Box<[T; N]> {
+    match vec![zeros; N].into_boxed_slice().try_into() {
         Ok(t) => t,
         Err(_) => unreachable!("a vector of N elements"),
     }
@@ -539,11 +540,6 @@ pub(crate) struct Vk<
     own_taken: SmallVec<[NameId; 2]>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<crate::builtins::Builtins>,
-    /// The native operations' verdicts, kept across sessions and, with the buffers, across checks
-    /// (spec 014 FR63).
-    verified: Option<prelude::Verified>,
-    /// Whether [`Vk::verify_builtins_first`] ran.
-    verified_first: bool,
     /// Tests: the native operations are the built-ins whatever their definitions.
     #[cfg(test)]
     trusted: bool,
@@ -886,8 +882,6 @@ pub struct Buffers {
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
-    /// The native operations' verdicts kept from one check to the next (spec 014 FR63).
-    verified: Option<prelude::Verified>,
 }
 
 /// A worker's memo maps ([`Buffers::memos`]).
@@ -935,26 +929,7 @@ impl Buffers {
         // Room for a session up front (its tables grow from there): room for 2^20 values, which a
         // worker's first session end gave back past four sessions' (`give_back`), was memory
         // made only to be freed.
-        Buffers {
-            keep: session,
-            session,
-            vals: arena::Values::with_capacity(session),
-            memo: arena::Memos::with_capacity(session),
-            spine: Vec::with_capacity(session),
-            big_index: HashTable::with_capacity(1 << 16),
-            val_index: IdTable::with_capacity(session),
-            envs: arena::Envs::with_capacity(session / 2),
-            frame_vals: arena::FrameVals::with_capacity(session),
-            env_index: IdTable::with_capacity(session),
-            eval_open: table((u32::MAX, 0, 0, 0)),
-            eval_closed: table((u32::MAX, 0, 0)),
-            inst_cache: table((u32::MAX, 0, 0)),
-            dirty: Default::default(),
-            support_cache: table((u32::MAX, 0)),
-            trim_cache: table((u32::MAX, 0, 0)),
-            memos: MemoMaps::new(),
-            verified: None,
-        }
+        Buffers::with(session, session)
     }
 
     /// Buffers for workers made per declaration (the kernel on `addDecl`, spec 014 FR15): small
@@ -962,25 +937,40 @@ impl Buffers {
     /// clears kilobytes rather than megabytes; a large check grows them as it needs. (Not built
     /// from [`Buffers::new`]: its arrays, megabytes each, were made and dropped for every one.)
     pub fn small() -> Buffers {
+        Buffers::with(SMALL_VALUES, session_values())
+    }
+
+    /// Those with room for `keep` values, for sessions of `session`.
+    ///
+    /// A worker's five direct-mapped tables are zeroed memory at first ([`table`]). Nobody asks for what a slot of zeros says that it has (spec 014 FR48):
+    /// - `eval_open`: the value of a term in the environment 0. That's the empty one, for which `eval_closed` is asked.
+    /// - `inst_cache`: what the value 0 gives for an argument. That's `Nat` in every session ([`Vk::start_session`]), and no function.
+    /// - `trim_cache`: what a term keeps of an environment that reads none of it (a mask of 0). Such a term is closed, and keeps nothing.
+    /// - `eval_closed` and `support_cache`: what's known of the term 0. A term's slot goes by its number's last bits, so only the first slot is asked for that one: it begins
+    ///   with a number that no term has, as an emptied slot has.
+    fn with(keep: usize, session: usize) -> Buffers {
+        let mut eval_closed: Box<[_; eval::EVAL_CLOSED]> = table((0, 0, 0));
+        let mut support_cache: Box<[_; SUPPORT_CACHE]> = table((0, 0));
+        let ([first, ..], [one, ..]) = (&mut *eval_closed, &mut *support_cache);
+        (first.0, one.0) = (u32::MAX, u32::MAX);
         Buffers {
-            keep: SMALL_VALUES,
-            session: session_values(),
-            vals: arena::Values::with_capacity(SMALL_VALUES),
-            memo: arena::Memos::with_capacity(SMALL_VALUES),
-            spine: Vec::with_capacity(SMALL_VALUES),
-            big_index: HashTable::with_capacity(1 << 8),
-            val_index: IdTable::with_capacity(SMALL_VALUES),
-            envs: arena::Envs::with_capacity(SMALL_VALUES / 2),
-            frame_vals: arena::FrameVals::with_capacity(SMALL_VALUES),
-            env_index: IdTable::with_capacity(SMALL_VALUES / 2),
-            eval_open: table((u32::MAX, 0, 0, 0)),
-            eval_closed: table((u32::MAX, 0, 0)),
-            inst_cache: table((u32::MAX, 0, 0)),
+            keep,
+            session,
+            vals: arena::Values::with_capacity(keep),
+            memo: arena::Memos::with_capacity(keep),
+            spine: Vec::with_capacity(keep),
+            big_index: HashTable::new(),
+            val_index: IdTable::with_capacity(keep),
+            envs: arena::Envs::with_capacity(keep / 2),
+            frame_vals: arena::FrameVals::with_capacity(keep),
+            env_index: IdTable::with_capacity(keep / 2),
+            eval_open: table((0, 0, 0, 0)),
+            eval_closed,
+            inst_cache: table((0, 0, 0)),
             dirty: Default::default(),
-            support_cache: table((u32::MAX, 0)),
-            trim_cache: table((u32::MAX, 0, 0)),
+            support_cache,
+            trim_cache: table((0, 0, 0)),
             memos: MemoMaps::new(),
-            verified: None,
         }
     }
 
@@ -1000,7 +990,7 @@ impl Buffers {
         self.envs.shrink_past(SMALL_VALUES / 2, true);
         self.frame_vals.shrink_past(SMALL_VALUES, true);
         if self.big_index.capacity() > 1 << 10 {
-            self.big_index = HashTable::with_capacity(1 << 8);
+            self.big_index = HashTable::new();
         }
         self.val_index.shrink_to(self.keep);
         self.env_index.shrink_to(self.keep / 2);
@@ -1137,8 +1127,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             own_consts: FxHashMap::default(),
             own_taken: SmallVec::new(),
             builtins: None,
-            verified: b.verified,
-            verified_first: false,
             #[cfg(test)]
             trusted: false,
             #[cfg(test)]
@@ -1389,7 +1377,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         vec(&mut self.big_hashes, 1 << 10);
         self.lctx.shrink(1 << 10);
         if self.big_index.capacity() > 1 << 18 {
-            self.big_index = HashTable::with_capacity(1 << 16);
+            self.big_index = HashTable::new();
         }
         let entries = self.session / 4;
         map(&mut self.collapsed, entries);
@@ -1451,7 +1439,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 pairs: self.pairs,
                 term_hashes: self.term_hashes,
             },
-            verified: self.verified,
         }
     }
 
@@ -1971,12 +1958,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The built-ins the environment holds (spec 014 FR20), found once a session.
     #[cold]
     fn find_builtins(&mut self) -> crate::builtins::Builtins {
-        // (a loader's checks take the shapes for it ([`Vk::verify_builtins`]), and it has nothing to bring where the environment holds them all. A check's own
-        // constants come before the environment's: one of its own may have a name that the environment has, too)
-        if L::LOADS
-            && self.own_consts.is_empty()
-            && let Some(b) = self.env.builtins(self.base)
-        {
+        // (What was found of the environment for all of its checks. A loader's checks take the shapes for it ([`Vk::verify_builtins`]), and it has nothing to bring where the
+        // environment holds them all. A check's own constants come before the environment's: one of its own may have a name that the environment has, too.)
+        let found = match L::LOADS {
+            true => self.env.builtins(self.base),
+            false => self.env.checked(),
+        };
+        if let Some(b) = found.filter(|_| self.own_consts.is_empty()) {
             self.builtins = Some(b);
             return b;
         }
@@ -3088,6 +3076,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n0.len == k && mask == full {
             return Ok(env);
         }
+        debug_assert_ne!(mask, 0, "a term with a loose variable reads one");
         let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == mask {
@@ -4316,26 +4305,37 @@ mod buffers_tests {
         assert_eq!(gate.held(), (0, 0), "its room is back");
     }
 
-    /// spec 014 FR4, FR63: the check of the native operations' definitions, cut short with a
-    /// declaration its run gave up, is made before the next one, never in the middle of its check.
+    /// spec 014 FR4, FR63: whether the native operations are Lean's is asked once for an environment, before its first check, and for all who check in it. So nobody gives it up, or puts
+    /// it off: not one whose own declaration is given up already, nor one with no room for a heavy check.
     #[test]
-    fn a_check_of_the_operations_cut_short_is_made_before_the_next_declaration() {
-        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-        let text = include_bytes!("../../tests/data/bad-prelude/nat-add-native.ndjson");
-        let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
+    fn what_all_ask_is_not_given_up_with_one_declaration() {
+        let z = include_bytes!("../../tests/data/bad-prelude/nat-native.ndjson.zst");
+        let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
-        let given_up = AtomicBool::new(true);
-        let stop = || given_up.load(Relaxed).then_some(Limit::Cancelled);
+        let polls = std::sync::atomic::AtomicUsize::new(0);
+        let stop = || {
+            polls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Some(Limit::Cancelled)
+        };
         let mut w: Vk<'_> = Vk::new(&ex.store, &env);
         w.set_limits(Limits {
             stop: Some(&stop),
+            poll_every: 1,
             ..Default::default()
         });
+        w.set_heavy_gate(Some(std::sync::Arc::new(super::heavy::HeavyGate::new(0))));
+        assert_eq!(env.checked(), None);
         w.begin_session();
-        assert!(!w.verified_first);
-        given_up.store(false, Relaxed);
-        w.begin_session();
-        assert!(w.verified_first && w.verified.is_some());
+        let found = env.checked().expect("found for all");
+        assert!(found.nat_ops.count_ones() > 7, "{found:?}");
+        // (and then its own check is given up, as before)
+        assert_eq!(polls.load(std::sync::atomic::Ordering::Relaxed), 0);
+        assert!(w.poll().is_err());
+        // Another one asks nothing any more.
+        let mut other: Vk<'_> = Vk::new(&ex.store, &env);
+        other.begin_session();
+        assert_eq!((other.builtins(), other.steps), (found, 0));
     }
 
     /// spec 014 FR28: a session's big numbers count in its bytes by their digits, until the
@@ -4493,6 +4493,29 @@ mod buffers_tests {
         assert!(w.support_memo.is_empty(), "past the bound: dropped");
     }
 
+    /// spec 014 FR48: a worker's direct-mapped tables begin as zeroed memory, which the system gives only as it's written, but for the first slot of the two that go by a term's number:
+    /// that's the slot of the term 0. And the value 0, which `inst_cache` would have something for, is `Nat`.
+    #[test]
+    fn a_workers_tables_begin_as_zeroed_memory() {
+        for b in [Buffers::new(), Buffers::for_workers(64), Buffers::small()] {
+            assert!(b.eval_open.iter().all(|e| *e == (0, 0, 0, 0)));
+            assert!(b.inst_cache.iter().all(|e| *e == (0, 0, 0)));
+            assert!(b.trim_cache.iter().all(|e| *e == (0, 0, 0)));
+            let ([first, all @ ..], [one, others @ ..]) = (&*b.eval_closed, &*b.support_cache);
+            assert_eq!((*first, *one), ((u32::MAX, 0, 0), (u32::MAX, 0)));
+            assert!(all.iter().all(|e| *e == (0, 0, 0)));
+            assert!(others.iter().all(|e| *e == (0, 0)));
+        }
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        for _ in 0..2 {
+            assert_eq!((w.w.nat.0, EnvId::EMPTY.0), (0, 0));
+            assert_eq!(w.tag(w.w.nat), Tag::Const);
+            w.reset_session();
+        }
+    }
+
     /// spec 014 FR29, FR85: a session empties what the one before wrote into its direct-mapped caches, wherever that lies and however much it was, and lets
     /// what's known of the store's own terms stay.
     #[test]
@@ -4514,7 +4537,8 @@ mod buffers_tests {
             // (one of the store's)
             w.support_cache[SUPPORT_CACHE - 1] = (77, 1);
             w.reset_session();
-            assert!(w.trim_cache.iter().all(|e| e.0 == u32::MAX), "{many}");
+            let is_empty = |e: &(u32, u64, u32)| e.0 == u32::MAX || *e == (0, 0, 0);
+            assert!(w.trim_cache.iter().all(is_empty), "{many}");
             let of_the_overlay = |c: &(u32, u64)| c.0 != u32::MAX && c.0 & LOCAL_BIT != 0;
             assert!(!w.support_cache.iter().any(of_the_overlay), "{many}");
         }
@@ -4586,20 +4610,11 @@ mod buffers_tests {
         assert_eq!(text(&w), before);
     }
 
-    /// spec 014 FR20, FR85: cross-session cache keys (`BaseNameId`, `BaseExprId`) reject overlay
-    /// `LOCAL_BIT` ids at construction, making overlay leaks into cross-session caches a compile
-    /// error.
+    /// spec 014 FR85: what's kept across sessions by a term's number takes none of the overlay's, whose numbers another session gives to other terms.
     #[test]
-    fn base_id_newtypes_reject_overlay_and_own_consts() {
-        let base_n = NameId(42);
-        let local_n = NameId(42 | LOCAL_BIT);
-        assert_eq!(BaseNameId::new(base_n).map(BaseNameId::get), Some(base_n));
-        assert_eq!(BaseNameId::new(local_n), None);
-
-        let base_e = ExprId(99);
-        let local_e = ExprId(99 | LOCAL_BIT);
-        assert_eq!(BaseExprId::new(base_e).map(BaseExprId::get), Some(base_e));
-        assert_eq!(BaseExprId::new(local_e), None);
+    fn a_number_that_is_kept_across_sessions_is_the_stores_own() {
+        assert!(BaseExprId::new(ExprId(99)).is_some());
+        assert_eq!(BaseExprId::new(ExprId(99 | LOCAL_BIT)), None);
         assert_eq!(BaseExprId::new(ExprId::NONE), None);
     }
 }

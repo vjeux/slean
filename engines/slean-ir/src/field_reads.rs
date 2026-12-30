@@ -63,7 +63,14 @@ impl Watched {
 static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) }; SHAPES] }; 16];
 
 /// How many headers a field can be watched with.
-const SHAPES: usize = 10;
+const SHAPES: usize = 16;
+
+/// Whether `header` is among `headers`.
+#[inline(always)]
+fn has(headers: &[AtomicU32; SHAPES], header: u32, order: Ordering) -> bool {
+    let its = headers.iter().map(|h| h.load(order));
+    its.take_while(|h| *h != 0).any(|h| h == header)
+}
 
 /// The headers of the objects of which somebody is told where a function goes through all their fields ([`Watched::whole`]):
 /// 0 after the last.
@@ -84,13 +91,13 @@ static WATCHED: [[OnceLock<Watched>; STRUCTURES]; 16] =
 
 /// How many structures' fields at one position can be watched. (That all who are ever told have theirs is held by slean-ir-capi's
 /// `all_that_can_be_watched_has_a_place`.)
-const STRUCTURES: usize = 16;
+const STRUCTURES: usize = 20;
 
 /// The fields, a bit each, that code compiled so far reads.
 static COMPILED: AtomicU32 = AtomicU32::new(0);
 
 /// Who is told: which field that's watched ([`Watched::number`]); the object, borrowed, or null where nobody may look into it, and it
-/// may be another structure's (one that's never freed never loses a part, for that's done only to an object that nothing else holds); and what the field holds, borrowed. The code goes on with that, so it's whole in either case, and whoever
+/// may be another structure's (one that something else holds, or that's never freed, has all its parts: only from an object that nothing else holds is one taken); and what the field holds, borrowed. The code goes on with that, so it's whole in either case, and whoever
 /// is told may look into it.
 static TOLD: OnceLock<Told> = OnceLock::new();
 
@@ -116,7 +123,7 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 }
 
 /// Tells `told`, the same at each call, from now on of the reads of each field of `reads` (one of the first
-/// 16, with [`SHAPES`] headers at most). Whether all of them are: not when code compiled before reads such a field.
+/// 16, with [`SHAPES`] headers and [`STRUCTURES`] at most). Whether all of them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
     let new = reads.iter().filter(|w| !w.moves).copied();
@@ -181,8 +188,10 @@ fn tell_those(o: Obj, i: u32, is_told: impl Fn(&Watched) -> bool) {
     for w in watched(i).filter(|w| is_told(w)) {
         // SAFETY: a live object; and what the fields hold that are asked is live, all of them or the one that is read ([`Watched::asked`]).
         if unsafe { header_at(o) == w.header && w.asked(how).all(|h| h.is_in(o)) } {
-            // SAFETY: a live object.
-            let looked_into = how == Read::Whole || unsafe { (*o).m_rc } == 0;
+            // (a part is taken only out of an object that nobody else holds, and nobody else comes to hold it afterwards)
+            // SAFETY: a live object, whose count other threads may change if they hold it.
+            let count = unsafe { abi::lean_rc_atomic(o).load(Ordering::Relaxed) };
+            let looked_into = how == Read::Whole || !matches!(count, 1 | -1);
             // SAFETY: it has the header of a constructor's object with that field.
             let value = unsafe { abi::lean_ctor_get(o, i) };
             told(
@@ -219,7 +228,7 @@ pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moves: bool) -> Obj {
         {
             let header = header_at(o);
             // (behind whom `watch` put what's known of it)
-            if headers.iter().any(|h| h.load(Ordering::Acquire) == header) {
+            if has(headers, header, Ordering::Acquire) {
                 let i = if opened { i | OPENED } else { i };
                 tell_those(o, i, |w| w.moves || !moves);
             }
@@ -236,7 +245,7 @@ pub unsafe fn is_told_whole(o: Obj) -> bool {
     // SAFETY: the caller's word.
     let header = unsafe { header_at(o) };
     // (behind whom `watch` put what's known of it)
-    WHOLE.iter().any(|h| h.load(Ordering::Acquire) == header)
+    has(&WHOLE, header, Ordering::Acquire)
         && (0..WATCHED.len() as u32).flat_map(watched).any(|w| {
             // SAFETY: the caller's word, for an object with that header.
             w.whole && w.header == header && unsafe { w.asked(Read::Whole).all(|h| h.is_in(o)) }

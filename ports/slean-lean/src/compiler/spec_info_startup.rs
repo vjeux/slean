@@ -25,8 +25,6 @@ lean_obj::import! {
     pap fn to_array_fn() -> Closure = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2_" / 1;
     /// Its replay's filter (`initFn._lam_1`).
     pap fn replay_filter() -> Closure = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2____boxed" / 2;
-    /// Its `addImportedFn` (`initFn._lam_2`).
-    pap fn add_imported_fn() -> Closure = "l___private_Lean_Compiler_LCNF_SpecInfo_0__Lean_Compiler_LCNF_initFn___lam__2_00___x40_Lean_Compiler_LCNF_SpecInfo_3827028689____hygCtx___hyg_2____boxed" / 1;
     /// `SimplePersistentEnvExtension.replayOfFilter p f` (its two type arguments erased).
     pap fn replay_of_filter(t0: Obj, t1: Obj, p: Obj, f: Obj) -> Closure = "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
 }
@@ -58,7 +56,8 @@ pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
     let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         SPEC_EXTENSION.get().clone(),
         add_entry_fn().into_obj(),
-        add_imported_fn().into_obj(),
+        // `fun _ => {}`
+        Closure::always(empty_spec_state(), 1).into_obj(),
         to_array_fn().into_obj(),
         lean_types::Option::none(),
         AsyncMode::sync(),
@@ -91,13 +90,4 @@ pub fn init_fn_lam_0(es: Obj) -> Obj {
 pub fn init_fn_lam_1(s: &Obj, e: &Obj) -> u8 {
     let m = SpecMap::cast_ref(SpecState::cast_ref(s).spec_info());
     u8::from(!m.contains(SpecEntry::cast_ref(e).decl_name()))
-}
-
-/// `addImportedFn _ := {}` (`initFn._lam_2`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.initFn._lam_2._@.Lean.Compiler.LCNF.SpecInfo.3827028689._hygCtx._hyg.2",
-    boxed
-)]
-pub fn init_fn_lam_2(_imported: &Obj) -> Obj {
-    empty_spec_state()
 }

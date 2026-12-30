@@ -197,9 +197,18 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
     }
 }
 
-/// [`node`] for a walk: an array has its elements, also where an import left them until somebody reads them (spec 017 FR72). Else any
-/// two of those would be the same, and one would be another once it has been read.
+/// [`node`] for a walk: an array has its elements, also where an import left them until somebody reads them (spec 017 FR72), and so has a
+/// map ([`crate::later`]). Else any two of those would be the same, and one would be another once it has been read.
 fn node_walked(o: &Obj) -> Node<'_> {
+    if crate::later::of(o).is_some() {
+        // (what it's made of is no part of it)
+        let (tag, fields) = (0, o.ctor().expect("a map").own_fields());
+        return Node::Ctor {
+            tag,
+            fields,
+            scalars: &[],
+        };
+    }
     if o.is_array() {
         // SAFETY: a live array.
         unsafe { slean_rt::object::with_entries(o.as_raw()) };

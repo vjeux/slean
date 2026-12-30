@@ -331,6 +331,13 @@ pub fn compile_hot(
     code: &crate::code::Code,
     known: &crate::interp::KnownCodes,
 ) {
+    slean_base::mem::for_the_process(|| compile_hot_there(env, code, known))
+}
+fn compile_hot_there(
+    env: Arc<dyn JitEnv>,
+    code: &crate::code::Code,
+    known: &crate::interp::KnownCodes,
+) {
     let start = std::time::Instant::now();
     let r = hot_batch(&env, code, known);
     // Its declaration not given now (the module being elaborated, spec 015 FR10): counted
@@ -610,6 +617,9 @@ pub fn has_c_function(sym: &str) -> bool {
 /// so it never calls itself. `None` for an extern without a C function this process has, or
 /// without a boxed version. (A function of [`Signature::in_lean`]'s calls instructions the same way.)
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
+    slean_base::mem::for_the_process(|| compile_extern_boxed_there(env, code))
+}
+fn compile_extern_boxed_there(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
     // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
     if !native::told_of(&*env, code, &code.name) {
         return None;

@@ -5,7 +5,7 @@ use std::process::{Command, Output};
 /// What the program of `command` answers: its exit code and what it writes. An error where it can't be started or a signal ends it, as on a
 /// machine that has no memory left: that's no answer, neither a "no" nor a "none" (spec 031 FR141).
 pub fn answer(command: &mut Command) -> Result<Output, String> {
-    let ran = crate::thread::with_room(|| command.output());
+    let ran = crate::starts::output(command, None);
     let program = command.get_program().to_string_lossy();
     let out = ran.map_err(|e| {
         let why = crate::os_error::text(&e);

@@ -37,6 +37,12 @@ pub fn file_name(part: NamePart<'_>) -> OsString {
     if let Some(bytes) = part.as_bytes() {
         return <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes).to_owned();
     }
+    // (Lean asks libuv whether a module's file is there. A name that it can't read is no file's, and neither is one with a zero in it.)
+    #[cfg(windows)]
+    if let Some(bytes) = part.as_bytes().filter(|b| std::str::from_utf8(b).is_err()) {
+        let units = crate::utf8::wtf8(bytes).unwrap_or_else(|| vec![0]);
+        return std::os::windows::ffi::OsStringExt::from_wide(&units);
+    }
     part.to_string().into()
 }
 

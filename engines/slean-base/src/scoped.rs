@@ -105,7 +105,7 @@ pub struct Pushed<T: 'static> {
 
 /// `entry` pushed on `key` until the returned guard is popped or drops.
 pub fn push<T: 'static>(key: &'static LocalKey<RefCell<Vec<T>>>, entry: T) -> Pushed<T> {
-    key.with(|s| s.borrow_mut().push(entry));
+    key.with(|s| crate::mem::with_room(&mut *s.borrow_mut()).push(entry));
     Pushed { key, live: true }
 }
 
@@ -210,6 +210,7 @@ pub fn note() -> Noted {
         crate::panic::note(),
         crate::fsgate::note(),
         crate::goes::note(),
+        crate::mem::note(),
     ];
     put_back.push(crate::printed::note_actions());
     put_back.extend(NOTERS.iter().map_while(|n| n.get()).map(|n| n()));
@@ -258,7 +259,7 @@ pub fn if_left(undo: impl FnOnce() + 'static) -> IfLeft {
     let n = IF_LEFT.with(|l| {
         let mut l = l.borrow_mut();
         let n = l.last().map_or(0, |(n, _)| n + 1);
-        l.push((n, Box::new(undo)));
+        crate::mem::with_room(&mut *l).push((n, Box::new(undo)));
         n
     });
     IfLeft(n, std::marker::PhantomData)

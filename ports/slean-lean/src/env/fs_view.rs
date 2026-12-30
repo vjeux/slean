@@ -52,12 +52,7 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> Cow<'a, Path> {
     } else {
         p
     };
-    if !p.is_absolute()
-        && let Some(r) = slean_rt::session::resolve(p)
-    {
-        return Cow::Owned(r);
-    }
-    Cow::Borrowed(p)
+    slean_rt::session::resolve(p).map_or(Cow::Borrowed(p), Cow::Owned)
 }
 
 /// An import begins on the calling thread, finding its modules in `roots`.
@@ -269,7 +264,7 @@ static DIRS: Facts<Arc<Dir>> = Facts::new();
 
 /// The directory `d` as import `e` sees it: listed once an import.
 fn dir(d: &Path, e: u64) -> Arc<Dir> {
-    listed(d, e, false)
+    slean_base::mem::for_the_process(|| listed(d, e, false))
 }
 
 /// [`dir`], and `again` where that was before a file was seen that the import has taken ([`is_too_early`]). (One look at it says mostly that it's as it was.)
@@ -346,7 +341,7 @@ fn has(d: &Path, e: u64, ask: impl Fn(&Dir) -> bool) -> bool {
     let mut its = dir(d, e);
     let mut is_there = ask(&its);
     if !is_there && its.is_believed() && is_too_early(its.checked_at, its.number) {
-        its = listed(d, e, true);
+        its = slean_base::mem::for_the_process(|| listed(d, e, true));
         is_there = ask(&its);
     }
     if !is_there {
@@ -430,15 +425,14 @@ fn asked<T: Clone + PartialEq>(
     let same = last.filter(|(.., was)| *was == v);
     let number = same.map_or_else(saw_a_file, |(_, number, _)| number);
     takes(number);
-    facts.put(path, (at, number, v.clone()));
+    slean_base::mem::for_the_process(|| facts.put(path, (at, number, v.clone())));
     Some(v)
 }
 
 /// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and by one more look at the file where the import has taken another one that was
 /// seen later ([`is_too_early`]). For the
 /// imports after it, it's the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
-/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
-/// each unmapping interrupts every processor that runs another of the process's threads.
+/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps each for good: the next sessions read the same files.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     /// When it was last asked what the file holds, and the version's number ([`saw_a_file`]).
     type Seen = (u64, u64);
@@ -463,14 +457,13 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     let still = known.as_ref().filter(|(_, pack)| pack.is_still_at(path));
     let pack = match still {
         Some((_, pack)) => pack.clone(),
-        None => slean_pack::install::open(path)?,
+        None => slean_base::mem::for_the_process(|| slean_pack::install::open(path))?,
     };
     let same = known.filter(|(_, had)| Arc::ptr_eq(had, &pack));
     let number = same.map_or_else(saw_a_file, |((_, number), _)| number);
     let seen = (at, number);
     takes(number);
-    let kept = lean_obj::session::enabled() && !pack.is_read();
-    let kept = kept.then(|| pack.clone());
+    let kept = lean_obj::session::enabled().then(|| pack.clone());
     PACKS.put(path, (seen, Arc::downgrade(&pack), kept));
     Ok(pack)
 }
@@ -529,7 +522,7 @@ pub fn is(path: &Path) -> Is {
         return Is::None;
     }
     match pack(path) {
-        Ok(pack) => Is::of(pack.bytes()),
+        Ok(pack) => pack.is(),
         // (no pack, another slean's or a damaged one: its header says which)
         Err(_) => by_its_header(),
     }

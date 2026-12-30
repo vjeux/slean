@@ -11,8 +11,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
-use crate::doc::elab::doc_string::arg;
-use crate::elab::linter::unused_variables_startup::kind_is as is_of_kind;
+use crate::elab::port_util::{arg, kind_is as is_of_kind, unsupported};
 use crate::elab::print::cat;
 use crate::elab_decl::util::text as s;
 use crate::parser::safe::view::matches_null;
@@ -70,11 +69,6 @@ fn with_ref<T>(
             f(&mut p)
         },
     )
-}
-
-/// `throwUnsupportedSyntax`.
-pub(crate) fn unsupported<T>() -> R<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `Quotation.withNewLocal l x`: `x` with `l` a local of the quotation.
@@ -475,7 +469,7 @@ pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 
 /// The expression-tree elaborators (`binrel% f a b` and the like): the function and both
 /// operands.
-fn precheck_tree(m: &mut PrecheckM<'_>, stx: &Syntax, kind: &str, operands: usize) -> R<()> {
+fn precheck_tree(m: &mut PrecheckM<'_>, stx: &Syntax, kind: &str, operands: u64) -> R<()> {
     if !is_of_kind(stx, &["Lean", "Parser", "Term", kind]) {
         return unsupported();
     }

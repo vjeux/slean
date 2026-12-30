@@ -187,7 +187,8 @@ def asCon (B : Book O) (skip : Nat → Nat → Bool) (named : List Nat) (S : Kno
     | none => none
   | none => none
 
-theorem asCon_ok {B : Book O} {skip : Nat → Nat → Bool} {named : List Nat} {S S' : Knows_} {s c : Nat} {its : List Nat} (h : asCon B skip named S s = some (c, its, S')) :
+theorem asCon_ok {B : Book O} {skip : Nat → Nat → Bool} (hs : ∀ {c ls}, skip c ls = false → ¬B.E.Succ c ls) {named : List Nat} {S S' : Knows_} {s c : Nat} {its : List Nat}
+    (h : asCon B skip named S s = some (c, its, S')) :
     AsCon B.E named (S.up B.t) s c its (S'.up B.t) := by
   unfold asCon at h
   split at h
@@ -204,7 +205,7 @@ theorem asCon_ok {B : Book O} {skip : Nat → Nat → Bool} {named : List Nat} {
   · rename_i e; cases h; exact .made (up_get e)
   · rename_i e env he
     split at h
-    · rename_i c' ls as hs
+    · rename_i c' ls as hv
       split at h
       · rename_i t np nf hc
         split at h
@@ -213,7 +214,7 @@ theorem asCon_ok {B : Book O} {skip : Nat → Nat → Bool} {named : List Nat} {
           rw [up_set]
           have := slotsFor_ok B.t named env (as.drop np) S
           rw [List.map_drop] at this
-          exact .term (up_get he) (Table.const_ok hs) hc (by simpa using l.1) this
+          exact .term (up_get he) (Table.const_ok hv) hc (hs l.2) (by simpa using l.1) this
         · cases h
       · cases h
     · cases h
@@ -256,7 +257,7 @@ def stepSlot (B : Book O) (skip : Nat → Nat → Bool) (named : List Nat) (s : 
       | _ => none
   | _ => none
 
-theorem stepSlot_ok {B : Book O} {skip : Nat → Nat → Bool} {named : List Nat} {s : Nat} {ctx : List Frame} {S S' : Knows_} {n : Option Spot}
+theorem stepSlot_ok {B : Book O} {skip : Nat → Nat → Bool} (hs : ∀ {c ls}, skip c ls = false → ¬B.E.Succ c ls) {named : List Nat} {s : Nat} {ctx : List Frame} {S S' : Knows_} {n : Option Spot}
     (h : stepSlot B skip named s ctx S = some (S', n)) : match n with
       | some n => Walks B named ⟨.slot s, ctx, S⟩ n
       | none => Walks B named ⟨.slot s, ctx, S⟩ ⟨.slot s, ctx, S'⟩ := by
@@ -271,7 +272,7 @@ theorem stepSlot_ok {B : Book O} {skip : Nat → Nat → Bool} {named : List Nat
   | some r =>
     obtain ⟨c, its, S1⟩ := r
     rw [hc] at h
-    have hc := asCon_ok hc
+    have hc := asCon_ok hs hc
     dsimp only at h
     split at h
     · rename_i t' np nf x h3 h4

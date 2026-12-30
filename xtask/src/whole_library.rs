@@ -84,6 +84,9 @@ fn lines(names: &BTreeSet<String>) -> String {
     names.iter().map(|n| format!("{n}\n")).collect()
 }
 
+/// How well a release's parts are packed (zstd's level).
+pub const RELEASE_LEVEL: i32 = 19;
+
 /// Gives `toolchain`, which has Lean's core, the library `library` of its build with all of `Init` and `Std`. `host`: for another platform than
 /// this machine's, the toolchain of this one that the core comes from; `cc`: that platform's C compiler, or this one's; `level`: how well the
 /// library in parts is packed.

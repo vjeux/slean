@@ -114,15 +114,9 @@ fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
     Some((table, entry))
 }
 
-/// Reads what the build that started this process says about its runs: first thing in `main`, before another thread
-/// starts, for it takes the variable that says so out of the environment, which the programs this process starts
-/// inherit.
-pub fn read_environment() {
-    let take = |v: Var| {
-        let value = v.text()?;
-        let _ = CString::new(v.name).map(|n| crate::uv::sys::unsetenv(&n));
-        Some(value)
-    };
+/// What the build that started this process says about its runs ([`super::read_environment`]).
+pub(super) fn read_environment() {
+    use super::take;
     if let Some(value) = take(RUNS)
         && let Some((table, entry)) = table_of_the_build(&value)
     {
@@ -205,6 +199,9 @@ pub struct Run {
 
 /// How many [`Run`]s are going on.
 static GOING_ON: AtomicU32 = AtomicU32::new(0);
+
+/// spec 044 FR41: whether a run says itself, in the file in which it says what its imports hold ([`slean_base::imported`]), that it had no effects. Here the table has them.
+pub(super) const SAYS_IT_ITSELF: bool = false;
 
 /// Notes that a run named `name` starts (`None` without a table: another system than Linux). When it shares this
 /// process, `note` is where to say that it was going on when the process broke. In a build that ends it never returns.

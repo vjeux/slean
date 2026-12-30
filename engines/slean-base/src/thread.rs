@@ -166,11 +166,14 @@ impl<'scope, 'env> Scope<'scope, 'env> {
 }
 
 /// Whether the system refused it for want of room: too many threads and processes, or too little memory for one more.
-fn is_want_of_room(e: &io::Error) -> bool {
+pub fn is_want_of_room(e: &io::Error) -> bool {
+    // OUTOFMEMORY, NO_PROC_SLOTS, MAX_THRDS_REACHED, NO_SYSTEM_RESOURCES, COMMITMENT_LIMIT (the memory that Windows has promised is all that there is, with its
+    // paging file), NOT_ENOUGH_QUOTA: Windows' numbers that std has no kind for
+    let of_windows = || matches!(e.raw_os_error(), Some(14 | 89 | 164 | 1450 | 1455 | 1816));
     matches!(
         e.kind(),
         io::ErrorKind::WouldBlock | io::ErrorKind::OutOfMemory
-    )
+    ) || cfg!(windows) && of_windows()
 }
 
 /// spec 010 FR116: what `start` gives, a process. While the system refuses it for want of room, one of the desks' threads that sleeps ends, and it's

@@ -3,6 +3,8 @@
 
 use lean_obj::monad::MonadHandle;
 use lean_types::monad::{GoalM, GrindM, MetaM, SymM};
+// The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]

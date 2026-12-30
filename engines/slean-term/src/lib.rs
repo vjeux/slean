@@ -38,7 +38,7 @@
 //!
 //! Memory safety (SAFETY.md, spec 003 FR2): a tier-1 crate with an `unsafe` budget
 //! (`cargo xtask unsafe-report --check`). Its `unsafe` is the store's own memory: chunk
-//! allocation and reads, the contiguous expression block, expression rows read in place, and the boxed
+//! allocation and reads, the contiguous expression block, and the boxed
 //! entries the store owns; every block states its invariant in a `SAFETY:` comment.
 
 #![warn(missing_docs)]
@@ -55,12 +55,10 @@ pub mod hash;
 mod ids;
 mod idtable;
 mod local;
-mod mapped;
 mod mdata;
 mod node;
 pub mod objects;
 mod rests_on;
-pub mod rows;
 mod store;
 mod subst_memo;
 mod terms;
@@ -72,7 +70,6 @@ pub use eqv_memo::EqvMemo;
 pub use ids::*;
 pub use idtable::IdTable;
 pub use local::{Local, LocalParts};
-pub use mapped::{Backing, TermCounts};
 pub use mdata::{
     ContentHashes, DataValue, KVMap, Keeper, Kept, NatValue, Preresolved, SourceInfo, Substring,
     SyntaxNode, kvmap_hash, syntax_hash,
@@ -84,7 +81,7 @@ pub use node::{
 };
 pub use rests_on::{Literals, RestsOn, names_in, used_constants};
 pub use slean_base::number::{Integer, Natural};
-pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
+pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store, TermCounts};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};

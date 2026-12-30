@@ -6,11 +6,10 @@ use slean_rt::lean::{
     ANY_MAY_BE_A_FILES, STRING_IS_A_FILES, lean_alloc_array, lean_alloc_string,
     lean_array_capacity, lean_array_cptr, lean_array_push, lean_array_size, lean_box, lean_dec,
     lean_ensure_exclusive_array, lean_inc, lean_is_exclusive, lean_is_marked_linear_core,
-    lean_is_persistent, lean_mark_linear_core, lean_object, lean_string_byte_size,
-    lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear, lean_string_len,
-    lean_string_mark_linear_core, lean_string_size, lean_string_wcstr, lean_to_array,
-    lean_to_string, string_is_marked_a_files, string_is_text, string_mark_a_files,
-    string_mark_no_text, string_may_be_no_text,
+    lean_mark_linear_core, lean_object, lean_string_byte_size, lean_string_capacity,
+    lean_string_cstr, lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core,
+    lean_string_size, lean_string_wcstr, lean_to_array, lean_to_string, string_is_marked_a_files,
+    string_is_text, string_mark_a_files, string_mark_no_text, string_may_be_no_text,
 };
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -100,17 +99,44 @@ impl<T: Value> LArray<T> {
         assert!(self.obj.is_array(), "not an array");
     }
 
-    /// The elements, borrowed (one shape check for the whole array).
+    /// The elements, borrowed (one shape check for the whole array). One that gets them when somebody first reads it has them after this
+    /// ([`LArray::to_fill`]).
     #[inline]
     pub fn as_slice(&self) -> &[T] {
+        let there = self.there();
+        match there.is_empty() && self.has_room() {
+            true => self.late(),
+            false => there,
+        }
+    }
+
+    /// The elements that are there by now: none of an array that waits for them. For whoever only looks what the array is, and mustn't have it filled for that.
+    #[inline]
+    pub fn there(&self) -> &[T] {
         self.check();
-        // SAFETY: an array object, whose first `size` slots hold valid elements owned by the
+        // SAFETY: an array object (those who ask have looked), whose first `size` slots hold valid elements owned by the
         // array, which `&self` keeps alive; `T` and `Obj` are `repr(transparent)` over the slot's
-        // pointer.
+        // pointer. (Another thread may give one that's empty its elements meanwhile, once: `LArray::fill`, which writes the size last.)
         unsafe {
             let o = self.obj.as_raw();
-            std::slice::from_raw_parts(lean_array_cptr(o) as *const T, lean_array_size(o))
+            let size = size_word(o).load(Ordering::Acquire);
+            std::slice::from_raw_parts(lean_array_cptr(o) as *const T, size)
         }
+    }
+
+    #[inline]
+    fn has_room(&self) -> bool {
+        // SAFETY: an array object (those who ask have looked).
+        unsafe { lean_array_capacity(self.obj.as_raw()) != 0 }
+    }
+
+    /// The elements of an array that has room and none by now.
+    #[cold]
+    #[inline(never)]
+    fn late(&self) -> &[T] {
+        // SAFETY: an array object (those who ask have looked).
+        unsafe { slean_rt::object::with_entries(self.obj.as_raw()) };
+        self.there()
     }
 
     #[inline]
@@ -125,7 +151,8 @@ impl<T: Value> LArray<T> {
     /// Element `i` (borrowed), `None` out of bounds.
     #[inline]
     pub fn get(&self, i: usize) -> Option<&T> {
-        self.as_slice().get(i)
+        // (who gets one goes by nothing else)
+        self.there().get(i).or_else(|| self.as_slice().get(i))
     }
 
     #[inline]
@@ -245,37 +272,26 @@ impl LArray<Obj> {
     /// spec 017 FR59: a persistent array of `n` elements that are given later, in place, by
     /// [`LArray::fill`]: until then it is empty.
     pub fn to_fill(n: usize) -> Self {
-        let a = Self::with_capacity(n);
-        a.obj.mark_persistent();
-        a
+        Self::all_to_fill(&[n]).pop().expect("the one")
+    }
+
+    /// Such arrays for so many elements each. Nobody writes into them but [`LArray::fill`] (spec 003 FR33), once whoever made them is done (`slean_rt::alloc::close`).
+    pub fn all_to_fill(room: &[usize]) -> Vec<Self> {
+        let made = slean_rt::given::arrays(room).into_iter();
+        // SAFETY: new array objects without an element, which are never freed.
+        made.map(|a| Self::from_obj(unsafe { Obj::from_raw(a) }))
+            .collect()
     }
 
     /// Gives an array of [`LArray::to_fill`] its elements, as many as it was made for, once (an array
-    /// with elements is left as it is): whoever holds the array has them from then on. Another
-    /// thread that reads it meanwhile asks [`LArray::filled`] first.
+    /// with elements is left as it is): whoever holds the array has them from then on. Who reads it here
+    /// has it filled ([`LArray::as_slice`]); Lean's code reads it as it is, and is given none that waits.
     pub fn fill(&self, elems: &[Persistent<Obj>]) {
         self.check();
-        static ONE_AT_A_TIME: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-        if self.filled() {
-            return;
-        }
-        let o = self.obj.as_raw();
-        // SAFETY: an array object (checked), whose header and capacity are readable.
-        let (persistent, room) = unsafe { (lean_is_persistent(o), lean_array_capacity(o)) };
-        assert!(persistent && room == elems.len(), "not an array to fill");
-        // SAFETY: the array has a slot for each element (its capacity), none of which anyone reads
-        // before the size says it is there. A persistent array is changed by nothing else (every
-        // writer copies it), and by one `fill` alone (the lock, and the size, 0 until its end). The
-        // elements are persistent: no reference is counted. The size is written last, for the threads
-        // that read it with `filled`.
-        unsafe {
-            let slots = lean_array_cptr(o);
-            for (i, x) in elems.iter().enumerate() {
-                *slots.add(i) = x.get().as_raw();
-            }
-            size_word(o).store(elems.len(), Ordering::Release);
-        }
+        // (whether it's one that was made to be filled is asked where that's known: `slean_rt::given`)
+        let elements = elems.iter().map(|x| x.get().as_raw());
+        // SAFETY: elements that are never freed.
+        unsafe { slean_rt::given::fill(self.obj.as_raw(), elements) };
     }
 
     /// Whether the array may be one of [`LArray::to_fill`] whose elements aren't there yet. Hardly any other empty array has room, so
@@ -284,6 +300,13 @@ impl LArray<Obj> {
         self.check();
         // SAFETY: an array object (checked).
         unsafe { slean_rt::object::may_wait(self.obj.as_raw()) }
+    }
+
+    /// Whether the array has no elements and won't get any: it isn't one of [`LArray::to_fill`] that waits. (Asked without a look at who made it, so it may say no of an
+    /// empty array that has room.)
+    pub fn stays_empty(&self) -> bool {
+        // (in this order: one that's given its elements between the two has them at the second)
+        !self.may_wait() && !self.filled()
     }
 
     /// Whether the array has elements, on a thread that may see [`LArray::fill`] at work on another:

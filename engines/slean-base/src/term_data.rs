@@ -309,8 +309,14 @@ pub fn nat_hash(digits: &[u64]) -> u64 {
 /// end left out.
 #[inline]
 pub fn nat_literal(digits: &[u64]) -> u64 {
-    let used = digits.iter().rposition(|&d| d != 0).map_or(0, |i| i + 1);
-    digits[..used].iter().copied().reduce(mix_hash).unwrap_or(0)
+    literal_of(digits.iter().copied())
+}
+
+/// The same of digits that lie somewhere else than in an array.
+#[inline]
+pub fn literal_of(digits: impl ExactSizeIterator<Item = u64> + DoubleEndedIterator + Clone) -> u64 {
+    let used = digits.clone().rposition(|d| d != 0).map_or(0, |i| i + 1);
+    digits.take(used).reduce(mix_hash).unwrap_or(0)
 }
 
 /// The range that `b` has under a binder.

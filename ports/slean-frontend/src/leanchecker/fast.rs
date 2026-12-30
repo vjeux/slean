@@ -158,14 +158,9 @@ fn take_right(
 /// it), whether its module lies in `.olean` files or in a pack, and then, without `fresh`, compared as the
 /// records' terms are ([`ProofsAsked`]); the copies of a theorem several modules declare keep their proofs, for
 /// their comparison.
-pub fn check(
-    search: &[PathBuf],
-    targets: &[names::Name],
-    fresh: bool,
-    threads: usize,
-) -> Result<Checked, No> {
+pub fn check(search: &[PathBuf], targets: &[names::Name], fresh: bool) -> Result<Checked, No> {
     let mut lists = None;
-    let said = check_constants(search, targets, fresh, threads, &mut lists);
+    let said = check_constants(search, targets, fresh, &mut lists);
     let (why, left) = match (said, lists) {
         // (of the lists the replay says nothing)
         (Err(No::Unknown(why)), None) => return Err(No::Refused { module: None, why }),
@@ -181,7 +176,7 @@ pub fn check(
         return Err(No::Refused { module, why });
     }
     for (module, _) in left {
-        match check(search, &[module], fresh, threads) {
+        match check(search, &[module], fresh) {
             Ok(_) | Err(No::Unknown(_)) => {}
             no => return no,
         }
@@ -194,7 +189,6 @@ fn check_constants(
     search: &[PathBuf],
     targets: &[names::Name],
     fresh: bool,
-    threads: usize,
     lists: &mut Option<Result<super::lists::Right, No>>,
 ) -> Result<Checked, No> {
     let t0 = Instant::now();
@@ -512,7 +506,6 @@ fn check_constants(
             &store,
             decls,
             only,
-            threads,
             &opaque,
             values.clone(),
             not,
@@ -533,7 +526,6 @@ fn check_constants(
                 &store,
                 decls,
                 only,
-                threads,
                 &opaque,
                 values.clone(),
                 [not, no_texts.map(|(k, _)| k).collect()],

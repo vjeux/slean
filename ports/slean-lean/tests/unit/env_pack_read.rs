@@ -63,6 +63,17 @@ fn prelude_pack(dir: &Path, with: (&str, &str)) -> Option<PathBuf> {
     core_pack_of(dir, &[("Init.Prelude", "Init/Prelude"), with])
 }
 
+/// The array of the IR declarations of a module's `.ir` part, by its extension's name: any other extension's entries wait here, too, as nobody has registered one.
+fn functions_of(ir: &Parts) -> lean_obj::LArray<lean_obj::Obj> {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let ext = name("Lean.IR.declMapExt");
+    let last = ir.iter().last().expect("stock Lean's IR parts");
+    let of_it = last.fst().entries().iter().find(|e| *e.fst() == ext);
+    let functions = of_it.expect("its functions").snd().clone();
+    assert!(slean_lean::env::pack_read::is_deferred_marker(&functions));
+    functions
+}
+
 /// The module whose name is printed so.
 pub(crate) fn module(printed: &str) -> slean_base::names::Name {
     slean_base::names::printed(printed).collect()
@@ -93,7 +104,7 @@ pub(crate) fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathB
 
 /// Module `m`'s own pack (`rel.slean` in `dir`), from stock Lean's core files (`LEAN_SYSROOT`'s):
 /// an edited module of the package pack [`core_pack`] writes; `None` without a stock Lean.
-fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
+pub(crate) fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
     let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let olean = lib.join(format!("{rel}.olean"));
     let img = slean_olean::image::Image::open_module(&olean).unwrap();
@@ -477,6 +488,37 @@ fn a_module_s_own_pack_is_read_only_up_to_the_part_read() {
     });
 }
 
+/// spec 017 FR74: a module's own pack whose official files' heads aren't in their order, all its checksums being right, is an error that names the file and says why, for
+/// whoever reads its data or its code. (It was a module without parts: `leanchecker` said no more than that it couldn't read the module.)
+#[test]
+fn a_module_s_own_pack_with_its_parts_out_of_order_is_an_error() {
+    use slean_pack::form::changed::Apart;
+    use slean_pack::form::layout::{Table, part};
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-parts-order-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let Some(path) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+            return;
+        };
+        let mut apart = Apart::of(&std::fs::read(&path).unwrap()).expect("a file of ours");
+        let exchanged = |columns: &mut [Vec<_>]| columns[1].swap(0, 2);
+        apart
+            .change_columns(Table::Part, part::COLUMNS, exchanged)
+            .expect("its heads");
+        std::fs::write(&path, apart.file()).unwrap();
+        for ir in [false, true] {
+            let read = read(&Held::Own(path.clone()), ir, usize::MAX);
+            let error = read.err().expect("an error");
+            let why = slean_init::system::init::system::io_error::to_string(error);
+            let why = why.as_str();
+            let says = why.contains("Coe.slean") && why.contains("out of place");
+            assert!(says, "code: {ir}: {why}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 /// spec 017 FR82: an import that has the first part of a module from a pack, and comes to it again as `all`, gets the other parts
 /// from that very pack: with the file there another by then, it's an error that names it. (The other version's private part
 /// would refer to an exported one that the import doesn't have.)
@@ -770,25 +812,15 @@ fn the_build_ahead_builds_the_parts_its_import_reads() {
 /// marker in their place, from which `getModuleIREntries` builds them when first read.
 #[test]
 fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
-    use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     if prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")).is_none() {
         return;
     }
-    let ir = read_in(&dir, "Init.Prelude", true, 2);
-    let last = ir.iter().last().expect("stock Lean's IR parts");
-    let markers: Vec<_> = last
-        .fst()
-        .entries()
-        .iter()
-        .filter(|e| slean_lean::env::pack_read::is_deferred_marker(e.snd()))
-        .map(|e| e.snd().clone())
-        .collect();
-    assert_eq!(markers.len(), 1, "the IR declarations alone are deferred");
-    let built = slean_lean::env::pack_read::built(markers[0].clone());
-    assert!(!built.is_empty());
+    let functions = functions_of(&read_in(&dir, "Init.Prelude", true, 2));
+    // (whoever asks for its elements has it built)
+    assert!(!functions.is_empty() && functions.filled());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -899,7 +931,6 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
 /// entries build, and a row asked for another name gives none.
 #[test]
 fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
-    use lean_types::lean::environment::ModuleDataApi as _;
     use slean_ir::decode::{Decoder, LiveObj, View as _};
     use slean_ir::packobj::{PackObj, PackSrc};
     use slean_pack::format::Ref;
@@ -910,23 +941,13 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
         return;
     }
     let ir = read_in(&dir, "Init.Prelude", true, 2);
-    let last = ir.iter().last().expect("stock Lean's IR parts");
-    let marker = last
-        .fst()
-        .entries()
-        .iter()
-        .map(|e| e.snd().clone())
-        .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
-        .expect("the IR declarations deferred");
+    let marker = functions_of(&ir);
     let src = PackSrc::open(&dir.join(slean_pack::install::CORE)).expect("the pack");
     let (tt, values) = src.views().unwrap();
-    let at = |r| PackObj {
-        src: &src,
-        tt,
-        values,
-        r,
-    };
-    let module = src.module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"));
+    let at = |r| PackObj::new(&src, tt, values, r);
+    let module = src
+        .module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"))
+        .unwrap();
     let part = src.ir_part(module.expect("the module")).expect("its IR");
     let decl_map_ext = slean_ir::name::Name::from_dotted("Lean.IR.declMapExt");
     let decls = at(Ref::Value(part.entries))
@@ -997,7 +1018,6 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
 /// whole later, still hold it.
 #[test]
 fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
-    use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -1005,14 +1025,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
         return;
     };
     let ir = read_in(&dir, "Init.Prelude", true, 2);
-    let last = ir.iter().last().expect("stock Lean's IR parts");
-    let marker = last
-        .fst()
-        .entries()
-        .iter()
-        .map(|e| e.snd().clone())
-        .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
-        .expect("the IR declarations deferred");
+    let marker = functions_of(&ir);
     let field0 = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
     let find = |n: &str| {
         slean_lean::env::pack_read::find_deferred(&marker, &name(n)).expect("a deferred marker")
@@ -1041,7 +1054,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     // that build them at once all of them.
     let before = marker.clone();
     let waiting = slean_lean::env::pack_read::entries_len(&marker);
-    assert!(before.is_empty() && waiting > 1000);
+    assert!(!before.filled() && waiting > 1000);
     let shared = lean_obj::Shared::new(marker);
     std::thread::scope(|s| {
         for _ in 0..8 {
@@ -1085,9 +1098,8 @@ fn what_waits_is_built_by_the_value_that_is_read() {
         let of = entries.iter().filter(|e| is_deferred_marker(e.snd()));
         of.map(|e| e.snd().as_obj().clone()).collect::<Vec<_>>()
     };
-    let [waits] = &deferred()[..] else {
-        panic!("the IR declarations wait")
-    };
+    let waits = &functions_of(&ir).into_obj();
+    let all = deferred().len();
 
     let number = Obj::boxed;
     let array = |of: &[Obj]| LArray::from_slice(of).into_obj();
@@ -1101,9 +1113,9 @@ fn what_waits_is_built_by_the_value_that_is_read() {
     let mut states = vec![state(&[array(&[])]); 9];
     states[5] = state(&[array(&[]), array(&[number(7)]), waits.clone()]);
     let states = array(&states);
-    assert!(entries_wait_in(&states, || &[2, 5]));
-    assert!(entries_wait_in(&states, || &[5, 40]));
-    assert!(!entries_wait_in(&states, || &[2, 4, 6, 40]));
+    assert!(entries_wait_in(&states, || vec![2, 5]));
+    assert!(entries_wait_in(&states, || vec![5, 40]));
+    assert!(!entries_wait_in(&states, || vec![2, 4, 6, 40]));
     // (its parts by themselves, and other values with arrays in the places where a state has them)
     let nine = |x: Obj| array(&vec![x; 9]);
     for other in [
@@ -1120,7 +1132,11 @@ fn what_waits_is_built_by_the_value_that_is_read() {
         nine(state(&[array(&[]), room(), array(&[number(7)])])),
         nine(Obj::new_ctor_from(0, [array(&[waits.clone()])], &[])),
     ] {
-        assert!(!entries_wait_in(&other, || &[2, 5]), "{other:?}");
+        assert!(!entries_wait_in(&other, || vec![2, 5]), "{other:?}");
+        assert!(
+            is_deferred_marker(LArray::cast_ref(waits)),
+            "nobody reads it for that"
+        );
     }
 
     // Each field that's told of in every process: another structure's value has nothing built, whether somebody may look at the object or
@@ -1151,7 +1167,7 @@ fn what_waits_is_built_by_the_value_that_is_read() {
         let whole = pair(value.clone(), number(0));
         for o in [None, Some(&whole)] {
             before_read(n, o, value);
-            assert_eq!(deferred().len(), 1, "field {n}: {value:?}");
+            assert_eq!(deferred().len(), all, "field {n}: {value:?}");
         }
     }
     before_read(last, None, entries.as_obj());
@@ -1224,7 +1240,6 @@ fn what_waits_is_built_where_a_constant_s_states_are_not_there_yet() {
 /// were built and stayed in Lake's process for the whole `lake build`.
 #[test]
 fn a_lookup_in_a_pack_builds_no_name() {
-    use lean_types::lean::environment::ModuleDataApi as _;
     use slean_lean::env::pack_read::{built, find_deferred, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1234,12 +1249,7 @@ fn a_lookup_in_a_pack_builds_no_name() {
         let at = dir.join(at);
         std::fs::create_dir_all(&at).unwrap();
         prelude_pack(&at, with)?;
-        let ir = read_in(&at, "Init.Prelude", true, 2);
-        let entries = ir.iter().last()?.fst().entries().clone();
-        entries
-            .iter()
-            .map(|e| e.snd().clone())
-            .find(|e| slean_lean::env::pack_read::is_deferred_marker(e))
+        Some(functions_of(&read_in(&at, "Init.Prelude", true, 2)))
     };
     let (Some(one), Some(other)) = (
         entries_of("one", ("Init.Util", "Init/Util")),
@@ -1286,6 +1296,45 @@ fn a_lookup_in_a_pack_builds_no_name() {
         let same_hash = lean_obj::Obj::new_ctor(1, fields, 8).u64(0, hash).finish();
         let found = find_deferred(&other, &lean_obj::Value::from_obj(same_hash));
         assert!(found.expect("a deferred marker").is_none());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR74: a file that somebody has changed on purpose can say of a function that it's at another one's place, or behind the last one of its module. Whoever asks for one by its name isn't
+/// given another one for it, but what Lean's search finds among the module's entries, and no process ends by it. (Here the second module's functions are said to begin one earlier than they do.)
+#[test]
+fn a_function_that_is_said_to_be_at_another_place_is_not_given() {
+    use slean_lean::env::pack_read::{built, deferred_entry, find_deferred, named_entry};
+    use slean_pack::form::{changed::Apart, layout::module};
+    let dir = std::env::temp_dir().join(format!("slean-pack-ir-behind-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let [one, other] = ["one", "other"].map(|at| dir.join(at));
+    std::fs::create_dir_all(&one).unwrap();
+    std::fs::create_dir_all(&other).unwrap();
+    let with = ("Init.Data.Option.Basic", "Init/Data/Option/Basic");
+    let Some(path) = prelude_pack(&one, with) else {
+        return;
+    };
+    let whole = std::fs::read(&path).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(whole.clone()).unwrap();
+    let second = slean_pack::adapter::module_names(&pack).unwrap()[1].to_string();
+    let mut changed = Apart::of(&whole).expect("a file");
+    let from = changed.word_of_module(1, module::FUNCTIONS).unwrap();
+    let number = u32::from_le_bytes(from.try_into().unwrap());
+    from.copy_from_slice(&(number - 1).to_le_bytes());
+    std::fs::write(other.join(slean_pack::install::CORE), changed.file()).unwrap();
+    let [functions, marker] =
+        [&one, &other].map(|dir| functions_of(&read_in(dir, &second, true, 2)));
+    let name_of = |d: &lean_obj::Obj| Name::from_obj(d.ctor().expect("a Decl").field(0).clone());
+    let names: Vec<Name> = built(functions).iter().map(name_of).collect();
+    assert!(names.len() > 100, "{}", names.len());
+    for n in &names {
+        assert!(find_deferred(&marker, n).is_none(), "{n}: its row is told");
+        assert!(deferred_entry(&marker, n).is_none(), "{n}: another one's");
+    }
+    for n in &names {
+        let its = named_entry(marker.clone(), n).expect("the module has it");
+        assert!(name_of(&its) == *n, "{n}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1365,6 +1414,14 @@ fn look_each_up(
     use lean_types::lean::environment::ModuleDataApi as _;
     use slean_lean::env::pack_read as pr;
     let lcnf_decls = ["baseExt", "monoExt"].map(|e| name(&format!("Lean.Compiler.LCNF.{e}")));
+    // (others' entries wait, too, and not all of them have a name: these are asked for one by its name)
+    let others = [
+        "Lean.Compiler.LCNF.impureSigExt",
+        "Lean.declRangeExt",
+        "Lean.docStringExt",
+        "Lean.IR.declMapExt",
+    ];
+    let asked: Vec<Name> = lcnf_decls.iter().cloned().chain(others.map(name)).collect();
     for ir in [false, true] {
         let read = |dir: &Path| {
             let parts = read_in(dir, m, ir, usize::MAX);
@@ -1377,7 +1434,7 @@ fn look_each_up(
                 of_part
             });
             let deferred: Vec<_> = entries
-                .filter(|(_, es)| pr::is_deferred_marker(es))
+                .filter(|(ext, es)| pr::is_deferred_marker(es) && asked.contains(ext))
                 .collect();
             deferred
         };
@@ -1438,6 +1495,501 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
         6,
         "every deferred extension: {looked_up:?}"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The name that an entry is (`true`), or that it begins with: a name is told by its last part, a text or a number, since others have two fields and eight bytes, too (`SpecEntry`).
+fn name_of(e: &lean_obj::Obj) -> Option<(Name, bool)> {
+    let is_name = |o: &lean_obj::Obj| {
+        let c = o.ctor().filter(|c| c.has_shape(2, 8));
+        c.is_some_and(|c| match c.tag() {
+            1 => c.field(1).is_string(),
+            2 => c.field(1).unbox().is_some(),
+            _ => false,
+        })
+    };
+    let name = |o: &lean_obj::Obj| is_name(o).then(|| Name::from_obj(o.clone()));
+    let first = |o: &lean_obj::Obj| o.ctor()?.fields().first().cloned();
+    let below = || {
+        let first_one = first(e)?;
+        name(&first_one).or_else(|| name(&first(&first_one)?))
+    };
+    name(e)
+        .map(|n| (n, true))
+        .or_else(|| Some((below()?, false)))
+}
+
+/// spec 017 FR59: of every table whose entries wait and stand in the order of their names, one is asked for by its name: of the pack, and nothing else is built. An entry that begins with the name
+/// (a pair, a structure) is built alone, the one that the table has (`named_entry`), and who asks again gets the same object; of a table of names (`TagAttribute`, `TagDeclarationExtension`) it's said
+/// whether the name is there (`has_name`), with nothing built. A name that the module lacks isn't found, and neither is another name with the hash of one that's there. Once the entries are there, the
+/// answers are the same.
+#[test]
+fn every_table_in_order_is_asked_by_a_name_and_not_built() {
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read as pr;
+    let root = std::env::temp_dir().join(format!("slean-pack-by-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    // (two packs of the same module: the names are read from the entries of one, built whole, and asked of the other)
+    let entries_of = |at: &str, with| -> Option<Vec<(Name, lean_obj::LArray<lean_obj::Obj>)>> {
+        let at = root.join(at);
+        std::fs::create_dir_all(&at).unwrap();
+        prelude_pack(&at, with)?;
+        let parts = read_in(&at, "Init.Prelude", false, usize::MAX);
+        let all: Vec<_> = parts.iter().map(|p| p.fst().entries().clone()).collect();
+        let all = all.iter().flat_map(|its| its.iter());
+        Some(all.map(|e| (e.fst().clone(), e.snd().clone())).collect())
+    };
+    let (Some(one), Some(other)) = (
+        entries_of("one", ("Init.Util", "Init/Util")),
+        entries_of("other", ("Init.Notation", "Init/Notation")),
+    ) else {
+        return;
+    };
+    let in_order = |names: &[(Name, bool)]| {
+        let less = |two: &[(Name, bool)]| {
+            slean_rt::containers::name::quick_cmp(&two[0].0, &two[1].0).is_lt()
+        };
+        names.windows(2).all(less)
+    };
+    let with_hash_of = |n: &Name| -> Name {
+        let fields = [
+            lean_obj::Value::into_obj(Name::anonymous()),
+            lean_obj::Value::into_obj(LString::new("zz")),
+        ];
+        let hash = slean_rt::containers::name::hash_of(n.obj());
+        lean_obj::Value::from_obj(lean_obj::Obj::new_ctor(1, fields, 8).u64(0, hash).finish())
+    };
+    let mut asked = std::collections::BTreeMap::new();
+    for ((ext, whole), (ext2, waits)) in one.iter().zip(&other) {
+        assert!(ext == ext2);
+        if !pr::is_deferred_marker(waits) {
+            continue;
+        }
+        let whole = pr::built(whole.clone());
+        // (where Lean looks one up by its name, the module has sorted them)
+        let names: Option<Vec<(Name, bool)>> = whole.iter().map(name_of).collect();
+        let Some(names) = names.filter(|names| in_order(names)) else {
+            continue;
+        };
+        let ext = lean_types::names::kept(ext).to_string();
+        let mut same = std::collections::HashSet::new();
+        let mut ask = |entries: &lean_obj::LArray<lean_obj::Obj>| {
+            for ((n, is_it), entry) in names.iter().zip(whole.iter()) {
+                if *is_it {
+                    assert!(pr::has_name(entries, n), "{ext}");
+                    assert!(!pr::has_name(entries, &with_hash_of(n)), "{ext}");
+                    continue;
+                }
+                let its = pr::named_entry(entries.clone(), n).expect("an entry");
+                assert_eq!(difference(&its, entry, &mut same), None, "{ext}");
+                let none = pr::named_entry(entries.clone(), &with_hash_of(n));
+                assert!(none.is_none(), "{ext}");
+                let again = pr::named_entry(entries.clone(), n);
+                assert!(again.is_some_and(|again| again.ptr_eq(&its)), "{ext}");
+            }
+            let missing = name("no.such.declaration");
+            match names.first() {
+                Some((_, true)) => assert!(!pr::has_name(entries, &missing), "{ext}"),
+                _ => assert!(
+                    pr::named_entry(entries.clone(), &missing).is_none(),
+                    "{ext}"
+                ),
+            }
+        };
+        ask(waits);
+        assert!(pr::is_deferred_marker(waits), "{ext}: it was built whole");
+        // (an LCNF declaration is asked for by its signature's name in the pack alone: slean's own search of the array that's there has its own order)
+        let of_a_parent = |e: &lean_obj::Obj| {
+            e.ctor()
+                .is_some_and(|c| c.field(0).ctor().is_some_and(|c| c.tag() == 0))
+        };
+        if !whole.iter().any(of_a_parent) {
+            ask(&pr::built(waits.clone()));
+        }
+        let of_names = names.first().is_some_and(|(_, is_it)| *is_it);
+        asked.insert(ext, (names.len(), of_names));
+    }
+    for (ext, of_names) in [
+        ("Lean.protectedExt", true),
+        ("Lean.declRangeExt", false),
+        (
+            "_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt",
+            false,
+        ),
+        ("_private.Lean.Structure.0.Lean.structureExt", false),
+        ("reducibilityCore", false),
+        ("Lean.Compiler.LCNF.specExtension", false),
+        ("Lean.Compiler.LCNF.monoExt", false),
+    ] {
+        let its = asked.get(ext).map(|its| its.1);
+        assert_eq!(its, Some(of_names), "{ext}: {asked:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 017 FR59: names of one hash side by side in a table whose entries wait (`Name.hash` takes every number from 2^64 on for 17): who asks for one of them gets its entry and never another one's, whichever
+/// was asked for before, once and again; and of one that isn't there it's said so. How many entries a name has (`count_named`, spec 015 FR92) is the same before and after they're built. The names are in the order
+/// of `Name.quickCmp`, by hand: by their hashes, then by their last parts.
+#[test]
+fn names_of_one_hash_are_told_apart_in_what_waits() {
+    use lean_obj::{LArray, Nat, Obj, Value as _};
+    use lean_types::Prod;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_base::names::Part;
+    use slean_lean::env::pack_read as pr;
+    let dir = std::env::temp_dir().join(format!("slean-pack-one-hash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let of = |part| lean_types::names::with(name("a"), part);
+    let [small, big, bigger, absent] = [
+        of(Part::Num(17)),
+        of(Part::Big("18446744073709551616")),
+        of(Part::Big("18446744073709551617")),
+        of(Part::Big("18446744073709551618")),
+    ];
+    for one in [&big, &bigger, &absent] {
+        assert_eq!(small.hash(), one.hash());
+    }
+    let pairs = [(&small, 1), (&big, 2), (&bigger, 3)];
+    let pair = |(n, i): (&Name, usize)| Prod::new(n.clone(), Nat::small(i)).into_obj();
+    let table = |ext: &str, entries: Vec<Obj>| Prod::new(name(ext), LArray::from_vec(entries));
+    let data = lean_types::compat::module_data_mk(
+        false,
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![
+            table("test.pairs", pairs.map(pair).into()),
+            table(
+                "test.names",
+                vec![small.clone().into_obj(), bigger.clone().into_obj()],
+            ),
+            table(
+                "test.twice",
+                [(&small, 1), (&small, 2), (&big, 3)].map(pair).into(),
+            ),
+        ]),
+    );
+    let olean = dir.join("M.olean");
+    slean_lean::env::module_data::save_module_data(&fp(&olean), &name("M"), &data).unwrap();
+    let img = slean_olean::image::Image::open_module(&olean).unwrap();
+    std::fs::remove_file(&olean).unwrap();
+    let raw = slean_pack::adapter::module_pack(&module("M"), &img, None, Vec::new()).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(raw).unwrap();
+    // (in each order another process's: what was asked for before is kept with the file it's of)
+    let orders = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    for (i, order) in orders.into_iter().enumerate() {
+        let at = dir.join(i.to_string());
+        std::fs::create_dir_all(&at).unwrap();
+        let of_this = slean_pack::merge::package(&[&pack]).unwrap();
+        std::fs::write(at.join(slean_pack::install::CORE), of_this).unwrap();
+        let parts = read_in(&at, "M", false, usize::MAX);
+        let entries = parts.get(0).unwrap().fst().entries().clone();
+        let [of_pairs, of_names, twice] = [0, 1, 2].map(|i| entries.get(i).unwrap().snd().clone());
+        assert!(pr::is_deferred_marker(&of_pairs) && pr::is_deferred_marker(&of_names));
+        let ask = |n: &Name| {
+            let its = pr::named_entry(of_pairs.clone(), n)?;
+            Prod::<Name, Nat>::cast_ref(&its).snd().to_small()
+        };
+        assert_eq!(ask(&absent), None);
+        for _ in 0..2 {
+            for (n, i) in order.map(|k| pairs[k]) {
+                assert_eq!(ask(n), Some(i), "{order:?}");
+                assert_eq!(ask(&absent), None, "{order:?}");
+            }
+            let there = [&small, &big, &bigger, &absent].map(|n| pr::has_name(&of_names, n));
+            assert_eq!(there, [true, false, true, false]);
+        }
+        assert!(pr::is_deferred_marker(&of_pairs) && pr::is_deferred_marker(&of_names));
+        // (how many have a name, as the file says it, and then by the entries themselves)
+        for waits in [true, false] {
+            assert_eq!(pr::is_deferred_marker(&twice), waits);
+            let many = [&small, &big, &bigger].map(|n| pr::count_named(twice.clone(), n));
+            assert_eq!(many, [2, 1, 0]);
+            pr::built(twice.clone());
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The tables of a module that has these alone, each with a name of its own: as an import finds them in a package's pack in `dir`.
+fn tables_that_wait(
+    dir: &std::path::Path,
+    tables: Vec<Vec<lean_obj::Obj>>,
+) -> Vec<lean_obj::LArray<lean_obj::Obj>> {
+    use lean_obj::LArray;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let table =
+        |(i, its)| lean_types::Prod::new(name(&format!("test.t{i}")), LArray::from_vec(its));
+    let data = lean_types::compat::module_data_mk(
+        false,
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(vec![]),
+        LArray::from_vec(tables.into_iter().enumerate().map(table).collect()),
+    );
+    std::fs::create_dir_all(dir).unwrap();
+    let olean = dir.join("M.olean");
+    slean_lean::env::module_data::save_module_data(&fp(&olean), &name("M"), &data).unwrap();
+    let img = slean_olean::image::Image::open_module(&olean).unwrap();
+    std::fs::remove_file(&olean).unwrap();
+    let raw = slean_pack::adapter::module_pack(&module("M"), &img, None, Vec::new()).unwrap();
+    let pack = slean_pack::raw::Pack::of_bytes(raw).unwrap();
+    let pack = slean_pack::merge::package(&[&pack]).unwrap();
+    std::fs::write(dir.join(slean_pack::install::CORE), pack).unwrap();
+    let parts = read_in(dir, "M", false, usize::MAX);
+    let entries = parts.get(0).unwrap().fst().entries().clone();
+    entries.iter().map(|e| e.snd().clone()).collect()
+}
+
+/// spec 017 FR59: in 600 made-up tables of up to 12 entries, of names some of which have one hash, sorted or in any order, with one name once or several times: who asks for a name while the
+/// entries wait gets the one that Lean's search by halves comes to in the array that's built of them, or none where that finds none, and so again once names and entries are kept. A search that
+/// goes by the hashes as if each were above the one before gives another one, or none, in some of those that aren't sorted.
+#[test]
+fn a_table_in_any_order_is_asked_as_lean_searches_it() {
+    use lean_obj::{Nat, Value as _};
+    use lean_types::Prod;
+    use slean_base::names::Part;
+    use slean_lean::env::pack_read as pr;
+    let dir = std::env::temp_dir().join(format!("slean-pack-any-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let of = |part| lean_types::names::with(name("a"), part);
+    // (`Name.hash` takes every number from 2^64 on for 17)
+    let mut names: Vec<Name> = vec![
+        Name::anonymous(),
+        of(Part::Num(17)),
+        of(Part::Big("18446744073709551616")),
+        of(Part::Big("18446744073709551617")),
+    ];
+    names.extend((0..8).map(|i| name(&format!("b.c{i}"))));
+    let mut any = slean_base::random::Random::new(1);
+    let picked: Vec<Vec<usize>> = (0..600)
+        .map(|i| {
+            let mut its: Vec<usize> = (0..any.below(13)).map(|_| any.below(names.len())).collect();
+            if i % 3 == 0 {
+                its.sort_by(|a, b| slean_rt::containers::name::quick_cmp(&names[*a], &names[*b]));
+            }
+            its
+        })
+        .collect();
+    let tables = picked.iter().enumerate().map(|(i, its)| {
+        let pair =
+            |(at, n): (usize, &usize)| Prod::new(names[*n].clone(), Nat::small(at)).into_obj();
+        match i % 2 {
+            0 => its.iter().enumerate().map(pair).collect(),
+            _ => its.iter().map(|n| names[*n].clone().into_obj()).collect(),
+        }
+    });
+    let waits = tables_that_wait(&dir, tables.collect());
+    // (which entry it is, or whether there's one)
+    let ask = |i: usize, entries: &lean_obj::LArray<lean_obj::Obj>, n: &Name| match i % 2 {
+        0 => pr::named_entry(entries.clone(), n)
+            .map(|its| Prod::<Name, Nat>::cast_ref(&its).snd().to_small()),
+        _ => pr::has_name(entries, n).then_some(None),
+    };
+    let all =
+        |i: usize, entries: &_| -> Vec<_> { names.iter().map(|n| ask(i, entries, n)).collect() };
+    let (mut waiting, mut unsorted) = (0, 0);
+    for (i, entries) in waits.iter().enumerate() {
+        waiting += usize::from(pr::is_deferred_marker(entries));
+        let (once, again) = (all(i, entries), all(i, entries));
+        let whole = all(i, &pr::built(entries.clone()));
+        assert_eq!(once, whole, "{:?}", picked[i]);
+        assert_eq!(again, whole, "{:?}", picked[i]);
+        // (one that's there and that the search misses, or finds at another place than the first one)
+        let first = |n: usize| picked[i].iter().position(|its| *its == n);
+        let is_first = |(n, found): (usize, &Option<Option<usize>>)| match i % 2 {
+            0 => *found == first(n).map(Some),
+            _ => found.is_some() == first(n).is_some(),
+        };
+        unsorted += usize::from(!whole.iter().enumerate().all(is_first));
+    }
+    assert!(waiting > 500 && unsorted > 100, "{waiting} {unsorted}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR59: threads that ask at once for the entries of tables that wait, each with name objects of its own and in an order of its own: all of them get one object for each entry, the
+/// right one, and so does who asks afterwards; and each name is there for all of them.
+#[test]
+fn threads_that_ask_at_once_are_given_one_entry() {
+    use lean_obj::{Nat, Shared, Value as _};
+    use lean_types::Prod;
+    use slean_lean::env::pack_read as pr;
+    let dir = std::env::temp_dir().join(format!("slean-pack-at-once-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let named = |t: usize, i: usize| name(&format!("t{t}.n{i}"));
+    let tables = (0..40).map(|t| {
+        let mut its: Vec<(Name, usize)> = (0..50).map(|i| (named(t, i), i)).collect();
+        its.sort_by(|a, b| slean_rt::containers::name::quick_cmp(&a.0, &b.0));
+        let pair = |(n, i): (Name, usize)| Prod::new(n, Nat::small(i)).into_obj();
+        match t % 2 {
+            0 => its.into_iter().map(pair).collect::<Vec<_>>(),
+            _ => its.into_iter().map(|(n, _)| n.into_obj()).collect(),
+        }
+    });
+    let waits = tables_that_wait(&dir, tables.collect());
+    assert!(waits.iter().all(pr::is_deferred_marker));
+    let shared: Vec<_> = waits.iter().cloned().map(Shared::new).collect();
+    // (where each entry lies, by its table and its number)
+    let ask = |by: usize| -> Vec<usize> {
+        let mut found = vec![0; 40 * 50];
+        for k in 0..40 * 50 {
+            let k = (k * 7 + by * 131) % (40 * 50);
+            let (t, i) = (k / 50, k % 50);
+            let entries = shared[t].clone().into_inner();
+            let n = named(t, i);
+            assert!(t % 2 == 0 || pr::has_name(&entries, &n));
+            assert!(t % 2 == 0 || !pr::has_name(&entries, &named(t + 1, i)));
+            if t % 2 == 0 {
+                let its = pr::named_entry(entries, &n).expect("an entry");
+                assert_eq!(Prod::<Name, Nat>::cast_ref(&its).snd().to_small(), Some(i));
+                assert!(*Prod::<Name, Nat>::cast_ref(&its).fst() == n);
+                found[k] = its.addr();
+            }
+        }
+        found
+    };
+    let first = std::sync::Barrier::new(8);
+    let at_once = |by| {
+        first.wait();
+        ask(by)
+    };
+    let all: Vec<Vec<usize>> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..8)
+            .map(|by| {
+                s.spawn({
+                    let ask = &at_once;
+                    move || ask(by)
+                })
+            })
+            .collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let afterwards = ask(8);
+    assert!(all.iter().all(|its| *its == afterwards));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 027 FR75: which numbers the names `prefix.n` have in entries that wait, for each `prefix` that some name in them has before a number, by the file alone: those that the same
+/// entries have once they're there, and nothing is built for it. `_uniq.6528` is one of them, a level variable in a pattern of `grind`'s for `List.length_erase`. Where there are more
+/// rows than may be looked at, nobody knows.
+#[test]
+fn the_numbers_of_names_are_the_same_in_a_file_as_in_what_is_built_of_it() {
+    use lean_obj::Value as _;
+    use slean_lean::env::pack_read as pr;
+    use slean_rt::containers::walked::{Looked, Unsure};
+    use std::collections::{BTreeMap, BTreeSet};
+    let root = std::env::temp_dir().join(format!("slean-pack-numbers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let modules = [
+        ("Init.Data.List.Erase", "Init/Data/List/Erase"),
+        ("Init.Data.List.Sublist", "Init/Data/List/Sublist"),
+        ("Init.Conv", "Init/Conv"),
+    ];
+    if core_pack_of(&root, &modules).is_none() {
+        return;
+    }
+    let mut waits: Vec<lean_obj::Obj> = Vec::new();
+    for (m, _) in modules {
+        use lean_types::lean::environment::ModuleDataApi as _;
+        for ir in [false, true] {
+            for part in read_in(&root, m, ir, usize::MAX).iter() {
+                let of = part.fst().entries().iter().map(|e| e.snd().clone());
+                waits.extend(of.filter(pr::is_deferred_marker).map(|e| e.into_obj()));
+            }
+        }
+    }
+    let asked = |prefix: &Name, these: &[lean_obj::Obj], most: usize| {
+        let mut looked = Looked::new(prefix, 0..0, most);
+        let numbers = looked.were_there(these.iter(), pr::numbers_in_files(prefix));
+        (numbers, looked.unsure())
+    };
+    // (the same arrays of the same module's file elsewhere, built: these are other objects, as the file isn't the same)
+    let other = root.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    let with = [
+        modules[0],
+        modules[1],
+        modules[2],
+        ("Init.Util", "Init/Util"),
+    ];
+    core_pack_of(&other, &with).unwrap();
+    let mut built: Vec<lean_obj::Obj> = Vec::new();
+    for (m, _) in modules {
+        use lean_types::lean::environment::ModuleDataApi as _;
+        for ir in [false, true] {
+            for part in read_in(&other, m, ir, usize::MAX).iter() {
+                let of = part.fst().entries().iter().map(|e| e.snd().clone());
+                let of = of.filter(pr::is_deferred_marker);
+                built.extend(of.map(|e| pr::built(e).into_obj()));
+            }
+        }
+    }
+    assert!(
+        waits.len() == built.len() && waits.len() > 100,
+        "{}",
+        waits.len()
+    );
+    // All names with a number at their end, by what's before it.
+    let mut prefixes: BTreeMap<String, Name> = BTreeMap::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut todo: Vec<&lean_obj::Obj> = built.iter().collect();
+    while let Some(o) = todo.pop() {
+        if o.is_scalar() || !seen.insert(o.addr()) {
+            continue;
+        }
+        if let Some(c) = o.ctor() {
+            if c.tag() == 2 && c.scalar_size() == 8 && c.field(1).unbox().is_some() {
+                let prefix = Name::cast_ref(c.field(0));
+                prefixes.insert(lean_types::names::kept(prefix).to_string(), prefix.clone());
+            }
+            todo.extend(c.own_fields());
+        } else if o.is_array() {
+            todo.extend(lean_obj::LArray::<lean_obj::Obj>::cast_ref(o).iter());
+        }
+    }
+    prefixes.insert("none".into(), name("no.such.name"));
+    assert!(prefixes.len() > 50, "{}", prefixes.len());
+    let mut told = 0;
+    for (text, prefix) in &prefixes {
+        let (by_file, by_objects) = (
+            asked(prefix, &waits, usize::MAX),
+            asked(prefix, &built, usize::MAX),
+        );
+        assert_eq!(by_file.1, None, "{text}");
+        assert_eq!(by_file, by_objects, "{text}");
+        told += by_file.0.map_or(0, |its| its.len());
+    }
+    assert!(
+        told > prefixes.len(),
+        "{told} numbers of {}",
+        prefixes.len()
+    );
+    let waits_still = |e| pr::is_deferred_marker(lean_obj::LArray::<lean_obj::Obj>::cast_ref(e));
+    assert!(waits.iter().all(waits_still));
+    let uniq = asked(&name("_uniq"), &waits, usize::MAX)
+        .0
+        .expect("its numbers");
+    assert!(uniq.contains(&6528) && uniq.contains(&5916), "{uniq:?}");
+    assert_eq!(
+        asked(&name("no.such.name"), &waits, usize::MAX).0,
+        Some(BTreeSet::new())
+    );
+    for most in [0, 1, 1000] {
+        let nobody_knows = (None, Some(Unsure::TooMany));
+        assert_eq!(asked(&name("_uniq"), &waits, most), nobody_knows);
+    }
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -1705,4 +2257,30 @@ fn an_object_that_begins_with_a_name_is_no_environment() {
     for name in [a(), Name::str(a(), LString::new("b"))] {
         assert!(!is_kernel_env(&environment(name.into_obj())));
     }
+}
+
+/// spec 017 FR54: what a pack holds is listed by the path that its file would have in the directory, with the system's separator between all of its parts, so that
+/// a program that walks the directory, which finds what the pack stands for there (FR45), and asks for its modules too, is told of the same paths, each once. (On
+/// Windows they were listed with `/` as well, so `findAllWithExt` had each module of Lean's own library twice: a real Windows, Dec 29, 2026.)
+#[test]
+fn a_packs_modules_are_listed_by_the_paths_of_their_files() {
+    let dir = std::env::temp_dir().join(format!("slean-paths-of-a-pack-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let modules = [("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")];
+    if core_pack_of(&dir, &modules).is_none() {
+        return;
+    }
+    let sp = lean_types::List::from_vec(vec![fp(&dir)]);
+    let found =
+        slean_lean::data::util::path::find_all_with_ext(&sp, LString::new("olean")).unwrap();
+    let mut found: Vec<String> = found
+        .iter()
+        .map(|f| f.to_string().as_str().into())
+        .collect();
+    found.sort();
+    let of = |m: &str| dir.join("Init").join(m).display().to_string();
+    assert_eq!(found, [of("Coe.olean"), of("Prelude.olean")]);
+    // (Windows lets nobody remove a file that is mapped, as the pack is)
+    let _ = std::fs::remove_dir_all(&dir);
 }

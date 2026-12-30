@@ -7,11 +7,11 @@ use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+mod in_a_child;
+
+use in_a_child::{case, child, on, start, write_to};
 use slean_rt_core::frame::Owned;
-use slean_rt_core::io::{
-    lean_io_create_tempdir, lean_io_create_tempfile, lean_io_prim_handle_mk, lean_io_remove_dir,
-    lean_io_remove_file,
-};
+use slean_rt_core::io::lean_io_prim_handle_mk;
 use slean_rt_core::lean::{self, lean_object};
 use slean_rt_core::runs;
 use slean_rt_core::session::Session;
@@ -19,57 +19,6 @@ use slean_rt_core::stop::run_apart;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-
-/// Runs this binary's test `test` as a child on `case`, with the variable a build starts it with, if
-/// it does: what it printed, then how it ended.
-fn child(test: &str, case: &str, variable: Option<(&str, String)>) -> String {
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env("SLEAN_RUNS_CASE", case)
-        .envs(variable)
-        .output()
-        .unwrap();
-    format!(
-        "{}{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr),
-        out.status
-    )
-}
-
-fn case() -> Option<String> {
-    std::env::var("SLEAN_RUNS_CASE").ok()
-}
-
-fn start() {
-    slean_base::panic::install_hook();
-    // SAFETY: once, before any Lean code runs in this process.
-    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
-    slean_rt_core::session::enable();
-    slean_rt_core::session::freeze();
-    slean_rt_core::task::lean_init_task_manager_using(2);
-}
-
-/// `f` applied to the path `path`, a Lean string: its `IO` result, which holds a value.
-fn on(path: &[u8], f: impl FnOnce(*mut lean_object) -> *mut lean_object) -> Owned {
-    let path = Owned::string(path).into_raw();
-    // SAFETY: a string this owns, lent to `f` and released; `f`'s result is owned.
-    let r = unsafe {
-        let r = Owned::from_raw(f(path));
-        lean::lean_dec(path);
-        r
-    };
-    assert_eq!(r.borrow().ctor_tag(), Some(0));
-    r
-}
-
-/// Opens `path` for writing, as `IO.FS.Handle.mk path .write` does.
-fn write_to(path: &Path) {
-    // SAFETY: a borrowed string and a mode.
-    on(path.to_str().unwrap().as_bytes(), |p| unsafe {
-        lean_io_prim_handle_mk(p, 1)
-    });
-}
 
 /// A run named `name` of the build: `f` as a session, on a thread of its own.
 fn module(name: &'static str, f: impl FnOnce() + Send + 'static) -> std::thread::JoinHandle<()> {
@@ -678,108 +627,4 @@ fn a_build_s_end_ends_the_programs_it_needs() {
     std::thread::sleep(Duration::from_millis(300));
     let _ = module("a", segfault).join();
     wait();
-}
-
-/// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
-/// effects; reading is none, nor what the run is there to write, nor its temporary files. A process
-/// started for a run notes its effects for the build that started it.
-#[test]
-fn a_run_s_effects_are_noted_before_they_happen() {
-    let test = "a_run_s_effects_are_noted_before_they_happen";
-    if let Some(how) = case() {
-        runs::read_environment();
-        assert_eq!(std::env::var_os("SLEAN_INTERNAL_RUNS"), None);
-        start();
-        let dir = std::env::temp_dir().join(format!("slean-effects-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
-        effects_of(&how, &dir);
-        std::fs::remove_dir_all(&dir).unwrap();
-        return;
-    }
-    for (how, has) in [
-        ("read", false),
-        ("outputs", false),
-        ("temporary", false),
-        ("write", true),
-        ("remove", true),
-        ("beside", true),
-        ("process", true),
-        ("socket", true),
-    ] {
-        let run = runs::run(how, None).unwrap();
-        assert!(!run.had_effects());
-        let out = child(test, how, Some(run.variable()));
-        assert!(out.ends_with("exit status: 0"), "{how}: {out}");
-        assert_eq!(run.had_effects(), has, "{how}");
-    }
-}
-
-fn effects_of(how: &str, dir: &Path) {
-    let bytes = |p: &Path| p.to_str().unwrap().as_bytes().to_vec();
-    // SAFETY (each): a borrowed string.
-    let remove = |path: &[u8]| drop(on(path, |p| unsafe { lean_io_remove_file(p) }));
-    let (olean, ilean) = (dir.join("Pk/Foo.olean"), dir.join("Pk/Foo.ilean"));
-    std::fs::create_dir(dir.join("Pk")).unwrap();
-    runs::writes_outputs_of(&[
-        "Foo.lean".into(),
-        "-o".into(),
-        olean.to_str().unwrap().into(),
-        "-i".into(),
-        ilean.to_str().unwrap().into(),
-    ]);
-    match how {
-        "read" => {
-            std::fs::write(dir.join("x"), "x").unwrap();
-            // SAFETY: a borrowed string and a mode.
-            on(&bytes(&dir.join("x")), |p| unsafe {
-                lean_io_prim_handle_mk(p, 0)
-            });
-        }
-        "outputs" => {
-            write_to(&olean);
-            write_to(&ilean);
-            write_to(&dir.join("Pk/Foo.olean.private"));
-            remove(&bytes(&ilean));
-        }
-        "temporary" => {
-            // SAFETY: owned results of functions without arguments.
-            let (file, inside) = unsafe {
-                (
-                    Owned::from_raw(lean_io_create_tempfile()),
-                    Owned::from_raw(lean_io_create_tempdir()),
-                )
-            };
-            remove(file.borrow().field(0).field(1).str_bytes().unwrap());
-            let made = inside.borrow().field(0).str_bytes().unwrap().to_vec();
-            let inside = [made.as_slice(), b"/x"].concat();
-            write_to(Path::new(std::str::from_utf8(&inside).unwrap()));
-            remove(&inside);
-            // SAFETY: a borrowed string.
-            on(&made, |p| unsafe { lean_io_remove_dir(p) });
-        }
-        "write" => write_to(&dir.join("x")),
-        "remove" => {
-            std::fs::write(dir.join("x"), "x").unwrap();
-            remove(&bytes(&dir.join("x")));
-        }
-        // (`Foo` is the module's, `Foob` is not)
-        "beside" => write_to(&dir.join("Pk/Foob.olean")),
-        "process" => {
-            let text = |s: &str| Owned::string(s.as_bytes());
-            let empty = || Owned::array(vec![]);
-            // `{ cmd := "true" }`, its standard streams inherited
-            let streams = Owned::ctor(0, vec![], &[1, 1, 1]);
-            let none = Owned::boxed(0);
-            let fields = vec![streams, text("true"), empty(), none, empty()];
-            let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
-            // SAFETY: an owned `SpawnArgs`; an owned result.
-            let r = unsafe { Owned::from_raw(slean_rt_core::process::lean_io_process_spawn(args)) };
-            assert_eq!(r.borrow().ctor_tag(), Some(0));
-        }
-        "socket" => {
-            // SAFETY: an owned result.
-            drop(unsafe { Owned::from_raw(slean_rt_core::uv::tcp::lean_uv_tcp_new()) });
-        }
-        how => unreachable!("{how}"),
-    }
 }

@@ -299,9 +299,8 @@ pub(crate) fn a_module(name: &str, n: u8) -> Vec<u8> {
         .unwrap();
     let part = Part::from_vec(PathBuf::from(format!("{name}.olean")), olean).unwrap();
     let img = Image::from_parts(vec![part]).unwrap();
-    let slot = slean_pack::lake_traces::slot_section();
     let module = slean_base::names::printed(name).collect();
-    slean_pack::adapter::module_pack(&module, &img, None, vec![slot]).unwrap()
+    slean_pack::adapter::module_pack(&module, &img, None, Vec::new()).unwrap()
 }
 
 /// spec 044 FR22: an import opens a pack once, whoever asks, and the next one gets the same while the file is what it
@@ -520,7 +519,7 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
 
         begin_import_in(vec![lib.clone()]);
         let first = PackMat::open(&own).expect("opened before fill_pack");
-        assert!(first.has_part(0, 0));
+        assert_eq!(first.part_count(0, false).unwrap(), 1);
 
         // Append `LakeTraces` in place (`lib`'s directory identity does NOT change).
         let mut recs = Records::default();
@@ -535,7 +534,7 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
 
         begin_import_in(vec![lib.clone()]);
         let second = PackMat::open(&own).expect("opened after fill_pack");
-        assert!(second.has_part(0, 0));
+        assert_eq!(second.part_count(0, false).unwrap(), 1);
         let _ = std::fs::remove_dir_all(&root);
     });
 }

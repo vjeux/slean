@@ -51,10 +51,7 @@ fn verdict(text: &'static str) -> Result<(), CheckError> {
         .stack_size(64 << 20)
         .spawn(move || {
             let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-            let opts = CheckOptions {
-                threads: 2,
-                ..CheckOptions::default()
-            };
+            let opts = CheckOptions::default();
             tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
                 .ok();
         })
@@ -189,10 +186,7 @@ fn the_quotient_package_may_come_references_first() {
                 .expect("a quot record");
             decls.push(quots.remove(i));
         }
-        let opts = CheckOptions {
-            threads: 1,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         check_export_nbe(&ex.store, &decls, &opts).result.is_ok()
     };
     assert!(check(&["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]));
@@ -272,10 +266,7 @@ fn a_quotient_constant_without_its_universe_parameters_is_refused() {
     let text = include_str!("data/quot-package.ndjson");
     let check = |text: &str| {
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
-        let opts = CheckOptions {
-            threads: 1,
-            ..CheckOptions::default()
-        };
+        let opts = CheckOptions::default();
         check_export_nbe(&ex.store, &ex.decls, &opts).result
     };
     assert!(check(text).is_ok());

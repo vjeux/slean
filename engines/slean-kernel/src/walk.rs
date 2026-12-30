@@ -10,6 +10,7 @@
 //! - [`Seen`] and [`Memo`] are for what a walk can't say: two terms side by side, or a term made anew from another.
 
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::mem::{for_the_process, with_room};
 use slean_term::{ExprId, ExprNode, Shape, Terms};
 use smallvec::SmallVec;
 use std::cell::RefCell;
@@ -76,7 +77,7 @@ impl<K: Key> Seen<K> {
     #[inline]
     pub fn first(&mut self, k: K) -> bool {
         if let Some(t) = &mut self.table {
-            return t.insert(k);
+            return with_room(t).insert(k);
         }
         if self.listed.contains(&k) {
             return false;
@@ -93,6 +94,7 @@ impl<K: Key> Seen<K> {
     #[cold]
     fn table(&mut self, k: K) {
         let mut t = K::with_pool(|p| p.seen.pop()).unwrap_or_default();
+        for_the_process(|| t.reserve(LISTED + 1));
         t.extend(self.listed.drain(..));
         t.insert(k);
         self.table = Some(t);
@@ -107,7 +109,7 @@ impl<K: Key> Drop for Seen<K> {
             t.clear();
             K::with_pool(|p| {
                 if p.seen.len() < POOLED {
-                    p.seen.push(t);
+                    with_room(&mut p.seen).push(t);
                 }
             });
         }
@@ -224,9 +226,10 @@ impl<K: Key> Memo<K> {
 
     /// `r` was made of `k`: remembered from the first step on.
     pub fn record(&mut self, k: K, r: ExprId) {
-        self.made
-            .get_or_insert_with(|| K::with_pool(|p| p.memos.pop()).unwrap_or_default())
-            .insert(k, r);
+        let made = self
+            .made
+            .get_or_insert_with(|| K::with_pool(|p| p.memos.pop()).unwrap_or_default());
+        with_room(made).insert(k, r);
     }
 }
 
@@ -238,7 +241,7 @@ impl<K: Key> Drop for Memo<K> {
             m.clear();
             K::with_pool(|p| {
                 if p.memos.len() < POOLED {
-                    p.memos.push(m);
+                    with_room(&mut p.memos).push(m);
                 }
             });
         }

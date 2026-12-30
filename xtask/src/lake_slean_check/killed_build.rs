@@ -25,12 +25,8 @@ const BEFORE: [Before; 3] = [
         what: "a module in its pack",
         packs: true,
         taken: false,
-        // (the one of before is set aside until the new one is there, spec 043 FR34)
-        asked: &[
-            ("rename", "A.slean.last"),
-            ("rename", "A.slean"),
-            ("unlink", "A.slean.last"),
-        ],
+        // (on `main` the one of before is set aside until the new one is there, spec 043 FR34, for whoever compares them; here it goes at once)
+        asked: &[("unlink", "A.slean"), ("rename", "A.slean")],
     },
     Before {
         what: "a module that stock Lake took from its cache",

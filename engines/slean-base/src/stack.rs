@@ -159,7 +159,7 @@ pub(crate) fn is_as_leans() {
 }
 
 /// The calling thread's stack ends `most` bytes below here, as on a thread that was started here with that much, if this one has more. Until [`is_whole`].
-pub(crate) fn ends_below(most: usize) {
+pub fn ends_below(most: usize) {
     if let Some(low) = slean_os::end_stack_below(most) {
         CUT.set(low);
         END.set((low, true));
@@ -258,14 +258,14 @@ mod tests {
     }
 
     /// spec 010 FR65: where the system doesn't say where a thread's stack ends, the size that the thread was started with
-    /// does, to within [`MARGIN`], and it isn't taken for the system's word.
+    /// does, to within [`MARGIN`], and it isn't taken for the system's word. (A Mac gives a thread some KiB more than it was asked for.)
     #[test]
     fn where_the_system_does_not_say_the_size_at_the_start_does() {
         const SIZE: usize = 96 << 20;
         let run = || {
             let (said, _) = slean_os::stack().expect("the system says here");
             let low = note(None, SIZE);
-            assert!(low <= said && said - low < MARGIN, "{low:#x} for {said:#x}");
+            assert!(low.abs_diff(said) < MARGIN, "{low:#x} for {said:#x}");
             assert_eq!((end(), super::low(), noted_end()), (low, low, None));
             assert!((SIZE - 2 * MARGIN..SIZE).contains(&left()), "{}", left());
         };

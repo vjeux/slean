@@ -217,6 +217,10 @@ structure World (O : Type) where
   firstCtor : Nat → Option Nat
   isZero : Nat → Bool
 
+/-- `Nat.succ`, as the kernel knows it by its name: where a recursor asks which constructor stands there, what's behind it is computed first (`reduce_nat`). Then it's a number, or it stays as
+it is; and where nobody can compute what's behind it, for a wrong import made it so, the kernel ends with an error. -/
+def World.Succ {O : Type} (E : World O) (c ls : Nat) : Prop := E.succ = some c ∧ ls = E.noLevels
+
 /-- The type that the kernel infers for a constant with arguments (`infer_type`, `infer_only`): the declared one, with the arguments put in. -/
 inductive Ty {O : Type} (E : World O) : Tm → Tm → Prop where
   | const {c ls t} (h : E.type c ls = some t) (cl : t.Closed) : Ty E (.const c ls) t
@@ -248,8 +252,9 @@ inductive Red {O : Type} (E : World O) (R : Tm → Tm → Prop) : Tm → Tm → 
   | delta {c ls v} (h : E.value c ls = some v) : Red E R (.const c ls) v
   | field {c ls s np nf i a} {as : List Tm} (h : E.ctor c = some (s, np, nf)) (at_ : as[np + i]? = some a) : Red E R (.proj s i ((Tm.const c ls).apps as)) a
   /-- The first rule with the constructor's name, on as many fields as it says; what's before them is the constructor's parameters. (The kernel takes the last argument as far as it goes
-  before it looks for a rule by its name, so the name has to be a constructor's: a definition would be unfolded. In a wrong import a rule can have any name: soundness-redteam.) -/
-  | rule {c ls r j d ls' nf side} {as ps fs : List Tm} (h : E.recursor c = some r) (nk : r.k = false) (n : as.length = r.major) (is_ : (E.ctor d).isSome)
+  before it looks for a rule by its name, so the name has to be a constructor's: a definition would be unfolded. In a wrong import a rule can have any name: soundness-redteam. And not
+  `Nat.succ`'s: a number has the rules below.) -/
+  | rule {c ls r j d ls' nf side} {as ps fs : List Tm} (h : E.recursor c = some r) (nk : r.k = false) (n : as.length = r.major) (is_ : (E.ctor d).isSome) (ns : ¬E.Succ d ls')
       (first : r.rules.findIdx? (·.1 = d) = some j) (it : r.rules[j]? = some (d, nf)) (s : E.side c j ls = some side) (l : fs.length = nf) :
       Red E R (.app ((Tm.const c ls).apps as) ((Tm.const d ls').apps (ps ++ fs))) (side.apps (as.take r.first ++ fs))
   | op {c o a b n} (h : E.op c = some o) (g : E.gives o a b = some (.inl n)) : Red E R (.app (.app (.const c E.noLevels) (.num a)) (.num b)) (.num n)
