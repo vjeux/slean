@@ -588,9 +588,16 @@ impl Side {
         dir.map(|d| d.display().to_string())
     }
 
-    /// What it says of `file` in `dir`, on its output and its standard error.
-    fn run(&self, dir: &Path, file: &str, timeout: Duration) -> Result<Ran, String> {
+    /// What it says of `file` in `dir` with these options, on its output and its standard error.
+    fn run(
+        &self,
+        dir: &Path,
+        file: &str,
+        options: &[String],
+        timeout: Duration,
+    ) -> Result<Ran, String> {
         let mut spec = slean_oracle::toolchain::clean_env(Spec::new(&self.bin, dir))
+            .args(options)
             .arg(file)
             .env("LEAN_BACKTRACE", "0")
             .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
@@ -622,8 +629,8 @@ impl Side {
         &self,
         dir: &Path,
         file: &str,
-        versions: &[&str],
-        waits: bool,
+        options: &[String],
+        (versions, waits): (&[&str], bool),
         timeout: Duration,
     ) -> Result<Ran, String> {
         let uri = file_uri(&dir.join(file));
@@ -631,7 +638,7 @@ impl Side {
         let env = env.map(|(k, v)| (k.to_string(), v.to_string()));
         // (What its processes say as they end: the server itself tells a client only that the file's process has ended.)
         let log = dir.join("server.err");
-        let mut lsp = Lsp::start(&self.bin, &[], dir, &env, Some(&log))?;
+        let mut lsp = Lsp::start(&self.bin, options, dir, &env, Some(&log))?;
         let (sysroot, mut said) = (self.sysroot(), String::new());
         let mut go = |lsp: &mut Lsp| {
             lsp.initialize(dir, timeout)?;
@@ -927,6 +934,9 @@ enum Known {
     Slow(&'static str),
 }
 
+/// What stock Lean says on standard error where an instance's search meets an exponent that's too large.
+const FAULT_OF_ITS_OWN: &str = "PANIC at Lean.Core.instMonadOptionsCoreM.checkedOptions Lean.CoreM:409:6: `getOptions` called inside a computation recording its dependencies; use `Lean.getRecordedOption` for reads that can influence the result and `getOptionsUnrestricted` for all others";
+
 /// What is known, by the test's file. Any other file is not excused, nor anything else that slean does with this one.
 const KNOWN: &[(&str, Known)] = &[
     // Difference-Approved: coordinator, Dec 26 2026. An exponent that's too large is said in a warning, and here it isn't where an instance's
@@ -935,9 +945,12 @@ const KNOWN: &[(&str, Known)] = &[
         "foldLits.lean",
         Known::Lacks(&[
             "foldLits.lean:24:2: warning: exponent 4294967296 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold",
-            "PANIC at Lean.Core.instMonadOptionsCoreM.checkedOptions Lean.CoreM:409:6: `getOptions` called inside a computation recording its dependencies; use `Lean.getRecordedOption` for reads that can influence the result and `getOptionsUnrestricted` for all others",
+            FAULT_OF_ITS_OWN,
         ]),
     ),
+    // Difference-Approved: coordinator, Dec 30 2026. The same where that search ends in an error: its warning goes with it, and the line on standard error
+    // stays. Both entries go with the repair.
+    ("foldLits.lean", Known::Lacks(&[FAULT_OF_ITS_OWN])),
     // Difference-Approved: coordinator, Dec 26 2026. 2^32 steps in an `#eval`: as a file 18 s where stock Lean takes 13, but in the editor's server
     // many times that (as in 1.22.0). The entry goes with the repair.
     (
@@ -1071,6 +1084,34 @@ fn again_by_the_clock(
     Ok(answer)
 }
 
+/// How many heartbeats both sides are given to say it once more ([`again_with_more_heartbeats`]): twenty times as many as they have by themselves.
+const MANY_HEARTBEATS: u64 = 20 * 200_000;
+
+/// `first`, what comparing the two came to; but where they said something else, both to their end, and one of them came to a limit of heartbeats on its
+/// way, `ask` compares them with [`MANY_HEARTBEATS`]. If they say the same then, that limit alone was in the way: it ends stock Lean's search, say, before
+/// that comes to `simp`'s limit of steps, and slean's behind it (spec 001 FR5: they aren't counted alike). Any other answer leaves the first one as it is.
+/// (A command that says itself how many it wants has as many as before.)
+fn again_with_more_heartbeats(
+    first: Verdict,
+    ask: impl FnOnce() -> Result<Verdict, String>,
+) -> Result<Verdict, String> {
+    let Verdict::Different { reference, slean } = &first else {
+        return Ok(first);
+    };
+    let limit = |said: &Ran| {
+        let mut lines = said.1.lines();
+        lines.any(slean_oracle::deferred::is_a_limit_reached)
+    };
+    let ended = |said: &Ran| matches!(said.0, End::Code(_));
+    let may_be_it = ended(reference) && ended(slean) && !slean.1.contains("PANIC");
+    let only_slean = !limit(reference);
+    let may_be_it = may_be_it && (limit(slean) || !only_slean);
+    Ok(match may_be_it && ask()? == Verdict::Same {
+        true => Verdict::Heartbeats { only_slean },
+        false => first,
+    })
+}
+
 /// Case `k` of `seed`.
 fn case(sources: &[(String, String)], seed: u64, k: u64) -> Case {
     let mut rng = Random::of_case(seed, k);
@@ -1196,12 +1237,24 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let written =
             std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(&c.file), on_disk));
         written.map_err(|e| format!("{}: {e}", dir.join(&c.file).display()))?;
-        let says = |side: &Side, t: Duration| match typed {
-            true => side.typed(&dir, &c.file, &[&c.text, &c.mutant, &c.text], c.waits, t),
-            false => side.run(&dir, &c.file, t),
+        let says = |side: &Side, options: &[String], t: Duration| match typed {
+            true => {
+                let versions = [&*c.text, &*c.mutant, &*c.text];
+                side.typed(&dir, &c.file, options, (&versions, c.waits), t)
+            }
+            false => side.run(&dir, &c.file, options, t),
         };
-        let ask = || compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t));
-        let verdict = match again_by_the_clock(&c.mutant, ask()?, ask)? {
+        let ask = |options: &[String], timeout: Duration| {
+            let [reference, slean] = &sides;
+            let by = |side, t| says(side, options, t);
+            compare(timeout, |t| by(reference, t), |t| by(slean, t))
+        };
+        let as_it_is = || ask(&[], timeout);
+        let more = [format!("-DmaxHeartbeats={MANY_HEARTBEATS}")];
+        // (they take their time, and hardly any case comes so far)
+        let with_many = || ask(&more, timeout * 10);
+        let first = again_by_the_clock(&c.mutant, as_it_is()?, as_it_is)?;
+        let verdict = match again_with_more_heartbeats(first, with_many)? {
             Verdict::Different { reference, slean }
                 if is_known(&c.file, &c.edit, &reference, &slean) =>
             {
@@ -1449,6 +1502,55 @@ mod tests {
         }
     }
 
+    /// spec 040 FR125: where the two differ and one came to a limit of heartbeats, they're asked once more with many. What they say alike then is counted apart;
+    /// all else stays the difference that it was, and one without a limit isn't asked again, nor a crash or a panic of slean's.
+    #[test]
+    fn a_limit_that_was_in_the_way_is_found_by_more_heartbeats() {
+        let limit = "f.lean:9:0: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached";
+        let steps = "f.lean:9:2: error: `simp` failed: maximum number of steps exceeded";
+        let warning = "f.lean:8:2: warning: declaration uses `sorry`";
+        let theirs = says(1, &[warning, limit].join("\n"));
+        let ours = says(1, &[steps, warning].join("\n"));
+        let again = |a: &Ran, b: &Ran, with_many: Verdict| {
+            let asked = std::cell::Cell::new(false);
+            let ask = || {
+                asked.set(true);
+                Ok(with_many)
+            };
+            let first = told(a.clone(), b.clone());
+            assert!(differs(told(a.clone(), b.clone())), "{a:?} {b:?}");
+            let v = again_with_more_heartbeats(first, ask).unwrap();
+            (v, asked.get())
+        };
+        let apart = |only_slean| (Verdict::Heartbeats { only_slean }, true);
+        assert_eq!(again(&theirs, &ours, Verdict::Same), apart(false));
+        assert_eq!(again(&ours, &theirs, Verdict::Same), apart(true));
+        for other in [
+            Verdict::Unfinished,
+            Verdict::Varies,
+            Verdict::Heartbeats { only_slean: true },
+            told(says(1, "a"), says(1, "b")),
+        ] {
+            let (v, asked) = again(&theirs, &ours, other);
+            assert!(differs(v) && asked);
+        }
+        let panics = says(1, &format!("{}\nPANIC at f M:1:2: no", ours.1));
+        let crash = (End::Crash, ours.1.clone());
+        for (a, b) in [
+            (&ours, &says(1, warning)),
+            (&theirs, &panics),
+            (&theirs, &crash),
+            (&theirs, &never()),
+        ] {
+            let (v, asked) = again(a, b, Verdict::Same);
+            assert!(differs(v) && !asked, "{a:?} {b:?}");
+        }
+        assert_eq!(
+            again_with_more_heartbeats(Verdict::Same, || unreachable!()),
+            Ok(Verdict::Same)
+        );
+    }
+
     /// spec 040 FR125: a line that slean is known to lack excuses its lack alone: another one that's missing, one that slean has more, another place,
     /// another end and another file are differences.
     #[test]
@@ -1470,12 +1572,14 @@ mod tests {
         let is = |a: &Ran, b: &Ran| is_known(file, "line 39 deleted", a, b);
         let (theirs, ours) = (said(&all), said(&[above, error]));
         assert!(is(&theirs, &ours));
+        // (the line on standard error by itself is one entry more)
+        assert!(is(&said(&[above, error, panic]), &ours));
+        assert!(is(&theirs, &said(&[above, warning, error])));
         for other in [
             &[above][..],
             &[error],
             &[error, above],
             &[above, error, "more"],
-            &[above, warning, error],
             &[above, error, panic],
         ] {
             assert!(!is(&theirs, &said(other)), "{other:?}");
