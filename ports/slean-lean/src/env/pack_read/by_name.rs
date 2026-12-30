@@ -210,12 +210,12 @@ impl ByName {
         Ok(cmp_name(&names, self.files.name(at)?, n)?.is_eq())
     }
 
-    /// Whether the constant `row` of the file `file` has the name `n`: by its object, if somebody has made one.
+    /// Whether the constant `row` of the file `file` has the name `n`: by its object, if somebody has made one. (Nobody has given it yet, perhaps: [`Constants::get`].)
     #[inline]
     fn is_constant(&self, file: u32, row: u32, n: &Name) -> Result<bool, Error> {
-        let file = file as usize;
-        if let Some(made) = self.made[file].1.get().and_then(|its| its.get(row)) {
-            return Ok(its_name(made) == n);
+        let (file, made) = (file as usize, self.made[file as usize].1.get());
+        if let Some(made) = made.and_then(|its| its.consts.0.get(row as usize)) {
+            return Ok(its_name(made.get()) == n);
         }
         let pack = &self.files.files[file].pack;
         let its = pack.consts()?.name_row(row)?;

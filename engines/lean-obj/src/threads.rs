@@ -166,7 +166,8 @@ impl<T: Value> PersistentCell<T> {
         })
     }
 
-    /// The value stored, if any, where it's stored: it stays there.
+    /// The value stored, if any, where it's stored: it stays there. (For a cell into which nobody stores any more. A store into one that has a value changes nothing, but ThreadSanitizer takes
+    /// it for a write beside whoever reads the value there. Who can't rule one out asks [`PersistentCell::get`].)
     pub fn stored(&self) -> Option<&Persistent<T>> {
         self.get()?;
         // SAFETY: a `Persistent` is its pointer, as an `AtomicPtr` is, and nobody writes to a cell that holds one.
