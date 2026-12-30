@@ -1405,17 +1405,20 @@ fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
 
 /// spec 044 FR42: a session stopped while it holds a lock another needs would leave that one waiting
 /// for ever: the process ends, within seconds of the first wait of ten, saying why. A session that
-/// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing.
+/// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing. One whose run had left the process, and whose thread
+/// stopped on its way out, is a stopped one as well.
 #[test]
 fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
     static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
     let test = "a_wait_for_what_a_stopped_session_holds_ends_the_process";
     let Some(how) = case() else {
         let quiet = std::thread::spawn(move || child(test, "quiet"));
-        let out = child(test, "held");
-        assert!(out.contains("a thread has waited 10 seconds"), "{out}");
-        assert!(!out.contains("all well"), "{out}");
-        assert!(out.contains("\nsignal: 6"), "{out}");
+        let left = std::thread::spawn(move || child(test, "held, and left"));
+        for out in [child(test, "held"), left.join().unwrap()] {
+            assert!(out.contains("a thread has waited 10 seconds"), "{out}");
+            assert!(!out.contains("all well"), "{out}");
+            assert!(out.contains("\nsignal: 6"), "{out}");
+        }
         let out = quiet.join().unwrap();
         assert!(
             out.contains("all well") && out.ends_with("exit status: 0"),
@@ -1424,12 +1427,25 @@ fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
         return;
     };
     start();
-    let held = how == "held";
-    let r = run_apart(&Session::new(), move || {
+    let (held, leaves) = (how != "quiet", how == "held, and left");
+    let (tell, is_told) = std::sync::mpsc::channel();
+    let session = Session::new();
+    session.shares_process(leaves);
+    let r = run_apart(&session, move || {
         let _held = held.then(|| LOCK.lock().unwrap());
+        if leaves {
+            assert!(slean_rt_core::session::leave("a test"));
+            is_told.recv().unwrap();
+        }
         fail("abort")
     });
-    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    let ended = if leaves {
+        Ended::Left
+    } else {
+        Ended::Stopped(ABORTED)
+    };
+    assert_eq!(r.unwrap(), Err(ended));
+    let _ = tell.send(());
     if held {
         let _ = run_apart(&Session::new(), || *LOCK.lock().unwrap());
     } else {

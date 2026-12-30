@@ -609,10 +609,14 @@ impl Session {
     /// ([`crate::task::abandon_tasks`]).
     pub(crate) fn end_without_its_thread(self: &Arc<Self>) {
         // (unless that thread is done: then it ended the session itself, but for one that was stopped)
-        self.life.changes(|life| match life & (ENDED | DONE) {
+        let was = self.life.changes(|life| match life & (ENDED | DONE) {
             0 => life | RUNS_ON,
             _ => life,
         });
+        if was & (ENDED | DONE) == 0 {
+            // (it may stop on its way, holding what others wait for)
+            crate::stop::watch();
+        }
         crate::task::end_session(self);
     }
 
