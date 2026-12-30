@@ -85,6 +85,7 @@ libSystem _cbrtf
 libSystem _ceilf
 libSystem _chdir
 libSystem _chmod
+libSystem _chown
 libSystem _chroot
 libSystem _clearerr
 libSystem _clock_getres
@@ -124,6 +125,7 @@ libSystem _exp2
 libSystem _exp2f
 libSystem _expf
 libSystem _fchmod
+libSystem _fchmodat
 libSystem _fchown
 libSystem _fclonefileat
 libSystem _fclose
@@ -182,6 +184,7 @@ libSystem _getifaddrs
 libSystem _getnameinfo
 libSystem _getopt_long
 libSystem _getpagesize
+libSystem _getpeereid
 libSystem _getpeername
 libSystem _getpid
 libSystem _getppid
@@ -216,11 +219,14 @@ libSystem _logf
 libSystem _lseek
 libSystem _lstat arm64
 libSystem _lstat$INODE64 x86_64
+libSystem _mach_error_string
 libSystem _mach_host_self
 libSystem _mach_port_deallocate
 libSystem _mach_task_self_
 libSystem _mach_thread_self
+libSystem _mach_timebase_info
 libSystem _mach_vm_region_recurse
+libSystem _mach_wait_until
 libSystem _madvise
 libSystem _malloc
 libSystem _memchr
@@ -230,7 +236,9 @@ libSystem _memmove
 libSystem _memset
 libSystem _memset_pattern16
 libSystem _mkdir
+libSystem _mkdirat
 libSystem _mkdtemp
+libSystem _mkfifo
 libSystem _mkostemp
 libSystem _mlock
 libSystem _mmap
@@ -272,6 +280,7 @@ libSystem _posix_spawnp
 libSystem _pow
 libSystem _powf
 libSystem _pread
+libSystem _preadv
 libSystem _printf
 libSystem _proc_pid_rusage
 libSystem _pthread_attr_destroy
@@ -305,6 +314,8 @@ libSystem _pthread_sigmask
 libSystem _pthread_threadid_np
 libSystem _putc
 libSystem _puts
+libSystem _pwrite
+libSystem _pwritev
 libSystem _raise
 libSystem _read
 libSystem _readdir arm64
@@ -314,14 +325,17 @@ libSystem _readv
 libSystem _realloc
 libSystem _realpath$DARWIN_EXTSN
 libSystem _recv
+libSystem _recvfrom
 libSystem _recvmsg
 libSystem _rename
+libSystem _renameat
 libSystem _renameatx_np
 libSystem _rmdir
 libSystem _roundf
 libSystem _sched_yield
 libSystem _send
 libSystem _sendmsg
+libSystem _sendto
 libSystem _setattrlist
 libSystem _setenv
 libSystem _setgid
@@ -366,6 +380,7 @@ libSystem _strerror
 libSystem _strerror_r
 libSystem _strlen
 libSystem _strncpy
+libSystem _strnlen
 libSystem _strrchr
 libSystem _symlink
 libSystem _sync

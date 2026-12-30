@@ -372,7 +372,7 @@ pub fn main() -> i32 {
                     command.stdout(std::process::Stdio::null());
                     command.stderr(std::process::Stdio::null());
                 }
-                match slean_base::thread::with_room(|| command.status()) {
+                match slean_base::starts::status(&mut command) {
                     // (`IO.Process.Child.wait`)
                     Ok(s) => match slean_base::exit_code::of(&s) as u32 {
                         0 => Ok(()),
@@ -387,7 +387,7 @@ pub fn main() -> i32 {
                 let told = exe_link::by_lld(&cc, &planned.args, &getenv)?;
                 let mut command = std::process::Command::new(&cc);
                 command.args(told).args(line).envs(env.iter().cloned());
-                let ran = || slean_base::thread::with_room(|| command.output()).ok();
+                let ran = || slean_base::starts::output(&mut command, None).ok();
                 let done = (!told.is_empty()).then(ran).flatten();
                 let Some(done) = done.filter(|done| done.status.success()) else {
                     return Ok(false);
@@ -419,13 +419,15 @@ pub fn main() -> i32 {
                 Ok(()) => 0,
                 Err(Stopped::Compiling(code)) => code,
                 // (a compiler that isn't there answers nothing, and that's what to say)
-                Err(Stopped::Why(why)) => match std::process::Command::new(&cc).output() {
-                    Err(e) => not_run(&cc, &root, &e),
-                    Ok(_) => {
-                        eprintln!("leanc: {why}");
-                        1
+                Err(Stopped::Why(why)) => {
+                    match slean_base::starts::output(&mut std::process::Command::new(&cc), None) {
+                        Err(e) => not_run(&cc, &root, &e),
+                        Ok(_) => {
+                            eprintln!("leanc: {why}");
+                            1
+                        }
                     }
-                },
+                }
             }
         }
     };

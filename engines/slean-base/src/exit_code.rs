@@ -34,7 +34,7 @@ pub fn in_place(mut cmd: std::process::Command) -> std::io::Result<i32> {
     }
     #[cfg(not(unix))]
     {
-        cmd.status().map(|s| of(&s))
+        crate::starts::status(&mut cmd).map(|s| of(&s))
     }
 }
 

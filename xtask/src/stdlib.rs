@@ -1280,6 +1280,7 @@ fn write_pure_rust_link_args(
         let cc = clang(args)?;
         let symtab = build_win_symtab(&cc, out, &[], rust_symbols, &BTreeSet::new())?;
         lines.push(symtab.display().to_string());
+        lines.push(windows_manifest(out)?.display().to_string());
     }
     // On Linux aarch64, `linux_uses_lld()` returns true when `ld.lld` is on PATH (e.g. PGO's LLVM
     // bin) so `gate_link_files` appends `-Wl,--error-limit=0`; pass `-fuse-ld=lld` so `cc` links
@@ -1371,6 +1372,13 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
     Ok(())
 }
 
+/// spec 035 FR11: in `out`, what each of slean's programs for Windows is linked with, as Lean's are ([`crate::release_src::write_manifest_object`]).
+fn windows_manifest(out: &Path) -> Result<PathBuf, String> {
+    let object = out.join("manifest.o");
+    crate::release_src::write_manifest_object(&crate::lean_src::ensure()?, &object)?;
+    Ok(object)
+}
+
 /// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
 /// release whatever the toolchain's own profile.
 fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
@@ -1378,18 +1386,28 @@ fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
         true => elsewhere_target(root),
         false => root.join("target").join("slean-start"),
     };
+    let manifest = windows_manifest(&target)?;
     let st = Command::new(cargo)
         .current_dir(root)
-        .args(["build", "--release", "-p", "slean-start"])
+        .args([
+            "rustc",
+            "--release",
+            "-p",
+            "slean-start",
+            "--bin",
+            "slean-start",
+        ])
         .args(["--target", self::target()])
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .envs(crate::kit::variables()?)
+        .args(["--", "-C"])
+        .arg(format!("link-arg={}", manifest.display()))
         .status()
         .map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
-        return Err("cargo build -p slean-start failed".into());
+        return Err("cargo rustc -p slean-start failed".into());
     }
     Ok(target
         .join(self::target())

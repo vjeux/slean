@@ -43,6 +43,16 @@ fn failure() -> String {
     slean_base::os_error::text(&std::io::Error::last_os_error())
 }
 
+/// Lean's words where the file at `path` can't be opened, or something else that's to be done with it (`what`) fails with `e`: on Windows Lean's runtime gives
+/// the system's number for the first, and the C library's words for all others.
+fn failed_to(what: &str, path: &str, e: &std::io::Error) -> String {
+    let why = match e.raw_os_error() {
+        Some(number) if cfg!(windows) && what == "open" => number.to_string(),
+        _ => crate::externs::words(e),
+    };
+    format!("failed to {what} file '{path}': {why}")
+}
+
 /// `readn`: read until `buf` is full, end of file or an error (then -1).
 #[cfg(unix)]
 fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
@@ -750,10 +760,7 @@ pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
 /// spec 043 FR25: the seal at the end of the region file `path`, and what it says, this user's word for what is in the
 /// file; or what stock Lean says of a file that is no region file, and else why slean reads no such snapshot.
 pub fn seal_of(path: &str) -> Result<(String, Vec<String>), String> {
-    let e = |what: &str, e: std::io::Error| {
-        let e = slean_base::os_error::text(&e);
-        format!("failed to {what} file '{path}': {e}")
-    };
+    let e = |what: &str, e: std::io::Error| failed_to(what, path, &e);
     let file = std::fs::File::open(path).map_err(|x| e("open", x))?;
     let size = file.metadata().map_err(|x| e("stat", x))?.len();
     let header = Header::of(&file, size).map_err(|x| e("read", x))?;
@@ -1149,21 +1156,23 @@ pub unsafe fn read_file_with(
         #[cfg(windows)]
         let (file, file_id, told, size, header, buffer, lies, head, began, known) = {
             use std::io::{Read, Seek, SeekFrom};
+            use std::os::windows::fs::OpenOptionsExt as _;
             use std::os::windows::io::AsRawHandle;
-            let mut file = std::fs::File::open(path)
-                .map_err(|e| format!("failed to open file '{path}': {e}"))?;
-            let meta = file
-                .metadata()
-                .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
+            use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ};
+            // (not while somebody writes it)
+            let mut how = std::fs::File::options();
+            how.read(true)
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
+            let mut file = how.open(path).map_err(|e| failed_to("open", path, &e))?;
+            let meta = file.metadata().map_err(|e| failed_to("stat", path, &e))?;
             let file_id = FileId::of(&meta);
             let told = told_if_needed(path, &file_id, policy, || false);
             let size = meta.len() as usize;
             let mut start = [0u8; HEADER_SIZE];
             let mut n = 0usize;
             while n < HEADER_SIZE {
-                let r = file
-                    .read(&mut start[n..])
-                    .map_err(|e| format!("failed to read file '{path}': {e}"))?;
+                let r = file.read(&mut start[n..]);
+                let r = r.map_err(|e| failed_to("read", path, &e))?;
                 if r == 0 {
                     break;
                 }

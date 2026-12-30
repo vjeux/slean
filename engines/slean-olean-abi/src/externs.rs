@@ -230,12 +230,37 @@ pub fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
     let Ok(new) = made else {
         return Err(format!("failed to write '{path}': failed to create file"));
     };
-    if let Err(e) = new.put() {
-        let errno = e.raw_os_error().unwrap_or(0);
-        let msg = slean_base::os_error::text(&e);
-        return Err(format!("failed to write '{path}': {errno} {msg}"));
+    let Err(e) = new.put() else {
+        return Ok(());
+    };
+    #[cfg(windows)]
+    if std::fs::symlink_metadata(path).is_ok() {
+        return Err(why_it_stays(path, &e));
     }
-    Ok(())
+    let errno = slean_rt::frame::errno_of(&e);
+    Err(format!("failed to write '{path}': {errno} {}", words(&e)))
+}
+
+/// What Lean's runtime says on Windows of the file at `path`, which couldn't be replaced, for `e`: it opens it there to remove it first, as somebody else may have it mapped, and
+/// says which number the system has for what goes wrong.
+#[cfg(windows)]
+fn why_it_stays(path: &str, e: &std::io::Error) -> String {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use windows_sys::Win32::Foundation::GENERIC_READ;
+    use windows_sys::Win32::Storage::FileSystem::{DELETE, FILE_SHARE_DELETE, FILE_SHARE_READ};
+    let mut how = std::fs::File::options();
+    how.access_mode(GENERIC_READ | DELETE)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE);
+    let (what, e) = match &how.open(path) {
+        Err(e) => ("open", e.raw_os_error()),
+        Ok(_) => ("delete", e.raw_os_error()),
+    };
+    format!("failed to {what} '{path}': {}", e.unwrap_or(0))
+}
+
+/// What the C library says of `e`, which Lean's runtime puts into its messages.
+pub(crate) fn words(e: &std::io::Error) -> String {
+    slean_rt::io::c_words(slean_rt::frame::errno_of(e))
 }
 
 /// `Lean.CompactedRegion.save fname key data depRegions prev allowClosures : IO Compactor`. No `IO` world

@@ -92,7 +92,8 @@ impl LspClient {
             Some(p) => Stdio::from(std::fs::File::create(p)?),
             None => Stdio::null(),
         };
-        let mut child = Command::new(program)
+        let mut child = Command::new(program);
+        let child = child
             .args(args)
             .current_dir(cwd)
             // The watchdog starts its file workers from `LEAN_SYSROOT`/`LEAN_WORKER_PATH` when
@@ -102,8 +103,8 @@ impl LspClient {
             .envs(envs.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(stderr)
-            .spawn()?;
+            .stderr(stderr);
+        let mut child = slean_base::starts::spawn(child)?;
         let stdin = child.stdin.take().expect("piped stdin");
         let stdout = child.stdout.take().expect("piped stdout");
         let (tx, rx) = channel();

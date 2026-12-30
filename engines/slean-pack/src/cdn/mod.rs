@@ -544,10 +544,9 @@ pub fn download(
             if had > 0 {
                 cmd.args(["-C", "-"]);
             }
-            if let Some(lock) = lock.and_then(|l| l.try_clone().ok()) {
-                cmd.stdin(lock);
-            }
-            run(into_file(&mut cmd, part).arg(url), curl, url).map(drop)
+            // (the lock's file goes along, so that nobody takes the lock while curl still writes)
+            let lock = lock.and_then(|l| l.try_clone().ok()).map(Into::into);
+            run_with(into_file(&mut cmd, part).arg(url), lock, curl, url).map(drop)
         };
         let (e, next) = match tried {
             Ok(()) => match check(part) {
@@ -733,7 +732,17 @@ fn into_file<'a>(cmd: &'a mut Command, to: &Path) -> &'a mut Command {
 
 /// Runs a curl command; a failure names curl's exit code ([`unreachable`] reads it).
 fn run(cmd: &mut Command, curl: &Path, url: &str) -> Result<std::process::Output, String> {
-    let out = slean_base::desks::rests(|| slean_base::thread::with_room(|| cmd.output()))
+    run_with(cmd, None, curl, url)
+}
+
+/// [`run`] of one whose standard input is `input`, if it has one.
+fn run_with(
+    cmd: &mut Command,
+    input: Option<std::process::Stdio>,
+    curl: &Path,
+    url: &str,
+) -> Result<std::process::Output, String> {
+    let out = slean_base::desks::rests(|| slean_base::starts::output(cmd, input))
         .map_err(|e| format!("{}: {e}", curl.display()))?;
     if !out.status.success() {
         let code = out

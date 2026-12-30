@@ -151,10 +151,13 @@ pub(crate) unsafe fn each_option(
 }
 
 /// `getopt_long` for Windows, where the `libc` crate has none: `args[1..]` read by [`LONG_OPTIONS`] and [`OPT_STR`] as the
-/// C library reads them (which `the_windows_reader_reads_as_the_c_library` holds it to), each option with its argument and `?` for what is none.
+/// C library reads them (which `the_windows_reader_reads_as_the_c_library` holds it to), each option with its argument and `?` for what is none. What
+/// it says of such a one is what the C library says that Lean's toolchain for Windows has (mingw-w64's `getopt.c`), which other systems' don't.
 #[cfg(any(windows, test))]
 pub(crate) struct WinGetopt {
     args: Vec<String>,
+    /// What's wrong with the option that `?` was the answer for, as that library writes it behind the program's name.
+    pub(crate) wrong: Option<String>,
     /// The argument to read next, or the one whose letters are being read.
     idx: usize,
     /// Where in it the next letter is; 0 before an argument.
@@ -170,6 +173,7 @@ impl WinGetopt {
     pub(crate) fn new(args: Vec<String>) -> Self {
         Self {
             args,
+            wrong: None,
             idx: 1,
             short_pos: 0,
             positional: Vec::new(),
@@ -185,27 +189,41 @@ impl WinGetopt {
         Some(colons.min(2) as c_int)
     }
 
-    /// The long option called `name`, or the only one whose name begins so (slean's own by its whole name alone).
-    fn long_spec(name: &str) -> Option<(c_int, u8)> {
+    /// The long option called `name`, or the only one whose name begins so (slean's own by its whole name alone); else whether several do.
+    fn long_spec(name: &str) -> Result<(c_int, u8), bool> {
         let named = |n: &CStr| n.to_bytes() == name.as_bytes();
         let begun =
             |n: &CStr| n.to_bytes().starts_with(name.as_bytes()) && n != LONG_NO_PROOF_CACHE;
         let mut found = LONG_OPTIONS.iter().filter(|(n, ..)| begun(n));
         let (_, has_arg, val) = match LONG_OPTIONS.iter().find(|(n, ..)| named(n)) {
             Some(option) => option,
-            None => found.next().filter(|_| found.next().is_none())?,
+            None => match (found.next(), found.next()) {
+                (Some(option), None) => option,
+                (first, _) => return Err(first.is_some()),
+            },
         };
-        Some((*has_arg, *val))
+        Ok((*has_arg, *val))
+    }
+
+    /// The answer for a wrong option, of which `says` is said.
+    fn is_wrong(&mut self, says: String) -> Option<(c_int, Option<String>)> {
+        self.wrong = Some(says);
+        Some((c_int::from(b'?'), None))
     }
 
     pub(crate) fn next_opt(&mut self) -> Option<(c_int, Option<String>)> {
-        const NONE: Option<(c_int, Option<String>)> = Some((b'?' as c_int, None));
         loop {
             let Some(tok) = self.args.get(self.idx).cloned() else {
                 self.over = true;
                 return None;
             };
             if self.short_pos > 0 {
+                // (that library takes a dash among the letters for the second one of a long option: `-q-version`)
+                if let Some(long) = tok.get(self.short_pos..).and_then(|t| t.strip_prefix('-')) {
+                    self.idx += 1;
+                    self.short_pos = 0;
+                    return self.long(long);
+                }
                 let ch = tok.as_bytes()[self.short_pos];
                 self.short_pos += 1;
                 let rest = tok.get(self.short_pos..).filter(|rest| !rest.is_empty());
@@ -216,10 +234,11 @@ impl WinGetopt {
                     self.short_pos = 0;
                 }
                 return match (has_arg, rest) {
-                    (None, _) => NONE,
+                    // (that library writes the byte, which for a letter past ASCII is no text)
+                    (None, _) => self.is_wrong(format!("unknown option -- {}", char::from(ch))),
                     (Some(0), _) => Some((c_int::from(ch), None)),
                     (Some(_), Some(rest)) => Some((c_int::from(ch), Some(rest.to_string()))),
-                    (Some(1), None) => self.argument_of(ch),
+                    (Some(1), None) => self.argument_of(ch, &char::from(ch).to_string()),
                     (Some(_), None) => Some((c_int::from(ch), None)),
                 };
             }
@@ -230,15 +249,7 @@ impl WinGetopt {
                 return None;
             }
             if let Some(long) = tok.strip_prefix("--") {
-                let (name, value) = match long.split_once('=') {
-                    Some((name, value)) => (name, Some(value.to_string())),
-                    None => (long, None),
-                };
-                return match (Self::long_spec(name), value) {
-                    (None, _) | (Some((0, _)), Some(_)) => NONE,
-                    (Some((1, val)), None) => self.argument_of(val),
-                    (Some((_, val)), value) => Some((c_int::from(val), value)),
-                };
+                return self.long(long);
             }
             if tok.starts_with('-') && tok.len() > 1 {
                 self.idx -= 1;
@@ -249,10 +260,27 @@ impl WinGetopt {
         }
     }
 
-    /// The option `val` with the next argument, whatever that is, as its own.
-    fn argument_of(&mut self, val: u8) -> Option<(c_int, Option<String>)> {
+    /// The long option that the command line calls `long`, with its argument if one stands behind a `=`.
+    fn long(&mut self, long: &str) -> Option<(c_int, Option<String>)> {
+        let (name, value) = match long.split_once('=') {
+            Some((name, value)) => (name, Some(value.to_string())),
+            None => (long, None),
+        };
+        match (Self::long_spec(name), value) {
+            (Err(true), _) => self.is_wrong(format!("ambiguous option -- {name}")),
+            (Err(false), _) => self.is_wrong(format!("unknown option -- {long}")),
+            (Ok((0, _)), Some(_)) => {
+                self.is_wrong(format!("option doesn't take an argument -- {name}"))
+            }
+            (Ok((1, val)), None) => self.argument_of(val, long),
+            (Ok((_, val)), value) => Some((c_int::from(val), value)),
+        }
+    }
+
+    /// The option `val`, which the command line calls `name`, with the next argument, whatever that is, as its own.
+    fn argument_of(&mut self, val: u8, name: &str) -> Option<(c_int, Option<String>)> {
         let Some(value) = self.args.get(self.idx).cloned() else {
-            return Some((c_int::from(b'?'), None));
+            return self.is_wrong(format!("option requires an argument -- {name}"));
         };
         self.idx += 1;
         Some((c_int::from(val), Some(value)))
@@ -427,6 +455,42 @@ mod tests {
             lines.len(),
             1 + 26 + 26 * 26 + 26 * 26 * 26 + 26 * 26 * 26 * 26
         );
+    }
+
+    /// spec 010 FR33: what's said of a wrong option on Windows, as stock Lean's `lean.exe` says it (each line from a run of it in wine, Dec 29, 2026).
+    #[test]
+    fn the_windows_reader_says_what_is_wrong() {
+        for (line, says) in [
+            (&["-Z"][..], "option requires an argument -- Z"),
+            (&["a.lean", "-qZ"], "option requires an argument -- Z"),
+            (&["--threads"], "option requires an argument -- threads"),
+            (&["--thr"], "option requires an argument -- thr"),
+            (&["--run=x"], "option doesn't take an argument -- run"),
+            (
+                &["--version="],
+                "option doesn't take an argument -- version",
+            ),
+            (&["--t"], "ambiguous option -- t"),
+            (&["--=x"], "ambiguous option -- "),
+            (&["-z"], "unknown option -- z"),
+            (&["-qzx"], "unknown option -- z"),
+            (&["-?"], "unknown option -- ?"),
+            (&["--ilean"], "unknown option -- ilean"),
+            (&["--no-proof"], "unknown option -- no-proof"),
+            (&["--nothing=1"], "unknown option -- nothing=1"),
+            // (what stands behind a dash among the letters is a long option there)
+            (&["-q-"], "ambiguous option -- "),
+            (&["-q-x"], "unknown option -- x"),
+            (&["-qr-run=x"], "option doesn't take an argument -- run"),
+        ] {
+            let args = std::iter::once("lean").chain(line.iter().copied());
+            let mut reader = WinGetopt::new(args.map(String::from).collect());
+            while reader
+                .next_opt()
+                .is_some_and(|(c, _)| c != c_int::from(b'?'))
+            {}
+            assert_eq!(reader.wrong.as_deref(), Some(says), "{line:?}");
+        }
     }
 
     /// spec 010 FR33, spec 017 FR48: only a complete option of lean's disables the cache.

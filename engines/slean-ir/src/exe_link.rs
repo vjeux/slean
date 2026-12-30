@@ -294,7 +294,7 @@ fn change(
     let has = |s: &str| lib.contains(s) || defined.contains(s);
     let lacks = |s: &String| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s);
     let lacks = needed.iter().any(lacks);
-    let exe = Command::read(args).output();
+    let exe = Command::read(args).writes();
     let what = exe.display().to_string();
     let mut more = Vec::new();
     // spec 035 FR51: a program that nothing outside of it asks for Lean's functions by name has what it uses of slean's library within it.
@@ -797,7 +797,7 @@ pub fn planned<E>(
         }
         (link, loaded, symbols) = read(&of_objects);
     }
-    let output = library.then(|| command.output());
+    let output = library.then(|| command.writes());
     let owed = owed::Owed::of(cc, &of_objects, (&link, &loaded, &symbols), output)?;
     let mut own = unwinder::Own::of(&link, &loaded, &symbols);
     let change = match library {

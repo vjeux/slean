@@ -46,6 +46,24 @@ pub fn has_variable(name: &core::ffi::CStr) -> bool {
     !unsafe { libc::getenv(name.as_ptr()) }.is_null()
 }
 
+/// Whether `a` and `b` name the same variable of the environment: Windows has them without regard to capitals, by a table of its own.
+pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    #[cfg(unix)]
+    return a == b;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt as _;
+        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+        let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
+        let long = |name: &[u16]| i32::try_from(name.len()).ok();
+        let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
+            return a == b;
+        };
+        // SAFETY: two texts with their lengths.
+        unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1) == CSTR_EQUAL }
+    }
+}
+
 /// The calling thread's stack: its lowest address, and its size in bytes. `None` where the system fails to say (glibc
 /// reads a file for a process's first thread, and allocates).
 pub fn stack() -> Option<(usize, usize)> {
@@ -710,6 +728,10 @@ pub fn fetch_to_write<T>(at: *const T) {
         core::arch::asm!("prfm pstl1keep, [{}]", in(reg) at, options(nostack, preserves_flags));
     }
 }
+
+/// Whether what a program inherits of the process that starts it is a matter of the whole process, whichever thread starts it: on Windows, where a handle can be inherited by
+/// anybody or by nobody, and on macOS, where a pipe or a socket is made first and marked afterwards. Linux makes one that nobody inherits in one call.
+pub const INHERITS_FROM_ALL_THREADS: bool = cfg!(not(target_os = "linux"));
 
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {

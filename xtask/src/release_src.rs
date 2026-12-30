@@ -708,10 +708,10 @@ pub fn llvm_mingw_bin(out: &Path) -> Result<PathBuf, String> {
     Ok(root.join("bin"))
 }
 
-/// spec 035 FR11, DEC-9: `lib/lean/libleanmanifest.a`, the manifest resource every Windows
-/// executable leanc links gets (its UTF-8 code page), from Lean's `src/shell/app.manifest`, as its `manifest.rc` names that: the
-/// program's own (`CREATEPROCESS_MANIFEST_RESOURCE_ID`, `RT_MANIFEST`). In place of a stock copy's.
-pub fn build_manifest_lib(stage: &Path, lean_source: &Path) -> Result<(), String> {
+/// spec 035 FR11: the object file with the manifest that each of Lean's programs for Windows has: that it speaks UTF-8 where a program's functions
+/// take the system's own letters (C code's `fopen`), and is made for the systems that there are. Lean's `src/shell/app.manifest`, as its `manifest.rc` names that: the
+/// program's own (`CREATEPROCESS_MANIFEST_RESOURCE_ID`, `RT_MANIFEST`).
+pub fn write_manifest_object(lean_source: &Path, obj: &Path) -> Result<(), String> {
     let shell = lean_source.join("src/shell");
     let read = |name: &str| {
         let path = shell.join(name);
@@ -724,12 +724,16 @@ pub fn build_manifest_lib(stage: &Path, lean_source: &Path) -> Result<(), String
     if said != ["1", "24", "\"app.manifest\""] {
         return Err(format!("src/shell/manifest.rc isn't what it was: {names}"));
     }
+    write_bytes(obj, &manifest_object(read("app.manifest")?.as_bytes()))
+}
+
+/// spec 035 FR11, DEC-9: `lib/lean/libleanmanifest.a`, which every Windows executable that leanc links gets ([`write_manifest_object`]). In place of a stock copy's.
+pub fn build_manifest_lib(stage: &Path, lean_source: &Path) -> Result<(), String> {
     let tmp = stage.with_extension("manifest");
     let _ = std::fs::remove_dir_all(&tmp);
     let obj = tmp.join("manifest.o");
-    let object = manifest_object(read("app.manifest")?.as_bytes());
-    write_bytes(&obj, &object)?;
-    let lib = stage.join("lib/lean/libleanmanifest.a");
+    write_manifest_object(lean_source, &obj)?;
+    let lib = stage.join(crate::shared_lib::MANIFEST);
     let _ = std::fs::remove_file(&lib);
     let mut ar = std::process::Command::new("llvm-ar");
     let status = ar.arg("rcs").arg(&lib).arg(&obj).status();

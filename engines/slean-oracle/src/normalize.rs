@@ -60,6 +60,31 @@ pub fn spelled(dir: &std::path::Path) -> Vec<String> {
     all
 }
 
+/// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
+pub fn file_uri(path: &std::path::Path) -> String {
+    uri_of(&path.display().to_string(), cfg!(windows))
+}
+
+/// [`file_uri`] of the path `path`, on Windows or elsewhere.
+fn uri_of(path: &str, windows: bool) -> String {
+    let path = match windows {
+        true => format!("/{}", path.strip_prefix(r"\\?\").unwrap_or(path)).replace('\\', "/"),
+        false => path.to_string(),
+    };
+    let mut uri = String::from("file://");
+    for (at, byte) in path.bytes().enumerate() {
+        match byte {
+            // (the drive's)
+            b'A'..=b'Z' if windows && at == 1 => uri.push(byte.to_ascii_lowercase().into()),
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => {
+                uri.push(byte.into())
+            }
+            _ => uri.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    uri
+}
+
 /// `perl -p -e 's/(\?(\w|_\w+))\.[0-9]+/\1/g'`: strips the numeric suffix of metavariable
 /// names such as `?m.123` (one word character after the `?`) and `?_uniq.45` (`_` followed
 /// by word characters). Perl's `\w` on bytes is ASCII-only, as here.
@@ -771,6 +796,17 @@ fn messages(lines: &[&str]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR5: a file's address as an editor writes it, on each system.
+    #[test]
+    fn a_file_has_the_address_that_an_editor_gives_it() {
+        assert_eq!(uri_of("/tmp/w/A.lean", false), "file:///tmp/w/A.lean");
+        let named = "file:///tmp/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of("/tmp/my package é/A.lean", false), named);
+        let named = "file:///c%3A/my%20package%20%C3%A9/A.lean";
+        assert_eq!(uri_of(r"C:\my package é\A.lean", true), named);
+        assert_eq!(uri_of(r"\\?\C:\my package é\A.lean", true), named);
+    }
 
     /// spec 040 FR137: a directory is found however a program writes it.
     #[test]

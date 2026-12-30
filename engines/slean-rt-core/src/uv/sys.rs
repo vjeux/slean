@@ -57,6 +57,9 @@ pub struct InterfaceAddress {
     pub netmask: Vec<u8>,
 }
 
+/// The process's title, once there is one.
+static TITLE: slean_base::sync::Mutex<Option<Title>> = slean_base::sync::Mutex::new(None);
+
 /// The priority that Windows has for `priority`: it knows six classes, for each of which libuv has one number (`uv_os_setpriority`, `uv_os_getpriority`).
 #[cfg(any(windows, test))]
 fn of_its_class(priority: i32) -> i32 {
@@ -75,7 +78,6 @@ mod unix_imp {
     use super::*;
     use crate::uv::{UV_E2BIG, UV_EINVAL, uv_errno};
     use core::ffi::c_char;
-    use slean_base::sync::Mutex;
 
     /// # Safety
     /// `p` is null or a NUL-terminated string.
@@ -290,12 +292,12 @@ mod unix_imp {
     }
 
     /// `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a trailing slash.
-    pub fn tmpdir() -> Vec<u8> {
+    pub fn tmpdir() -> Result<Vec<u8>, c_int> {
         let mut v = tmpdir_variable();
         if v.len() > 1 && v.last() == Some(&b'/') {
             v.pop();
         }
-        v
+        Ok(v)
     }
 
     /// [`tmpdir`] as its variable has it.
@@ -309,7 +311,7 @@ mod unix_imp {
     /// [`tmpdir`] into a buffer of `size` bytes, which is too small for its variable and the NUL after it, or isn't.
     pub fn tmpdir_within(size: usize) -> Result<Vec<u8>, c_int> {
         match tmpdir_variable().len() < size {
-            true => Ok(tmpdir()),
+            true => tmpdir(),
             false => Err(crate::uv::UV_ENOBUFS),
         }
     }
@@ -709,13 +711,12 @@ mod unix_imp {
         }
     }
 
-    struct ProcessTitle {
+    /// The process's title: where the system had the command line, as much of it as is one now, and its room.
+    pub struct Title {
         str: usize,
         len: usize,
         cap: usize,
     }
-
-    static PROCESS_TITLE: Mutex<Option<ProcessTitle>> = Mutex::new(None);
 
     pub unsafe fn setup_args(argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char {
         // SAFETY: `argv` points to `argc` NUL-terminated strings copied into one heap buffer.
@@ -740,7 +741,7 @@ mod unix_imp {
             *new_argv.add(argc) = core::ptr::null_mut();
             let first = *argv as usize;
             let cap = (*argv.add(argc - 1) as usize + lens[argc - 1]) - first;
-            *PROCESS_TITLE.lock().unwrap() = Some(ProcessTitle {
+            *TITLE.lock().unwrap() = Some(Title {
                 str: first,
                 len: lens[0] - 1,
                 cap,
@@ -750,16 +751,16 @@ mod unix_imp {
     }
 
     pub fn get_process_title() -> Result<Vec<u8>, c_int> {
-        let g = PROCESS_TITLE.lock().unwrap();
+        let g = TITLE.lock().unwrap();
         let Some(pt) = g.as_ref() else {
             return Err(crate::uv::UV_ENOBUFS);
         };
-        // SAFETY: `pt.str..pt.str+pt.len` is the process argv buffer owned by `PROCESS_TITLE`.
+        // SAFETY: `pt.str..pt.str+pt.len` is the process argv buffer owned by `TITLE`.
         Ok(unsafe { core::slice::from_raw_parts(pt.str as *const u8, pt.len) }.to_vec())
     }
 
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
-        let mut g = PROCESS_TITLE.lock().unwrap();
+        let mut g = TITLE.lock().unwrap();
         let Some(pt) = g.as_mut() else {
             return Err(crate::uv::UV_ENOBUFS);
         };
@@ -818,10 +819,9 @@ mod unix_imp {
 #[cfg(windows)]
 mod win_imp {
     use super::*;
-    use crate::uv::{UV_EINVAL, UV_ENOSPC};
+    use crate::uv::{UV_EINVAL, UV_ENOBUFS, UV_ENOSPC};
     use crate::win_errors::uv_errno;
     use core::ffi::c_char;
-    use slean_base::sync::Mutex;
 
     fn err_of(e: std::io::Error) -> c_int {
         -crate::frame::uv_errno_of(&e)
@@ -868,36 +868,57 @@ mod win_imp {
         if let Some(r) = crate::session::change_dir(dir.to_bytes()) {
             return r.map_err(|code| -uv_errno(code as u32));
         }
-        let s = String::from_utf8_lossy(dir.to_bytes());
-        std::env::set_current_dir(s.as_ref()).map_err(err_of)
+        std::env::set_current_dir(in_utf16(dir)?).map_err(err_of)?;
+        // (Windows keeps each drive's directory as a variable, and leaves it to programs to say it there)
+        let now = cwd()?;
+        if let [letter, b':', ..] = now[..]
+            && letter.is_ascii_alphabetic()
+            && let Ok(now) = std::ffi::CString::new(now)
+        {
+            let drive = [b'=', letter.to_ascii_uppercase(), b':', 0];
+            let drive = CStr::from_bytes_with_nul(&drive).expect("its only zero");
+            let _ = setenv(drive, &now);
+        }
+        Ok(())
+    }
+
+    /// `text` as libuv reads it for Windows.
+    fn in_utf16(text: &CStr) -> Result<std::ffi::OsString, c_int> {
+        use std::os::windows::ffi::OsStringExt as _;
+        let units = slean_base::utf8::wtf8(text.to_bytes()).ok_or(UV_EINVAL)?;
+        Ok(std::ffi::OsString::from_wide(&units))
     }
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
-        let k = String::from_utf8_lossy(name.to_bytes());
-        let value = slean_base::env::any(k.as_ref().as_ref());
-        let text = value.and_then(|v| v.into_string().ok());
-        text.map(String::into_bytes).ok_or(UV_ENOENT)
+        let value = slean_base::env::any(&in_utf16(name)?);
+        let bytes = std::ffi::OsString::into_encoded_bytes;
+        value.map(bytes).ok_or(UV_ENOENT)
     }
 
     pub fn setenv(name: &CStr, value: &CStr) -> Result<(), c_int> {
-        if !crate::io::is_env_var_name(name) {
-            return Err(UV_EINVAL);
-        }
-        let k = String::from_utf8_lossy(name.to_bytes());
-        let v = String::from_utf8_lossy(value.to_bytes());
-        // SAFETY: matches Lean's `IO.setEnv` concurrency contract (no concurrent env mutation).
-        unsafe { std::env::set_var(k.as_ref(), v.as_ref()) };
-        Ok(())
+        set_variable(name, Some(value))
     }
 
     pub fn unsetenv(name: &CStr) -> Result<(), c_int> {
-        if !crate::io::is_env_var_name(name) {
-            return Err(UV_EINVAL);
+        set_variable(name, None)
+    }
+
+    /// (std would end the program where Windows refuses a name)
+    fn set_variable(name: &CStr, value: Option<&CStr>) -> Result<(), c_int> {
+        use std::os::windows::ffi::OsStrExt as _;
+        let units = |text: &CStr| -> Result<Vec<u16>, c_int> {
+            Ok(in_utf16(text)?.encode_wide().chain([0]).collect())
+        };
+        let (name, value) = (units(name)?, value.map(units).transpose()?);
+        let value = value.as_ref().map_or(core::ptr::null(), |v| v.as_ptr());
+        // SAFETY: each ends with a zero; Windows lets one thread at a time at its variables.
+        unsafe {
+            use windows_sys::Win32::System::Environment::SetEnvironmentVariableW;
+            match SetEnvironmentVariableW(name.as_ptr(), value) {
+                0 => Err(-uv_errno(windows_sys::Win32::Foundation::GetLastError())),
+                _ => Ok(()),
+            }
         }
-        let k = String::from_utf8_lossy(name.to_bytes());
-        // SAFETY: matches Lean's `IO.setEnv` concurrency contract.
-        unsafe { std::env::remove_var(k.as_ref()) };
-        Ok(())
     }
 
     pub fn environ_items() -> Vec<(Vec<u8>, Vec<u8>)> {
@@ -906,18 +927,41 @@ mod win_imp {
             .collect()
     }
 
+    /// `uv_os_get_passwd`: what Windows has of the user, whatever the variables say.
     pub fn get_passwd() -> Result<Passwd, c_int> {
-        let username = slean_base::env::USERNAME
-            .text()
-            .unwrap_or_default()
-            .into_bytes();
-        let homedir = homedir().unwrap_or_default();
+        use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+        use windows_sys::Win32::Foundation::GetLastError;
+        use windows_sys::Win32::Security::TOKEN_READ;
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+        use windows_sys::Win32::System::WindowsProgramming::GetUserNameW;
+        use windows_sys::Win32::UI::Shell::GetUserProfileDirectoryW;
+        // SAFETY: the token is owned once it's made, and each text is written to a buffer of the length that's said.
+        let (homedir, username) = unsafe {
+            let failed = || Err(-uv_errno(GetLastError()));
+            let mut token = core::ptr::null_mut();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_READ, &mut token) == 0 {
+                return failed();
+            }
+            let token = OwnedHandle::from_raw_handle(token);
+            let (token, mut size) = (token.as_raw_handle(), 0);
+            GetUserProfileDirectoryW(token, core::ptr::null_mut(), &mut size);
+            let mut dir = vec![0; size as usize];
+            if GetUserProfileDirectoryW(token, dir.as_mut_ptr(), &mut size) == 0 {
+                return failed();
+            }
+            // (`UNLEN`, and a zero)
+            let (mut name, mut size) = ([0; 257], 257);
+            if GetUserNameW(name.as_mut_ptr(), &mut size) == 0 {
+                return failed();
+            }
+            (text(&dir), text(&name))
+        };
         Ok(Passwd {
-            username,
+            username: username.into_bytes(),
             uid: u64::MAX,
             gid: u64::MAX,
             shell: None,
-            homedir,
+            homedir: homedir.into_bytes(),
         })
     }
 
@@ -926,22 +970,34 @@ mod win_imp {
         Err(-libc::ENOTSUP)
     }
 
+    /// `uv_os_homedir`: `%USERPROFILE%`, which is none if it's shorter than a drive's name, or what Windows has.
     pub fn homedir() -> Result<Vec<u8>, c_int> {
-        [c"USERPROFILE", c"HOME"]
-            .iter()
-            .find_map(|k| getenv(k).ok().filter(|v| !v.is_empty()))
-            .ok_or(UV_ENOENT)
+        match getenv(c"USERPROFILE") {
+            Err(UV_ENOENT) => get_passwd().map(|p| p.homedir),
+            Ok(dir) if dir.len() < 3 => Err(UV_ENOENT),
+            dir => dir,
+        }
     }
 
-    pub fn tmpdir() -> Vec<u8> {
-        let mut s = slean_base::env::temp_dir()
-            .to_string_lossy()
-            .into_owned()
-            .into_bytes();
-        if s.len() > 3 && matches!(s.last(), Some(b'\\') | Some(b'/')) {
+    /// `uv_os_tmpdir`, by `GetTempPathW` as there. (std asks `GetTempPath2W`, which has another directory for the system's own programs.)
+    pub fn tmpdir() -> Result<Vec<u8>, c_int> {
+        // (as long as such a path can be, and a zero)
+        let mut path = [0; 262];
+        // SAFETY: a place for that many letters.
+        let len = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetTempPathW(262, path.as_mut_ptr())
+        };
+        if len == 0 {
+            // SAFETY: nothing is asked of the caller.
+            return Err(-uv_errno(unsafe {
+                windows_sys::Win32::Foundation::GetLastError()
+            }));
+        }
+        let mut s = text(&path).into_bytes();
+        if s.len() != 3 && s.last() == Some(&b'\\') {
             s.pop();
         }
-        s
+        Ok(s)
     }
 
     pub fn gethostname() -> Result<Vec<u8>, c_int> {
@@ -1142,10 +1198,13 @@ mod win_imp {
         use windows_sys::Win32::System::ProcessStatus::{
             GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
         };
-        use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+        use windows_sys::Win32::System::Threading::{
+            GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS,
+        };
         let ft_ms = |ft: FILETIME| -> u64 {
             let v = ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64);
-            v / 10_000
+            // (libuv takes the hours of a day out of it, and leaves the days)
+            v / 10_000 % 86_400_000
         };
         // SAFETY: queries times and memory counters of current process into zeroed local structs.
         unsafe {
@@ -1161,14 +1220,14 @@ mod win_imp {
             }
             let mut pmc: PROCESS_MEMORY_COUNTERS = core::mem::zeroed();
             pmc.cb = core::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
-            let (maxrss, majflt) = if GetProcessMemoryInfo(proc, &mut pmc, pmc.cb) != 0 {
-                (
-                    (pmc.PeakWorkingSetSize / 1024) as u64,
-                    pmc.PageFaultCount as u64,
-                )
-            } else {
-                (0, 0)
-            };
+            let mut io = IO_COUNTERS::default();
+            if GetProcessMemoryInfo(proc, &mut pmc, pmc.cb) == 0
+                || GetProcessIoCounters(proc, &mut io) == 0
+            {
+                return Err(-uv_errno(GetLastError()));
+            }
+            let maxrss = (pmc.PeakWorkingSetSize / 1024) as u64;
+            let majflt = pmc.PageFaultCount as u64;
             Ok([
                 ft_ms(user),
                 ft_ms(kernel),
@@ -1179,8 +1238,8 @@ mod win_imp {
                 0,
                 majflt,
                 0,
-                0,
-                0,
+                io.ReadOperationCount,
+                io.WriteOperationCount,
                 0,
                 0,
                 0,
@@ -1195,10 +1254,33 @@ mod win_imp {
         Ok(p.to_string_lossy().into_owned().into_bytes())
     }
 
+    /// `uv_cpu_info`: the processors of this process's group, their speed and name by the registry, and what each has done by the kernel.
     pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
+        use windows_sys::Wdk::System::SystemInformation::{
+            NtQuerySystemInformation, SystemProcessorPerformanceInformation,
+        };
+        use windows_sys::Win32::Foundation::RtlNtStatusToDosError;
         use windows_sys::Win32::System::Registry::{RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
-        let count = slean_base::concurrency::machine_processors();
-        let of = |i| -> Result<CpuInfo, u32> {
+        use windows_sys::Win32::System::WindowsProgramming::SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION;
+        // (a group has 64 at most)
+        let mut done = vec![SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION::default(); 64];
+        // fits: 64 times 48 bytes
+        let (size, mut had) = (size_of_val(&done[..]) as u32, 0);
+        // SAFETY: a place of that size, which the kernel writes at most.
+        unsafe {
+            let (what, to) = (
+                SystemProcessorPerformanceInformation,
+                done.as_mut_ptr().cast(),
+            );
+            let status = NtQuerySystemInformation(what, to, size, &mut had);
+            if status < 0 {
+                return Err(-uv_errno(RtlNtStatusToDosError(status)));
+            }
+        }
+        done.truncate(had as usize / size_of_val(&done[0]));
+        // (from parts of 100 ns to milliseconds)
+        let ms = |of: i64| of.cast_unsigned() / 10_000;
+        let of = |(i, done): (usize, &SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION)| {
             let key = format!(r"HARDWARE\DESCRIPTION\System\CentralProcessor\{i}");
             let (mut speed, mut name) = ([0u32], [0; 256]);
             registered(&key, "~MHz", RRF_RT_REG_DWORD, &mut speed)?;
@@ -1206,14 +1288,15 @@ mod win_imp {
             Ok(CpuInfo {
                 model: text(&name).into_bytes(),
                 speed: u64::from(speed[0]),
-                user: 0,
+                user: ms(done.UserTime),
                 nice: 0,
-                sys: 0,
-                idle: 0,
-                irq: 0,
+                // (the kernel's time has the idle one in it)
+                sys: ms(done.KernelTime.wrapping_sub(done.IdleTime)),
+                idle: ms(done.IdleTime),
+                irq: ms(done.Reserved1[1]),
             })
         };
-        let all: Result<Vec<CpuInfo>, u32> = (0..count).map(of).collect();
+        let all: Result<Vec<CpuInfo>, u32> = done.iter().enumerate().map(of).collect();
         all.map_err(|why| -uv_errno(why))
     }
 
@@ -1265,7 +1348,7 @@ mod win_imp {
                 let a = &*ad;
                 if a.OperStatus == IfOperStatusUp {
                     let mut mac = [0u8; 6];
-                    if a.PhysicalAddressLength >= 6 {
+                    if a.PhysicalAddressLength == 6 {
                         mac.copy_from_slice(&a.PhysicalAddress[..6]);
                     }
                     let name = if !a.FriendlyName.is_null() {
@@ -1328,37 +1411,33 @@ mod win_imp {
         }
     }
 
-    static WIN_TITLE: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+    /// The process's title, as it was set.
+    pub type Title = Vec<u8>;
 
     pub unsafe fn setup_args(_argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char {
         argv
     }
 
+    /// `uv_get_process_title`: the title that was set, or the program's path, with place for 511 bytes.
     pub fn get_process_title() -> Result<Vec<u8>, c_int> {
-        if let Some(t) = WIN_TITLE.lock().unwrap().as_ref() {
-            return Ok(t.clone());
+        let set = TITLE.lock().unwrap().clone();
+        let title = set.map_or_else(exepath, Ok)?;
+        match title.len() {
+            ..512 => Ok(title),
+            _ => Err(UV_ENOBUFS),
         }
-        use windows_sys::Win32::System::Console::GetConsoleTitleW;
-        let mut buf = vec![0u16; 512];
-        // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
-        // fits: 512 characters
-        let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
-        if n == 0 {
-            // (a process without a console: libuv 1.52.1 gives the program's own path)
-            return exepath();
-        }
-        buf.truncate(n);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
     }
 
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
-        let bytes = title.to_bytes().to_vec();
-        let wide = crate::io::utf16_path(&bytes);
-        // SAFETY: `wide` is NUL-terminated UTF-16.
-        if unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(wide.as_ptr()) } == 0 {
+        use std::os::windows::ffi::OsStrExt as _;
+        // (Windows has so many letters of it at most, `MAX_TITLE_LENGTH`)
+        let title_of = in_utf16(title)?;
+        let units: Vec<u16> = title_of.encode_wide().take(8191).chain([0]).collect();
+        // SAFETY: it ends with a zero.
+        if unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(units.as_ptr()) } == 0 {
             return Err(err_of(std::io::Error::last_os_error()));
         }
-        *WIN_TITLE.lock().unwrap() = Some(bytes);
+        *TITLE.lock().unwrap() = Some(title.to_bytes().to_vec());
         Ok(())
     }
 

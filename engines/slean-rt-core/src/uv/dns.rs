@@ -96,11 +96,11 @@ fn translate_eai(err: c_int) -> c_int {
         WSANO_RECOVERY => -3004,        // EAI_FAIL
         WSAEAFNOSUPPORT => -3005,       // EAI_FAMILY
         WSA_NOT_ENOUGH_MEMORY => -3006, // EAI_MEMORY
-        WSANO_DATA => -3007,            // EAI_NODATA
         WSAHOST_NOT_FOUND => -3008,     // EAI_NONAME
         WSATYPE_NOT_FOUND => -3010,     // EAI_SERVICE
         WSAESOCKTNOSUPPORT => -3011,    // EAI_SOCKTYPE
-        _ => -3004,
+        // (as any other error of the system)
+        err => -crate::win_errors::uv_errno(err as u32),
     }
 }
 

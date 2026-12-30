@@ -331,10 +331,14 @@ fn parallel_accept_error() -> lean_obj_res {
     )
 }
 
-/// An `IO` error result of `EALREADY` with the message `msg`.
+/// An `IO` error result of libuv's `EALREADY` with the message `msg`. (On Windows its number is libuv's own, not the C library's.)
 fn already_error(msg: &str) -> lean_obj_res {
+    #[cfg(windows)]
+    let number = crate::win_errors::number_of_uv(libc::EALREADY);
+    #[cfg(not(windows))]
+    let number = libc::EALREADY;
     Owned::io_error(crate::io::lean_mk_io_error_other_error(
-        libc::EALREADY as u32,
+        number as u32,
         OwnedString::new(msg.as_bytes()),
     ))
     .into_raw()

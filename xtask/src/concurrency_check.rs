@@ -18,6 +18,9 @@
 //!
 //! And (spec 010 FR95) no crate starts a thread by std's `spawn` or `Builder`: slean-base's `thread` has them, whose threads let go of
 //! themselves.
+//!
+//! And (spec 010 FR121) no crate starts a program by a method of std's `Command`: slean-base's `starts` does, one after the other where what a program inherits is a
+//! matter of the whole process.
 
 use std::path::{Path, PathBuf};
 
@@ -235,24 +238,40 @@ fn std_threads(text: &str) -> Vec<(usize, &'static str)> {
     out
 }
 
+/// Who starts programs by std's `Command` itself, and why.
+const STARTS: [(&str, &str); 4] = [
+    (
+        "engines/slean-base/src/starts.rs",
+        "it's what the others call",
+    ),
+    (
+        "engines/slean-oracle/",
+        "a program of its own, which slean's code never runs in",
+    ),
+    ("engines/slean-test-env/", "tests"),
+    ("xtask/", "a program of its own"),
+];
+
+/// The lines of `text` that start a program by a method of std's `Command`, but for its modules of tests.
+fn std_starts(text: &str) -> Vec<usize> {
+    let code = without_tests(text);
+    // (a file that never says `Command::new` or takes a `Command` has none)
+    if !code.contains("process::Command") {
+        return Vec::new();
+    }
+    let is_start = |l: &str| {
+        let l = l.split("//").next().unwrap_or("");
+        [".spawn()", ".status()", ".output()"]
+            .iter()
+            .any(|s| l.contains(s))
+    };
+    let lines = code.lines().enumerate().filter(|(_, l)| is_start(l));
+    lines.map(|(i, _)| i + 1).collect()
+}
+
 /// How many places in `text` start threads of slean's by themselves, but for its modules of tests.
 fn own_threads(text: &str) -> usize {
-    let mut code = String::new();
-    let mut lines = text.lines().peekable();
-    while let Some(line) = lines.next() {
-        if line.starts_with("#[cfg(test)") || line.starts_with("#[cfg(all(test,") {
-            while lines.next_if(|l| l.starts_with("#[")).is_some() {}
-            // (a function for tests alone hides nothing, and code may come behind a module of tests, too)
-            let is_a_module = |l: &&str| l.split(' ').take(2).any(|word| word == "mod");
-            if let Some(first) = lines.next_if(is_a_module)
-                && !first.ends_with(['}', ';'])
-            {
-                while lines.next_if(|l| *l != "}").is_some() {}
-            }
-        }
-        code.push_str(line);
-        code.push('\n');
-    }
+    let code = without_tests(text);
     let starts = |l: &&str| {
         let l = l.split("//").next().unwrap_or("");
         [
@@ -265,6 +284,33 @@ fn own_threads(text: &str) -> usize {
         .any(|s| l.contains(s))
     };
     code.lines().filter(starts).count()
+}
+
+/// `text` with nothing in the lines of its modules of tests.
+fn without_tests(text: &str) -> String {
+    let mut code = String::new();
+    let mut lines = text.lines().peekable();
+    // (a line that goes leaves an empty one, so that the others keep their numbers)
+    let mut gone = 0;
+    while let Some(line) = lines.next() {
+        if line.starts_with("#[cfg(test)") || line.starts_with("#[cfg(all(test,") {
+            while lines.next_if(|l| l.starts_with("#[")).is_some() {
+                gone += 1;
+            }
+            // (a function for tests alone hides nothing, and code may come behind a module of tests, too)
+            let is_a_module = |l: &&str| l.split(' ').take(2).any(|word| word == "mod");
+            if let Some(first) = lines.next_if(is_a_module) {
+                gone += 1;
+                while !first.ends_with(['}', ';']) && lines.next_if(|l| *l != "}").is_some() {
+                    gone += 1;
+                }
+            }
+        }
+        code.push_str(line);
+        code.push('\n');
+        code.extend(std::iter::repeat_n('\n', std::mem::take(&mut gone)));
+    }
+    code
 }
 
 /// Each use of std's locks and one-time initializers in `text`'s code: its line and its name.
@@ -456,6 +502,17 @@ pub fn check(root: &Path) -> Result<usize, String> {
             ));
         }
     }
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if STARTS.iter().any(|(at, _)| rel.starts_with(at)) || rel.ends_with("/build.rs") {
+            continue;
+        }
+        for line in std_starts(&std::fs::read_to_string(f).unwrap_or_default()) {
+            errors.push(format!(
+                "{rel}:{line}: a program started by std's Command: use slean_base::starts (spec 010 FR121)"
+            ));
+        }
+    }
     files.clear();
     for r in crate::util::crate_roots(root) {
         collect(&r, LEFT_OUT_CRATES, &mut files);
@@ -641,6 +698,18 @@ mod tests {
             (7, "ScopedJoinHandle"),
         ];
         assert_eq!(std_threads(text), named);
+    }
+
+    /// spec 010 FR121: a program that std's `Command` starts is refused, by the line, in a chain that's cut over lines as well; one that slean-base starts isn't, nor a
+    /// comment, a test, or a method of that name in a file without a `Command`.
+    #[test]
+    fn a_program_that_std_starts_is_refused() {
+        let text = "use std::process::Command;\n\
+                    fn f(c: &mut Command) { c.spawn().unwrap(); } // c.output()\n\
+                    #[cfg(test)]\nmod tests {\n    fn t() { Command::new(\"a\").status(); }\n}\n\
+                    fn g() {\n    let out = Command::new(\"b\")\n        .arg(\"c\")\n        .output();\n    slean_base::starts::spawn(&mut c);\n}\n";
+        assert_eq!(std_starts(text), [2, 10]);
+        assert_eq!(std_starts("let o = info.output();\n"), [0; 0]);
     }
 
     /// spec 044 FR10: std's `eprintln!` and backtraces are refused, slean-base's and a comment are not.

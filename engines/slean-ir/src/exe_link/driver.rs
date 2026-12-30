@@ -430,7 +430,7 @@ impl<'a> Command<'a> {
     }
 
     /// The program that it writes.
-    pub fn output(&self) -> PathBuf {
+    pub fn writes(&self) -> PathBuf {
         let mut named = self.parts.iter().rev().filter_map(|(_, part)| match part {
             Part::Output(file) => Some(*file),
             _ => None,
@@ -636,7 +636,7 @@ mod tests {
         let library = |args: &[&str]| Command::read(&strs(args)).links_a_library();
         assert!(library(&["a.o", "-shared"]) && library(&["-shared", "a.c", "-o", "-c"]));
         assert!(!library(&["a.o"]) && !library(&["-shared", "-c", "a.c"]));
-        let output = |args: &[&str]| Command::read(&strs(args)).output();
+        let output = |args: &[&str]| Command::read(&strs(args)).writes();
         assert_eq!(output(&["-o", "a", "x.c", "-od/b"]), Path::new("d/b"));
         assert_eq!(output(&["--output", "a", "x.c"]), Path::new("a"));
         assert_eq!(output(&["--output=a", "x.c"]), Path::new("a"));

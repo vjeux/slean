@@ -148,6 +148,11 @@ pub unsafe fn bind(u: *mut Udp, addr: *const SockAddr, len: SockLen, reuse: bool
                 return e;
             }
         }
+        // (what's bound to `::` there has IPv6 alone, unless it's told otherwise)
+        #[cfg(windows)]
+        if family == AF_INET6 {
+            let _ = setsockopt_int(fd, IPPROTO_IPV6, super::net_os::IPV6_V6ONLY, 0);
+        }
         if bind_raw(fd, addr, len) != 0 {
             let e = sock_errno();
             return if e == libc::EAFNOSUPPORT {
@@ -292,6 +297,16 @@ pub unsafe fn send(
         l.handle_start(u as *mut Handle);
         if empty_queue && (*u).flags & PROCESSING == 0 {
             sendmsg(u);
+            // (libuv hands each message to Windows at once. An address that the socket can't have is an error of this call, and nobody is called back; whatever else is
+            // wrong with a message comes to whoever waits for it)
+            #[cfg(windows)]
+            if [libc::EAFNOSUPPORT, libc::EFAULT, libc::EINVAL].contains(&-((*req).status as c_int))
+            {
+                (*u).write_completed.retain(|r| *r != req);
+                (*u).send_queue_count -= 1;
+                l.req_unregister((*u).handle.of);
+                return (*req).status as c_int;
+            }
             if !(*u).write_queue.is_empty() {
                 l.io_start(&mut (*u).io, super::ev::POLLOUT);
             }
@@ -310,8 +325,11 @@ unsafe fn sendmsg(u: *mut Udp) {
         if (*u).write_queue.is_empty() {
             return;
         }
+        // (on Windows libuv hands over each message by itself, so what's wrong with one is that one's error)
+        const AT_ONCE: usize = if cfg!(windows) { 1 } else { 20 };
         while !(*u).write_queue.is_empty() {
-            let batch: Vec<*mut UdpSend> = (*u).write_queue.iter().take(20).copied().collect();
+            let batch = (*u).write_queue.iter().take(AT_ONCE);
+            let batch: Vec<*mut UdpSend> = batch.copied().collect();
             #[cfg(unix)]
             let n: c_int = {
                 #[cfg(target_os = "linux")]
@@ -394,13 +412,18 @@ unsafe fn sendmsg(u: *mut Udp) {
             };
             if n < 1 {
                 let e = sock_errno();
-                if e == libc::EAGAIN || e == libc::EWOULDBLOCK || e == libc::ENOBUFS {
+                // (on Windows a full buffer is the message's own error)
+                let its_own = cfg!(windows) && e == libc::ENOBUFS;
+                if [libc::EAGAIN, libc::EWOULDBLOCK, libc::ENOBUFS].contains(&e) && !its_own {
                     return;
                 }
                 for _ in 0..batch.len() {
                     let r = (*u).write_queue.pop_front().unwrap();
                     (*r).status = -(e as isize);
                     (*u).write_completed.push_back(r);
+                }
+                if cfg!(windows) {
+                    continue; // (the others go)
                 }
                 lp().io_feed(&mut (*u).io);
                 return;
@@ -764,7 +787,13 @@ pub unsafe fn set_membership(
     membership: u8,
 ) -> c_int {
     unsafe {
+        // (a socket of one kind takes no group of the other there; elsewhere the system says what it takes)
+        let is_v6 = (*u).flags & IPV6 != 0;
+        let is_bound = is_valid_sock((*u).io.fd);
         if let Ok(m4) = super::inet::uv_inet_pton4(multicast) {
+            if cfg!(windows) && is_v6 {
+                return UV_EINVAL;
+            }
             let e = maybe_deferred_bind(u, AF_INET, true);
             if e != 0 {
                 return e;
@@ -800,6 +829,9 @@ pub unsafe fn set_membership(
                 core::mem::size_of::<IpMreq>(),
             )
         } else if let Ok(m6) = super::inet::uv_inet_pton6(multicast) {
+            if cfg!(windows) && is_bound && !is_v6 {
+                return UV_EINVAL;
+            }
             let e = maybe_deferred_bind(u, AF_INET6, true);
             if e != 0 {
                 return e;

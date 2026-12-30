@@ -156,18 +156,20 @@ pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<RawSock, c_int> {
         }
         #[cfg(target_os = "macos")]
         {
-            let fd = libc::socket(domain, ty, 0);
-            if fd >= 0 {
+            let fd = slean_base::starts::alone(|| {
+                let fd = libc::socket(domain, ty, 0);
+                if fd < 0 {
+                    return Err(uv_sock_errno());
+                }
                 let e = crate::os::set_cloexec_nonblock(fd, true);
                 if e != 0 {
                     libc::close(fd);
                     return Err(e);
                 }
-                crate::open_files::note(fd, null_mut());
                 Ok(fd)
-            } else {
-                Err(uv_sock_errno())
-            }
+            })?;
+            crate::open_files::note(fd, null_mut());
+            Ok(fd)
         }
         #[cfg(windows)]
         {
@@ -194,47 +196,25 @@ unsafe fn tcp_keepalive_fd(fd: RawSock, on: bool, delay: u32) -> c_int {
             return 0;
         }
         if delay == 0 {
-            return if cfg!(windows) { UV_EINVAL } else { -1 };
+            // (1.48.0, which Linux's archive has, says no more than that it's wrong; 1.52.1 says why)
+            let says_why = slean_base::lean_release::LIBUV >= 0x01_3401;
+            return if says_why { UV_EINVAL } else { -1 };
         }
-        #[cfg(target_os = "linux")]
-        let idle = libc::TCP_KEEPIDLE;
         #[cfg(target_os = "macos")]
-        let idle = libc::TCP_KEEPALIVE;
-        #[cfg(unix)]
+        use libc::{TCP_KEEPALIVE as TCP_KEEPIDLE, TCP_KEEPCNT, TCP_KEEPINTVL};
+        #[cfg(target_os = "linux")]
+        use libc::{TCP_KEEPCNT, TCP_KEEPIDLE, TCP_KEEPINTVL};
+        // (as libuv asks a Windows that has them, 10 from version 1709 on; official Lean's programs don't start on an older one)
+        #[cfg(windows)]
+        use windows_sys::Win32::Networking::WinSock::{TCP_KEEPCNT, TCP_KEEPIDLE, TCP_KEEPINTVL};
         for (name, v) in [
-            (idle, delay as c_int),
-            (libc::TCP_KEEPINTVL, 1),
-            (libc::TCP_KEEPCNT, 10),
+            (TCP_KEEPIDLE, delay as c_int),
+            (TCP_KEEPINTVL, 1),
+            (TCP_KEEPCNT, 10),
         ] {
             let e = setsockopt_int(fd, IPPROTO_TCP, name, v);
             if e != 0 {
                 return e;
-            }
-        }
-        #[cfg(windows)]
-        {
-            use windows_sys::Win32::Networking::WinSock::{
-                SIO_KEEPALIVE_VALS, WSAIoctl, tcp_keepalive,
-            };
-            let ka = tcp_keepalive {
-                onoff: 1,
-                keepalivetime: delay.saturating_mul(1000),
-                keepaliveinterval: 1000,
-            };
-            let mut returned: u32 = 0;
-            if WSAIoctl(
-                fd,
-                SIO_KEEPALIVE_VALS,
-                &ka as *const _ as *const c_void,
-                core::mem::size_of::<tcp_keepalive>() as u32,
-                null_mut(),
-                0,
-                &mut returned,
-                null_mut(),
-                None,
-            ) != 0
-            {
-                return uv_sock_errno();
             }
         }
         0
@@ -286,6 +266,21 @@ unsafe fn maybe_new_socket(t: *mut Tcp, domain: c_int, flags: u32) -> c_int {
             return e;
         }
         0
+    }
+}
+
+/// Whether the socket of `t` was made for the addresses of `family`.
+///
+/// # Safety
+/// `t` is a live `Tcp` with an open socket.
+unsafe fn is_of(t: *mut Tcp, family: super::net_os::SaFamily) -> bool {
+    // SAFETY: plain data that may be zero, which the call writes no more of than `len`.
+    unsafe {
+        let mut own: SockAddrStorage = core::mem::zeroed();
+        let mut len = size_of_val(&own) as SockLen;
+        // (one that has no name is of the family that it's asked for, as it was made just now)
+        sockname_raw((*t).io.fd, false, (&raw mut own).cast(), &mut len) != 0
+            || own.ss_family == family
     }
 }
 
@@ -364,6 +359,14 @@ pub unsafe fn tcp_connect(
             if e != 0 {
                 return e;
             }
+            #[cfg(windows)]
+            let (to, is_here) = super::net_os::to_reach(addr);
+            #[cfg(windows)]
+            let addr = (&raw const to).cast();
+            #[cfg(windows)]
+            if is_here {
+                super::net_os::asks_once((*t).io.fd);
+            }
             let r = loop {
                 #[cfg(unix)]
                 {
@@ -380,6 +383,9 @@ pub unsafe fn tcp_connect(
                     // non-blocking connect in progress
                 } else if errno == libc::ECONNREFUSED {
                     (*t).delayed_error = -libc::ECONNREFUSED;
+                } else if cfg!(windows) && !is_of(t, (*addr).sa_family) {
+                    // (`ConnectEx`, which libuv connects with there, takes it and says later that it can't)
+                    (*t).delayed_error = -libc::EADDRNOTAVAIL;
                 } else {
                     return -errno;
                 }
@@ -455,12 +461,14 @@ unsafe fn accept_from(listener: RawSock) -> RawSock {
         // no `accept4` on Darwin: the flags after `accept` (libuv's `uv__accept`)
         #[cfg(target_os = "macos")]
         {
-            let fd = libc::accept(listener, null_mut(), null_mut());
-            if fd >= 0 && crate::os::set_cloexec_nonblock(fd, true) != 0 {
-                libc::close(fd);
-                return -1;
-            }
-            fd
+            slean_base::starts::alone(|| {
+                let fd = libc::accept(listener, null_mut(), null_mut());
+                if fd >= 0 && crate::os::set_cloexec_nonblock(fd, true) != 0 {
+                    libc::close(fd);
+                    return -1;
+                }
+                fd
+            })
         }
         #[cfg(windows)]
         {

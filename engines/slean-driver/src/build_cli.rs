@@ -55,7 +55,7 @@ fn run_lake(dir: &Path, ws: Workspace, args: &[String], jobs: Option<usize>) -> 
         Err(e) => return fail(&e),
     };
     let mut lakes = lake_command(&lake, dir, ws, args, jobs);
-    match slean_base::thread::with_room(|| lakes.status()) {
+    match slean_base::starts::status(&mut lakes) {
         Ok(s) => slean_base::exit_code::of(&s),
         Err(e) => fail(&format!("{}: {e}", lake.display())),
     }

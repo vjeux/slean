@@ -97,6 +97,7 @@ pub mod slots;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
 pub mod stack;
+pub mod starts;
 pub mod step;
 /// spec 002 FR43: the symbols in C of Lean's names.
 pub mod symbol;
@@ -449,11 +450,10 @@ fn alone(test: &str) -> Option<std::process::Output> {
     if alone.is_set() {
         return None;
     }
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env(alone.name, "1")
-        .output()
-        .unwrap();
+    let mut run = std::process::Command::new(std::env::current_exe().unwrap());
+    run.args(["--exact", test, "--nocapture", "--test-threads=1"])
+        .env(alone.name, "1");
+    let out = starts::output(&mut run, None).unwrap();
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(said.contains("running 1 test"), "no test {test}: {said}");
     Some(out)

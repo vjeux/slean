@@ -52,7 +52,7 @@ pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
             .arg(format!("{m}.ilean"))
             .arg(format!("{m}.lean"))
             .current_dir(dir);
-        let out = slean_base::desks::rests(|| slean_base::thread::with_room(|| lean.output()))
+        let out = slean_base::desks::rests(|| slean_base::starts::output(&mut lean, None))
             .map_err(|e| format!("{}: {e}", lean.get_program().display()))?;
         if !out.status.success() {
             return Err(format!(

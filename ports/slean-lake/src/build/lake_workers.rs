@@ -1313,7 +1313,7 @@ mod muxed {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
-        let mut child = slean_base::thread::with_room(|| command.spawn()).ok()?;
+        let mut child = slean_base::starts::spawn(command).ok()?;
         let stdin = child.stdin.take()?;
         let mut stdout = BufReader::new(child.stdout.take()?);
         let mut ready = String::new();

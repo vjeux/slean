@@ -2706,10 +2706,6 @@ mod tests {
                 "a hash of two words",
             ),
             (
-                "engines/slean-rt-core/src/io.rs",
-                "a file's name, by the clock",
-            ),
-            (
                 "ports/slean-init/tests/core_data.rs",
                 "Lean's own, in Lean's test beside it",
             ),

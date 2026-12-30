@@ -540,6 +540,41 @@ fn bytes(b: &[u8]) -> *mut lean_object {
     }
 }
 
+/// spec 044 FR8: a session has no variable that a process couldn't have: official Lean's error for its name, and nothing is kept.
+#[test]
+fn a_session_sets_no_variable_that_the_system_would_refuse() {
+    use slean_rt_core::uv::system::{lean_uv_os_getenv, lean_uv_os_setenv, lean_uv_os_unsetenv};
+    let asked = || {
+        // (a name that official Lean takes on Windows, where the C library keeps the directory of each drive so)
+        let hidden = !cfg!(windows);
+        for (name, wrong) in [
+            ("", true),
+            ("A=B", true),
+            ("A=", true),
+            ("=A", hidden),
+            ("NEW", false),
+        ] {
+            let (name_, value) = (s(name), s("v"));
+            // SAFETY: two strings of this test's, lent to each call; each result is read and released.
+            unsafe {
+                assert_eq!(
+                    !ok(lean_uv_os_setenv(name_, value)),
+                    wrong,
+                    "{name:?} is set"
+                );
+                let r = lean_uv_os_getenv(name_);
+                let none = lean_io_result_get_value(r) == lean_box(0);
+                assert_eq!(none, wrong, "{name:?} is kept");
+                lean_dec(r);
+                assert_eq!(!ok(lean_uv_os_unsetenv(name_)), wrong, "{name:?} is unset");
+                lean_dec(name_);
+                lean_dec(value);
+            }
+        }
+    };
+    slean_rt_core::session::Session::new().run(asked).unwrap();
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]

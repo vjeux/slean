@@ -83,12 +83,14 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(600);
 const WRITTEN_DOWN_BY: [&str; 2] = [include_str!("rebuilds.rs"), include_str!("normalize.rs")];
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
-/// one, which a program that asks where it is gets when a link leads there.
+/// one, which a program that asks where it is gets when a link leads there; in whatever way it's written ([`crate::normalize::spelled`]).
 fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
     let mut text = text.to_string();
     for &(path, word) in paths {
         for p in path.canonicalize().into_iter().chain([path.to_path_buf()]) {
-            text = text.replace(&*p.to_string_lossy(), word);
+            for written in crate::normalize::spelled(&p) {
+                text = text.replace(&written, word);
+            }
         }
     }
     text
@@ -1400,7 +1402,7 @@ impl Editor {
     }
 
     fn uri(file: &Path) -> String {
-        format!("file://{}", file.display())
+        crate::normalize::file_uri(file)
     }
 
     fn shows(&self, file: &Path) -> bool {

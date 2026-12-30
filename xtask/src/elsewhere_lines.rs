@@ -28,16 +28,21 @@ pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N]
 /// The workflow's file.
 const WORKFLOW: &str = "elsewhere.yml";
 
+/// How many minutes a comparison has for the items that run when it stops: the longest take ten.
+const LAST_ITEMS: u32 = 15;
+
 /// The corpora of `--compare`, which need nothing but the two toolchains (and Lean's sources, which they get from GitHub).
 const COMPARED: [&str; 2] = ["slean-tests", "lean-files"];
 
-/// The lines that compare slean with stock Lean on a machine that has its part of `parts`; `filter`: only the items that have it in their name.
+/// The lines that compare slean with stock Lean on a machine that has its part of `parts`; `filter`: only the items that have it in their name. Each
+/// says all that it has found (`--details`), and stops by itself before the machine ends it, or nothing would come back.
 fn comparing(parts: usize, filter: Option<&str>) -> Vec<String> {
     let only = filter.map_or(String::new(), |f| format!(" --filter {f}"));
     let of = |corpus: &str| {
         format!(
             "with/xtask-$PLATFORM oracle {corpus} --strict --no-latest --slean with/slean-*-$PLATFORM.tar.zst \
-             --reference \"$LEAN_SYSROOT\" --shard $PART/{parts}{only}"
+             --reference \"$LEAN_SYSROOT\" --shard $PART/{parts} --minutes $((MINUTES > 2 * {LAST_ITEMS} ? MINUTES - {LAST_ITEMS} : MINUTES)) \
+             --details 1000{only}"
         )
     };
     COMPARED.map(of).to_vec()
@@ -319,10 +324,14 @@ mod tests {
                 line.contains(&format!(" oracle {corpus} --strict ")),
                 "{line}"
             );
-            assert!(line.ends_with(" --shard $PART/3"), "{line}");
+            assert!(line.contains(" --shard $PART/3 "), "{line}");
+            // (its own end comes before the machine's, and it says all that it found)
+            let ends = " --minutes $((MINUTES > 2 * 15 ? MINUTES - 15 : MINUTES)) --details 1000";
+            assert!(line.ends_with(ends), "{line}");
             assert!(slean_oracle::corpora::by_name(corpus).is_some());
         }
-        assert!(comparing(1, Some("uv_"))[0].ends_with("--shard $PART/1 --filter uv_"));
+        let one = &comparing(1, Some("uv_"))[0];
+        assert!(one.contains(" --shard $PART/1 ") && one.ends_with(" --filter uv_"));
         let tag = crate::release::Tag::parse("v4.36.0-slean.1.13.0").unwrap();
         for p in [Platform::DarwinAarch64, Platform::Windows] {
             let archive = tag.archive(p);

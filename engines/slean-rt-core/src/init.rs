@@ -593,13 +593,10 @@ pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
 /// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
 #[abi(frame)]
 pub fn lean_internal_enable_debug(_tag: Borrowed<'_>) {}
-/// The libuv version Lean v4.36.0 bundles: 1.48.0.
-const LIBUV_VERSION: u32 = 0x013000;
-
 /// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi(frame)]
 pub fn lean_libuv_version(_unit: Owned) -> Owned {
-    Owned::nat(LIBUV_VERSION as u64)
+    Owned::nat(u64::from(slean_base::lean_release::LIBUV))
 }
 /// `Lean.openSSLVersionFn`: the version of the OpenSSL Lean bundles.
 #[abi(frame)]

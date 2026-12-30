@@ -39,7 +39,7 @@ What's taken for granted, and where it's from:
 | `System.says` | `engines/slean-base/src/natives.rs` `KnownInits::with` | `7d5bdd45` |
 | `System.now` | `engines/slean-base/src/natives.rs` `generation` | `4aa3dd75` |
 | `Step.moves`: the number is another once the initializers of a library or of compiled code are found | `engines/slean-ir/src/abi.rs` `load_library` | `d155b8d9` |
-| the same | `ports/slean-ir-capi/src/dynlib.rs` `lean_dynlib_load` | `6131d08a` |
+| the same | `ports/slean-ir-capi/src/dynlib.rs` `lean_dynlib_load` | `f94bd3f4` |
 | the same | `engines/slean-ir/src/abi.rs` `register_symbol` | `b90371db` |
 | the same: those of a package that the program hid | `engines/slean-ir/src/abi.rs` `reveal_package` | `0888615f` |
 | the same: a region is freed | `engines/slean-base/src/regions.rs` `count_freed` | `b1c47748` |

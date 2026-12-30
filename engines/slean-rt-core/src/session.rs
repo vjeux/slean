@@ -1645,6 +1645,11 @@ fn bound_id() -> Option<u64> {
     CURRENT.with(|c| c.borrow().as_ref().map(|s| s.id))
 }
 
+/// Whether `a` and `b` name the same variable.
+fn is_name(a: &str, b: &str) -> bool {
+    slean_os::is_one_variable(a.as_ref(), b.as_ref())
+}
+
 /// spec 044 FR8: returns `Some(val)` when the bound session overrides environment variable `name`
 /// (`Some(Some(v))` set, `Some(None)` unset), or `None` to fall through to the process environment.
 pub fn env_var(name: &str) -> Option<Option<String>> {
@@ -1652,7 +1657,11 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
         let guard = c.borrow();
         let s = guard.as_ref()?;
         let e = lock(&s.env);
-        e.get(name).cloned()
+        let its = e.get(name).or_else(|| match cfg!(windows) {
+            true => Some(e.iter().find(|(had, _)| is_name(had, name))?.1),
+            false => None,
+        });
+        its.cloned()
     })
 }
 
@@ -1781,7 +1790,10 @@ pub fn set_current_env(name: String, value: Option<String>) -> bool {
         let Some(s) = guard.as_ref() else {
             return false;
         };
-        lock(&s.env).insert(name, value);
+        let mut its = lock(&s.env);
+        // (Windows' names are the same in capitals and small letters, and a variable keeps the name that it has)
+        let had = its.keys().find(|had| is_name(had, &name)).cloned();
+        its.insert(had.unwrap_or(name), value);
         true
     })
 }
