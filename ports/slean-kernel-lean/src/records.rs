@@ -316,7 +316,7 @@ pub(crate) struct Import {
     /// Which of its modules each constant is of (`const2ModIdx`), kept as well.
     modules: Shared<HashMap<Name, Nat>>,
     /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
-    saved: Option<Arc<FxHashSet<Digest>>>,
+    saved: Arc<FxHashSet<Digest>>,
 }
 
 impl Import {
@@ -341,7 +341,7 @@ static IMPORTS: Known<Arc<Import>> = Known::new();
 pub(crate) fn note_import(
     env: &KernelEnvironment,
     read: Arc<ImportRead>,
-    saved: Option<Arc<FxHashSet<Digest>>>,
+    saved: Arc<FxHashSet<Digest>>,
 ) {
     // (the constants of an import are many: those of the one before go now, if it's over)
     let_go();
@@ -404,21 +404,17 @@ pub(crate) fn over(imports: &Obj) -> Vec<Records> {
 
 /// What the snapshot said from which the imported constants of `env` were read ([`Import::saved`]); nothing where they were read from none.
 pub(crate) fn saved_over(env: &Imports) -> Arc<FxHashSet<Digest>> {
-    let import = import(env);
-    import.and_then(|i| i.saved.clone()).unwrap_or_default()
+    import(env).map(|i| i.saved.clone()).unwrap_or_default()
 }
 
 /// Whether somebody has an environment over other imported constants than those of `its`: another import's, or one that the kernel took a constant
-/// into. (The import of a snapshot that was loaded doesn't count, which nobody lets go of: a run that goes on from it has it for its header's, and
-/// one whose header is another by then has nothing of it.)
+/// into.
 pub(crate) fn are_others(its: &[Imports]) -> bool {
     let_go();
     let maps: Vec<Obj> = its.iter().map(Imports::imports_identity).collect();
     let imports: Vec<Arc<Import>> = its.iter().filter_map(import).collect();
     let mut others = false;
-    IMPORTS.each(|i| {
-        others |= i.saved.is_none() && !imports.iter().any(|its| Arc::ptr_eq(its, i));
-    });
+    IMPORTS.each(|i| others |= !imports.iter().any(|its| Arc::ptr_eq(its, i)));
     ENVIRONMENTS.each(|own| others |= !maps.iter().any(|map| own.imports.get().ptr_eq(map)));
     others
 }
@@ -624,7 +620,7 @@ pub(crate) mod tests {
         let import = Import {
             read: Arc::new(read),
             modules: Shared::new(HashMap::empty()),
-            saved: None,
+            saved: Default::default(),
         };
         let of = Own {
             imports: Shared::new(map.clone()),

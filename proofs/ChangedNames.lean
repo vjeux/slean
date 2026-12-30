@@ -298,7 +298,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_an_import_s` | `ed74c793` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_given_by` | `7fcb3090` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
-| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `60cfdfc8` |
+| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f8f5b67c` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `is_kernel_env` | `5195e48e` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/module_data.rs` `apart` | `200882ed` |
@@ -351,7 +351,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `32f43a3a` |
 | `outside`, where a program asks | `ports/slean-lean/src/data/util/path.rs` `find_all` | `e83b1278` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_unsafe_12` | `28fd346c` |
-| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `f6867800` |
+| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `28b09167` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `packs_of` | `c43d2b44` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `read` | `ffd3deaa` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend/snapshot.rs` `save` | `d05457d9` |

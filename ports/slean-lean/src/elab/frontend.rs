@@ -24,13 +24,14 @@ use lean_types::lean::server::references::IleanApi;
 use lean_types::lean::setup::{ModuleArtifactsApi, ModuleSetupApi};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
-use slean_kernel_lean::headers::ImportRead;
+use slean_kernel_lean::{environment::taken_over, headers::ImportRead};
 use slean_rt::containers::asked;
 
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
 use crate::env::fs_view::Whose;
 
 mod snapshot;
+use snapshot::bases;
 
 /// A typed snapshot task's value (`t.get`), waiting for it.
 fn task_get<T: Value>(t: &SnapshotTask<T>) -> T {
@@ -868,9 +869,9 @@ pub(crate) fn run_frontend_with_c(
         .then(crate::elab::info_tree::batch::enter_batch);
     // spec 043 FR4: a run saving or loading a snapshot records every command's reads.
     // spec 043 FR1: a cut-off of this run's own (a Lake worker runs several modules' `lean`).
-    crate::reuse::batch::reset(
-        incr_save_file_name_q.get().is_some() || incr_load_file_name_q.get().is_some(),
-    );
+    let with_snapshot =
+        incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some();
+    crate::reuse::batch::reset(with_snapshot);
     let input_text = input.as_str().to_string();
     let start_time = {
         let n = lean_types::externs::init::system::io::mono_nanos_now();
@@ -947,6 +948,7 @@ pub(crate) fn run_frontend_with_c(
         Ok::<_, IoError>(incr)
     };
     let loaded = incr_load_file_name_q.get().map(read).transpose()?.flatten();
+    let loaded_env = loaded.as_ref().and_then(|incr| header_env(incr.snap()));
     let old_q = match loaded {
         Some(incr) => {
             // A loaded snapshot may have been saved from a different file and so bake in a
@@ -1011,8 +1013,6 @@ pub(crate) fn run_frontend_with_c(
     // The `.ilean`'s references are collected from each command's info trees while the next one, or a proof, is waited for. (A run with a snapshot takes
     // other trees, or some of an earlier text.)
     use crate::server::server::references as refs_mod;
-    let with_snapshot =
-        incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some();
     let collects = ilean_file_name_q.get().is_some() && !with_snapshot;
     let mut found = refs_mod::found::Walk::new(Default::default(), input_ctx.file_map(), None);
     // reporting should be done before any early exit from the function
@@ -1145,7 +1145,7 @@ pub(crate) fn run_frontend_with_c(
         let environments = match header_env(&snap) {
             None => Some(Vec::new()),
             Some(env) if asks || !crate::env::environment::has_every_extension(&env) => None,
-            Some(env) => slean_kernel_lean::environment::taken_over(&snapshot::bases(&env)),
+            Some(env) => taken_over(&bases(&env), loaded_env.as_ref().map(bases)),
         };
         match environments {
             Some(environments) => {

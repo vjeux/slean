@@ -785,7 +785,7 @@ fn a_run_goes_on_from_right_environments_alone() {
     let all = std::fs::read_to_string(data(GOES_ON)).expect("the file");
     let (head, _) = all.split_once("\n-- case: ").expect("what its cases use");
     let cases = cases(GOES_ON);
-    assert_eq!(cases.len(), 10);
+    assert_eq!(cases.len(), 11);
     let run = |text: &str, args: &[&str]| {
         for old in ["Case.olean", "ran"] {
             let _ = std::fs::remove_file(dir.join(old));
@@ -800,6 +800,13 @@ fn a_run_goes_on_from_right_environments_alone() {
         let whole = dir.join("ran").exists();
         (o.status.success(), out.into_owned(), whole)
     };
+    // (one module more than the cases import)
+    let other = "module\npublic meta import Swaps\nimport Lean.Elab.Tactic.Omega";
+    std::fs::write(dir.join("Other.lean"), other).expect("the other file");
+    let mut c = users_command(&lean);
+    c.env("LEAN_PATH", &dir).current_dir(&dir);
+    let saved = c.args(["Other.lean", "--incr-save=Other.incr"]).status();
+    assert!(saved.expect("run lean").success());
     let writes = ["-o", "Case.olean"];
     for (name, text) in cases {
         let (first, then) = text.split_once("\n-- then:\n").expect("two parts");
