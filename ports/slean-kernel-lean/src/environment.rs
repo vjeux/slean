@@ -539,18 +539,23 @@ fn none_said(otherwise: Vec<Name>) -> Result<(), Vec<String>> {
 
 /// The imported constants that `env` has are what the import gave that `read` this (spec 014 FR105): said by who made that import.
 pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>) {
-    records::note_import(env, read, Arc::default());
+    records::note_import(env, read, None);
 }
 
 /// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
 /// one that the kernel took constants into, over the imported ones that a header's has, and that somebody has still, the digest of its
 /// constants; and what the snapshot said that the run went on from itself, if it did. (Many of that one's environments lie in the new one,
 /// too, and this run's kernel met only those that a declaration got into.) `None` where one of these got in without a check and isn't
-/// right, or the kernel can't tell (FR103).
+/// right, or the kernel can't tell (FR103); and where somebody has an environment over other imported constants, which can lie in the snapshot,
+/// too: whoever loads that knows of the headers' import alone ([`note_snapshot`]).
 pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
     crate::initialize();
-    let over = headers.iter().flat_map(|header| {
-        let imports = Imports(header.obj().clone());
+    let its = headers.iter().map(|header| Imports(header.obj().clone()));
+    let its: Vec<Imports> = its.collect();
+    if records::are_others(&its) {
+        return None;
+    }
+    let over = its.iter().flat_map(|imports| {
         let all = records::over(&imports.imports_identity());
         all.into_iter()
             .map(move |own| Environment::of_records(imports.clone(), own))
@@ -561,8 +566,7 @@ pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
     }
     let done = &mut FxHashMap::default();
     let mut digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
-    for header in headers {
-        let before = records::saved_over(&Imports(header.obj().clone()));
+    for before in its.iter().map(records::saved_over) {
         digests.extend(before.iter());
     }
     Some(digests.into_iter().flatten().collect())
@@ -574,7 +578,7 @@ pub fn note_snapshot(headers: &[&KernelEnvironment], read: &Arc<ImportRead>, sai
     let digests = said.as_chunks::<32>().0.iter().copied();
     let said: Arc<FxHashSet<Digest>> = Arc::new(digests.collect());
     for header in headers {
-        records::note_import(header, read.clone(), said.clone());
+        records::note_import(header, read.clone(), Some(said.clone()));
     }
 }
 

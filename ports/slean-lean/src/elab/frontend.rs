@@ -1106,13 +1106,13 @@ pub(crate) fn run_frontend_with_c(
                      environments: &[u8],
                      recordings: Option<Vec<u8>>|
      -> Result<(), IoError> {
-        // (spec 014 FR105: whoever loads it takes the word of the file's own header for what was read, which has to be true; an
-        // environment that a command made can have another one)
+        // (spec 014 FR105: whoever loads it takes the word of the file's own header for what was read, which has to be true, and runs
+        // the initializers of that one's modules; an environment that a command made can have another one)
         let given = header_env(&snap_to_save).unwrap_or_else(|| env.clone());
         crate::env::module_data::import_of(&given)?;
         let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
             snap_to_save,
-            crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
+            crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&given),
         );
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
@@ -1139,9 +1139,9 @@ pub(crate) fn run_frontend_with_c(
             ),
             snap.clone().into_obj(),
         ));
-        // The header's alone where a run that goes on from a later command couldn't have what it finds there: states of what a command
-        // had registered, whose places are other extensions' in that process (spec 011 FR30); a constant that nobody checked, as the
-        // file asked for, or that's wrong, in an environment that isn't the last (spec 014 FR98, FR103).
+        // The header's alone where a run that goes on from a later command couldn't have what it finds there: states of what a command had registered,
+        // whose places are other extensions' in that process (spec 011 FR30); a constant that nobody checked, as the file asked for, or that's wrong, in an
+        // environment that isn't the last (spec 014 FR98, FR103); an environment of another import than the header's, which nobody knows there (FR105).
         let environments = match header_env(&snap) {
             None => Some(Vec::new()),
             Some(env) if asks || !crate::env::environment::has_every_extension(&env) => None,

@@ -66,6 +66,34 @@ public theorem on : False := by exact trivial
 -- goes on from: a later command
 -- ends: the imported constants aren't known to be those that the imports have
 
+-- case: an import that a program makes and lets go of
+run_cmd do discard <| importModules #[{ module := `Init }] {}
+theorem one : 1 = 1 := rfl
+-- then:
+run_cmd do discard <| importModules #[{ module := `Init }] {}
+theorem one : 1 = 1 := by rfl
+-- goes on from: a later command
+-- ends: well
+
+-- case: an import of the file's own at the end
+theorem one : 1 = 1 := rfl
+put "one more import"
+-- then:
+theorem one : 1 = 1 := by rfl
+put "one more import"
+-- goes on from: the header
+-- ends: well
+
+-- case: another import at the end, and a reference that the header's modules make
+keep
+put "Init"
+-- then:
+keep
+keep
+put "Init"
+-- goes on from: the header
+-- ends: the module's header isn't what its source says
+
 -- case: a wrong constant that nobody checked, for a while in a proof
 public theorem on : False := by
   keep

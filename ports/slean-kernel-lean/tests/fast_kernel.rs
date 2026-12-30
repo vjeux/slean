@@ -785,7 +785,7 @@ fn a_run_goes_on_from_right_environments_alone() {
     let all = std::fs::read_to_string(data(GOES_ON)).expect("the file");
     let (head, _) = all.split_once("\n-- case: ").expect("what its cases use");
     let cases = cases(GOES_ON);
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 10);
     let run = |text: &str, args: &[&str]| {
         for old in ["Case.olean", "ran"] {
             let _ = std::fs::remove_file(dir.join(old));

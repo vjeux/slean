@@ -96,6 +96,9 @@ def named : String → Environment → CoreM Environment
     let init ← importModules #[{ module := `Init }] {}
     return everywhere (others fun _ => init.checked.get.constants.map₁) env
   | "Init", _ => importModules #[{ module := `Init }] {}
+  -- one that the file can go on in, and be written with
+  | "one more import", env =>
+    return (← importModules (env.header.imports.push { module := `Kept }) {} (level := .exported)).setMainModule env.mainModule
   -- another import of the same modules, one of them from another file; as it is, or with a header that doesn't say so
   | "another One", env => withOtherOne env
   | "another One under this header", env => return headed (fun _ => env.header) (← withOtherOne env)

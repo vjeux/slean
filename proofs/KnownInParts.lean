@@ -51,9 +51,10 @@ the count before it reads that. So where the count is two and the map is said to
 | `s.table p` | `ports/slean-kernel-lean/src/known.rs` `Known::each` | `74b6fcd6` |
 | who asks: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
-| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f8f5b67c` |
+| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `60cfdfc8` |
 | who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `0921d645` |
 | who walks: the environments of one import | `ports/slean-kernel-lean/src/records.rs` `over` | `4dccb563` |
+| who walks: whether there are any of another one | `ports/slean-kernel-lean/src/records.rs` `are_others` | `5126714b` |
 -/
 
 namespace KnownInParts
