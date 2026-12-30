@@ -35,7 +35,7 @@ unsafe def oneByOne (leak : Bool) : IO Unit := IO.FS.withTempDir fun dir => do
   let saved ← searchPathRef.get
   let file := dir / "FreedOne.olean"
   let written (n : Nat) : IO ByteArray := do
-    saveModuleData (dir / s!"{n}") `FreedOne (version n)
+    saveModuleDataParts `FreedOne #[(dir / s!"{n}", version n)]
     IO.FS.readBinFile (dir / s!"{n}")
   let versions ← [1, 2, 1, 3].mapM fun n => do return (n, ← written n)
   searchPathRef.set (dir :: saved)
