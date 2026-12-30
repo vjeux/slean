@@ -749,7 +749,8 @@ fn sharing_versions_and_integers_answer() {
             slean_base::lean_release::GITHASH
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
-        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
+        let libuv = slean_base::lean_release::LIBUV as usize;
+        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(libuv));
         let openssl = slean_base::lean_release::OPENSSL as usize;
         assert_eq!(lean_openssl_version(lean_box(0)), lean_box(openssl));
         let i = lean_big_int_to_int(-5);
@@ -865,14 +866,20 @@ fn platform_version_and_io_error_entries_answer() {
             None,
             "invalid argument",
         );
+        // (libuv's own numbers, which are the system's on Unix)
+        let (exists, io) = match cfg!(windows) {
+            true => (-4075, -4070),
+            false => (-libc::EEXIST, -libc::EIO),
+        };
         kind(
-            lean_decode_uv_error(-libc::EEXIST, name),
+            lean_decode_uv_error(exists, name),
             16,
             Some(b"f.txt"),
             "file already exists",
         );
-        kind(lean_decode_uv_error(-libc::EIO, name), 2, None, "i/o error");
-        // what the libuv of Lean v4.36.0 (1.48.0) has no text for, and its own number for what Linux doesn't have
+        kind(lean_decode_uv_error(io, name), 2, None, "i/o error");
+        // what the libuv of Lean's builds for Linux (1.48.0) has no text for, and its own number for what Linux doesn't have
+        #[cfg(target_os = "linux")]
         for of in [
             lean_decode_io_error(libc::ENOEXEC, name),
             lean_decode_uv_error(-libc::ENOEXEC, name),

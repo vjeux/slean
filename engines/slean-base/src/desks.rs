@@ -4819,7 +4819,10 @@ mod tests {
     fn who_sleeps_ends_for_another() {
         alone("who_sleeps_ends_for_another", || {
             crate::concurrency::set_budget(6);
-            let threads = || std::fs::read_dir("/proc/self/task").map_or(0, Iterator::count);
+            let threads = || match cfg!(target_os = "linux") {
+                true => std::fs::read_dir("/proc/self/task").map_or(0, Iterator::count),
+                false => 0,
+            };
             let all_sleep = || {
                 let is_so = || {
                     let all = lock(&SLEEPERS);

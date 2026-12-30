@@ -979,8 +979,10 @@ mod tests {
         ] {
             assert_eq!(ask(name, "/another"), None);
         }
-        let home = std::env::var("HOME").unwrap();
-        assert_eq!(ask("HOME", &home), None);
+        // (Windows has none by itself)
+        if let Ok(home) = std::env::var("HOME") {
+            assert_eq!(ask("HOME", &home), None);
+        }
     }
 
     /// spec 007 FR4: `SLEAN_LOG` names areas, each on stderr or into a file; `all` covers the
