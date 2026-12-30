@@ -456,6 +456,13 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "abort",
+        asks: "how does a process end that can't go on?",
+        // (Rust's own `abort` tells nobody on Windows: spec 044 FR40)
+        owner: &["engines/slean-os/src/lib.rs"],
+        words: &[In("std::process::abort")],
+    },
+    Question {
         name: "environment-change",
         asks: "who changes the environment?",
         owner: &["engines/slean-rt-core/src/uv/sys.rs"],

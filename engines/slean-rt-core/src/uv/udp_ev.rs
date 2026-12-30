@@ -182,7 +182,7 @@ unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int 
         ss.ss_family = family as SaFamily;
         let len = match addr_len(family) {
             Some(l) => l,
-            None => std::process::abort(),
+            None => slean_os::abort(),
         };
         bind(u, &ss as *const _ as *const SockAddr, len, reuse)
     }

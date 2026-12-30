@@ -379,7 +379,7 @@ mod unix_imp {
         };
         // SAFETY: `t` is writable for `clock_gettime`.
         if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) } != 0 {
-            std::process::abort();
+            slean_os::abort();
         }
         t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
     }

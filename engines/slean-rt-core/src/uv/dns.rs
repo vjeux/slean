@@ -82,7 +82,7 @@ fn translate_eai(err: c_int) -> c_int {
         13 if cfg!(target_os = "macos") => -3014, // EAI_PROTOCOL
         libc::EAI_SYSTEM => super::uv_errno(),
         // libuv aborts on unknown codes
-        _ => std::process::abort(),
+        _ => slean_os::abort(),
     }
 }
 

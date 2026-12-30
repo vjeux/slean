@@ -49,6 +49,12 @@ pub fn flush_stdout() {
     }
 }
 
+/// The end of a process that can't go on: by the C library's `abort`, which asks before who's to be told of it ([`fault::before_the_end`]), on each system. (Rust's own asks nobody on Windows.)
+pub fn abort() -> ! {
+    // SAFETY: it takes nothing, and doesn't return.
+    unsafe { libc::abort() }
+}
+
 /// The variables that a new program is to have, as Windows wants them: each `NAME=value` with a zero behind it, by the order of their names, and one zero more. (Its own functions look no further than to where a name
 /// would be.)
 #[cfg(windows)]
