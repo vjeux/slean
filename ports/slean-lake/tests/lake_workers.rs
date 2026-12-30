@@ -712,6 +712,10 @@ fn refused_beside(beside: usize) {
         thread.join().unwrap();
     };
     let half = (beside + 1) / 2;
+    // (between its try and the new limit it can lose the processor)
+    while at_most() == u64::MAX {
+        std::thread::yield_now();
+    }
     for left in (half..=beside).rev() {
         std::thread::sleep(std::time::Duration::from_millis(100));
         let is = (tries.load(Ordering::SeqCst), at_most());
