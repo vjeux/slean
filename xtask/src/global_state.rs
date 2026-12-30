@@ -124,7 +124,6 @@ const NEVER_LEFT: &[&str] = &[
     "slean-install",
     "slean-leanexport",
     "slean-oracle",
-    "slean-snapshot",
     "slean-test-env",
 ];
 

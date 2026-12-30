@@ -1,4 +1,4 @@
--- spec 032: the candidate tactics of the Mathlib snapshot benchmark, one per line, tried on
+-- spec 033: the candidate tactics of the Mathlib benchmark, one per line, tried on
 -- every hole of mathlib_bench.lean.
 simp
 norm_num

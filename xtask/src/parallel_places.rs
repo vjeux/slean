@@ -380,7 +380,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "editor",
-        code: "slean-rt-core task.rs; Lean's Server/FileWorker.lean and Server/Requests.lean; slean-lean server/snapshot_rpc.rs",
+        code: "slean-rt-core task.rs; Lean's Server/FileWorker.lean and Server/Requests.lean",
         piece: "a request; what's elaborated behind the cursor. Both are tasks of the same manager, and none goes first but by its priority",
         left: "that somebody waits at the screen for the one and nobody for the other",
         gains: Input {

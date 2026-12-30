@@ -69,7 +69,6 @@ const FILES: &[(&str, &[Part])] = &[
     ("ports/slean-lake/", &[Lake]),
     ("engines/slean-install/", &[Lake]),
     ("engines/slean-record/", &[Elaborator, Editor]),
-    ("engines/slean-snapshot/", &[Editor]),
     ("engines/slean-oracle/", &[Elaborator, Kernel, Compiler]),
     ("tests/kernel-fuzz/", &[Kernel]),
     ("tests/precompile/", &[Compiler]),

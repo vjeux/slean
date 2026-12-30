@@ -152,7 +152,6 @@ mod skip_plans;
 mod skip_replay;
 mod slean_format;
 mod small_modules;
-mod snapshot;
 mod soundness_corpus;
 mod soundness_packages;
 mod specs;
@@ -289,7 +288,6 @@ fn usage() -> String {
         elab_smoke::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
-        snapshot::USAGE,
         verify_batch::USAGE,
         repl_diff::USAGE,
         abi_gen::USAGE,
@@ -579,7 +577,6 @@ fn main() {
         Some("elab-smoke") => elab_smoke::run_cmd(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),
-        Some("snapshot") => snapshot::run_cmd(args),
         Some("verify-batch") => verify_batch::run_cmd(args),
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),

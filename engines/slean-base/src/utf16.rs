@@ -1,4 +1,4 @@
-//! spec 031 FR99, spec 032 FR11: how many columns a text takes for an editor, which counts them in UTF-16 units: two for a
+//! spec 031 FR99: how many columns a text takes for an editor, which counts them in UTF-16 units: two for a
 //! character past U+FFFF, one for any other. The one place that knows it; Lean's own functions
 //! (`Lean/Data/Lsp/Utf16.lean`, slean-lean's `lsp_utf16`) go over texts with it, with numbers of any size.
 
@@ -47,7 +47,7 @@ pub fn char_at(s: &[u8], i: usize) -> (usize, u64) {
 mod tests {
     use super::*;
 
-    /// spec 032 FR11: a character past U+FFFF has two columns, which the bytes it begins with say too.
+    /// spec 031 FR99: a character past U+FFFF has two columns, which the bytes it begins with say too.
     #[test]
     fn a_surrogate_pair_is_two_columns() {
         for (c, bytes, is) in [

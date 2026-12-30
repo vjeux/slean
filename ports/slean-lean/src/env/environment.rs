@@ -4946,7 +4946,7 @@ pub fn realize_slot(
     })
 }
 
-/// spec 034 FR15, spec 032 FR3: `env` with a table of derived facts of its own, empty, for one command
+/// spec 034 FR15: `env` with a table of derived facts of its own, empty, for one command
 /// or tactic: it sees none that another on the same environment derived, about an imported constant
 /// or about one the environment declares ([`own_local_map`]), and leaves none. (Those the
 /// environment holds as constants stay.)

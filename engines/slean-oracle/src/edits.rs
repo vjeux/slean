@@ -3,8 +3,8 @@
 //! the same directory, whose outputs must be identical: every file of `.lake/build` byte for
 //! byte (`.olean` parts, `.ilean`, `.ir`, C, hashes; not Lake's `.trace` and `.log.json`
 //! files, which record times) and the build's messages (without Lake's progress lines and
-//! build times). The slean side builds with `slean build`, the reference side with Lake, whose
-//! own incremental builds are the positive control.
+//! build times). Each side builds with its own `lake build`; the reference side's incremental builds
+//! are the positive control.
 //!
 //! Edits: add a declaration, edit its proof, edit its statement, delete it, use it from an
 //! importing module, insert blank lines (every later position moves), add an `open`, add an
@@ -396,20 +396,8 @@ fn edit(dir: &Path, t: &EditsTask, rng: &mut Random, st: &mut State) -> Result<S
     }
 }
 
-/// Whether a line is `slean build`'s closing summary (`42 modules: 38 up to date, 4 built, 0
-/// failed (13.193 s, …)`), which reports times and counts of work done, not messages.
-fn slean_build_summary(l: &str) -> bool {
-    let Some((n, rest)) = l.split_once(" modules: ") else {
-        return false;
-    };
-    n.chars().all(|c| c.is_ascii_digit())
-        && rest.contains(" up to date, ")
-        && rest.contains(" built, ")
-        && rest.contains(" failed (")
-}
-
-/// The messages of a build log: the stacks of panics (spec 040 FR102), Lake's progress lines,
-/// `slean build`'s summary and build times dropped, sorted.
+/// The messages of a build log: the stacks of panics (spec 040 FR102), Lake's progress lines and
+/// build times dropped, sorted.
 pub fn build_messages(log: &str) -> Vec<String> {
     let log = crate::normalize::without_backtraces(log);
     let mut out: Vec<String> = log
@@ -422,7 +410,6 @@ pub fn build_messages(log: &str) -> Vec<String> {
                 || l.starts_with('⣿')
                 || l.starts_with("Build completed")
                 || l.starts_with("Some required targets logged failures")
-                || slean_build_summary(l)
                 || l.trim().is_empty())
         })
         .map(|l| l.to_string())
@@ -558,11 +545,10 @@ fn run_sequence(
     let build_spec = |one_thread: bool| -> Spec {
         let spec = match (&ctx.slean, slean_side) {
             (Some(sl), true) => {
-                let s = sl
-                    .apply(toolchain::clean_env(Spec::new(&sl.bin, &dir)))
+                let lake = Spec::new(sl.bin.with_file_name("lake"), &dir);
+                sl.apply(toolchain::clean_env(lake))
                     .arg("build")
-                    .env("PATH", ctx.reference.path_var());
-                if one_thread { s.arg("-j").arg("1") } else { s }
+                    .env("PATH", ctx.reference.path_var())
             }
             _ => ctx.reference.spec("lake", &dir).arg("build"),
         };
@@ -703,7 +689,7 @@ fn run_sequence(
     })
 }
 
-/// Runs the sequence with Lake (the positive control) and with `slean build`.
+/// Runs the sequence with stock Lake (the positive control) and with slean's.
 pub fn check(ctx: &Ctx, item: &Item, t: &EditsTask) -> Result<ItemResult, String> {
     let r = run_sequence(ctx, item, t, false)?;
     let mut res = ItemResult {
@@ -744,10 +730,5 @@ mod tests {
         let a = "✔ [1/2] Built A (1.0s)\nwarning: ./A.lean:1:0: x\n⚠ [2/2] Replayed B\nwarning: ./B.lean:2:0: y\nBuild completed successfully (2 jobs).\n";
         let b = "warning: ./B.lean:2:0: y\n✔ [2/2] Built B (3.1s)\nwarning: ./A.lean:1:0: x\nBuild completed successfully (2 jobs).\n";
         assert_eq!(build_messages(a), build_messages(b));
-        let c = "warning: ./A.lean:1:0: x\nwarning: ./B.lean:2:0: y\n42 modules: 38 up to date, 4 built, 0 failed (13.193 s, 0.082 s loading the workspace)\n";
-        assert_eq!(build_messages(a), build_messages(c));
-        assert!(!slean_build_summary(
-            "x modules: 1 up to date, 2 built, 0 failed (1 s)"
-        ));
     }
 }
