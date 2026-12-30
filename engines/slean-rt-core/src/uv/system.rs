@@ -350,34 +350,54 @@ pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
     ok_unit(set_priority_of(pid, priority))
 }
 
-/// What `pid` names of this process, if anything: the process, by its id, and with 0 the calling thread on
-/// Linux (where a priority is a thread's, and the process's its main thread's), elsewhere the process too.
-fn of_this_process(pid: u64) -> Option<u64> {
-    let process = u64::from(crate::own_pid::told());
+/// spec 044 FR8: what has a priority, of what a run has itself that shares its process with others.
+enum Own {
+    /// The process that stands for its own ([`crate::own_pid`]).
+    Process,
+    /// The calling thread, of this id.
+    Thread(u64),
+}
+
+/// What `pid` names of the run's own, if it's one that shares its process: its process, by the id that it was told, and with 0 the calling thread on Linux, where a priority is a
+/// thread's (and a process's its main thread's), elsewhere its process, too.
+fn own(pid: u64) -> Option<Own> {
+    if !crate::session::shares_process() {
+        return None;
+    }
     match pid {
-        0 if cfg!(target_os = "linux") => Some(crate::io::thread_id()),
-        0 => Some(process),
-        _ => (pid == process).then_some(process),
+        0 if cfg!(target_os = "linux") => Some(Own::Thread(crate::io::thread_id())),
+        0 => Some(Own::Process),
+        _ => (crate::own_pid::told().map(u64::from) == Some(pid)).then_some(Own::Process),
     }
 }
 
-/// The priority of the process `pid`: the one the bound session gave it (spec 044 FR8), when it is its own and shares the process.
+/// The priority of the process `pid`.
 fn priority_of(pid: u64) -> Result<i32, i32> {
-    match of_this_process(pid).and_then(crate::session::priority) {
-        Some(p) => Ok(p),
-        None => sys::getpriority(pid as i32),
+    match own(pid) {
+        // (before the run has asked for its process there's none, and it would have the priority of the one that they share, which would have started it)
+        Some(Own::Process) => sys::getpriority(crate::own_pid::told().unwrap_or(0) as i32),
+        Some(Own::Thread(id)) if let Some(p) = crate::session::priority(id) => Ok(p),
+        _ => sys::getpriority(pid as i32),
     }
 }
 
 /// Gives the process `pid` the priority `priority`.
 fn set_priority_of(pid: u64, priority: i32) -> Result<(), i32> {
-    let own = of_this_process(pid).filter(|_| crate::session::shares_process());
-    let Some(id) = own else {
-        crate::runs::effect();
-        return sys::setpriority(pid as i32, priority);
+    let id = match own(pid) {
+        Some(Own::Process) => {
+            return match crate::own_pid::id() {
+                // (the run is over: it has left for a process of its own, or could be given none)
+                0 => Err(UV_EINVAL),
+                id => sys::setpriority(id as i32, priority),
+            };
+        }
+        Some(Own::Thread(id)) => id,
+        None => {
+            crate::runs::effect();
+            return sys::setpriority(pid as i32, priority);
+        }
     };
-    // spec 044 FR8: the session shares this process with others, which keep theirs: the system is asked on a thread that ends here, and the session
-    // keeps the answer. (That's right on Linux, where a priority is a thread's. Runs share a process nowhere else.)
+    // The system is asked on a thread that ends here, and the session keeps the answer: this one does others' work later, and couldn't take the number back.
     let own = crate::session::priority(id);
     slean_base::thread::spawn(move || {
         if let Some(p) = own {
@@ -494,35 +514,6 @@ mod tests {
     fn a_session_has_no_title() {
         let title = crate::session::Session::new().run(has_title).unwrap();
         assert_eq!((title, has_title()), (Err(UV_ENOBUFS), Ok(())));
-    }
-
-    /// spec 044 FR8: a session that shares its process has a priority of its own: one that a module gave itself was the next modules' too. (Linux', as
-    /// what shares a process is: [`set_priority_of`].)
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_session_that_shares_a_process_has_a_priority_of_its_own() {
-        let pid = u64::from(std::process::id());
-        let before = priority_of(0).unwrap();
-        let run = |f: &dyn Fn()| {
-            let s = crate::session::Session::new();
-            s.shares_process(false);
-            s.run(f).unwrap()
-        };
-        run(&|| {
-            assert_eq!(priority_of(pid), Ok(before));
-            assert_eq!(set_priority_of(pid, before + 3), Ok(()));
-            assert_eq!(priority_of(pid), Ok(before + 3));
-            // out of range: refused, and nothing changes
-            assert_eq!(set_priority_of(pid, 40), Err(UV_EINVAL));
-            assert_eq!(priority_of(pid), Ok(before + 3));
-            // 0: the calling thread, which is not the process's main one here
-            assert_eq!(priority_of(0), Ok(before));
-            assert_eq!(set_priority_of(0, before + 5), Ok(()));
-            assert_eq!(priority_of(0), Ok(before + 5));
-            assert_eq!(priority_of(pid), Ok(before + 3));
-        });
-        run(&|| assert_eq!(priority_of(pid), Ok(before)));
-        assert_eq!((priority_of(0), priority_of(pid)), (Ok(before), Ok(before)));
     }
 
     /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset

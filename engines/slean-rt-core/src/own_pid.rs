@@ -54,11 +54,9 @@ pub(crate) fn id() -> u32 {
     }
 }
 
-/// The process id that [`id`] told the code running here; before it asked, this process's.
-pub(crate) fn told() -> u32 {
-    let of = |idle: &OnceLock<Option<Idle>>| idle.get()?.as_ref().map(|idle| idle.id);
-    let own = crate::session::bound().then(|| IDLE.with(of)).flatten();
-    own.unwrap_or_else(std::process::id)
+/// The process id that [`id`] told the run here, which shares its process with others, once it has asked. (The id of the process that they share is another one's to it: its parent's.)
+pub(crate) fn told() -> Option<u32> {
+    IDLE.with(|idle| idle.get()?.as_ref().map(|idle| idle.id))
 }
 
 /// The run `s` ends as if its process had been killed: no process could be started for it, so there is no

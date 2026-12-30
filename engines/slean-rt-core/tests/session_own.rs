@@ -824,9 +824,80 @@ fn a_run_alone_in_its_process_gives_it_its_priority() {
     });
 }
 
+/// spec 044 FR8: a run that shares its process has a priority of its own, which the process has that stands for it (FR49). One that a module gave itself was the next modules' too, and on
+/// macOS, where a priority is a whole process's, the build's. With 0 it's the calling thread's on Linux, which goes on with other runs' work, and elsewhere the process's. The process that
+/// they share is the run's parent, whose priority it may ask for and change.
+#[test]
+fn a_run_that_shares_a_process_has_a_priority_of_its_own() {
+    /// `osGetPriority`, and what the system says.
+    fn of(id: u32) -> (i32, i32) {
+        // SAFETY: an owned `IO` result that holds an `Int64`, read and released; and a question to the system.
+        unsafe {
+            let r = uv::system::lean_uv_os_getpriority(u64::from(id));
+            assert!(lean_io_result_is_ok(r));
+            let says = lean_unbox_uint64(lean_io_result_get_value(r)) as i32;
+            lean_dec(r);
+            (
+                says,
+                libc::getpriority(libc::PRIO_PROCESS, id as libc::id_t),
+            )
+        }
+    }
+    /// `osSetPriority`: whether it's done.
+    fn set(id: u32, priority: i32) -> bool {
+        // SAFETY: an owned `IO` result, released.
+        unsafe {
+            let r = uv::system::lean_uv_os_setpriority(u64::from(id), i64::from(priority));
+            let is_done = lean_io_result_is_ok(r);
+            lean_dec(r);
+            is_done
+        }
+    }
+    in_a_child(
+        "a_run_that_shares_a_process_has_a_priority_of_its_own",
+        || {
+            const LINUX: bool = cfg!(target_os = "linux");
+            let builds = || (of(0), of(std::process::id()));
+            let before = builds();
+            let (as_it_was, _) = of(0);
+            let more = move |n: i32| (as_it_was + n).min(19);
+            for _ in 0..2 {
+                let r = run_apart(&sharing(false), move || {
+                    let id = process_id();
+                    assert_eq!((of(0).0, of(id).0), (as_it_was, as_it_was));
+                    assert!(set(id, more(3)));
+                    assert_eq!(of(id), (more(3), more(3)));
+                    // out of range: refused, and nothing changes
+                    assert!(!set(id, 40) && of(id).0 == more(3));
+                    assert_eq!(of(0).0, if LINUX { as_it_was } else { more(3) });
+                    assert!(set(0, more(5)));
+                    assert_eq!(of(0).0, more(5));
+                    assert_eq!(of(id).0, if LINUX { more(3) } else { more(5) });
+                });
+                r.unwrap().unwrap();
+                assert_eq!(
+                    builds(),
+                    before,
+                    "the process that they share keeps its own"
+                );
+            }
+            // one that may leave asks for its own here, and leaves to change its process's
+            let asks = run_apart(&sharing(true), || (of(0).0, session::may_leave()));
+            assert_eq!(asks.unwrap(), Ok((as_it_was, true)));
+            if !LINUX {
+                let left = run_apart(&sharing(true), move || set(0, more(3)));
+                assert_eq!((left.unwrap(), builds()), (Err(Ended::Left), before));
+            }
+            let parent = std::process::id();
+            let r = run_apart(&sharing(true), move || (set(parent, more(7)), of(parent).0));
+            assert_eq!(r.unwrap(), Ok((true, more(7))));
+            assert_eq!(of(parent), (more(7), more(7)));
+        },
+    );
+}
+
 /// spec 044 FR49: a run that shares a process is its child, as Lake's process has started it in stock Lean's
-/// build. Its priority is its own, by the id it was told too, and it is refused a signal to wait for,
-/// whose handler would be every run's.
+/// build, and it is refused a signal to wait for, whose handler would be every run's.
 #[test]
 fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
     in_a_child(
@@ -849,10 +920,7 @@ fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
                     assert_eq!(parent, u64::from(std::process::id()));
                     let id = number(uv::system::lean_uv_os_getpid());
                     assert_eq!(id, u64::from(process_id()));
-                    let before = libc::getpriority(libc::PRIO_PROCESS, 0);
-                    lean_dec(uv::system::lean_uv_os_setpriority(id, 19));
-                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 19);
-                    assert_eq!(libc::getpriority(libc::PRIO_PROCESS, 0), before);
+
                     let signal = uv::signal::lean_uv_signal_mk(libc::SIGUSR1 as u32, 0);
                     assert!(lean_io_result_is_ok(signal));
                     let waits = uv::signal::lean_uv_signal_next(lean_io_result_get_value(signal));
