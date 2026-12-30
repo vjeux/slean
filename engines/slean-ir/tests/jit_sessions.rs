@@ -18,7 +18,8 @@ use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Arg, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal, Param, Terminal,
+    Arg, CtorInfo, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal, Param,
+    Terminal,
 };
 
 thread_local! {
@@ -204,6 +205,7 @@ fn setup() {
             hold,
             hold_init: hold,
             own_process: |_, _| Ok(()),
+            free_elsewhere: drop,
         });
     });
 }
@@ -793,6 +795,83 @@ fn a_closure_of_an_ended_session_runs_its_modules_function() {
     assert_eq!(ran, 1);
 }
 
+/// spec 015 FR9: a closure that one session made runs others of its in a session after it, on an evaluation that knows their environment by the first one's
+/// number alone; and meanwhile the session that made them ends, so that the number is nobody's any more. They go straight into their functions' code, and
+/// `SLEAN_DEBUG=recheck` finds that it's the evaluation which they would run on otherwise, too.
+#[test]
+fn a_closure_of_another_session_goes_straight_in_on_the_right_evaluation() {
+    const NAME: &str = "a_closure_of_another_session_goes_straight_in_on_the_right_evaluation";
+    if std::env::var("SLEAN_DEBUG").is_err() {
+        // (the switch is read once: a process of its own has it)
+        let mut own = std::process::Command::new(std::env::current_exe().expect("this program"));
+        let own = own.args(["--exact", NAME]).env("SLEAN_DEBUG", "recheck");
+        let out = own.output().expect("it runs");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+    setup();
+    let name = |f: &str| Name::from_dotted(&format!("Runs.{f}"));
+    let object = |x| Param {
+        x,
+        borrow: false,
+        ty: IrType::Object,
+    };
+    // `both f g x := g (f x)`, `runs f x := f x` and `same x := x`
+    let decl = |f: &str, params: u32, does: &[Expr]| {
+        let last = params + does.len() as u32;
+        let instrs = (params + 1..).zip(does);
+        let d = Decl::Fdecl {
+            name: name(f),
+            params: (1..=params).map(object).collect(),
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: instrs
+                    .map(|(x, e)| Instr::Vdecl(x, IrType::Object, e.clone()))
+                    .collect(),
+                term: Terminal::Ret(Arg::Var(last)),
+            },
+            info: info(last),
+        };
+        (name(f), Arc::new(d))
+    };
+    let ap = |f, x| Expr::Ap(f, vec![Arg::Var(x)]);
+    let decls = [
+        decl("both", 3, &[ap(1, 3), ap(2, 4)]),
+        decl("runs", 2, &[ap(1, 2)]),
+        decl("same", 1, &[]),
+    ];
+    let env = Arc::new(IdEnv::new(7602, HashMap::from(decls)));
+    let [both, runs, same] = ["both", "runs", "same"].map(|f| intern(&name(f)));
+    for f in [both, runs, same] {
+        let code = env.code(f).expect("its code");
+        slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+        assert_eq!(code.jit_code().map(|jit| jit.tells), Some(f != same));
+    }
+    /// A function of C's, by which the session that made the closures ends.
+    extern "C" fn ends(x: Obj) -> Obj {
+        slean_ir::interp::forget_session(76);
+        x
+    }
+    bind(76);
+    let c = slean_ir::interp::with_interpreter(env, None, |i| {
+        let [once, twice] = [(); 2].map(|()| {
+            let inner = i.pap(same, &mut []);
+            i.pap(runs, &mut [inner])
+        });
+        // SAFETY: a new closure over a function that takes and gives an object.
+        let ends = unsafe { abi::lean_alloc_closure(ends as *mut std::ffi::c_void, 1, 0) };
+        let then = i.pap(both, &mut [ends, twice]);
+        i.pap(both, &mut [once, then])
+    });
+    bind(77);
+    let ran = apply(c);
+    bind(0);
+    assert_eq!(ran, 1);
+}
+
 /// spec 044 FR33, FR34: a closure over a function of the module that its session elaborated, or of a module
 /// whose version nothing tells, knows it by its name: the session's import has it before what the session
 /// ran on last.
@@ -1099,4 +1178,246 @@ fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
         assert_eq!(function_of(of_native), entry, "compiled code's");
         assert_eq!(apply(of_native), 10);
     });
+}
+
+/// How often `At.next` was called, which gives that.
+static NEXT: AtomicUsize = AtomicUsize::new(100);
+
+extern "C" fn next_boxed(_: Obj) -> Obj {
+    abi::lean_box(NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// An environment that is two objects, as one over Lean's is: a closure of the interpreter's that's made there holds those, or in a session its number.
+struct OfObjects([usize; 2], Decls);
+
+impl OfObjects {
+    /// One of the declarations `decls`, whose codes are `codes`.
+    fn new(decls: HashMap<Name, Arc<Decl>>, codes: Codes) -> Arc<OfObjects> {
+        // SAFETY: two new objects, which nobody frees.
+        let object = || unsafe { abi::lean_alloc_ctor(0, 0, 0) } as usize;
+        let env = Arc::new(OfObjects([object(), object()], Decls { decls, codes }));
+        all_of_objects().lock().unwrap().push(env.clone());
+        env
+    }
+
+    fn again(&self) -> OfObjects {
+        let Decls { decls, codes } = &self.1;
+        let (decls, codes) = (decls.clone(), codes.clone());
+        OfObjects(self.0, Decls { decls, codes })
+    }
+}
+
+fn all_of_objects() -> &'static Mutex<Vec<Arc<OfObjects>>> {
+    static ALL: Mutex<Vec<Arc<OfObjects>>> = Mutex::new(Vec::new());
+    &ALL
+}
+
+impl Env for OfObjects {
+    fn code(&self, f: FnId) -> Option<Arc<Code>> {
+        self.1.code(f)
+    }
+    fn symbol_stem(&self, f: &Name) -> String {
+        self.1.symbol_stem(f)
+    }
+    fn export_name(&self, n: &Name) -> Option<String> {
+        self.1.export_name(n)
+    }
+    fn has_init_attr(&self, n: &Name) -> bool {
+        self.1.has_init_attr(n)
+    }
+    fn regular_init_fn_name(&self, n: &Name) -> Option<Name> {
+        self.1.regular_init_fn_name(n)
+    }
+    fn sorry_dep(&self, n: &Name) -> Option<Name> {
+        self.1.sorry_dep(n)
+    }
+    fn main_returns_uint32(&self) -> bool {
+        false
+    }
+    fn identity(&self) -> (usize, usize) {
+        self.0.into()
+    }
+    fn closure_ctx(&self) -> (Obj, Obj) {
+        // SAFETY: a reference of the closure's to each, which the test never frees.
+        self.0
+            .map(|o| unsafe {
+                abi::lean_inc(o as Obj);
+                o as Obj
+            })
+            .into()
+    }
+    fn shared(&self) -> Option<Arc<SharedEnv>> {
+        Some(Arc::new(self.again()))
+    }
+}
+
+impl JitEnv for OfObjects {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.1.body(f)
+    }
+}
+
+/// What the test's closures are of: `At.next ◾`, an extern that gives another number each time; the constant `At.tick := At.next ◾`; `At.look x := At.tick`;
+/// `At.twice f x := (f x, f x)`; and `At.mk f := pap At.twice f`.
+fn ticks() -> HashMap<Name, Arc<Decl>> {
+    let name = |f: &str| Name::from_dotted(&format!("At.{f}"));
+    let param = |x, ty| Param {
+        x,
+        borrow: false,
+        ty,
+    };
+    let object = |x| param(x, IrType::Object);
+    // (`first` is what it does before)
+    let decl = |f: &str, params: Vec<Param>, first: Option<Instr>, does: Vec<Expr>| {
+        let from = params.len() as u32 + 1;
+        let last = from + does.len() as u32 - 1;
+        let bind = |(x, e)| Instr::Vdecl(x, IrType::Object, e);
+        let d = Decl::Fdecl {
+            name: name(f),
+            params,
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: first
+                    .into_iter()
+                    .chain((from..).zip(does).map(bind))
+                    .collect(),
+                term: Terminal::Ret(Arg::Var(last)),
+            },
+            info: info(last),
+        };
+        (name(f), Arc::new(d))
+    };
+    // (each call takes a reference of the closure)
+    let inc = Instr::Inc {
+        x: 1,
+        n: 1,
+        check: true,
+        persistent: false,
+    };
+    let next = Decl::Extern {
+        name: name("next"),
+        params: vec![param(1, IrType::Erased)],
+        ty: IrType::Object,
+        ext: vec![ExternEntry::Standard(
+            Name::from_dotted("c"),
+            "jit_sessions_test_next".into(),
+        )],
+    };
+    let ap = || Expr::Ap(1, vec![Arg::Var(2)]);
+    let pair = Expr::Ctor(
+        CtorInfo {
+            name: name("pair"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        },
+        vec![Arg::Var(3), Arg::Var(4)],
+    );
+    HashMap::from([
+        (name("next"), Arc::new(next)),
+        decl(
+            "tick",
+            vec![],
+            None,
+            vec![Expr::Fap(name("next"), vec![Arg::Erased])],
+        ),
+        decl(
+            "look",
+            vec![object(1)],
+            None,
+            vec![Expr::Fap(name("tick"), vec![])],
+        ),
+        decl(
+            "twice",
+            vec![object(1), object(2)],
+            Some(inc),
+            vec![ap(), ap(), pair],
+        ),
+        decl(
+            "mk",
+            vec![object(1)],
+            None,
+            vec![Expr::Pap(name("twice"), vec![Arg::Var(1)])],
+        ),
+    ])
+}
+
+/// The two that `c` gives, a closure over `At.twice` that lacks its last argument.
+fn both(c: Obj) -> [usize; 2] {
+    // SAFETY: a live closure, with a reference for the call; it gives a constructor object of two scalars.
+    unsafe {
+        abi::lean_inc(c);
+        let r = abi::lean_apply_n(c, 1, [abi::lean_box(1)].as_mut_ptr());
+        [0, 1].map(|i| abi::lean_unbox(abi::lean_ctor_get(r, i)))
+    }
+}
+
+/// spec 015 FR9: a closure over a compiled function that runs a closure is an evaluation's of the environment that it was made in: of the one that's on, where
+/// that's of the same one, which it goes straight into; else of one of its own, and then both calls of what it runs are in that. So it is whoever made it,
+/// the interpreter or compiled code, in a session and without one, and once it's saved.
+#[test]
+fn a_closure_that_holds_its_environment_runs_there() {
+    setup();
+    abi::register_symbol("l_At_next___boxed", next_boxed as *const () as usize);
+    slean_ir::interp::set_lean_env_factory(|a, b| {
+        let of = [a as usize, b as usize];
+        let all = all_of_objects().lock().unwrap();
+        let its = all.iter().find(|e| e.0 == of).expect("of the test's");
+        Arc::new(its.again())
+    });
+    let codes: Codes = Default::default();
+    let env = OfObjects::new(ticks(), codes.clone());
+    let other = OfObjects::new(ticks(), codes);
+    let [look, twice, mk] =
+        ["look", "twice", "mk"].map(|f| intern(&Name::from_dotted(&format!("At.{f}"))));
+    let entry = |f: FnId| {
+        let code = env.code(f).unwrap();
+        slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+        code.jit_code()
+    };
+    assert!(entry(look).is_none(), "it reads what's another each time");
+    entry(twice).expect("compiled");
+    let mk = entry(mk).expect("compiled").unboxed;
+    // SAFETY: native code of a function that takes and returns an object, kept for the process.
+    let mk = unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(mk) };
+    let now = || NEXT.load(Ordering::Relaxed);
+    for session in [0, 81] {
+        bind(session);
+        let made = slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+            let looks = || i.pap(look, &mut []);
+            let made = [i.pap(twice, &mut [looks()]), mk(looks())];
+            // SAFETY: the interpreter's constant.
+            let here = abi::lean_unbox(i.load_const(intern(&Name::from_dotted("At.tick"))) as Obj);
+            for c in made {
+                assert_eq!(slean_ir::interp::context_of(function_of(c)), 2);
+                // SAFETY: a live closure.
+                let first = unsafe { abi::lean_closure_get(c, 0) };
+                assert_eq!(abi::lean_is_scalar(first), session != 0, "its number");
+                assert_eq!(both(c), [here; 2], "in the evaluation that's on");
+            }
+            made
+        });
+        for c in made {
+            let next = now();
+            assert_eq!(both(c), [next; 2], "in one of its own");
+            slean_ir::interp::with_interpreter(other.clone(), None, |i| {
+                let tick = intern(&Name::from_dotted("At.tick"));
+                let theirs = abi::lean_unbox(i.load_const(tick) as Obj);
+                assert_eq!(both(c), [theirs + 1; 2], "not in another environment's");
+            });
+            // SAFETY: a live closure.
+            let saved =
+                unsafe { slean_ir::interp::stub_of_compiled(c) }.expect("the interpreter's");
+            assert!(slean_ir::interp::is_stub_fn(function_of(saved)));
+            let next = now();
+            assert_eq!(both(saved), [next; 2], "in one of its own, too");
+            slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+                let tick = intern(&Name::from_dotted("At.tick"));
+                let here = abi::lean_unbox(i.load_const(tick) as Obj);
+                assert_eq!([both(c), both(saved)], [[here; 2]; 2], "a later one");
+            });
+        }
+    }
+    bind(0);
 }

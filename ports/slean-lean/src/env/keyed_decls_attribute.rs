@@ -587,12 +587,8 @@ pub fn init(
         kda_export_entry_lam_pap().into_obj(),
     );
     let ext = scoped::register_scoped_env_extension_unsafe(d)?;
-    {
-        use crate::env::parallel_import::{Step, note_step};
-        use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
-        let table = lean_obj::Shared::new(table_ref.clone());
-        note_step(::lean_obj::retype_ref(ext.ext()), Step::Fold(vec![table]));
-    }
+    // (`mkInitial` begins with the table, and `ofOLeanEntry` evaluates what its entry names)
+    crate::env::parallel_import::note_reads(&ext, &[&table_ref]);
     let ext = ext.into_obj();
     if !matches!(
         df.builtin_name().view(),

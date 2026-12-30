@@ -262,13 +262,18 @@ pub struct OrderedDecls {
     pub duplicates: Vec<(NameId, u32)>,
 }
 
-/// Whether Lean's `Replay` checks what `d` declares, or a part of it: nothing that is unsafe or partial.
+/// Whether Lean's `Replay` checks the constant `c`: none that is unsafe or partial.
+pub fn is_replayed(c: &decl::ConstantInfo) -> bool {
+    match c {
+        decl::ConstantInfo::Defn(d) => d.safety == decl::DefinitionSafety::Safe,
+        c => !c.is_unsafe(),
+    }
+}
+
+/// Whether it checks what `d` declares, or a part of it.
 pub fn replayed(d: &ExportDecl) -> bool {
     match d {
-        ExportDecl::Constant(decl::ConstantInfo::Defn(d)) => {
-            d.safety == decl::DefinitionSafety::Safe
-        }
-        ExportDecl::Constant(c) => !c.is_unsafe(),
+        ExportDecl::Constant(c) => is_replayed(c),
         ExportDecl::Inductive { types, ctors, recs } => {
             types.iter().any(|t| !t.is_unsafe)
                 || ctors.iter().any(|c| !c.is_unsafe)

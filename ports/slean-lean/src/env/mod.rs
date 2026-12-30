@@ -43,6 +43,7 @@ pub mod label_attribute;
 pub mod label_attribute_startup;
 pub mod load_dynlib;
 pub mod log;
+pub mod made_of;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;

@@ -532,9 +532,6 @@ pub fn attribute_recursor_get_major_pos(
 /// The compiled entries.
 pub mod exports {
 
-    pub fn motive_pos(info: &RecursorInfo) -> Nat {
-        super::motive_pos(info)
-    }
     pub fn get_major_pos_q(env: Environment, decl_name: Name) -> lean_types::Option<Nat> {
         lean_types::Option::from_option(super::get_major_pos_q(env, decl_name))
     }

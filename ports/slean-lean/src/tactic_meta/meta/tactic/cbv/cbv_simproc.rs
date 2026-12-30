@@ -512,7 +512,7 @@ fn get_cbv_simproc_from_decl(
 }
 
 /// `toCbvSimprocEntry e`: `{ toCbvSimprocOLeanEntry := e, proc := 'getCbvSimprocFromDecl e.declName' }`.
-fn to_cbv_simproc_entry(
+pub(crate) fn to_cbv_simproc_entry(
     e: CbvSimprocOLeanEntry,
     ctx: &lean_types::lean::environment::Context,
 ) -> Result<CbvSimprocEntry, IoError> {
@@ -522,7 +522,7 @@ fn to_cbv_simproc_entry(
 
 /// `addCbvSimprocAttrCore declName kind phase`: the declaration's simproc (evaluated through
 /// `ImportM` at the current environment and options) registered under its declared keys.
-fn add_cbv_simproc_attr_core(
+pub(crate) fn add_cbv_simproc_attr_core(
     c: &mut CoreM<'_>,
     decl_name: Name,
     kind: lean_types::lean::attributes::AttributeKind,
@@ -560,16 +560,6 @@ pub mod exports {
     use super::*;
     use lean_types::init::prelude::PUnit;
 
-    /// `addCbvSimprocAttrCore declName kind phase` (`CoreM`).
-    pub fn add_cbv_simproc_attr_core(
-        c: &mut CoreM<'_>,
-        decl_name: Name,
-        kind: lean_types::lean::attributes::AttributeKind,
-        phase: CbvSimprocPhase,
-    ) -> CoreResult<()> {
-        super::add_cbv_simproc_attr_core(c, decl_name, kind, phase)
-    }
-
     /// `addCbvSimprocAttr declName stx attrKind` (`AttrM`): the `[cbv_simproc]` attribute's
     /// handler (its `MetaM.run {} {}` adds no context to the `CoreM` registration).
     #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.addCbvSimprocAttr", boxed, repr(x2 = u8))]
@@ -587,14 +577,6 @@ pub mod exports {
         )?;
         let phase = super::parse_cbv_simproc_phase(&crate::tactic::syntax::arg(stx, 1));
         super::add_cbv_simproc_attr_core(c, decl_name, attr_kind, phase)
-    }
-
-    /// `toCbvSimprocEntry e` (`ImportM`): an imported entry with its simproc evaluated.
-    pub fn to_cbv_simproc_entry(
-        e: CbvSimprocOLeanEntry,
-        ctx: &lean_types::lean::environment::Context,
-    ) -> Result<CbvSimprocEntry, IoError> {
-        super::to_cbv_simproc_entry(e, ctx)
     }
 
     #[lean_obj::lean_export(

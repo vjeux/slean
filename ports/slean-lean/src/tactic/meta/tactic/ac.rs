@@ -13,6 +13,7 @@ use crate::tactic::elab::tactic::basic::{get_main_goal, lift_meta_tactic1, with_
 use crate::tactic::elab::tactic::elab_term::{get_fvar_ids, throw_unsupported_syntax};
 use crate::tactic::elab::tactic::location::expand_location;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
@@ -50,12 +51,6 @@ static NAME_X: LeanStatic<Name> = LeanStatic::new();
 static NAME_INST: LeanStatic<Name> = LeanStatic::new();
 static KIND_AC_NF0: LeanStatic<Name> = LeanStatic::new();
 static TRACE_AC: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

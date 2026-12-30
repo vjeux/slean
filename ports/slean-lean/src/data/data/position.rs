@@ -70,8 +70,13 @@ pub fn of_string(s: LString) -> FileMap {
 pub fn string_to_file_map(s: LString) -> FileMap {
     of_string(s)
 }
+/// [`to_position`], as Lean code calls it.
+#[lean_obj::lean_export("Lean.FileMap.toPosition", boxed)]
+pub fn to_position_for_lean(fmap: FileMap, p: &PosRaw) -> Position {
+    crate::env::raw_fields::lines_of(&fmap, &[p]);
+    to_position(fmap, p)
+}
 /// `FileMap.toPosition fmap pos`: the line by binary search, the column in characters.
-#[lean_obj::lean_export("Lean.FileMap.toPosition", boxed, reads = file)]
 pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
     // The line starts are read in place: copying them was O(lines) per call.
     let ps = fmap.positions();

@@ -1,20 +1,11 @@
 //! Port of Lean v4.34.1's `src/Lean/Linter/Deprecated.lean` (`deprecatedAttr`'s `getParam`
 //! callback).
 
+use crate::elab::port_util::coerced_text as t;
+use crate::elab_decl::util::text as m;
 use lean_obj::{LString, Obj};
 
 type R<T> = Result<T, lean_types::lean::exception::Exception>;
-
-/// `stringToMessageData s` (an `m!` literal's piece).
-fn m(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-/// A plain string as a message (`MessageData.ofFormat (.text s)`, a string literal's coercion).
-fn t(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
-}
 
 /// The messages composed left to right (`m!` interpolation, `++`).
 fn cat(

@@ -13,12 +13,13 @@
 //! The graph is anything implementing [`ObjGraph`]; [`ImageGraph`] re-reads an existing
 //! [`Image`], which gives a byte-for-byte round trip test of this module.
 
-use crate::error::{Result, corrupt};
+use crate::error::{Error, Result, corrupt};
 use crate::header::{HEADER_SIZE, Header};
 use crate::image::{
     Image, Ptr, TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF,
     TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
 };
+use slean_base::hash::table::FxHashSet;
 use std::hash::Hash;
 
 mod pieces;
@@ -324,6 +325,28 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
     }
 }
 
+/// Whether a walk goes round for ever: a task can hold itself, by way of a cell that it got its value from. Such a walk goes ever deeper. So it's asked each time that it's twice as deep as it
+/// ever was: that finds it, whatever the number is that this begins with, and all these questions together take no more than the walk.
+pub struct Round(usize);
+
+impl Default for Round {
+    fn default() -> Round {
+        Round(64)
+    }
+}
+
+impl Round {
+    /// `open`: the objects that the walk is in by now, each held by the one before.
+    #[inline]
+    pub fn is_one<Id: Eq + Hash>(&mut self, open: impl ExactSizeIterator<Item = Id>) -> bool {
+        open.len() >= self.0 && {
+            self.0 = 2 * open.len();
+            let mut seen = FxHashSet::default();
+            !open.into_iter().all(|id| seen.insert(id))
+        }
+    }
+}
+
 /// Where a walk writes ([`walk`]).
 trait Writes<Id> {
     /// The word of the object `id`, where the walk has been there and remembers it.
@@ -397,8 +420,8 @@ enum Step<'g, Id> {
 
 /// Goes through the object `root` and what it holds, each after all that it holds itself, whose first field comes first: its word. `look` says
 /// what an object is. `None`: it couldn't. After each element of an array `rest` is asked whether it writes some of those that are left, the
-/// next ones, and gives their words; it's told how much was gone through for how many elements.
-fn walk<'g, Id: Copy + 'g, W: Writes<Id>>(
+/// next ones, and gives their words; it's told how much was gone through for how many elements. An object that holds itself is an error.
+fn walk<'g, Id: Copy + Eq + Hash + 'g, W: Writes<Id>>(
     to: &mut W,
     root: Id,
     look: impl Fn(&mut W, Id) -> Result<Option<Step<'g, Id>>>,
@@ -414,6 +437,7 @@ fn walk<'g, Id: Copy + 'g, W: Writes<Id>>(
         since: (usize, usize),
     }
     let mut open: Vec<Open<'g, Id>> = Vec::new();
+    let mut round = Round::default();
     let mut words: Vec<u64> = Vec::new();
     let mut next = Some(root);
     loop {
@@ -426,13 +450,23 @@ fn walk<'g, Id: Copy + 'g, W: Writes<Id>>(
                         to.keep(id, address);
                         words.push(address);
                     }
-                    Some(Step::Node(node, once)) => open.push(Open {
-                        id,
-                        node,
-                        once,
-                        first: words.len(),
-                        since: (to.work(), 0),
-                    }),
+                    Some(Step::Node(node, once)) => {
+                        open.push(Open {
+                            id,
+                            node,
+                            once,
+                            first: words.len(),
+                            since: (to.work(), 0),
+                        });
+                        if round.is_one(open.iter().map(|at| at.id)) {
+                            return Err(Error::Unwritable(
+                                "an object that holds itself cannot be compacted. One possible \
+                                 cause of this error is an entry of a persistent environment \
+                                 extension with a task or an `IO.Ref` that leads back to itself."
+                                    .into(),
+                            ));
+                        }
+                    }
                 },
             }
         }

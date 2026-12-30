@@ -37,6 +37,8 @@
 //! theorem led_to_again : all 500 = true := by decide +kernel
 //! ```
 //!
+//! `closed-bools.ndjson.zst` is made of ClosedBools.lean, beside it.
+//!
 //! `orbit-dec.ndjson.zst` is the same of `orbit_dec`, a theorem of the CFSG project's (github.com/AxiomMath/CFSG, Apache License 2.0),
 //! CFSG/Quasithin/Background/H158TLab.lean: a labelling of 24 points is worked out in 16 rounds, for each two of 16 points once, by `decide +kernel`.
 //! Of the two definitions with a string literal in them, which `getElem!` says at an index out of bounds, only the types are there: a literal of a
@@ -53,7 +55,7 @@ const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let ex = slean_olean::ndjson::read_bytes(&text, 2).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let opts = CheckOptions {
             threads: 1,
             ..CheckOptions::default()
@@ -149,6 +151,32 @@ fn what_many_terms_lead_to_is_worked_out_once() {
         };
         assert_eq!(checked_with(&text, 512 << 20, limits), Ok(()));
     }
+}
+
+/// spec 014 FR111: a closed `Bool` is run as a program beside the kernel's own way. That one takes 1.8 million steps for a list of 20,000 numbers that
+/// is looked at twice (`Yes.long`); the program needs more memory than it may have at first, waits for it, and is done by the time that the kernel has
+/// taken a tenth of its steps. The export's last two theorems have something else to compare behind it, and take all of the kernel's steps. (So does everything where a
+/// release's kernel goes by other steps than the program's.)
+#[test]
+fn a_long_closed_computation_is_done_long_before_the_kernels_own_way() {
+    let export = include_bytes!("data/closed-bools.ndjson.zst");
+    let text = zstd::decode_all(&export[..]).expect("decompress the export");
+    let text = String::from_utf8(text).expect("a text");
+    let without_its_last = |text: &'_ str| {
+        let at = text.rfind("\n{\"thm\":").expect("a theorem");
+        text[..=at].to_string()
+    };
+    let limits = slean_kernel::nbe::Limits {
+        steps: Some(300_000),
+        ..Default::default()
+    };
+    let checked = |text: &str| checked_with(text.as_bytes(), 512 << 20, limits);
+    let one = without_its_last(&text);
+    let too_long = Err((Failure::Decline, "step budget exhausted".to_string()));
+    let has_it = slean_kernel::nbe::HAS_THE_MACHINES_STEPS;
+    let alone = if has_it { Ok(()) } else { too_long.clone() };
+    assert_eq!(checked(&without_its_last(&one)), alone);
+    assert_eq!(checked(&one), too_long);
 }
 
 /// spec 014 FR14: a ladder of beta redexes is checked with a linear number of inferences:
@@ -306,7 +334,7 @@ fn checked_with(
 ) -> Result<(), (Failure, String)> {
     let text = text.to_vec();
     let check = move || {
-        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
         let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
         let buffers = slean_kernel::nbe::Buffers::new();
@@ -437,7 +465,7 @@ fn a_term_nested_past_the_stack_is_declined() {
             .stack_size(64 << 20)
             .spawn(move || {
                 let text = deep_chain(n);
-                let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+                let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
                 let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
@@ -476,7 +504,7 @@ fn flat_and_table_reads_give_the_same_verdicts() {
         let (flat, table) = std::thread::Builder::new()
             .stack_size(64 << 20)
             .spawn(move || {
-                let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+                let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
                 assert!(ex.store.expr_table().flat().is_some(), "one block");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);

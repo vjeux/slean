@@ -59,17 +59,6 @@ pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
 pub type Replacements =
     std::cell::RefCell<slean_base::hash::table::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
-/// spec 015 FR86: what a closure is written as, if not as it is, by its address: slean-ir's over code
-/// compiled just in time, whose address says nothing to the process that reads the file, is written as the
-/// interpreter's own over the same function.
-static CLOSURE_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
-    slean_base::sync::OnceLock::new();
-
-/// Sets the hook a compactor asks what a closure it writes stands for ([`CLOSURE_HOOK`]).
-pub fn set_closure_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
-    let _ = CLOSURE_HOOK.set(hook);
-}
-
 /// Runs what may call a program's code, and gives back the error that this raises.
 type Catch = fn(&mut dyn FnMut()) -> Result<(), String>;
 
@@ -114,14 +103,13 @@ impl LiveGraph<'_> {
         }
     }
 
-    /// What the closure at `addr` is written as, if it stands for another ([`CLOSURE_HOOK`]).
+    /// spec 015 FR86: what the closure at `addr` is written as, if it stands for another.
     fn closure(&self, addr: usize) -> Option<Child<usize>> {
-        let hook = CLOSURE_HOOK.get()?;
         let mut reps = self.replacements.borrow_mut();
         let r = match reps.entry(addr) {
             std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
             std::collections::hash_map::Entry::Vacant(e) => {
-                e.insert(lean_obj::Shared::new(hook(addr)?))
+                e.insert(lean_obj::Shared::new(lean_obj::states::stands_for(addr)?))
             }
         };
         Some(Child::Obj(r.get().addr()))
@@ -373,7 +361,8 @@ impl ObjGraph for LiveGraph<'_> {
                     // `SLEAN_DEBUG=compact`: which native value it is, by the symbol of its
                     // class's finalizer (the message stays Lean's otherwise)
                     if !slean_base::debug("compact") {
-                        return Err(err("external objects cannot be compacted"));
+                        let why = "external objects cannot be compacted";
+                        return Err(Error::Unwritable(why.into()));
                     }
                     let fin = (*lean_get_external_class(o))
                         .m_finalize
@@ -425,7 +414,7 @@ impl ObjGraph for LiveGraph<'_> {
                     };
                     #[cfg(windows)]
                     let (class, boxed) = (format!("{fin:?}"), String::new());
-                    return Err(err(format!(
+                    return Err(Error::Unwritable(format!(
                         "external objects cannot be compacted (an external object whose class finalizes with {class}{boxed})"
                     )));
                 }

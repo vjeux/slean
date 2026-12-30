@@ -1584,7 +1584,7 @@ mod def_deriving {
     use crate::m;
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value as _};
-    use lean_types::init::prelude::{Name, Syntax};
+    use lean_types::init::prelude::Syntax;
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
     use lean_types::lean::exception::Exception;
@@ -1740,9 +1740,6 @@ mod def_deriving {
         crate::elab::command::run_term_elab_m(m, f.into_obj())?;
         Ok(())
     }
-
-    #[allow(dead_code)]
-    fn _name(_: Name) {}
 }
 
 /// Startup code of `Lean.Elab.Deriving.Basic`.

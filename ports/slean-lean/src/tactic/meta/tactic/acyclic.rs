@@ -8,6 +8,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -19,12 +20,6 @@ static NAME_LT_OF_LT_OF_EQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_LT_IRREFL: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 static TRACE_ACYCLIC: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -42,7 +37,7 @@ fn is_target(m: &mut MetaM<'_>, lhs: &Expr, rhs: &Expr) -> MetaResult<bool> {
     {
         return Ok(false);
     }
-    crate::meta::dec_level::exports::is_constructor_app_prime(m, rhs.clone())
+    crate::meta::dec_level::is_constructor_app_prime(m, &rhs)
 }
 
 /// `acyclic.go h lhs rhs`: `sizeOf lhs < sizeOf rhs` by `simp (arith)`, then `False`.

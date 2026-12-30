@@ -106,8 +106,8 @@ pub fn dand_then(
 /// `seval e`.
 pub fn seval(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
     use lean_types::lean::meta::tactic::simp::types::UsedSimpsApi as _;
-    let methods = crate::simp::rewrite::exports::mk_seval_methods(m.meta_m().inner_mut())?;
-    let ctx = crate::simp::rewrite::exports::mk_seval_context(m.meta_m())?;
+    let methods = crate::simp::rewrite::mk_seval_methods(m.meta_m().inner_mut())?;
+    let ctx = crate::simp::rewrite::mk_seval_context(m.meta_m())?;
     let (cache_saved, used_saved) =
         m.with_simp_state(|s| (s.cache().clone(), s.used_theorems().clone()));
     let r = m.with_methods(&methods, |m| {
@@ -519,17 +519,6 @@ pub mod exports {
         ))
     }
 
-    pub fn mk_seval_methods(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
-        super::mk_seval_methods(m)
-    }
-    pub fn mk_seval_context(
-        m: &mut MetaM<'_>,
-    ) -> R<lean_types::lean::meta::tactic::simp::types::Context> {
-        super::mk_seval_context(m)
-    }
-
     // The helpers' own entries (the module's sweep).
 
     use super::*;
@@ -564,7 +553,6 @@ pub mod exports {
         )?))
     }
 
-    type Res = R<SimpResult>;
     type St = R<Step>;
     type DSt = R<TransformStep>;
     type Opt = R<lean_types::Option<Expr>>;
@@ -635,12 +623,6 @@ pub mod exports {
             arity: crate::meta_match::match_::matcher_info::arity(&info),
         };
         native_step(m, &e, op)
-    }
-    pub fn simp_ground(m: &mut SimpM<'_>, e: Expr) -> St {
-        super::simp_ground(m, &e)
-    }
-    pub fn seval(m: &mut SimpM<'_>, e: Expr) -> Res {
-        super::seval(m, &e)
     }
     /// `preSEval s e`: the native engine's step ([`native_step`]).
     #[lean_obj::lean_export("Lean.Meta.Simp.preSEval", monad = MetaSimpM, boxed)]

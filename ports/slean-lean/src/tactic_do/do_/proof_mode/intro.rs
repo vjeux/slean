@@ -22,7 +22,7 @@ use crate::tactic_do::util::{
     meta, mk_synthetic_opaque, mvar_id_bang, with_local_decl_d,
 };
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, TacticM};
@@ -201,7 +201,4 @@ pub mod exports {
         crate::tactic_do::util::init();
         super::elab_m_intro(t, &stx)
     }
-
-    #[allow(dead_code)]
-    fn _names(_: Name) {}
 }

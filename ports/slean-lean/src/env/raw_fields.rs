@@ -22,13 +22,18 @@
 //! before: that was told of.
 
 use crate::env::pack_read;
-use lean_obj::{Kind, LArray, LTask, Nat, Obj, Reads, Value as _};
+use lean_obj::{Kind, LArray, LString, LTask, Nat, Obj, Reads, Value as _};
+use lean_types::init::prelude::{PosRaw, PosRawApi as _};
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::environment::kinds;
+use slean_base::hash::table::FxHashSet;
+use slean_base::sync::RwLock;
 use slean_record::ConstPart;
 use slean_rt::containers::{asked, hash_map::raw};
 use slean_rt::lean::{
     Boxed, Held, LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanString, LeanTask,
 };
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 /// The constructor that an object is of: which of its type's (a structure has the one, 0), how many object fields it has, and
 /// how many bytes the others take.
@@ -46,8 +51,31 @@ pub struct Field {
     field: u32,
     /// What some fields of each such structure hold, for whoever asks to go on where they hold something else. `before_read` asks the rest.
     known_by: &'static [Held],
+    /// What the field holds in such a structure: asked where the object may have lost some of its parts, and only what's read can be looked at.
+    holds: fn(&Obj) -> bool,
+    /// Whether that's called of a read, too, whose value only goes into the same field of a copy (`slean_ir::field_reads`).
+    tells_of_moves: bool,
     /// Called on the thread that reads, before the read.
     before_read: Notes,
+}
+
+impl Field {
+    /// The same, of which nobody is told where the value only moves. Lean's core context is copied wherever a program sets an option or a namespace, and the
+    /// count of heartbeats that the command began with goes along; a command's own wherever a program says at which syntax something is wrong (`withRef`), and
+    /// the byte that the command begins at goes along. Who reads it out of the copy is told, which can be another structure of that shape: so nothing but the field's
+    /// own value may be asked, neither by [`Field::known_by`] nor by who is called.
+    const fn but_not_of_moves(self) -> Field {
+        assert!(matches!(self.before_read, Notes::OfValue(_)));
+        Field {
+            tells_of_moves: false,
+            ..self
+        }
+    }
+
+    /// The same, of which one knows that much more.
+    const fn that_holds(self, holds: fn(&Obj) -> bool) -> Field {
+        Field { holds, ..self }
+    }
 }
 
 /// What's noted of a field's read, and by what.
@@ -74,6 +102,15 @@ const fn an(field: u8, tag: u8) -> Held {
         first: tag,
         last: tag,
         boxed: Boxed::None,
+        a_files: false,
+    }
+}
+
+/// It holds a string that can be the text of a file ([`a_files_text`]).
+const fn a_text_of_a_file(field: u8) -> Held {
+    Held {
+        a_files: true,
+        ..an(field, LeanString)
     }
 }
 
@@ -84,6 +121,7 @@ const fn a_constructor(field: u8) -> Held {
         first: 0,
         last: LeanMaxCtorTag,
         boxed: Boxed::None,
+        a_files: false,
     }
 }
 
@@ -119,8 +157,14 @@ const fn noted<K: Kind>(field: u32, before_read: Notes, known_by: &'static [Held
         shape,
         field,
         known_by,
+        holds: anything,
+        tells_of_moves: true,
         before_read,
     }
+}
+
+fn anything(_: &Obj) -> bool {
+    true
 }
 
 /// `SourceInfo.original leading pos trailing endPos`.
@@ -144,6 +188,13 @@ const TAG: Shape = Shape {
     scalars: 0,
 };
 
+/// `Name.num p i`, with its hash.
+const NUMBERED: Shape = Shape {
+    constructor: 2,
+    objects: 2,
+    scalars: 8,
+};
+
 /// `Expr.mdata data e`, with the word of `Expr.Data`.
 const METADATA: Shape = Shape {
     constructor: 10,
@@ -157,6 +208,8 @@ const fn of_source_info(shape: Shape, field: u32, known_by: &'static [Held]) -> 
         shape,
         field,
         known_by,
+        holds: anything,
+        tells_of_moves: true,
         before_read: Notes::OfObject(source_info),
     }
 }
@@ -169,9 +222,13 @@ const ASYNC_CONSTS: &[Held] = &[a_constructor(0), an(2, LeanTask)];
 const MODULES: &[Held] = &[an(4, LeanArray)];
 const FILE_MAPS: &[Held] = &[an(0, LeanString), an(1, LeanArray)];
 const INPUTS: &[Held] = &[an(0, LeanString), an(1, LeanString), a_constructor(2)];
-const PIECES: &[Held] = &[an(0, LeanString)];
+const PIECES: &[Held] = &[a_text_of_a_file(0)];
 const PARSER_STATES: &[Held] = &[a_constructor(0), an(5, LeanArray)];
-const COMMANDS: &[Held] = &[an(0, LeanString), a_constructor(1)];
+/// The byte that a command begins at ([`Field::but_not_of_moves`]).
+const COMMANDS: &[Held] = &[Held {
+    boxed: Boxed::Any,
+    ..an(3, LeanMPZ)
+}];
 const MESSAGES: &[Held] = &[an(0, LeanString), a_constructor(1), an(3, LeanString)];
 const RANGES: &[Held] = &[a_constructor(0), a_constructor(2)];
 const WIDGETS: &[Held] = &[that_or_none(0), an(1, LeanClosure)];
@@ -191,6 +248,11 @@ const DATA: &[Held] = &[
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(6, LeanArray)];
 const THEOREMS: &[Held] = &[a_constructor(0), a_constructor(1), that_or_none(2)];
 const ANY: &[Held] = &[];
+/// The number of a name ([`Field::but_not_of_moves`]).
+const NUMBERS: &[Held] = &[Held {
+    boxed: Boxed::Any,
+    ..an(1, LeanMPZ)
+}];
 /// The count of heartbeats: a natural number. (A structure of a user's can have the shape, and any number there: [`asked::count_read`].)
 const COUNTS: &[Held] = &[Held {
     boxed: Boxed::Any,
@@ -226,7 +288,7 @@ pub static ALWAYS: [(Field, Makes); 5] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 31] = [
+pub static RECORDING: [Field; 32] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `asyncConstsMap`, `localRealizationCtxMap` and `allRealizations`: a program that Lean specializes a function of its library for
@@ -235,10 +297,13 @@ pub static RECORDING: [Field; 31] = [
     of::<kinds::LeanEnvironment>(6, environment_parts, ENVIRONMENTS),
     of::<kinds::LeanEnvironment>(7, environment_parts, ENVIRONMENTS),
     // `source` and `positions`
-    of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map, FILE_MAPS),
-    of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map, FILE_MAPS),
+    of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map, FILE_MAPS)
+        .that_holds(is_a_files_text),
+    of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map, FILE_MAPS)
+        .that_holds(are_positions),
     // `inputString` and `endPos`: a parser has the whole text beside its file map
-    of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context, INPUTS),
+    of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context, INPUTS)
+        .that_holds(is_a_files_text),
     of::<lean_types::lean::parser::types::kinds::InputContext>(3, input_context, INPUTS),
     // Where a syntax stands (what's before and behind it is a piece of the text, looked at by the piece's own fields)
     of_source_info(ORIGINAL, 1, ORIGINALS),
@@ -250,15 +315,23 @@ pub static RECORDING: [Field; 31] = [
         shape: TAG,
         field: 0,
         known_by: ANY,
+        holds: anything,
+        tells_of_moves: true,
         before_read: Notes::OfObject(tagged_format),
     },
     // `str`, which is the whole text, `startPos` and `stopPos`
-    of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text, PIECES),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text, PIECES)
+        .that_holds(is_a_files_text),
     of::<lean_types::init::prelude::kinds::SubstringRaw>(1, piece_of_text, PIECES),
     of::<lean_types::init::prelude::kinds::SubstringRaw>(2, piece_of_text, PIECES),
     // `pos`: where a parser is, and where the command begins (`cmdPos`)
     of::<lean_types::lean::parser::types::kinds::ParserState>(2, parser_state, PARSER_STATES),
-    of::<lean_types::lean::elab::command::kinds::Context>(3, command_context, COMMANDS),
+    noted::<lean_types::lean::elab::command::kinds::Context>(
+        3,
+        Notes::OfValue(command_pos),
+        COMMANDS,
+    )
+    .but_not_of_moves(),
     // `pos` and `endPos`: a message's, and a declaration's
     of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(1, message, MESSAGES),
     of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(2, message, MESSAGES),
@@ -288,6 +361,15 @@ pub static RECORDING: [Field; 31] = [
     of::<lean_types::lean::parser::types::kinds::ParserCacheEntry>(2, kept_answer, KEPT_ANSWERS),
     // `recoveredErrors`: each with its byte
     of::<lean_types::lean::parser::types::kinds::ParserState>(5, recovered_errors, PARSER_STATES),
+    // `i` of `Name.num p i`: a fresh name's number
+    Field {
+        shape: NUMBERED,
+        field: 1,
+        known_by: NUMBERS,
+        holds: anything,
+        tells_of_moves: false,
+        before_read: Notes::OfValue(number_of_a_name),
+    },
     // `reportingRange`: where the editor shows that a task still runs
     of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task, SNAPSHOTS),
     // `data`: a term's metadata, a syntax or a recursive call's byte in it
@@ -295,6 +377,8 @@ pub static RECORDING: [Field; 31] = [
         shape: METADATA,
         field: 0,
         known_by: ANY,
+        holds: anything,
+        tells_of_moves: true,
         before_read: Notes::OfObject(metadata),
     },
 ];
@@ -374,14 +458,59 @@ fn kernel_environment_constants(o: &Obj) {
 /// text is what an edit changes first of all (spec 043 FR23).
 pub(crate) fn is_file_map(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| {
-        o.is_exactly(0, 2, 0)
-            && c.field(0).is_string()
-            && c.field(1).is_array()
-            && LArray::<Obj>::cast_ref(c.field(1))
-                .as_slice()
-                .first()
-                .is_some_and(|p| p.unbox() == Some(0))
+        o.is_exactly(0, 2, 0) && c.field(0).is_string() && are_positions(c.field(1))
     })
+}
+
+/// Whether `o` can be where a file's lines begin: an array that begins with 0.
+fn are_positions(o: &Obj) -> bool {
+    let first = || LArray::<Obj>::cast_ref(o).as_slice().first();
+    o.is_array() && first().is_some_and(|p| p.unbox() == Some(0))
+}
+
+/// The texts of files whose commands' reads a session records, of those that no mark says it of ([`LString::is_a_files`]).
+#[derive(Default)]
+struct Unmarked {
+    /// Persistent ones, by their addresses: of a program that runs Lean's frontend on a text of its own.
+    known: FxHashSet<usize>,
+    /// Whether a snapshot was loaded, whose syntaxes have a text that nobody has looked for: any one can be the file's then.
+    any: bool,
+}
+
+static UNMARKED: lean_obj::session::SessionLocal<RwLock<Unmarked>> =
+    lean_obj::session::SessionLocal::new();
+
+/// The file's text is `text`, whose commands are about to be parsed or elaborated: there's one of each version, which its commands' syntaxes have, and what
+/// they leave for others.
+pub fn a_files_text(text: &LString) {
+    if slean_record::recording_enabled() && !text.is_a_files() {
+        there_is_one(|texts| _ = texts.known.insert(text.as_obj().addr()));
+    }
+}
+
+/// The commands of a loaded snapshot are there from now on.
+pub(crate) fn loaded_a_snapshot() {
+    there_is_one(|texts| texts.any = true);
+}
+
+/// There's a text without a mark, as `f` notes.
+fn there_is_one(f: impl FnOnce(&mut Unmarked)) {
+    let texts = UNMARKED.get();
+    f(&mut texts.write().unwrap_or_else(|e| e.into_inner()));
+    LString::any_may_be_a_files();
+}
+
+/// Whether the string `o` can be a file's text.
+fn is_a_files_text(o: &Obj) -> bool {
+    let is_known = || {
+        UNMARKED.with(|texts| {
+            let texts = texts.read().unwrap_or_else(|e| e.into_inner());
+            texts.any || texts.known.contains(&o.addr())
+        })
+    };
+    slean_record::active()
+        && o.is_string()
+        && (LString::cast_ref(o).is_marked_as_a_files() || is_known())
 }
 
 fn file_map(o: &Obj) {
@@ -466,15 +595,21 @@ fn source_info(o: &Obj) {
     }
 }
 
+/// Whether `o` is a piece of a file's text. (A piece of any other says nothing of where something stands in the file: `String.Slice` has the
+/// same shape, and a program cuts up names with it.)
+fn is_piece_of_a_file(o: &Obj) -> bool {
+    is_piece_of_text(o) && o.ctor().is_some_and(|c| is_a_files_text(c.field(0)))
+}
+
 /// Whoever takes the text of a piece can read all of it, not only the piece.
 fn whole_text(o: &Obj) {
-    if is_piece_of_text(o) {
+    if is_piece_of_a_file(o) {
         read_of_the_file(Reads::File);
     }
 }
 
 fn piece_of_text(o: &Obj) {
-    if is_piece_of_text(o) {
+    if is_piece_of_a_file(o) {
         read_of_the_file(Reads::Place);
     }
 }
@@ -517,7 +652,7 @@ pub(crate) fn is_declaration_range(o: &Obj) -> bool {
 }
 
 /// The first line and the last of `o`, a declaration's range, if it is one, counted from 1.
-pub(crate) fn lines_of(o: &Obj) -> Option<(u64, u64)> {
+pub(crate) fn lines_of_range(o: &Obj) -> Option<(u64, u64)> {
     let line = |at: &Obj| Nat::cast_ref(at.ctor()?.field(0)).to_u64();
     let range = o.ctor().filter(|_| is_declaration_range(o))?;
     Some((line(range.field(0))?, line(range.field(2))?))
@@ -678,6 +813,17 @@ pub(crate) fn holds_a_place(data: &lean_types::lean::data::kv_map::KVMap) -> boo
         || crate::elab::rec_app_syntax::mdata_is_rec_app(data)
 }
 
+/// `i` of `Name.num p i`: spec 043 FR38, if it can be one that the command's fresh names have. (Another name's number that's as high counts for one: the hash that a macro
+/// scope has in it. Nobody can look at the name itself here.)
+fn number_of_a_name(i: &Obj) {
+    if is_number(i)
+        && let Some(first) = slean_base::numbers::from()
+        && Nat::cast_ref(i).to_u64().is_none_or(|i| i >= first)
+    {
+        slean_base::numbers::shows();
+    }
+}
+
 fn message(o: &Obj) {
     if is_message(o) {
         read_of_the_file(Reads::Line);
@@ -719,13 +865,9 @@ fn recovered_errors(o: &Obj) {
     }
 }
 
-/// `Command.Context`: the file's name, its map, a depth, and the byte that the command begins at.
-fn command_context(o: &Obj) {
-    let is = o.ctor().is_some_and(|c| match c.fields() {
-        [file, map, _, at, ..] => file.is_string() && is_file_map(map) && is_byte(at),
-        _ => false,
-    });
-    if is {
+/// `cmdPos` of a `Command.Context`: the byte that the command begins at.
+fn command_pos(at: &Obj) {
+    if is_byte(at) {
         read_of_the_file(Reads::Place);
     }
 }
@@ -740,9 +882,40 @@ pub(crate) fn read_of_the_file(what: Reads) {
             Reads::File | Reads::Unseen => slean_record::Read::Volatile,
             Reads::Place => slean_record::Read::Byte,
             Reads::Line => slean_record::Read::Position,
+            // (told by `observe::races`: nothing of the file)
+            Reads::Threads => return,
         };
         slean_record::record(read, 0);
     }
+}
+
+/// Lean code has one of Lean's functions make lines and columns of `places` by `map` (spec 043 FR35). Those of the command's own bytes
+/// are other ones only where lines above it came or went; those of any other place, or by another map than the file's, may be anything.
+pub(crate) fn lines_of(map: &FileMap, places: &[&PosRaw]) {
+    read_of_the_file(match are_own(map, places) {
+        true => Reads::Line,
+        false => Reads::File,
+    });
+}
+
+/// The same of a function that makes a declaration's range of them. Who reads that one's lines is told by its fields, and where it's kept with the declaration it
+/// moves with an edit ([`look_at_range`](crate::reuse::kept::look_at_range)): so one of the command's own bytes says nothing yet.
+pub(crate) fn range_of(map: &FileMap, places: &[&PosRaw]) {
+    if !are_own(map, places) {
+        read_of_the_file(Reads::File);
+    }
+}
+
+/// Whether `places` are bytes of the command being elaborated, and `map` the very map of its file.
+fn are_own(map: &FileMap, places: &[&PosRaw]) -> bool {
+    slean_record::active()
+        && slean_record::own_place().is_some_and(|own| {
+            let within = |at: &&PosRaw| {
+                let at = at.byte_idx().to_u64();
+                at.is_some_and(|at| own.bytes.0 <= at && at <= own.bytes.1)
+            };
+            own.map == map.as_obj().addr() && places.iter().all(within)
+        })
 }
 
 /// The command being elaborated writes the line that it stands on into what it declares, or into an extension's state that no
@@ -762,25 +935,27 @@ pub(crate) fn labeled_a_sorry() {
 /// an object that may have lost some of its parts, so that nobody can say if it's one. The field holds `value`, which is whole in either
 /// case ([`Notes`]).
 pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
-    let n = number as usize;
-    let field = match ALWAYS.get(n) {
-        Some((field, make)) => {
-            make(value, o);
-            field
-        }
-        None => {
-            let n = n - ALWAYS.len();
-            RECORDING
-                .get(n)
-                .unwrap_or_else(|| &ASKED[n - RECORDING.len()])
-        }
-    };
+    if let Some((_, make)) = ALWAYS.get(number as usize) {
+        make(value, o);
+    }
+    let field = field_at(number);
     match (field.before_read, o) {
         (Notes::OfValue(note), _) => note(value),
         (Notes::OfObject(note) | Notes::OfImports(note), Some(o)) => note(o),
-        (Notes::OfImports(_), None) => {}
-        (Notes::OfObject(_), None) => read_of_the_file(Reads::Unseen),
+        (Notes::OfObject(_), None) if (field.holds)(value) => read_of_the_file(Reads::Unseen),
+        (Notes::OfObject(_) | Notes::OfImports(_), None) => {}
     }
+}
+
+/// The field with the number `number` ([`watched`]).
+fn field_at(number: u32) -> &'static Field {
+    let n = number as usize;
+    let always = ALWAYS.get(n).map(|(field, _)| field);
+    always.unwrap_or_else(|| {
+        let n = n - ALWAYS.len();
+        let recording = RECORDING.get(n);
+        recording.unwrap_or_else(|| &ASKED[n - RECORDING.len()])
+    })
 }
 
 /// Who is told of a field.
@@ -805,15 +980,10 @@ pub fn watched(whom: For) -> impl Iterator<Item = (u32, u32, Shape, &'static [He
     these.map(|(n, (_, f))| (n, f.field, f.shape, f.known_by))
 }
 
-/// Whether a read of the field `number` ([`watched`]) is told of whose value only moves to a copy of the structure
-/// (`slean_ir::field_reads`). Lean's core context is copied wherever a program sets an option or a namespace, and the
-/// count that the command began with goes along: who reads it out of the copy is told.
+/// Whether a read of the field `number` ([`watched`]) is told of whose value only moves to a copy of the structure ([`Field::but_not_of_moves`]).
 pub fn tells_of_moves(number: u32) -> bool {
-    number as usize != ALWAYS.len() + RECORDING.len() + COUNT_AT_FIRST
+    field_at(number).tells_of_moves
 }
-
-/// The place of `initHeartbeats` among [`ASKED`].
-const COUNT_AT_FIRST: usize = 9;
 
 /// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34). Each is told of by the value that's read, which is all that
 /// anybody learns there: nothing in an object says of which type it is, and a structure of a user's can have as many fields as one of Lean's.
@@ -841,7 +1011,8 @@ pub static ASKED: [Field; 10] = [
         THEOREMS,
     ),
     // `initHeartbeats`: the process's count when the command began, and an import that has more takes more
-    noted::<lean_types::lean::core_m::kinds::Context>(8, Notes::OfValue(asked::count_read), COUNTS),
+    noted::<lean_types::lean::core_m::kinds::Context>(8, Notes::OfValue(asked::count_read), COUNTS)
+        .but_not_of_moves(),
 ];
 
 /// A program reads the second field of a structure of three: `value`, if it's a theorem's data, which begins with a name in its first.
@@ -917,6 +1088,7 @@ pub fn watch_asked() {
         counted: asked::counted,
         count: asked::count_taken,
         proof: asked::proof_of,
+        races: asked::races,
     });
     if let Some(f) = WATCH_ASKED.get() {
         f();
@@ -928,19 +1100,19 @@ pub fn watch_asked() {
 static WATCH_RECORDING: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
 
 /// Whether the process records what commands read ([`watch_recording`]).
-static RECORDS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RECORDS: AtomicBool = AtomicBool::new(false);
 
 pub fn set_watch_recording(f: fn()) {
     let _ = WATCH_RECORDING.set(f);
     // (`SLEAN_LOG=record` has the process record before the interpreter is there)
-    if RECORDS.load(std::sync::atomic::Ordering::SeqCst) {
+    if RECORDS.load(SeqCst) {
         f();
     }
 }
 
 /// Before a process records its first read, and before it compiles any code.
 pub(crate) fn watch_recording() {
-    RECORDS.store(true, std::sync::atomic::Ordering::SeqCst);
+    RECORDS.store(true, SeqCst);
     if let Some(f) = WATCH_RECORDING.get() {
         f();
     }

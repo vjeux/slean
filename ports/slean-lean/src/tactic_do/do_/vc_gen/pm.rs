@@ -125,7 +125,7 @@ pub fn discharge_post_entails(
     goal_tag: &Name,
 ) -> MetaResult<Expr> {
     let u = calls::get_level(m, alpha.clone())?;
-    let u = crate::meta::dec_level::exports::dec_level(m, u)?;
+    let u = crate::meta::dec_level::dec_level(m, &u)?;
     if is_def_eq_default(m, q.clone(), q2.clone())? {
         return Ok(app_c1(
             POST_COND_ENTAILS_REFL.get(),

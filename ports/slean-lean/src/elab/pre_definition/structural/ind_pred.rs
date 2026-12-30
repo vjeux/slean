@@ -6,6 +6,8 @@
 use crate::core::rt::monad_env::throw_error;
 use crate::data::panic;
 use crate::elab::options::name_of;
+use crate::elab_decl::util::text as msg_str;
+use crate::grind::propagator_attr::with_ref as with_ref_meta;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
@@ -159,7 +161,6 @@ pub fn with_fun_types_go(
 // ------------------------------------------------------------------ the recursive applications
 
 use crate::meta::basic::MetaOps;
-use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::lean::meta::ind_pred_below::{RecursionContext, RecursionContextApi};
@@ -172,10 +173,6 @@ use std::rc::Rc;
 
 type MetaResult<T> = Result<T, Exception>;
 type Positions = LArray<LArray<Nat>>;
-
-fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 fn nat_usize(n: &Nat) -> Option<usize> {
     n.to_u64().and_then(|v| usize::try_from(v).ok())
@@ -321,15 +318,6 @@ fn contains_rec_fn(env: &IndPredEnv, st: &RefCell<IndPredState>, e: &Expr) -> bo
     };
     st.borrow_mut().cache.insert(key, (e.clone(), r));
     r
-}
-
-/// `withRef ref x` in `MetaM`.
-fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let core_ctx = m.inner().ctx().clone();
-    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
-    let core_ctx = core_ctx.with_ref(new_ref);
-    m.with_inner(|core| core.rebind(&core_ctx), f)
 }
 
 /// `replaceIndPredRecApps.loop ctx e`.

@@ -192,7 +192,7 @@ pub fn validate_forwarder(
         |m, args_, body| -> R<()> {
             let b = crate::meta::basic::MetaOps::instantiate_mvars(m, body);
             let b = crate::meta::meta_basic::exports::whnf_d(m, b)?;
-            if !crate::meta::basic_misc::exports::is_def_eq(m, pt.clone(), b)? {
+            if !crate::meta::meta_basic::is_expr_def_eq(m, pt.clone(), b)? {
                 return reject(
                     m,
                     &ha,

@@ -1025,7 +1025,7 @@ impl<O: Objects> LeanEnv<O> {
         });
         let found = opt_idx.get().and_then(|idx| {
             let i = idx.to_u64()?;
-            let names = slean_lean::env::environment::all_imported_module_names(env);
+            let names = slean_lean::env::environment::module_names(env);
             let name = names.get(i as usize)?;
             Some(ImportedModule {
                 idx: i,
@@ -1089,7 +1089,7 @@ impl<O: Objects> LeanEnv<O> {
             && let Some(others) = self.exports().initializers.get(&init)
         {
             let init_of = |&idx: &u32| {
-                let names = slean_lean::env::environment::all_imported_module_names(self.env());
+                let names = slean_lean::env::environment::module_names(self.env());
                 let name = name_id(names.get(idx as usize)?.as_obj());
                 let idx = u64::from(idx);
                 Some(self.module_init_symbol(&ImportedModule { idx, name }).1)
@@ -1123,7 +1123,7 @@ impl<O: Objects> LeanEnv<O> {
         imports.exports.get_or_init(|| {
             let mut exports = Exports::default();
             // (spec 015 FR77: what a library in memory exports is no symbol of this process)
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
                 library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
@@ -1258,7 +1258,7 @@ impl<O: Objects> LeanEnv<O> {
     /// the package `a`, and `x` in `a_`. (`prefixes`: [`LeanEnv::prefixes`].)
     fn declared_as(&self, c: &str, prefixes: &[String]) -> Vec<ImportedModule> {
         let exported = self.exports().all.get(c).and_then(|&idx| {
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let name = name_id(names.get(idx as usize)?.as_obj());
             let idx = u64::from(idx);
             Some(ImportedModule { idx, name })
@@ -1412,7 +1412,8 @@ impl<O: Objects> LeanEnv<O> {
         use slean_lean::compiler_ir::compiler::{export_attr::is_exported_in, extern_attr};
         let f = intern(&f.plain());
         let (module, name) = (Nat::from_u64(m.into()), name_obj(f));
-        if !extern_attr::is_extern_in(self.env(), &module, &name) {
+        // (what the code of a function comes to: whoever was given that one is told of it)
+        if !asked::by_code(|| extern_attr::is_extern_in(self.env(), &module, &name)) {
             return false;
         }
         let as_module = |boxed| {
@@ -1420,7 +1421,8 @@ impl<O: Objects> LeanEnv<O> {
             Decoder::new().decl(LiveObj(raw(d.as_obj())), None).ok()
         };
         let is_boxed = || Some(slean_ir::jit::boxes(&as_module(true)?, &as_module(false)?));
-        !is_exported_in(self.env(), &module, &name) || is_boxed().unwrap_or(false)
+        let is_exported = asked::by_code(|| is_exported_in(self.env(), &module, &name));
+        !is_exported || is_boxed().unwrap_or(false)
     }
 
     /// The declaration of `f`, decoded.
@@ -1630,7 +1632,7 @@ impl<O: Objects> LeanEnv<O> {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
         let env = self.env();
         let header = slean_lean::env::environment::header(env);
-        let names = slean_lean::env::environment::all_imported_module_names(env);
+        let names = slean_lean::env::environment::module_names(env);
         let ir = slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries(env);
         let read: Vec<_> = (0..names.len())
             .map(|i| header.module_data().get(i).zip(ir.get(i)))
@@ -1669,7 +1671,7 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The index of the imported module `m`.
     fn place(&self, m: FnId) -> Option<u32> {
-        let names = slean_lean::env::environment::all_imported_module_names;
+        let names = slean_lean::env::environment::module_names;
         let places = self.imports().places.get_or_init(|| {
             let names = names(self.env());
             let ids = names.iter().map(|n| name_id(n.as_obj()));
@@ -1741,7 +1743,7 @@ impl<O: Objects> LeanEnv<O> {
     fn some_have_two(&self) -> bool {
         let imports = self.imports();
         *imports.have_two.get_or_init(|| {
-            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let names = slean_lean::env::environment::module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
                 library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
@@ -1775,7 +1777,7 @@ impl<O: Objects> LeanEnv<O> {
 
     /// The name of the module `m`.
     fn name_at(&self, m: u32) -> FnId {
-        let names = slean_lean::env::environment::all_imported_module_names(self.env());
+        let names = slean_lean::env::environment::module_names(self.env());
         name_id(names.get(m as usize).expect("an imported module").as_obj())
     }
 
@@ -2425,10 +2427,11 @@ impl<O: Objects> Env for LeanEnv<O> {
         slean_ir::jit::compile_hot(Arc::new(self.shared_copy()), code, known);
     }
 
-    fn is_fixed(&self, code: &Code) -> Option<bool> {
+    fn is_fixed(&self, code: &Code, most: u64) -> Option<bool> {
         // (what the file declares can be asked for once all of it is checked: [`LeanEnv::compilers_decl`])
         let says = self.is_checked() || !code.is_the_files();
-        says.then(|| slean_ir::fixed::is_fixed(&self.shared_copy(), code))
+        let asks = || slean_ir::fixed::is_fixed_within(&self.shared_copy(), code, most);
+        says.then(asks).flatten()
     }
 
     fn extern_boxed(&self, code: &Code) -> Option<usize> {
@@ -2439,6 +2442,15 @@ impl<O: Objects> Env for LeanEnv<O> {
     fn stock_links(&self, f: &Name) -> bool {
         // (by the module's place: a package may have a `Std.Extra`)
         self.gives(Owner::Library, f)
+    }
+
+    fn is_look(&self, f: &Name) -> bool {
+        // (asked of code that runs: it waits for no proof)
+        let is_declared = |f: &Name| {
+            let f = name_obj(intern(f));
+            slean_lean::env::environment::contains_on_branch_unrecorded(self.env(), &f)
+        };
+        slean_ir::numbers::is_look(f, |g| self.stock_links(g), is_declared)
     }
 
     // (an `Arc` because `Env` has it: the environments that threads share are others)
@@ -2610,7 +2622,8 @@ pub fn install() {
     watch_fields(raw_fields::For::All);
     raw_fields::set_watch_recording(|| watch_fields(raw_fields::For::Recording));
     raw_fields::set_watch_asked(|| watch_fields(raw_fields::For::Asked));
-    if slean_base::env::debug("asked") {
+    // (a module's `lean` that Lake has started, or one that somebody asks for it; Lake's own process and its workers say so themselves)
+    if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set() || slean_base::env::debug("asked") {
         raw_fields::watch_asked();
     }
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
@@ -2640,16 +2653,16 @@ pub fn install() {
         slean_base::scoped::note_with(note);
     }
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
-    slean_olean_abi::live::set_closure_hook(|o| {
-        // SAFETY: a live closure the compactor writes; the stub made is a new reference.
+    lean_obj::states::set_stands_for(|o| {
+        // SAFETY: a live closure, as whoever asks says; the stub made is a new reference.
         let stub = unsafe { interp::stub_of_compiled(o as Obj) };
         stub.map(|s| unsafe { lean_obj::ffi::from_raw::<LObj>(s as RawLean) })
     });
     // spec 010 FR112: a thunk that a module's file has the value of may be a program's
     slean_olean_abi::live::set_catch(interp::caught);
-    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them. spec 044 FR19: and the walk through what several files are to see tells
-    // what a stub's code receives from what's the interpreter's own
-    lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
+    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them; and whoever looks through what a run keeps (`reuse::kept`) tells what a stub's code
+    // receives from what's the interpreter's own
+    lean_obj::states::set_stub_test(slean_ir::interp::context_of);
     slean_lean::grind::goal_fields::register_states();
 }
 
@@ -2679,6 +2692,21 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
         .collect();
     if !watch(&reads, told) {
         slean_base::natives::note_foreign_code();
+    }
+    if whom == For::Recording {
+        slean_ir::places::watch(slean_rt::observe::place_moves);
+        fn of(o: Obj, asks: impl Fn(&LObj) -> bool) -> bool {
+            let p = o as RawLean;
+            // SAFETY: a live object, borrowed for the call (`slean_ir::numbers`).
+            asks(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+        }
+        let asks = slean_ir::numbers::Asks {
+            has_number: |o, first| of(o, |o| lean_obj::numbers::has_number(o, first)),
+            is_a_key: |o, first| of(o, |o| lean_obj::numbers::is_a_key(o, first)),
+        };
+        if !slean_ir::numbers::watch(asks) {
+            slean_base::natives::note_foreign_code();
+        }
     }
     if whom == For::Asked {
         // SAFETY: what both ask of an object is what they are promised of it.
@@ -2719,6 +2747,34 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
     init();
     interp::note_bound_session_env(&make_lean_env(env, opts));
     abi::lean_box(0)
+}
+
+/// spec 044 FR18: whether evaluating each of the declarations `names` (an `Array Name`) gives every environment that has the modules of `env` the same
+/// ([`slean_ir::fixed::is_everyones`]).
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_are_everyones(env: Obj, opts: Obj, names: Obj) -> u8 {
+    init();
+    // SAFETY: the caller's contract.
+    let (env, names) = unsafe {
+        let names = names as RawLean;
+        let names = lean_obj::ffi::borrow::<lean_obj::LArray<LName>>(&names).clone();
+        (LeanEnv::new(env, opts).shared_copy(), names)
+    };
+    let is_everyones = |n: &LName| {
+        let f = env.the_files(name_of(name_id(n.as_obj())));
+        let code = interp::given(&env, intern(&f));
+        let is = code.is_some_and(|code| slean_ir::fixed::is_everyones(&env, &code));
+        if !is {
+            let f = f.display_cpp();
+            slean_base::logln!("env-loader", "not the same for everyone: {f}");
+        }
+        is
+    };
+    // (spec 043 FR34: a run says that it was given them where it evaluates them; what's looked up for their code is nobody's question, [`LeanEnv::codes_in`])
+    abi::without_heartbeats(|| names.iter().all(is_everyones)).into()
 }
 
 /// The function that the file of the environment `env` means where it asks for the one called `f` ([`LeanEnv::the_files`]).
@@ -3219,6 +3275,21 @@ pub fn entry_points() -> [*const (); 13] {
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
     ]
+}
+
+#[cfg(test)]
+mod watched_fields_tests {
+    use slean_lean::env::raw_fields::For;
+
+    /// spec 043 FR34, FR38: a process whose runs say what they ask can record what its commands read as well (`lake build` with a module
+    /// that's compiled with `--incr-save`), and is told of every field then that anybody is told of. slean-ir has so many places for the
+    /// structures, their headers and those that are told of as a whole, and stops the process where one is missing.
+    #[test]
+    fn all_that_can_be_watched_has_a_place() {
+        for whom in [For::All, For::Asked, For::Recording, For::Asked] {
+            super::watch_fields(whom);
+        }
+    }
 }
 
 #[cfg(test)]

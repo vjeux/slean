@@ -55,8 +55,8 @@ theorem Chk.jmp {j ys b} (h : Chk P g H F W e [] (.jmp j ys)) (hb : (blocksB g.b
     Onward P g H F W H (bindAll e b.params (ys.map e.arg)) b.body.is b.body.tm := by
   obtain ⟨cert, top, α, p, hg, hs, hq⟩ := h
   simp only [chkI, chkT] at hq
-  obtain ⟨q, L, α', h1, s1⟩ := jump_ok hs hq hb
-  exact ⟨F, _, ⟨cert, top, α', q, hg, s1, cert_mem hg.certified h1 hb⟩, fun _ _ hp => hp.step hs (.refl ..)⟩
+  obtain ⟨q, F1, L, α', h1, a1, s1⟩ := jump_ok hs hq hb
+  exact ⟨F1, _, ⟨cert, top, α', q, hg, s1, cert_mem hg.certified h1 hb⟩, fun _ _ hp => hp.step hs a1⟩
 
 theorem Chk.ret {a} (h : Chk P g H F W e [] (.ret a)) : Post H F W H (e.arg a) ∧ HeldRet g.sig.held H (e.arg a) := by
   obtain ⟨cert, top, α, p, hg, hs, hq⟩ := h

@@ -146,7 +146,7 @@ pub fn add_structure_simp_lemmas(
 fn find_ext_iff(m: &mut MetaM<'_>, info: &InductiveVal) -> Res<Option<Name>> {
     use lean_types::lean::meta::tactic::ext::ExtTheoremApi as _;
     let pat = mk_const_app_with_mvars(m, info.to_constant_val().name().clone())?;
-    let thms = crate::tactic_meta::meta::tactic::ext::exports::get_ext_theorems(m, pat)?;
+    let thms = crate::tactic_meta::meta::tactic::ext::get_ext_theorems(m, pat)?;
     let Some(first) = thms.get(0) else {
         return Ok(None);
     };

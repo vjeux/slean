@@ -16,6 +16,7 @@ use crate::tactic::elab::tactic::basic::{
 };
 use crate::tactic::meta::tactic::util::{throw_error, throw_tactic_ex};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::{TacticCtxOps, TacticOps, TacticResult};
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic, Nat};
@@ -44,12 +45,6 @@ static NAME_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
 static NAME_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
 static MSG_SPECIALIZE: LeanStatic<MessageData> = LeanStatic::new();
 static NAME_H: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

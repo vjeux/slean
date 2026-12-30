@@ -236,9 +236,9 @@ fn cold_fields_survive_freezes_and_thaws() {
         assert!(w.claim_write(2, raw(ExprKind::Let, 0, 0, 1, 1)));
         assert!(w.claim_write(3, raw(ExprKind::Lam, 0, 0, 1, 0)));
         let held = w.finish().expect("one range").expect("ids claimed");
-        assert!(bulk.publish(held));
+        assert!(bulk.publish(held.written()));
         drop(bulk);
-        store.bulk_finish_exprs(4, 1).expect("built");
+        store.bulk_finish_exprs(4).expect("built");
         store
     };
     let mut made: Vec<(ExprId, ExprView)> = Vec::new();

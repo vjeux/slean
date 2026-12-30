@@ -132,7 +132,7 @@ pub(crate) fn bin_search_named<'a, T: Value>(
 /// the one looked for: the place of the one that it finds. Every search of a module's sorted entries takes these steps:
 /// where a module has two entries of one name, as after a function was compiled again with other code, Lean finds the
 /// one that they come to first, which is neither always the first of the two nor always the last.
-pub(crate) fn bin_search_at<E>(
+pub fn bin_search_at<E>(
     n: usize,
     mut order: impl FnMut(usize) -> Result<std::cmp::Ordering, E>,
 ) -> Result<Option<usize>, E> {

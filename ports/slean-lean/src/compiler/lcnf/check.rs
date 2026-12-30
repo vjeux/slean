@@ -2,7 +2,7 @@
 //! Apache 2.0) on lean-obj's safe API: the type and structure checker of pure LCNF code, which the
 //! pipeline's `init`/`saveBase`/`saveMono` passes always run (`Decl.check`).
 
-use crate::compiler::lcnf::basic::{FKey, alt_code};
+use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::depends_on::FVarSet;
 use crate::compiler::lcnf::infer_type::empty_lctx;
 use lean_obj::{LArray, LString, Nat};
@@ -590,17 +590,6 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
     }
 }
 
-/// Port entries of `Lean.Compiler.LCNF.Check`.
-pub mod entries {
-    use super::*;
-
-    #[allow(dead_code)]
-    fn _a(c: &Code) -> &Code {
-        let _ = alt_code;
-        c
-    }
-}
-
 /// `Check.Pure`'s `CheckM` functions at Lean's ABI. Each runs this module's checker from Lean's
 /// `Context` (the scopes) and `State` (the variables seen), then adds the variables it saw to the
 /// Lean state in the order it saw them (also on errors); `withFVarId`, `withJp` and `withParams`
@@ -614,11 +603,8 @@ pub mod check_m_entries {
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::monad::LcnfCheckM;
     use slean_rt::containers::hash_set::HashSetExt;
+    use slean_rt::containers::name::fvar_cmp;
     use slean_rt::containers::tree_set::TreeSetExt;
-
-    fn fcmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-    }
 
     fn to_set(t: &TreeSet<FVarId>) -> FVarSet {
         t.foldl(FVarSet::default(), |mut acc, k| {
@@ -724,7 +710,7 @@ pub mod check_m_entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.checkJpInScope", boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn check_jp_in_scope(c: &mut LcnfCheckM<'_>, jp: FVarId) -> Res<()> {
         // (`_redArg` has no state)
-        if c.ctx().jps().contains(fcmp, &jp) {
+        if c.ctx().jps().contains(fvar_cmp, &jp) {
             Ok(())
         } else {
             throw_out_of_scope_jp(compiler(c), &jp)
@@ -765,7 +751,7 @@ pub mod check_m_entries {
     pub fn with_fvar_id(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
-        let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fcmp, f));
+        let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fvar_cmp, f));
         run(c, &ctx, x)
     }
 
@@ -774,7 +760,7 @@ pub mod check_m_entries {
     pub fn with_jp(c: &mut LcnfCheckM<'_>, f: FVarId, x: Obj) -> Res<Obj> {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
-        let ctx = Context::mk(ctx.jps().clone().insert(fcmp, f), ctx.vars().clone());
+        let ctx = Context::mk(ctx.jps().clone().insert(fvar_cmp, f), ctx.vars().clone());
         run(c, &ctx, x)
     }
 
@@ -786,7 +772,7 @@ pub mod check_m_entries {
         }
         let ctx = c.ctx().clone();
         let vars = ps.iter().fold(ctx.vars().clone(), |v, p| {
-            v.insert(fcmp, p.fvar_id().clone())
+            v.insert(fvar_cmp, p.fvar_id().clone())
         });
         let ctx = Context::mk(ctx.jps().clone(), vars);
         run(c, &ctx, x)

@@ -10,11 +10,12 @@
 use super::snapshots::ProofSnapshot;
 use super::tactic::{Step, StepData, compute_step, emit_step};
 use super::{State, Uncaught, error_value, jobj};
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, LString, Nat, Shared};
 use lean_types::OptionApi as _;
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
-use slean_base::sync::{Arc, Mutex};
+use slean_base::sync::Arc;
+use slean_rt::attempt::{Came, Stop, Tries, Why, lets_go, side_by_side};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -216,14 +217,8 @@ impl SharedStep {
     }
 }
 
-/// `Task.Priority.max`: the batch runs on the pool's threads.
-const PRIO_MAX: usize = 8;
-
-/// How long a computation whose token was set may take to stop before it is abandoned (FR9).
-const STOP_GRACE: Duration = Duration::from_secs(1);
-
-/// How many computations were abandoned: they may still be running, so the process exits
-/// without waiting for its tasks (`exit_now`).
+/// How many computations were given up: they may still be running, and so may tasks that they made, so the process exits
+/// without waiting for these.
 static ABANDONED: AtomicUsize = AtomicUsize::new(0);
 
 /// Whether the session left computations running that the runtime would wait for at exit.
@@ -244,105 +239,55 @@ pub fn timeout_value(limit_ms: u64) -> Json {
     ])
 }
 
-/// What stops an item of a batch whose time is over.
-type Stop = Box<dyn FnOnce() + Send>;
+/// The items of a batch, each a try of its own (spec 010 FR118), by what makes one of them.
+struct Items<F>(F);
 
-/// The items of a batch that run side by side ([`side_by_side`]).
-struct Work<T> {
-    items: Vec<usize>,
-    run: Box<dyn Fn(usize, &dyn Fn(Stop)) -> T + Send + Sync>,
-    /// The place in `items` of the next one to take.
-    next: AtomicUsize,
-    /// Of each: when it started, what stops it, and what came of it.
-    of: Mutex<Vec<(Option<Instant>, Option<Stop>, Option<T>)>>,
-}
+impl<T: Send + 'static, F> Tries for Items<F>
+where
+    F: Fn(usize, &dyn Fn(Stop)) -> T + Send + Sync + 'static,
+{
+    type Out = T;
 
-impl<T> Work<T> {
-    fn of(
-        &self,
-    ) -> slean_base::sync::MutexGuard<'_, Vec<(Option<Instant>, Option<Stop>, Option<T>)>> {
-        self.of.lock().unwrap_or_else(|e| e.into_inner())
+    fn run(&self, i: usize, stops: &dyn Fn(Stop)) -> T {
+        (self.0)(i, stops)
     }
 
-    /// Takes items until none is left.
-    fn drain(&self) {
-        loop {
-            let at = self.next.fetch_add(1, Ordering::SeqCst);
-            let Some(&item) = self.items.get(at) else {
-                return;
-            };
-            self.of()[at].0 = Some(Instant::now());
-            let came = (self.run)(item, &|stop| self.of()[at].1 = Some(stop));
-            self.of()[at].2 = Some(came);
-        }
+    fn is_given_up(&self, _: usize) -> bool {
+        ABANDONED.fetch_add(1, Ordering::SeqCst);
+        true
     }
 }
 
-/// FR7 to FR9: `run` of each of `items` on the task pool, `at_once` of them side by side: what came of each, or `None` where
-/// that took longer than its `limit`. An item's clock starts when a worker takes it. Once its time is over it's stopped by
-/// what it gave `run`'s second argument, and if it still runs after `STOP_GRACE` it's abandoned: another worker takes
-/// over the rest.
-fn side_by_side<T: Send + 'static>(
+/// What's answered for an item that came to nothing.
+fn came_to_nothing(why: Why, limit_ms: Option<u64>) -> Json {
+    match why {
+        Why::NoThread => error_value(&format!("slean: {}", slean_base::thread::REFUSED)),
+        Why::Late | Why::CalledOff | Why::Enough => timeout_value(limit_ms.unwrap_or(0)),
+    }
+}
+
+/// FR7 to FR9: `run` of each of `items`, side by side, at most `at_most` of them at once (none: as many as there are threads): what came of each, or why nothing did: it took longer than its
+/// `limit`, or there's no thread for it. The clock of an item starts when a thread takes it. Once its time is over it's stopped by what it gave `run`'s second argument, and given up if it
+/// doesn't stop.
+fn of_each<T: Send + 'static>(
     items: Vec<usize>,
-    at_once: usize,
+    at_most: Option<usize>,
     limit: impl Fn(usize) -> Option<Duration>,
     run: impl Fn(usize, &dyn Fn(Stop)) -> T + Send + Sync + 'static,
-) -> BTreeMap<usize, Option<T>> {
-    let n = items.len();
-    let limits: Vec<Option<Duration>> = items.iter().map(|&k| limit(k)).collect();
-    let work = Arc::new(Work {
-        items,
-        run: Box::new(run),
-        next: AtomicUsize::new(0),
-        of: Mutex::new((0..n).map(|_| (None, None, None)).collect()),
-    });
-    let spawn = || -> lean_types::Task<Obj> {
-        let work = work.clone();
-        let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-            work.drain();
-            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-        });
-        let t =
-            slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
-        lean_types::Task::from_obj(t.into_obj())
+) -> BTreeMap<usize, Result<T, Why>> {
+    let limits = items.iter().map(|&item| limit(item)).collect();
+    let its = items.clone();
+    let tries = Items(move |i: usize, stops: &dyn Fn(Stop)| run(its[i], stops));
+    let came = side_by_side(tries, limits, at_most, &|| false).into_iter();
+    let in_time = |came| match came {
+        Came::Ended(it, None) => Ok(it),
+        Came::Ended(late, Some(why)) => {
+            lets_go(late);
+            Err(why)
+        }
+        Came::GoesOn(why, _) | Came::Never(why) => Err(why),
     };
-    let mut tasks: Vec<_> = (0..at_once.min(n)).map(|_| spawn()).collect();
-    if limits.iter().all(Option::is_none) {
-        tasks.iter().for_each(|t| drop(t.get().clone()));
-    }
-    let mut over: Vec<Option<Instant>> = vec![None; n];
-    let mut abandoned = vec![false; n];
-    loop {
-        let mut of = work.of();
-        let runs =
-            |at: usize, came: &Option<T>, abandoned: &[bool]| came.is_none() && !abandoned[at];
-        if !(of.iter().enumerate()).any(|(at, (_, _, came))| runs(at, came, &abandoned)) {
-            let came = (work.items.iter().zip(&mut *of).zip(&over)).map(
-                |((&item, (_, _, came)), over)| (item, came.take().filter(|_| over.is_none())),
-            );
-            return came.collect();
-        }
-        for (at, (started, stop, came)) in of.iter_mut().enumerate() {
-            let (Some(started), Some(limit)) = (*started, limits[at]) else {
-                continue;
-            };
-            if !runs(at, came, &abandoned) || started.elapsed() < limit {
-                continue;
-            }
-            if let Some(stop) = stop.take() {
-                stop();
-            }
-            if over[at].get_or_insert_with(Instant::now).elapsed() >= STOP_GRACE {
-                abandoned[at] = true;
-                ABANDONED.fetch_add(1, Ordering::SeqCst);
-                if work.next.load(Ordering::SeqCst) < n {
-                    tasks.push(spawn());
-                }
-            }
-        }
-        drop(of);
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    items.into_iter().zip(came.map(in_time)).collect()
 }
 
 /// FR7, FR9: each tactic run from proof state `i` side by side, then the responses in list
@@ -366,7 +311,6 @@ pub fn tactic_batch_results(
     };
     let tactics = tactics.to_vec();
     let limit = limit_ms.map(Duration::from_millis);
-    let at_once = slean_base::concurrency::capacity(n, 0);
     let run = move |k: usize, stop: &dyn Fn(Stop)| {
         use slean_init::system::init::system::cancel_token;
         // (its token is in the core context, so that the elaborator stops when it is set)
@@ -376,10 +320,10 @@ pub fn tactic_batch_results(
         }
         SharedStep::new(compute_tactic(&parent.get(), &tactics[k], tk.as_ref()))
     };
-    let steps = side_by_side((0..n).collect(), at_once, |_| limit, run);
-    let answer = |step: Option<SharedStep>| match step {
-        None => timeout_value(limit_ms.unwrap_or(0)),
-        Some(step) => match emit_step(state, step.get()) {
+    let steps = of_each((0..n).collect(), None, |_| limit, run);
+    let answer = |step: Result<SharedStep, Why>| match step {
+        Err(why) => came_to_nothing(why, limit_ms),
+        Ok(step) => match emit_step(state, step.get()) {
             Ok(j) => j,
             Err(Uncaught(e)) => error_value(&format!("Lean error:\n{e}")),
         },
@@ -401,36 +345,6 @@ pub fn run_tactic_batch(
     )])
 }
 
-/// The language processor's first command of a run, as published for cancellation.
-type ProcessorTask =
-    Shared<lean_types::Task<lean_types::lean::language::lean::types::CommandParsedSnapshot>>;
-
-/// Cancels a run of the language processor (FR9): every snapshot task's cancellation token set
-/// as the run reaches it (`SnapshotTask.cancelRec` on the first command's children, which stops
-/// the running command and the parsing of the next), on its own task, without waiting.
-fn cancel_processor(t: ProcessorTask) {
-    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-        let snap = t.get().get().clone();
-        let tree = lean_types::lean::language::basic::SnapshotTree::from_obj(
-            slean_lean::elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot_go(
-                snap,
-                &slean_lean::elab::language::basic::default_transform(),
-            ),
-        );
-        let inst = slean_lean::elab::language::basic::inst_to_snapshot_tree_snapshot_tree();
-        use lean_types::lean::language::basic::SnapshotTreeApi as _;
-        for c in tree.children().iter() {
-            slean_lean::elab::language::basic::cancel_rec(
-                inst.clone(),
-                lean_obj::retype(c.clone()),
-            );
-        }
-        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-    });
-    let t = slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
-    drop(t);
-}
-
 /// A command of a batch.
 type Decoded = Result<(super::CommandOptions, Option<Nat>, String), String>;
 
@@ -440,21 +354,21 @@ enum Item {
     Runs(super::share::SharedStart, Duration),
     /// Its header's import failed, or a state is missing that its environment needs: why.
     Fails(String),
-    /// Its import took longer than its time.
-    TooLong,
+    /// Nothing came of its import: it took longer than its time, or there's no thread for it.
+    HasNoStart(Why),
     /// It's no command, or names an environment that an earlier one makes: it's done in its turn.
     InItsTurn,
 }
 
 /// FR8, FR9: the imports of the items that name no environment, one after the other; then the items that have one of these or
-/// name one from before the batch checked on the task pool, so that each has the states of all extensions that the imports
+/// name one from before the batch checked side by side, so that each has the states of all extensions that the imports
 /// registered (FR17); then the responses in list order, each as its own request would get it, the
 /// new environments and proof states numbered in list order. An item naming an environment made
 /// by an earlier item of the batch is checked once that one is recorded; one that is not a
 /// command gets the reference's decoding error; one whose own request would end the session gets
 /// that error as its response. With a time limit, an item still running past it is cancelled
-/// through its language processor (abandoned if it does not stop within `STOP_GRACE`, or if it
-/// is still importing) and answered with `timeout_value`; it records nothing.
+/// through its language processor (given up if it does not stop, or if it is still importing) and
+/// answered with `timeout_value`; it records nothing.
 pub fn command_batch_results(
     state: &mut State,
     decoded: Vec<Decoded>,
@@ -485,11 +399,11 @@ pub fn command_batch_results(
         let header = import_header(&command(k).1).map_err(|e| super::io_uncaught(e).0);
         (header.map(|h| SharedStart::after(&h)), began.elapsed())
     };
-    let mut imported = side_by_side(imports.collect(), 1, |_| limit, import);
+    let mut imported = of_each(imports.collect(), Some(1), |_| limit, import);
     let mut items: Vec<Item> = (decoded.iter().enumerate())
         .map(|(k, d)| match (d, imported.remove(&k)) {
-            (_, Some(None)) => Item::TooLong,
-            (_, Some(Some((header, took)))) => match header.and_then(SharedStart::filled) {
+            (_, Some(Err(why))) => Item::HasNoStart(why),
+            (_, Some(Ok((header, took)))) => match header.and_then(SharedStart::filled) {
                 Ok(start) => Item::Runs(start, took),
                 Err(why) => Item::Fails(why),
             },
@@ -522,7 +436,9 @@ pub fn command_batch_results(
             lean_types::lean::language::lean::types::CommandParsedSnapshot,
         >| {
             let t = Shared::new(t.clone());
-            stop(Box::new(move || cancel_processor(t)));
+            stop(Box::new(move || {
+                super::command::cancel_commands(t.get().clone())
+            }));
         };
         let start = starts[&k].0.get();
         SharedCommand::new(compute_command(
@@ -533,13 +449,14 @@ pub fn command_batch_results(
             cheat,
         ))
     };
-    let at_once = slean_base::concurrency::capacity(run.len(), 0);
-    let mut computed = side_by_side(run, at_once, |k| left[&k], check);
+    let mut computed = of_each(run, None, |k| left[&k], check);
     let answer = |(k, (d, item)): (usize, (&Decoded, Item))| {
         let r = match (item, computed.remove(&k), d) {
             (Item::Fails(why), ..) => Ok(error_value(&why)),
-            (Item::TooLong, ..) | (_, Some(None), _) => Ok(timeout_value(limit_ms.unwrap_or(0))),
-            (_, Some(Some(c)), _) => super::command::emit_command(state, c.get()),
+            (Item::HasNoStart(why), ..) | (_, Some(Err(why)), _) => {
+                Ok(came_to_nothing(why, limit_ms))
+            }
+            (_, Some(Ok(c)), _) => super::command::emit_command(state, c.get()),
             (_, None, Err(e)) => Ok(error_value(&format!(
                 "Could not parse as a valid JSON command:\n{e}"
             ))),
@@ -549,9 +466,7 @@ pub fn command_batch_results(
                     .as_ref()
                     .and_then(|e| super::index(e, state.cmd_states.len()));
                 match known {
-                    Some(_) => {
-                        super::command::run_command_with(state, opts, env.clone(), cmd, cheat)
-                    }
+                    Some(_) => one_command(state, (opts, env.clone(), cmd), limit_ms, cheat),
                     None => Ok(error_value("Unknown environment.")),
                 }
             }
@@ -563,6 +478,21 @@ pub fn command_batch_results(
     };
     let all = decoded.iter().zip(items).enumerate();
     all.map(answer).collect()
+}
+
+/// FR9: one command by itself: on this thread, as a reference command, or with a time limit as a batch of one.
+pub fn one_command(
+    state: &mut State,
+    (opts, env, cmd): (&super::CommandOptions, Option<Nat>, &str),
+    limit_ms: Option<u64>,
+    cheat: bool,
+) -> Result<Json, Uncaught> {
+    if limit_ms.is_none() {
+        return super::command::run_command_with(state, opts, env, cmd, cheat);
+    }
+    let one = vec![Ok((opts.clone(), env, cmd.to_owned()))];
+    let mut results = command_batch_results(state, one, limit_ms, cheat);
+    Ok(results.pop().expect("one result"))
 }
 
 /// FR8: a command batch's response, `{"slean": {"results": […]}}`.

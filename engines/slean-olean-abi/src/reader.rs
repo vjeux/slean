@@ -94,6 +94,8 @@ struct SharedRegion {
     read: Read,
     /// The [`IMPORT_CLOCK`] when its file was last asked, of what found it the same.
     same_at: std::sync::atomic::AtomicU64,
+    /// When this version was read, by its number ([`saw_a_file`]).
+    seen: u64,
     /// What an import's walk took it to say, for a later import's first walk to go by ([`gone_by`]).
     went_by: OnceLock<std::sync::Arc<WentBy>>,
     deps: Vec<usize>,
@@ -198,14 +200,17 @@ impl Bytes {
     }
 }
 
-/// The process's imports, counted as each begins (spec 044 FR22): what was asked of a file at a value of
-/// it answers for every import that began by then.
+/// Counted on as each of the process's imports begins (spec 044 FR22), and each time that a version of a file has been read first
+/// ([`saw_a_file`]): what was asked of a file at a value of it answers for every import that began by then, unless that has taken a file that
+/// was seen later ([`is_too_early`]).
 pub static IMPORT_CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 thread_local! {
     /// The [`IMPORT_CLOCK`] value of the import whose files this thread reads ([`reading_for`]); 0: it
     /// reads for none.
     static IMPORT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Of the files that this thread took for that import ([`takes`]): the latest number, and the latest of the others.
+    static TOOK: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
     /// The files that the import's first walk leaves to be asked after it. `None`: a file is asked when it's
     /// read, as in an import's second walk.
     static LATER: std::cell::RefCell<Option<Left>> = const { std::cell::RefCell::new(None) };
@@ -229,6 +234,8 @@ struct Later {
     read: Read,
     /// To compare them with those of an earlier read, whose region the walk was given; else for their digest.
     compare: bool,
+    /// The latest number that the import had taken where it came to the file ([`takes`]): the next walk takes the same ones before it.
+    took: u64,
 }
 
 impl Later {
@@ -243,21 +250,52 @@ impl Later {
 
 slean_base::noted! {
     /// The import whose files this thread reads, noted before an evaluation (`slean_base::scoped`).
-    pub fn note { import: cell(IMPORT) }
+    pub fn note { import: cell(IMPORT), took: cell(TOOK) }
+}
+
+/// The number of a version of a file that this process has just read, and hadn't before: a value of the [`IMPORT_CLOCK`] that nothing else has. What's asked from now on is asked at a later
+/// one, or at this.
+pub fn saw_a_file() -> u64 {
+    IMPORT_CLOCK.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1
+}
+
+/// spec 044 FR22: the import that this thread reads for takes the version of a file that has the number `seen` ([`saw_a_file`]).
+pub fn takes(seen: u64) {
+    if IMPORT.get() == 0 {
+        return;
+    }
+    let (latest, next) = TOOK.get();
+    TOOK.set(match seen > latest {
+        true => (seen, latest),
+        false if seen == latest => (latest, next),
+        false => (latest, next.max(seen)),
+    });
+}
+
+/// spec 044 FR22: whether what was asked at `at` of the [`IMPORT_CLOCK`], that a file is still its version `seen`, is no answer any more for the import that this thread reads for: it has
+/// taken another one that was seen later than that. So the files that it takes are what somebody finds who reads them one after the other, as stock Lean does (proofs/MomentsOfAnImport.lean).
+///
+/// A build puts a new `Y` in its place and then a new `X`, which imports it. (Dec 28, 2026: of a process's imports that ran at once meanwhile, one had read the new `X`, and was given the
+/// `Y` that another one had asked for before: the kernel took a proof of `994 = 996` from the two. And an import that's alone had a package's pack from before for all of that package's modules, and
+/// the new `X` from another one: `50 = 52`.)
+pub fn is_too_early(at: u64, seen: u64) -> bool {
+    let (latest, next) = TOOK.get();
+    at < if seen == latest { next } else { latest }
 }
 
 /// This thread reads files for the import that began at a value of the [`IMPORT_CLOCK`], while this lives.
-struct ReadsFor(u64);
+struct ReadsFor(u64, (u64, u64));
 
 impl ReadsFor {
     fn new(since: u64) -> ReadsFor {
-        ReadsFor(IMPORT.replace(since))
+        ReadsFor(IMPORT.replace(since), TOOK.replace((0, 0)))
     }
 }
 
 impl Drop for ReadsFor {
     fn drop(&mut self) {
         IMPORT.set(self.0);
+        TOOK.set(self.1);
     }
 }
 
@@ -279,8 +317,10 @@ pub fn reading_for<R>(since: u64, mut walk: impl FnMut() -> R) -> R {
     drop(found);
     slean_base::desks::each(left.files.len(), |i| {
         let _import = ReadsFor::new(since);
+        takes(left.files[i].took);
         left.files[i].ask();
     });
+    TOOK.set((0, 0));
     walk()
 }
 
@@ -382,10 +422,11 @@ pub fn gone_by(
 
 impl SharedRegion {
     /// Whether its file was found the same since the import began whose files this thread reads
-    /// ([`reading_for`]): what one import asked answers for those that had begun (spec 044 FR22).
+    /// ([`reading_for`]), and since the others were seen that it has taken ([`is_too_early`]): what one import asked answers for those that had begun (spec 044 FR22).
     fn found_the_same(&self) -> bool {
         let since = IMPORT.get();
-        since != 0 && self.same_at.load(std::sync::atomic::Ordering::Acquire) >= since
+        let at = self.same_at.load(std::sync::atomic::Ordering::Acquire);
+        since != 0 && at >= since && !is_too_early(at, self.seen)
     }
 
     /// What was read into the region of the path that has the root `root`: this one, or an earlier one.
@@ -508,6 +549,7 @@ fn leave(path: &str, key: u128, root: usize, read: &Read, compare: bool) -> bool
             key,
             read: read.clone(),
             compare,
+            took: TOOK.get().0,
         });
         true
     })
@@ -519,10 +561,10 @@ fn leave(path: &str, key: u128, root: usize, read: &Read, compare: bool) -> bool
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them). So an
 /// address in a region stands for one content for the process's life, whatever is kept by it.
 fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
-    let (read, loaded, known) = {
+    let (read, loaded, known, seen) = {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
         let r = t.get(&key).filter(|r| r.is_of(deps))?;
-        (r.read.clone(), r.loaded(), r.found_the_same())
+        (r.read.clone(), r.loaded(), r.found_the_same(), r.seen)
     };
     let leave = |compare| leave(path, key, loaded.root as usize, &read, compare);
     // (the file is asked outside the table's lock)
@@ -539,6 +581,7 @@ fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
     if !same {
         return None;
     }
+    takes(seen);
     SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Some(loaded)
 }
@@ -553,16 +596,7 @@ static READING: Turns<u128> = Turns::new();
 /// copy it, all of them under the one lock that a process's memory has: a `lake build` of 96 modules over Mathlib's `.olean` files stood
 /// nearly still for 0.8 s.)
 fn shared_or_turn(path: &str, key: u128, deps: &[RegionView]) -> Result<Loaded, Turn<u128>> {
-    loop {
-        if let Some(l) = shared_read(path, key, deps) {
-            return Ok(l);
-        }
-        match READING.begin(key) {
-            // (another's turn may have ended since the region was looked for)
-            Ok(turn) => return shared_read(path, key, deps).ok_or(turn),
-            Err(others) => slean_base::desks::rests(|| others.wait(None)),
-        }
-    }
+    READING.there_or_turn(key, || shared_read(path, key, deps))
 }
 
 /// spec 011 FR32: the first of `regions`, the path and the root of each region of an import that this
@@ -637,24 +671,20 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Tol
     }
 }
 
-/// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots.
-static FROM_PACKS: slean_base::sync::Mutex<
-    slean_base::hash::table::FxHashMap<usize, slean_pack::raw::Key>,
-> = slean_base::sync::Mutex::new(slean_base::hash::table::FxHashMap::with_hasher(
-    slean_base::hash::table::FxBuildHasher,
-));
+/// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots. (In shares, spec 010 FR117: whoever writes a module asks for each region of
+/// its import. Each is there before anybody has the region, and stays.)
+static FROM_PACKS: slean_base::shares::Shares<usize, slean_pack::raw::Key> =
+    slean_base::shares::Shares::new();
 
 /// The region of root `root` was made of the bytes that `pack` has for its path.
 pub(crate) fn note_pack(root: usize, pack: slean_pack::raw::Key) {
-    let mut packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    packs.insert(root, pack);
+    FROM_PACKS.insert(root, pack);
 }
 
 /// spec 014 FR104: the pack that the region of root `root` was made from, where a program read a module's part by the path that its file
 /// would have, and only a pack holds it (spec 017 FR57).
 pub fn pack_of(root: usize) -> Option<slean_pack::raw::Key> {
-    let packs = FROM_PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    packs.get(&root).copied()
+    FROM_PACKS.get(&root)
 }
 
 /// The file that the region of root `root`, of the path `path`, was read from, whatever was read of the path since ([`identity_of`]);
@@ -734,7 +764,7 @@ fn found_the_same(key: u128, read: &Read, at: u64) {
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, holds the bytes it held at the read `read`: all of
-/// them are read again, unless that was done since the import that asks began ([`reading_for`]), and their
+/// them are read again, unless that was done since the import that asks began ([`reading_for`]) and since each file that it has taken was seen ([`is_too_early`]), and their
 /// digest is the region's.
 fn same_digest(path: &str, key: u128, read: &Read) -> bool {
     use std::sync::atomic::Ordering::Acquire;
@@ -743,7 +773,7 @@ fn same_digest(path: &str, key: u128, read: &Read) -> bool {
     };
     let mut compared = digest.compared.lock().unwrap_or_else(|e| e.into_inner());
     let since = IMPORT.get();
-    if since != 0 && *compared >= since {
+    if since != 0 && *compared >= since && !is_too_early(*compared, 0) {
         return true;
     }
     let at = IMPORT_CLOCK.load(Acquire);
@@ -768,9 +798,12 @@ fn same_digest(path: &str, key: u128, read: &Read) -> bool {
 /// spec 011 FR32: notes the region a read of the file of key `key`, begun at `at` of the [`IMPORT_CLOCK`],
 /// loaded as data, `read` of it, with its dependencies `deps`, for later reads.
 fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loaded) {
+    let seen = saw_a_file();
+    takes(seen);
     let region = SharedRegion {
         read,
         same_at: at.into(),
+        seen,
         went_by: OnceLock::new(),
         deps: deps.iter().map(|d| d.begin).collect(),
         root: loaded.root as usize,
@@ -2275,6 +2308,121 @@ mod tests {
             );
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 044 FR22: two imports have begun, and one has asked for `Y`. Then a build puts a new `Y` there, and a new `X`, which imports it. The other import takes that `X`, and then `Y`: what was asked
+    /// for before `X` was seen is no answer for it. On disk, and on tmpfs, where a file's bytes tell.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn what_was_asked_before_a_file_was_seen_is_asked_again() {
+        let dirs = [std::env::temp_dir(), "/dev/shm".into()];
+        for dir in dirs.iter().filter(|d| d.is_dir()) {
+            let dir = dir.join(format!("slean-too-early-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let [x, y] = ["X", "Y"].map(|m| dir.join(m).to_str().unwrap().to_string());
+            let put = |path: &str, text, base| {
+                let next = format!("{path}.new");
+                std::fs::write(&next, region_of(text, base)).unwrap();
+                std::fs::rename(&next, path).unwrap();
+            };
+            let text = |path: &str| {
+                // SAFETY: regions of the test's own.
+                let l = unsafe { read_file_with(path, vec![], Policy::DATA) };
+                text_at(l.unwrap().root as usize)
+            };
+            put(&y, b"o", 0x2910_0000);
+            put(&x, b"o", 0x2920_0000);
+            let [one, other] = [an_import(), an_import()];
+            let _other = ReadsFor::new(other);
+            {
+                let _one = ReadsFor::new(one);
+                assert_eq!(text(&y), "o");
+            }
+            put(&y, b"n", 0x2930_0000);
+            put(&x, b"n", 0x2940_0000);
+            assert_eq!([text(&x), text(&y)], ["n"; 2], "in {dir:?}");
+            let _one = ReadsFor::new(one);
+            assert_eq!([text(&y), text(&x)], ["n"; 2], "in {dir:?}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// spec 044 FR22, spec 011 FR32: two imports have begun, and one has asked for `Y`. Then `Y` is changed by a store through a mapping, which leaves its identity as it is, and a new `X` put there, which
+    /// goes by that. The other import takes that `X`, and then another region of `Y` than the first one: that somebody compared its bytes before `X` was seen says nothing. (Where the first one's
+    /// file is mapped it shows the new bytes, too, which nobody has looked through. So it goes by where the regions lie.)
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn bytes_that_were_compared_before_a_file_was_seen_are_compared_again() {
+        let shm = std::path::Path::new("/dev/shm");
+        let temp = std::env::temp_dir();
+        let dir = if shm.is_dir() { shm } else { &temp };
+        let dir = dir.join(format!("slean-compared-early-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let [x, y, z] = ["X", "Y", "Z"].map(|m| dir.join(m).to_str().unwrap().to_string());
+        let [old, new] = [b"o", b"n"].map(|text| region_of(text, 0x2950_0000));
+        std::fs::write(&y, &old).unwrap();
+        std::fs::write(&z, region_of(b"z", 0x2970_0000)).unwrap();
+        let file = std::fs::File::options().read(true).write(true).open(&y);
+        let mut map = slean_olean::archive::map_writable(&file.unwrap()).unwrap();
+        // (the first store to the page is dated. And from three seconds on the identity tells enough for other processes, never for this one.)
+        map[0] = old[0];
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(50));
+        let at = |path: &str| {
+            // SAFETY: regions of the test's own.
+            let l = unsafe { read_file_with(path, vec![], Policy::DATA) };
+            l.unwrap().root as usize
+        };
+        let is_y = || slean_base::observe::file_id(&y);
+        let [one, other] = [an_import(), an_import()];
+        let first = {
+            let _one = ReadsFor::new(one);
+            [at(&y), at(&z)]
+        };
+        let was = is_y();
+        map.copy_from_slice(&new);
+        assert_eq!(is_y(), was, "the store is dated by now: change this test");
+        std::fs::write(&x, region_of(b"n", 0x2960_0000)).unwrap();
+        // (both walks of it)
+        let found = reading_for(other, || {
+            let x = at(&x);
+            (text_at(x), [at(&y), at(&z)])
+        });
+        assert_eq!(found.0, "n");
+        assert_ne!(found.1[0], first[0], "the region that was compared early");
+        assert_eq!(text_at(found.1[0]), "n");
+        assert_eq!(found.1[1], first[1], "nobody has changed it");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 044 FR22: which answers count for an import, by the others that it has taken; and what one has taken counts for no other import, and for no other thread.
+    #[test]
+    fn an_answer_counts_unless_a_later_file_was_taken() {
+        let _import = ReadsFor::new(an_import());
+        let [a, b, c] = [(); 3].map(|()| saw_a_file());
+        assert!(a < b && b < c);
+        assert!(!is_too_early(a, a), "it has taken nothing");
+        takes(b);
+        assert!(is_too_early(a, a) && !is_too_early(b, a) && !is_too_early(c, a));
+        assert!(
+            !is_too_early(a, b),
+            "its own number says nothing against it"
+        );
+        takes(a);
+        takes(b);
+        assert!(
+            !is_too_early(a, b) && is_too_early(a - 1, b),
+            "another's does"
+        );
+        {
+            let _another = ReadsFor::new(an_import());
+            assert!(!is_too_early(a, a));
+            takes(c);
+        }
+        assert!(!is_too_early(b, a), "that's the other one's");
+        takes(c);
+        assert!(is_too_early(b, a) && is_too_early(a, c) && !is_too_early(b, c));
+        let elsewhere = slean_base::sync::scope(|s| s.spawn(|| is_too_early(a, a)).join());
+        assert!(!elsewhere.unwrap());
     }
 
     /// spec 003 FR32: a region's memory is read-only once it's read, whether its file is mapped at its base address, or its

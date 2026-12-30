@@ -5,6 +5,7 @@ pub use crate::init_did::Did;
 use crate::lean::*;
 use crate::session::SessionLocal;
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use slean_base::shares::Shares;
 use slean_base::sync::RwLock;
 use std::collections::{HashMap, HashSet};
 
@@ -29,8 +30,8 @@ pub(crate) fn note_create(r: *mut lean_object) {
 /// How many threads watch their writes now ([`watching_writes`]).
 static WATCHING: AtomicUsize = AtomicUsize::new(0);
 
-/// The registries' cells ([`exempt`]), by address: who writes into one registers something.
-static EXEMPT: RwLock<Option<HashSet<usize>>> = RwLock::new(None);
+/// The registries' cells ([`exempt`]), by address: who writes into one registers something. (In shares, spec 010 FR117: each write of an initializer asks here.)
+static EXEMPT: Shares<usize, ()> = Shares::new();
 
 /// spec 015 FR101: the cells that initializers made ([`one_initializer`]), the bound session's or the process's.
 static CELLS: SessionLocal<RwLock<Cells>> = SessionLocal::new();
@@ -76,8 +77,7 @@ fn watch_write(r: *mut lean_object) {
     WATCH.with(|w| {
         let mut w = w.borrow_mut();
         let Some(w) = w.as_mut() else { return };
-        let exempt = EXEMPT.read().unwrap_or_else(|e| e.into_inner());
-        if exempt.as_ref().is_some_and(|e| e.contains(&k)) {
+        if EXEMPT.look(&k, |its| its.is_some()) {
             w.one.registered = true;
             return;
         }
@@ -172,9 +172,5 @@ pub fn written_by_others(by: u64) -> bool {
 /// spec 015 FR101: the cell at the address `cell` is a registry: an initializer that writes into it registers something
 /// ([`Did::registered`]), and changes nothing that another one made.
 pub fn exempt(cell: usize) {
-    EXEMPT
-        .write()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(HashSet::new)
-        .insert(cell);
+    EXEMPT.insert(cell, ());
 }

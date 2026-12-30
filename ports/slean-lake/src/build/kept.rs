@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 use crate::build::below::Below;
+use crate::build::finds;
 use crate::build::job_m::{JobM, REPLAY};
 use crate::build::native_slean::{Named, Of, names_of};
 use crate::util::elog::Failed;
@@ -23,19 +24,20 @@ use slean_base::record::{Id, Record};
 use slean_base::sync::{Arc, LazyLock, OnceLock, RwLock};
 use slean_pack::calls::{self, Callers};
 use slean_pack::changes::{self, View};
+use slean_pack::format::SectionKind;
 use slean_pack::grown::{Asked, Grown, Kept, Seen, Version};
 use slean_pack::lake_traces;
 use slean_pack::terms::TermTables;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-fn field(o: &Obj, i: usize) -> &Obj {
+pub(crate) fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
 
-/// Whether modules are kept by their records, and write them.
+/// Whether modules are kept by their records: wherever their packs are slean's own.
 pub(crate) fn is_on() -> bool {
-    slean_rt::containers::asked::on()
+    crate::build::native_slean::enabled()
 }
 
 /// Now, in nanoseconds since the epoch.
@@ -43,6 +45,12 @@ fn now() -> u64 {
     let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     // (584 years of them fit)
     since.map_or(0, |since| u64::try_from(since.as_nanos()).unwrap_or(0))
+}
+
+/// Which build of slean this is: it goes by what its own builds have told of a module ([`Grown`]), as it does by the records of its own runs alone ([`Given`]).
+fn this_build() -> u64 {
+    let id = slean_ir::jit::aot::build_id();
+    u64::from_str_radix(id, 16).expect("16 digits")
 }
 
 // ----- What a build knows of a pack -----
@@ -70,8 +78,8 @@ impl Named {
             let trace = slean_base::part::Part::Trace.beside(&self.pack);
             // (another build may have put another one there)
             let grown = lake_traces::grown_in(&self.pack, &trace);
-            let grown = grown.filter(|grown| grown.is_at(seen));
-            grown.unwrap_or_else(|| Grown::found(seen))
+            let grown = grown.filter(|grown| grown.is_at(this_build(), seen));
+            grown.unwrap_or_else(|| Grown::found(this_build(), seen))
         });
         Some(grown)
     }
@@ -358,7 +366,24 @@ enum Stands {
 
 type Row<'a> = crate::build::below::Row<&'a Arc<Named>>;
 
-/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name.
+/// The variables that Lean itself goes by in a module's run, whatever its programs ask: where its packages are, the manual that messages link to, how large a number the kernel works out, how deep the stack is, and
+/// what a panic says and does.
+const LEANS_OWN: [slean_base::env::Var; 9] = {
+    use slean_base::env::*;
+    [
+        LEAN_PATH,
+        LEAN_MANUAL_ROOT,
+        LEAN_NAT_MAX_SIZE,
+        LEAN_STACK_SIZE_KB,
+        LEAN_MAIN_USE_THREAD,
+        LEAN_BACKTRACE,
+        LEAN_BACKTRACE_RAW,
+        LEAN_ABORT_ON_PANIC,
+        LEAN_ABORT_ON_NONLINEAR,
+    ]
+};
+
+/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name: this slean, where its source and `lean` lie, Lean's variables ([`LEANS_OWN`]) and its arguments.
 pub(crate) struct Given {
     /// A time at which all of it is there.
     time: u64,
@@ -381,11 +406,27 @@ impl Given {
             names.at(&core)
         })?;
         let below = crate::build::module_imports::packs_below(jm, m, presetup)?;
+        // (a program can say where its file lies, its packages or `lean`: `getFileName`, `searchPathRef`, `IO.appPath`)
+        use lean_types::init::system::file_path::FilePathApi as _;
+        let source = crate::config::module::lean_file(m.clone());
+        let source = source.to_string();
+        let lean = slean_base::toolchain::Toolchain::own()?.program("lean");
+        let build = slean_ir::jit::aot::build_id();
         let mut rest = Vec::new();
-        let args = args.iter().map(|arg| LString::cast_ref(arg).as_str());
-        for text in std::iter::once(slean_ir::jit::aot::build_id()).chain(args) {
+        let mut with = |text: &[u8]| {
             rest.extend((text.len() as u64).to_le_bytes());
-            rest.extend(text.as_bytes());
+            rest.extend(text);
+        };
+        with(build.as_bytes());
+        with(source.as_str().as_bytes());
+        with(lean.as_os_str().as_encoded_bytes());
+        for of in LEANS_OWN {
+            let value = variable(jm, of.name.as_ref());
+            with(&[u8::from(value.is_some())]);
+            with(value.unwrap_or_default().as_encoded_bytes());
+        }
+        for arg in args {
+            with(LString::cast_ref(arg).as_str().as_bytes());
         }
         Some(Given {
             time: now(),
@@ -487,11 +528,11 @@ pub(crate) fn given(jm: &mut JobM<'_>, m: &Obj, presetup: &Obj, args: &[Obj]) ->
         .flatten()
 }
 
-/// What's written down of the module whose own pack will be `own`, and whose new one is `made`, by a run that was `given` this, has read the packs `read` and
-/// asked what `record` says; its files are `seen` so.
+/// What's written down of the module whose own pack will be `own`, and whose new one is `made`, by a run that knew of the find `finds` ([`finds::last`]), was `given` this,
+/// has read the packs `read` and asked what `record` says; its files are `seen` so.
 pub(crate) fn of_made(
     (own, made, trace): (&Path, &Path, &Path),
-    given: Option<&Given>,
+    (finds, given): (u64, Option<&Given>),
     read: &[(slean_pack::made_of::Place, [u8; 32])],
     record: Option<Record>,
     seen: [Seen; 2],
@@ -510,17 +551,24 @@ pub(crate) fn of_made(
     });
     let last = crate::build::native_slean::last_of(own);
     let grown = grown_since(&last, made, trace, seen);
-    Kept { asked, grown }
+    Kept {
+        finds,
+        stayed: false,
+        asked,
+        grown,
+    }
 }
 
 /// What's written down of the module whose own pack `own` is to be a copy of `cached`, the one that Lake's artifact cache has of it, where its trace is at
-/// `trace`: which versions there were of it. (Not what a run of it asked: the cache has one pack for all runs that came to the same module, and what they
-/// said can differ.)
-pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path) -> Kept {
+/// `trace`: which versions there were of it, and whether it had `stayed` as it was when it came into the cache (`Kept::stayed`). (Not what a run of it asked: the cache has one
+/// pack for all runs that came to the same module, and what they said can differ.)
+pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path, stayed: Option<u64>) -> Kept {
     let hashes = slean_pack::held::part_hashes_of(cached).filter(|_| is_on());
     let last = crate::build::native_slean::last_made(own, trace);
     let grown = |(hashes, _)| grown_since(&last, cached, trace, seen_as(hashes));
     Kept {
+        finds: stayed.unwrap_or(0),
+        stayed: stayed.is_some(),
         asked: None,
         grown: hashes.and_then(grown),
     }
@@ -531,7 +579,7 @@ pub(crate) fn of_cached(cached: &Path, own: &Path, trace: &Path) -> Kept {
 fn grown_since(last: &Path, made: &Path, trace: &Path, seen: [Seen; 2]) -> Option<Grown> {
     let was = seen_as(slean_pack::held::part_hashes_of(last)?.0);
     let grown = lake_traces::grown_in(last, trace);
-    let grown = grown.filter(|grown| grown.is_at(was));
+    let grown = grown.filter(|grown| grown.is_at(this_build(), was));
     if was == seen {
         return grown;
     }
@@ -540,7 +588,7 @@ fn grown_since(last: &Path, made: &Path, trace: &Path, seen: [Seen; 2]) -> Optio
         return None;
     };
     let steps = changes::steps(&old, &new).ok()?;
-    let grown = grown.unwrap_or_else(|| Grown::found(was));
+    let grown = grown.unwrap_or_else(|| Grown::found(this_build(), was));
     Some(grown.then(now(), seen, steps))
 }
 
@@ -554,8 +602,16 @@ fn seen_as(hashes: Vec<(slean_base::part::Part, u64)>) -> [Seen; 2] {
 
 // ----- Whether a module runs again -----
 
-/// The artifacts of the module `m`, which Lake would run with the arguments `args`, if they're what that run would make (`arts` gives them): its trace says
-/// now that it's of the inputs `dep_trace`, and its log is replayed.
+/// A module that would stay.
+pub(crate) enum Stays {
+    /// It does, with these artifacts.
+    With(Obj),
+    /// It's built all the same, to see if that would have been right.
+    ToSee(Would),
+}
+
+/// Whether the module `m`, which Lake would run with the arguments `args`, is what that run would make (`arts` gives its artifacts): then its trace says now
+/// that it's of the inputs `dep_trace`, and its log is replayed; or it's built to see ([`is_seen_to`]).
 pub(crate) fn stays(
     jm: &mut JobM<'_>,
     of: (&Obj, &Obj),
@@ -563,46 +619,255 @@ pub(crate) fn stays(
     dep_trace: &Obj,
     args: &[Obj],
     arts: impl FnOnce(&mut JobM<'_>) -> Result<Obj, Failed>,
-) -> Option<Obj> {
+) -> Option<Stays> {
     if !is_on() || !jm.trust_hash() || jm.old_mode() || jm.no_build() {
         return None;
     }
-    let (text, kept) = lake_traces::kept_in(own, trace)?;
+    let (there, kept) = lake_traces::kept_in(own, trace)?;
     let log = jm.log.snapshot();
-    let why = why_again(jm, of, &text, kept, dep_trace, args);
+    let by = decided(jm, of, &there.trace, kept, dep_trace, args);
     // (before the trace is written: the pack is another file then, and would be read whole)
-    let arts = why.map_or_else(
-        || arts(jm).map_err(|_| "its files aren't there".to_string()),
-        Err,
-    );
+    let by = by.and_then(|by| match arts(jm) {
+        Ok(arts) => Ok((by, arts)),
+        Err(_) => Err("its files aren't there".to_string()),
+    });
     jm.log = crate::util::elog::Log::of(log);
-    let arts = arts.inspect_err(|why| {
+    let by = by.inspect_err(|why| {
         slean_base::logln!("asked", "{}: runs again: {why}", own.display());
     });
-    let arts = arts.ok()?;
-    let saved = crate::build::common::saved(&text)?;
+    let (by, arts) = by.ok()?;
+    let saved = crate::build::common::saved(&there.trace)?;
     let says = crate::build::common::kept_metadata(dep_trace, &saved);
-    if !lake_traces::put_trace(own, trace, &text, says).unwrap_or(false) {
+    let log = LArray::<Obj>::cast_ref(field(&saved, 2));
+    if is_seen_to(jm) && log.iter().all(comes_again) && !by.record.races {
+        slean_base::logln!("asked", "{}: would stay, and runs to see", own.display());
+        let said = messages(field(&saved, 2));
+        return Would::of(own, said, by).map(Stays::ToSee);
+    }
+    if !lake_traces::put_trace(own, trace, &there, says).unwrap_or(false) {
         return None;
     }
     slean_base::logln!("asked", "{}: stays", own.display());
     jm.update_action(REPLAY);
-    for e in LArray::<Obj>::cast_ref(field(&saved, 2)).iter() {
+    for e in log.iter() {
         jm.log.push_entry(e.clone());
     }
-    Some(arts)
+    Some(Stays::With(arts))
 }
 
-/// Why the module `m`, whose trace says `text` and of which `kept` is written down, runs again with the inputs `dep_trace`, if it does.
-fn why_again(
+/// Whether another run of the module says the entry `e` of its log just so: not what it wrote to its standard error, where a panic says at which addresses the
+/// process has its code.
+fn comes_again(e: &Obj) -> bool {
+    !LString::cast_ref(field(e, 0))
+        .as_str()
+        .starts_with("stderr:")
+}
+
+/// Whether the module at hand, which would stay, is built all the same, to see if that's right ([`is_drawn`]).
+fn is_seen_to(jm: &JobM<'_>) -> bool {
+    let before = finds::one_more(jm);
+    match (
+        slean_base::debug("all-again"),
+        slean_base::debug("none-again"),
+    ) {
+        (true, _) => true,
+        (_, true) => false,
+        _ => is_drawn(before, now()),
+    }
+}
+
+/// Of the modules that a build would leave the first is built once in [`ONCE_IN`] builds, the second once in twice as many, the third in three times as many and
+/// so on, by chance (`any`): each has its turn some day, wherever it comes, and a build that leaves thousands builds hardly more of them than one that leaves ten.
+/// `before`: how many came before this one.
+fn is_drawn(before: u64, any: u64) -> bool {
+    let seed = slean_base::hash::murmur64a(&any.to_le_bytes(), before);
+    let one_in = ONCE_IN.saturating_mul(before.saturating_add(1));
+    slean_base::random::Random::new(seed).chance(1, one_in)
+}
+
+/// Of the builds that leave 10 modules 3 in 100 build one then, and of those that leave 8,000 (an edit at the bottom of Mathlib, whose modules
+/// take 1.8 s each in the mean) 9 in 100.
+const ONCE_IN: u64 = 100;
+
+/// By what a module would stay: the packs of all modules that it's given now, and what its last run asked.
+struct By {
+    given: Vec<Arc<Named>>,
+    record: Record<Id>,
+}
+
+/// A module as it would stay: what its run said, its files, and its pack, with what's written down of it.
+pub(crate) struct Would {
+    said: Vec<(u8, String)>,
+    files: Files,
+    pack: Vec<u8>,
+    by: By,
+}
+
+impl Would {
+    fn of(own: &Path, said: Vec<(u8, String)>, by: By) -> Option<Would> {
+        let (files, pack) = (files_in(own)?, std::fs::read(own).ok()?);
+        Some(Would {
+            said,
+            files,
+            pack,
+            by,
+        })
+    }
+
+    /// Whether everything is still so by which the module `m` would have stayed: its text, the packs below it, and what its last run asked outside Lean. Where
+    /// somebody has saved a file since, or built a module, it's no wonder that this one comes out otherwise.
+    fn is_decided_by_what_is_there(&self, jm: &mut JobM<'_>, m: &Obj) -> bool {
+        use lean_types::init::system::file_path::FilePathApi as _;
+        let log = jm.log.snapshot();
+        let source = crate::build::module_imports::source_read(jm, m).ok();
+        jm.log = crate::util::elog::Log::of(log);
+        let file = crate::config::module::lean_file(m.clone());
+        let text = std::fs::read_to_string(file.to_string().as_str()).ok();
+        source.is_some()
+            && text.map(|text| slean_pack::made_of::text_hash(&text)) == source
+            && self.by.given.iter().all(|pack| pack.opened().is_some())
+            && moved(jm, &self.by.record).is_none()
+    }
+
+    /// The module `m`, which was built to see whether it's that one, came out as `another`: a find ([`finds`]), if it does so each time that it's made of what's there.
+    /// (`making` has made it; `rel` is its source, as its messages name it.)
+    pub(crate) fn is_found(
+        &self,
+        jm: &mut JobM<'_>,
+        m: &Obj,
+        another: &Another,
+        making: &crate::build::native_slean::Making,
+        rel: &lean_types::init::system::file_path::FilePath,
+    ) -> Result<(), Failed> {
+        // (somebody may have saved a file while it was made, or made again)
+        let is_wrong = self.is_decided_by_what_is_there(jm, m)
+            && another.is_each_time(making, rel)
+            && self.is_decided_by_what_is_there(jm, m);
+        if !is_wrong {
+            return Ok(());
+        }
+        let name = crate::build::module_imports::mod_name_str(m);
+        let what = self.what_to_tell(&name, another, &making.own);
+        finds::found(jm, what).map_err(|e| {
+            let what =
+                "this module had stayed as it was, and wrongly, and nobody can write that down";
+            (jm.log).error(&format!(
+                "{what}: {e}. Please run `lake clean`, and build again."
+            ))
+        })
+    }
+
+    /// How the module that was built now isn't that one, whose pack is `made`, and whose run has logged `log`.
+    pub(crate) fn is_another(&self, made: &Path, log: &Obj) -> Option<Another> {
+        let (files, said) = (files_in(made)?, messages(log));
+        let how = match (files == self.files, said == self.said) {
+            (false, _) => "its `.slean` is another",
+            (true, false) => "it says something else",
+            (true, true) => return None,
+        };
+        let comes = Some((files, said));
+        Some(Another { how, comes })
+    }
+
+    /// What to tell the user of the module `name`, whose own pack is `own`, and which would have stayed wrongly: with that one beside it.
+    fn what_to_tell(&self, name: &str, Another { how, .. }: &Another, own: &Path) -> String {
+        let beside = own.with_added_extension("would-stay");
+        let beside = match std::fs::write(&beside, &self.pack) {
+            Ok(()) => format!(", {}", beside.display()),
+            Err(_) => String::new(),
+        };
+        format!(
+            "slean would have left `{name}` as it was, and wrongly: built again, {how} ({}{beside}).",
+            own.display()
+        )
+    }
+}
+
+/// What stands for a module's files: its pack's content id, for what Lean reads of it, and the `.ilean`'s and the C's own, which that says nothing of (what a word of the file
+/// refers to can be another declaration, where the module says the same).
+type Files = ([u8; 32], [Option<[u8; 16]>; 2]);
+
+/// Those in the pack `pack`.
+fn files_in(pack: &Path) -> Option<Files> {
+    let id = slean_pack::install::open(pack).ok()?.key().content_id();
+    let beside = [SectionKind::Ilean, SectionKind::CText];
+    Some((id, beside.map(|kind| lake_traces::slot_id(pack, kind))))
+}
+
+/// What a module's run has logged, but for its command: that says where its packages lie, and each writes the module into another file.
+fn messages(log: &Obj) -> Vec<(u8, String)> {
+    let entry = |e: &Obj| {
+        let level = e.ctor().expect("a log entry").u8(0);
+        (level, LString::cast_ref(field(e, 0)).as_str().to_string())
+    };
+    let is_said = |(level, _): &(u8, String)| *level != crate::util::elog::TRACE;
+    (LArray::<Obj>::cast_ref(log).iter())
+        .map(entry)
+        .filter(is_said)
+        .collect()
+}
+
+/// How a module that would have stayed came out otherwise.
+pub(crate) struct Another {
+    how: &'static str,
+    comes: Comes,
+}
+
+/// What a module comes out as: its files, and what its run said; none where it doesn't build.
+type Comes = Option<(Files, Vec<(u8, String)>)>;
+
+impl Another {
+    /// Its `lean` has found errors in it.
+    pub(crate) fn refused() -> Another {
+        Another {
+            how: "it doesn't build",
+            comes: None,
+        }
+    }
+
+    /// Whether the module, which `making` has just made, comes out so each time that it's made of the same: twice more, once in a process of its own and once as the build
+    /// runs any other. One that comes out in several ways by itself (its tasks race, say) shows nothing: what it was left as is as right as any other of them. `rel` is
+    /// its source, as its messages name it.
+    fn is_each_time(
+        &self,
+        making: &crate::build::native_slean::Making,
+        rel: &lean_types::init::system::file_path::FilePath,
+    ) -> bool {
+        let comes = |alone: bool| -> Option<Comes> {
+            let again = making.again()?;
+            Some(
+                match crate::build::actions::run_again(&again, alone, rel)? {
+                    Ok(log) => {
+                        let files = files_in(&again.made);
+                        slean_pack::install::let_go(&again.made);
+                        Some((files?, messages(&log)))
+                    }
+                    Err(()) => None,
+                },
+            )
+        };
+        let is_so = |alone| comes(alone).as_ref() == Some(&self.comes);
+        let each_time = [true, false].into_iter().all(is_so);
+        if !each_time {
+            slean_base::logln!("asked", "{}: varies by itself", making.own.display());
+        }
+        each_time
+    }
+}
+
+/// By what the module `m`, whose trace says `text` and of which `kept` is written down, stays with the inputs `dep_trace`, or why it runs again.
+fn decided(
     jm: &mut JobM<'_>,
     of: (&Obj, &Obj),
     text: &[u8],
     kept: Kept,
     dep_trace: &Obj,
     args: &[Obj],
-) -> Option<String> {
-    let again = |why: &str| Some(why.to_string());
+) -> Result<By, String> {
+    let again = |why: &str| Err(why.to_string());
+    if kept.finds != finds::last(jm) {
+        return again("since its last run a module was found that had stayed wrongly");
+    }
     let Some(Asked {
         time,
         given: was,
@@ -633,10 +898,12 @@ fn why_again(
     let is_so =
         |then: &Vec<(Stands, _)>| given.digest(&rows, then.iter().map(|(is, _)| *is)) == was;
     let Some(then) = then.filter(is_so) else {
-        return again("it's given other modules, or nobody knows what one of them was");
+        return again(
+            "it's given other modules, another place or another setting, or nobody knows what one of the modules was",
+        );
     };
     if let Some(at) = then.iter().position(|(_, after)| after.is_none()) {
-        return Some(format!("{} is otherwise", rows[at].pack.pack.display()));
+        return Err(format!("{} is otherwise", rows[at].pack.pack.display()));
     }
     let grown = || {
         let after = then.iter().map(|(_, after)| after.unwrap_or_default());
@@ -646,9 +913,17 @@ fn why_again(
         .flat_map(|(at, after)| after.iter().map(move |v| (at, v)))
         .collect();
     let why = asked_again(jm, &rows, &below, &record, first);
-    if why.is_some() {
-        return why;
+    match why.or_else(|| moved(jm, &record)) {
+        Some(why) => Err(why),
+        None => Ok(By {
+            given: rows.iter().map(|row| row.pack.clone()).collect(),
+            record,
+        }),
     }
+}
+
+/// What's another now of that which a run asked outside Lean, whose record is `record`.
+fn moved(jm: &JobM<'_>, record: &Record<Id>) -> Option<String> {
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     record.moved(&dir, &|name| variable(jm, name))
 }
@@ -707,15 +982,17 @@ fn asked_again(
 
 /// The variable `name` as a module's `lean` would have it.
 fn variable(jm: &JobM<'_>, name: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
-    use slean_base::env::{SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_MADE_AT};
+    use slean_base::env::{
+        SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_IMPORTED, SLEAN_INTERNAL_MADE_AT,
+    };
     match name.to_str()? {
         "LEAN_PATH" => {
             let path = crate::config::workspace::lean_path(field(jm.ctx, 1));
             Some(crate::util::native_lib::search_path_string(&path).into())
         }
         name if name == SLEAN_INTERNAL_C_IN_SLEAN.name => Some("1".into()),
-        // (another one each time)
-        name if name == SLEAN_INTERNAL_MADE_AT.name => None,
+        // (others each time)
+        name if [SLEAN_INTERNAL_MADE_AT.name, SLEAN_INTERNAL_IMPORTED.name].contains(&name) => None,
         name => crate::config::install_path::get_env(name).map(Into::into),
     }
 }
@@ -723,6 +1000,29 @@ fn variable(jm: &JobM<'_>, name: &std::ffi::OsStr) -> Option<std::ffi::OsString>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 043 FR34: each module that a build would leave is drawn now and then, wherever it comes, and of thousands hardly more than of ten.
+    #[test]
+    fn some_of_those_that_a_build_leaves_are_drawn() {
+        const BUILDS: u64 = 1 << 19;
+        let drawn = |before: u64| (0..BUILDS).filter(|any| is_drawn(before, *any)).count();
+        for before in [0, 1, 7, 15] {
+            let (is, sure) = (
+                drawn(before) as f64,
+                BUILDS as f64 / (100 * (before + 1)) as f64,
+            );
+            assert!((is / sure - 1.0).abs() < 0.2, "{before}: {is}, not {sure}");
+        }
+        let of_builds = |n: u64| {
+            let of = |any: u64| (0..n).filter(|before| is_drawn(*before, any)).count();
+            (0..2000).map(|any| of(any * n)).sum::<usize>()
+        };
+        let (ten, thousands) = (of_builds(10), of_builds(8000));
+        assert!(
+            (30..100).contains(&ten) && (120..280).contains(&thousands),
+            "{ten}, {thousands}"
+        );
+    }
 
     /// spec 043 FR34: each pack that a module is given is among those that its build asks, also one that an earlier build of the process has asked already
     /// and that nobody has made anew since.
@@ -749,5 +1049,54 @@ mod tests {
         assert!(is_held(&second, &[row(&all[2])]));
         assert!(is_held(&second, &[row(&all[1]), row(&all[2])]));
         assert_eq!(second.0.read().unwrap().packs.len(), 2);
+    }
+
+    /// spec 043 FR34: what another build of slean has told of a module's versions counts as told by nobody, both for who asks what was there and for who goes on from it; what this one has
+    /// told counts. (Dec 29: two builds took turns in one workspace, and a module stayed as it was above an edit that the other one had told in its own way.)
+    #[test]
+    fn what_another_build_has_told_counts_for_nothing() {
+        use slean_base::part::Part;
+        use slean_pack::changes::Changed;
+        let d = std::env::temp_dir().join(format!("slean-lake-told-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("ws/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let (own, trace) = (lib.join("M.slean"), lib.join("M.trace"));
+        let hashes = vec![(Part::Olean, 7), (Part::Ir, 8)];
+        let record = slean_pack::records::record_of_part_hashes(&hashes);
+        let sections = [
+            slean_pack::adapter::part_hashes_section(record),
+            lake_traces::slot_section(),
+        ];
+        let profile = slean_pack::format::Profile::Module;
+        std::fs::write(&own, slean_pack::write::to_bytes(profile, "t", &sections).0).unwrap();
+        let (is, was) = (seen_as(hashes), [1, 2]);
+        let told_by = |by: u64| {
+            let more = Changed {
+                names: [(5, "a".to_string())].into(),
+                ..Changed::default()
+            };
+            Grown::found(by, was).then(10, is, [Ok(more.clone()), Ok(more)])
+        };
+        for (by, counts) in [(this_build(), true), (this_build() ^ 1, false)] {
+            let told = told_by(by);
+            let kept = Kept {
+                grown: Some(told.clone()),
+                ..Kept::default()
+            };
+            let records = [(trace.clone(), "{}".to_string())];
+            lake_traces::fill_new(&own, &records, &[], &kept).unwrap();
+            assert_eq!(lake_traces::grown_in(&own, &trace).as_ref(), Some(&told));
+            let id = slean_pack::install::open(&own).unwrap().key().content_id();
+            let named = Named::new(&own, id, Of::Module(is));
+            // whoever ran on the one before: it's told what's otherwise, or that nobody knows what was there
+            let (stands, since) = named.at(View::All, 5).unwrap();
+            let expected = if counts { (was[1], 1) } else { (is[1], 0) };
+            assert_eq!(stands, Stands::Module(expected.0));
+            assert_eq!(since.unwrap().len(), expected.1);
+            let goes_on = grown_since(&own, &own, &trace, is);
+            assert_eq!(goes_on, counts.then_some(told));
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

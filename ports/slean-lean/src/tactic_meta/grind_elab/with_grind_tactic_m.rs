@@ -23,9 +23,9 @@ pub fn with_grind_tactic_m(
 ) -> Res<Obj> {
     let x = Closure::from_monadic_fn_with::<TermFamily>(captures, 0, move |m, caps, _| {
         let r: Res<Obj> = (|| {
-            let params = crate::grind::main_driver::exports::mk_default_params(
+            let params = crate::grind::main_driver::mk_default_params(
                 m.inner_mut(),
-                crate::tactic_meta::grind_elab::main_::default_config(),
+                &crate::tactic_meta::grind_elab::main_::default_config(),
             )?;
             let body = Closure::from_monadic_fn_with::<GrindFamily>(
                 vec![params.clone().into_obj()],

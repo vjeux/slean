@@ -12,7 +12,7 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 use crate::compiler::lcnf::impure::propagate_borrow::{
     decl_analyze_propagated_borrows, decl_apply_ownedness,
 };
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, ArgView, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclValue,
@@ -471,9 +471,6 @@ pub fn decl_insert_reset_reuse(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let decl = insert_reset_reuse_core(m, false, &ownedness, decl)?;
     insert_reset_reuse_core(m, true, &ownedness, decl)
 }
-
-#[allow(dead_code)]
-fn _unused(_: Nat) {}
 
 /// `def insertResetReuse : Pass := Pass.mkPerDeclaration `resetReuse .impure Decl.insertResetReuse 0` (own constant, spec 002 FR16).
 #[lean_obj::lean_export(

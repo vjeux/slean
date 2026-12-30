@@ -94,7 +94,9 @@ const OF_ONE_FILE: &[&str] = &[
     "-U",
     "-W",
     "-ansi",
+    "-arch",
     "-c",
+    "-dynamiclib",
     "-fPIC",
     "-fPIE",
     "-falign-",
@@ -115,6 +117,7 @@ const OF_ONE_FILE: &[&str] = &[
     "-fpermissive",
     "-fpic",
     "-fpie",
+    "-framework",
     "-frtti",
     "-fsanitize=",
     "-fsigned-char",
@@ -146,6 +149,8 @@ const OF_ONE_FILE: &[&str] = &[
     "-mcpu",
     "-mfma",
     "-mfpu",
+    "-mmacos-version-min",
+    "-mmacosx-version-min",
     "-mno-",
     "-mpclmul",
     "-mpopcnt",
@@ -182,6 +187,7 @@ const OF_ONE_LINK: &[&str] = &[
     "--push-state",
     "--rpath",
     "--soname",
+    "--stack",
     "--start-group",
     "--strip-",
     "--undefined",
@@ -191,7 +197,12 @@ const OF_ONE_LINK: &[&str] = &[
     "-B",
     "-L",
     "-O",
+    "-dead_strip",
+    "-force_load",
+    "-headerpad",
+    "-install_name",
     "-l",
+    "-no_fixup_chains",
     "-rpath",
     "-soname",
     "-strip-",
@@ -199,11 +210,15 @@ const OF_ONE_LINK: &[&str] = &[
     "-z",
 ];
 
+/// How a library's name begins, or a directory's to look in, that a Mac's loader finds by itself: no list of arguments, as any other word with an `@`.
+const PLACES: &[&str] = &["@executable_path", "@loader_path", "@rpath"];
+
 /// Those of [`OF_ONE_FILE`] and [`OF_ONE_LINK`] by which something may be in a program that no file of its refers to.
 const KEEP: &[&str] = &[
     "--export-dynamic",
     "--no-gc-sections",
     "--undefined",
+    "-force_load",
     "-rdynamic",
     "-u",
 ];
@@ -386,7 +401,7 @@ impl<'a> Command<'a> {
         // (what doesn't begin with a dash is a file, or the value of the one before)
         let of_a_link = |o: &str| match o.starts_with('-') {
             true => (o == "-s" || begins(o, OF_ONE_LINK)) && !begins(o, but),
-            false => !o.starts_with('@'),
+            false => !o.starts_with('@') || PLACES.iter().any(|p| o.starts_with(p)),
         };
         let of_a_file = |o: &str| begins(o, OF_ONE_FILE) && !writes_more(o) && !begins(o, but);
         self.parts.iter().all(|(at, part)| match part {
@@ -747,6 +762,22 @@ mod tests {
             "-lm",
             "-Wl,-rpath,$ORIGIN,-z,now"
         ]));
+        // (a Mac's, and Windows')
+        assert!(one(&[
+            "-dynamiclib",
+            "-arch",
+            "arm64",
+            "-framework",
+            "CoreFoundation",
+            "-mmacosx-version-min=11.0",
+            "-Wl,-undefined,dynamic_lookup",
+            "-Wl,-no_fixup_chains,-dead_strip,-force_load,a.a",
+            "-Xlinker",
+            "-install_name",
+            "-Xlinker",
+            "@rpath/a.dylib",
+            "-Wl,--stack,104857600"
+        ]));
         assert!(one(&[
             "-Wl,--start-group",
             "a.a",
@@ -770,6 +801,8 @@ mod tests {
             "-Wp,-MD,d/x.d",
             "-Wa,-adhlns=x",
             "-Wl,-z,now,-Map=x.map",
+            "-Wl,--out-implib,a.dll.a",
+            "-Wl,--pdb=",
             "-Wl,--dependency-file=d",
             "-Wl,@others",
             "-Xclang",

@@ -2414,7 +2414,7 @@ pub fn lift_term_elab_m_body(
         |t| t.inner_mut(),
         |m| crate::elab::command::run(m, x),
     );
-    let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
+    let d = crate::meta::diagnostics::report_diag(m.inner_mut());
     let ex: Except<Exception, Obj> = match (r, d) {
         (_, Err(e)) | (Err(e), Ok(_)) => Except::error(e),
         (Ok(a), Ok(_)) => Except::ok(a),
@@ -2512,7 +2512,7 @@ pub fn lift_term_elab_m_with<A>(
                     |t| t.inner_mut(),
                     x,
                 );
-                let d = crate::meta::diagnostics::exports::report_diag(t.inner_mut());
+                let d = crate::meta::diagnostics::report_diag(t.inner_mut());
                 Ok(match (r, d) {
                     (_, Err(e)) | (Err(e), Ok(_)) => Err(e),
                     (Ok(a), Ok(_)) => Ok(a),

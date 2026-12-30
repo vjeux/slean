@@ -58,6 +58,8 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
         );
         kept.drain(..).for_each(free);
         let mut last = 0;
+        // (each is closed by itself without that, and the next one lies on another page)
+        let making = slean_rt_core::making::making();
         for i in 0..N {
             if i % KEEP_EVERY == 0 {
                 let p = persistent(alloc64);
@@ -69,6 +71,7 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
                 dying.push(alloc64());
             }
         }
+        drop(making);
         dying.drain(..).for_each(free);
         let (mine, after) = usage(&heap_stats());
         assert!(
@@ -84,57 +87,6 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
     })
     .join()
     .unwrap();
-}
-
-/// spec 044 FR54: whether an object was made in `persistent` is asked by its address: of one that was, on this thread or another,
-/// closed or not, it's so; of one made beside them, before and after, in `not_persistent` and where its segment was free before, of
-/// one with pages of its own, and of what's no object at all, it isn't.
-#[test]
-fn an_address_says_whether_it_was_made_persistent() {
-    use slean_rt_core::alloc::{self, close, lean_alloc_object, not_persistent};
-    // SAFETY: nobody frees an object of this test's; the other addresses lie in no segment.
-    let was_made_persistent = |p: usize| unsafe { alloc::was_made_persistent(p) };
-    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let object = |size: usize| {
-        // SAFETY: a fresh object of a header at least, which nobody frees.
-        unsafe {
-            let o = lean_alloc_object(size);
-            (*o).m_rc = 0;
-            o as usize
-        }
-    };
-    let sizes = [16, 64, 1000, 4096, 20_000];
-    let make = move || {
-        let before = sizes.map(object);
-        let (made, beside, large) = persistent(|| {
-            let made: Vec<usize> = (0..6 << 10).flat_map(|_| sizes.map(object)).collect();
-            (made, not_persistent(|| sizes.map(object)), object(1 << 20))
-        });
-        let after = sizes.map(object);
-        assert!(made.iter().all(|&p| was_made_persistent(p)));
-        assert!(
-            !before
-                .iter()
-                .chain(&beside)
-                .chain(&after)
-                .any(|&p| was_made_persistent(p))
-        );
-        assert!(!was_made_persistent(large));
-        close();
-        assert!(made.iter().all(|&p| was_made_persistent(p)));
-        made
-    };
-    let made = std::thread::spawn(make).join().unwrap();
-    assert!(made.iter().all(|&p| was_made_persistent(p)));
-    let word = 0u64;
-    let nowhere = [
-        0,
-        8,
-        &raw const word as usize,
-        free as *const () as usize,
-        usize::MAX & !7,
-    ];
-    assert!(!nowhere.iter().any(|&p| was_made_persistent(p)));
 }
 
 /// Whether the process may write at `p`.
@@ -162,7 +114,7 @@ fn object(size: usize) -> usize {
     }
 }
 
-/// spec 003 FR33: what a thread made in `persistent` is read-only once it's closed, small, medium and large objects alike, with
+/// spec 003 FR33: what a thread made in `persistent` is read-only once that's over, or the `Making` that it's in, small, medium and large objects alike, with
 /// the header of a segment that is full; what it makes there later isn't until it's closed too, nor is the object made in
 /// `not_persistent`, nor a block of Rust's.
 #[test]
@@ -172,6 +124,7 @@ fn what_is_closed_is_read_only() {
     use std::alloc::{GlobalAlloc, Layout};
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     std::thread::spawn(|| {
+        let making = slean_rt_core::making::making();
         // (three segments of small ones)
         let small: Vec<usize> = persistent(|| (0..12 << 10).map(|_| object(1000)).collect());
         let others = persistent(|| [object(20_000), object(100_000)]);
@@ -183,14 +136,16 @@ fn what_is_closed_is_read_only() {
         });
         let all = || small.iter().chain(&others);
         assert!(all().all(|&p| writable(p)));
-        close();
+        drop(making);
         assert!(!all().any(|&p| writable(p)));
         assert!(writable(later) && writable(rusts));
         let segment = |p: usize| p & !((4 << 20) - 1);
         assert!(!writable(segment(small[small.len() / 2])), "closed whole");
-        let next = persistent(|| object(1000));
-        assert!(writable(next));
-        close();
+        let next = persistent(|| {
+            let next = object(1000);
+            assert!(writable(next));
+            next
+        });
         assert!(!writable(next));
         // (a second time there's nothing to do)
         close();
@@ -205,13 +160,11 @@ fn what_is_closed_is_read_only() {
 #[test]
 #[cfg(target_os = "linux")]
 fn who_closes_little_leaves_the_rest_to_others() {
-    use slean_rt_core::alloc::{close, segment_count};
+    use slean_rt_core::alloc::segment_count;
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let once = || {
         let make = || {
             let made = persistent(|| [64, 1000, 64, 64, 64, 1000].map(object));
-            assert!(made.iter().all(|&p| writable(p)));
-            close();
             assert!(!made.iter().any(|&p| writable(p)));
             made[0]
         };

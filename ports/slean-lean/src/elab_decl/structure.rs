@@ -8,6 +8,7 @@
 //! `@[builtin_inductive_elab]` descriptor `elabStructureCommand` (its closures are registered by
 //! the compiled initializer) and the options.
 
+use crate::elab_decl::coinductive::assign as assign_mvar;
 use crate::elab_decl::mutual_inductive::{
     refused_of_a_constructor, refused_of_a_type, throw_the_refused,
 };
@@ -395,10 +396,10 @@ pub fn add_projections(
         ));
     }
     let view = r.to_pre_elab_header_result().view_().clone();
-    crate::meta::structure::exports::mk_projections(
+    crate::meta::structure::mk_projections(
         m.inner_mut(),
-        view.decl_name().clone(),
-        LArray::from_vec(proj_decls),
+        &view.decl_name(),
+        &LArray::from_vec(proj_decls),
         view.is_class(),
     )?;
     for field_info in field_infos.iter() {
@@ -1469,8 +1470,7 @@ pub fn mk_flat_ctor_expr(
             .collect(),
     );
     let v = term::instantiate_mvars(m.inner_mut(), val);
-    val =
-        crate::meta::transform::exports::zeta_delta_fvars(m.inner_mut(), v, parent_fvars.clone())?;
+    val = crate::meta::transform::zeta_delta_fvars(m.inner_mut(), &v, &parent_fvars)?;
     let fields2: Vec<StructFieldInfo> = field_infos
         .iter()
         .filter(|f| !struct_field_kind_is_parent(f.kind()))
@@ -1493,11 +1493,7 @@ pub fn mk_flat_ctor_expr(
             _ => dty,
         };
         let t = term::instantiate_mvars(m.inner_mut(), ty);
-        let ty = crate::meta::transform::exports::zeta_delta_fvars(
-            m.inner_mut(),
-            t,
-            parent_fvars.clone(),
-        )?;
+        let ty = crate::meta::transform::zeta_delta_fvars(m.inner_mut(), &t, &parent_fvars)?;
         let ty = replace(m, ty)?;
         let body =
             slean_leanobj::abstract_::abstract_(&val, &LArray::from_vec(vec![fi.fvar().clone()]));
@@ -1744,20 +1740,17 @@ fn add_default(
         return Ok(());
     }
     let value = crate::meta::app_builder::exports::mk_id(m.inner_mut(), value)?;
-    let mut value = crate::meta::transform::exports::zeta_delta_fvars(
-        m.inner_mut(),
-        value,
-        parent_fvar_ids.clone(),
-    )?;
+    let mut value =
+        crate::meta::transform::zeta_delta_fvars(m.inner_mut(), &value, &parent_fvar_ids)?;
     for fi in fields.iter().rev() {
         let decl = crate::meta::meta_basic::fvar_id_get_decl(
             m.inner_mut(),
             &crate::data::vocab::expr::fvar_id_bang(fi.fvar()),
         )?;
-        let ty = crate::meta::transform::exports::zeta_delta_fvars(
+        let ty = crate::meta::transform::zeta_delta_fvars(
             m.inner_mut(),
-            crate::data::vocab::local_context::ty(&decl),
-            parent_fvar_ids.clone(),
+            &crate::data::vocab::local_context::ty(&decl),
+            &parent_fvar_ids,
         )?;
         let val2 =
             slean_leanobj::abstract_::abstract_(&value, &LArray::from_vec(vec![fi.fvar().clone()]));
@@ -3360,17 +3353,6 @@ fn with_struct_field_k(
     Ok(out)
 }
 
-/// `mvarId.assign val` in `MetaM`.
-fn assign_mvar(m: &mut MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: Expr) {
-    use lean_types::lean::meta::basic::StateApi as MetaStateApi;
-    m.state().update(|st| {
-        let mctx = st.mctx().clone();
-        st.with_mctx(crate::data::vocab::metavar_context::assign_exp(
-            mctx, mvar_id, val,
-        ))
-    });
-}
-
 /// `.hint' "The \`toParent : P\` syntax ..."` of `withStruct`.
 fn to_parent_hint() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -3438,8 +3420,7 @@ fn with_struct_k(
     let w = crate::meta::whnf::whnf_imp(m.inner_mut(), struct_type)?;
     let r = reduce_field_projs(m, w, true, s)?;
     let (struct_type, s) = (r.fst().clone(), r.snd().clone());
-    let struct_name =
-        crate::meta::structure::exports::get_structure_name(m.inner_mut(), &struct_type)?;
+    let struct_name = crate::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
     let params = crate::data::vocab::expr::get_app_args(struct_type.clone());
     let (sn, sfn) = (struct_name.clone(), struct_field_name.clone());
     trace(m, ELAB_STRUCTURE.get(), move || {
@@ -3696,8 +3677,7 @@ fn with_struct_fields_k(
 ) -> StructR<Obj> {
     use crate::core::rt::CoreOps;
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
-    let struct_name =
-        crate::meta::structure::exports::get_structure_name(m.inner_mut(), &struct_type)?;
+    let struct_name = crate::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
     let head = crate::data::vocab::expr::get_app_fn(&struct_type);
     let ExprView::Const { us, .. } = head.view() else {
         let msg = unreachable_msg(
@@ -3910,8 +3890,7 @@ fn with_parent_k(
     use lean_types::lean::elab::structure::StructViewApi;
     let env = m.inner().inner().env();
     let struct_type = crate::meta::whnf::whnf_imp(m.inner_mut(), struct_type)?;
-    let struct_name =
-        crate::meta::structure::exports::get_structure_name(m.inner_mut(), &struct_type)?;
+    let struct_name = crate::meta::structure::get_structure_name(m.inner_mut(), &struct_type)?;
     let binfo =
         if view.to_inductive_view().is_class() && crate::env::class::is_class(&env, &struct_name) {
             lean_types::lean::expr::BinderInfo::InstImplicit
@@ -4035,7 +4014,7 @@ fn with_parents_go(
                 text("Structure cannot extend types defined in the same mutual block"),
             );
         }
-        let parent_struct_name = match crate::meta::structure::exports::get_structure_name(
+        let parent_struct_name = match crate::meta::structure::get_structure_name(
             m.inner_mut(),
             &parent_type,
         ) {

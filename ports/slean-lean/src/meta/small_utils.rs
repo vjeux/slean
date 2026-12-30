@@ -24,7 +24,7 @@ names! {
     N_NAT_BLE = "Nat.ble";
 }
 
-fn konst(n: &Name, us: &[Level]) -> Expr {
+pub(crate) fn konst(n: &Name, us: &[Level]) -> Expr {
     Expr::r#const(
         n.clone(),
         us.iter()

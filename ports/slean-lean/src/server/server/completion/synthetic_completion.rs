@@ -474,7 +474,7 @@ fn get_tactics_node(stx: &Syntax) -> Option<Syntax> {
 }
 
 /// `isSyntheticTacticCompletion.isEmpty`.
-fn is_empty(stx: &Syntax) -> bool {
+pub(crate) fn is_empty(stx: &Syntax) -> bool {
     match stx.view() {
         SyntaxView::Missing => true,
         SyntaxView::Ident { .. } | SyntaxView::Atom { .. } => false,
@@ -739,9 +739,6 @@ pub fn find_synthetic_completions(
 /// The compiled entries.
 pub mod exports {
 
-    pub fn is_empty(stx: &Syntax) -> bool {
-        super::is_empty(stx)
-    }
     use super::*;
 
     pub fn find_synthetic_completions(

@@ -1,6 +1,7 @@
 //! Lean/Util/Sorry.lean: recognizing `sorryAx` applications.
 
 use crate::data::vocab::closed;
+pub(crate) use crate::meta::collect_mvars::declaration_exprs;
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -113,45 +114,6 @@ pub fn has_synthetic_sorry(e: &Expr) -> bool {
 #[lean_obj::lean_export("Lean.Expr.hasNonSyntheticSorry", boxed)]
 pub fn has_non_synthetic_sorry(e: &Expr) -> bool {
     any_sorry_with(e, &closed::BOOL_FALSE)
-}
-
-/// The expressions `Declaration.foldExprM` visits, in its order (src/Lean/Declaration.lean).
-pub(crate) fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) -> Vec<Expr> {
-    use lean_types::lean::declaration::DeclarationView;
-    use lean_types::prelude::*;
-    let mut out = Vec::new();
-    match d.view() {
-        DeclarationView::QuotDecl => {}
-        DeclarationView::AxiomDecl { val } => out.push(val.to_constant_val().r#type().clone()),
-        DeclarationView::DefnDecl { val } => {
-            out.push(val.to_constant_val().r#type().clone());
-            out.push(val.value().clone());
-        }
-        DeclarationView::OpaqueDecl { val } => {
-            out.push(val.to_constant_val().r#type().clone());
-            out.push(val.value().clone());
-        }
-        DeclarationView::ThmDecl { val } => {
-            out.push(val.to_constant_val().r#type().clone());
-            out.push(val.value().clone());
-        }
-        DeclarationView::MutualDefnDecl { defns } => {
-            for v in defns.iter() {
-                out.push(v.to_constant_val().r#type().clone());
-                out.push(v.value().clone());
-            }
-        }
-        DeclarationView::InductDecl { types, .. } => {
-            for t in types.iter() {
-                out.push(t.r#type().clone());
-                for c in t.ctors().iter() {
-                    out.push(c.r#type().clone());
-                }
-            }
-        }
-        _ => {}
-    }
-    out
 }
 
 /// `Declaration.hasSorry d` (src/Lean/Util/Sorry.lean): `d.foldExprM (fun r e => r ||

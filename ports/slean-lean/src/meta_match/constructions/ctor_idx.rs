@@ -159,7 +159,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         );
     };
     let ind_cval = info.to_constant_val().clone();
-    if crate::meta::infer_type::exports::is_prop_former_type(m, ind_cval.r#type().clone())? {
+    if crate::meta::infer_type::is_prop_former_type(m, &ind_cval.r#type().clone())? {
         return Ok(());
     }
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
@@ -251,7 +251,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 add_decl(m, decl.clone())?;
                 let n = decl_name.clone();
                 modify_env(m, |env| {
-                    crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+                    crate::meta::completion_name::add_to_completion_black_list(env, n)
                 });
                 add_protected(m, &decl_name);
                 if num_ctors == 1 {
@@ -280,7 +280,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                     )?;
                     let n = alias_name.clone();
                     modify_env(m, |env| {
-                        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+                        crate::meta::completion_name::add_to_completion_black_list(env, n)
                     });
                     add_protected(m, &alias_name);
                     set_reducible_attribute(m, &alias_name);

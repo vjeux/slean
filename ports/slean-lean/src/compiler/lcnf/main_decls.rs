@@ -45,7 +45,7 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
         if crate::meta::infer_type::exports::is_prop(mm, ty.clone())? {
             return Ok(true);
         }
-        crate::meta::infer_type::exports::is_type_former_type(mm, ty)
+        crate::meta::infer_type::is_type_former_type(mm, &ty)
     })?;
     if irrelevant {
         return Ok(false);

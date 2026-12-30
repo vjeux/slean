@@ -36,6 +36,8 @@ struct Many {
     held: Vec<usize>,
     /// How many were read as several threads read them.
     by_many: AtomicUsize,
+    /// How often somebody asked what one is: a walk without an end is found by that.
+    asked: AtomicUsize,
 }
 
 impl Many {
@@ -87,23 +89,30 @@ impl Many {
             alone,
             held,
             by_many: Default::default(),
+            asked: Default::default(),
         }
     }
 
     /// The file by one walk or in pieces, and how many bytes the pieces held at most.
     fn file(&self, cut: Cut) -> (Vec<u8>, usize) {
+        self.file_if_any(cut).unwrap()
+    }
+
+    fn file_if_any(&self, cut: Cut) -> slean_olean::Result<(Vec<u8>, usize)> {
         let mut c = Compactor::new(BASE);
         c.share_mpz = true;
         c.cut = cut;
         let root = Child::Obj(self.nodes.len() - 1);
-        c.compact_root(self, root).unwrap();
-        (c.data().to_vec(), c.held_by_pieces)
+        c.compact_root(self, root)?;
+        Ok((c.data().to_vec(), c.held_by_pieces))
     }
 }
 
 impl ObjGraph for Many {
     type Id = usize;
     fn node(&self, i: usize) -> slean_olean::Result<Node<'_, usize>> {
+        let asked = self.asked.fetch_add(1, Relaxed);
+        assert!(asked < 1_000_000, "a walk without an end");
         let (kind, holds, bytes) = &self.nodes[i];
         let limbs = || bytes.iter().map(|b| u64::from(*b)).collect();
         Ok(match kind {
@@ -122,7 +131,8 @@ impl ObjGraph for Many {
             5 => Node::ScalarArray(1, bytes),
             6 => Node::Mpz(false, vec![9; bytes.len()]),
             7 => Node::Thunk(holds[0]),
-            _ => Node::Task(holds[0]),
+            8 => Node::Task(holds[0]),
+            _ => Node::Ref(holds[0]),
         })
     }
     fn held_once(&self, i: usize) -> bool {
@@ -137,7 +147,7 @@ impl Shared for Many {
     type Id = usize;
     fn plain(&self, i: usize) -> slean_olean::Result<Option<Node<'_, usize>>> {
         self.by_many.fetch_add(1, Relaxed);
-        Ok((!self.alone.contains(&i))
+        Ok((!self.alone.contains(&i) && self.nodes[i].0 != 9)
             .then(|| self.node(i))
             .transpose()?)
     }
@@ -282,4 +292,45 @@ fn a_file_in_pieces_has_the_bytes_of_one_walk() {
         }
     }
     assert!(in_pieces > 100_000 && left > 100, "{in_pieces} {left}");
+}
+
+/// spec 017 FR1: whoever writes a file finds an object that holds itself, and says so: a thunk, a task or a cell, by itself or by way of another one, at once or
+/// at the end of a long list, on one thread and in pieces. A list as long that ends otherwise is written. (Dec 29, 2026: the walk went on until the memory was full.)
+#[test]
+fn an_object_that_holds_itself_is_no_file_s() {
+    slean_base::concurrency::set_budget(4);
+    for (kind, deep) in [7, 8, 9]
+        .map(|k| [0, 1, 62, 63, 64, 5000].map(|n| (k, n)))
+        .as_flattened()
+    {
+        for (first, holds_itself) in [(0, true), (1, true), (2, false)] {
+            let end = |of: usize| (*kind, vec![Child::Obj(of)], vec![]);
+            // (the first holds itself, the second, which holds it, or a text)
+            let mut nodes = vec![end(first), end(0), (3, vec![], vec![b'a'])];
+            nodes.extend((0..*deep).map(|i| {
+                let below = if i == 0 { 0 } else { 2 + i };
+                (0, vec![Child::Scalar(1), Child::Obj(below)], vec![])
+            }));
+            // (an array with it among others)
+            let it = if *deep == 0 { 0 } else { nodes.len() - 1 };
+            let others = nodes.len();
+            nodes.extend((0..40).map(|i| (3, vec![], vec![b'b', i])));
+            let all = (0..40).map(|i| Child::Obj(if i == 25 { it } else { others + i }));
+            nodes.push((2, all.collect(), vec![]));
+            let graph = Many::of(nodes, HashSet::new());
+            for cut in [Cut::Never, Cut::Always(5, NO_END), Cut::Always(5, 300)] {
+                graph.asked.store(0, Relaxed);
+                let what = format!("kind {kind}, {deep} deep, holds {first}");
+                match graph.file_if_any(cut) {
+                    Err(e) if holds_itself => {
+                        let said = e.to_string();
+                        let is_it =
+                            said.starts_with("an object that holds itself cannot be compacted.");
+                        assert!(is_it, "{what}: {said}");
+                    }
+                    file => assert!(!holds_itself && file.is_ok(), "{what}"),
+                }
+            }
+        }
+    }
 }

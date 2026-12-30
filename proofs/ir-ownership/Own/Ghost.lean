@@ -149,7 +149,7 @@ theorem Sat.at_one' {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
   · intro b hp d hd
     have e : b ≠ a := fun e => by
       subst e; exact not_prot h.inv h.rest_le hc (by omega) one.2.1 one.2.2.1 hp
-    exact ⟨upd_ne _ _ e, d, hd, rfl, rfl, Iff.rfl⟩
+    exact ⟨upd_ne _ _ e, d, hd, rfl, rfl, Iff.rfl, rfl⟩
 
 theorem Sat.at_one {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {gv : List V}
     {α : Nat → V} {e : Env} {p q : St} (h : Sat P H F top W gv α e p) {s a c} {F2 : List V}

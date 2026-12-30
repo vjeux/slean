@@ -5,6 +5,7 @@
 //! starting there, else the default `'A'` (one byte, one UTF-16 unit), past the end too.
 
 use super::position::{InLine, byte_idx, in_line, text_index, to_position};
+use crate::env::raw_fields::{lines_of, range_of};
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRangeApi};
@@ -149,8 +150,14 @@ impl<'a> Positions<'a> {
 
     /// `FileMap.utf8PosToLspPos text p`.
     pub fn at(&mut self, p: &PosRaw) -> LspPosition {
+        let [line, character] = self.line_and_character(p);
+        LspPosition::mk(line, character)
+    }
+
+    fn line_and_character(&mut self, p: &PosRaw) -> [Nat; 2] {
         let Some(InLine { line, start, at }) = in_line(self.text, p) else {
-            return lean_to_lsp(self.text, &to_position(self.text.clone(), p));
+            let p = lean_to_lsp(self.text, &to_position(self.text.clone(), p));
+            return [p.line().clone(), p.character().clone()];
         };
         if start != self.start || at - start < at.abs_diff(self.at) {
             (self.at, self.column) = (start, 0);
@@ -161,7 +168,14 @@ impl<'a> Positions<'a> {
             false => self.column - columns_of_bytes(&bytes[at..self.at]),
         };
         (self.start, self.at, self.column) = (start, at, column);
-        LspPosition::mk(nat(line as u64), nat(column))
+        [nat(line as u64), nat(column)]
+    }
+
+    /// The lines and characters of both ends of a range.
+    pub fn both(&mut self, [start, stop]: [&PosRaw; 2]) -> [Nat; 4] {
+        let [line, character] = self.line_and_character(start);
+        let [end_line, end_character] = self.line_and_character(stop);
+        [line, character, end_line, end_character]
     }
 
     /// Both ends of `r`.
@@ -172,12 +186,16 @@ impl<'a> Positions<'a> {
 }
 
 /// `FileMap.utf8PosToLspPos text pos`.
-#[lean_obj::lean_export("Lean.FileMap.utf8PosToLspPos", lends = [0], boxed, reads = file)]
 pub fn utf8_to_lsp(text: &FileMap, p: &PosRaw) -> LspPosition {
     Positions::of(text).at(p)
 }
+/// [`utf8_range_to_lsp_range`], as Lean code calls it.
+#[lean_obj::lean_export("Lean.FileMap.utf8RangeToLspRange")]
+pub fn utf8_range_to_lsp_range_for_lean(text: FileMap, r: SyntaxRange) -> LspRange {
+    lines_of(&text, &[r.start(), r.stop()]);
+    utf8_range_to_lsp_range(text, r)
+}
 /// `FileMap.utf8RangeToLspRange text range`.
-#[lean_obj::lean_export("Lean.FileMap.utf8RangeToLspRange", reads = file)]
 pub fn utf8_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> LspRange {
     Positions::of(&text).range(&r)
 }
@@ -193,8 +211,17 @@ pub fn of_file_positions(text: FileMap, p: Position, end_pos: Position) -> Decla
     let ec = lean_to_lsp(&text, &end_pos).character().clone();
     DeclarationRange::mk(p, c, end_pos, ec)
 }
+/// [`of_string_positions`], as Lean code calls it.
+#[lean_obj::lean_export("Lean.DeclarationRange.ofStringPositions", boxed)]
+pub fn of_string_positions_for_lean(
+    text: FileMap,
+    p: &PosRaw,
+    end_pos: &PosRaw,
+) -> DeclarationRange {
+    range_of(&text, &[p, end_pos]);
+    of_string_positions(text, p, end_pos)
+}
 /// `DeclarationRange.ofStringPositions text pos endPos`.
-#[lean_obj::lean_export("Lean.DeclarationRange.ofStringPositions", boxed, reads = file)]
 pub fn of_string_positions(text: FileMap, p: &PosRaw, end_pos: &PosRaw) -> DeclarationRange {
     let a = to_position(text.clone(), p);
     let b = to_position(text.clone(), end_pos);
@@ -209,8 +236,21 @@ pub fn to_lsp_range(r: DeclarationRange) -> LspRange {
         LspPosition::mk(r.end_pos().line().sub(&one), r.end_char_utf16().clone()),
     )
 }
+/// [`lsp_range_of_stx_q`], as Lean code calls it.
+#[lean_obj::lean_export("Lean.FileMap.lspRangeOfStx?", boxed)]
+pub fn lsp_range_of_stx_q_for_lean(
+    text: FileMap,
+    stx: &lean_types::init::prelude::Syntax,
+    canonical_only: bool,
+) -> lean_types::Option<LspRange> {
+    use lean_types::prelude::*;
+    if let Some(r) = crate::data::vocab::syntax::get_range_q(stx, canonical_only).get() {
+        lines_of(&text, &[r.start(), r.stop()]);
+    }
+    lsp_range_of_stx_q(text, stx, canonical_only)
+}
+
 /// `FileMap.lspRangeOfStx? text stx canonicalOnly`: the syntax's range in LSP coordinates.
-#[lean_obj::lean_export("Lean.FileMap.lspRangeOfStx?", boxed, reads = file)]
 pub fn lsp_range_of_stx_q(
     text: FileMap,
     stx: &lean_types::init::prelude::Syntax,

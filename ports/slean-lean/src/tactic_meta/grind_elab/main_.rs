@@ -725,8 +725,7 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::init::grind::config::CutsatConfig::from_obj(default_cutsat_config().into_obj()),
         true,
     )?;
-    let extensions =
-        crate::grind::main_driver::exports::get_lia_extensions(t.inner_mut().inner_mut())?;
+    let extensions = crate::grind::main_driver::get_lia_extensions(t.inner_mut().inner_mut())?;
     eval_grind_core(
         t,
         &stx,
@@ -911,8 +910,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::init::grind::config::CutsatConfig::from_obj(default_cutsat_config().into_obj()),
         true,
     )?;
-    let extensions =
-        crate::grind::main_driver::exports::get_lia_extensions(t.inner_mut().inner_mut())?;
+    let extensions = crate::grind::main_driver::get_lia_extensions(t.inner_mut().inner_mut())?;
     eval_grind_core(
         t,
         &stx,
@@ -1915,15 +1913,9 @@ pub fn mk_grind_params(
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     let params = match extensions {
-        Some(exts) => {
-            crate::grind::main_driver::exports::mk_params(m.inner_mut(), config.clone(), exts)?
-        }
-        None if only => {
-            crate::grind::main_driver::exports::mk_only_params(m.inner_mut(), config.clone())?
-        }
-        None => {
-            crate::grind::main_driver::exports::mk_default_params(m.inner_mut(), config.clone())?
-        }
+        Some(exts) => crate::grind::main_driver::mk_params(m.inner_mut(), &config, exts)?,
+        None if only => crate::grind::main_driver::mk_only_params(m.inner_mut(), &config)?,
+        None => crate::grind::main_driver::mk_default_params(m.inner_mut(), &config)?,
     };
     let mut params = crate::tactic_meta::grind_elab::param::elab_grind_params(
         m,

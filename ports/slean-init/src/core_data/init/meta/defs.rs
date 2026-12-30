@@ -155,6 +155,7 @@ pub fn name_capitalize(n: Name) -> Name {
 /// `Lean.Name.replacePrefix n queryP newP`.
 #[lean_obj::lean_export("Lean.Name.replacePrefix", boxed)]
 pub fn name_replace_prefix(n: Name, query_p: &Name, new_p: &Name) -> Name {
+    lean_types::names::numbers_show(&n);
     match n.view() {
         NameView::Str { pre, str } => {
             if n == *query_p {
@@ -1276,6 +1277,7 @@ pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
 /// `Lean.quoteNameMk n`: the term `Name.mkStr (Name.mkNum ... Name.anonymous ...) "s"`.
 #[lean_obj::lean_export("Lean.quoteNameMk")]
 pub fn quote_name_mk(n: Name) -> TSyntax {
+    lean_types::names::numbers_show(&n);
     match n.view() {
         NameView::Str { pre, str } => {
             let args = vec![
@@ -1439,6 +1441,7 @@ fn name_has_num(n: &Name) -> bool {
 /// numeric component is involved.
 #[lean_obj::lean_export("Lean.Name.reprPrec", boxed)]
 pub fn name_repr_prec(n: Name, prec: &Nat) -> Format {
+    lean_types::names::numbers_show(&n);
     let text = |s: &str| Format::text(LString::new(s));
     let app = |head: &str, p: &Name, arg: Format| -> Format {
         let f = Format::append(

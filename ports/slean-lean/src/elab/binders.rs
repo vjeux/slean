@@ -4,7 +4,10 @@
 
 use crate::data::vocab::expr::fvar_id_bang as fvar_id_of_expr;
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
+use crate::elab::quot::is_of_kind as kind_is;
+use crate::elab::quotation::match_syntax::term_kind as mt_term_kind;
 use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
@@ -20,14 +23,6 @@ use lean_types::monad::{TermFamily, TermM};
 use lean_types::prelude::*;
 
 type TermResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
 
 /// `throwErrorAt ref msg` in `TermElabM`.
 fn throw_at<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> TermResult<T> {
@@ -180,11 +175,10 @@ pub(crate) fn register_let_type_infos(
         LevelMVarErrorInfo, LevelMVarErrorInfoApi as _,
     };
     let let_msg = if nondep { "have" } else { "let" };
-    let failed = text(&format!("failed to infer `{let_msg}` declaration type"));
-    register_custom_error_if_mvar(m, &r#type, type_stx.clone(), failed)?;
-    let levels = text(&format!(
-        "failed to infer universe levels in `{let_msg}` declaration type"
-    ));
+    let of =
+        |what| crate::elab_decl::dm::msg([what, let_msg, "` declaration type"].map(text).into());
+    register_custom_error_if_mvar(m, &r#type, type_stx.clone(), of("failed to infer `"))?;
+    let levels = of("failed to infer universe levels in `");
     let info = LevelMVarErrorInfo::mk(lctx, r#type, type_stx, LOption::some(levels));
     crate::elab::term::term_elab_m::register_level_mvar_error_info(m, info)
 }
@@ -1108,9 +1102,7 @@ fn let_elab_body(
             &Occurrences::all(),
         )?;
         let motive = slean_leanobj::instantiate::instantiate1(&motive_body, x);
-        if config.nondep()
-            && !crate::meta::check::exports::is_type_correct(m.inner_mut(), motive.clone())?
-        {
+        if config.nondep() && !crate::meta::check::is_type_correct(m.inner_mut(), &motive)? {
             let msg = MessageData::compose(
                 text(
                     "failed to elaborate with `+generalize`, generalized expected type is not type correct:",
@@ -1631,10 +1623,6 @@ pub fn expand_where_decls_opt(
         return lean_types::init::prelude::Result::ok(body, st);
     }
     expand_where_decls(crate::elab::quot::arg(where_decls_opt, 0), body, ctx, st)
-}
-
-fn mt_term_kind(k: &str) -> Name {
-    crate::elab::quot::name(&["Lean", "Parser", "Term", k])
 }
 
 fn mt_tactic_kind(k: &str) -> Name {

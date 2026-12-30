@@ -109,7 +109,7 @@ theorem push_ok (h : Sat P H F top W gv α e p) {v o}
     · subst e; simpa [St.get_push] using h7
     · rw [upd_ne _ _ e, St.get_push]; simpa [e] using h5 t (by omega)
   · intro a _ c hc
-    exact ⟨hF a (by simp [hc]), c, hH a c hc, rfl, rfl, Iff.rfl⟩
+    exact ⟨hF a (by simp [hc]), c, hH a c hc, rfl, rfl, Iff.rfl, rfl⟩
   · intro a ha
     obtain ⟨_, _, ⟨c, hc, _⟩, _⟩ := h.priv a ha
     rw [hc]; exact hH a c hc
@@ -184,7 +184,7 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
       ⟨r, h1.imp_left fun h => by show 0 < W.rest r + held q α r; omega, .refl r⟩
     refine ⟨r, h1.imp (fun h => by show 0 < W.rest r + L r; omega) ?_, hreach hr h2⟩
     rintro ⟨c, hc, h0⟩
-    obtain ⟨_, d, hd, _, _, h3⟩ := keep r hr c hc
+    obtain ⟨_, d, hd, _, _, h3, _⟩ := keep r hr c hc
     exact ⟨d, hd, h3.2 h0⟩
   refine ⟨inv, hfull, ?_, ?_, ?_, ?_⟩
   · rw [henv, hlen]; intro x w hx
@@ -205,7 +205,7 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
       exact ⟨a, d, ha, hd, h4.trans h3, h6.trans h5⟩
     · intro h1 a ha
       obtain ⟨c, hc, h0⟩ := ok.pers h1 a ha
-      obtain ⟨_, d, hd, _, _, h3⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
+      obtain ⟨_, d, hd, _, _, h3, _⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
       exact ⟨d, hd, h3.2 h0⟩
     · intro l hl
       obtain ⟨h1, h2⟩ := ok.lend l hl
@@ -232,7 +232,7 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
       | gone => trivial
   · refine ⟨fun f a hf => ?_, (h.const.more L).held⟩
     obtain ⟨c, hc, h0⟩ := h.const.pers f a hf
-    obtain ⟨_, d, hd, _, _, h3⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
+    obtain ⟨_, d, hd, _, _, h3, _⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
     exact ⟨d, hd, h3.2 h0⟩
   · intro a ha
     obtain ⟨_, h2, h3, _, h5⟩ := h.priv a ha
@@ -424,7 +424,7 @@ theorem change_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFla
       rw [p.get_setObj_ne hts]; exact h10 t (by simpa using ht) e
   · intro b hp x hx
     obtain ⟨hba, _⟩ := o3 b hp
-    exact ⟨upd_ne _ _ hba, x, by rw [Heap.set_ne _ _ hba]; exact hx, rfl, rfl, Iff.rfl⟩
+    exact ⟨upd_ne _ _ hba, x, by rw [Heap.set_ne _ _ hba]; exact hx, rfl, rfl, Iff.rfl, rfl⟩
   · intro b hb
     obtain ⟨_, h8, _⟩ := h.priv b hb
     exact Heap.set_ne _ _ fun e => by subst e; omega
@@ -480,7 +480,7 @@ theorem free_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFlags
       rw [p.get_setObj_ne hts]; exact h10 t (by simpa using ht) e
   · intro b hp x hx
     obtain ⟨hba, _⟩ := o3 b hp
-    exact ⟨upd_ne _ _ hba, x, by rw [Heap.set_ne _ _ hba]; exact hx, rfl, rfl, Iff.rfl⟩
+    exact ⟨upd_ne _ _ hba, x, by rw [Heap.set_ne _ _ hba]; exact hx, rfl, rfl, Iff.rfl, rfl⟩
   · intro b hb
     obtain ⟨_, h8, _⟩ := h.priv b hb
     exact Heap.set_ne _ _ fun e => by subst e; omega
@@ -499,7 +499,7 @@ theorem nobody_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFla
     by_cases e : x = b
     · subst e; rw [hc] at hx; cases hx
       exact ⟨{ c with count := c.count + 1 }, by simp, rfl, rfl, by simp; omega⟩
-    · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hx, rfl, rfl, Iff.rfl⟩
+    · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hx, rfl, rfl, Iff.rfl, rfl⟩
   have hpriv : ∀ x, W.priv x → x ≠ b := fun x hx e => by
     subst e; have := (h.priv x hx).2.2.2.2 t hal.lt hb; rw [hnu] at this; cases this
   refine ⟨?_, ⟨keep _, fun x hx => Heap.set_ne _ _ (hpriv x hx)⟩⟩
@@ -607,7 +607,7 @@ theorem inc_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) (hflag : NoFlags 
       by_cases e : b = a
       · subst e; rw [hc] at hb; cases hb
         exact ⟨{ c with count := c.count + n }, by simp, rfl, rfl, by simp; omega⟩
-      · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl⟩
+      · exact ⟨d, by rw [Heap.set_ne _ _ e]; exact hb, rfl, rfl, Iff.rfl, rfl⟩
     have hpriv : ∀ b, W.priv b → b ≠ a := fun b hb e => by
       subst e; have := (h.priv b hb).2.2.2.2 s hs ha; rw [hnu] at this; cases this
     refine ⟨?_, ⟨keep _, fun b hb => Heap.set_ne _ _ (hpriv b hb)⟩⟩

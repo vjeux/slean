@@ -1156,9 +1156,9 @@ fn eval_suggest_simp_all_trace(
             let has_suggestions_or_locals =
                 config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
             // `SimpKind.simpAll` = 1.
-            let config = crate::tactic::elab::tactic::simp::exports::elab_simp_config(
+            let config = crate::tactic::elab::tactic::simp::elab_simp_config(
                 t,
-                config_stx.clone(),
+                &config_stx,
                 lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
             )?;
             let suggestions = {
@@ -3036,14 +3036,8 @@ fn register_try_tactic_cmd(
     name_id: &Syntax,
     tac_text: &Syntax,
 ) -> Syntax {
+    use crate::tactic::names::dotted;
     use lean_types::init::prelude::{Preresolved, PreresolvedApi as _};
-    fn dotted(parts: &[&str]) -> Name {
-        parts
-            .iter()
-            .fold(crate::tactic::names::anonymous(), |n, s| {
-                Name::str(n, lean_obj::LString::new(s))
-            })
-    }
     // Built bottom-up, one node per binding (a single nested expression takes rustfmt minutes).
     let s0 = q.ident(
         "Lean",

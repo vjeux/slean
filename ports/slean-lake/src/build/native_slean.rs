@@ -365,11 +365,26 @@ pub(crate) struct Making {
     pub(crate) own: PathBuf,
     /// The digest of the setup file that `lean` is given.
     setup: OnceLock<slean_base::hash::Digest>,
+    /// The `lean` that makes it, its arguments and the variables that it's given.
+    by: OnceLock<By>,
+    /// `lean` has said what's wrong with the module.
+    refused: OnceLock<()>,
 }
+
+/// A command: the program, its arguments, and the variables that it's given; and how many modules besides those of Lean's library it imports.
+type By = (String, Vec<String>, Vec<(String, String)>, u64);
 
 /// The directories in which this process has looked for what builds that were stopped have left ([`slean_pack::made_of::clear`]).
 static CLEARED: slean_base::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
     slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// Removes what builds that were stopped have left in the directory `dir`, once in this process.
+pub(crate) fn clear_once(dir: &Path) {
+    let mut cleared = CLEARED.lock().unwrap_or_else(|e| e.into_inner());
+    if cleared.insert(dir.to_owned()) {
+        slean_pack::made_of::clear(dir);
+    }
+}
 
 impl Making {
     pub(crate) fn of(m: &Obj) -> Making {
@@ -377,12 +392,55 @@ impl Making {
         let made = slean_base::replace::beside(&own);
         let setup = OnceLock::new();
         if let Some(dir) = own.parent() {
-            let mut cleared = CLEARED.lock().unwrap_or_else(|e| e.into_inner());
-            if cleared.insert(dir.to_owned()) {
-                slean_pack::made_of::clear(dir);
-            }
+            clear_once(dir);
         }
-        Making { made, own, setup }
+        Making {
+            made,
+            own,
+            setup,
+            by: OnceLock::new(),
+            refused: OnceLock::new(),
+        }
+    }
+
+    /// The module made once more as this one was, under another name; none where nobody knows by what it was made.
+    pub(crate) fn again(&self) -> Option<Making> {
+        let ((lean, args, env), imports) = self.by()?;
+        let made = slean_base::replace::beside(&self.own);
+        let its = |(name, value): &(String, String)| match name
+            == slean_base::env::SLEAN_INTERNAL_MADE_AT.name
+        {
+            true => Some((name.clone(), made.to_str()?.to_string())),
+            false => Some((name.clone(), value.clone())),
+        };
+        let env = env.iter().map(its).collect::<Option<Vec<_>>>()?;
+        let by = (lean.to_string(), args.to_vec(), env, imports);
+        Some(Making {
+            made,
+            own: self.own.clone(),
+            setup: self.setup.clone(),
+            by: OnceLock::from(by),
+            refused: OnceLock::new(),
+        })
+    }
+
+    /// It's made by the program `lean`, with the arguments `args` and the variables `env`, and imports so many modules besides those of Lean's library.
+    pub(crate) fn is_run_by(
+        &self,
+        (lean, args, env): (&str, &[String], &[(&str, String)]),
+        imports: u64,
+    ) {
+        let env = env
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.clone()));
+        let _ = (self.by).set((lean.to_string(), args.to_vec(), env.collect(), imports));
+    }
+
+    /// By what it's made, and how many modules it imports.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn by(&self) -> Option<((&str, &[String], &[(String, String)]), u64)> {
+        let (lean, args, env, imports) = self.by.get()?;
+        Some(((lean, args, env), *imports))
     }
 
     /// Puts a copy of the pack in the module's place, without a trace, for `leanir`, which runs before that's known.
@@ -397,6 +455,16 @@ impl Making {
     /// `lean` is given a setup file with the text `setup`.
     pub(crate) fn has_setup(&self, setup: &str) {
         let _ = self.setup.set(slean_base::hash::digest(setup.as_bytes()));
+    }
+
+    /// The module's `lean` has ended with errors that it found in the module.
+    pub(crate) fn refuse(&self) {
+        let _ = self.refused.set(());
+    }
+
+    /// Whether it has. (A run that a signal ended, or that couldn't start, says nothing of the module.)
+    pub(crate) fn is_refused(&self) -> bool {
+        self.refused.get().is_some()
     }
 
     /// What the module's `lean` is to be given: this setup file, and a source whose text has the hash `source`.

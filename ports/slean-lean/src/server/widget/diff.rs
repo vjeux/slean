@@ -12,7 +12,7 @@ use crate::server::widget::interactive_code::subexpr_info_with_diff_tag;
 use crate::server::widget::interactive_goal::sanitize_names;
 use lean_obj::except::try_catch;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
 use lean_types::lean::elab::info_tree::types::TacticInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -28,7 +28,7 @@ use lean_types::lean::widget::interactive_goal::{
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Option as LOption};
+use lean_types::{Boxed, Option as LOption};
 use slean_rt::containers::tree_map::raw as tree_raw;
 
 type PosMap = Obj;
@@ -334,10 +334,7 @@ pub fn expr_diff_core_pi_diff(
             move |m| {
                 let mut fvars = Vec::with_capacity(s2.len());
                 for n in &s2 {
-                    fvars.push(crate::meta::basic_misc::exports::get_fvar_from_user_name(
-                        m,
-                        n.clone(),
-                    )?);
+                    fvars.push(crate::meta::basic_misc::get_fvar_from_user_name(m, &n)?);
                 }
                 let body =
                     slean_leanobj::instantiate::instantiate_rev(&body0, &LArray::from_vec(fvars));
@@ -617,6 +614,3 @@ pub fn diff_interactive_goals(
     }
     Ok(InteractiveGoals::mk(LArray::from_vec(goals)))
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Obj>, _: NameView<'_>) {}

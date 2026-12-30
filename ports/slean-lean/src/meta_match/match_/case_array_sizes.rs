@@ -155,9 +155,9 @@ pub fn case_array_sizes(
     m.with_mvar_context(mvar_id, |m| {
         let a = mk_fvar(fvar_id);
         let a_size = mk_app_m(m, ARRAY_SIZE.get(), std::slice::from_ref(&a))?;
-        let mvar_id = crate::meta::meta_tactic::assert::exports::assert_ext(
+        let mvar_id = crate::meta::meta_tactic::assert::assert_ext(
             m,
-            mvar_id.clone(),
+            &mvar_id,
             A_SIZE.get().clone(),
             mk_const0(NAT.get()),
             a_size,

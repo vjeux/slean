@@ -7,6 +7,7 @@
 //! `MonadControlT`, which only passes the outer contexts and state cells on: a context change
 //! below the `Do` layer is the same change seen from it ([`with_meta_ctx`], [`with_core_ctx`]).
 
+pub(crate) use crate::elab_decl::util::cat as compose;
 use lean_obj::closure::{Closure, Held};
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -275,14 +276,6 @@ pub use crate::core::rt::names::name as name_of;
 
 /// `toMessageData s` of a string: `stringToMessageData`.
 pub use crate::core::rt::message::of_str as text;
-
-/// `a ++ b` on messages (`MessageData.compose`).
-pub fn compose(
-    a: lean_types::lean::message::MessageData,
-    b: lean_types::lean::message::MessageData,
-) -> lean_types::lean::message::MessageData {
-    lean_types::lean::message::MessageData::compose(a, b)
-}
 
 /// `m!"…"`: the chunks in order, each `toMessageData`'d, appended left to right (`expandInterpolatedStr`).
 pub fn msg(

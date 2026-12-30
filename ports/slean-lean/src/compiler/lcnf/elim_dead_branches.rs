@@ -2117,7 +2117,8 @@ pub mod entries {
     /// `decLt a b`: `Name.quickLt` on the function names.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.decLt",
-        boxed
+        boxed,
+        answers
     )]
     pub fn dec_lt(a: &Prod<Name, Value>, b: &Prod<Name, Value>) -> bool {
         slean_rt::containers::name::quick_cmp(a.fst(), b.fst()) == std::cmp::Ordering::Less

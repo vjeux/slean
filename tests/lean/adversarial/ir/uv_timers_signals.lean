@@ -1,3 +1,4 @@
+-- executable-on: linux macos (it asks for signals that Windows has none of, in its last line, and its build ends there)
 import Std.Internal.UV
 /-! Timers and signals of the event loop (stock's src/runtime/uv/timer.cpp, signal.cpp and event_loop.cpp over libuv):
 `next`, `reset`, `cancel` and `stop` in each state, one-shot and repeating, continuations on the loop's thread that

@@ -29,12 +29,12 @@ it later sees what the other one did before. So no fence is needed there.
 
 | here | in the code | as read |
 |---|---|---|
-| `Begins`: the maker lays his work onto his desk, or into the list | `engines/slean-base/src/desks.rs` `all_of` | `ea4dcb7b` |
-| `Step.takes`, once he has let go of what he has from another run | `engines/slean-base/src/desks.rs` `sits` | `786411b0` |
+| `Begins`: the maker lays his work onto his desk, or into the list | `engines/slean-base/src/desks.rs` `all_of` | `581ba3f9` |
+| `Step.takes`, once he has let go of what he has from another run | `engines/slean-base/src/desks.rs` `sits` | `7682af9d` |
 | the same: what he looks for | `engines/slean-base/src/desks.rs` `next` | `87cb27b8` |
 | the same: from a desk | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |
 | the same: from the queue | `engines/slean-base/src/desks.rs` `from_the_queue` | `34171a3e` |
-| the same: whose it is | `engines/slean-base/src/desks.rs` `is_another_s` | `17111ec9` |
+| the same: whose it is | `engines/slean-base/src/desks.rs` `is_another_s` | `a4b310c5` |
 | `Step.takes`, by one who is at the job already | `engines/slean-base/src/desks.rs` `Items::next_of_others` | `3699c808` |
 | `Works.begins` | `engines/slean-base/src/desks.rs` `Items::next` | `99ef5885` |
 | the same: of a piece, or of the list | `engines/slean-base/src/desks.rs` `Piece::next` | `33b7f18e` |
@@ -47,7 +47,7 @@ it later sees what the other one did before. So no fence is needed there.
 | `MakerStep.counts`, `MakerStep.countsTheLast` | `engines/slean-base/src/desks.rs` `work` | `5b3ab723` |
 | `MakerStep.takes`, `.waits`, `.seesNone`, `.wakes`, `.knows` | `engines/slean-base/src/desks.rs` `wait_for` | `db04ed12` |
 | `MakerStep.waits`: he is among those who are told | `engines/slean-base/src/desks.rs` `Job::notes_who_waits` | `7572b580` |
-| `Rules.doesItHimself` | `engines/slean-base/src/desks.rs` `Pass::for_one_who_waits` | `052004a7` |
+| `Rules.doesItHimself` | `engines/slean-base/src/desks.rs` `Pass::for_one_who_waits` | `8735b464` |
 
 Not here: a job of `later`, which one thread does as a whole, and whose maker waits for it without a lock; what an item does; and that a thread really has nothing of another run any more
 once it has let go. For the last one `sits` asks in builds with debug assertions, and there are tests: slean-base's `what_a_thread_keeps_goes_before_anybody_waits_for_it` and

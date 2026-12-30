@@ -6,6 +6,8 @@
 
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{Quot, arg, args, get_id, is_none, is_of_kind, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::tactic_meta::quote::tsyntax;
 use lean_obj::{LArray, LString};
 use lean_types::List;
 use lean_types::init::prelude::{
@@ -14,14 +16,6 @@ use lean_types::init::prelude::{
 };
 use lean_types::lean::elab::match_expr::{Alt, AltApi, ElseAlt, ElseAltApi};
 use lean_types::prelude::*;
-
-fn term(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
-fn tsyntax(s: Syntax) -> TSyntax {
-    TSyntax::from_obj(s.into_obj())
-}
 
 fn raw(s: &TSyntax) -> Syntax {
     s.raw().clone()

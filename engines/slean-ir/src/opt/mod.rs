@@ -5,12 +5,14 @@
 //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
 //!   a function.
 
+pub mod held_more;
 pub mod judged;
 pub mod known;
 pub mod loops;
 pub mod own;
 pub mod rc_opt;
 pub mod reuse;
+pub mod take;
 
 use crate::code::{FxMap, FxSet};
 use judged::Judged;
@@ -60,6 +62,10 @@ impl Env for OverlayEnv {
 
     fn stock_links(&self, f: &Name) -> bool {
         !self.extra.contains_key(f) && self.base.stock_links(f)
+    }
+
+    fn is_look(&self, f: &Name) -> bool {
+        self.base.is_look(f)
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {

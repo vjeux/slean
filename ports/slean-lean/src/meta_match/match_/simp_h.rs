@@ -97,7 +97,7 @@ pub fn try_subst_vars_and_contradiction(
     forbidden: TreeSet<FVarId>,
 ) -> R<bool> {
     commit_when(m, |m| {
-        let mvar_id = crate::meta::meta_tactic::subst::exports::subst_vars(m, mvar_id.clone())?;
+        let mvar_id = crate::meta::meta_tactic::subst::subst_vars(m, &mvar_id)?;
         let r = crate::meta::meta_tactic::injection::exports::injections(
             m,
             mvar_id.clone(),
@@ -160,10 +160,10 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
             let r = lean_obj::except::try_catch(
                 m,
                 |m| {
-                    crate::meta::meta_tactic::injection::exports::injection(
+                    crate::meta::meta_tactic::injection::injection(
                         m,
-                        s_mvar_id.clone(),
-                        eq.clone(),
+                        &s_mvar_id,
+                        &eq,
                         lean_types::List::nil(),
                     )
                     .map(Some)

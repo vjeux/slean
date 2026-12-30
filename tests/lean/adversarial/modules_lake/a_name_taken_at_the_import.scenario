@@ -1,0 +1,60 @@
+An initializer registers an extension under one name and then gives it the name of one of Lean's own tables (the aliases). By that name it gets the modules' entries, as it's imported, and Lean's own table none
+(it's an earlier one of that name). Files that all have this import see the same, each time.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Things.lean
+namespace Adv.Space
+def one := 1
+def two := 2
+end Adv.Space
+export Adv.Space (one two)
+--! file Adv/Takes.lean
+import Lean.Elab.Command
+import Adv.Things
+open Lean
+namespace Adv
+/-- How many entries it got. -/
+initialize myExt : PersistentEnvExtension (Name × Name) (Name × Name) Nat ← registerPersistentEnvExtension {
+  name := `mine
+  mkInitial := return 1000000
+  addImportedFn := fun es => return es.foldl (fun n e => n + (e.filter fun x => `Adv.Space |>.isPrefixOf x.2).size) 0
+  addEntryFn := fun s _ => s
+  exportEntriesFn := fun _ => #[]
+}
+/-- From here on it has the name of Lean's table of aliases. -/
+initialize persistentEnvExtensionsRef.modify fun all => all.map fun e => if e.name == `mine then { e with name := `Lean.aliasExtension } else e
+end Adv
+--! file Adv/F1.lean
+import Adv.Takes
+open Lean Elab Command
+run_cmd logInfo m!"F1: {Adv.myExt.getState (← getEnv)}, {getAliases (← getEnv) `one true}"
+--! file Adv/F2.lean
+import Adv.Takes
+open Lean Elab Command
+run_cmd logInfo m!"F2: {Adv.myExt.getState (← getEnv)}, {getAliases (← getEnv) `one true}"
+--! file Adv/F3.lean
+import Adv.Takes
+open Lean Elab Command
+run_cmd logInfo m!"F3: {Adv.myExt.getState (← getEnv)}, {getAliases (← getEnv) `one true}"
+--! file Adv/F4.lean
+import Adv.Takes
+open Lean Elab Command
+run_cmd logInfo m!"F4: {Adv.myExt.getState (← getEnv)}, {getAliases (← getEnv) `one true}"
+--! file program.txt
+import Lean.Elab.Command
+import Adv.Takes
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    enableInitializersExecution
+    let env ← importModules ((a.splitOn "+").map (fun m => ({ module := `Adv ++ m.toName } : Import))).toArray {} (leakEnv := true) (loadExts := true)
+    IO.println s!"{a}: {Adv.myExt.getState env}, {getAliases env `one true}"
+--! run lake env lean --run program.txt Takes Takes Takes
+--! step the files above are built again
+--! edit Adv/Things.lean: def two := 2 ==> def two := 3

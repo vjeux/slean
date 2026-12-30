@@ -163,9 +163,11 @@ pub(crate) fn a_runs_stack() -> usize {
     stack_size()
 }
 
-/// spec 010 FR116: `f`, a whole run, on one of slean's own threads, which keeps as much stack for it as Lean's threads have.
+/// spec 010 FR116, FR118: `f`, a whole run or one try of several, on one of slean's own threads, which keeps as much stack for it as Lean's threads have. It begins as a task does: what the
+/// kernel counts on this thread starts at 0. (A check that ran into its limit leaves the count there, and each later one with that limit would be refused.)
 pub(crate) fn on_a_runs_stack<R>(f: impl FnOnce() -> R) -> R {
     let before = LEAN_STACK.replace(stack_size());
+    reset_heartbeat();
     let r = f();
     LEAN_STACK.set(before);
     r

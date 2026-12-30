@@ -6,8 +6,11 @@
 //! every crate that calls it: slean-sym's WF and structural recursion, slean-tactic-meta's
 //! functional induction (spec 016).
 
+use crate::compiler_ir::compiler::attrs_startup::nat_msg as msg_nat;
 use crate::core::rt::names::name as name_of;
 use crate::data::panic::elem;
+use crate::elab::config_eval::derive_helpers::cat as msg_cat;
+use crate::elab_decl::util::text as msg_text;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::elab::pre_definition::fixed_params::{Info, InfoApi};
 use lean_types::lean::exception::Exception;
@@ -890,26 +893,6 @@ fn trace_fixed_params(
         crate::core::rt::trace::add_trace(m, &cls, msg())?;
     }
     Ok(())
-}
-
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-/// `toMessageData n` for a natural number: its decimal text.
-fn msg_nat(n: usize) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(&n.to_string())))
-}
-
-fn msg_cat(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::{MessageData, MessageDataApi};
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| msg_text(""));
-    it.fold(first, MessageData::compose)
 }
 
 /// `getFixedParamsInfo preDefs`: which parameters every recursive call of the clique passes

@@ -119,6 +119,25 @@ impl RestsOn {
     }
 }
 
+/// `Expr.getUsedConstants` of `e` (Lean/Util/FoldConsts.lean), behind those that `out` has already: a function's constants before its argument's, a type's before those of what's
+/// below it, a projection's structure before what it's a part of; each once in a call.
+pub fn used_constants(t: &impl Terms, e: ExprId, out: &mut Vec<NameId>) {
+    let (mut visited, mut met) = (FxHashSet::default(), FxHashSet::default());
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        if !visited.insert(e.0) {
+            continue;
+        }
+        let v = t.expr_view(e);
+        if let ExprView::Const(n, _) | ExprView::Proj(n, ..) = v
+            && met.insert(n)
+        {
+            out.push(n);
+        }
+        stack.extend(v.subterms().into_iter().rev().flatten());
+    }
+}
+
 /// Which literals a term has: no constant's name in it says so.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Literals {

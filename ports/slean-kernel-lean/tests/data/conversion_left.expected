@@ -1,0 +1,270 @@
+two proofs: nothing; A = B by B: accept
+two proofs: nothing; B = A by A: accept
+two proofs: nothing; A = B by A: accept
+two proofs: a long one; A = B by B: accept
+two proofs: a long one; B = A by A: accept
+two proofs: a long one; A = B by A: accept
+two proofs: A; A = B by B: reject
+two proofs: A; B = A by A: reject
+two proofs: A; A = B by A: reject
+two proofs: a long one, A; A = B by B: reject
+two proofs: a long one, A; B = A by A: reject
+two proofs: a long one, A; A = B by A: reject
+two proofs: a `Bool` of A; A = B by B: reject
+two proofs: a `Bool` of A; B = A by A: reject
+two proofs: a `Bool` of A; A = B by A: reject
+two proofs: a cast along Q = ax; A = B by B: accept
+two proofs: a cast along Q = ax; B = A by A: accept
+two proofs: a cast along Q = ax; A = B by A: accept
+two proofs: a cast along ax = Q; A = B by B: accept
+two proofs: a cast along ax = Q; B = A by A: accept
+two proofs: a cast along ax = Q; A = B by A: accept
+two proofs: a cast along Q = ax, A; A = B by B: reject
+two proofs: a cast along Q = ax, A; B = A by A: reject
+two proofs: a cast along Q = ax, A; A = B by A: reject
+two proofs: a cast along ax = Q, A; A = B by B: reject
+two proofs: a cast along ax = Q, A; B = A by A: reject
+two proofs: a cast along ax = Q, A; A = B by A: reject
+two proofs: A, a cast along Q = ax; A = B by B: reject
+two proofs: A, a cast along Q = ax; B = A by A: reject
+two proofs: A, a cast along Q = ax; A = B by A: reject
+two proofs: A, a cast along ax = Q; A = B by B: reject
+two proofs: A, a cast along ax = Q; B = A by A: reject
+two proofs: A, a cast along ax = Q; A = B by A: reject
+two proofs: a `Bool` of A, a cast along Q = ax; A = B by B: reject
+two proofs: a `Bool` of A, a cast along Q = ax; B = A by A: reject
+two proofs: a `Bool` of A, a cast along Q = ax; A = B by A: reject
+two proofs: a cast along Q = ax, a `Bool` of A; A = B by B: reject
+two proofs: a cast along Q = ax, a `Bool` of A; B = A by A: reject
+two proofs: a cast along Q = ax, a `Bool` of A; A = B by A: reject
+two proofs: a cast along ax = Q, a `Bool` of A; A = B by B: reject
+two proofs: a cast along ax = Q, a `Bool` of A; B = A by A: reject
+two proofs: a cast along ax = Q, a `Bool` of A; A = B by A: reject
+two proofs: both casts, a `Bool` of A; A = B by B: reject
+two proofs: both casts, a `Bool` of A; B = A by A: reject
+two proofs: both casts, a `Bool` of A; A = B by A: reject
+ss/st: nothing; A = B by B: reject
+ss/st: nothing; B = A by A: accept
+ss/st: nothing; A = B by A: accept
+ss/st: a long one; A = B by B: reject
+ss/st: a long one; B = A by A: accept
+ss/st: a long one; A = B by A: accept
+ss/st: A; A = B by B: reject
+ss/st: A; B = A by A: reject
+ss/st: A; A = B by A: reject
+ss/st: a long one, A; A = B by B: reject
+ss/st: a long one, A; B = A by A: reject
+ss/st: a long one, A; A = B by A: reject
+ss/st: a `Bool` of A; A = B by B: reject
+ss/st: a `Bool` of A; B = A by A: reject
+ss/st: a `Bool` of A; A = B by A: reject
+ss/st: a cast along Q = ax; A = B by B: reject
+ss/st: a cast along Q = ax; B = A by A: accept
+ss/st: a cast along Q = ax; A = B by A: accept
+ss/st: a cast along ax = Q; A = B by B: reject
+ss/st: a cast along ax = Q; B = A by A: accept
+ss/st: a cast along ax = Q; A = B by A: accept
+ss/st: a cast along Q = ax, A; A = B by B: reject
+ss/st: a cast along Q = ax, A; B = A by A: reject
+ss/st: a cast along Q = ax, A; A = B by A: reject
+ss/st: a cast along ax = Q, A; A = B by B: reject
+ss/st: a cast along ax = Q, A; B = A by A: reject
+ss/st: a cast along ax = Q, A; A = B by A: reject
+ss/st: A, a cast along Q = ax; A = B by B: reject
+ss/st: A, a cast along Q = ax; B = A by A: reject
+ss/st: A, a cast along Q = ax; A = B by A: reject
+ss/st: A, a cast along ax = Q; A = B by B: reject
+ss/st: A, a cast along ax = Q; B = A by A: reject
+ss/st: A, a cast along ax = Q; A = B by A: reject
+ss/st: a `Bool` of A, a cast along Q = ax; A = B by B: reject
+ss/st: a `Bool` of A, a cast along Q = ax; B = A by A: reject
+ss/st: a `Bool` of A, a cast along Q = ax; A = B by A: reject
+ss/st: a cast along Q = ax, a `Bool` of A; A = B by B: reject
+ss/st: a cast along Q = ax, a `Bool` of A; B = A by A: reject
+ss/st: a cast along Q = ax, a `Bool` of A; A = B by A: reject
+ss/st: a cast along ax = Q, a `Bool` of A; A = B by B: reject
+ss/st: a cast along ax = Q, a `Bool` of A; B = A by A: reject
+ss/st: a cast along ax = Q, a `Bool` of A; A = B by A: reject
+ss/st: both casts, a `Bool` of A; A = B by B: reject
+ss/st: both casts, a `Bool` of A; B = A by A: reject
+ss/st: both casts, a `Bool` of A; A = B by A: reject
+tt/ts: nothing; A = B by B: accept
+tt/ts: nothing; B = A by A: accept
+tt/ts: nothing; A = B by A: accept
+tt/ts: a long one; A = B by B: accept
+tt/ts: a long one; B = A by A: accept
+tt/ts: a long one; A = B by A: accept
+tt/ts: A; A = B by B: accept
+tt/ts: A; B = A by A: accept
+tt/ts: A; A = B by A: accept
+tt/ts: a long one, A; A = B by B: accept
+tt/ts: a long one, A; B = A by A: accept
+tt/ts: a long one, A; A = B by A: accept
+tt/ts: a `Bool` of A; A = B by B: accept
+tt/ts: a `Bool` of A; B = A by A: accept
+tt/ts: a `Bool` of A; A = B by A: accept
+tt/ts: a cast along Q = ax; A = B by B: accept
+tt/ts: a cast along Q = ax; B = A by A: accept
+tt/ts: a cast along Q = ax; A = B by A: accept
+tt/ts: a cast along ax = Q; A = B by B: accept
+tt/ts: a cast along ax = Q; B = A by A: accept
+tt/ts: a cast along ax = Q; A = B by A: accept
+tt/ts: a cast along Q = ax, A; A = B by B: accept
+tt/ts: a cast along Q = ax, A; B = A by A: accept
+tt/ts: a cast along Q = ax, A; A = B by A: accept
+tt/ts: a cast along ax = Q, A; A = B by B: accept
+tt/ts: a cast along ax = Q, A; B = A by A: accept
+tt/ts: a cast along ax = Q, A; A = B by A: accept
+tt/ts: A, a cast along Q = ax; A = B by B: accept
+tt/ts: A, a cast along Q = ax; B = A by A: accept
+tt/ts: A, a cast along Q = ax; A = B by A: accept
+tt/ts: A, a cast along ax = Q; A = B by B: accept
+tt/ts: A, a cast along ax = Q; B = A by A: accept
+tt/ts: A, a cast along ax = Q; A = B by A: accept
+tt/ts: a `Bool` of A, a cast along Q = ax; A = B by B: accept
+tt/ts: a `Bool` of A, a cast along Q = ax; B = A by A: accept
+tt/ts: a `Bool` of A, a cast along Q = ax; A = B by A: accept
+tt/ts: a cast along Q = ax, a `Bool` of A; A = B by B: accept
+tt/ts: a cast along Q = ax, a `Bool` of A; B = A by A: accept
+tt/ts: a cast along Q = ax, a `Bool` of A; A = B by A: accept
+tt/ts: a cast along ax = Q, a `Bool` of A; A = B by B: accept
+tt/ts: a cast along ax = Q, a `Bool` of A; B = A by A: accept
+tt/ts: a cast along ax = Q, a `Bool` of A; A = B by A: accept
+tt/ts: both casts, a `Bool` of A; A = B by B: accept
+tt/ts: both casts, a `Bool` of A; B = A by A: accept
+tt/ts: both casts, a `Bool` of A; A = B by A: accept
+ss/ts: nothing; A = B by B: accept
+ss/ts: nothing; B = A by A: accept
+ss/ts: nothing; A = B by A: accept
+ss/ts: a long one; A = B by B: accept
+ss/ts: a long one; B = A by A: accept
+ss/ts: a long one; A = B by A: accept
+ss/ts: A; A = B by B: accept
+ss/ts: A; B = A by A: accept
+ss/ts: A; A = B by A: accept
+ss/ts: a long one, A; A = B by B: accept
+ss/ts: a long one, A; B = A by A: accept
+ss/ts: a long one, A; A = B by A: accept
+ss/ts: a `Bool` of A; A = B by B: accept
+ss/ts: a `Bool` of A; B = A by A: accept
+ss/ts: a `Bool` of A; A = B by A: accept
+ss/ts: a cast along Q = ax; A = B by B: accept
+ss/ts: a cast along Q = ax; B = A by A: accept
+ss/ts: a cast along Q = ax; A = B by A: accept
+ss/ts: a cast along ax = Q; A = B by B: accept
+ss/ts: a cast along ax = Q; B = A by A: accept
+ss/ts: a cast along ax = Q; A = B by A: accept
+ss/ts: a cast along Q = ax, A; A = B by B: accept
+ss/ts: a cast along Q = ax, A; B = A by A: accept
+ss/ts: a cast along Q = ax, A; A = B by A: accept
+ss/ts: a cast along ax = Q, A; A = B by B: accept
+ss/ts: a cast along ax = Q, A; B = A by A: accept
+ss/ts: a cast along ax = Q, A; A = B by A: accept
+ss/ts: A, a cast along Q = ax; A = B by B: accept
+ss/ts: A, a cast along Q = ax; B = A by A: accept
+ss/ts: A, a cast along Q = ax; A = B by A: accept
+ss/ts: A, a cast along ax = Q; A = B by B: accept
+ss/ts: A, a cast along ax = Q; B = A by A: accept
+ss/ts: A, a cast along ax = Q; A = B by A: accept
+ss/ts: a `Bool` of A, a cast along Q = ax; A = B by B: accept
+ss/ts: a `Bool` of A, a cast along Q = ax; B = A by A: accept
+ss/ts: a `Bool` of A, a cast along Q = ax; A = B by A: accept
+ss/ts: a cast along Q = ax, a `Bool` of A; A = B by B: accept
+ss/ts: a cast along Q = ax, a `Bool` of A; B = A by A: accept
+ss/ts: a cast along Q = ax, a `Bool` of A; A = B by A: accept
+ss/ts: a cast along ax = Q, a `Bool` of A; A = B by B: accept
+ss/ts: a cast along ax = Q, a `Bool` of A; B = A by A: accept
+ss/ts: a cast along ax = Q, a `Bool` of A; A = B by A: accept
+ss/ts: both casts, a `Bool` of A; A = B by B: accept
+ss/ts: both casts, a `Bool` of A; B = A by A: accept
+ss/ts: both casts, a `Bool` of A; A = B by A: accept
+tt/st: nothing; A = B by B: accept
+tt/st: nothing; B = A by A: reject
+tt/st: nothing; A = B by A: reject
+tt/st: a long one; A = B by B: accept
+tt/st: a long one; B = A by A: reject
+tt/st: a long one; A = B by A: reject
+tt/st: A; A = B by B: reject
+tt/st: A; B = A by A: reject
+tt/st: A; A = B by A: reject
+tt/st: a long one, A; A = B by B: reject
+tt/st: a long one, A; B = A by A: reject
+tt/st: a long one, A; A = B by A: reject
+tt/st: a `Bool` of A; A = B by B: reject
+tt/st: a `Bool` of A; B = A by A: reject
+tt/st: a `Bool` of A; A = B by A: reject
+tt/st: a cast along Q = ax; A = B by B: accept
+tt/st: a cast along Q = ax; B = A by A: reject
+tt/st: a cast along Q = ax; A = B by A: reject
+tt/st: a cast along ax = Q; A = B by B: accept
+tt/st: a cast along ax = Q; B = A by A: reject
+tt/st: a cast along ax = Q; A = B by A: reject
+tt/st: a cast along Q = ax, A; A = B by B: reject
+tt/st: a cast along Q = ax, A; B = A by A: reject
+tt/st: a cast along Q = ax, A; A = B by A: reject
+tt/st: a cast along ax = Q, A; A = B by B: reject
+tt/st: a cast along ax = Q, A; B = A by A: reject
+tt/st: a cast along ax = Q, A; A = B by A: reject
+tt/st: A, a cast along Q = ax; A = B by B: reject
+tt/st: A, a cast along Q = ax; B = A by A: reject
+tt/st: A, a cast along Q = ax; A = B by A: reject
+tt/st: A, a cast along ax = Q; A = B by B: reject
+tt/st: A, a cast along ax = Q; B = A by A: reject
+tt/st: A, a cast along ax = Q; A = B by A: reject
+tt/st: a `Bool` of A, a cast along Q = ax; A = B by B: reject
+tt/st: a `Bool` of A, a cast along Q = ax; B = A by A: reject
+tt/st: a `Bool` of A, a cast along Q = ax; A = B by A: reject
+tt/st: a cast along Q = ax, a `Bool` of A; A = B by B: reject
+tt/st: a cast along Q = ax, a `Bool` of A; B = A by A: reject
+tt/st: a cast along Q = ax, a `Bool` of A; A = B by A: reject
+tt/st: a cast along ax = Q, a `Bool` of A; A = B by B: reject
+tt/st: a cast along ax = Q, a `Bool` of A; B = A by A: reject
+tt/st: a cast along ax = Q, a `Bool` of A; A = B by A: reject
+tt/st: both casts, a `Bool` of A; A = B by B: reject
+tt/st: both casts, a `Bool` of A; B = A by A: reject
+tt/st: both casts, a `Bool` of A; A = B by A: reject
+st/ts: nothing; A = B by B: accept
+st/ts: nothing; B = A by A: accept
+st/ts: nothing; A = B by A: accept
+st/ts: a long one; A = B by B: accept
+st/ts: a long one; B = A by A: accept
+st/ts: a long one; A = B by A: accept
+st/ts: A; A = B by B: reject
+st/ts: A; B = A by A: reject
+st/ts: A; A = B by A: reject
+st/ts: a long one, A; A = B by B: reject
+st/ts: a long one, A; B = A by A: reject
+st/ts: a long one, A; A = B by A: reject
+st/ts: a `Bool` of A; A = B by B: reject
+st/ts: a `Bool` of A; B = A by A: reject
+st/ts: a `Bool` of A; A = B by A: reject
+st/ts: a cast along Q = ax; A = B by B: accept
+st/ts: a cast along Q = ax; B = A by A: accept
+st/ts: a cast along Q = ax; A = B by A: accept
+st/ts: a cast along ax = Q; A = B by B: accept
+st/ts: a cast along ax = Q; B = A by A: accept
+st/ts: a cast along ax = Q; A = B by A: accept
+st/ts: a cast along Q = ax, A; A = B by B: reject
+st/ts: a cast along Q = ax, A; B = A by A: reject
+st/ts: a cast along Q = ax, A; A = B by A: reject
+st/ts: a cast along ax = Q, A; A = B by B: reject
+st/ts: a cast along ax = Q, A; B = A by A: reject
+st/ts: a cast along ax = Q, A; A = B by A: reject
+st/ts: A, a cast along Q = ax; A = B by B: reject
+st/ts: A, a cast along Q = ax; B = A by A: reject
+st/ts: A, a cast along Q = ax; A = B by A: reject
+st/ts: A, a cast along ax = Q; A = B by B: reject
+st/ts: A, a cast along ax = Q; B = A by A: reject
+st/ts: A, a cast along ax = Q; A = B by A: reject
+st/ts: a `Bool` of A, a cast along Q = ax; A = B by B: reject
+st/ts: a `Bool` of A, a cast along Q = ax; B = A by A: reject
+st/ts: a `Bool` of A, a cast along Q = ax; A = B by A: reject
+st/ts: a cast along Q = ax, a `Bool` of A; A = B by B: reject
+st/ts: a cast along Q = ax, a `Bool` of A; B = A by A: reject
+st/ts: a cast along Q = ax, a `Bool` of A; A = B by A: reject
+st/ts: a cast along ax = Q, a `Bool` of A; A = B by B: reject
+st/ts: a cast along ax = Q, a `Bool` of A; B = A by A: reject
+st/ts: a cast along ax = Q, a `Bool` of A; A = B by A: reject
+st/ts: both casts, a `Bool` of A; A = B by B: reject
+st/ts: both casts, a `Bool` of A; B = A by A: reject
+st/ts: both casts, a `Bool` of A; A = B by A: reject

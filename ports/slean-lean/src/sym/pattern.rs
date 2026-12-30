@@ -955,10 +955,7 @@ fn binding_go(
 /// `isAssignableMVar mvarId`.
 fn is_assignable_mvar(s: &mut SymM<'_>, d: &DefEq, id: &MVarId) -> Res<bool> {
     if d.unify {
-        let ro = crate::meta::meta_basic::exports::mvar_id_is_read_only_or_synthetic_opaque(
-            meta(s),
-            id.clone(),
-        )?;
+        let ro = crate::meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque(meta(s), &id)?;
         Ok(!ro)
     } else {
         Ok(d.mvars_new.iter().any(|m| m == id))

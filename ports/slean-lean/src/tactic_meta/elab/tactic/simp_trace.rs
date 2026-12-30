@@ -346,9 +346,9 @@ fn eval_simp_trace_body(
     let Some(s) = match_simp_trace(stx) else {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
-    let config = crate::tactic::elab::tactic::simp::exports::elab_simp_config(
+    let config = crate::tactic::elab::tactic::simp::elab_simp_config(
         t,
-        s.cfg.clone(),
+        &s.cfg,
         lean_types::lean::elab::tactic::simp::SimpKind::from_repr(0),
     )?;
     let args_array = args_with_suggestions(t, &config, "simp", &s.args)?;
@@ -478,9 +478,9 @@ fn eval_simp_all_trace_body(
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     };
     // `SimpKind.simpAll` = 1.
-    let config = crate::tactic::elab::tactic::simp::exports::elab_simp_config(
+    let config = crate::tactic::elab::tactic::simp::elab_simp_config(
         t,
-        s.cfg.clone(),
+        &s.cfg,
         lean_types::lean::elab::tactic::simp::SimpKind::from_repr(1),
     )?;
     let args_array = args_with_suggestions(t, &config, "simp_all", &s.args)?;

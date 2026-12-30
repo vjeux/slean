@@ -4,9 +4,9 @@
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
 use crate::env::environment::{
-    ext_key, get_module_entries, get_module_idx_for_q, module_entries_for_names,
-    persistent_get_state,
+    get_module_entries, get_module_idx_for_q, module_entries_for_names, persistent_get_state,
 };
+use crate::env::parallel_import::{Step, note_step};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::{Inhabited, Name};
@@ -64,6 +64,11 @@ fn local_state(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment, decl: &Na
     let mode = ext.to_env_extension().async_mode().clone();
     persistent_get_state(inst, ext, env.clone(), &mode, decl.clone())
 }
+/// A read of what that state says of `decl` alone (spec 031 FR99).
+fn read_of(ext: &Ext, env: &LeanEnvironment, decl: &Name) {
+    let ext = ext.to_env_extension();
+    crate::env::environment::record_state_read(ext, env, (ext.async_mode(), decl), true);
+}
 fn local_state_anon(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment) -> Obj {
     let mode = ext.to_env_extension().async_mode().clone();
     persistent_get_state(inst, ext, env.clone(), &mode, Name::anonymous())
@@ -104,9 +109,7 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
         None => {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
-            if slean_record::active() {
-                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
-            }
+            read_of(ext, env, decl);
             let s = slean_record::unrecorded(|| local_state(inst(), ext, env, decl));
             TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, decl)
         }
@@ -138,24 +141,44 @@ fn param_from_ext_ref(
     env: &LeanEnvironment,
     decl: &Name,
 ) -> Option<Obj> {
-    // The state's `Inhabited`: `([], default)`.
-    let state_inst = || Inhabited::mk(PARAM_STATE_DEFAULT.get().clone());
     match get_module_idx_for_q(env, decl).get() {
-        Some(m) => {
-            let es = module_entries_at(state_inst(), ext, env, m);
-            let found = if preserve_order {
-                es.iter().find(|o| prod_fst(o) == decl)
-            } else {
-                bin_search(&es, decl, prod_fst)
-            };
-            found.map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
-        }
+        Some(m) => param_in(ext, preserve_order, env, m, decl),
         None => {
-            let s = local_state_anon(state_inst(), ext, env);
+            let s = local_state_anon(param_state_inst(), ext, env);
             let map = TreeMap::<Name, Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd());
             map.get(quick_cmp, decl).cloned()
         }
     }
+}
+/// The state's `Inhabited`: `([], default)`.
+fn param_state_inst() -> Inhabited<Obj> {
+    Inhabited::mk(PARAM_STATE_DEFAULT.get().clone())
+}
+/// What the imported module `m` has for `decl` in the table `ext` of a parametric attribute.
+fn param_in(
+    ext: &Ext,
+    preserve_order: bool,
+    env: &LeanEnvironment,
+    m: &lean_types::Nat,
+    decl: &Name,
+) -> Option<Obj> {
+    let es = module_entries_at(param_state_inst(), ext, env, m);
+    let found = match preserve_order {
+        true => es.iter().find(|o| prod_fst(o) == decl),
+        false => bin_search(&es, decl, prod_fst),
+    };
+    found.map(|o| Prod::<Name, Obj>::cast_ref(o).snd().clone())
+}
+/// Whether the imported module `m` gives `decl` the attribute. (That's a question for the name, as for any other entry: spec 043 FR34.)
+pub fn is_given_in<T: Value>(
+    attr: &ParametricAttribute<T>,
+    env: &LeanEnvironment,
+    m: &lean_types::Nat,
+    decl: &Name,
+) -> bool {
+    slean_rt::containers::asked::name(decl);
+    let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
+    param_in(ext_obj(attr.ext()), attr.preserve_order(), env, m, decl).is_some()
 }
 /// `ParametricAttribute.getParam? attr env decl`.
 /// `ParametricAttribute.getParam?` over any view of the parameter (spec 016: callers hold
@@ -234,9 +257,7 @@ pub fn get_value(
         }
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
-            if slean_record::active() {
-                slean_record::keyed::read(ext_key(ext.to_env_extension()), decl);
-            }
+            read_of(ext, env, decl);
             let s = slean_record::unrecorded(|| local_state(state_inst(), ext, env, decl));
             TreeMap::<Name, Obj>::cast_ref(&s)
                 .get(quick_cmp, decl)
@@ -666,9 +687,7 @@ pub fn enum_set_value(
         ))
     } else if {
         // spec 031 FR99: a read of the key `decl` only (whether it has a value already).
-        if slean_record::active() {
-            slean_record::keyed::read(ext_key(&ee), &decl);
-        }
+        read_of(&ext, &env, &decl);
         let s = slean_record::unrecorded(|| local_state(state_inst(), &ext, &env, &decl));
         TreeMap::<Name, Obj>::cast_ref(&s)
             .get(quick_cmp, &decl)
@@ -1180,6 +1199,7 @@ pub fn register_tag_attribute(
         &Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    note_step(&ext, Step::Ignores);
     let add = rta_add_lam_pap(validate, ext.clone().into_obj(), name.clone().into_obj());
     let attr_core = AttributeImplCore::mk(r#ref, name.clone(), descr, application_time);
     let attr = AttributeImpl::mk(
@@ -1352,11 +1372,12 @@ fn register_parametric_attribute_ext(
         core,
         rpae_no_entries_lam_pap().into_obj(),
     );
-    crate::env::environment::register_persistent_env_extension_unsafe(
+    let ext = crate::env::environment::register_persistent_env_extension_unsafe(
         &Inhabited::mk(Obj::boxed(0)),
         d,
-    )
-    .map(|e| ParamExt::from_obj(e.into_obj()))
+    )?;
+    note_step(&ext, Step::Ignores);
+    Ok(ParamExt::from_obj(ext.into_obj()))
 }
 
 /// `registerParametricAttribute`'s `add` (`_lam_7`, given `getParam`, the extension, `afterSet`
@@ -1678,6 +1699,7 @@ pub fn register_enum_attributes(
         &Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    note_step(&ext, Step::Ignores);
     let mut attrs: Vec<AttributeImpl> = Vec::new();
     for e in attr_descrs.iter() {
         let name = e.fst().clone();

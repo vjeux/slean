@@ -12,6 +12,7 @@ use crate::tactic::expr_util::app_fn_args;
 use crate::tactic::meta::tactic::apply::{apply, apply_const, default_config};
 use crate::tactic::meta::tactic::util::{get_type, throw_tactic_ex};
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Value};
 use lean_types::init::prelude::Name;
@@ -28,12 +29,6 @@ static NAME_HEQ_REFL: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ_REFL: LeanStatic<Name> = LeanStatic::new();
 static NAME_UNSOLVED_GOALS: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

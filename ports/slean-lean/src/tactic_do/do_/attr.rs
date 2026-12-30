@@ -7,7 +7,6 @@
 //! hand-written instances; both `mkSpecExt` descriptors are generated constants over the lambdas
 //! ported here), so its initializer has no gap left (`abi-gen --init-gaps`).
 
-use crate::core::rt::trace::trace;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -45,7 +44,6 @@ names! {
     EQ = "Eq";
     X = "x";
     SYM_PRUNE = "_sym_prune";
-    TRACE_SPEC_ATTR = "Elab.Tactic.Do.specAttr";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1357,12 +1355,6 @@ pub mod exports {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         Ok(Nat::small(super::count_bvar_dependent_mvars(m, &xs, e)?))
     }
-}
-
-#[allow(dead_code)]
-fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
-    trace(m, TRACE_SPEC_ATTR.get(), || m!(""))?;
-    Ok(())
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

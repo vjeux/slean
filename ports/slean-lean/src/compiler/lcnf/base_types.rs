@@ -3,6 +3,7 @@
 //! lean-obj's safe API: the LCNF types of declarations without code (constructors, inductive
 //! types, foreign functions), cached in `baseTypeExt`.
 
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -19,25 +20,6 @@ lean_obj::global! {
 lean_obj::import! {
     fn instantiate_level_params_no_cache(e: Expr, ps: lean_types::List<Name>, us: lean_types::List<Level>) -> Expr =
         "l_Lean_Expr_instantiateLevelParamsNoCache";
-}
-
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(
-    core: &mut CoreM<'_>,
-    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T, Exception>,
-) -> Result<T, Exception> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
 }
 
 /// `getOtherDeclBaseType declName us`.

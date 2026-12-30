@@ -379,11 +379,6 @@ pub(crate) fn consume_mdata(e: &Expr) -> &Expr {
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    // The helpers' own entries (the module's sweep).
-
-    pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
-        super::throw_function_expected(m, &f)
-    }
     use super::*;
 
     /// `isProp e`.
@@ -410,16 +405,6 @@ pub mod exports {
         ty: Expr,
     ) -> MetaResult<lean_types::Option<Level>> {
         super::type_former_type_level(m, &ty).map(lean_types::Option::from_option)
-    }
-
-    /// `isTypeFormerType type`.
-    pub fn is_type_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
-        super::is_type_former_type(m, &ty)
-    }
-
-    /// `isPropFormerType type`.
-    pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
-        super::is_prop_former_type(m, &ty)
     }
 
     /// `arrowDomainsN n type`.

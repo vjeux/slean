@@ -7,6 +7,7 @@
 
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
+use crate::meta::small_utils::konst as c;
 
 use lean_obj::LString;
 
@@ -41,15 +42,6 @@ names! {
 
 fn c0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn c(n: &Name, us: &[Level]) -> Expr {
-    Expr::r#const(
-        n.clone(),
-        us.iter()
-            .rev()
-            .fold(List::nil(), |l, u| List::cons(u.clone(), l)),
-    )
 }
 
 fn app_n(f: Expr, args: &[Expr]) -> Expr {

@@ -8,6 +8,7 @@ use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
+use crate::elab::quotation::elab::without_exporting;
 use crate::elab::term::term_elab_m::with_meta_ctx;
 use crate::env::monad_env::without_modifying_env;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -55,24 +56,6 @@ fn without_modifying_env_prime<T>(
     let env = m.inner().inner().env().clone();
     let r = x(m).map(|a| (a, m.inner().inner().env().clone()));
     crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| env);
-    r
-}
-
-/// `withoutExporting x` in `TermElabM`.
-fn without_exporting<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
-    let env = m.inner().inner().env().clone();
-    let old = env.is_exporting();
-    if !crate::env::environment::header(&env).is_module() || !old {
-        return x(m);
-    }
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-        crate::env::environment::set_exporting(env, false)
-    });
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-        crate::env::environment::set_exporting(env, old)
-    });
     r
 }
 
@@ -152,11 +135,11 @@ pub fn wf_recursion(
         let names = decl_names(&pre_defs);
         let mut unfolded = Vec::with_capacity(pre_defs.len());
         for p in pre_defs.iter() {
-            let value = crate::meta::transform::exports::unfold_if_arg_is_app_of(
+            let value = crate::meta::transform::unfold_if_arg_is_app_of(
                 m.inner_mut().inner_mut(),
-                names.clone(),
-                num_section_vars.clone(),
-                p.value().clone(),
+                &names,
+                &num_section_vars,
+                &p.value(),
             )?;
             unfolded.push(p.clone().with_value(value));
         }
@@ -402,10 +385,10 @@ fn wf_rel_k(
         )
     })?;
     // `mkFix` runs `decreasing_tactic`, which may add auxiliary theorems
-    let value = crate::meta::transform::exports::unfold_decls_from(
+    let value = crate::meta::transform::unfold_decls_from(
         m.inner_mut().inner_mut(),
         env_new.clone(),
-        value,
+        &value,
     )?;
     // remember the tactics it invoked
     crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {

@@ -5,9 +5,10 @@
 #![forbid(unsafe_code)]
 
 use crate::name::Name;
+use crate::opt::own::Site;
 use crate::types::{
-    Alt, Arg, CtorInfo, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal, Nat, Terminal,
-    VarId,
+    Alt, Arg, CaseOf, CtorInfo, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal, Nat,
+    Terminal, VarId,
 };
 
 /// `i` changed in a way that types: what stands for it instead.
@@ -518,6 +519,18 @@ fn one_changed(b: &FnBody, others: &Others, reads: &Elements, say: &mut dyn FnMu
                     end("a case of another variable", with(y, alts.clone()));
                 }
             }
+            // (what becomes of a value that no alternative names, and of what type it is: the proofs' code doesn't say)
+            let last = CaseOf {
+                last: !tid.last,
+                ..tid.clone()
+            };
+            for (tid, x_ty) in [(last, x_ty.clone()), (tid.clone(), another_type(x_ty))] {
+                let (x, alts) = (*x, alts.clone());
+                end(
+                    "a case of another type (beyond the proof)",
+                    Terminal::Case { tid, x, x_ty, alts },
+                );
+            }
             for k in 0..alts.len() {
                 let mut fewer = alts.clone();
                 fewer.remove(k);
@@ -620,6 +633,94 @@ pub(super) fn other_ends(b: &FnBody) -> Vec<(String, FnBody)> {
     let mut out = Vec::new();
     ends(b, &crate::opt::reuse::join_numbers(b), &mut |what, b| {
         out.push((what, b))
+    });
+    out
+}
+
+/// `b` as it was before fields were taken out at the places `sites`: behind each the join point's code, after the counts of the way on which somebody else holds the
+/// object.
+pub(super) fn untaken(b: &FnBody, sites: &[Site]) -> FnBody {
+    let mut instrs = Vec::new();
+    for i in &b.instrs {
+        let Instr::Jdecl(j, ps, jb) = i else {
+            instrs.push(i.clone());
+            continue;
+        };
+        let jb = untaken(jb, sites);
+        if sites.iter().any(|s| s.j == *j) {
+            if let Terminal::Case { alts, .. } = &b.term
+                && let [_, shared] = &alts[..]
+            {
+                instrs.extend(shared.body().instrs.iter().cloned());
+            }
+            instrs.extend(jb.instrs);
+            let term = jb.term;
+            return FnBody { instrs, term };
+        }
+        instrs.push(Instr::Jdecl(*j, ps.clone(), jb));
+    }
+    let mut term = b.term.clone();
+    if let Terminal::Case { alts, .. } = &mut term {
+        for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+            *b = untaken(b, sites);
+        }
+    }
+    FnBody { instrs, term }
+}
+
+/// `b` with field `i` of `x` read once more, at each place in it: for nothing, and released.
+pub(super) fn reads_again(b: &FnBody, x: VarId, i: u32) -> Vec<(String, FnBody)> {
+    fn each(b: &FnBody, new: &[Instr], say: &mut dyn FnMut(FnBody)) {
+        for k in 0..=b.instrs.len() {
+            let mut with = b.clone();
+            with.instrs.splice(k..k, new.iter().cloned());
+            say(with);
+            if let Some(Instr::Jdecl(j, ps, jb)) = b.instrs.get(k) {
+                each(jb, new, &mut |jb| {
+                    let mut b = b.clone();
+                    b.instrs[k] = Instr::Jdecl(*j, ps.clone(), jb);
+                    say(b);
+                });
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for (k, a) in alts.iter().enumerate() {
+                each(a.body(), new, &mut |ab| {
+                    let mut b = b.clone();
+                    if let Terminal::Case { alts, .. } = &mut b.term {
+                        let (Alt::Ctor(_, to) | Alt::Default(to)) = &mut alts[k];
+                        *to = ab;
+                    }
+                    say(b);
+                });
+            }
+        }
+    }
+    let mut others = Others {
+        vars: Vec::new(),
+        called: Vec::new(),
+    };
+    others.body(b);
+    let z = others
+        .vars
+        .iter()
+        .map(|(x, _)| x + 1)
+        .max()
+        .unwrap_or(0)
+        .max(x + 1);
+    let read = Instr::Vdecl(z, IrType::TObject, Expr::Proj(i, x));
+    let release = Instr::Dec {
+        x: z,
+        n: 1,
+        check: true,
+        persistent: false,
+    };
+    let mut out = Vec::new();
+    each(b, &[read.clone()], &mut |b| {
+        out.push(("the field read again".to_string(), b));
+    });
+    each(b, &[read, release], &mut |b| {
+        out.push(("the field read again and released".to_string(), b));
     });
     out
 }

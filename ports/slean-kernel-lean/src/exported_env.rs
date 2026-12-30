@@ -23,8 +23,7 @@ fn whole(file: &ExportFile) -> Result<Export, String> {
         defer_index: false,
         skip_binder_names: false,
     };
-    file.read(slean_base::concurrency::budget(), opts)
-        .map_err(|e| e.to_string())
+    file.read(opts).map_err(|e| e.to_string())
 }
 
 fn unfit() -> String {

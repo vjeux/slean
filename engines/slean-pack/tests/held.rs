@@ -714,6 +714,49 @@ fn a_module_that_stock_lake_took_over_is_no_pack_s() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
+/// spec 043 FR34: one thread gives a module that stays its new trace while another reads what's written down of it. (Dec 29: the first one held the file's lock and waited for what the
+/// process knows of the pack, the other one held that and waited for the file's: neither went on.)
+#[test]
+fn a_module_that_stays_is_read_meanwhile() {
+    use slean_pack::grown::{Asked, Kept};
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    static ENDED: AtomicBool = AtomicBool::new(false);
+    let lib = library("read-meanwhile");
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, module_pack(name!("P.M"), 1)).unwrap();
+    let asked = Asked {
+        time: 1,
+        given: [2; 32],
+        record: Default::default(),
+    };
+    let kept = Kept {
+        asked: Some(asked),
+        ..Kept::default()
+    };
+    let says = "{\"depHash\": \"0\"}".to_string();
+    lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    let its = trace.clone();
+    std::thread::spawn(move || {
+        for _ in 0..300 {
+            let (was, _) = lake_traces::kept_in(&own, &its).unwrap();
+            assert!(lake_traces::put_trace(&own, &its, &was, says.clone()).unwrap());
+        }
+        ENDED.store(true, SeqCst);
+        tell.send(()).unwrap();
+    });
+    std::thread::spawn(move || {
+        while !ENDED.load(SeqCst) {
+            lake_traces::written_elsewhere(&trace);
+            lake_traces::trace_of(&trace);
+        }
+    });
+    let ended = told.recv_timeout(std::time::Duration::from_secs(60));
+    ended.expect("each of the two waits for the other");
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(4).unwrap());
+}
+
 /// spec 043 FR34, spec 017 FR81: what slean's Lake wrote down of a module is there as long as its pack is the module. Stock Lake that builds the module leaves
 /// the pack there, beside its files; and one that takes the module from its cache does, too, beside its trace or its setup file; and a pack that another slean
 /// made isn't read. (Dec 28: a module that official Lake had built since stayed as slean had built it, by the record in its old pack, and the ones above it
@@ -735,22 +778,43 @@ fn what_is_written_down_of_a_module_goes_with_it() {
         given: [2; 32],
         record: Default::default(),
     };
-    let kept = Kept {
+    let mut kept = Kept {
+        finds: 3,
         asked: Some(asked),
-        grown: None,
+        ..Kept::default()
     };
     let says = "{\"depHash\": \"0\"}".to_string();
     lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
-    let there = Some((says.into_bytes(), kept));
-    let found = || lake_traces::kept_in(&own, &trace);
-    assert_eq!(found(), there);
+    let is = || lake_traces::kept_in(&own, &trace);
+    let found = || is().map(|(there, kept)| (there.trace, kept));
+    let stayed = || {
+        lake_traces::written_elsewhere(&trace);
+        lake_traces::trace_of(&trace).map(|(_, stayed)| stayed)
+    };
+    assert_eq!(found(), Some((says.clone().into_bytes(), kept.clone())));
+    assert_eq!(stayed(), Some(None));
+    // from then on it's one that stayed as it was
+    let (was, _) = is().unwrap();
+    let to_stay =
+        |was: &lake_traces::Written| lake_traces::put_trace(&own, &trace, was, says.clone());
+    assert!(to_stay(&was).unwrap());
+    kept.stayed = true;
+    let there = Some((says.clone().into_bytes(), kept));
+    assert_eq!((found(), stayed()), (there.clone(), Some(Some(3))));
+    // (not by what it was before: another build may have made it since, and have left the same trace)
+    assert!(!to_stay(&was).unwrap());
+    // (nor does it get a trace for other imports then, which says that it's right with them)
+    let (now, _) = is().unwrap();
+    let stays = || to_stay(&now);
+    assert!(stays().unwrap());
     for (file, stocks) in [
         (lib.join("P/M.olean"), "stock Lean's"),
         (trace.clone(), "{}"),
         (setup, "{}"),
     ] {
         std::fs::write(&file, stocks).unwrap();
-        assert_eq!(found(), None, "{}", file.display());
+        assert_eq!((found(), stayed()), (None, None), "{}", file.display());
+        assert!(!stays().unwrap(), "{}", file.display());
         std::fs::remove_file(&file).unwrap();
         assert_eq!(found(), there);
     }
@@ -758,6 +822,52 @@ fn what_is_written_down_of_a_module_goes_with_it() {
     std::fs::write(&own, as_another(&its)).unwrap();
     assert_eq!(found(), None);
     let _ = std::fs::remove_dir_all(build.ancestors().nth(2).unwrap());
+}
+
+/// spec 017 FR81: a setup file that can't be read says that stock Lake was there, and so does one of which nobody can say whether it's there, whoever asks. One that isn't there says nothing.
+#[cfg(unix)]
+#[test]
+fn a_setup_file_that_nobody_can_look_at_is_stock_lake_s() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let build = tmp_dir("closed");
+    let module: Name = name!("P.M").into();
+    let (lib, setup) = (build.join("lib/lean"), build.join("ir/P/M.setup.json"));
+    let own = lib.join("P/M.slean");
+    for f in [&own, &setup] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&own, module_pack(module.clone(), 1)).unwrap();
+    let olean = lib.join("P/M.olean");
+    let both = || {
+        let says = [
+            held::own_by(&olean, &held::Now),
+            held::own_by(&olean, &held::Observed),
+        ];
+        assert_eq!(says[0], says[1]);
+        says[0].clone()
+    };
+    let is_it = held::Own::Pack(own.clone());
+    assert_eq!(both(), is_it);
+    let mode = |path: &std::path::Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    let dir = setup.parent().unwrap();
+    mode(dir, 0o000);
+    // (root may look into any)
+    if std::fs::metadata(&setup).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        mode(dir, 0o755);
+        let _ = std::fs::remove_dir_all(&build);
+        return;
+    }
+    assert_eq!(both(), held::Own::Nothing, "nobody can say");
+    mode(dir, 0o755);
+    assert_eq!(both(), is_it);
+    std::fs::write(&setup, "{}").unwrap();
+    mode(&setup, 0o000);
+    assert_eq!(both(), held::Own::Nothing, "it's there, and says nothing");
+    std::fs::remove_file(&setup).unwrap();
+    assert_eq!(both(), is_it);
+    let _ = std::fs::remove_dir_all(&build);
 }
 
 /// spec 031 FR106, spec 017 FR81: a `lake build` that looks for a module says which of stock Lake's files it asked about, those
@@ -793,12 +903,33 @@ fn what_says_that_stock_lake_was_there_is_observed() {
     observe::set_hook(see);
     observe::set_on(true);
     assert!(held::find(&lib, &module).is_some());
-    assert_eq!(seen(&setup), ["read"], "none there");
+    assert_eq!(seen(&setup), ["asked"], "none there");
     assert!(held::find(&lib, &module).is_some());
     assert_eq!(seen(&trace), ["asked"], "none there");
     std::fs::write(&trace, "{}").unwrap();
     assert!(held::find(&lib, &module).is_none());
     observe::set_on(false);
-    assert_eq!(seen(&trace), ["asked", "read"]);
+    assert_eq!(seen(&trace), ["asked", "asked", "read"]);
     let _ = std::fs::remove_dir_all(&build);
+}
+
+/// spec 017 FR54: a module's row in a package's pack is looked for in that very pack, whatever another one had there: a package installed anew has its modules in another order.
+#[test]
+fn a_module_s_row_is_of_the_very_pack() {
+    use slean_pack::held::{row_at, row_of};
+    let [a, b, c] = [name!("Pkg.A"), name!("Pkg.B"), name!("Pkg.C")].map(Name::from);
+    let own = [(&a, 1), (&b, 2)].map(|(m, n)| Pack::of_bytes(module_pack(m.clone(), n)).unwrap());
+    let [one, other] = [[0, 1], [1, 0]].map(|order| {
+        let raw = merge::package(&order.map(|i: usize| &own[i])).unwrap();
+        Pack::of_bytes(raw).unwrap()
+    });
+    assert_eq!([&a, &b].map(|m| row_of(&one, m)), [Some(0), Some(1)]);
+    assert_eq!([&a, &b].map(|m| row_of(&other, m)), [Some(1), Some(0)]);
+    for at in [None, Some(0), Some(1), Some(9)] {
+        assert_eq!(
+            [&a, &b, &c].map(|m| row_at(&other, m, at)),
+            [Some(1), Some(0), None],
+            "{at:?}"
+        );
+    }
 }

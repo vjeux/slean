@@ -7,10 +7,8 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{BinderInfo, ExprId, LevelId, Shape, Terms};
 use smallvec::SmallVec;
 
-#[cfg(doc)]
-use super::Stranger;
-use super::Vk;
 use super::value::*;
+use super::{Stranger, Vk};
 use crate::error::{Detail, Kind, R};
 
 /// What each variable of a chain of binders stands for ([`Vk::replace`]).
@@ -54,6 +52,8 @@ struct Named {
     /// Whether those of a query's that are free variables to the checker alone ([`Stranger::is_fvar`]) are
     /// looked for too, in values that are not `open` for them.
     strangers: bool,
+    /// Whether the text of a closure has a metavariable, which is no variable before somebody evaluates it.
+    in_text: bool,
     /// The variables bound around what is read now, and the oldest of them and of `first`: a value
     /// made before it names no variable but older ones.
     bound: SmallVec<[V; 8]>,
@@ -68,6 +68,7 @@ impl Named {
             vars: SmallVec::new(),
             older: false,
             strangers: false,
+            in_text: false,
             bound: SmallVec::new(),
             low: first,
             seen: FxHashSet::default(),
@@ -141,6 +142,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.guard()?;
                 let (e, env) = (ExprId(n.a), EnvId::of_field(n.b));
                 let en = self.ex(e);
+                named.in_text |= en.has_expr_mvar();
                 // (An environment that isn't trimmed has values that the term doesn't read, too.)
                 let read = self.vars_read(e, &en);
                 for i in 0..en.loose_bvar_range() {
@@ -190,6 +192,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         named.strangers = !self.strangers.is_empty();
         self.name_vars(v, &mut named)?;
         Ok(named.vars.iter().any(|x| xs.contains(x)))
+    }
+
+    /// Whether one of these has a metavariable in it (`has_expr_metavar`).
+    ///
+    /// A query's terms can have one, which is a variable here. And in a block of `unsafe` or `partial` definitions a check can unfold one whose own turn, to be refused, comes later
+    /// ([`Vk::of_no_binder`]): there it stands in the text of a closure for as long as nobody evaluates that.
+    pub(super) fn has_a_metavariable(&mut self, vs: &[V]) -> R<bool> {
+        let metavariables = self.strangers.iter().filter(|s| s.1 == Stranger::MetaVar);
+        let metavariables: SmallVec<[V; 4]> = metavariables.map(|s| s.0).collect();
+        let mut named = match metavariables.first() {
+            // (a value may be older than each of them, and its text have one)
+            _ if self.block_has_some() => Named::from(V::of_field(0)),
+            Some(&oldest) => Named::from(oldest),
+            None => return Ok(false),
+        };
+        named.strangers = true;
+        for &v in vs {
+            self.name_vars(v, &mut named)?;
+        }
+        Ok(named.in_text || named.vars.iter().any(|x| metavariables.contains(x)))
     }
 
     /// Whether `v` names a free variable other than `x`.

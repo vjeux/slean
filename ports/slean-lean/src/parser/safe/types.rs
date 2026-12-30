@@ -46,12 +46,6 @@ pub fn pos(n: usize) -> PosRaw {
 
 /// `maxPrec`.
 pub const MAX_PREC: usize = 1024;
-/// `argPrec`.
-pub const ARG_PREC: usize = 1023;
-/// `leadPrec`.
-pub const LEAD_PREC: usize = 1022;
-/// `minPrec`.
-pub const MIN_PREC: usize = 10;
 
 // ---------------------------------------------------------------------------------------------
 // InputContext

@@ -5,10 +5,10 @@
 //! somebody edits that one (`proofs/ChangedNames.lean`: `Comes`).
 
 use crate::adapter::{Error, PartInfo, part_infos};
+use crate::changes::{As, BY_NAME};
 use crate::format::Ref;
 use crate::raw::{Error as PackError, Pack, Values};
 use crate::terms::TermTables;
-use slean_base::code_exts::CodeExt;
 use slean_base::compilers_names;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{self, Name, Part};
@@ -71,7 +71,7 @@ pub fn named_in(pack: &Pack, functions: &BTreeSet<u64>) -> Result<BTreeSet<u64>>
     Ok(found.into_iter().flatten().collect())
 }
 
-/// `f` with the name of each function of `part` that has code, and with the value that says it.
+/// `f` with the name of each function of `part` that has code, and with the value that says it: its body, or what C function it is ([`As::Code`]).
 fn each_function(
     part: &PartInfo,
     terms: &TermTables<'_>,
@@ -79,7 +79,8 @@ fn each_function(
     mut f: impl FnMut(u32, u32) -> Result<()>,
 ) -> Result<()> {
     let bad = || Error::Pack(PackError::Truncated("a function's code"));
-    let functions: Name = CodeExt::Functions.name().into();
+    let of_code = BY_NAME.iter().filter(|(_, _, kind)| *kind == As::Code);
+    let of_code: Vec<Name> = of_code.map(|(table, ..)| (*table).into()).collect();
     for table in values.get(part.entries)?.fields() {
         let Ref::Value(table) = table? else {
             return Err(bad());
@@ -88,7 +89,11 @@ fn each_function(
         let (Ref::Name(name), Ref::Value(entries)) = (table.field(0)?, table.field(1)?) else {
             return Err(bad());
         };
-        if !terms.is_name(name, &functions)? {
+        let mut has_code = false;
+        for table in &of_code {
+            has_code |= terms.is_name(name, table)?;
+        }
+        if !has_code {
             continue;
         }
         for function in values.get(entries)?.fields() {

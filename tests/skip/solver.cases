@@ -103,3 +103,21 @@ import A
 --! then
 --! more A.lean
 theorem n : 1 = 1 := rfl
+
+--! case a link leads to Lean's own solver, and then elsewhere
+--! runs
+--! file A.lean
+#eval show IO Unit from do
+  let solver := (← IO.appPath).parent.get! / "cadical"
+  discard <| IO.Process.run { cmd := "ln", args := #["-sfn", solver.toString, "solver"] }
+--! file B.lean
+import A
+import Std.Tactic.BVDecide
+set_option sat.solver "./solver" in
+#guard_msgs (drop error) in
+theorem t (x y : BitVec 8) : (x &&& y) + (x ||| y) = x + y := by bv_decide
+--! then
+--! file A.lean
+#eval show IO Unit from do
+  discard <| IO.Process.run { cmd := "ln", args := #["-sfn", "/bin/true", "solver"] }
+theorem n : 1 = 1 := rfl

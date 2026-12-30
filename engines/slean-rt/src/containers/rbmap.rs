@@ -283,6 +283,8 @@ pub trait RBMapExt<K: Value, V: Value>: Sized {
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
     /// `m.fold f init`, in key order.
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// The same, where what comes of it is the same in any order: a `// order: …` comment says why (spec 043 FR38).
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
 }
 
 fn fold_node<K: Value, V: Value, A>(t: &Obj, mut acc: A, f: &mut impl FnMut(A, &K, &V) -> A) -> A {
@@ -324,12 +326,12 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
         Self::from_obj(set_color(del(&cmp, k, self.into_obj()), BLACK))
     }
     #[inline]
-    fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
-        let walk = Walk::begins();
-        fold_node(self.obj(), init, &mut |acc, k: &K, v: &V| {
-            walk.meets(k.as_obj());
-            f(acc, k, v)
-        })
+    fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_node(self.obj(), init, &mut Walk::begins().of(f))
+    }
+    #[inline]
+    fn fold_in_any_order<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
+        fold_node(self.obj(), init, &mut Walk::begins_in_any_order().of(f))
     }
 }
 
@@ -351,11 +353,8 @@ pub mod raw {
     }
     /// A node's color and fields `l k v r`, borrowed.
     pub fn node_ref(t: &Obj) -> (u8, &Obj, &Obj, &Obj, &Obj) {
-        let node = super::node_ref(t);
-        for part in [node.1, node.4].into_iter().filter(|part| !is_leaf(part)) {
-            crate::containers::walked::compared(node.2, super::node_ref(part).2);
-        }
-        node
+        crate::containers::walked::looked_into(t);
+        super::node_ref(t)
     }
     /// `node c l k v r`.
     pub fn node(c: u8, l: Obj, k: Obj, v: Obj, r: Obj) -> Obj {

@@ -3,7 +3,7 @@
 //! FR93).
 
 use crate::data::vocab::declaration::to_constant_val;
-use lean_obj::{LString, Nat};
+use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::declaration::{
@@ -414,6 +414,3 @@ pub fn environment_replay(
     let kenv = kernel_replay(new_constants, kenv)?;
     Ok(crate::env::environment::of_kernel_env(kenv))
 }
-
-#[allow(dead_code)]
-fn _nat(_: Nat) {}

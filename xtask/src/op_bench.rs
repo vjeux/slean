@@ -14,6 +14,9 @@
 //!
 //! `--untrained DIR`: a release's build beside `DIR`, one of the same commit that no training's counts went into (spec 004 FR21).
 //! What the training didn't run must be as fast as there; `perf/op-bench-trained.tsv` lists what isn't.
+//!
+//! `--older DIR`: slean's toolchain beside `DIR`, that of the release before: what got slower since. An operation far quicker than stock Lean's
+//! may lose most of that and no line of the other lists says so.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -25,7 +28,7 @@ use crate::aot_bench::{Build, build_exe, counts_instructions, instructions};
 use crate::rt::toolchain_dir;
 use crate::util::{Args, repo_root};
 
-pub const USAGE: &str = "  op-bench [--toolchain DIR] [--untrained DIR] [--filter TEXT] [--rounds N] [--keep DIR] [--write] [--costs | --write-costs]
+pub const USAGE: &str = "  op-bench [--toolchain DIR] [--untrained DIR | --older DIR] [--filter TEXT] [--rounds N] [--keep DIR] [--write] [--costs | --write-costs]
       Time each operation of tests/op-bench/*.lean (strings, lists, arrays, maps, numbers, ...) in
       stock Lean's build and in slean's toolchain's (default target/slean-toolchain): compiled,
       compiled with `import Lean`, and with `lean --run`; in turns (default 2 rounds, more for the
@@ -34,6 +37,8 @@ pub const USAGE: &str = "  op-bench [--toolchain DIR] [--untrained DIR] [--filte
       than its line in perf/instructions.tsv says, too, which --write-costs writes (where `perf stat` counts).
       --untrained DIR: beside slean's toolchain DIR, built without a training, in place of stock Lean's; fails on an
       operation that is more than a tenth slower than there and than its line in perf/op-bench-trained.tsv.
+      --older DIR: beside slean's toolchain DIR of the release before; names each operation that got slower by more than a tenth,
+      and fails on one that did by more than a quarter and than its line in perf/op-bench-older.tsv.
 ";
 
 /// What slean's toolchain is timed beside.
@@ -43,6 +48,8 @@ enum Beside {
     Stock,
     /// slean's of the same commit, built without a training: what one spoils (spec 004 FR21).
     Untrained,
+    /// slean's of the release before: what got slower since.
+    Older,
 }
 
 impl Beside {
@@ -51,6 +58,7 @@ impl Beside {
         match self {
             Beside::Stock => "perf/op-bench.tsv",
             Beside::Untrained => "perf/op-bench-trained.tsv",
+            Beside::Older => "perf/op-bench-older.tsv",
         }
     }
 
@@ -59,6 +67,16 @@ impl Beside {
         match self {
             Beside::Stock => "Lean's",
             Beside::Untrained => "the untrained build's",
+            Beside::Older => "the release before's",
+        }
+    }
+
+    /// The other side, in a table's head.
+    fn other(self) -> &'static str {
+        match self {
+            Beside::Stock => "lean",
+            Beside::Untrained => "untrained",
+            Beside::Older => "before",
         }
     }
 
@@ -66,7 +84,9 @@ impl Beside {
     /// the same with either build.)
     fn modes(self) -> &'static [Mode] {
         match self {
-            Beside::Stock => &[Mode::Compiled, Mode::Lean, Mode::Run, Mode::Interpreted],
+            Beside::Stock | Beside::Older => {
+                &[Mode::Compiled, Mode::Lean, Mode::Run, Mode::Interpreted]
+            }
             Beside::Untrained => &[Mode::Lean, Mode::Run, Mode::Interpreted],
         }
     }
@@ -76,6 +96,7 @@ impl Beside {
     fn allows(self, line: Option<f64>) -> f64 {
         match (self, line) {
             (Beside::Untrained, None) => SLOWER,
+            (Beside::Older, None) => LOST,
             _ => line.unwrap_or(SLOWER).max(SLOWER) * NOISE,
         }
     }
@@ -93,12 +114,28 @@ impl Beside {
                  # (An archive has Lean's library in one file, and each import makes room for all that it could build of that: 1 ms more for a small one, and\n\
                  # less for all of Lean.)\n"
             }
+            Beside::Older => {
+                "# Operations of tests/op-bench/ that got slower than in the release before by more than a quarter, with the one's time over the\n\
+                 # other's (cargo xtask op-bench --older DIR --write; spec 004 FR84). A release's page names them; its lines go with the release\n\
+                 # after it. The aim is none.\n"
+            }
+        }
+    }
+
+    /// From which ratio on an operation is in the list.
+    fn listed(self) -> f64 {
+        match self {
+            Beside::Stock | Beside::Untrained => SLOWER,
+            Beside::Older => LOST,
         }
     }
 }
 
 /// The ratio to the other side's time from which an operation is listed.
 const SLOWER: f64 = 1.1;
+/// The same beside the release before. Each release has a training of its own, and what LLVM makes of its counts moves many an operation by a tenth or two,
+/// one way and the other: of 620, thirteen by more than a tenth on Lean 4.35.0, twice the same ones, by a fifth at most (1.28.0 beside 1.27.0).
+const LOST: f64 = 1.25;
 /// How much slower than its line (or than [`SLOWER`]) an operation may measure: what one run differs
 /// from another by.
 const NOISE: f64 = 1.1;
@@ -225,23 +262,22 @@ fn middle(runs: &[BTreeMap<Op, Timed>]) -> BTreeMap<Op, Timed> {
         .collect()
 }
 
-/// The operations slower than the other side's by more than a tenth, with slean's time over that.
-fn slower(times: &BTreeMap<Op, Timed>) -> impl Iterator<Item = (&Op, f64)> {
+/// The operations that take more than `than` of the other side's time, with slean's time over that.
+fn slower(times: &BTreeMap<Op, Timed>, than: f64) -> impl Iterator<Item = (&Op, f64)> {
     let ratios = times.iter().filter_map(|(op, t)| Some((op, t.ratio()?)));
-    ratios.filter(|&(_, r)| r > SLOWER)
+    ratios.filter(move |&(_, r)| r > than)
 }
 
 /// The list [`parse_list`] reads, of the operations [`slower`] than `beside`'s.
 fn render_list(beside: Beside, times: &BTreeMap<Op, Timed>) -> String {
     let mut s = String::from(beside.head());
-    for ((mode, name), r) in slower(times) {
+    for ((mode, name), r) in slower(times, beside.listed()) {
         s.push_str(&format!("{}\t{name}\t{r:.2}\n", mode.name()));
     }
     s
 }
 
-/// The operations slower than their line in `list` allows, or than `beside`'s by more than a tenth without
-/// one.
+/// The operations slower than their line in `list` allows, or without one than `beside`'s by more than [`Beside::allows`].
 fn too_slow(beside: Beside, times: &BTreeMap<Op, Timed>, list: &BTreeMap<Op, f64>) -> BTreeSet<Op> {
     let slow = |(op, t): &(&Op, &Timed)| {
         let line = list.get(*op).copied();
@@ -375,7 +411,7 @@ fn output(cmd: &mut Command, what: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// Copies the programs into a Lake package for each side (`other`'s toolchain, or stock Lean's, then slean's) and builds them.
+/// Copies the programs into a Lake package for each side (`other`'s toolchain, or stock Lean's, then slean's) and builds them, each by its own.
 fn build(
     work: &Path,
     beside: Beside,
@@ -391,8 +427,8 @@ fn build(
         .collect();
     let stems = crate::util::filtered(args, "program of tests/op-bench", stems)?;
     let other = match other {
-        Some(untrained) => ("untrained", untrained, true),
-        None => ("lean", toolchain_dir()?, false),
+        Some(other) => (beside.other(), other, true),
+        None => (beside.other(), toolchain_dir()?, false),
     };
     let builds = [other, ("slean", slean, true)].map(|(name, toolchain, from_ir)| Build {
         name,
@@ -459,6 +495,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let known = [
         "toolchain",
         "untrained",
+        "older",
         "filter",
         "rounds",
         "keep",
@@ -466,7 +503,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "costs",
         "write-costs",
     ];
-    let of_values = ["toolchain", "untrained", "filter", "rounds", "keep"];
+    let of_values = [
+        "toolchain",
+        "untrained",
+        "older",
+        "filter",
+        "rounds",
+        "keep",
+    ];
     let args = Args::parse(args, &of_values)?;
     args.check(&known)?;
     let slean = match args.value("toolchain") {
@@ -481,13 +525,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-op-bench-{}", std::process::id()))
     });
-    let untrained = args.value("untrained").map(PathBuf::from);
-    let beside = match &untrained {
-        Some(dir) => {
-            of_one_commit(dir, &slean)?;
-            Beside::Untrained
+    let given = |name: &str| args.value(name).map(PathBuf::from);
+    let (beside, other) = match (given("untrained"), given("older")) {
+        (Some(_), Some(_)) => return Err(format!("op-bench: one other side at a time\n{USAGE}")),
+        (Some(dir), None) => {
+            of_one_commit(&dir, &slean)?;
+            (Beside::Untrained, Some(dir))
         }
-        None => Beside::Stock,
+        (None, Some(dir)) => {
+            // spec 004 FR94
+            crate::alike::check(&[slean.join("bin/lean"), dir.join("bin/lean")])?;
+            (Beside::Older, Some(dir))
+        }
+        (None, None) => (Beside::Stock, None),
     };
     let list_file = repo_root().join(beside.list());
     // (--write: the run writes the list, so nothing is slower than it says)
@@ -497,7 +547,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &std::fs::read_to_string(&list_file).unwrap_or_default(),
         )?),
     };
-    let (builds, programs) = build(&work, beside, untrained, slean, &args)?;
+    let (builds, programs) = build(&work, beside, other, slean, &args)?;
     let mut times = BTreeMap::new();
     for at in 0..rounds.max(1) {
         round(at, beside, &builds, &programs, None, &mut times)?;
@@ -507,7 +557,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     for at in 0..AGAIN {
         let slow = match &list {
             Some(list) => too_slow(beside, &times, list),
-            None => slower(&times).map(|(op, _)| op.clone()).collect(),
+            None => (slower(&times, beside.listed()))
+                .map(|(op, _)| op.clone())
+                .collect(),
         };
         if slow.is_empty() {
             break;
@@ -577,10 +629,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// an operation one side lacks or that gives another result.
 fn report(beside: Beside, times: &BTreeMap<Op, Timed>) -> Result<(), String> {
     let ns = |t: Option<u64>| t.map_or("-".to_string(), |t| format!("{:.1}", t as f64 / 100.0));
-    let (other, whose) = match beside {
-        Beside::Stock => ("lean", beside.whose()),
-        Beside::Untrained => ("untrained", beside.whose()),
-    };
+    let (other, whose) = (beside.other(), beside.whose());
     println!(
         "{:<13} {:<40} {other:>10} {:>10} {:>6}",
         "ns a call", "", "slean", "ratio"
@@ -659,7 +708,7 @@ fn against(
             times
                 .get(op)
                 .and_then(Timed::ratio)
-                .is_some_and(|r| r <= SLOWER)
+                .is_some_and(|r| r <= beside.listed())
         })
         .map(named)
         .collect();
@@ -668,6 +717,19 @@ fn against(
             "no longer in {} (--write): {}",
             beside.list(),
             better.join(", ")
+        );
+    }
+    if beside == Beside::Older {
+        // (what a release's page may name, and what nobody has to do anything about)
+        let some: Vec<String> = slower(times, SLOWER)
+            .map(|(op, r)| format!("{} {r:.2}", named(op)))
+            .collect();
+        println!(
+            "slower than in the release before by more than a tenth: {}",
+            match some.is_empty() {
+                true => "none".to_string(),
+                false => some.join(", "),
+            }
         );
     }
     let slow = too_slow(beside, times, list);
@@ -778,6 +840,46 @@ mod tests {
         assert!(parse_list("neither\ta\t1.2\n").is_err() && parse_list("run\ta\n").is_err());
     }
 
+    /// spec 004 FR84: beside the release before an operation fails when it lost a quarter, and one that lost a tenth or two, as a training alone may have it, is
+    /// named. The numbers are 1.28.0's beside 1.27.0 for Lean 4.35.0 and 4.36.0, of Dec 29, 2026.
+    #[test]
+    fn an_operation_that_lost_much_since_the_release_before_fails() {
+        let times: BTreeMap<Op, Timed> = [
+            (op("closures: compose 10"), timed(19_990, 91_350)),
+            (op("list: toArray, toList"), timed(105_480, 127_100)),
+            (op("numbers: +"), timed(500, 480)),
+            // (some 4 ns are where a program's code happens to lie)
+            (op("a few ns"), timed(900, 1_300)),
+        ]
+        .into();
+        let none = BTreeMap::new();
+        let lost = [op("closures: compose 10")];
+        assert_eq!(too_slow(Beside::Older, &times, &none), lost.clone().into());
+        let said = against(Beside::Older, &times, &none, 11).unwrap_err();
+        assert!(
+            said.contains("the release before's") && said.contains("compose 10 (compiled) 4.57"),
+            "{said}"
+        );
+        // stock Lean's takes 3,662 ns for it: no line of the other list would have said a word
+        let stock: BTreeMap<Op, Timed> = [(lost[0].clone(), timed(366_270, 91_350))].into();
+        assert!(too_slow(Beside::Stock, &stock, &none).is_empty());
+        let named: Vec<&Op> = slower(&times, SLOWER).map(|(op, _)| op).collect();
+        assert_eq!(
+            named,
+            [
+                &op("a few ns"),
+                &op("closures: compose 10"),
+                &op("list: toArray, toList")
+            ]
+        );
+        // what's published with it has a line, which goes with the release after
+        let list = parse_list(&render_list(Beside::Older, &times)).unwrap();
+        assert!(list.contains_key(&lost[0]) && !list.contains_key(&op("list: toArray, toList")));
+        assert!(too_slow(Beside::Older, &times, &list).is_empty());
+        // (all four ways to run, as beside stock Lean's)
+        assert_eq!(Beside::Older.modes(), Beside::Stock.modes());
+    }
+
     /// spec 004 FR84: one lucky run of the other side makes nothing slow: the middle one of the runs has to say so, too.
     #[test]
     fn the_middle_run_is_asked_too() {
@@ -854,7 +956,7 @@ mod tests {
         for e in std::fs::read_dir(&dir).unwrap().flatten() {
             text += &std::fs::read_to_string(e.path()).unwrap();
         }
-        for beside in [Beside::Stock, Beside::Untrained] {
+        for beside in [Beside::Stock, Beside::Untrained, Beside::Older] {
             let list = std::fs::read_to_string(repo_root().join(beside.list())).unwrap();
             for (mode, name) in parse_list(&list).unwrap().keys() {
                 // (`{w}: ` stands for the string an operation is timed on; and `of ++ ` for how large its numbers are)

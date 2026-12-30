@@ -4,6 +4,7 @@
 
 use crate::elab::decl_util::{expand_decl_sig, expand_opt_decl_sig};
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax};
@@ -16,10 +17,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type CommandResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 static INSTANCE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["instance"]));
 static DEFEQ: LeanLazy<Name> = LeanLazy::new(|| name_of(&["defeq"]));

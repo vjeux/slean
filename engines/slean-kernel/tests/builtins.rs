@@ -50,7 +50,7 @@ fn verdict(text: &'static str) -> Result<(), CheckError> {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
             let opts = CheckOptions {
                 threads: 2,
                 ..CheckOptions::default()
@@ -172,7 +172,7 @@ fn the_quotient_package_may_come_references_first() {
     use slean_term::Terms;
     let text = include_str!("data/quot-package.ndjson");
     let check = |order: &[&str]| {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let name = |d: &slean_term::decl::ExportDecl| match d {
             slean_term::decl::ExportDecl::Constant(c) => ex.store.name_to_string(c.name()),
             _ => String::new(),
@@ -210,7 +210,7 @@ fn the_quotient_package_may_come_references_first() {
 fn the_quotient_refuses_an_eq_written_with_annotations() {
     let text = include_str!("data/quot-package.ndjson");
     let refused = |text: &str| {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let r = check_export_nbe(&ex.store, &ex.decls, &Default::default()).result;
         r.err().map(|e| (e.name, e.error.to_string()))
     };
@@ -271,7 +271,7 @@ fn the_quotient_refuses_an_eq_written_with_annotations() {
 fn a_quotient_constant_without_its_universe_parameters_is_refused() {
     let text = include_str!("data/quot-package.ndjson");
     let check = |text: &str| {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let opts = CheckOptions {
             threads: 1,
             ..CheckOptions::default()

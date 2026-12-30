@@ -7,7 +7,7 @@ use crate::compiler_ir::compiler::ir::basic::{
 };
 use crate::compiler_ir::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::core::rt::core_m::CoreOps;
-use lean_obj::{LArray, Obj};
+use lean_obj::LArray;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::ir::basic::{
     Decl, DeclApi, DeclInfo, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyView,
@@ -157,6 +157,3 @@ pub fn update_sorry_dep(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<LArray<De
             .collect(),
     ))
 }
-
-#[allow(dead_code)]
-fn _obj(_: Obj) {}

@@ -37,6 +37,8 @@ pub struct SnapshotSession {
     pub version: u64,
     /// The server's `initialize` result.
     pub init: Value,
+    /// How long a request may take.
+    pub patience: Duration,
 }
 
 impl SnapshotSession {
@@ -48,11 +50,23 @@ impl SnapshotSession {
         envs: &[(String, String)],
         stderr_to: Option<&Path>,
     ) -> Result<Self, String> {
+        SnapshotSession::open_with(lean, &[], file, envs, stderr_to)
+    }
+
+    /// The same with these arguments besides (`-j1`).
+    pub fn open_with(
+        lean: &Path,
+        args: &[&str],
+        file: &Path,
+        envs: &[(String, String)],
+        stderr_to: Option<&Path>,
+    ) -> Result<Self, String> {
         let path = std::fs::canonicalize(file).map_err(|e| format!("{}: {e}", file.display()))?;
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
-        let mut client = LspClient::spawn(lean, &["--server"], &dir, envs, stderr_to)
+        let args = [&["--server"], args].concat();
+        let mut client = LspClient::spawn(lean, &args, &dir, envs, stderr_to)
             .map_err(|e| format!("{}: {e}", lean.display()))?;
         let init = client
             .initialize(Duration::from_secs(120))
@@ -74,6 +88,7 @@ impl SnapshotSession {
             text,
             version: 1,
             init,
+            patience: REQUEST_TIMEOUT,
         })
     }
 
@@ -110,7 +125,7 @@ impl SnapshotSession {
 
     fn call(&mut self, method: &str, mut params: Value) -> Result<Value, LspError> {
         params["textDocument"] = json!({"uri": self.uri});
-        self.client.request(method, params, REQUEST_TIMEOUT)
+        self.client.request(method, params, self.patience)
     }
 
     /// `$/slean/snapshotPing`.
@@ -141,7 +156,7 @@ impl SnapshotSession {
     ) -> Result<Value, LspError> {
         let p = self.branch_params(snapshot_id, candidates, a);
         self.client
-            .request("$/slean/snapshotBranch", p, REQUEST_TIMEOUT)
+            .request("$/slean/snapshotBranch", p, self.patience)
     }
 
     /// A `$/slean/snapshotBranch` request cancelled (`$/cancelRequest`) after `after`.
@@ -157,7 +172,7 @@ impl SnapshotSession {
         std::thread::sleep(after);
         self.client.cancel(id)?;
         self.client
-            .await_response(id, Instant::now() + REQUEST_TIMEOUT)
+            .await_response(id, Instant::now() + self.patience)
     }
 
     /// Several `$/slean/snapshotBranch` requests sent at once, answered concurrently by the
@@ -171,7 +186,7 @@ impl SnapshotSession {
             .iter()
             .map(|(id, cs)| ("$/slean/snapshotBranch", self.branch_params(id, cs, a)))
             .collect();
-        self.client.request_all(&reqs, REQUEST_TIMEOUT)
+        self.client.request_all(&reqs, self.patience)
     }
 
     fn branch_params(&self, snapshot_id: &str, candidates: &[String], a: &BranchArgs) -> Value {

@@ -14,6 +14,7 @@
 //! and the build context, then the `Log`, and return an `EResult`. `RecBuildM` ones take the
 //! same without the index build function.
 
+use crate::build::ahead::{self, Known};
 use crate::build::job_m::Store;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -174,7 +175,7 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
 }
 
 /// The keys on the call stack `stack`, the last one first.
-fn keys_of(stack: &Obj) -> &lean_types::List<Obj> {
+pub(crate) fn keys_of(stack: &Obj) -> &lean_types::List<Obj> {
     lean_types::List::<Obj>::cast_ref(stack)
 }
 
@@ -229,18 +230,66 @@ fn is_among_lakes_own(stack: &Obj, is_own: impl Fn(&Name) -> bool) -> bool {
     next_is() && next_is()
 }
 
-/// The job of `key` that `store` has.
+/// The map that `store` has now.
+pub(crate) fn map_of(store: &Store) -> Obj {
+    st_ref_get_f(store.as_obj())
+}
+
+/// What the store's map `map` has for `key`.
+pub(crate) fn entry_of<'a>(map: &'a Obj, key: &Obj) -> Option<&'a Obj> {
+    let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, map, key);
+    found.map(|(_, job)| job)
+}
+
+pub(crate) fn job_of(map: &Obj, key: &Obj) -> Option<Obj> {
+    entry_of(map, key).cloned()
+}
+
+/// The job of `key` that `store` has: in its map, or made ahead of Lake's walk ([`ahead`]), whose jobs come into the map all at once.
 fn job_in(store: &Store, key: &Obj) -> Option<Obj> {
-    let map = st_ref_get_f(store.as_obj());
-    let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, key);
-    found.map(|(_, job)| job.clone())
+    ahead::job_in(store, key).unwrap_or_else(|| {
+        let map = map_of(store);
+        job_of(&map, key).or_else(|| Known::in_map(&map)?.job(key))
+    })
+}
+
+/// The job of `info` that `store` has.
+pub(crate) fn job_for(store: &Store, info: &Obj) -> Option<Obj> {
+    job_in(store, &build_info_key(info))
+}
+
+/// Whether `store` has the job of `info`.
+pub(crate) fn has(store: &Store, info: &Obj) -> bool {
+    job_for(store, info).is_some()
+}
+
+/// Puts `job`, which was made by itself, into `store` as the one of `info`, unless that has one or somebody is making it: that one is it, then.
+pub(crate) fn gives(store: &Store, info: &Obj, job: &Obj) {
+    let key = build_info_key(info);
+    let puts = |(): &()| put_job(store, key.clone(), job.clone());
+    let find = || job_in(store, &key);
+    CREATING.find_or_create(created_as(store, &key), None, find, || (), puts);
 }
 
 /// Puts `job` into `store` as the one of `key`.
 fn put_job(store: &Store, key: Obj, job: Obj) {
+    if !ahead::puts(store, &key, &job) {
+        put_all(store, [(key, job)], false);
+    }
+}
+
+/// Puts each of `jobs` into the map of `store` as the one of its key. `are_known`: whoever makes some ahead of Lake's walk finds them already ([`ahead::puts`]).
+pub(crate) fn put_all(store: &Store, jobs: impl IntoIterator<Item = (Obj, Obj)>, are_known: bool) {
     let map = st_ref_take_f(store.as_obj());
-    let map = slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key, job);
-    let _ = st_ref_put_f(store.as_obj(), map);
+    // (looked for with the map in hand: who begins to make some ahead now goes by the next one, which has these)
+    let known = Known::in_map(&map).filter(|_| !are_known);
+    let put = |map, (key, job): (Obj, Obj)| {
+        if let Some(known) = &known {
+            known.put(&[&key, &job].map(|o| lean_obj::Shared::new(o.clone())));
+        }
+        slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key, job)
+    };
+    let _ = st_ref_put_f(store.as_obj(), jobs.into_iter().fold(map, put));
 }
 
 /// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
@@ -483,11 +532,7 @@ pub(crate) fn fetch_content(
 /// done, of no package's.)
 pub(crate) fn kept_in(store: &Store, what: &str, make: impl FnOnce() -> Obj) -> Obj {
     use crate::build::creating::Got;
-    let name = [BESIDE, what]
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
-    let of = Name::anonymous().into_obj();
-    let key = Obj::new_ctor(3, [of, name.into_obj()], 0).finish();
+    let key = kept_as(what);
     let find = || job_in(store, &key);
     let job = find().unwrap_or_else(|| {
         let made = || job_pure(Obj::boxed(0), make());
@@ -496,8 +541,22 @@ pub(crate) fn kept_in(store: &Store, what: &str, make: impl FnOnce() -> Obj) -> 
             Got::Found(job) | Got::Created(job) => job,
         }
     });
-    let task = lean_types::Task::<Obj>::cast_ref(field(&job, 0));
-    field(task.try_get().expect("a job that's done"), 0).clone()
+    kept_by(&job).clone()
+}
+
+/// The key of what slean keeps in a store, named `what` ([`kept_in`]).
+pub(crate) fn kept_as(what: &str) -> Obj {
+    let name = [BESIDE, what]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+    let of = Name::anonymous().into_obj();
+    Obj::new_ctor(3, [of, name.into_obj()], 0).finish()
+}
+
+/// What the job `job` has that [`kept_in`] made.
+pub(crate) fn kept_by(job: &Obj) -> &Obj {
+    let task = lean_types::Task::<Obj>::cast_ref(field(job, 0));
+    field(task.try_get().expect("a job that's done"), 0)
 }
 
 /// The key as a cycle's message names it: the facet, for one [`fetch_beside`] keeps beside it.

@@ -1,0 +1,142 @@
+name: elsewhere
+
+# What slean does on macOS and Windows, which none of our own machines has (spec 040 FR137): lines, each run on a machine of each
+# platform in a checkout of the commit, with Rust and stock Lean there, whatever became of the line before. By hand alone:
+# `cargo xtask elsewhere` starts it, waits for it and brings what the lines said. Nothing here publishes, and no token here may write but
+# the one that reads a draft release (a draft is shown to no other).
+run-name: elsewhere ${{ inputs.name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "What the run is called, by which it's found again"
+        required: true
+      lines:
+        description: "What is run, a line each, by bash at the top of the checkout; $PLATFORM and $PART say where"
+        required: true
+      platforms:
+        description: "The platforms, as a JSON list"
+        required: true
+      parts:
+        description: "The parts, as a JSON list: a machine of each platform for each"
+        required: false
+        default: "[1]"
+      commit:
+        description: "The commit that is checked out, if it isn't the branch's"
+        required: false
+        default: ""
+      files:
+        description: "The tag of a draft release that has files for the machines, if there is one: each platform's get into `with`"
+        required: false
+        default: ""
+      minutes:
+        description: "After how many minutes a line is ended"
+        required: false
+        default: "60"
+      stock:
+        description: "The version of stock Lean that's there, in LEAN_SYSROOT"
+        required: true
+
+permissions: {}
+
+jobs:
+  # GitHub shows a draft only to a token that may write, so one job has one: it runs `gh release download` and no file of ours.
+  files:
+    if: inputs.files != ''
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    env:
+      FILES: ${{ inputs.files }}
+      PLATFORM: ${{ matrix.platform }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh release download "$FILES" --repo "$GITHUB_REPOSITORY" --pattern "with-$PLATFORM.tar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: with-${{ matrix.platform }}
+          path: with-${{ matrix.platform }}.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  lines:
+    needs: files
+    if: ${{ !cancelled() && (needs.files.result == 'success' || needs.files.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+        part: ${{ fromJSON(inputs.parts) }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      PART: ${{ matrix.part }}
+      # (`LEAN` would be Lake's own variable, the path of a `lean`)
+      STOCK: ${{ inputs.stock }}
+    steps:
+      # (the sources as they are: Lean's tests compare what's printed to the byte)
+      - run: git config --global core.autocrlf false && git config --global core.longpaths true
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+      - if: inputs.files != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: with-${{ matrix.platform }}
+      - if: inputs.files != ''
+        run: mkdir with && tar -xf "with-$PLATFORM.tar" -C with && rm "with-$PLATFORM.tar"
+      - name: Stock Lean
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/lean.zip" "https://github.com/leanprover/lean4/releases/download/v$STOCK/lean-$STOCK-$PLATFORM.zip"
+          cd "$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then /c/Windows/System32/tar.exe -xf lean.zip; at=$(cygpath -m "$PWD"); else unzip -q lean.zip; at=$PWD; fi
+          rm lean.zip
+          echo "LEAN_SYSROOT=$at/lean-$STOCK-$PLATFORM" >> "$GITHUB_ENV"
+          "lean-$STOCK-$PLATFORM/bin/lean" --version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnullvm' || '' }}
+      # slean's programs for Windows are made with LLVM-MinGW (`release_src::LLVM_MINGW`), and so are its tests.
+      - name: Windows' C compiler
+        if: runner.os == 'Windows'
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/mingw.zip" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-x86_64.zip"
+          cd "$RUNNER_TEMP" && /c/Windows/System32/tar.exe -xf mingw.zip && rm mingw.zip
+          bin=$(cygpath -m "$PWD/llvm-mingw-20261215-ucrt-x86_64/bin")
+          {
+            echo "CARGO_BUILD_TARGET=x86_64-pc-windows-gnullvm"
+            echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=$bin/clang.exe"
+            echo "CC_x86_64_pc_windows_gnullvm=$bin/clang.exe"
+            echo "CXX_x86_64_pc_windows_gnullvm=$bin/clang++.exe"
+            echo "AR_x86_64_pc_windows_gnullvm=$bin/llvm-ar.exe"
+          } >> "$GITHUB_ENV"
+          cygpath -w "$bin" >> "$GITHUB_PATH"
+      # One after the other, whatever became of the one before, each for so many minutes at most: xtask/src/elsewhere_lines/there.rs. What each
+      # said is in `said/<number>.txt`, and how it ended in `said/lines.txt`; what a line puts into `said` itself is brought, too.
+      - name: The lines
+        env:
+          ASKED: ${{ inputs.lines }}
+          MINUTES: ${{ inputs.minutes }}
+          SLEAN_ORACLE_DIR: ${{ runner.temp }}/oracle
+          CARGO_INCREMENTAL: 0
+        run: rustc --edition 2024 -o there xtask/src/elsewhere_lines/there.rs && ./there "$(cygpath -w "$BASH" 2> /dev/null || echo bash)"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: said-${{ matrix.platform }}-${{ matrix.part }}
+          path: said
+          if-no-files-found: error
+          retention-days: 30

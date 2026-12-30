@@ -9,8 +9,8 @@ use slean_oracle::report::Report;
 use slean_oracle::room::{AtOnce, GIB};
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
-use slean_oracle::{process, run};
-use std::path::{Path, PathBuf};
+use slean_oracle::{process, repo_root, run};
+use std::path::PathBuf;
 
 pub const USAGE: &str =
     "  oracle <corpus> [--mode M] [--filter S] [--slean BIN] [--reference-only] [...]
@@ -33,7 +33,8 @@ struct OracleArgs {
     /// [<module>,…]` to call the core library's functions (those of `Init` and `Std`, or below the
     /// modules) on edge values, on both sides.
     corpus: String,
-    /// The files of `diff` and `diff-builds`, the modules of `calls`.
+    /// The files of `diff` and `diff-builds`, the modules of `calls`; for `decide-runs` the directory of the modules that are checked in Mathlib's place,
+    /// and those of their imports.
     files: Vec<PathBuf>,
     /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
@@ -67,7 +68,7 @@ struct OracleArgs {
     /// Run timing-sensitive corpora (`heartbeats`) even when the machine is busy at the start.
     #[arg(long)]
     busy_ok: bool,
-    /// The slean binary to check (default: build `slean` in release mode and use it).
+    /// The slean binary to check, or the archive of its toolchain (default: build `slean` in release mode and use it).
     #[arg(long)]
     slean: Option<PathBuf>,
     /// Extra environment of every slean process, `KEY=VALUE` (repeatable): a mode switch, for
@@ -136,7 +137,7 @@ struct OracleArgs {
     /// Target Lean version (spec 036 FR5: e.g. `4.35.0` or `4.36.0`; default `4.36.0`).
     #[arg(long)]
     lean_version: Option<String>,
-    /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
+    /// The reference toolchain directory, or its archive (default: elan's leanprover/lean4:v4.36.0).
     #[arg(long, alias = "stock")]
     reference: Option<PathBuf>,
     /// Accept a reference toolchain that is not the v4.36.0 release.
@@ -151,11 +152,11 @@ struct OracleArgs {
     #[arg(long)]
     baseline: Option<PathBuf>,
     /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `match-fuzz`, `meta-fuzz`, `goal-fuzz` and `calls` (default deterministic seed; printed on
-    /// failure); `kernel-fuzz`, `kernel-rules`, `export-fuzz` and `checker-fuzz`: the first case (default: 1).
+    /// failure); `kernel-fuzz`, `kernel-rules`, `export-fuzz`, `checker-fuzz` and `decide-runs`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
     /// Number of random programs to generate for `ir-fuzz` (default: 20), of cases of each family for
-    /// `kernel-fuzz` (default: 1000) and `kernel-rules` (default: 2000), of `export-fuzz` (default: 300), of groups for `checker-fuzz` (default: 200), or of calls a function gets from `calls` for
+    /// `kernel-fuzz` (default: 1000) and `kernel-rules` (default: 2000), of `export-fuzz` (default: 300), of groups for `checker-fuzz` (default: 200), of environments for `decide-runs` (default: 2000), or of calls a function gets from `calls` for
     /// each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
@@ -169,13 +170,6 @@ struct OracleArgs {
     /// How many failures of each kind to explain.
     #[arg(long, default_value_t = 20)]
     details: usize,
-}
-
-pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("xtask lives in the workspace")
-        .to_path_buf()
 }
 
 /// What `oracle calls` and `oracle ports` call, for the `types` in turn: the functions below `modules`, if the
@@ -281,6 +275,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "checker-fuzz",
         "Random groups of modules that no kernel has seen, for `leanchecker`, against stock Lean's (spec 040 FR134)",
+    ),
+    (
+        "decide-runs",
+        "Every question of Mathlib's that the kernel's machine for `decide` runs, held to its proof and against stock Lean's kernel; the proof's rules, at random (spec 040 FR136)",
     ),
     (
         "kernel-rules",
@@ -409,6 +407,40 @@ fn diff_builds(held: &slean_oracle::builds::Held) -> Result<(), String> {
     }
 }
 
+/// A toolchain's `lean` in its directory.
+const LEAN: &str = if cfg!(windows) {
+    "bin/lean.exe"
+} else {
+    "bin/lean"
+};
+
+/// spec 040 FR137: the directory of the toolchain that `given` names by its archive (`NAME.tar.zst`, everything in it below `NAME`), unpacked in `work`
+/// once: what a machine gets that only checks, and that needs no other program to unpack it. `None`: it names no archive.
+fn unpacked(given: &std::path::Path, work: &std::path::Path) -> Result<Option<PathBuf>, String> {
+    let name = given.file_name().unwrap_or_default().to_string_lossy();
+    let Some(top) = name.strip_suffix(".tar.zst") else {
+        return Ok(None);
+    };
+    let sum = crate::release::sha256_file(given)?;
+    let dir = work.join("unpacked").join(&sum[..16]);
+    if dir.join(LEAN).is_file() {
+        return Ok(Some(dir));
+    }
+    let of = |e: std::io::Error| format!("{}: {e}", given.display());
+    let part = dir.with_extension(std::process::id().to_string());
+    std::fs::create_dir_all(&part).map_err(of)?;
+    let archive = std::fs::File::open(given).and_then(zstd::stream::read::Decoder::new);
+    crate::release::unpack_like_elan(archive.map_err(of)?, &part, top)?;
+    // (two at once: whichever is first)
+    if std::fs::rename(&part, &dir).is_err() {
+        let _ = std::fs::remove_dir_all(&part);
+    }
+    match dir.join(LEAN).is_file() {
+        true => Ok(Some(dir)),
+        false => Err(format!("{}: a toolchain without {LEAN}", given.display())),
+    }
+}
+
 /// The variables that `--slean-env KEY=VALUE` asks for.
 fn slean_env(asked: &[String]) -> Result<Vec<(String, String)>, String> {
     let one = |kv: &String| {
@@ -431,6 +463,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     process::install_signal_handlers();
+    let work = work_dir(a.work_dir.clone());
+    a.slean = match a.slean.take() {
+        Some(p) => Some(unpacked(&p, &work)?.map_or(p, |dir| dir.join(LEAN))),
+        None => None,
+    };
+    a.reference = match a.reference.take() {
+        Some(p) => Some(unpacked(&p, &work)?.unwrap_or(p)),
+        None => None,
+    };
     // spec 040 FR42: the canary is Mathlib modules, items of mathlib-modules only (`oracle mathlib
     // --canary` once checked 0 items and reported success).
     if a.canary && a.corpus != "mathlib-modules" {
@@ -528,6 +569,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.cases,
         );
     }
+    if a.corpus == "decide-runs" {
+        return crate::soundness_corpus::run_decide_runs(
+            a.reference.as_deref(),
+            a.allow_other_reference,
+            a.jobs,
+            (a.seed, a.cases),
+            &a.files,
+        );
+    }
     if a.corpus == "kernel-rules" {
         return crate::kernel_rules::run(
             a.slean.as_deref(),
@@ -584,7 +634,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if a.call.is_some() && a.corpus != "ports" {
         return Err("--call: a call of `ports`".into());
     }
-    let work = work_dir(a.work_dir.clone());
     std::fs::create_dir_all(&work).map_err(|e| format!("{}: {e}", work.display()))?;
     let work = work.canonicalize().map_err(|e| e.to_string())?;
     if let Some(k) = &a.keep_outputs {

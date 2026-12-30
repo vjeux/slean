@@ -759,7 +759,7 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     };
     // spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
     // are built in the worker's own memory, not mapped).
-    emit(&json!({"imported": slean_base::mem::held().own >> 10}));
+    emit(&json!({"imported": slean_base::imported::own() >> 10}));
     let work = Work {
         env: Shared::new(env),
         opts: Shared::new(opts),

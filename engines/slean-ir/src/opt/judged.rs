@@ -6,11 +6,14 @@
 //! else the function is compiled as it was before. The generator takes a [`Judged`], and nothing but this
 //! module makes one.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
+use super::held_more;
 use super::loops::{self, Unpacked};
-use super::own::{self, Granted, Meets, Sigs};
+use super::own::{self, Granted, Meets, Sig, Sigs, Site};
 use super::reuse::{Reused, second_check};
+use super::take;
 use crate::code::{FxMap, FxSet};
 use crate::jit::JitEnv;
 use crate::name::Name;
@@ -54,6 +57,13 @@ impl Judged {
         Judged::certified(new, frame, sigs)
     }
 
+    /// This function holding some of its objects once more than it has to ([`held_more`]), where the check accepts that.
+    pub fn holding_more(&self, sigs: &Sigs) -> Option<Result<Judged, String>> {
+        self.no_frame().ok()?;
+        let (new, _) = held_more::held_more(&self.decl)?;
+        Some(self.changed(Arc::new(new), FxSet::default(), sigs))
+    }
+
     /// What calls a function goes by its name, and by what it takes and gives.
     fn same_signature(&self, new: &Decl) -> Result<(), String> {
         let of = |d: &Decl| {
@@ -95,6 +105,55 @@ impl Judged {
                 FxSet::default()
             }
         }
+    }
+
+    /// spec 015 FR124: this function with the fields taken out of its objects that it never reads again, and the places; and why the others stay. The check (spec
+    /// 048 FR22) says of which that changes nothing. If not of all together, it's asked of each, beside those that it has said yes to; but not where there are too
+    /// many ways for it: with one place there are hardly fewer.
+    pub fn fields_taken(&self, sigs: &Sigs) -> Option<(Option<(Judged, Vec<Site>)>, Vec<String>)> {
+        // (whoever looks for the places and whoever checks them ask of the same functions, time and again)
+        let known: RefCell<FxMap<Name, Option<Sig>>> = RefCell::default();
+        let sigs: &Sigs = &|f| {
+            let mut known = known.borrow_mut();
+            known.entry(f.clone()).or_insert_with(|| sigs(f)).clone()
+        };
+        let taken = |may: &dyn Fn(u32) -> bool| {
+            let (new, places) = take::take(&self.decl, sigs, may)?;
+            let judged = self.taken(Arc::new(new), &places.sites, sigs);
+            Some((judged.map(|new| (new, places.sites)), places.counts))
+        };
+        self.no_frame().ok()?;
+        let (all, counts) = taken(&|_| true)?;
+        match all {
+            Ok(all) => return Some((Some(all), Vec::new())),
+            Err(why) if why.ends_with(own::TOO_MANY_WAYS) => return Some((None, vec![why])),
+            Err(_) => {}
+        }
+        let (mut now, mut right, mut why) = (None, FxSet::default(), Vec::new());
+        for k in counts {
+            right.insert(k);
+            match taken(&|k| right.contains(&k)) {
+                Some((Ok(new), _)) => now = Some(new),
+                Some((Err(e), _)) => {
+                    right.remove(&k);
+                    why.push(e);
+                }
+                None => _ = right.remove(&k),
+            }
+        }
+        Some((now, why))
+    }
+
+    /// spec 048 FR22: `new`, which takes fields out at the places `sites` and does what this function does.
+    fn taken(&self, new: Arc<Decl>, sites: &[Site], sigs: &Sigs) -> Result<Judged, String> {
+        self.no_frame()?;
+        self.same_signature(&new)?;
+        own::taken(&self.decl, &new, sites, sigs).0?;
+        Ok(Judged {
+            decl: new,
+            frame: FxSet::default(),
+            checked: true,
+        })
     }
 
     /// `new`, which a pass made of this function: this one is right, and `new` does what it does. `granted`: what is taken for

@@ -11,6 +11,7 @@ use super::block::BlockTc;
 use super::value::{Tag, V};
 use crate::error::{R, decline, reject};
 use crate::loader::{EnvLoader, NativeError, NativeValue};
+use crate::names::Names;
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `reduce_native` (src/kernel/type_checker.cpp), asked where `whnf` and `lazy_delta_reduction` ask it: the
@@ -84,6 +85,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
     pub(super) fn eta_struct_short(&mut self, _t: V, _s: V, _c: &ConstructorVal) -> R<bool> {
         Ok(false)
     }
+}
+
+/// spec 014 FR111: whether a check may leave a closed `Bool` to the machine that runs it as a program ([`crate::rules`]): yes, the machine's steps are v4.36.0's, and v4.33.1's, but for
+/// what [`names_with_a_rule`] gives. (In v4.37.0 a recursor asks what type its major premise has, and takes a proof as it stands. The machine goes by no type.)
+pub const HAS_THE_MACHINES_STEPS: bool = true;
+
+/// The names that this release's kernel has a rule for, whatever constant has one, beside those of all releases (`Quot.lift`, `Quot.ind`, the operations on `Nat`):
+/// `Lean.reduceBool` and `Lean.reduceNat`, whose argument's compiled code runs ([`Vk::reduce_native`]). (None from v4.35.0 on.)
+pub(crate) fn names_with_a_rule(n: &Names) -> [NameId; 2] {
+    [n.lean_reduce_bool, n.lean_reduce_nat]
 }
 
 /// `environment::add_inductive` (src/kernel/inductive.cpp): what each type of the block and of its constructors

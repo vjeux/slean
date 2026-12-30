@@ -73,19 +73,15 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
         sh(parser_extension_export_entry().into_obj()),
     );
     let ext = crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(sh(descr))?;
-    {
-        // (what `ParserExtension.mkInitial` reads)
-        use crate::env::parallel_import::{Step, note_step};
-        use crate::lean_globals::lean::parser::extension as g;
-        use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
-        let tables = [
-            g::BUILTIN_TOKEN_TABLE.get(),
-            g::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
-            g::BUILTIN_PARSER_CATEGORIES_REF.get(),
-        ];
-        let tables = tables.map(|t| lean_obj::Shared::new(t.clone()));
-        note_step(::lean_obj::retype_ref(ext.ext()), Step::Fold(tables.into()));
-    }
+    // (what `mkInitial` begins with, and the aliases, which `compileParserDescr` looks up)
+    use crate::lean_globals::lean::parser::extension as at;
+    let reads = [
+        at::BUILTIN_TOKEN_TABLE.get(),
+        at::BUILTIN_SYNTAX_NODE_KIND_SET_REF.get(),
+        at::BUILTIN_PARSER_CATEGORIES_REF.get(),
+        at::PARSER_ALIASES_REF.get(),
+    ];
+    crate::env::parallel_import::note_reads(&ext, &reads);
     Ok(lean_obj::Value::into_obj(ext))
 }
 

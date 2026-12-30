@@ -9,9 +9,11 @@
 use super::basic::kind;
 use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::log_lint;
+use crate::elab::port_util::coerced_text as text;
 use crate::elab::quot::arg;
 use crate::elab::quot::args;
 use crate::elab::quot::get_id;
+use crate::elab::syntax::cmd_k as cmd_kind;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -21,10 +23,6 @@ use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
-
-fn cmd_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
 
 /// `getDocStringText stx` at `CommandElabM` (src/Lean/DocString/Extension.lean): the text of the
 /// doc comment's body, else `throwErrorAt stx "unexpected doc string{indentD stx}"`.
@@ -66,11 +64,6 @@ fn is_none(stx: &Syntax) -> bool {
         SyntaxView::Missing => true,
         _ => false,
     }
-}
-
-fn text(s: &str) -> MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
 }
 
 // ---------------------------------------------------------------------------------------------

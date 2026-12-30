@@ -9,6 +9,10 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::doc::elab::doc_string::arg;
+use crate::elab::linter::unused_variables_startup::kind_is as is_of_kind;
+use crate::elab_decl::mutual_inductive::of_format_line as line;
+use crate::elab_decl::util::text as s;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::format::basic::Format;
@@ -23,18 +27,9 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
-
 /// `MessageData.ofFormat (.text t)`.
 fn text(t: &str) -> MessageData {
     crate::data::vocab::message::of_format(Format::text(LString::new(t)))
-}
-
-/// `Format.line` as a message.
-fn line() -> MessageData {
-    crate::data::vocab::message::of_format(Format::line())
 }
 
 pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -489,14 +484,6 @@ pub fn print_id(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
 #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdSig", lends = [0], boxed)]
 pub fn print_id_sig(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
     print_id_with(m, id, true)
-}
-
-fn is_of_kind(stx: &Syntax, k: &[&str]) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
-}
-
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
 }
 
 /// `elabPrint`: `#print id` or `#print "text"`.

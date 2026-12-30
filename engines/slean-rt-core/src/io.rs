@@ -3178,9 +3178,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                             lean_string_cstr(n) as *mut u8,
                             sz,
                         );
-                        if string_may_be_no_text(src) {
-                            string_mark_no_text(n);
-                        }
+                        string_marks_go_along(src, n);
                         n
                     }
                     LeanMPZ => crate::nat::alloc_mpz(crate::nat::mpz_is_neg(src), mpz_limbs(src)),

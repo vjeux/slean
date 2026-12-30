@@ -36,13 +36,12 @@ const SHOWN: usize = 10;
 struct Question {
     group: String,
     args: Vec<String>,
-    has: Has,
+    has: Vec<Has>,
 }
 
 /// What the modules of a question, or an import of theirs, have, of which slean's checker may refuse something that stock Lean's accepts.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Has {
-    Nothing,
     /// An unsafe or partial constant.
     Unsafe,
     /// Something that slean's checker alone looks at (DIFFERENCES.md): a field of an inductive type that stock Lean's works out for itself and
@@ -50,6 +49,12 @@ enum Has {
     More,
     /// A `String` of their own.
     String,
+    /// A constant that names one which its module doesn't see.
+    Missing,
+    /// Constants of a module that name one another.
+    Circle,
+    /// A theorem of this name that several modules have.
+    Copy(String),
 }
 
 impl Question {
@@ -61,14 +66,31 @@ impl Question {
         Ok(Question {
             group: group.into(),
             args: args.split_whitespace().map(str::to_string).collect(),
-            has: match mark {
-                "" => Has::Nothing,
-                "unsafe" => Has::Unsafe,
-                "more" => Has::More,
-                "string" => Has::String,
-                _ => return Err(format!("{group}: nobody knows `{mark}`")),
-            },
+            has: mark
+                .split_whitespace()
+                .map(|word| match word {
+                    "unsafe" => Ok(Has::Unsafe),
+                    "more" => Ok(Has::More),
+                    "string" => Ok(Has::String),
+                    "missing" => Ok(Has::Missing),
+                    "circle" => Ok(Has::Circle),
+                    _ => match word.strip_prefix("copy=") {
+                        Some(name) => Ok(Has::Copy(name.into())),
+                        None => Err(format!("{group}: nobody knows `{word}`")),
+                    },
+                })
+                .collect::<Result<_, _>>()?,
         })
+    }
+
+    /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known ([`Has::known`]).
+    fn known(&self, why: &str) -> Option<&'static str> {
+        let has_a_copy = self.has.iter().any(|has| matches!(has, Has::Copy(_)));
+        // (its replay doesn't come to a constant that rests on itself, where an import has another one of its name)
+        if has_a_copy && self.has.contains(&Has::Circle) && why.contains("reference cycle") {
+            return Some("constants in a circle, one of which another module has, too");
+        }
+        self.has.iter().find_map(|has| has.known(why))
     }
 
     fn name(&self) -> String {
@@ -157,12 +179,15 @@ impl Answer {
 impl Has {
     /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known: each reason with slean's own words for it, so that
     /// another refusal of the same modules is wrong.
-    fn known(self, why: &str) -> Option<&'static str> {
+    fn known(&self, why: &str) -> Option<&'static str> {
         const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
+        const OF_LISTS: &str = "what it says of its constants goes by ";
         // (DIFFERENCES.md, "Module files that Lean did not write")
-        const MORE: [&str; 6] = [
+        const MORE: [&str; 7] = [
             "No such quotient constant ",
+            // (official Lean's adds the whole package where it meets one of its four constants; slean's wants those that the constant's type names)
             "before the quotient package's 'Quot'",
+            "before the quotient package's 'Quot.mk'",
             "Invalid inductive type ",
             "is missing from its inductive type",
             "is listed twice",
@@ -180,6 +205,20 @@ impl Has {
             // (stock Lean's goes by the names, and one that isn't there needn't matter: a `String.ofList` that forgets the characters)
             Has::String if why.contains(TEXT) => {
                 Some("a text whose `String.ofList` or `Char.ofNat` isn't there")
+            }
+            // (DIFFERENCES.md, "`leanchecker` checks what a module says of its constants". With `--fresh` stock Lean's goes by the last copy of a theorem, and so by none that is like that.)
+            Has::Missing if why.contains(OF_LISTS) && why.contains(", and it doesn't see that") => {
+                Some("a list of axioms that goes by a constant which isn't there")
+            }
+            Has::Circle if why.contains(OF_LISTS) && why.contains("rest on one another") => {
+                Some("a list of axioms that goes by constants in a circle")
+            }
+            Has::Copy(p) if why.contains(&format!("it has a proof of {p} of its own, which another module has, too, and that proof can't be checked")) => {
+                Some("a theorem that another module has, too, by a proof of which nobody can say whether it's right")
+            }
+            // (its replay passes over a theorem that an import has, and with `--fresh` over each but the last one)
+            Has::Copy(p) if why.contains(&format!("while checking declaration '{p}': ")) && why.contains("(kernel) ") => {
+                Some("a wrong proof of a theorem that another module has, too")
             }
             _ => None,
         }
@@ -216,9 +255,7 @@ fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
         (Answer::No(why), Answer::Yes) => {
             Verdict::Wrong(format!("slean's accepts what stock Lean's refuses ({why})"))
         }
-        (Answer::Yes, Answer::No(why)) if let Some(known) = q.has.known(why) => {
-            Verdict::Known(known)
-        }
+        (Answer::Yes, Answer::No(why)) if let Some(known) = q.known(why) => Verdict::Known(known),
         (Answer::Yes, Answer::No(why)) => {
             Verdict::Wrong(format!("slean's refuses what stock Lean's accepts ({why})"))
         }
@@ -470,11 +507,15 @@ mod tests {
     fn a_question_is_read_with_its_mark() {
         let q = Question::of("G7", "--fresh G7M1\tunsafe").unwrap();
         assert_eq!(q.args, ["--fresh", "G7M1"]);
-        assert_eq!(q.has, Has::Unsafe);
+        assert_eq!(q.has, [Has::Unsafe]);
         let has = |line| Question::of("G7", line).map(|q| q.has);
-        assert_eq!(has("G7M1 G7M0\t"), Ok(Has::Nothing));
-        assert_eq!(has("G7M1\tmore"), Ok(Has::More));
-        assert_eq!(has("G7M1\tstring"), Ok(Has::String));
+        assert_eq!(has("G7M1 G7M0\t"), Ok(vec![]));
+        assert_eq!(has("G7M1\tmore"), Ok(vec![Has::More]));
+        assert_eq!(has("G7M1\tstring"), Ok(vec![Has::String]));
+        assert_eq!(
+            has("G7M1\tmissing circle copy=p"),
+            Ok(vec![Has::Missing, Has::Circle, Has::Copy("p".into())])
+        );
         let of = |line| Question::of("W7", line).unwrap();
         assert_eq!(
             of("lean W7.lean\t").command(),
@@ -484,7 +525,8 @@ mod tests {
             of("W7M1\t").command(),
             ("leanchecker", &["W7M1".to_string()][..])
         );
-        assert!(has("G7M1 G7M0").is_err() && has("G7M1\tless").is_err());
+        assert!(has("G7M1 G7M0").is_err() && has("G7M1\tcopy=p less").is_err());
+        assert!(has("G7M1\tcopy").is_err());
     }
 
     /// spec 040 FR134: a yes that stock Lean doesn't give is wrong whatever the modules have, and so is an end without an answer; a no where stock
@@ -502,6 +544,11 @@ mod tests {
             "--fresh G7M1\tunsafe",
             "G7M1\tmore",
             "G7M1\tstring",
+            "G7M1\tmissing",
+            "G7M1\tcircle",
+            "G7M1\tcopy=p",
+            "G7M1\tcopy=q",
+            "G7M1\tcopy=q copy=p more",
         ] {
             let q = Question::of("G7", line).unwrap();
             let asked = |stock: &Answer, slean: &Answer| verdict(&q, stock, slean);
@@ -519,14 +566,41 @@ mod tests {
             let known = |why| matches!(asked(&Answer::Yes, why), Verdict::Known(_));
             // (whatever a group has, a refusal for another reason is wrong)
             let more = no("No such quotient constant Quot.mk");
-            let of = [&no("unknown constant 'p'"), &circle, &text, &more].map(known);
-            let want = match q.has {
-                Has::Nothing => [false; 4],
-                Has::Unsafe => [false, true, false, false],
-                Has::More => [false, false, false, true],
-                Has::String => [false, false, true, false],
-            };
-            assert_eq!(of, want);
+            let another = no("unknown constant 'p'");
+            assert!(!known(&another));
+            let list = |by: &str| no(&format!("what it says of its constants goes by {by}"));
+            let [missing, round] = [
+                "p, which rests on q, and it doesn't see that",
+                "some that rest on one another, and p rests on these",
+            ]
+            .map(list);
+            let unsaid = no(
+                "it has a proof of p of its own, which another module has, too, and that proof can't be checked",
+            );
+            let wrong_copy = no(
+                "leanchecker found a problem in G7M1 / uncaught exception: while checking declaration 'p': / (kernel) declaration type mismatch, 'p' has type",
+            );
+            for (why, of) in [
+                (&circle, Has::Unsafe),
+                (&more, Has::More),
+                (&text, Has::String),
+                (&missing, Has::Missing),
+                (&round, Has::Circle),
+                (&unsaid, Has::Copy("p".into())),
+                (&wrong_copy, Has::Copy("p".into())),
+            ] {
+                assert_eq!(known(why), q.has.contains(&of), "{line}: {why:?}");
+            }
+            // Each of the two that `check_quot` can want of the package before one of its constants, in its own words. (Dec 29, 2026: `Quot.mk` was missing here, and
+            // a run was wrong for a group with a `Quot`, a `Quot.ind` and no `Quot.mk`.)
+            for needed in ["Quot", "Quot.mk"] {
+                let why = format!(
+                    "quotient declaration 'Quot.ind' before the quotient package's '{needed}'"
+                );
+                let said = asked(&Answer::Yes, &no(&why));
+                let is_known = matches!(said, Verdict::Known(_));
+                assert_eq!(is_known, q.has.contains(&Has::More), "{needed}");
+            }
         }
     }
 

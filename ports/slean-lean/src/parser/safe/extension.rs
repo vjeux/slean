@@ -56,19 +56,14 @@ pub fn add_token_config(tokens: Trie<LString>, tk: &LString) -> Except<LString, 
     if tk.as_str().is_empty() {
         return error("invalid empty symbol".into());
     }
-    match crate::data::data::trie::find_q(
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&tokens)),
-        tk,
-    )
-    .get()
-    {
-        None => Except::ok(::lean_obj::retype(crate::data::data::trie::insert(
-            ::lean_obj::retype(tokens),
-            tk,
-            ::lean_obj::retype(tk.clone()),
-        ))),
-        Some(_) => Except::ok(tokens),
+    if crate::data::data::trie::has(::lean_obj::retype_ref(&tokens), tk) {
+        return Except::ok(tokens);
     }
+    Except::ok(::lean_obj::retype(crate::data::data::trie::insert(
+        ::lean_obj::retype(tokens),
+        tk,
+        ::lean_obj::retype(tk.clone()),
+    )))
 }
 
 /// `tks.map Name.mkSimple |>.eraseDups`: the first occurrence of each, in order.
@@ -1588,15 +1583,6 @@ pub mod builtin_entries {
     ) -> IoResult<()> {
         super::add_builtin_parser(cat_name, decl_name, false, p, prio)
     }
-    /// `runParserAttributeHooks`.
-    pub fn run_parser_attribute_hooks(
-        m: &mut lean_types::monad::CoreM<'_>,
-        cat_name: Name,
-        decl_name: Name,
-        builtin: bool,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        super::run_parser_attribute_hooks(m, cat_name, decl_name, builtin)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2064,7 +2050,7 @@ fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
 }
 
 /// `↑s : MessageData` (`ofFormat (format s)`).
-fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
+pub(crate) fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::text(s))
 }

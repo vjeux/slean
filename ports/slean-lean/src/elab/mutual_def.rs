@@ -5,6 +5,7 @@
 use crate::elab::def_view::{def_kind_is_example, def_kind_is_theorem};
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
+use crate::elab_decl::do_::basic::fvar_id_eq as fvar_id_beq;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -234,7 +235,7 @@ pub fn cleanup_of_nat(m: &mut MetaM<'_>, r#type: Expr) -> Result<Expr> {
             if !crate::data::vocab::expr::is_app_of_arity(&e, OF_NAT.get(), Nat::from_u64(2)) {
                 return Ok(cont());
             }
-            let arg = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+            let arg = crate::meta::basic_misc::instantiate_mvars_profiling(
                 m,
                 crate::data::vocab::expr::app_arg_bang(&e),
             )?;
@@ -388,10 +389,8 @@ pub fn instantiate_mvars_at_header(
     m: &mut TermM<'_>,
     header: DefViewElabHeader,
 ) -> Result<DefViewElabHeader> {
-    let t = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
-        m.inner_mut(),
-        header_type(&header),
-    )?;
+    let t =
+        crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), header_type(&header))?;
     let data = header.to_def_view_elab_header_data().clone().with_type(t);
     Ok(header.with_to_def_view_elab_header_data(data))
 }
@@ -402,20 +401,13 @@ pub fn instantiate_mvars_at_let_rec_to_lift(
     m: &mut TermM<'_>,
     to_lift: LetRecToLift,
 ) -> Result<LetRecToLift> {
-    let t = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
+    let t = crate::meta::basic_misc::instantiate_mvars_profiling(
         m.inner_mut(),
         to_lift.r#type().clone(),
     )?;
-    let v = crate::meta::basic_misc::exports::instantiate_mvars_profiling(
-        m.inner_mut(),
-        to_lift.val().clone(),
-    )?;
+    let v =
+        crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), to_lift.val().clone())?;
     Ok(to_lift.with_type(t).with_val(v))
-}
-
-fn fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    use lean_types::lean::expr::FVarIdApi;
-    a.name() == b.name()
 }
 
 /// `typeHasRecFun type funFVars letRecsToLift`: a function being defined that occurs in `type`
@@ -1084,7 +1076,7 @@ pub fn with_header_sec_vars(
             }
         }
     }
-    st = crate::meta::collect_fvars::exports::add_dependencies(m.inner_mut(), st)?;
+    st = crate::meta::collect_fvars::add_dependencies(m.inner_mut(), st)?;
     if check {
         let ids: Vec<lean_types::lean::expr::FVarId> = st.fvar_ids().iter().cloned().collect();
         for id in ids {
@@ -1448,7 +1440,7 @@ fn elab_fun_value_body_term(
                     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
                         m, false,
                     )?;
-                    crate::meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), v)
+                    crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), v)
                 })()
                 .map(Value::into_obj)
                 .map_err(|e| e.into_obj())
@@ -2258,7 +2250,7 @@ fn elab_header_in_binders(
         fvars.clone(),
         ty,
     )?;
-    ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), ty)?;
+    ty = crate::meta::basic_misc::instantiate_mvars_profiling(m.inner_mut(), ty)?;
     let level_names = crate::elab::term::term_elab_m::get_level_names(m)?;
     if view.type_q().get().is_some() {
         let pending = crate::meta::collect_mvars::exports::get_mvars(m.inner_mut(), ty.clone())?;
@@ -2874,7 +2866,7 @@ pub fn term_elab_mutual_def(
         crate::env::monad_env::without_modifying_env(m, |m| {
             crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
                 let r = elab_mutual_def_go(m, vars, sc, views);
-                let d = crate::meta::diagnostics::exports::report_diag(m.inner_mut());
+                let d = crate::meta::diagnostics::report_diag(m.inner_mut());
                 match (r, d) {
                     (_, Err(e)) => Err(e),
                     (Err(e), Ok(_)) => Err(e),
@@ -3492,12 +3484,10 @@ fn finish_elab_core(
             crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
             let mut out = Vec::with_capacity(values.len());
             for v in values.iter() {
-                out.push(
-                    crate::meta::basic_misc::exports::instantiate_mvars_profiling(
-                        m.inner_mut(),
-                        v.clone(),
-                    )?,
-                );
+                out.push(crate::meta::basic_misc::instantiate_mvars_profiling(
+                    m.inner_mut(),
+                    v.clone(),
+                )?);
             }
             Ok(LArray::from_vec(out))
         })();
@@ -3518,12 +3508,7 @@ fn finish_elab_core(
                         m,
                         &id,
                         move |m| {
-                            crate::meta::sorry::exports::mk_labeled_sorry(
-                                m.inner_mut(),
-                                ty,
-                                true,
-                                true,
-                            )
+                            crate::meta::sorry::mk_labeled_sorry(m.inner_mut(), ty, true, true)
                         },
                     )?);
                 }
@@ -4216,7 +4201,7 @@ fn elab_async_body(
     let r =
         elab_mutual_def_finish_elab(m, vars.clone(), sc.clone(), views.clone(), headers.clone());
     let fin = (|| -> Result<()> {
-        crate::meta::diagnostics::exports::report_diag(m.inner_mut())?;
+        crate::meta::diagnostics::report_diag(m.inner_mut())?;
         // must introduce a node to fill the hole with several info trees
         let tn = crate::lean_globals::lean::elab::mutual_def::INST_TYPE_NAME_ASYNC_BODY_INFO
             .get()

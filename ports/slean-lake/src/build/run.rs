@@ -419,8 +419,9 @@ fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
 }
 
 fn sleep_core(ctx: &Ctx, s: &mut State) {
-    // spec 010 FR18: as in `sleep_until_done_core`
+    // spec 010 FR18, spec 031 FR147: as in `sleep_until_done_core`
     slean_rt::alloc::collect_if_due(std::time::Instant::now());
+    super::lake_workers::looks();
     let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
         let _ =
@@ -473,6 +474,7 @@ fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     // spec 010 FR18: this thread waits out the whole build here: what its heap no longer uses (the
     // lakefile's import left free pages) goes back, as an idle worker's does
     slean_rt::alloc::collect_if_due(std::time::Instant::now());
+    super::lake_workers::looks();
     let queue = || LArray::from_obj(st_ref_get_c(ctx.jobs));
     sleep_until(rest_of_period(ctx, s), || {
         all_done(unfinished, queue, all_finished)
@@ -862,6 +864,20 @@ pub fn mk_build_context_prime(ws: Obj, cfg: Obj, jobs: Obj) -> Obj {
 /// build store, in the build context.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Workspace.startBuild", erased = [0], world, boxed, red_arg(x1 borrowed, x2, x3, void), red_arg_boxed)]
 pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
+    begin(&st_mk_ref_c(Obj::boxed(1)), bctx, build, caption)
+}
+
+/// The store of a build that's over: another thread frees it, with the jobs of all its modules, 90,000 for a project over Mathlib. That takes 0.2 s, and whoever lets go of it last does it: who
+/// has the build's result waited for that, or who has the build's last job did, before the others heard of its end. A process that ends doesn't wait for such a thread; where it has a library of
+/// somebody else's it would have to (spec 044 FR53), and frees the store right here.
+fn let_go(store: Obj) {
+    if !slean_base::natives::foreign_code() {
+        slean_rt::session::free_elsewhere(std::sync::Arc::new(lean_obj::Shared::new(store)));
+    }
+}
+
+/// The job of [`start_build`], in the empty store `store`. Whoever waits for its end has the store until then ([`let_go`]).
+fn begin(store: &Obj, bctx: &Obj, build: Obj, caption: LString) -> Obj {
     slean_rt::runs::targets_run();
     let fetch = Closure::from_fn(7, |args| {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
@@ -898,7 +914,6 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         Obj::new_ctor(c.tag(), [c.field(0).clone(), st], 0).finish()
     })
     .into_obj();
-    let store = st_mk_ref_c(Obj::boxed(1));
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,
@@ -907,10 +922,36 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         fetch,
         &LOption::none(),
         &Obj::boxed(0),
-        crate::build::job_m::Store::cast_ref(&store),
+        crate::build::job_m::Store::cast_ref(store),
         bctx,
         &crate::build::trace::build_trace_nil(LString::new("<nil>")),
     )
+}
+
+/// What `build` comes to in the workspace `ws`, by `monitor`: its contexts and its result. Where it finds a module that would have stayed as it was wrongly, it's
+/// done once more, and what that comes to is what counts (spec 043 FR34, [`crate::build::finds`]): that one leaves no module as it is, and so it finds none.
+fn until_nothing_is_found(
+    ws: Obj,
+    build: Obj,
+    cfg: &Obj,
+    caption: LString,
+    monitor: fn(&Obj, Obj) -> Obj,
+) -> (Obj, Obj, Obj) {
+    loop {
+        let jobs = crate::build::context::mk_job_queue();
+        let mctx = mk_monitor_context(cfg, jobs.clone());
+        let bctx = mk_build_context_prime(ws.clone(), cfg.clone(), jobs);
+        let store = st_mk_ref_c(Obj::boxed(1));
+        let left = crate::build::finds::of(crate::build::job_m::Store::cast_ref(&store));
+        let job = begin(&store, &bctx, build.clone(), caption.clone());
+        let result = monitor(&mctx, job);
+        let_go(store);
+        let Some(news) = crate::build::finds::news(&left) else {
+            return (bctx, mctx, result);
+        };
+        // (it's no job's warning: `--wfail` doesn't end the build for it)
+        slean_base::eprintln!("warning: {news}");
+    }
 }
 
 lean_obj::import! {
@@ -1041,11 +1082,7 @@ pub fn workspace_run_fetch_m(
     cfg: Obj,
     caption: LString,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let jobs = crate::build::context::mk_job_queue();
-    let mctx = mk_monitor_context(&cfg, jobs.clone());
-    let bctx = mk_build_context_prime(ws, cfg.clone(), jobs);
-    let job = start_build(&bctx, build, caption);
-    let result = monitor_job(&mctx, job);
+    let (bctx, mctx, result) = until_nothing_is_found(ws, build, &cfg, caption, monitor_job);
     finalize_build(cfg, &bctx, mctx, result)
 }
 
@@ -1057,11 +1094,8 @@ pub fn workspace_run_build(
     build: Obj,
     cfg: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    let jobs = crate::build::context::mk_job_queue();
-    let mctx = mk_monitor_context(&cfg, jobs.clone());
-    let bctx = mk_build_context_prime(ws, cfg.clone(), jobs);
-    let job = start_build(&bctx, build, LString::new("job computation"));
-    let result = monitor_build(&mctx, job);
+    let caption = LString::new("job computation");
+    let (bctx, mctx, result) = until_nothing_is_found(ws, build, &cfg, caption, monitor_build);
     finalize_build(cfg, &bctx, mctx, result)
 }
 
@@ -1092,8 +1126,10 @@ pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
     let cfg = no_build_config();
     let mctx = mk_monitor_context(&cfg, jobs.clone());
     let bctx = mk_build_context_prime(ws, cfg, jobs);
-    let job = start_build(&bctx, build, LString::new("job computation"));
+    let store = st_mk_ref_c(Obj::boxed(1));
+    let job = begin(&store, &bctx, build, LString::new("job computation"));
     let result = monitor_build(&mctx, job);
+    let_go(store);
     let r = ctor_field(&result, 1);
     r.ctor().expect("an Except").tag() == 1
 }
@@ -1117,6 +1153,34 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
+
+    /// spec 031 FR148: who has a build's result goes on while its jobs are freed, however long that takes; and they are.
+    #[test]
+    fn a_build_s_jobs_are_freed_by_nobody_who_waits_for_it() {
+        use lean_obj::external::{ExternalClass, ExternalValue};
+        use slean_base::sync::Mutex;
+        /// The jobs are being freed until this is let go.
+        static BUSY: Mutex<()> = Mutex::new(());
+        static FREED_BY: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+        struct Slow;
+        impl ExternalValue for Slow {}
+        impl Drop for Slow {
+            fn drop(&mut self) {
+                drop(BUSY.lock());
+                *FREED_BY.lock().unwrap() = Some(std::thread::current().id());
+            }
+        }
+        let busy = BUSY.lock();
+        super::let_go(super::st_mk_ref_c(ExternalClass::of().wrap(Slow)));
+        assert!(FREED_BY.lock().unwrap().is_none(), "and this goes on");
+        drop(busy);
+        let end = Instant::now() + Duration::from_secs(60);
+        while FREED_BY.lock().unwrap().is_none() {
+            assert!(Instant::now() < end, "nobody frees them");
+            slean_base::desks::rests(|| std::thread::sleep(Duration::from_millis(1)));
+        }
+        assert_ne!(*FREED_BY.lock().unwrap(), Some(std::thread::current().id()));
+    }
 
     /// spec 031 FR85 step 2.3: the monitor goes on sleeping while a job runs that was registered after it last looked, or its
     /// next scan would report the others first, though they were registered later. (`lake setup-file` on a file below an import

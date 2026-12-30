@@ -232,9 +232,9 @@ fn updates(tried: &Tried<'_>) -> Result<Vec<String>, String> {
     let (Some(first), Some(next)) = (leans.next(), leans.next()) else {
         return Err("slean has releases for less than three versions of Lean".to_string());
     };
-    // (the project's Lean is older than this one, which it goes on to in two of the cases; below the first Lean that slean has releases for: Lean's own before it)
+    // (the project's Lean is older than this one, which it goes on to in two of the cases; below the first Lean that slean has releases for: any that's older)
     let old = match LEANS[0] == VERSION {
-        true => "4.32.0",
+        true => "4.9.0",
         false => first,
     };
     let dep = tried.dir.join("dep");

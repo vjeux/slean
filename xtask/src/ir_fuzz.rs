@@ -3,8 +3,8 @@
 //! 2. slean's interpreter (`SLEAN_JIT=0`),
 //! 3. slean's just-in-time compiler (`SLEAN_TUNE=jit-threshold=1`),
 //! 4. as an executable slean's `lake build` compiled from its IR, and
-//! 5. in slean's `lean`, from a library linked with an argument (`precompileModules`), which holds
-//!    the same object files as the executable,
+//! 5. in slean's `lean`, from a library linked with an argument (`precompileModules`), every other one of them
+//!    compiled so that it holds some of its objects once more than it has to (`SLEAN_DEBUG=held-more`, spec 048 FR22),
 //!
 //! which must all print the same and exit with 0. A seed names its programs. They come in families
 //! by turns ([`generate`]), each aimed at what some pass assumes.
@@ -2366,7 +2366,8 @@ fn gen_state_in_cells_case(rng: &mut Random, idx: usize) -> String {
                 let (v, x) = (t.value(rng, env, 2), new());
                 t.known(&x, env);
                 let rest = round(rng, me, state, env, depth - 1, fresh, pad);
-                format!("{pad}let {x} := {v}\n{rest}")
+                // (with its type: `some 5` alone would be of `Nat`)
+                format!("{pad}let {x} : {} := {v}\n{rest}", t.lean())
             }
             2..5 => {
                 let c = condition(rng, env);
@@ -2892,7 +2893,8 @@ fn rounds(cases: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
 }
 
 /// Runs the programs `round` of a run, in a package of their own in `tmp_root`: what is wrong with each
-/// that does not do as stock Lean's.
+/// that does not do as stock Lean's. Every other one's library is compiled so that it holds some of its objects once more than it
+/// has to (spec 048 FR22).
 fn run_round(
     slean: &ToolchainBins,
     stock: &ToolchainBins,
@@ -2909,12 +2911,16 @@ fn run_round(
 
     // The programs, the module of helpers of each that imports it (its own copy: `lean` loads the
     // libraries of all a module imports, and one program's defines `main` as another's does), and
-    // the lakefile. A second package holds them again as libraries, each run by a module of its own:
+    // the lakefile. Two more packages hold them again as libraries, each run by a module of its own, every
+    // other one in the second, which is compiled with `held-more`:
     // Lake builds no executable of a module that a precompiled library also holds.
-    let library_root = tmp_root.join("library");
-    std::fs::create_dir_all(&library_root).map_err(|e| e.to_string())?;
-    let write = |name: &str, text: &str| -> Result<(), String> {
-        for dir in [tmp_root, &library_root] {
+    let library_roots = ["library", "library-held-more"].map(|d| tmp_root.join(d));
+    for dir in &library_roots {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let library_root = |idx: usize| &library_roots[idx % 2];
+    let write = |idx: usize, name: &str, text: &str| -> Result<(), String> {
+        for dir in [tmp_root, library_root(idx)] {
             std::fs::write(dir.join(format!("{name}.lean")), text).map_err(|e| e.to_string())?;
         }
         Ok(())
@@ -2923,8 +2929,8 @@ fn run_round(
     let mut exe_names = Vec::with_capacity(num_cases);
     let mut sources = Vec::with_capacity(num_cases);
     let mut lakefile = String::from("name = \"irfuzz\"\n");
-    let mut library_targets = Vec::with_capacity(num_cases);
-    let mut libraries = String::new();
+    let mut library_targets = [vec![], vec![]];
+    let mut libraries = [String::new(), String::new()];
     let mut helpers = Vec::new();
     let mut default_targets = Vec::with_capacity(num_cases);
     for idx in 0..num_cases {
@@ -2935,14 +2941,14 @@ fn run_round(
         if src.contains("import IrFuzzHelper\n") {
             let helper = format!("Help{idx:03}");
             src = src.replace("import IrFuzzHelper\n", &format!("import {helper}\n"));
-            write(&helper, &helper_module_source())?;
+            write(idx, &helper, &helper_module_source())?;
             roots.push_str(&format!(", \"{helper}\""));
             helpers.push(format!("\"{helper}\""));
         }
-        libraries.push_str(&format!(
+        libraries[idx % 2].push_str(&format!(
             "\n[[lean_lib]]\nname = \"Lib{mod_name}\"\nroots = [{roots}]\n{PRECOMPILED}"
         ));
-        write(&mod_name, &src)?;
+        write(idx, &mod_name, &src)?;
         key.str(&src);
         default_targets.push(format!("\"{exe_name}\""));
         // What `lean` runs of the program's library (engine 5): its `main`, but for a program that has
@@ -2955,11 +2961,11 @@ fn run_round(
             "main"
         };
         std::fs::write(
-            library_root.join(format!("Run{idx:03}.lean")),
+            library_root(idx).join(format!("Run{idx:03}.lean")),
             format!("import {mod_name}\n#eval ({entry} : IO Unit)\n"),
         )
         .map_err(|e| e.to_string())?;
-        library_targets.push(format!("Lib{mod_name}:shared"));
+        library_targets[idx % 2].push(format!("Lib{mod_name}:shared"));
         case_names.push(mod_name);
         exe_names.push(exe_name);
         sources.push(src);
@@ -2975,11 +2981,10 @@ fn run_round(
         ));
     }
     std::fs::write(tmp_root.join("lakefile.toml"), &lakefile).map_err(|e| e.to_string())?;
-    std::fs::write(
-        library_root.join("lakefile.toml"),
-        format!("name = \"irfuzz\"\n{libraries}"),
-    )
-    .map_err(|e| e.to_string())?;
+    for (dir, libraries) in library_roots.iter().zip(&libraries) {
+        let lakefile = format!("name = \"irfuzz\"\n{libraries}");
+        std::fs::write(dir.join("lakefile.toml"), lakefile).map_err(|e| e.to_string())?;
+    }
 
     // 1. Build ALL cases as slean Cranelift AOT executables in one parallel `lake build -v`,
     //    verifying every Case module was compiled from its IR (`: compiled from its IR`)!
@@ -3003,30 +3008,32 @@ fn run_round(
         slean_dir.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let lake_build = |dir: &Path, targets: &[String]| -> Result<(bool, String), String> {
-        // (each package's own: what one finds that the other has compiled it doesn't say of its own)
-        let cache = dir.join(".xdg-aot");
-        std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
-        let mut cmd = Command::new(&slean_lake);
-        cmd.args(["build", "-v"])
-            .args(targets)
-            .current_dir(dir)
-            .env("PATH", &path_env)
-            .env("XDG_CACHE_HOME", &cache)
-            // An executable is linked for every program, and a library beside it: one linker for each core of
-            // a big machine is more processes and threads than it may have.
-            .env("LEAN_NUM_THREADS", "32")
-            .env_remove("LEAN_SYSROOT")
-            .env_remove("LEAN_PATH");
-        let out = crate::ide_smoke::output_within(cmd, BUILD_TIMEOUT)?;
-        let log = [&out.stdout, &out.stderr].map(|o| String::from_utf8_lossy(o).into_owned());
-        Ok((out.status.success(), log.concat()))
-    };
+    let lake_build =
+        |dir: &Path, targets: &[String], debug: &str| -> Result<(bool, String), String> {
+            // (each package's own: what one finds that the other has compiled it doesn't say of its own)
+            let cache = dir.join(".xdg-aot");
+            std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+            let mut cmd = Command::new(&slean_lake);
+            cmd.args(["build", "-v"])
+                .args(targets)
+                .current_dir(dir)
+                .env("PATH", &path_env)
+                .env("XDG_CACHE_HOME", &cache)
+                // An executable is linked for every program, and a library beside it: one linker for each core of
+                // a big machine is more processes and threads than it may have.
+                .env("LEAN_NUM_THREADS", "32")
+                .env("SLEAN_DEBUG", debug)
+                .env_remove("LEAN_SYSROOT")
+                .env_remove("LEAN_PATH");
+            let out = crate::ide_smoke::output_within(cmd, BUILD_TIMEOUT)?;
+            let log = [&out.stdout, &out.stderr].map(|o| String::from_utf8_lossy(o).into_owned());
+            Ok((out.status.success(), log.concat()))
+        };
     // Builds `targets`: the log, and why of each target that cannot be built, by its index. A program
     // slean cannot build is a finding as much as a wrong answer, and hides no other: found by building
     // half of them at a time (a panic of the compiler ends the build of them all, its log lost: the
     // others are built again, for theirs).
-    let build_each = |dir: &Path, targets: &[String]| -> Result<_, String> {
+    let build_each = |dir: &Path, targets: &[String], debug: &str| -> Result<_, String> {
         let mut log = String::new();
         let mut unbuilt = std::collections::BTreeMap::new();
         let all = 0..targets.len();
@@ -3035,7 +3042,7 @@ fn run_round(
             let Some(some) = targets.get(range.clone()).filter(|t| !t.is_empty()) else {
                 continue;
             };
-            let (built, text) = lake_build(dir, some)?;
+            let (built, text) = lake_build(dir, some, debug)?;
             if built {
                 log.push_str(&text);
                 continue;
@@ -3058,18 +3065,25 @@ fn run_round(
             let left: Vec<String> = left.map(|(_, t)| t.clone()).collect();
             std::fs::remove_dir_all(dir.join(".lake/build")).map_err(|e| e.to_string())?;
             if !left.is_empty() {
-                log = lake_build(dir, &left)?.1;
+                log = lake_build(dir, &left, debug)?.1;
             }
         }
         Ok((log, unbuilt))
     };
     // (The programs' libraries beside them, in a package and a directory of their own: linking takes the longest of all this.)
     let (programs, libraries) = slean_base::sync::scope(|s| {
-        let libraries = s.spawn(|| build_each(&library_root, &library_targets));
-        (build_each(tmp_root, &exe_names), libraries.join())
+        let libraries = s.spawn(|| {
+            let mut unbuilt = std::collections::BTreeMap::new();
+            for (which, debug) in ["", "held-more"].into_iter().enumerate() {
+                let (_, not) = build_each(&library_roots[which], &library_targets[which], debug)?;
+                unbuilt.extend(not.into_iter().map(|(k, why)| (which + 2 * k, why)));
+            }
+            Ok::<_, String>(unbuilt)
+        });
+        (build_each(tmp_root, &exe_names, ""), libraries.join())
     });
     let (lake_log, mut unbuilt) = programs?;
-    let (_, no_library) = libraries.map_err(|_| "the libraries' build panicked")??;
+    let no_library = libraries.map_err(|_| "the libraries' build panicked")??;
     for (idx, mod_name) in case_names.iter().enumerate() {
         if unbuilt.contains_key(&idx) {
             continue;
@@ -3085,7 +3099,7 @@ fn run_round(
         let why = format!("its library: {why}");
         unbuilt.entry(idx).or_insert(why);
     }
-    let library_dir = library_root.join(".lake/build/lib");
+    let library_dir = |idx: usize| library_root(idx).join(".lake/build/lib");
 
     // 2. Where stock Lean compiles the helpers each program imports, for its `lean --run`.
     let stock_lib = tmp_root.join(".stock-lib");
@@ -3226,7 +3240,7 @@ fn run_round(
 
                 // Engine 4: slean's `lean`, from the program's library. (`#eval` prints what a panic
                 // writes to the error output, too.)
-                let library = library_dir.join(format!(
+                let library = library_dir(idx).join(format!(
                     "{}irfuzz_Lib{mod_name}{}",
                     std::env::consts::DLL_PREFIX,
                     std::env::consts::DLL_SUFFIX
@@ -3236,9 +3250,9 @@ fn run_round(
                 let (lc, lout, lerr) = match run_lean(
                     &slean.lean,
                     load,
-                    &library_root,
-                    &library_root.join(format!("Run{idx:03}.lean")),
-                    &library_dir.join("lean"),
+                    library_root(idx),
+                    &library_root(idx).join(format!("Run{idx:03}.lean")),
+                    &library_dir(idx).join("lean"),
                     &[],
                     &xdg_i,
                 ) {

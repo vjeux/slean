@@ -10,7 +10,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::LArray;
 use lean_types::init::meta_types::TransparencyMode as T;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageDataContext;
@@ -120,9 +119,6 @@ pub mod exports {
         Ok(Prod::new(v, Prod::new(t, u)))
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: LArray<Expr>) {}
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

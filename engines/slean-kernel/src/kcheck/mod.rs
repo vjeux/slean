@@ -51,7 +51,7 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
 /// How an export file is read and checked ([`read_export`], [`check_export`]).
 #[derive(Clone, Debug, Default)]
 pub struct Run {
-    /// The kernel's workers, and up to as many reading threads (one per MiB of the file).
+    /// The kernel's workers.
     pub threads: usize,
     /// The read's and the check's times on standard error.
     pub stats: bool,
@@ -77,9 +77,7 @@ pub fn read_export(
         // A checker reads no binder name (spec 014 DEC-20).
         skip_binder_names: true,
     };
-    let export = file
-        .read(run.threads.max(1), read_opts)
-        .map_err(|e| e.to_string())?;
+    let export = file.read(read_opts).map_err(|e| e.to_string())?;
     if run.stats {
         eprintln!(
             "read {} lines, {} declarations, {} expression ids in {:.2?}",
@@ -187,8 +185,6 @@ fn run() -> Result<i32, String> {
                     .next()
                     .and_then(|v| v.parse().ok())
                     .ok_or("-j needs a thread count")?;
-                // (spec 010 FR58)
-                slean_base::concurrency::set_budget(threads);
             }
             "--stats" => stats = true,
             "--read-only" => read_only = true,
@@ -216,6 +212,8 @@ fn run() -> Result<i32, String> {
         }
     }
     let file = file.ok_or("missing input file")?;
+    // (spec 010 FR58)
+    slean_base::concurrency::set_budget(threads);
     let run = Run {
         threads,
         stats,

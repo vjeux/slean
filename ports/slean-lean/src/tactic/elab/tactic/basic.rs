@@ -1885,14 +1885,6 @@ pub mod exports {
         super::with_main_context(t, |t| run(t, x))
     }
 
-    pub fn eval_tactic_at(
-        t: &mut TacticM<'_>,
-        tac: Syntax,
-        mvar_id: MVarId,
-    ) -> TacticResult<List<MVarId>> {
-        super::eval_tactic_at(t, tac, mvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.ensureHasNoMVars", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn ensure_has_no_mvars(t: &mut TacticM<'_>, e: Expr) -> TacticResult<()> {
         crate::tactic::init_ports();

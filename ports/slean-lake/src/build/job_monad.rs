@@ -484,7 +484,8 @@ pub fn zip_with(kind: Obj, f: Obj, x: Obj, y: Obj, prio: Nat, sync: bool) -> Obj
 #[lean_obj::lean_export("Lake.Job.add", erased = [0, 1], red_arg(x2, x3))]
 pub fn add(x: Obj, y: Obj) -> Obj {
     let kind = job_field(&x, 1);
-    let t = zip_tasks(take_task(x), job_field(&y, 0), 0, false, |rx, ry| {
+    let is_here = crate::build::ahead::goes_on_here(&y);
+    let t = zip_tasks(take_task(x), job_field(&y, 0), 0, is_here, |rx, ry| {
         let (tx, a, sa) = take_result_parts(rx);
         let (ty, _, sb) = take_result_parts(ry);
         let trace = sa.ctor().expect("a JobState").field(1).clone();

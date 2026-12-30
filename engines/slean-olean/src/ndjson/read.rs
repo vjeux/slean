@@ -16,13 +16,14 @@ use crate::ndjson::{Arenas, Comp, DRec, ERec, LRec, Rec, Text};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
 use std::io::Read as _;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
-use std::sync::mpsc;
+use std::sync::PoisonError;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 /// The `meta` record at the start of an export.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -126,20 +127,17 @@ impl ExportFile {
         Ok(ExportFile { bytes, size })
     }
 
-    /// Reads it, on one thread for each MiB, up to `threads` (spec 014 FR48).
-    pub fn read(&self, threads: usize, opts: ReadOptions) -> Result<Export, ExportError> {
-        let mib = usize::try_from(self.size >> 20).unwrap_or(usize::MAX);
-        let threads = threads.min(mib.saturating_add(1));
-        read_source(&*self.bytes, self.size, threads, opts)
+    /// Reads it.
+    pub fn read(&self, opts: ReadOptions) -> Result<Export, ExportError> {
+        read_source(&*self.bytes, self.size, opts)
     }
 }
 
 /// Reads an export held in memory.
-pub fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
+pub fn read_bytes(data: &[u8]) -> Result<Export, ExportError> {
     read_source(
         &SliceSource(data),
         data.len() as u64,
-        threads,
         ReadOptions::default(),
     )
 }
@@ -182,7 +180,7 @@ struct Chunk {
     lines: u64,
     /// What is wrong with the next one.
     err: Option<String>,
-    /// The records kept for the thread that interns records in file order, each with how many of the
+    /// The records that are interned in file order ([`Stage::Records`]), each with how many of the
     /// chunk's lines come before its own.
     recs: Vec<(u64, Rec)>,
     ar: Arenas,
@@ -198,7 +196,7 @@ struct Chunk {
 /// spec 014 FR21: the names (or the levels, or the expressions) that a chunk's lines define, and those
 /// they refer to. An id is a place ([`Renumber`]), how many of its kind come before it, so a line
 /// refers to an earlier one exactly when the id is below the number defined so far: by the chunks
-/// before, which the thread interning records in file order knows, and by the chunk itself.
+/// before, which whoever interns records in file order knows ([`InOrder`]), and by the chunk itself.
 ///
 /// What an expression refers to among the expressions is not counted here: the store takes none that
 /// refers to an id not below its own ([`Store::bulk_build_exprs_ready`]).
@@ -262,11 +260,6 @@ struct Target<'s> {
     store: &'s Store,
     /// The id maps, for the names a parser interns itself.
     maps: &'s Maps,
-    /// The chunks the thread interning records in file order has consumed: a parser
-    /// interns its names itself only while that thread is behind.
-    records_at: AtomicUsize,
-    /// How far behind (in chunks) that thread must be for a parser to intern names.
-    help_lag: usize,
     /// The store keeps binder names ([`ReadOptions::skip_binder_names`]).
     binders: bool,
     /// The empty map, which each metadata node holds.
@@ -419,16 +412,8 @@ fn parse_lines(
     chunk: &mut Chunk,
 ) -> Result<(), String> {
     let read_start = start.saturating_sub(1);
-    // Names are interned as they are parsed (see below), while the thread interning records in
-    // file order is behind.
+    // Names are interned as they are parsed (see below).
     let mut names = placer.map(|p| (p.to.store.builder(), p));
-    let help = placer.is_some_and(|p| {
-        p.chunk as usize
-            >= p.to
-                .records_at
-                .load(Ordering::Relaxed)
-                .saturating_add(p.to.help_lag)
-    });
     rb.len = 0;
     read_range(src, rb, read_start, (end - read_start) as usize + (1 << 16))?;
     // The first line of a chunk starts right after a newline (or at the file start).
@@ -469,7 +454,7 @@ fn parse_lines(
             && let Some((id, pre, comp, nl)) = fast::name_line(&rb.bytes()[pos..])
         {
             let comp = Comp::of(comp, |s| Text::Id(b.intern_str(s).0));
-            name_rec(chunk, b, p, help, id, pre, comp)?;
+            name_rec(chunk, b, p, id, pre, comp)?;
             chunk.lines += 1;
             pos += nl + 1;
             continue;
@@ -511,7 +496,7 @@ fn parse_lines(
             (Rec::Expr { id, e }, Some((_, p))) => place(*p, id, e, chunk)?,
             (Rec::Name { id, pre, comp }, Some((b, p))) => {
                 let comp = comp.interned(&chunk.ar, |s| b.intern_str(s).0);
-                name_rec(chunk, b, p, help, id, pre, comp)?;
+                name_rec(chunk, b, p, id, pre, comp)?;
             }
             (r, Some(_)) => keep(chunk, chunk.lines, r)?,
             (r, None) => chunk.recs.push((chunk.lines, r)),
@@ -628,12 +613,11 @@ fn name_rec(
     chunk: &mut Chunk,
     b: &mut slean_term::Builder<'_>,
     p: &Placer<'_>,
-    help: bool,
     id: u64,
     pre: u64,
     comp: Comp,
 ) -> Result<(), &'static str> {
-    if p.to.maps.raw.is_none() && !(help && p.to.maps.names.get(pre).is_some()) {
+    if p.to.maps.raw.is_none() && p.to.maps.names.get(pre).is_none() {
         return keep(chunk, chunk.lines, Rec::Name { id, pre, comp });
     }
     // (That the prefix is an earlier line's is known once the chunks before are read, `Ids`. Until
@@ -643,7 +627,7 @@ fn name_rec(
     defined.then_some(()).ok_or(MISPLACED)
 }
 
-/// Keeps a record, with `line` lines of the chunk before it, for the thread that interns records in
+/// Keeps a record, with `line` lines of the chunk before it, for whoever interns records in
 /// file order.
 fn keep(chunk: &mut Chunk, line: u64, mut r: Rec) -> Result<(), &'static str> {
     let Chunk {
@@ -917,14 +901,8 @@ fn memchr(c: u8, s: &[u8], from: usize) -> Option<usize> {
     memchr::memchr(c, s.get(from..)?).map(|i| i + from)
 }
 
-fn read_source(
-    src: &dyn Source,
-    size: u64,
-    threads: usize,
-    opts: ReadOptions,
-) -> Result<Export, ExportError> {
-    // The parsers help with names once the records are two rounds of chunks behind.
-    let read = |renumber| read_with(src, size, threads, 2 * threads.max(1), opts, renumber);
+fn read_source(src: &dyn Source, size: u64, opts: ReadOptions) -> Result<Export, ExportError> {
+    let read = |renumber| read_with(src, size, CHUNK, opts, renumber);
     // An error means that some id is not a place, or that some line is wrong. Which one of the two,
     // and of which line, the read that turns ids into places says.
     let e = read(false).or_else(|_| read(true))?;
@@ -935,38 +913,185 @@ fn read_source(
     Ok(e)
 }
 
-/// spec 014 DEC-5: how many rounds of chunks (one a worker) a worker parses ahead of the thread
-/// interning records. Unbounded, the workers ran all of the file ahead of it, holding every
-/// chunk's records and buffers: the Mathlib export at -j 64 read in 1.47 s with a peak of
-/// 2.9 GB, 0.95 s and 2.5 GB at four rounds.
-const AHEAD: usize = 4;
+/// spec 014 DEC-5: how many chunks are parsed ahead of the records that are interned in file order. Without a bound all of
+/// the file was, and every chunk's records and buffers held: the Mathlib export at -j 64 read in 1.47 s with a peak of
+/// 2.9 GB, and with a bound in 0.95 s and 2.5 GB. (It takes as long with a half and with four times as many, on 16
+/// threads as on 174: some 25 that parse give whoever interns the records enough to do.)
+const AHEAD: usize = 64;
 
-fn chunking(size: u64, threads: usize) -> (u64, usize) {
-    let chunk_size: u64 = (size / (threads as u64 * 16)).clamp(1 << 20, 16 << 20);
-    (chunk_size, size.div_ceil(chunk_size).max(1) as usize)
+/// The bytes of a chunk. (With four times as many each the Mathlib export takes as long, on one thread as on 64.)
+const CHUNK: u64 = 1 << 20;
+
+/// What's done with each chunk, one after the other (spec 014 DEC-5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage {
+    /// Its lines are parsed, and its expressions written into the store at their ids.
+    Parse,
+    /// Its names, levels and declarations are interned: after those of the chunk before.
+    Records,
+    /// Its expressions' names, levels and literals are translated: a name or level is defined before its uses, so
+    /// they're all there once the records up to this chunk's are.
+    FixUp,
+    /// Its expressions can be read by whoever builds others: after those of the chunk before.
+    Publish,
+    /// The cached data of its expressions is computed where their children have theirs.
+    Build,
+    /// And of the rest: once the chunk before is built.
+    Rest,
 }
 
-/// The export `src`: expressions are written in parallel straight into the store at their ids while
-/// parsing, names and levels are interned in order, and a builder thread translates the names, levels
-/// and literals of each chunk's expressions and computes their cached data once the
-/// chunk's records are interned, while later chunks are still parsed; the store then
-/// builds its index in bulk. Parsers intern names while the thread interning records in file
-/// order is at least `help_lag` chunks behind theirs (0: always; `usize::MAX`: never).
+impl Stage {
+    const ALL: [Stage; 6] = {
+        use Stage::*;
+        [Parse, Records, FixUp, Publish, Build, Rest]
+    };
+}
+
+/// All that's done for a read, in the order in which it's begun where several can begin.
+struct Steps {
+    all: Vec<(Stage, usize)>,
+    /// Where each stage of each chunk is among them.
+    at: Vec<[usize; Stage::ALL.len()]>,
+    /// A chunk is parsed only once the records of the one so many before it are interned.
+    ahead: usize,
+}
+
+impl Steps {
+    /// Those of `n` chunks. The records of a chunk come before what's left of the one before it: all others wait for these.
+    fn new(n: usize, ahead: usize) -> Steps {
+        let mut all = Vec::with_capacity(Stage::ALL.len() * n);
+        let mut at = vec![[0; Stage::ALL.len()]; n];
+        for row in 0..=n {
+            for stage in Stage::ALL {
+                let k = match stage {
+                    Stage::Parse | Stage::Records => Some(row).filter(|k| *k < n),
+                    _ => row.checked_sub(1),
+                };
+                if let Some(k) = k {
+                    at[k][stage as usize] = all.len();
+                    all.push((stage, k));
+                }
+            }
+        }
+        Steps { all, at, ahead }
+    }
+
+    /// The steps that the `i`th comes after.
+    fn needs(&self, i: usize) -> impl Iterator<Item = usize> + use<> {
+        let (stage, k) = self.all[i];
+        let of = |stage: Stage, k: usize| self.at[k][stage as usize];
+        let after_the_last_one = k.checked_sub(1).map(|b| of(stage, b));
+        let needs = match stage {
+            Stage::Parse => {
+                let records = |b| of(Stage::Records, b);
+                [k.checked_sub(self.ahead).map(records), None]
+            }
+            Stage::Records => [Some(of(Stage::Parse, k)), after_the_last_one],
+            Stage::FixUp => [Some(of(Stage::Records, k)), None],
+            Stage::Publish => [Some(of(Stage::FixUp, k)), after_the_last_one],
+            Stage::Build => [Some(of(Stage::Publish, k)), None],
+            Stage::Rest => [Some(of(Stage::Build, k)), after_the_last_one],
+        };
+        needs.into_iter().flatten()
+    }
+}
+
+/// What one stage of a chunk leaves for the next.
+#[derive(Default)]
+struct Handed<'b> {
+    c: Chunk,
+    /// The expressions that it wrote: whoever is at the chunk reads and rewrites them.
+    held: Option<Held<'b>>,
+    /// The same, once they're as they stay.
+    written: Option<Written<'b>>,
+    /// Whether these are all of one range.
+    is_one_range: bool,
+    /// The ids of its expressions.
+    ids: std::ops::Range<u32>,
+    /// Those that aren't built yet.
+    rest: Vec<u32>,
+}
+
+impl<'b> Handed<'b> {
+    /// The chunk has what `writer` wrote.
+    fn has(&mut self, writer: BulkWriter<'b>) {
+        let its = writer.finish();
+        self.is_one_range = its.is_ok();
+        self.held = its.ok().flatten();
+    }
+}
+
+/// What the records of one chunk leave for those of the next.
+struct InOrder<'s, 'm> {
+    load: Load<'s, 'm>,
+    renumber: Option<Renumber>,
+    /// The chunks consumed so far, their lines and expressions, and their names and levels (id 0 is the anonymous name, and
+    /// level zero).
+    chunks: usize,
+    lines: u64,
+    exprs: u64,
+    names: u64,
+    levels: u64,
+    /// What is wrong with the first line that is wrong.
+    wrong: Option<String>,
+    /// The time that it took to intern them, and when that was done.
+    busy: Duration,
+    done: Instant,
+}
+
+impl InOrder<'_, '_> {
+    /// Interns the records of the chunk `c`, the next one. `None`: something is wrong.
+    fn takes(&mut self, c: &mut Chunk) -> Option<std::ops::Range<u32>> {
+        // spec 014 FR21: the chunk's ids are the next places, and each of its lines refers to
+        // earlier ones only.
+        let follows = c.names.follow(self.names)
+            && c.levels.follow(self.levels)
+            && c.exprs.follow(self.exprs);
+        if !follows {
+            return None;
+        }
+        let began = Instant::now();
+        for (line, r) in std::mem::take(&mut c.recs) {
+            if let Err(msg) = self.load.record(r, &c.ar) {
+                (c.lines, c.err) = (line, Some(msg));
+                break;
+            }
+        }
+        self.done = Instant::now();
+        self.busy += self.done - began;
+        self.lines += c.lines;
+        if let Some(msg) = c.err.take() {
+            self.wrong = Some(msg);
+            return None;
+        }
+        self.names += c.names.seen;
+        self.levels += c.levels.seen;
+        let from = self.exprs;
+        self.exprs += c.exprs.seen;
+        self.chunks += 1;
+        // (each below the bound that the bulk load began with, which is below 2^32)
+        Some(from as u32..self.exprs as u32)
+    }
+}
+
+/// The export `src`, in chunks of `chunk` bytes: expressions are written in parallel straight into the store at their ids while
+/// parsing, names and levels are interned in order, and the names, levels
+/// and literals of each chunk's expressions are translated and their cached data computed once the
+/// chunk's records are interned, while later chunks are still parsed ([`Stage`]); the store then
+/// builds its index in bulk.
 ///
 /// The file's ids must be places, or `renumber` turns them into places first ([`Renumber`]). An error is
 /// of the first line that is wrong with `renumber`; without, it may be any of what is wrong.
 fn read_with(
     src: &dyn Source,
     size: u64,
-    threads: usize,
-    help_lag: usize,
+    chunk: u64,
     opts: ReadOptions,
     renumber: bool,
 ) -> Result<Export, ExportError> {
     let times = slean_base::log("read-times");
-    let t0 = std::time::Instant::now();
-    let threads = threads.max(1);
-    let (chunk_size, n_chunks) = chunking(size, threads);
+    let t0 = Instant::now();
+    let n_chunks = size.div_ceil(chunk).max(1) as usize;
     let store = Store::new();
     // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
     // index's tables as they came cost 0.4 G instructions. Without binder names, a name for every
@@ -983,10 +1108,6 @@ fn read_with(
     store.reserve_exprs(reserve);
     let binders = !opts.skip_binder_names;
     let bulk = store.bulk_exprs((size / 18 + 1).min(LOCAL_BIT.into()), binders);
-    let next = AtomicUsize::new(0);
-    let bail = AtomicBool::new(false);
-    // Names, levels and declarations are interned in file order on this thread while
-    // the workers parse later chunks.
     // spec 014 FR71: without binder names, a name is interned once something else names it.
     let maps = if opts.skip_binder_names {
         Maps::lazy()
@@ -998,294 +1119,124 @@ fn read_with(
     let to = Target {
         store: &store,
         maps: &maps,
-        records_at: AtomicUsize::new(0),
-        help_lag,
         binders,
         mdata,
     };
-    let mut ids = renumber.then(Renumber::new);
-    let mut consumed = 0usize;
-    let mut lines = 0u64;
-    // The expressions of the chunks consumed so far, and the names and levels (id 0 is the anonymous
-    // name, and level zero).
-    let (mut n, mut names, mut levels) = (0u64, 1u64, 1u64);
-    // What is wrong with the first line that is wrong.
-    let mut wrong = None;
-    let mut t_parsed = t0;
-    let mut t_built = t0;
-    // The time the thread interning records in file order spends interning them.
-    let mut records_busy = std::time::Duration::ZERO;
-    // Each chunk travels with the expression ids its parser wrote (`BulkWriter::finish`): read
-    // and rewritten by the fixer that holds them, then published in order.
-    type Handed<'b> = Result<Option<Held<'b>>, std::ops::Range<u32>>;
-    let (tx, rx) = mpsc::channel::<(usize, Chunk, Handed<'_>)>();
-    // A chunk's ids and the ids it wrote.
-    type Placed<'b> = (u32, u32, Option<Held<'b>>);
-    let (btx, brx) = mpsc::channel::<(u32, Chunk, Placed<'_>)>();
-    let brx = slean_base::sync::Mutex::new(brx);
-    // A range to build.
-    let (jtx, jrx) = mpsc::channel::<(u32, u32)>();
-    let jrx = slean_base::sync::Mutex::new(jrx);
-    // The rests of built ranges waiting for the ranges before, by first id, and whether a thread
-    // is building rests.
-    type Rests = (BTreeMap<u32, (u32, Vec<u32>)>, bool);
-    let rests: slean_base::sync::Mutex<Rests> =
-        slean_base::sync::Mutex::new((BTreeMap::new(), false));
-    // spec 014 DEC-5: a worker parses a chunk only while it is fewer than `AHEAD` rounds of
-    // chunks past the thread interning records, which wakes the waiting ones as it goes.
-    let ahead = AHEAD * threads.max(1);
-    let gate = (
-        slean_base::sync::Mutex::new(()),
-        slean_base::sync::Condvar::new(),
-    );
-    slean_base::sync::scope(|s| {
-        for _ in 0..threads {
-            let (next, bail, bulk, gate, to) = (&next, &bail, &bulk, &gate, &to);
-            let tx = tx.clone();
-            s.spawn(move || {
-                let mut rb = ReadBuf::default();
-                loop {
-                    let k = next.fetch_add(1, Ordering::Relaxed);
-                    if k >= n_chunks || bail.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    let mut g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
-                    while k >= to.records_at.load(Ordering::Acquire).saturating_add(ahead)
-                        && !bail.load(Ordering::Relaxed)
-                    {
-                        g = gate.1.wait(g).unwrap_or_else(|p| p.into_inner());
-                    }
-                    drop(g);
-                    let start = k as u64 * chunk_size;
-                    let bytes = (start, (start + chunk_size).min(size));
-                    let writer = bulk.writer();
-                    let placer = (!renumber).then_some(Placer {
-                        to,
-                        chunk: k as u32,
-                        writer: &writer,
-                    });
-                    let c = parse_chunk(src, size, bytes, placer, &mut rb);
-                    if c.err.is_some() && !renumber {
-                        // (the lines before it are read again)
-                        bail.store(true, Ordering::Relaxed);
-                    }
-                    if tx.send((k, c, writer.finish())).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-        drop(tx);
-        // Chunk k's expressions are fixed up (on `FIXERS` threads, in any order) once
-        // this thread has interned the names and levels of chunks 0..=k (a name or
-        // level is defined before its uses), then built in id order by the builder. A
-        // chunk's writers sent it to this thread before it passed it on to a fixer, and
-        // the fixer reported to the builder after its own writes, so every write to a
-        // chunk's ids happens before the builder publishes them (Release) and builds
-        // them (after the store's Acquire load).
-        const FIXERS: usize = 2;
-        let (ftx, frx) = mpsc::channel::<(u32, bool, Placed<'_>)>();
-        for _ in 0..FIXERS {
-            let (bail, store, maps, brx) = (&bail, &store, &maps, &brx);
-            let ftx = ftx.clone();
-            s.spawn(move || {
-                loop {
-                    let job = brx.lock().unwrap_or_else(|p| p.into_inner()).recv();
-                    let Ok((k, c, (lo, hi, mut held))) = job else {
-                        break;
-                    };
-                    let ok = !bail.load(Ordering::Relaxed)
-                        && fix_up(store, maps, &c, k, &c.fix, held.as_mut());
-                    drop(c);
-                    if ftx.send((k, ok, (lo, hi, held))).is_err() {
-                        break;
-                    }
-                }
-            });
-        }
-        drop(ftx);
-        // Fixed chunks are published in order here and built on a few threads (spec 014
-        // FR13): each builds at once what it can of its chunk (expressions whose children are
-        // built), then, once the chunks before are built, the rest.
-        // As many as the parsing threads, and no more than there are chunks to build.
-        let builders = threads.min(n_chunks as usize).max(1);
-        let publisher = {
-            let (bail, bulk) = (&bail, &bulk);
-            s.spawn(move || {
-                let mut fixed: BTreeMap<u32, (bool, Placed<'_>)> = BTreeMap::new();
-                let mut want = 0u32;
-                for (k, ok, placed) in frx {
-                    fixed.insert(k, (ok, placed));
-                    while let Some((ok, (lo, hi, held))) = fixed.remove(&want) {
-                        want += 1;
-                        if !ok
-                            || bail.load(Ordering::Relaxed)
-                            || held.is_some_and(|h| !bulk.publish(h))
-                        {
-                            bail.store(true, Ordering::Relaxed);
-                            continue;
-                        }
-                        // A chunk with no expressions is not a job: the rests wait by their first
-                        // id, which the next chunk would share.
-                        if lo < hi && jtx.send((lo, hi)).is_err() {
-                            bail.store(true, Ordering::Relaxed);
-                        }
-                    }
-                }
-                drop(jtx);
-            })
+    let in_order = slean_base::sync::Mutex::new(InOrder {
+        load,
+        renumber: renumber.then(Renumber::new),
+        chunks: 0,
+        lines: 0,
+        exprs: 0,
+        names: 1,
+        levels: 1,
+        wrong: None,
+        busy: Duration::ZERO,
+        done: t0,
+    });
+    // (each is locked by one step at a time, for the next one comes after it)
+    let handed: Vec<slean_base::sync::Mutex<Handed<'_>>> =
+        (0..n_chunks).map(|_| Default::default()).collect();
+    // One step: `None` where something is wrong.
+    let step = |rb: &mut ReadBuf, stage: Stage, k: usize| -> Option<()> {
+        let mut now = lock(&handed[k]);
+        let now = &mut *now;
+        let writer = bulk.writer();
+        let placer = Placer {
+            to: &to,
+            chunk: k as u32,
+            writer: &writer,
         };
-        let build_threads: Vec<_> = (0..builders)
-            .map(|_| {
-                let (bail, store, jrx, rests) = (&bail, &store, &jrx, &rests);
-                s.spawn(move || {
-                    loop {
-                        let job = jrx.lock().unwrap_or_else(|p| p.into_inner()).recv();
-                        let Ok((lo, hi)) = job else { break };
-                        if bail.load(Ordering::Relaxed) {
-                            continue;
-                        }
-                        let Ok(rest) = store.bulk_build_exprs_ready(lo, hi) else {
-                            bail.store(true, Ordering::Relaxed);
-                            continue;
-                        };
-                        // The rests are built in chunk order, by whichever thread finds the
-                        // next one ready and no other thread building rests: a thread whose
-                        // chunk comes too early leaves its rest and takes the next chunk.
-                        let mut q = rests.lock().unwrap_or_else(|p| p.into_inner());
-                        q.0.insert(lo, (hi, rest));
-                        if q.1 {
-                            continue;
-                        }
-                        q.1 = true;
-                        loop {
-                            let next = store.bulk_built();
-                            let Some((hi, rest)) = q.0.remove(&next) else {
-                                q.1 = false;
-                                break;
-                            };
-                            drop(q);
-                            if bail.load(Ordering::Relaxed)
-                                || store.bulk_build_exprs_rest(next, hi, &rest).is_err()
-                            {
-                                bail.store(true, Ordering::Relaxed);
-                            }
-                            q = rests.lock().unwrap_or_else(|p| p.into_inner());
-                        }
-                    }
-                    std::time::Instant::now()
-                })
-            })
-            .collect();
-        let mut pending: BTreeMap<usize, (Chunk, Handed<'_>)> = BTreeMap::new();
-        'chunks: for (k, c, handed) in rx.iter() {
-            pending.insert(k, (c, handed));
-            while let Some((mut c, mut handed)) = pending.remove(&consumed) {
-                if let Some(ids) = &mut ids {
-                    let writer = bulk.writer();
-                    let placer = Placer {
-                        to: &to,
-                        chunk: consumed as u32,
-                        writer: &writer,
-                    };
-                    c = ids.place(c, placer);
-                    handed = writer.finish();
+        match stage {
+            Stage::Parse => {
+                let from = k as u64 * chunk;
+                let bytes = (from, (from + chunk).min(size));
+                now.c = parse_chunk(src, size, bytes, (!renumber).then_some(placer), rb);
+                now.has(writer);
+                // (the lines before a wrong one are read again)
+                (now.c.err.is_none() || renumber).then_some(())
+            }
+            Stage::Records => {
+                let mut all = lock(&in_order);
+                if let Some(ids) = &mut all.renumber {
+                    now.c = ids.place(std::mem::take(&mut now.c), placer);
+                    now.has(writer);
                 }
-                // spec 014 FR21: the chunk's ids are the next places, and each of its lines refers to
-                // earlier ones only.
-                if bail.load(Ordering::Relaxed)
-                    || !c.names.follow(names)
-                    || !c.levels.follow(levels)
-                    || !c.exprs.follow(n)
-                {
-                    bail.store(true, Ordering::Relaxed);
-                    break 'chunks;
-                }
-                let busy = std::time::Instant::now();
-                for (line, r) in std::mem::take(&mut c.recs) {
-                    if let Err(msg) = load.record(r, &c.ar) {
-                        (c.lines, c.err) = (line, Some(msg));
-                        break;
-                    }
-                }
-                records_busy += busy.elapsed();
-                lines += c.lines;
-                if let Some(msg) = c.err.take() {
-                    wrong = Some(msg);
-                    bail.store(true, Ordering::Relaxed);
-                    break 'chunks;
-                }
-                names += c.names.seen;
-                levels += c.levels.seen;
-                let (lo, hi) = (n, n + c.exprs.seen);
-                // The chunk's parser wrote exactly these ids (and the fixer holds them): none when
-                // it has no expressions.
-                let held = match handed {
-                    Ok(h)
-                        if h.as_ref().map(Held::range)
-                            == (lo < hi).then_some(lo as u32..hi as u32) =>
-                    {
-                        h
-                    }
-                    _ => {
-                        bail.store(true, Ordering::Relaxed);
-                        break 'chunks;
-                    }
-                };
-                n = hi;
-                let placed = (lo as u32, hi as u32, held);
-                if btx.send((consumed as u32, c, placed)).is_err() {
-                    bail.store(true, Ordering::Relaxed);
-                    break 'chunks;
-                }
-                consumed += 1;
-                to.records_at.store(consumed, Ordering::Release);
-                let _g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
-                gate.1.notify_all();
+                now.ids = all.takes(&mut now.c)?;
+                // The chunk's parser wrote exactly these ids: none when it has no expressions.
+                let held = now.held.as_ref().map(Held::range);
+                let its = (!now.ids.is_empty()).then(|| now.ids.clone());
+                (now.is_one_range && held == its).then_some(())
+            }
+            Stage::FixUp => {
+                let c = std::mem::take(&mut now.c);
+                let is_right = fix_up(&store, &maps, &c, k as u32, &c.fix, now.held.as_mut());
+                now.written = now.held.take().map(Held::written);
+                is_right.then_some(())
+            }
+            Stage::Publish => match now.written.take() {
+                Some(its) => bulk.publish(its).then_some(()),
+                None => Some(()),
+            },
+            Stage::Build => {
+                let built = store.bulk_build_exprs_ready(now.ids.start, now.ids.end);
+                now.rest = built.ok()?;
+                Some(())
+            }
+            Stage::Rest => {
+                let rest = std::mem::take(&mut now.rest);
+                let built = store.bulk_build_exprs_rest(now.ids.start, now.ids.end, &rest);
+                built.ok()
             }
         }
-        t_parsed = std::time::Instant::now();
-        drop(btx);
-        // A worker waiting for the chunks before to be interned ends on a read given up.
-        {
-            let _g = gate.0.lock().unwrap_or_else(|p| p.into_inner());
-            gate.1.notify_all();
-        }
-        publisher.join().expect("publisher thread");
-        t_built = build_threads
-            .into_iter()
-            .map(|h| h.join().expect("builder thread"))
-            .max()
-            .unwrap_or(t_parsed);
-    });
-    if bail.load(Ordering::Relaxed) || consumed != n_chunks {
-        return match wrong {
-            Some(msg) => err(Some(lines + 1), msg),
+    };
+    let bail = AtomicBool::new(false);
+    let steps = Steps::new(n_chunks, AHEAD);
+    slean_base::desks::steps(
+        slean_base::desks::Kind::default(),
+        steps.all.len(),
+        |i| steps.needs(i),
+        ReadBuf::default,
+        |rb, i| {
+            let (stage, k) = steps.all[i];
+            if !bail.load(Ordering::Relaxed) && step(rb, stage, k).is_none() {
+                bail.store(true, Ordering::Relaxed);
+            }
+        },
+    );
+    let t_built = Instant::now();
+    // What holds ids goes first: nothing holds one once the bulk load ends.
+    drop(handed);
+    let all = in_order
+        .into_inner()
+        .unwrap_or_else(PoisonError::into_inner);
+    if bail.load(Ordering::Relaxed) || all.chunks != n_chunks {
+        return match all.wrong {
+            Some(msg) => err(Some(all.lines + 1), msg),
             None => err(None, MISPLACED),
         };
     }
-    // The channels that carried held ids go first: nothing holds an id once the bulk load ends.
-    drop((rx, brx));
     drop(bulk);
-    let Load { decls, meta, .. } = load;
-    let t3 = std::time::Instant::now();
-    // The index takes as many threads as the pipeline before it ran (the parsers, the
-    // records thread, the fixers and the builder), now or after the read.
+    let (n, lines) = (all.exprs as u32, all.lines);
+    let Load { decls, meta, .. } = all.load;
+    let t3 = Instant::now();
+    // The index is built now or after the read.
     if opts.defer_index {
-        store.bulk_publish_exprs_unindexed(n as u32);
+        store.bulk_publish_exprs_unindexed(n);
     } else {
-        store.bulk_index_exprs_and_publish(n as u32, 2 * threads);
+        store.bulk_index_exprs_and_publish(n);
     }
     if let Some(t) = &times {
         t.write(&format!(
-            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}\n",
-            t_parsed - t0,
-            t_built.saturating_duration_since(t_parsed),
+            "read phases: parse and records {:.2?} (records interned in {:.2?}), builder done {:.2?} later, index {:.2?}\n",
+            all.done - t0,
+            all.busy,
+            t_built.saturating_duration_since(all.done),
             t3.elapsed()
         ));
     }
     let store = if opts.defer_index {
-        store.freeze_deferring_expr_index(n as u32, 2 * threads)
+        store.freeze_deferring_expr_index(n)
     } else {
         store.freeze()
     };
@@ -1295,6 +1246,10 @@ fn read_with(
         decls,
         lines,
     })
+}
+
+fn lock<T>(m: &slean_base::sync::Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Translates the expressions of chunk `k` (`c`), which `held` holds (the ids its parser wrote),

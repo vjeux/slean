@@ -8,7 +8,7 @@
 
 use super::store::{Ac, Constraints};
 use crate::data::vocab::expr::app_fn;
-use crate::grind::handles::{Res, config, grind_ctx, meta, sym, trace};
+use crate::grind::handles::{Res, config, meta, sym, trace};
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
 use crate::grind::solver_store;
@@ -522,11 +522,6 @@ pub fn has_neutral(m: &mut ACM<'_>) -> Res<bool> {
 /// `isIdempotent`.
 pub fn is_idempotent(m: &mut ACM<'_>) -> Res<bool> {
     Ok(get_struct(m)?.idempotent_inst_q().get().is_some())
-}
-
-#[allow(dead_code)]
-fn _ctx(g: &mut GoalM<'_>) -> bool {
-    grind_ctx(g).config().ring()
 }
 
 type NameHashSet = lean_types::lean_std::data::hash_set::basic::HashSet<Name>;

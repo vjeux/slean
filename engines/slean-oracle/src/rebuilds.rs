@@ -651,14 +651,9 @@ impl Side<'_> {
 
     /// `program args` in the workspace `root`, with this side's environment.
     fn spec(&self, root: &Path, program: PathBuf, args: &[&str]) -> Spec {
-        let mut path = std::ffi::OsString::from(&self.bin);
-        if let Some(p) = std::env::var_os("PATH") {
-            path.push(":");
-            path.push(p);
-        }
         let spec = toolchain::clean_env(Spec::new(program, root))
             .args(args)
-            .env("PATH", path)
+            .env("PATH", toolchain::path_with(&self.bin))
             .timeout(STEP_TIMEOUT);
         let spec = match (&self.ctx.slean, self.slean) {
             (Some(sl), true) => {
@@ -1082,24 +1077,22 @@ impl Side<'_> {
     }
 }
 
-/// Makes `dir` a git repository of one commit, the same on both sides: its revision.
+/// Makes `dir` a git repository of one commit, the same on both sides and in every run: its revision, which Lake prints. (The caller's
+/// `GIT_AUTHOR_NAME` and the like go before any configuration. A run without them was compared with a kept result of one with them.)
 fn commit(dir: &Path) -> Result<String, String> {
     let git = |args: &[&str]| -> Result<String, String> {
-        let o = std::process::Command::new("git")
-            .args([
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
+        let mut git = std::process::Command::new("git");
+        for who in ["AUTHOR", "COMMITTER"] {
+            git.env(format!("GIT_{who}_NAME"), "t")
+                .env(format!("GIT_{who}_EMAIL"), "t@t")
+                .env(format!("GIT_{who}_DATE"), "2026-01-01T00:00:00Z");
+        }
+        let o = git
+            .args(["-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(dir)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
-            .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
             .output()
             .map_err(|e| format!("git: {e}"))?;
         match o.status.success() {
@@ -2004,6 +1997,42 @@ mod tests {
         let words = [&link, &real].map(|p| without_paths(&of(p), &paths));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(words, ["`<toolchain>/bin/lake setup-file` failed"; 2]);
+    }
+
+    /// spec 040 FR93: a package's revision is the same whoever runs the oracle: what `git` itself gives a commit of this one file by `t`, on
+    /// the first of January 2026.
+    #[test]
+    fn a_package_s_revision_doesn_t_say_who_ran_it() {
+        const DIR: &str = "SLEAN_TEST_COMMITS";
+        if let Some(dir) = std::env::var_os(DIR) {
+            println!("revision {}", commit(Path::new(&dir)).unwrap());
+            return;
+        }
+        let top = std::env::temp_dir().join(format!("slean-revision-{}", std::process::id()));
+        for who in [None, Some("somebody")] {
+            let dir = top.join(who.unwrap_or("nobody"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("A.lean"), "def a := 1\n").unwrap();
+            let mut run = std::process::Command::new(std::env::current_exe().unwrap());
+            run.args(["--exact", "--nocapture"])
+                .arg("rebuilds::tests::a_package_s_revision_doesn_t_say_who_ran_it")
+                .env(DIR, &dir);
+            for name in [
+                "GIT_AUTHOR_NAME",
+                "GIT_AUTHOR_EMAIL",
+                "GIT_COMMITTER_NAME",
+                "GIT_COMMITTER_EMAIL",
+            ] {
+                match who {
+                    Some(who) => run.env(name, who),
+                    None => run.env_remove(name),
+                };
+            }
+            let out = String::from_utf8(run.output().unwrap().stdout).unwrap();
+            let is = "revision 07a958442f97e5ccd160772b52c274dc03cf63c7";
+            assert!(out.contains(is), "{who:?}: {out}");
+        }
+        let _ = std::fs::remove_dir_all(&top);
     }
 
     /// spec 040 FR93: a scenario's files, edits (the old text exactly once), deletions and steps.

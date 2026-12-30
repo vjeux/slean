@@ -359,7 +359,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             None,
             false,
             |mm, xs, body| {
-                let body = crate::meta::basic_misc::exports::eta_expand(mm, body)?;
+                let body = crate::meta::basic_misc::eta_expand(mm, body)?;
                 let xs = LArray::from_vec(xs.to_vec());
                 crate::meta::binding::mk_lambda_fvars(
                     mm,

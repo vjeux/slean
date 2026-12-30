@@ -1,5 +1,6 @@
 //! Helpers shared by the `PreDefinition` ports: Lean's `MetaM` idioms on the safe API.
 
+pub(crate) use crate::compiler::lcnf::types::caught;
 use crate::core::rt::message::{MessageData, of_expr};
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::Format;
@@ -65,13 +66,6 @@ pub(crate) fn get_bang(xs: &[Expr], i: usize) -> Expr {
             expr_default()
         }
     }
-}
-
-/// Whether a `try … catch` handler sees `ex` (`Core.tryCatch` rethrows interrupts and runtime
-/// exceptions).
-pub(crate) fn caught(ex: &Exception) -> bool {
-    use lean_obj::except::LeanException;
-    !(ex.is_interrupt() || ex.is_runtime())
 }
 
 /// `throwError msg` in `MetaM`.

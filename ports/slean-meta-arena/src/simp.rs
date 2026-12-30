@@ -1887,7 +1887,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         let pty = crate::infer::infer_type(chk, p)?;
         let pty = inst(chk, pty);
         let of_x = crate::assign::lctx_code(chk, x).expect("a variable");
-        if crate::assign::depends_on(chk, pty, &[of_x]) {
+        if crate::assign::depends_on(chk, &[pty], &[of_x]) {
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;

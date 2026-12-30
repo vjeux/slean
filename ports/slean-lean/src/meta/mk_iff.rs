@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub(crate) use crate::core::rt::defaults::term_context as default_term_context;
 use crate::core::rt::message::MessageData;
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
@@ -847,33 +848,6 @@ fn constructor_stx(info: SourceInfo) -> Syntax {
         &info,
         name!("Lean.Parser.Tactic.constructor"),
         vec![stx_atom(&info, "constructor")],
-    )
-}
-
-/// `Term.Context {}` (the default `TermElabM.run` uses).
-pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::TreeMapExt as _;
-    lean_types::lean::elab::term::term_elab_m::Context::mk(
-        lean_types::Option::none(),
-        List::nil(),
-        true,
-        true,
-        lean_types::Option::none(), // `autoBoundImplicitForbidden := fun _ => false`
-        Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
-        TreeMap::<Name, Name>::empty().into_obj(),
-        TreeMap::<Name, Expr>::empty().into_obj(),
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        lean_types::Option::none(),
-        true,
-        false,
-        true,
-        LArray::new(),
     )
 }
 

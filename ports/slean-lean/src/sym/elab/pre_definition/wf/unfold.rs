@@ -428,7 +428,7 @@ pub fn mk_unfold_eq(
                             lean_types::Option::none(),
                             true,
                         );
-                        let proof = crate::simp::types::exports::mk_congr(m, head, extra)?;
+                        let proof = crate::simp::types::mk_congr(m, &head, &extra)?;
                         let mvar_id = crate::simp::main::apply_simp_result_to_target(
                             m, mvar_id, &ty, &proof,
                         )?;

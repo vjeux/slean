@@ -7,6 +7,7 @@ use slean_test_env::slean_tool;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 
 /// A directory of the test's own, gone when it drops.
 struct Dir(PathBuf);
@@ -394,6 +395,21 @@ impl Repl {
         }
     }
 
+    /// The session is ended by force once `after` is over, unless what this gives is gone by then: one that stands still fails its test, and doesn't hold it for good.
+    fn ends_after(&self, after: Duration) -> std::sync::mpsc::Sender<()> {
+        let (goes, is_gone) = std::sync::mpsc::channel::<()>();
+        let id = self.child.id();
+        std::thread::spawn(move || {
+            if is_gone.recv_timeout(after) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                let _ = std::process::Command::new("kill")
+                    .arg("-9")
+                    .arg(id.to_string())
+                    .status();
+            }
+        });
+        goes
+    }
+
     fn ask(&mut self, request: Value) -> Value {
         self.send(&[request]);
         self.answer()
@@ -712,6 +728,157 @@ fn an_import_waits_for_one_that_was_left_alone() {
     let a = r.ask(json!({"proofState": 0, "tactic": "set_option trace.late true in rfl"}));
     assert_eq!(a["proofStatus"], "Completed", "{a}");
     assert_eq!(r.end(), (Some(0), String::new()));
+}
+
+/// spec 034 FR9, spec 010 FR118: a tactic and a command that never end, in a batch and alone: each is answered with a timeout, and the session goes on after more of them than it has threads. (Each
+/// held one of Lean's workers for good, in the released 1.26.0 and 1.27.0: after as many as there were the session never answered again.)
+#[test]
+fn a_session_outlives_what_never_ends() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("never-ends");
+    let tactic = "run_tac do repeat (pure () : Lean.Elab.Tactic.TacticM Unit)";
+    let command = "run_cmd do repeat (pure () : Lean.Elab.Command.CommandElabM Unit)";
+    for threads in [1, 2] {
+        let mut c = slean_tool(&toolchain, "repl");
+        c.current_dir(&dir.0)
+            .env_remove("SLEAN_REPL_SERVER")
+            .env("LEAN_NUM_THREADS", threads.to_string());
+        let mut r = Repl::of(c);
+        let stops = r.ends_after(Duration::from_secs(240));
+        let start = "import Lean\ntheorem t : 1 + 1 = 2 := by\n  sorry";
+        assert_eq!(r.ask(json!({"cmd": start}))["env"], 0);
+        let is_late = |a: &Value| a["slean"]["timeout"] == true;
+        let mut env = 0;
+        for round in 0..threads + 2 {
+            let on = |cmd: &str| json!({"cmd": cmd, "env": 0});
+            let ordinary = ["def a := 1", "theorem b : 2 + 2 = 4 := by decide"];
+            let commands = [on(command), on(ordinary[0]), on(ordinary[1])];
+            let a = r.ask(json!({"slean": {"timeoutMs": 300, "commands": commands}}));
+            let results = a["slean"]["results"].as_array().unwrap();
+            assert!(is_late(&results[0]), "{threads}, {round}: {a}");
+            assert_eq!([&results[1]["env"], &results[2]["env"]], [env + 1, env + 2]);
+            let a = r.ask(json!({"proofState": 0, "slean": {"timeoutMs": 300, "tactics": ["rfl", tactic, "decide"]}}));
+            let results = a["slean"]["results"].as_array().unwrap();
+            assert!(is_late(&results[1]), "{threads}, {round}: {a}");
+            for k in [0, 2] {
+                assert_eq!(
+                    results[k]["proofStatus"], "Completed",
+                    "{threads}, {round}: {a}"
+                );
+            }
+            // each by itself, too
+            let a = r.ask(json!({"cmd": command, "env": 0, "slean": {"timeoutMs": 300}}));
+            assert!(is_late(&a), "{threads}, {round}: {a}");
+            let a = r.ask(json!({"proofState": 0, "tactic": tactic, "slean": {"timeoutMs": 300}}));
+            assert!(is_late(&a), "{threads}, {round}: {a}");
+            // one that names an environment of its own batch is checked in its turn, with the same limit
+            let on = |env: u64, cmd: &str| json!({"cmd": cmd, "env": env});
+            let commands = [
+                on(0, "def d := 1"),
+                on(env + 3, command),
+                on(env + 3, "def e := d"),
+            ];
+            let a = r.ask(json!({"slean": {"timeoutMs": 300, "commands": commands}}));
+            let results = a["slean"]["results"].as_array().unwrap();
+            assert!(is_late(&results[1]), "{threads}, {round}: {a}");
+            assert_eq!([&results[0]["env"], &results[2]["env"]], [env + 3, env + 4]);
+            // and what the reference REPL has: a command after all these, whose proof is a task of Lean's
+            env += 5;
+            let a = r.ask(
+                json!({"cmd": "theorem c : ∀ n : Nat, n + 0 = n := by intro n; rfl", "env": 0}),
+            );
+            assert_eq!(a["env"], env, "{threads}, {round}: {a}");
+        }
+        assert_eq!(r.end(), (Some(0), String::new()));
+        drop(stops);
+    }
+}
+
+/// spec 034 FR9, spec 010 FR118: what a program has registered with a cancel token runs as that is set or goes, and may never end: for a tactic and a command that run past their limit, for a tactic
+/// that ends in time, and for what a tactic gives that came too late. The session goes on after more of each than it has threads. (It ran on the thread that waits for all of them. By alloc-proof.)
+#[test]
+fn a_session_outlives_what_a_cancel_token_calls() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("tokens");
+    let spins = "(do repeat (IO.sleep 100))";
+    let with = |token: &str, then: &str| {
+        format!("(do\n  if let some tk := {token}.cancelTk? then\n    tk.onSet {spins}\n  {then})")
+    };
+    let of_tactic = "(← readThe Lean.Core.Context)";
+    let asks = "repeat (Lean.Core.checkInterrupted : Lean.CoreM Unit)";
+    let late = format!("run_tac {}", with(of_tactic, asks));
+    let in_time = format!("((run_tac {}); rfl)", with(of_tactic, "pure ()"));
+    let of_its_own = format!(
+        "run_tac (do\n  let tk ← IO.CancelToken.new\n  tk.onSet {spins}\n  \
+         Lean.logInfo (.lazy fun _ => do let _ ← tk.isSet; return m!\"x\")\n  IO.sleep 600)"
+    );
+    let asks = "repeat (Lean.Elab.Command.liftCoreM Lean.Core.checkInterrupted : \
+                Lean.Elab.Command.CommandElabM Unit)";
+    let command = format!("run_cmd {}", with("(← read)", asks));
+    let tactic =
+        |t: &str, ms: u32| json!({"proofState": 0, "tactic": t, "slean": {"timeoutMs": ms}});
+    let limited = json!({"cmd": command, "env": 0, "slean": {"timeoutMs": 300}});
+    let requests = [
+        (tactic(&late, 300), true),
+        (tactic(&in_time, 20_000), false),
+        (tactic(&of_its_own, 300), true),
+        (limited, true),
+    ];
+    for threads in [1, 2] {
+        for (request, is_late) in &requests {
+            let mut c = slean_tool(&toolchain, "repl");
+            c.current_dir(&dir.0)
+                .env_remove("SLEAN_REPL_SERVER")
+                .env("LEAN_NUM_THREADS", threads.to_string());
+            let mut r = Repl::of(c);
+            let stops = r.ends_after(Duration::from_secs(120));
+            let start = "import Lean\ntheorem t : 1 + 1 = 2 := by\n  sorry";
+            assert_eq!(r.ask(json!({"cmd": start}))["env"], 0);
+            for round in 0..threads + 2 {
+                let a = r.ask(request.clone());
+                let how = format!("{threads} threads, round {round}, {request}: {a}");
+                match is_late {
+                    true => assert_eq!(a["slean"]["timeout"], true, "{how}"),
+                    false => assert_eq!(a["proofStatus"], "Completed", "{how}"),
+                }
+                let a = r.ask(tactic("rfl", 20_000));
+                assert_eq!(a["proofStatus"], "Completed", "{how}, then {a}");
+            }
+            // (its end waits for what goes with its last environment, as the reference's does)
+            r.child.kill().unwrap();
+            r.child.wait().unwrap();
+            drop(stops);
+        }
+    }
+}
+
+/// spec 034 FR9: a command on an earlier environment imports nothing, and waits for no import: neither where one that never ends was left alone, with a limit of its own or without one.
+#[test]
+fn an_import_that_never_ends_holds_up_no_command() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("endless-import");
+    let endless = "import Lean\ninitialize do\n  repeat (IO.sleep 100)\n";
+    build_module(&toolchain, &dir.0, "Endless", endless);
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    let stops = r.ends_after(Duration::from_secs(120));
+    assert_eq!(r.ask(json!({"cmd": "def a := 1"}))["env"], 0);
+    let left_alone = json!({"slean": {"timeoutMs": 300, "commands": [{"cmd": "import Endless"}]}});
+    for n in 0..2 {
+        let a = r.ask(left_alone.clone());
+        assert_eq!(a["slean"]["results"][0]["slean"]["timeout"], true, "{a}");
+        let a = r.ask(json!({"cmd": "def b := a", "env": 0}));
+        assert_eq!(a, json!({"env": 2 * n + 1}));
+        let a = r.ask(json!({"cmd": "def c := a", "env": 0, "slean": {"timeoutMs": 20_000}}));
+        assert_eq!(a, json!({"env": 2 * n + 2}));
+    }
+    assert_eq!(r.end(), (Some(0), String::new()));
+    drop(stops);
 }
 
 /// spec 011 FR30: two packages whose configurations are Lean files, the first of which imports a module that registers

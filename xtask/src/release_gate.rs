@@ -4,8 +4,9 @@
 //! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
 //!   release's commit: Lean's tests with no unexplained failure, the adversarial soundness corpus
 //!   against stock Lean, stock Lean's `leanchecker` on the archive's library, a `lake build` in
-//!   which some modules end in the middle ([`crate::errors_alone`]), and what the training left as slow as it was, or made slower
-//!   (`xtask op-bench --untrained`). `release gate` runs each check and writes its verdict; `--merge` joins the
+//!   which some modules end in the middle ([`crate::errors_alone`]), what the training left as slow as it was, or made slower
+//!   (`xtask op-bench --untrained`), and what got slower since the release before (`xtask op-bench --older`, `small-modules-over-mathlib --many`).
+//!   `release gate` runs each check and writes its verdict; `--merge` joins the
 //!   gate jobs' verdicts into the one `release publish --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
@@ -24,8 +25,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,own-files,training,lean-tests]
-               [--shard I/N] [--stock DIR] [--untrained DIR] [--out DIR]
+pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,own-files,training,older-operations,older-modules,lean-tests]
+               [--shard I/N] [--stock DIR] [--untrained DIR] [--older DIR] [--mathlib DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
       target/slean-gate). ARCHIVE (a Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
@@ -34,7 +35,11 @@ pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soun
       the middle fails alone (errors-alone: `cargo xtask errors-alone`), no file that slean leaves holds
       addresses (own-files: `cargo xtask own-files-check`), nothing that the training didn't run is slower than in a build without one
       (training: `cargo xtask op-bench --untrained`, beside --untrained DIR, by default target/slean-ordinary, which is built where it
-      isn't there), and Lean's tests
+      isn't there), no operation got much slower since slean's release before (older-operations: `cargo xtask op-bench --older`), nor did
+      a build of 1,000 small modules over Mathlib, nor of 3,000 that `import Lean` alone, with all processors (older-modules:
+      `small-modules-over-mathlib --many`, over
+      --mathlib DIR, by default the oracle's), both beside that release for the same Lean as it's published, --older DIR, by default
+      downloaded, or taken from the directory with its archive that SLEAN_RELEASE_BEFORE names; and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --strict`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
@@ -45,12 +50,14 @@ pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soun
 
 /// spec 035 FR34: the checks of an archive (`release gate ARCHIVE`), in the order they run: a release's verdict must hold
 /// every one, passed.
-pub const CHECKS: [&str; 6] = [
+pub const CHECKS: [&str; 8] = [
     "stock-leanchecker",
     "soundness-corpus",
     "errors-alone",
     "own-files",
     "training",
+    "older-operations",
+    "older-modules",
     "lean-tests",
 ];
 
@@ -870,6 +877,14 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
     slean_test_env::is_stock_of(&dir, lean).map(|()| dir)
 }
 
+/// spec 004 FR84, FR91: slean's release before, for the same Lean: `--older DIR`, or as it's published ([`release_before`]).
+fn older(root: &Path, args: &Args) -> Result<PathBuf, String> {
+    match args.value("older") {
+        Some(dir) => std::path::absolute(dir).map_err(|e| format!("{dir}: {e}")),
+        None => release_before(root, &root.join("target/slean-release-before")),
+    }
+}
+
 /// spec 004 FR21: a toolchain of this commit into which no training went: `--untrained DIR`, or the ordinary one that a release's
 /// machine has built for its library, or one that's built now.
 fn untrained(root: &Path, args: &Args) -> Result<PathBuf, String> {
@@ -886,6 +901,80 @@ fn untrained(root: &Path, args: &Args) -> Result<PathBuf, String> {
         slean
     })?;
     Ok(root.join("target/slean-toolchain"))
+}
+
+/// slean's release before what's checked out here, for the same Lean: the last whose line `rebuilds`, slean-base's `rebuilds.txt`, has with something after it.
+/// (A release's own commit ends with that release's line.)
+fn number_before(rebuilds: &str) -> Option<&str> {
+    let lines: Vec<&str> = slean_base::made::lines(rebuilds).collect();
+    let before = lines.split_last().map(|(_, before)| before)?;
+    before.iter().rev().find_map(|l| l.strip_prefix("release "))
+}
+
+/// The toolchain of slean's release before, in `dir`: as it's published, from GitHub or, where `SLEAN_RELEASE_BEFORE` names it, from a directory with its archive
+/// (`slean-4.36.0-slean.1.27.0-linux.tar.zst`). It's unpacked anew where another one lies there.
+fn release_before(root: &Path, dir: &Path) -> Result<PathBuf, String> {
+    let file = root.join("engines/slean-base/rebuilds.txt");
+    let rebuilds =
+        std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let number =
+        number_before(&rebuilds).ok_or_else(|| format!("{}: no release before", file.display()))?;
+    let lean = slean_base::lean_release::VERSION;
+    let release = slean_base::releases::Release { lean, number };
+    let is_it = |dir: &Path| {
+        let manifest = std::fs::read_to_string(dir.join(slean_base::releases::MANIFEST)).ok()?;
+        let tag = slean_base::json::Tree::of(&manifest).ok()?;
+        (tag.get("tag")?.as_str()? == release.tag()).then_some(())
+    };
+    if is_it(dir).is_some() {
+        return Ok(dir.to_path_buf());
+    }
+    crate::corpus::prepare::remove(dir)?;
+    let platform = slean_install::platform().ok_or("slean has no release for this machine")?;
+    let stem = slean_install::stem(&release.tag(), platform);
+    let archive = format!("{stem}.tar.zst");
+    let at = match std::env::var_os("SLEAN_RELEASE_BEFORE") {
+        Some(there) => PathBuf::from(there).join(&archive),
+        None => {
+            let at = dir.with_file_name(&archive);
+            let from = format!(
+                "https://github.com/{}/releases/download/{}",
+                slean_base::releases::REPO,
+                release.tag()
+            );
+            let curl = Path::new("curl");
+            let sums = dir.with_file_name(format!("{stem}.sums"));
+            slean_pack::cdn::curl(curl, &format!("{from}/SHA256SUMS"), &sums, false)?;
+            let said = std::fs::read_to_string(&sums).map_err(|e| e.to_string())?;
+            let want = slean_install::sums_entry(&said, &archive)
+                .ok_or_else(|| format!("{from}/SHA256SUMS: no {archive}"))?;
+            let check = |at: &Path| match slean_install::sha256_file(at)? {
+                got if got == want => Ok(()),
+                got => Err(format!(
+                    "{archive}: sha256 {got}, but SHA256SUMS says {want}"
+                )),
+            };
+            if !at.is_file() || check(&at).is_err() {
+                slean_pack::cdn::download(
+                    curl,
+                    &format!("{from}/{archive}"),
+                    &at,
+                    None,
+                    None,
+                    &check,
+                )?;
+            }
+            at
+        }
+    };
+    // (beside its place first: a run that ends in the middle leaves no toolchain there that says which it is and lacks its last files)
+    let part = dir.with_added_extension("part");
+    crate::corpus::prepare::remove(&part)?;
+    std::fs::create_dir_all(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+    slean_install::unpack_archive(&at, &part, &stem)?;
+    is_it(&part).ok_or_else(|| format!("{}: isn't {}", at.display(), release.tag()))?;
+    std::fs::rename(&part, dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    Ok(dir.to_path_buf())
 }
 
 /// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its
@@ -1153,6 +1242,33 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     .env("LEAN_SYSROOT", &stock)
                     .current_dir(&root);
                 run_check(cmd).map(|_| "no operation is slower than without a training".into())
+            }),
+            // (the archive's own programs, as a user has both: a build without a training looks slower than it is)
+            "older-operations" => timed(c, || {
+                let mut cmd = Command::new(&xtask);
+                cmd.args(["op-bench", "--older"])
+                    .arg(older(&root, args)?)
+                    .arg("--toolchain")
+                    .arg(&dest)
+                    .env("LEAN_SYSROOT", &stock)
+                    .current_dir(&root);
+                run_check(cmd)
+                    .map(|_| "no operation got much slower since the release before".into())
+            }),
+            "older-modules" => timed(c, || {
+                let mut cmd = Command::new(&xtask);
+                cmd.args(["small-modules-over-mathlib", "--many", "--older"])
+                    .arg(older(&root, args)?)
+                    .arg("--toolchain")
+                    .arg(&dest)
+                    .env("LEAN_SYSROOT", &stock)
+                    .current_dir(&root);
+                if let Some(mathlib) = args.value("mathlib") {
+                    cmd.arg("--mathlib").arg(mathlib);
+                }
+                run_check(cmd).map(|_| {
+                    "1,000 small modules over Mathlib, and 3,000 that import Lean alone, take no longer than with the release before".into()
+                })
             }),
             _ => {
                 let name = match shard {
@@ -1433,6 +1549,24 @@ mod tests {
         assert_eq!(issue_refs("(#2, #13) x#4 #5a &#35; #"), vec!["#2", "#13"]);
     }
 
+    /// spec 004 FR84, FR91: the release before is the last one with something after its line: on a release's own commit not that release.
+    #[test]
+    fn the_release_before_is_not_this_one() {
+        let main = "# what\nrelease 1.27.0\n2026-12-28\nrelease 1.28.0\n2026-12-29\n";
+        assert_eq!(number_before(main), Some("1.28.0"));
+        let its_own = "release 1.27.0\n2026-12-28\nrelease 1.28.0\n";
+        assert_eq!(number_before(its_own), Some("1.27.0"));
+        assert_eq!(
+            number_before("release 1.27.0\nrelease 1.28.0\n"),
+            Some("1.27.0")
+        );
+        assert_eq!(number_before("release 1.0.0\n"), None);
+        assert_eq!(number_before(""), None);
+        // (every branch's own file has one)
+        let here = include_str!("../../engines/slean-base/rebuilds.txt");
+        assert!(number_before(here).is_some());
+    }
+
     /// spec 035 FR34: a release's verdict lets it be published only when it names the release's tag
     /// and commit and every required check ran and passed; Lean's tests' parts join into one
     /// check that passes only when every part ran and passed.
@@ -1454,6 +1588,8 @@ mod tests {
                 check("errors-alone", true),
                 check("own-files", true),
                 check("training", true),
+                check("older-operations", true),
+                check("older-modules", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
             part(vec![check("lean-tests 2/2", true)]),

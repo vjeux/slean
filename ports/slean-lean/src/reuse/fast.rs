@@ -87,6 +87,15 @@ pub struct Moved {
     pub bytes: bool,
 }
 
+/// Whether the generators of names stand elsewhere where the commands below an edit begin (spec 043 FR38).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Numbers {
+    /// That of fresh names (`ngen`).
+    pub fresh: bool,
+    /// That of auxiliary declarations (`auxDeclNGen`).
+    pub aux: bool,
+}
+
 /// What the edited command changed, against the previous run, as recording keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Changed {
@@ -99,6 +108,13 @@ pub struct Changed {
     /// Extensions whose state changed, by fingerprint, with the keys that changed when only
     /// some keys did (`None`: any key may have).
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
+    /// Those of `exts` whose states the commands' own branch has otherwise, too, not the kernel's environment alone, which has what every proof added
+    /// on a branch of its own; and the keys that changed there.
+    pub own_exts: HashMap<Fp, Option<HashSet<Fp>>>,
+    /// The constants that one of the two runs has alone, and only on such a branch of a proof's, by fingerprints: what it had
+    /// worked out for a constant from above. No command below has them on its own branch, unless it asked for them itself. (Those under the name of the
+    /// proof's own theorem aren't among them: whoever looks for a name that he doesn't have asks the constant of the longest name before it.)
+    pub nested: HashSet<Fp>,
     /// Extensions whose states a constant left otherwise on the branch that it was made on, each with the constant, by fingerprints.
     pub branches: HashSet<(Fp, Fp)>,
     /// The constants with which something else is kept now for what's worked out of them later, by fingerprints.
@@ -107,6 +123,8 @@ pub struct Changed {
     pub names: HashMap<Fp, Name>,
     /// Where the later commands stand now.
     pub moved: Moved,
+    /// Whether the later commands' fresh names begin with another number now, and their auxiliary declarations that the file's own counter names.
+    pub numbers: Numbers,
     /// Whether what the later commands leave stays, too: their constants, states and info trees, not their messages alone.
     pub given_back: bool,
     /// Whether the later commands' recordings are another process's (a loaded snapshot's).
@@ -152,7 +170,13 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
         Read::Consts { part } => format!("{part:?} of every constant"),
         Read::Ext { ext } => format!("extension {}", named(ext)),
         Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
-        Read::Branch { of, .. } => format!("an extension's state on the branch of {}", named(of)),
+        Read::OwnConst { name, part } => format!("{part:?} of its branch's {}", named(name)),
+        Read::Checked { name, part } => format!("{part:?} of the kernel's {}", named(name)),
+        Read::OwnExt { ext } => format!("its branch's extension {}", named(ext)),
+        Read::OwnExtKey { ext, .. } => format!("a key of its branch's extension {}", named(ext)),
+        Read::Branch { of, .. } | Read::OwnBranch { of, .. } => {
+            format!("an extension's state on the branch of {}", named(of))
+        }
         Read::Realized { for_const } => format!("what's kept to work out of {}", named(for_const)),
         other => format!("{other:?}")
             .split([' ', '{'])
@@ -165,10 +189,13 @@ pub fn read_name(r: &Read, changed: &Changed) -> String {
 /// Whether the read `r` may see what `changed` lists.
 pub fn conflicts(r: &Read, changed: &Changed) -> bool {
     match *r {
-        Read::Const { name, part } => changed
+        Read::Const { name, part } | Read::Checked { name, part } => changed
             .consts
             .get(&name)
             .is_some_and(|&first| part >= first),
+        Read::OwnConst { name, part } => {
+            !changed.nested.contains(&name) && conflicts(&Read::Const { name, part }, changed)
+        }
         Read::Consts { part } => {
             changed.const_set || changed.consts.values().any(|&first| part >= first)
         }
@@ -178,10 +205,19 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             Some(None) => true,
             None => false,
         },
+        Read::OwnExt { ext } => changed.own_exts.contains_key(&ext),
+        Read::OwnExtKey { ext, key } => {
+            let keys = changed.own_exts.get(&ext);
+            keys.is_some_and(|keys| keys.as_ref().is_none_or(|keys| keys.contains(&key)))
+        }
         Read::Branch { ext, of } => {
             let first = changed.consts.get(&of);
             changed.branches.contains(&(ext, of)) || first.is_some_and(|&p| p <= ConstPart::Kind)
         }
+        Read::OwnBranch { ext, of } if changed.nested.contains(&of) => {
+            changed.branches.contains(&(ext, of))
+        }
+        Read::OwnBranch { ext, of } => conflicts(&Read::Branch { ext, of }, changed),
         Read::Index { index, .. } | Read::IndexAll { index, .. } => {
             changed.exts.contains_key(&index)
         }
@@ -189,10 +225,10 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             let first = changed.consts.get(&for_const);
             changed.realized.contains(&for_const) || first.is_some_and(|&p| p <= ConstPart::Kind)
         }
-        // Compared directly: the options and scopes, the name generators, the environment.
-        Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
-            false
-        }
+        // Compared directly: the options and scopes, the environment.
+        Read::Option { .. } | Read::IoEnv { .. } | Read::TcCache { .. } => false,
+        Read::FreshIdBase => changed.numbers.fresh,
+        Read::AuxNames => changed.numbers.aux,
         Read::Position => changed.moved.lines,
         Read::Byte => changed.moved.bytes,
         Read::Label => changed.moved.lines && changed.given_back,
@@ -209,11 +245,17 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
 /// compares what recordings do not cover (the command state's scopes, options and name generators,
 /// the line numbers) before it trusts this.
 pub fn conflict(rec: &Recording, changed: &Changed) -> Option<String> {
-    rec.parts().find_map(|r| conflict_of_part(r, changed))
+    rec.parts()
+        .find_map(|r| conflict_of_part(r, changed, |_| false))
 }
 
-/// [`conflict`] for one part of a command's recording: what the command did itself, or its linters.
-pub fn conflict_of_part(rec: &Recording, changed: &Changed) -> Option<String> {
+/// [`conflict`] for one part of a command's recording: what the command did itself, or its linters. `again`: whether a command between the edit and this
+/// one gave the read the same answer in either run.
+pub fn conflict_of_part(
+    rec: &Recording,
+    changed: &Changed,
+    again: impl Fn(&Read) -> bool,
+) -> Option<String> {
     if changed.foreign {
         return Some("ran in a process with a library's native code".into());
     }
@@ -222,7 +264,7 @@ pub fn conflict_of_part(rec: &Recording, changed: &Changed) -> Option<String> {
     }
     rec.reads
         .iter()
-        .find(|(r, _)| conflicts(r, changed))
+        .find(|(r, _)| conflicts(r, changed) && !again(r))
         .map(|(r, _)| format!("read {}", read_name(r, changed)))
 }
 

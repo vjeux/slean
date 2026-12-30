@@ -47,8 +47,8 @@ fn only_what_stands_below_the_edit_moves() {
     assert_eq!(place(longer, &big), Some(after));
 }
 
-/// spec 043 FR24: lines alone move where the first command below the edit is the first on its line, indented as before.
-/// Behind another one its columns move too, by the edit's letters: "é" has as many bytes as "ab".
+/// spec 043 FR24: lines alone move where the same stands before the first command below the edit on its line: blanks, or what the
+/// parser gave up at. Behind an edit there its columns move too, by the edit's letters: "é" has as many bytes as "ab".
 #[test]
 fn a_command_that_shares_a_line_with_the_edit_is_no_later_one() {
     let shift = |old: &str, new: &str| {
@@ -57,10 +57,12 @@ fn a_command_that_shares_a_line_with_the_edit_is_no_later_one() {
     };
     assert!(shift("a\nbelow\n", "a\n\nb\nbelow\n"));
     assert!(shift("  a\n  below\n", "  a\nb\n  below\n"));
+    assert!(shift("a\nb below\n", "a\n\nb below\n"));
+    assert!(shift("a\nb below\n", "aa\nb below\n"));
     for (old, new) in [
         ("a below\n", "aaa below\n"),
         ("é below\n", "ab below\n"),
-        ("a\nb below\n", "a\n\nb below\n"),
+        ("a\nb below\n", "a\nbb below\n"),
         ("a\n  below\n", "a\n    below\n"),
         ("a\nbelow\n", "a below\n"),
         ("a below\n", "a\nbelow\n"),

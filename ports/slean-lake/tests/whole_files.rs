@@ -5,10 +5,11 @@
 use slean_cadical as _;
 use slean_lean_capi as _;
 
-use lean_obj::{LByteArray, LString, Value as _};
+use lean_obj::{LArray, LByteArray, LString, Obj, Value as _};
 use lean_types::ByteArray;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io_error::{Error, ErrorApi as _};
+use slean_lake::build::actions::{compile_exe, compile_o, compile_shared_lib, compile_static_lib};
 use slean_lake::util::io::{copy_whole, write_bin_file_if_new, write_file_if_new, write_whole};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -126,4 +127,85 @@ fn a_file_whose_last_bytes_find_no_room_is_not_there() {
     assert_eq!(made[0], (true, Some(ROOM as u64)));
     assert_eq!(made[1..], [(false, None); 5]);
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// spec 017 FR77: the system's own compiler, archiver and linker make the same file under the other name as under the right one, whenever they do: an object, an archive, a
+/// library, a program. And what a Mac's library is called is its own name. (Red first: an archive said when it was made.)
+#[test]
+fn the_systems_own_tools_make_the_same_file_again() {
+    let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+    init();
+    let dir = std::env::temp_dir().join(format!("slean-own-tools-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let at = |name: &str| FilePath::mk(LString::new(&dir.join(name).to_string_lossy()));
+    std::fs::write(dir.join("one.c"), "int one(void) { return 1; }\n").unwrap();
+    std::fs::write(dir.join("main.c"), "int main(void) { return 0; }\n").unwrap();
+    let args = |args: &[&str]| -> LArray<LString> {
+        LArray::from_vec(args.iter().map(|a| LString::new(a)).collect())
+    };
+    let (cc, ar) = if cfg!(windows) {
+        ("clang", "llvm-ar")
+    } else {
+        ("cc", "ar")
+    };
+    let tool = |name: &str| FilePath::mk(LString::new(name));
+    let object = dir.join("one.o").display().to_string();
+    let make = |by_its_name: bool| -> Vec<Vec<u8>> {
+        // (an option that names the file has it made in its own place)
+        let more: &[&str] = if by_its_name { &["-MMD"] } else { &[] };
+        let log = || LArray::<Obj>::new().into_obj();
+        let right = |r: Obj| {
+            let c = r.ctor().unwrap();
+            let said = LArray::<Obj>::cast_ref(c.field(1));
+            let said = said.iter().map(|e| {
+                let text = LString::cast_ref(e.ctor().unwrap().field(0));
+                text.as_str().to_string()
+            });
+            assert_eq!(c.tag(), 0, "{:?}", said.collect::<Vec<_>>());
+        };
+        let pic = args(&[&["-c", "-fPIC"][1..], more].concat());
+        right(compile_o(at("one.o"), at("one.c"), &pic, tool(cc), log()));
+        let objects = LArray::from_vec(vec![at("one.o")]);
+        right(compile_static_lib(
+            at("libone.a"),
+            objects,
+            tool(ar),
+            false,
+            log(),
+        ));
+        let of_one = args(&[&[&*object], more].concat());
+        right(compile_shared_lib(
+            at("libone.so"),
+            &of_one,
+            tool(cc),
+            log(),
+        ));
+        let main = dir.join("main.c").display().to_string();
+        let of_main = args(&[&[&*main, &object], more].concat());
+        right(compile_exe(at("main"), &of_main, tool(cc), log()));
+        let each = ["one.o", "libone.a", "libone.so", "main"];
+        let read = |name: &str| std::fs::read(dir.join(name)).unwrap();
+        each.map(read).to_vec()
+    };
+    let first = make(false);
+    // (an archive or a library may say the second in which it was made)
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    let again = make(false);
+    for (i, name) in ["the object", "the archive", "the library"]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(first[i] == again[i], "{name} is another each time");
+    }
+    // (with its own name the linker on Windows says when)
+    let by_its_name = make(true);
+    assert!(first[0] == by_its_name[0] && first[1] == by_its_name[1]);
+    if !cfg!(windows) {
+        assert!(
+            first[2] == by_its_name[2],
+            "the library has another name in it"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -12,3 +12,10 @@ pub fn simple(s: &str) -> Name {
 pub fn anonymous() -> Name {
     Name::anonymous()
 }
+
+/// The name `a.b.c` of its parts.
+pub fn dotted(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(anonymous(), |n, s| Name::str(n, LString::new(s)))
+}

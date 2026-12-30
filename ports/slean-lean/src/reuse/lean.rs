@@ -5,9 +5,10 @@
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
+use crate::env::extra_mod_uses::in_one_alone;
 use crate::reuse::fast::{Changed, Moved};
 use lean_obj::graph::Walk;
-use lean_obj::{LArray, LString, Nat, Obj, Reads, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
@@ -279,15 +280,16 @@ pub fn changes(
     }
     // (An async declaration takes a child generator, so a new or removed theorem moves the later ones'
     // `_proof_` indices.)
-    let names_moved = !was.names.iter().zip(now.names).all(|(a, b)| same(a, b));
+    let [fresh, scope, aux] = [0, 1, 2].map(|i| !same(was.names[i], now.names[i]));
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
         moved,
+        numbers: super::fast::Numbers { fresh, aux },
         given_back: false,
         ..Changed::default()
     };
     let (mut beyond_proofs, mut definition) = (None, None);
-    let mut ranges: Vec<Name> = Vec::new();
+    let (mut ranges, mut maps, mut uses) = (Vec::new(), Vec::new(), None);
     let (oenv, nenv) = (was.env, now.env);
     let mut parts = super::left::Parts::default();
     let compared = super::left::compared(before.env(), [oenv, nenv], &mut parts)?;
@@ -328,13 +330,23 @@ pub fn changes(
             beyond(&c.name, c.part, c.theorem);
         }
     }
-    // (one that's there no more, or only now)
+    // (one that's there no more, or only now: a proof's, on its branch)
+    let user_name =
+        |n: &Name| lean_types::names::kept(&crate::env::environment::private_to_user_name(n));
+    let own_names: Vec<_> = old_names.iter().chain(new_names).map(user_name).collect();
+    let is_under_one = |n: &Name| {
+        let n = user_name(n);
+        own_names.iter().any(|own| own.is_prefix_of(&n))
+    };
     for (here, there) in [(&own_old, &own_new), (&own_new, &own_old)] {
         here.added_since(there, |n, _| {
             let fp = keyed::name_fp(n);
             if there.find(n).is_none() && !old_set.contains(&fp) && !new_set.contains(&fp) {
                 changed.names.insert(fp, lean_types::names::kept(n));
                 changed.constant(fp, ConstPart::Exists);
+                if !is_under_one(n) {
+                    changed.nested.insert(fp);
+                }
             }
         });
     }
@@ -392,7 +404,25 @@ pub fn changes(
         let keys = declarations
             .as_ref()
             .map(|all| all.iter().map(keyed::name_fp).collect());
-        changed.extension(ext_fp, keys.or(is(MOD_USES).then(HashSet::new)));
+        // (the first is the file's branch, on which the later commands go on)
+        let own = pairs().next();
+        if !own.is_none_or(alike) {
+            let own_keys = own
+                .and_then(of)
+                .map(|n| n.iter().map(keyed::name_fp).collect());
+            let own_keys = own_keys.or(is(MOD_USES).then(HashSet::new));
+            changed.own_exts.insert(ext_fp, own_keys);
+        } else if let Some(names) = declarations.as_ref().filter(|_| is_a_name_map(ext_fp)) {
+            maps.push((ext_fp, idx, names.clone()));
+        }
+        if is(MOD_USES) {
+            let alone = |(a, b): (Option<&Obj>, Option<&Obj>)| in_one_alone(a?, b?);
+            uses = own.and_then(alone);
+            let all = pairs().map(alone).collect::<Option<Vec<_>>>();
+            changed.extension(ext_fp, all.map(|all| all.into_iter().flatten().collect()));
+        } else {
+            changed.extension(ext_fp, keys);
+        }
         if is(RANGES) {
             ranges = declarations.ok_or("what declRangeExt has of the imports changed")?;
         }
@@ -407,8 +437,11 @@ pub fn changes(
     Ok(Effects {
         changed,
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
-        names_moved,
+        names_moved: fresh || scope || aux,
+        own_set: compared.own_set,
         ranges,
+        maps,
+        uses,
         beyond_proofs,
         definition,
     })
@@ -419,12 +452,19 @@ pub struct Effects {
     pub changed: Changed,
     /// The quotation contexts it traded (see `fast::quot_contexts_kept`).
     pub quot_diff: Vec<QuotContext>,
-    /// Its name generators moved (fresh ids, macro scopes): the later commands' elaboration does
-    /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
-    /// another (see [`shows_fresh_names`]).
+    /// Its name generators moved (fresh ids, macro scopes): a message showing a name (`?m.5`, `?u.3`, `x✝`) would show another
+    /// (see [`shows_fresh_names`]). What the later commands' elaboration makes depends on fresh names only where the recording says it
+    /// ([`Numbers`](super::fast::Numbers)), and on macro scopes nowhere: each command begins with the first of its own context.
     pub names_moved: bool,
+    /// Whether the constants on its own branch are others now, or in another order: not those alone that a proof made on a branch of its own.
+    pub own_set: bool,
     /// The declarations whose ranges it changed.
     pub ranges: Vec<Name>,
+    /// Extensions that know something of each declaration and are otherwise in the kernel's environment alone, by their keys and indices, with the
+    /// declarations.
+    pub maps: Vec<(Fp, usize, Vec<Name>)>,
+    /// The modules whose use only one of the two runs noted on its own branch, by their keys. `None` where that isn't known, or no use is otherwise.
+    pub uses: Option<HashSet<Fp>>,
     /// The first constant of which more than its proof is another now, and the part. Lean keeps what it works out from
     /// a definition, the instances it finds and the definition's equations, for commands that never look at the
     /// definition: no recording says that they depend on it (spec 043 FR6). The constants that a proof's own task
@@ -446,7 +486,7 @@ pub fn format_neutral(name: &names::Name) -> bool {
     const NEUTRAL: [NameLit; 7] = [
         RANGES,
         MOD_USES,
-        name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
+        CONST_KINDS,
         name!("Lean.defeqAttr"),
         name!("Lean.backwardDefeqAttr"),
         name!("reducibilityCore"),
@@ -488,9 +528,13 @@ pub const RANGES: NameLit = name!("Lean.declRangeExt");
 /// A file's plain documentation, whose places an edit moves too.
 pub const MODULE_DOCS: NameLit = name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt");
 
-/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks for one of them to add none twice,
-/// and slean knows what it would have added after an edit (`patch_dedup_list`), so its question is no key that an edit changes. Who
-/// asks for all of them, or says in a trace which one it adds, does read them.
+/// Of which kind a constant was declared, where a module exports it as another.
+const CONST_KINDS: NameLit = name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
+
+/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks its own branch for one of them to add none twice,
+/// and slean knows what it would have added after an edit (`patch_dedup_list`), so that question is no key that an edit changes. Who
+/// asks for all of them, or says in a trace which one it adds, does read them; and who has something worked out for a constant asks for each that comes with it
+/// (`asks_who_noted`).
 pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
@@ -542,12 +586,11 @@ pub fn names_a_place(s: &str) -> bool {
 }
 
 /// spec 043 FR24: whether an editor gets a place in the file with the message `m`, beside its text, that an edit above may
-/// have moved, lines (`lines`) or only the bytes behind it: in a widget's properties, where nobody can tell a place from other
-/// numbers (a suggestion's range, whose text a click replaces), or as the one that a name leads to by itself, a `sorry`'s. It's
+/// have moved, lines (`lines`) or only the bytes behind it: in a widget's properties
+/// (a suggestion's range, whose text a click replaces), or as the one that a name leads to by itself, a `sorry`'s. It's
 /// looked for in what the editor gets, so parts that are made then are made now, and those that it asks for later, a trace's
 /// children, are looked through too.
 fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
-    use crate::env::raw_fields::place_in_widget;
     use crate::server::widget::interactive_diagnostic::msg_to_interactive_aux;
     use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, Info, InfoView};
     use lean_types::lean::widget::interactive_diagnostic::{
@@ -570,10 +613,7 @@ fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
             .iter()
         {
             let is_one = match part.view() {
-                EmbedFmtView::Widget { wi, .. } => match place_in_widget(wi.as_obj()) {
-                    None => false,
-                    Some(place) => lines || place != Reads::Line,
-                },
+                EmbedFmtView::Widget { wi, .. } => super::kept::widget_may_move(wi.as_obj(), lines),
                 EmbedFmtView::Code { infos, .. } => {
                     infos.foldl(false, |any, _, i| any || leads_there(i))
                 }
@@ -648,6 +688,11 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
 /// that the proof makes. (Below an edit of anything but a proof every command is elaborated again.)
 const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
     (RANGES, &[1], false),
+    (CONST_KINDS, &[1], false),
+    // (what is worked out for a constant, by the name of what came out: `f.eq_1`, `f.congr_simp`)
+    (name!("Lean.defeqAttr"), &[1], false),
+    (name!("Lean.backwardDefeqAttr"), &[1], false),
+    (name!("Lean.Meta.congrKindsExt"), &[1], false),
     (name!("reducibilityCore"), &[1], false),
     (name!("Lean.Compiler.inlineAttrs"), &[1], false),
     (name!("Lean.Meta.matcherLikeExt"), &[1, 1], false),
@@ -657,6 +702,15 @@ const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
         true,
     ),
 ];
+
+/// Whether all of the state of `ext`, one of [`BY_DECLARATION`], is a map or a set by the name.
+fn is_a_name_map(ext: Fp) -> bool {
+    let is = |lit| ext == keyed::ext_fp(&lean_types::names::of(lit));
+    let whole = BY_DECLARATION
+        .iter()
+        .filter(|(_, path, hashed)| *path == [1] && !hashed);
+    whole.into_iter().any(|(name, ..)| is(*name))
+}
 
 /// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.
 /// `None` where it's another extension's, or has another form.
