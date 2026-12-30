@@ -94,7 +94,7 @@ impl Makers {
     }
 }
 
-/// How many lists there are: the first one for what's of no file, the others for the files, by their keys. (Two files may have one list. Then somebody waits who needn't, and no answer depends on it.)
+/// How many lists there are, for the files, by their keys. (Two files may have one list. Then somebody waits who needn't, and no answer depends on it.)
 const MANY: usize = 256;
 static MAKERS: [Makers; MANY] = [const { Makers::new() }; MANY];
 
@@ -103,13 +103,10 @@ static MAKERS: [Makers; MANY] = [const { Makers::new() }; MANY];
 pub struct Of(u8);
 
 impl Of {
-    /// Of none.
-    pub const NO_FILE: Of = Of(0);
-
     /// The file with the key `key`: any number that it has as long as the process runs, all of whose bits are as good as chance.
-    pub fn file(key: u64) -> Of {
+    pub const fn file(key: u64) -> Of {
         // fits: below `MANY`
-        Of((1 + key % (MANY as u64 - 1)) as u8)
+        Of((key % MANY as u64) as u8)
     }
 
     fn makers(self) -> &'static Makers {
@@ -210,14 +207,6 @@ pub struct Making(#[allow(dead_code)] Holding);
 pub fn making() -> Making {
     SCOPES.set(SCOPES.get() + 1);
     Making(holding())
-}
-
-/// Between two things that the calling thread makes, where much else may lie between them: what it has made is closed now, if somebody waits for that.
-#[inline]
-pub fn breathes() {
-    if CALLS.get() == 0 && is_waited_for() {
-        close();
-    }
 }
 
 impl Default for Making {

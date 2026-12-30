@@ -1400,13 +1400,10 @@ unsafe fn new_heap() -> *mut Heap {
 ///
 /// All that `f` made and that's left is persistent by its end: it's read-only from then on, or a little later ([`crate::making`]).
 ///
+/// They are made of `of`, and refer to nothing else but what's made of that.
+///
 /// In a `memcheck` build they are objects as any other, which it checks.
-pub fn persistent<R>(f: impl FnOnce() -> R) -> R {
-    persistent_of(crate::making::Of::NO_FILE, f)
-}
-
-/// [`persistent`] for objects that are made of `of`, and refer to nothing else but what's made of that.
-pub fn persistent_of<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
+pub fn persistent<R>(of: crate::making::Of, f: impl FnOnce() -> R) -> R {
     crate::making::makes(of, || objects_from(!cfg!(feature = "memcheck"), f))
 }
 

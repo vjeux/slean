@@ -238,7 +238,10 @@ fn what_changes_does_not_come_there() {
     let ended =
         std::panic::catch_unwind(|| unsafe { put(lean_alloc_closure(std::ptr::null_mut(), 2, 0)) });
     assert!(ended.is_err());
-    assert!(is_there() && !slean_rt_core::alloc::persistent(is_there));
+    assert!(
+        is_there()
+            && !slean_rt_core::alloc::persistent(slean_rt_core::making::Of::file(0), is_there)
+    );
 }
 
 /// spec 003 FR33: where the system refuses that memory, as the process may have no file open, an object is read-only all the same, and all that it has.

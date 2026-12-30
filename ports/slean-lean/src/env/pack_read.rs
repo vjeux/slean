@@ -1572,7 +1572,7 @@ impl PackMat {
         if self.is_own && slean_rt::for_good::is_there() {
             return slean_rt::making::makes(of, || f(&mut b));
         }
-        slean_rt::alloc::persistent_of(of, || f(&mut b))
+        slean_rt::alloc::persistent(of, || f(&mut b))
     }
 
     /// Where the expression `e` is, a constant's type or its value, if that's made when it's read.
@@ -2576,7 +2576,7 @@ fn extend_kept(pack: &PackMat, row: u32, ir: bool, limit: usize) -> Result<Parts
         let more = pack.parts_of_range(row, ir, from, need)?;
         all.extend(more.iter().cloned());
     }
-    let parts = slean_rt::alloc::persistent_of(made_of(&id), || {
+    let parts = slean_rt::alloc::persistent(made_of(&id), || {
         let parts = LArray::from_vec(all);
         parts.as_obj().mark_persistent();
         parts

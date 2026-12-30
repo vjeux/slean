@@ -746,8 +746,9 @@ fn what_another_import_s_thread_built_is_read_only_when_it_s_read() {
             assert_eq!(build_ahead(&job).expect("the build ahead"), 3);
             is_built.store(true, SeqCst);
             // (its next module, and so on)
+            let next = slean_rt::making::Of::file(1);
             while !is_read.load(SeqCst) {
-                slean_rt::making::breathes();
+                slean_rt::alloc::persistent(next, || ());
             }
         });
         while !is_built.load(SeqCst) {

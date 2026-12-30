@@ -6,6 +6,10 @@
 
 use slean_rt_core::alloc::{HeapStats, HeapUse, alloc_small, free_small, heap_stats, persistent};
 use slean_rt_core::lean::lean_object;
+use slean_rt_core::making::Of;
+
+/// A file, of which the objects here are.
+const FILE: Of = Of::file(0);
 
 /// The tests count the whole process's heaps: one at a time.
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -62,7 +66,7 @@ fn objects_made_persistent_keep_no_page_of_the_objects_that_die() {
         let making = slean_rt_core::making::making();
         for i in 0..N {
             if i % KEEP_EVERY == 0 {
-                let p = persistent(alloc64);
+                let p = persistent(FILE, alloc64);
                 assert!(
                     last == 0 || p == last + 64 || p & !((4 << 20) - 1) != last & !((4 << 20) - 1)
                 );
@@ -126,9 +130,9 @@ fn what_is_closed_is_read_only() {
     std::thread::spawn(|| {
         let making = slean_rt_core::making::making();
         // (three segments of small ones)
-        let small: Vec<usize> = persistent(|| (0..12 << 10).map(|_| object(1000)).collect());
-        let others = persistent(|| [object(20_000), object(100_000)]);
-        let (later, rusts) = persistent(|| {
+        let small: Vec<usize> = persistent(FILE, || (0..12 << 10).map(|_| object(1000)).collect());
+        let others = persistent(FILE, || [object(20_000), object(100_000)]);
+        let (later, rusts) = persistent(FILE, || {
             let block = Layout::new::<[u64; 4]>();
             // SAFETY: a block with a size.
             let rusts = unsafe { RustAlloc.alloc(block) as usize };
@@ -141,7 +145,7 @@ fn what_is_closed_is_read_only() {
         assert!(writable(later) && writable(rusts));
         let segment = |p: usize| p & !((4 << 20) - 1);
         assert!(!writable(segment(small[small.len() / 2])), "closed whole");
-        let next = persistent(|| {
+        let next = persistent(FILE, || {
             let next = object(1000);
             assert!(writable(next));
             next
@@ -164,7 +168,7 @@ fn who_closes_little_leaves_the_rest_to_others() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let once = || {
         let make = || {
-            let made = persistent(|| [64, 1000, 64, 64, 64, 1000].map(object));
+            let made = persistent(FILE, || [64, 1000, 64, 64, 64, 1000].map(object));
             assert!(!made.iter().any(|&p| writable(p)));
             made[0]
         };
