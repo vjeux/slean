@@ -2279,7 +2279,9 @@ const LAKES_OPEN_FILES: u64 = 65_536;
 const LAKES_OPEN_FILES: u64 = 10_240;
 
 /// spec 004 FR98: from here on what xtask starts may have as many files open as `lake` allows itself, for a comparison by the clock with a `lake` that doesn't (1.28.0 and those before it): under a login's
-/// limit that one ends without having built all, and nothing is compared.
+/// limit that one ends without having built all, and nothing is compared. And for a slean with AddressSanitizer in it: its `lake` has nothing to raise then, and starts its programs by the C library's
+/// call. By its own, `slean_os::start`, the new process leaves the marks of its functions' frames in the sanitizer's table, for the stack that it was given: it becomes another program and none of them
+/// returns. Whoever frees that stack is told then of an error that is none.
 pub(crate) fn many_open_files() {
     #[cfg(unix)]
     {
