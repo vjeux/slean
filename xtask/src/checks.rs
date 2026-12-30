@@ -2258,6 +2258,26 @@ pub(crate) fn few_open_files() {
     }
 }
 
+/// How many files `lake` lets itself have open since 1.29.0 (`slean_os::allow_many_open_files`).
+#[cfg(all(unix, not(target_vendor = "apple")))]
+const LAKES_OPEN_FILES: u64 = 65_536;
+/// (macOS takes no larger limit than this.)
+#[cfg(target_vendor = "apple")]
+const LAKES_OPEN_FILES: u64 = 10_240;
+
+/// spec 004 FR98: from here on what xtask starts may have as many files open as `lake` allows itself, for a comparison by the clock with a `lake` that doesn't (1.28.0 and those before it): under a login's
+/// limit that one ends without having built all, and nothing is compared.
+pub(crate) fn many_open_files() {
+    #[cfg(unix)]
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        if let Ok((now, most)) = getrlimit(Resource::RLIMIT_NOFILE) {
+            let many = now.max(LAKES_OPEN_FILES.min(most));
+            let _ = setrlimit(Resource::RLIMIT_NOFILE, many, most);
+        }
+    }
+}
+
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
 const HOLD: [(&str, u64); 52] = [
@@ -3258,10 +3278,21 @@ pub(crate) mod tests {
     #[cfg(unix)]
     #[test]
     fn what_xtask_starts_has_few_open_files() {
+        let said = |what: &str| -> u64 {
+            let said = Command::new("sh").args(["-c", what]).output();
+            let said = String::from_utf8(said.unwrap().stdout).unwrap();
+            said.trim().parse().unwrap_or(u64::MAX)
+        };
         few_open_files();
-        let said = Command::new("sh").args(["-c", "ulimit -n"]).output();
-        let said = String::from_utf8(said.unwrap().stdout).unwrap();
-        assert!(said.trim().parse::<u64>().unwrap() <= OPEN_FILES, "{said}");
+        assert!(said("ulimit -n") <= OPEN_FILES);
+        // (and as many as `lake` allows itself for a comparison that asks for them, if the system gives so many)
+        many_open_files();
+        assert_eq!(
+            said("ulimit -n"),
+            LAKES_OPEN_FILES.min(said("ulimit -H -n"))
+        );
+        few_open_files();
+        assert!(said("ulimit -n") <= OPEN_FILES);
     }
 
     /// spec 004 FR82: a check's line, and what is said of one that was wrong beside the others alone.

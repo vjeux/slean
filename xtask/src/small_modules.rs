@@ -452,6 +452,8 @@ fn many(ws: &Path, sides: &[PathBuf; 3], rounds: usize) -> Result<(), String> {
         ));
     }
     println!("small-modules-over-mathlib: {threads} threads");
+    // spec 004 FR98: 1.28.0's `lake` runs out of a login's 1,024 open files with so many modules at once, and builds 970 of 1,000.
+    crate::checks::many_open_files();
     let mut slow = Vec::new();
     for of in Many::ALL {
         let ws = match of {
