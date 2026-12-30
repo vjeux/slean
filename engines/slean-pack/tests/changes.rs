@@ -383,6 +383,41 @@ fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
     all
 }
 
+/// spec 043 FR34: each table that official Lean registers itself is in one of the three lists, and these have no other but Lake's. (Of one that's in none nobody knows how it's read, and
+/// then no module above an edit is left as it is, whatever its run asked: so it was on lean-4.33.1 and lean-4.34.1 on Dec 30, 2026, whose Lean calls a table otherwise than 4.36.0's.)
+#[test]
+fn every_table_of_lean_s_is_in_a_list() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-tables-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "import Lean\nopen Lean\nrun_meta for e in ← persistentEnvExtensionsRef.get do IO.println s!\"table {e.name}\"\n";
+    std::fs::write(dir.join("M.lean"), text).unwrap();
+    let out = std::process::Command::new(sysroot().join("bin").join("lean"))
+        .current_dir(&dir)
+        .env("LEAN_SYSROOT", sysroot())
+        .arg("M.lean")
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    let there: BTreeSet<&str> = said
+        .lines()
+        .filter_map(|l| l.strip_prefix("table "))
+        .collect();
+    assert!(there.len() > 100, "{said}");
+    let by_name = changes::BY_NAME.iter().map(|(name, ..)| name.text());
+    let others = changes::ITS_OWN.iter().chain(changes::UNNOTED);
+    let known: BTreeSet<&str> = by_name.chain(others.map(|t| t.text())).collect();
+    let unknown: Vec<_> = there.difference(&known).copied().collect();
+    let gone = known.difference(&there).copied();
+    let gone: Vec<_> = gone.filter(|t| !t.starts_with("Lake.")).collect();
+    assert_eq!(unknown, Vec::<&str>::new(), "tables of Lean's in no list");
+    assert_eq!(
+        gone,
+        Vec::<&str>::new(),
+        "in a list, and no table of Lean's"
+    );
+}
+
 /// Whether the comparison says that the table is read by a name.
 fn is_by_name(table: &str) -> bool {
     let mut all = changes::BY_NAME.iter().map(|t| t.0);
