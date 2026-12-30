@@ -1682,15 +1682,42 @@ fn commits_with_records(root: &Path) -> BTreeSet<String> {
 }
 
 /// The files in which `above` is another commit than `commit`, where it comes after it and both make the same programs
-/// ([`crate::util::is_built_with`]).
+/// ([`crate::util::is_built_with`]). A Rust source may have other tests at its end ([`without_its_tests`]): cargo leaves them out of a
+/// program, and every line above them stays where it was.
 pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
     let git = |args: &[&str]| crate::git::out(root, args).ok();
     git(&["merge-base", "--is-ancestor", commit, above])?;
     // (of a file that moved, the place where it was, too)
     let files = git(&["diff", "--name-only", "--no-renames", commit, above])?;
     let files: Vec<String> = files.lines().map(str::to_string).collect();
-    let same = !files.iter().any(|f| crate::util::is_built_with(f));
+    let has_other_tests = |file: &str| {
+        // (`out` leaves out what's empty around a text, and an empty line at the beginning moves all others)
+        let program = |at: &str| {
+            let args = ["cat-file", "blob", &format!("{at}:{file}")];
+            let text = Command::new("git").args(args).current_dir(root).output();
+            let text = String::from_utf8(text.ok().filter(|o| o.status.success())?.stdout).ok()?;
+            without_its_tests(&text).map(str::to_string)
+        };
+        let was = program(commit);
+        file.ends_with(".rs") && was.is_some() && was == program(above)
+    };
+    let same = (files.iter()).all(|f| !crate::util::is_built_with(f) || has_other_tests(f));
     (above != commit && same).then_some(files)
+}
+
+/// What stands before the tests of `text`, a Rust source: a `#[cfg(test)] mod tests { … }` as its last item, by the parser, with nothing
+/// behind it, a comment neither. `None` of any other source.
+fn without_its_tests(text: &str) -> Option<&str> {
+    let file = syn::parse_file(text).ok()?;
+    let syn::Item::Mod(last) = file.items.last()? else {
+        return None;
+    };
+    let at = syn::spanned::Spanned::span(last).byte_range();
+    let is_whole = text.get(at.start..)?.starts_with("#[cfg(test)]")
+        && last.ident == "tests"
+        && last.content.is_some()
+        && text.get(at.end..)?.trim().is_empty();
+    is_whole.then(|| &text[..at.start])
 }
 
 /// spec 035 FR34: an error unless each check that a release waits for was right on `commit`, of which it's made, or on one below it from
@@ -4127,6 +4154,44 @@ pub(crate) mod tests {
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
     }
 
+    /// spec 035 FR34: a commit above a release that changes only the tests at the end of a source makes the same programs, and what was right there
+    /// counts. It doesn't where anything else is another text: a line above them, by which what comes after it has another number, or something
+    /// behind them.
+    #[test]
+    fn the_tests_of_a_source_are_in_no_program() {
+        let r = of_this_lean("tests-of-a-source");
+        let (w, file) = (r.dir(), "ports/a/src/lib.rs");
+        let tests = "#[cfg(test)]\nmod tests {\n    const A: &str = \"}\";\n}\n";
+        r.commit(file, &format!("pub fn a() {{}}\n\n{tests}"), "a program");
+        let release = head(&w);
+        let is_same = |file: &str, text: &str| {
+            r.commit(file, text, "above it");
+            let same = same_programs(&w, &release, &head(&w)).is_some();
+            r.commit(file, &format!("pub fn a() {{}}\n\n{tests}"), "as it was");
+            same
+        };
+        let other = "#[cfg(test)]\nmod tests {\n    /* } */\n    #[test]\n    fn b() {}\n}\n";
+        assert!(is_same(file, &format!("pub fn a() {{}}\n\n{other}")));
+        for text in [
+            format!("pub fn b() {{}}\n\n{tests}"),
+            format!("\npub fn a() {{}}\n\n{tests}"),
+            format!("pub fn a() {{}}\n\n{other}\npub fn b() {{}}\n"),
+            format!("pub fn a() {{}}\n\n{other}// b\n"),
+            "pub fn a() {}\n\nmod tests {\n    const A: u8 = 0;\n}\n".to_string(),
+            "pub fn a() {}\n\n#[cfg(test)]\nmod others {}\n".to_string(),
+            "pub fn a() {}\n\n#[cfg(test)]\nmod tests;\n".to_string(),
+            "pub fn a() {}\n".to_string(),
+            format!("pub fn a( {{}}\n\n{tests}"),
+        ] {
+            assert!(!is_same(file, &text), "{text}");
+        }
+        // a file that's no Rust, and one that wasn't there
+        for (file, text) in [("ports/a/src/a.txt", tests), ("ports/a/src/b.rs", tests)] {
+            r.commit(file, text, "a new file");
+            assert!(same_programs(&w, &release, &head(&w)).is_none(), "{file}");
+        }
+    }
+
     /// spec 035 FR34: what was right on a commit above a release counts once a branch that's published has it, not on the shared copy's own ones; until
     /// then the refusal names the commit.
     #[test]
@@ -4458,6 +4523,13 @@ pub(crate) mod tests {
                     let in_a_test =
                         before.len() < at && before.lines().take(3).any(|l| l.starts_with("mod "));
                     assert!(is_built_with(&rel(&is)) || in_a_test, "{file}: {name}");
+                    // (a source's tests are part of its text: `same_programs`)
+                    let is_text = with.starts_with("include_") && name.ends_with(".rs");
+                    let in_its_tests = without_its_tests(&text).is_some_and(|b| b.len() < at);
+                    assert!(
+                        !is_text || in_a_test || in_its_tests,
+                        "{file}: the text of {name}"
+                    );
                 }
             }
         }
