@@ -1534,7 +1534,11 @@ fn named(env: LeanEnvironment, module: Name) -> LeanEnvironment {
 impl Work {
     fn of(read: &Read, opts: Options) -> Work {
         use slean_lean::elab::import::{header_is_module, header_to_imports, process_header_core};
-        let imports = header_to_imports(read.header.clone(), true);
+        // (of a header that can't be read nobody asks what it imports: Lean's function panics there)
+        let imports = match read.is_wrong() {
+            true => lean_obj::LArray::new(),
+            false => header_to_imports(read.header.clone(), true),
+        };
         let is_module = header_is_module(&read.header);
         let work = |env: Result<LeanEnvironment, NotBegun>, opts| Work {
             imports: Shared::new(imports.clone()),

@@ -591,7 +591,7 @@ fn files_print_what_lean_prints() {
 }
 
 /// spec 033 FR13: what a file's code writes itself, past Lean's messages, comes out where it does with `lean`, whether the file has a process of its own or shares one: what its import wrote at its
-/// start, a task of an import's command, the file's own code, and a panic.
+/// start, a task of an import's command, the file's own code, and a panic. And nothing else comes out.
 #[test]
 fn what_a_file_writes_itself_comes_out() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
@@ -636,6 +636,9 @@ fn what_a_file_writes_itself_comes_out() {
             "import Loud\ntheorem a : 1 = 2 := rfl\n".to_string(),
         ),
         ("C.lean", "import Loud\npanics\n".to_string()),
+        // (headers that can't be read: nothing is imported, and nothing written)
+        ("E.lean", "import Loud\nimport\n".to_string()),
+        ("F.lean", "import Loud\n/- no end\n".to_string()),
     ];
     // (`/dev/stdout`)
     #[cfg(unix)]
