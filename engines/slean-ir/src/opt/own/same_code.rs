@@ -482,7 +482,8 @@ impl Two {
     /// Whether `e` tells of this state (`Own.told`, with the `m` of `Own.guessTwo`).
     fn told(&self, e: &State) -> bool {
         let mut numbers = e.names.iter().filter(|n| matches!(n.0, Key::Num(_)));
-        if !may_tell_of(&e.p, &self.p) || !numbers.all(|&(k, u)| self.holds(&[], u, k)) {
+        let may = may_tell_of(&e.p, &self.p, &[]) == Some(Told::AsItIs);
+        if !may || !numbers.all(|&(k, u)| self.holds(&[], u, k)) {
             return false;
         }
         // (what a variable of the new code holds leads to an object, too, and what is due)
@@ -500,7 +501,7 @@ impl Two {
         });
         let dues = self.dues().zip(&e.due);
         let dues = dues.map(|(d, f)| (Val::Ref(d.object), Val::Ref(f.object)));
-        let m = guess(&self.p, &e.p, named.chain(dues));
+        let m = guess(&self.p, &e.p, &[], named.chain(dues));
         let waits = |&(r, i): &(usize, u32)| {
             let mut e = e.wait.iter();
             e.any(|&(t, k)| k == i && m.get(t) == Some(&r))
@@ -521,7 +522,7 @@ impl Two {
             is.sort_unstable();
             was == is
         };
-        entails(&self.p, &e.p, &m)
+        entails(&self.p, &e.p, &[], &m)
             && e.names.iter().all(|&(k, u)| self.holds(&m, u, k))
             && self.wait.iter().all(waits)
             && same_dues()
@@ -1416,7 +1417,7 @@ impl<'a> Both<'a> {
             .collect();
         more.extend(wait.iter().map(|w| w.0));
         more.extend(due.iter().map(|d| d.object));
-        let (mut p, num) = norm_with(&s.p, keep, &more);
+        let (mut p, num) = norm_with(&s.p, held(&s.p, keep).collect(), &more);
         if !self.old.asks_for_once() {
             p.forget_once();
         }
@@ -1556,7 +1557,7 @@ impl<'a> Both<'a> {
             && (self.old.params.iter().zip(&vs)).all(|(p, w)| {
                 is_obj(&p.ty) || !matches!(w, Val::Ref(r) if !s.p.objs[*r].immediate)
             });
-        let m = guess(&there, &e.p, std::iter::empty());
+        let m = guess(&there, &e.p, &[], std::iter::empty());
         // what each parameter of the copy is given is what it stands for
         let stands = |&(k, u): &(Key, VarId)| {
             let mut given = b.params.iter().zip(zs);
@@ -1583,7 +1584,7 @@ impl<'a> Both<'a> {
         // (a number that isn't one there has no place in the copy's state, which `entails` asks for: the proof
         // needs it said before)
         if numbers
-            && entails(&there, &e.p, &m)
+            && entails(&there, &e.p, &[], &m)
             && e.names.iter().all(stands)
             && s.wait.iter().all(expected)
         {

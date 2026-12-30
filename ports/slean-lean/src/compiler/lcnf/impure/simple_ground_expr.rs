@@ -5,7 +5,7 @@
 //! FR71).
 
 use crate::compiler::lcnf::impure::lcnf_m::{CompilerTrace, expr_is_possible_ref};
-use crate::compiler::to_ir_type::{ImpureType, impure_type, name1};
+use crate::compiler::to_ir_type::{ImpureType, impure_type};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
@@ -794,11 +794,6 @@ pub fn decl_detect_simple_ground(m: &mut CompilerM<'_>, d: &Decl) -> Result<Obj,
         }
     }
     Ok(Obj::boxed(0))
-}
-
-#[allow(dead_code)]
-fn _unused(n: &Name) -> Option<&str> {
-    name1(n)
 }
 
 /// `Lean.Compiler.LCNF.Decl.detectSimpleGround` (owned declaration).

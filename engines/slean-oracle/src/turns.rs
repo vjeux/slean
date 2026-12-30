@@ -41,6 +41,25 @@ pub fn middle(quotients: Vec<f64>) -> Option<(f64, Option<(f64, f64)>)> {
     Some((median(quotients)?, between))
 }
 
+/// How often chance would have the rounds as long as they are, or longer: `quotients` is one side's time by the other's, one for each round. Where both take as
+/// long, each round could as well have come out the other way round. So of all the ways to turn rounds, this is the share in which their logarithms together
+/// give as much as they do. (By how far each round is off, not only on which side: 1.28.0's six for Lean 4.37.0, five of them up to half as long again and one
+/// shorter, are 2 of 64, and [`middle`] says of them that there's no difference that shows.) For at most 20 rounds; nothing for none.
+pub fn chance(quotients: &[f64]) -> Option<f64> {
+    let rounds: Vec<f64> = quotients.iter().map(|q| q.ln()).collect();
+    if rounds.is_empty() || rounds.len() > 20 {
+        return None;
+    }
+    let as_long = rounds.iter().sum::<f64>() - 1e-9;
+    let sum = |turned: u32| -> f64 {
+        let one = |(at, l): (usize, &f64)| if turned >> at & 1 == 1 { -l } else { *l };
+        rounds.iter().enumerate().map(one).sum()
+    };
+    let ways = 1u32 << rounds.len();
+    let as_long = (0..ways).filter(|turned| sum(*turned) >= as_long).count();
+    Some(as_long as f64 / f64::from(ways))
+}
+
 /// [`middle`], as a report says it: `1.059 (1.042 to 1.079)`, and whether that's a difference.
 pub fn said(quotients: Vec<f64>) -> String {
     match middle(quotients) {
@@ -82,6 +101,25 @@ mod tests {
                 assert_eq!(places, vec![rounds / sides; sides]);
             }
         }
+    }
+
+    /// spec 004 FR91: how often chance has rounds as they are, by the ways to turn them: of six that are all longer one way, all others give less; of one that's
+    /// as long both ways each. Those of 1.28.0 beside 1.27.0 of Dec 29, 2026, are worked out by another program.
+    #[test]
+    fn chance_is_the_share_of_the_ways_to_turn_the_rounds() {
+        let of = |a: [f64; 6], b: [f64; 6]| {
+            let quotients: Vec<f64> = a.iter().zip(b).map(|(a, b)| a / b).collect();
+            chance(&quotients).map(|c| c * 64.0)
+        };
+        let before = [12.8, 11.1, 10.7, 10.8, 11.5, 10.9];
+        assert_eq!(of([15.5, 10.4, 15.7, 12.0, 15.9, 15.8], before), Some(2.0));
+        assert_eq!(of([10.6, 10.7, 11.6, 10.7, 10.4, 10.3], before), Some(58.0));
+        assert_eq!(of(before.map(|t| t * 1.01), before), Some(1.0));
+        assert_eq!(of(before, before), Some(64.0));
+        assert_eq!(chance(&[1.2]), Some(0.5));
+        assert_eq!(chance(&[0.5]), Some(1.0));
+        assert_eq!(chance(&[]), None);
+        assert_eq!(chance(&[1.0; 21]), None);
     }
 
     /// spec 004 FR46: the range of the true middle, worked out by hand: of six coins all fall on one side once in 32 times, so six rounds' smallest and

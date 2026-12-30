@@ -7,7 +7,7 @@
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
 use crate::meta::transform::ExprStructEq;
-use lean_obj::{LArray, Nat};
+use lean_obj::Nat;
 
 names! {
     N_BINDER_NAME_HINT = "binderNameHint";
@@ -164,15 +164,3 @@ pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr>
     }
     .go(m, e)
 }
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::resolve_binder_name_hint(m, &e)
-    }
-}
-
-#[allow(dead_code)]
-fn _unused(_: LArray<Expr>) {}

@@ -6,8 +6,9 @@
 
 use crate::core::rt::names::name;
 use crate::elab::declaration::components;
-use lean_obj::{LArray, LString, Obj};
-use lean_types::init::prelude::{Name, NameView, Syntax};
+use crate::elab_decl::util::text as s;
+use lean_obj::Obj;
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::MessageData;
@@ -62,10 +63,6 @@ lean_obj::global! {
     pub static LINTER_DUP_NAMESPACE: Obj = "l_Lean_Linter_Extra_linter_extra_dupNamespace";
     /// `declRangeExt : MapDeclarationExtension DeclarationRanges`.
     pub static DECL_RANGE_EXT: Obj = "l_Lean_declRangeExt";
-}
-
-fn s(t: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -279,10 +276,5 @@ pub mod entries {
     )]
     pub fn lam_1(m: &mut CommandM<'_>, _f: Obj, stx: Obj) -> R<Obj> {
         super::run(m, &Syntax::from_obj(stx)).map(|()| Obj::boxed(0))
-    }
-    #[allow(dead_code)]
-    fn _a(a: LArray<Obj>, n: NameView<'_>) -> LArray<Obj> {
-        let _ = n;
-        a
     }
 }

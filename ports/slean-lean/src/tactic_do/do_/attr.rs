@@ -984,7 +984,7 @@ pub fn simp_spec_theorems(
                     result.extend(r);
                 }
                 OriginView::Stx { .. } => {
-                    let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
+                    let key = crate::simp::simp_theorems::origin_key(thm.origin());
                     let r = lean_obj::except::try_catch(
                         m,
                         |m| {
@@ -1587,12 +1587,6 @@ pub mod exports {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         Ok(Nat::small(super::count_bvar_dependent_mvars(m, &xs, e)?))
     }
-}
-
-#[allow(dead_code)]
-fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
-    trace(m, TRACE_SPEC_ATTR.get(), || m!(""))?;
-    Ok(())
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

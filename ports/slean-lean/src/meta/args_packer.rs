@@ -18,6 +18,8 @@ use crate::data::vocab::expr::{
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::meta_match::util::with_local_decl_d;
+use crate::sym::elab::pre_definition::util::expr_default as default_expr;
 use lean_obj::{LArray, Nat};
 
 type R<T> = MetaResult<T>;
@@ -44,15 +46,6 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
 }
 
-/// `(default : Expr)`.
-fn default_expr() -> Expr {
-    use lean_types::init::prelude::InhabitedApi as _;
-    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-        .get()
-        .default()
-        .clone()
-}
-
 fn instantiate1(body: &Expr, x: &Expr) -> Expr {
     slean_leanobj::instantiate::instantiate1(body, x)
 }
@@ -62,7 +55,7 @@ fn beta(f: &Expr, args: &[Expr]) -> Expr {
 }
 
 /// `mkLambdaFVars xs b`.
-pub(super) fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
+pub(crate) fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(b);
     }
@@ -92,15 +85,6 @@ pub(super) fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
         true,
         BinderInfo::Implicit,
     )
-}
-
-fn with_local_decl_d<T>(
-    m: &mut MetaM<'_>,
-    n: Name,
-    ty: Expr,
-    k: impl FnOnce(&mut MetaM<'_>, Expr) -> R<T>,
-) -> R<T> {
-    m.with_local_decl(n, BinderInfo::Default, ty, k)
 }
 
 fn forall_bounded_telescope<T>(

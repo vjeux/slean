@@ -8,6 +8,8 @@
 
 #[allow(unused_imports)]
 use crate::core::rt::views::*;
+use crate::data::names::name_fresh as mk_name;
+use crate::parser::safe::extension::msg_of_string as of_text;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::util::diff::Action;
 use lean_types::{Boxed, Prod};
@@ -304,14 +306,6 @@ lean_obj::import! {
     fn suggestion_to_message_data(s: Obj) -> lean_types::lean::message::MessageData = "l_Lean_Meta_Hint_instToMessageDataSuggestion___lam__0";
 }
 
-/// `name.str`s of `a.b.c`.
-fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::Name;
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
 /// `MessageData.ofWidget { id, javascriptHash := w.javascriptHash, props := return json } alt`.
 fn widget_message(
     id: lean_types::init::prelude::Name,
@@ -324,12 +318,6 @@ fn widget_message(
     let hash = widget.ctor().expect("a Widget.Module").u64(0);
     let wi = WidgetInstance::mk(id, hash, widget_props(json).into_obj());
     MessageData::of_widget(wi, alt)
-}
-
-/// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
-fn of_text(s: LString) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// `(key, v)` of a `json%` object.
@@ -377,7 +365,7 @@ pub fn mk_suggestions_message(
             continue;
         };
         let tts = suggestion.to_try_this_suggestion().clone();
-        let edit = crate::meta::try_this::exports::process_edit(m, tts.clone(), range.clone())?;
+        let edit = crate::meta::try_this::process_edit(m, &tts, &range)?;
         let suggestion_text = edit.new_text().clone();
         let info_ref = crate::data::vocab::syntax::of_range(
             ref_range.get().cloned().unwrap_or_else(|| range.clone()),
@@ -594,20 +582,6 @@ pub mod exports {
     pub fn word_diff(s: &LString, t: &LString) -> LArray<Edit> {
         to_lean(super::word_diff(s.as_str(), t.as_str()))
     }
-    pub fn mk_suggestions_message(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-        suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
-        r#ref: lean_types::init::prelude::Syntax,
-        code_action_prefix_q: lean_types::Option<LString>,
-        force_list: bool,
-    ) -> crate::core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
-        super::mk_suggestions_message(m, suggestions, r#ref, code_action_prefix_q, force_list)
-    }
-}
-
-#[allow(dead_code)]
-fn _unused(_: Obj) -> Option<LArray<Obj>> {
-    None.map(Value::from_obj)
 }
 
 /// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.

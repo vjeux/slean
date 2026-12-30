@@ -78,6 +78,11 @@ debug = 1
 [profile.dev]
 debug = 0
 
+# spec 004 FR96: the arithmetic is asked with thousands of random numbers of thousands of digits, beside its proofs, GMP and the schoolbook's way. Optimized,
+# with the same debug assertions and overflow checks, its tests take 2 s for 90.
+[profile.dev.package.slean-base]
+opt-level = 2
+
 # spec 004 FR64.
 [profile.dev.build-override]
 opt-level = 3

@@ -6,7 +6,13 @@
 use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::elab::command::{get_scope, run};
 use crate::elab::options::name_of;
+use crate::elab::port_util::arg;
 use crate::elab::port_util::text;
+use crate::elab::port_util::{coerced_text as fmt_msg, coerced_text as str_coe};
+use crate::elab::quotation::precheck::unsupported as throw_unsupported;
+use crate::elab_decl::util::cat as compose;
+use crate::elab_decl::util::text as sm;
+use crate::parser::safe::extension::msg_of_string as fmt_msg_owned;
 use lean_obj::{LString, LeanLazy, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, TSyntax};
 use lean_types::lean::elab::command::StateApi;
@@ -17,10 +23,6 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 
 type CommandResult<T> = Result<T, Exception>;
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 static NAMESPACE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "namespace"]));
@@ -1265,11 +1267,6 @@ fn opt_part(stx: &Syntax, i: u64, n: u64, j: u64) -> core::result::Result<Option
     Err(())
 }
 
-/// `throwUnsupportedSyntax` in `CommandElabM`.
-fn throw_unsupported<T>() -> CommandResult<T> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
-}
-
 /// `elabSection stx`: `section` (optionally named, `@[expose]`, `public`, `noncomputable`,
 /// `meta`) opens its scopes.
 #[lean_obj::builtin_command_elab(
@@ -1370,18 +1367,6 @@ pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 
 static END: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
 static COMMAND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["command"]));
-
-fn sm(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-fn compose(
-    a: lean_types::lean::message::MessageData,
-    b: lean_types::lean::message::MessageData,
-) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::message::MessageDataApi as _;
-    lean_types::lean::message::MessageData::compose(a, b)
-}
 
 /// `(end $(mkIdent name))`, or `(end)` without a name, at the current reference.
 fn end_quote(m: &mut CommandM<'_>, name: Option<&Name>) -> CommandResult<Syntax> {
@@ -2129,14 +2114,6 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
 
 static DEPRECATED_MODULE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "deprecated_module"]));
-
-/// A `String` coerced to `MessageData` (`ofFormat (text s)`), as `logWarning "…"` does.
-fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::FormatApi as _;
-    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
-        LString::new(s),
-    ))
-}
 
 /// Elaborate `deprecated_module`, marking the current module as deprecated.
 #[lean_obj::builtin_command_elab(
@@ -2969,7 +2946,7 @@ fn omitted_vars(
                 OmitTarget::Name(n) => crate::data::vocab::local_context::user_name(&ldecl) == *n,
                 OmitTarget::Type(ty) => {
                     let mctx = t.inner().mctx();
-                    let r = crate::meta::basic_misc::exports::is_def_eq(
+                    let r = crate::meta::meta_basic::is_expr_def_eq(
                         t.inner_mut(),
                         ty.clone(),
                         ldecl.type_().clone(),
@@ -3042,7 +3019,6 @@ fn fvar_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarI
 // would recreate it.
 
 use lean_obj::Value as _;
-use lean_types::init::data::format::basic::FormatApi as _;
 use lean_types::init::prelude::{SourceInfoApi as _, SyntaxApi as _};
 use lean_types::lean::exception::ExceptionApi as _;
 
@@ -3099,18 +3075,6 @@ fn mk_ident_raw(n: Name) -> Syntax {
     slean_init::core_data::init::meta::defs::mk_ident(n)
         .raw()
         .clone()
-}
-
-/// A coerced string's message (`ofFormat (text s)`).
-fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
-        LString::new(s),
-    ))
-}
-
-/// `ofFormat (text s)` of an owned string.
-fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(s))
 }
 
 /// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,

@@ -21,16 +21,14 @@ imports Lean	ascii: replace	1.12
 imports Lean	ascii: startsWith	1.22
 imports Lean	ascii: toList foldl	1.18
 imports Lean	ascii: toList, ofList	1.16
-imports Lean	kernel, 40 with 30 digits: %	2.17
-imports Lean	kernel, 40 with 30 digits: &&&	2.10
-imports Lean	kernel, 40 with 30 digits: *	1.31
-imports Lean	kernel, 40 with 30 digits: +	1.94
-imports Lean	kernel, 40 with 30 digits: /	2.15
-imports Lean	kernel, 40 with 30 digits: gcd	1.69
-imports Lean	kernel, 40 with 4096 digits: /	1.11
-imports Lean	kernel: numerals by constructors	3.66
-imports Lean	kernel: one sum	48.21
-imports Lean	kernel: powers	3.97
+imports Lean	kernel, 40 with 30 digits: %	1.75
+imports Lean	kernel, 40 with 30 digits: &&&	1.69
+imports Lean	kernel, 40 with 30 digits: +	1.58
+imports Lean	kernel, 40 with 30 digits: /	1.72
+imports Lean	kernel, 40 with 30 digits: gcd	1.38
+imports Lean	kernel: numerals by constructors	1.73
+imports Lean	kernel: one sum	14.02
+imports Lean	kernel: powers	1.88
 imports Lean	list: contains	1.16
 imports Lean	list: l[i]?	1.26
 imports Lean	list: length	1.27
@@ -50,8 +48,8 @@ imports Lean	utf8: replace	1.14
 imports Lean	utf8: startsWith	1.17
 imports Lean	utf8: toList foldl	1.13
 imports Lean	utf8: toList, ofList	1.14
-run	kernel: numerals by constructors	2.97
-run	kernel: one sum	13.01
-run	kernel: powers	3.03
+run	kernel: numerals by constructors	1.37
+run	kernel: one sum	3.78
+run	kernel: powers	1.41
 run	list: eraseDups	1.37
 run	list: mergeSort	1.41

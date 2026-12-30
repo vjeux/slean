@@ -1,0 +1,90 @@
+Files that change in the middle of a build, between modules with one header, as by another build beside it: once the first library's modules are there, a module puts the last
+build's version of `Adv.A` in the place of this one's. The second library's modules, which begin after that, have the version that's there then: its constant's value and its code.
+At the end another module puts this build's version back. (Modules with one header share an import in one process, where its files are as they were. Whoever begins after a
+change has to find it, however many ask at once.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Last"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Early"
+globs = ["Early.+"]
+
+[[lean_lib]]
+name = "Between"
+needs = ["Early"]
+
+[[lean_lib]]
+name = "Late"
+globs = ["Late.+"]
+needs = ["Between"]
+
+[[lean_lib]]
+name = "Last"
+needs = ["Late"]
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+--! file Adv/B.lean
+import Adv.A
+def Adv.b : Nat := Adv.a + 1
+--! file Adv/Says.lean
+import Lean.Elab.Command
+import Adv.B
+open Lean Elab Command
+/-- What the file has of `Adv.a`: its value, by the environment and by its code, and what the code of `Adv.b` makes of it. -/
+unsafe def saysUnsafe : CommandElabM Unit := do
+  let some a := (← getEnv).find? `Adv.a | throwError "no Adv.a"
+  let byCode ← ofExcept ((← getEnv).evalConst Nat {} `Adv.a)
+  let b ← ofExcept ((← getEnv).evalConst Nat {} `Adv.b)
+  logInfo m!"{a.value!}, evaluated {byCode}, and {b}"
+@[implemented_by saysUnsafe] opaque says : CommandElabM Unit
+elab "says" : command => says
+--! alone Adv/Says.lean
+--! files 8 Early/M#.lean
+import Adv.B
+import Adv.Says
+says
+--! file Between.lean
+import Lean.Elab.Command
+import Adv.B
+open System
+/-- The files of `Adv.A` in the directory `dir`, whichever a build makes of a module. -/
+def its (dir : FilePath) : IO (Array FilePath) := do
+  return (← dir.readDir).filterMap fun e => if e.fileName.startsWith "A." then some e.fileName else none
+def moves (src dst : FilePath) : IO Unit := do
+  IO.FS.createDirAll dst
+  for f in ← its src do IO.FS.rename (src / f) (dst / f)
+def lib : FilePath := ".lake/build/lib/lean/Adv"
+/- This build's version is put aside, and the last one's in its place, if there is one. -/
+#eval do
+  moves lib "aside"
+  moves (if ← FilePath.pathExists "last" then "last" else "aside") lib
+--! files 8 Late/M#.lean
+import Adv.B
+import Adv.Says
+says
+--! file Last.lean
+import Lean.Elab.Command
+import Adv.B
+open System
+def its (dir : FilePath) : IO (Array FilePath) := do
+  return (← dir.readDir).filterMap fun e => if e.fileName.startsWith "A." then some e.fileName else none
+def copies (src dst : FilePath) : IO Unit := do
+  IO.FS.createDirAll dst
+  for f in ← its src do IO.FS.writeBinFile (dst / f) (← IO.FS.readBinFile (src / f))
+def lib : FilePath := ".lake/build/lib/lean/Adv"
+/- This build's version is there again, and kept for the next one. -/
+#eval do
+  for f in ← its "aside" do IO.FS.rename ("aside" / f) (lib / f)
+  copies lib "last"
+--! probe
+#eval (Adv.a, Adv.b)
+--! step twenty
+--! edit Adv/A.lean: 10 ==> 20
+--! step thirty
+--! edit Adv/A.lean: 20 ==> 30

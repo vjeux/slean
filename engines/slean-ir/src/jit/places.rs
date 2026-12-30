@@ -8,7 +8,6 @@
 //! No code can be wrong by this: a function's bytes stay as they are, and begin a few bytes further on.
 #![forbid(unsafe_code)]
 
-use cranelift_codegen::CompiledCode;
 use cranelift_codegen::isa::TargetIsa;
 use cranelift_module::{
     DataId, FuncId, ModuleDeclarations, ModuleReloc, ModuleRelocTarget, default_libcall_names,
@@ -30,16 +29,16 @@ pub(super) struct Place {
     pub behind: u32,
 }
 
-/// What `SLEAN_LOG=places` says of the function `func` of `all`, which is at `place`, as Cranelift made it: how long its `code` is, a hash of
-/// that but for what the linker writes, and one of where the linker writes, of which symbol, and how far from there.
+/// What `SLEAN_LOG=places` says of the function `func` of `all`, which is at `place`, as it was made: how long its `code` is, a hash of that but for what
+/// the linker writes, and one of where the linker writes, of which symbol, and how far from there.
 pub(super) fn line(
     all: &ModuleDeclarations,
     func: FuncId,
     place: Place,
-    code: &CompiledCode,
+    code: &[u8],
     linked: &[ModuleReloc],
 ) -> String {
-    let mut bytes = code.code_buffer().to_vec();
+    let mut bytes = code.to_vec();
     let of = |to: &ModuleRelocTarget| match to {
         ModuleRelocTarget::User { .. } if ModuleDeclarations::is_function(to) => {
             let func = FuncId::from_name(to);
@@ -52,9 +51,8 @@ pub(super) fn line(
         ModuleRelocTarget::LibCall(f) => default_libcall_names()(*f),
         _ => to.to_string(),
     };
-    let mut to: Vec<(u32, String, i64)> = std::iter::zip(code.buffer.relocs(), linked)
-        .map(|(r, linked)| (r.offset, of(&linked.name), linked.addend))
-        .collect();
+    let of = |r: &ModuleReloc| (r.offset, of(&r.name), r.addend);
+    let mut to: Vec<(u32, String, i64)> = linked.iter().map(of).collect();
     to.sort_unstable();
     for (at, ..) in &to {
         bytes[*at as usize..][..4].fill(0);

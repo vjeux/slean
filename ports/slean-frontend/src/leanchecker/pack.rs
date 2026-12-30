@@ -8,11 +8,13 @@
 //! on it, so `leanchecker` replayed every declaration on one thread (lean-bench kernel-check:
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
+use super::fast::Shown;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names;
+use slean_lean::env::import_needs::How;
 use slean_pack::adapter::PartInfo;
 use slean_pack::asked::{Asked, Ids, InStore};
-use slean_pack::format::const_kind;
+use slean_pack::format::{Profile, const_kind};
 use slean_pack::raw::Pack;
 use slean_pack::terms::TermTables;
 use slean_term::decl::{ConstantInfo, Parts, Valued};
@@ -40,6 +42,7 @@ pub(super) struct Row {
     pub(super) name: NameId,
     pub(super) row: u32,
     pub(super) is_theorem: bool,
+    pub(super) shown: Shown,
 }
 
 /// What's made of a theorem's proof before the checks.
@@ -57,11 +60,10 @@ pub(super) enum Proof {
 /// there, too, that its proof names, each once.
 pub(super) type Decoded = (ConstantInfo, Option<Vec<NameId>>);
 
-/// Each of `names` once.
+/// Each of `names` once, where it's first.
 pub(super) fn once(mut names: Vec<NameId>) -> Vec<NameId> {
-    // order: the numbers themselves
-    names.sort_unstable_by_key(|n| n.0);
-    names.dedup();
+    let mut met = FxHashSet::default();
+    names.retain(|n| met.insert(*n));
     names
 }
 
@@ -103,22 +105,40 @@ impl Package {
             .map_or(0, |(_, n)| u32::try_from(n).unwrap_or(u32::MAX))
     }
 
-    /// spec 017 FR74: refuses a pack whose contents are not those its content id names, reading all of it.
+    /// spec 017 FR74, spec 014 FR90: refuses a pack whose contents are not those its content id names, reading all of it, and one whose indexes find something else than it has.
     pub(super) fn is_what_it_says(&self) -> Result<(), String> {
-        if self.pack.is_what_it_says() {
-            return Ok(());
-        }
-        let path = self.path.display();
-        let what = "its contents are not those that its content id names";
-        Err(format!("failed to read '{path}': {what}"))
+        let said = match self.pack.is_what_it_says() {
+            true => slean_pack::index::agree(&self.pack),
+            false => Err(slean_pack::raw::Error::Altered),
+        };
+        said.map_err(|what| format!("failed to read '{}': {what}", self.path.display()))
+    }
+
+    pub(super) fn pack(&self) -> &Pack {
+        &self.pack
+    }
+
+    /// Whether it's one module's own pack: then its code can be in files beside it (spec 017 FR54).
+    pub(super) fn is_a_modules_own(&self) -> bool {
+        self.pack.profile == Profile::Module as u8
+    }
+
+    /// The parts of module `row`.
+    pub(super) fn parts(&self, row: u32) -> impl Iterator<Item = &PartInfo> {
+        self.parts_of[row as usize].iter().map(|&k| &self.parts[k])
+    }
+
+    /// The part of module `row` that has all of its constants.
+    pub(super) fn last_part(&self, row: u32) -> Option<&PartInfo> {
+        self.last[row as usize].map(|k| &self.parts[k])
     }
 
     fn err(&self, x: &dyn std::fmt::Display) -> String {
         format!("{}: {x}", self.path.display())
     }
 
-    /// The modules module `row` imports, in order (its last data part's `imports`).
-    pub(super) fn imports(&self, row: u32) -> Result<Vec<names::Name>, String> {
+    /// The modules module `row` imports, in order, and how (its last data part's `imports`).
+    pub(super) fn imports(&self, row: u32) -> Result<Vec<(names::Name, How)>, String> {
         match self.last.get(row as usize).copied().flatten() {
             Some(p) => self.part_imports(p),
             None => Err(self.err(&format!("no module row {row}"))),
@@ -126,14 +146,19 @@ impl Package {
     }
 
     /// The modules part `p` imports, in order.
-    fn part_imports(&self, p: usize) -> Result<Vec<names::Name>, String> {
+    fn part_imports(&self, p: usize) -> Result<Vec<(names::Name, How)>, String> {
         let imports = slean_pack::adapter::imports_in(&self.pack, self.parts[p].imports);
         let modules = imports.map_err(|x| self.err(&x))?.into_iter();
-        let modules: Vec<names::Name> = modules.map(|(module, _)| module).collect();
+        let how = |[all, exported, meta]: [bool; 3]| How {
+            all,
+            exported,
+            meta,
+        };
+        let modules: Vec<_> = modules.map(|(module, its)| (module, how(its))).collect();
         // (none names a file)
         match modules
             .iter()
-            .any(|m| m.parts().any(names::Part::is_number))
+            .any(|(m, _)| m.parts().any(names::Part::is_number))
         {
             true => Err(self.err(&"a module's name holds a number")),
             false => Ok(modules),
@@ -209,12 +234,30 @@ impl Package {
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let mut into = Asked::into_store(&tt, b, &self.in_store);
+        // Of a module with several parts the constants of the first one, and whether each is an axiom there.
+        let in_first = |p: &PartInfo| {
+            let its = (p.consts.0..p.consts.1).map(|row| {
+                let c = consts.get(row)?;
+                Ok((c.name, c.kind == const_kind::AXIOM))
+            });
+            its.collect::<Result<FxHashMap<u32, bool>, slean_pack::raw::Error>>()
+        };
+        // order: a module has one part of each level (`Pack::open`)
+        let first = self.parts(row).min_by_key(|p| p.level);
+        let last = self.last_part(row).map(|p| p.level);
+        let first = first.filter(|p| Some(p.level) != last);
+        let first = first.map(in_first).transpose().map_err(|x| e(&x))?;
         let named = |row: u32| {
             let c = consts.get(row)?;
+            let is_an_axiom = c.kind == const_kind::AXIOM;
             Ok(Row {
                 name: into.name(NameId(c.name))?,
                 row,
                 is_theorem: c.kind == const_kind::THM,
+                shown: match &first {
+                    Some(first) => Shown::of(first.get(&c.name).copied(), is_an_axiom),
+                    None => Shown::AsItIs,
+                },
             })
         };
         let all: Result<_, slean_pack::raw::Error> = self.rows(row).map(named).collect();
@@ -305,7 +348,7 @@ impl<'a, 't, T: TermsMut, I: Ids> Rows<'a, 't, T, I> {
         }
     }
 
-    /// The constants that the proof of the theorem at `row` names, each once: their names are put into the store, the proof isn't.
+    /// The constants that the proof of the theorem at `row` names, each once, in the order of `slean_term::used_constants`: their names are put into the store, the proof isn't.
     fn named_in_proof(
         &mut self,
         row: u32,
@@ -323,7 +366,7 @@ impl<'a, 't, T: TermsMut, I: Ids> Rows<'a, 't, T, I> {
             if let ExprView::Const(n, _) | ExprView::Proj(n, ..) = v {
                 named.push(self.name(n)?);
             }
-            left.extend(v.subterms().into_iter().flatten());
+            left.extend(v.subterms().into_iter().rev().flatten());
         }
         Ok(once(named))
     }

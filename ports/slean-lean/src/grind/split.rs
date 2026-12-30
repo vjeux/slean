@@ -128,10 +128,15 @@ fn is_congr_to_prev_split(g: &mut GoalM<'_>, c: &Expr) -> Res<bool> {
         .clone()
     });
     Ok(crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
-        slean_rt::containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
-            let c2 = k.expr();
-            flag || matches!(c2.view(), ExprView::App { .. }) && eg.is_congruent(c, c2)
-        })
+        // order: whether one is
+        slean_rt::containers::PersistentHashSetExt::fold_in_any_order(
+            &resolved,
+            false,
+            |flag, k| {
+                let c2 = k.expr();
+                flag || matches!(c2.view(), ExprView::App { .. }) && eg.is_congruent(c, c2)
+            },
+        )
     }))
 }
 

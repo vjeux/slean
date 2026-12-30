@@ -11,7 +11,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic::names;
+use crate::tactic::names::dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::init::meta::defs::{ApplyConfig, ApplyNewGoals};
@@ -28,12 +28,6 @@ static NAME_IFF_MP: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF_MPR: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
 static NAME_TRUE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -621,8 +615,7 @@ pub fn grind_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Optio
             let Some(subgoal) = apply_marker(m, &g, &["Lean", "Grind", "Marker"])? else {
                 return Ok(None);
             };
-            let params =
-                crate::grind::main_driver::exports::mk_default_params(m, default_grind_config())?;
+            let params = crate::grind::main_driver::mk_default_params(m, &default_grind_config())?;
             let r = crate::grind::main_run::main(m, subgoal, params)?;
             Ok(if crate::grind::main_result::entry_result_has_failed(&r) {
                 None

@@ -2,6 +2,7 @@
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 
+use crate::elab::port_util::coerced_text as fmt_msg;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{ErrorIs, elab_term_aux, with_ref};
 use lean_obj::closure::Closure;
@@ -1084,11 +1085,6 @@ static ELAB_RESUME: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 static ELAB_POSTPONE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["Elab", "postpone"]));
 
-fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
-}
-
 /// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
 /// metavariables, oldest first; whether at least one was synthesized.
 #[lean_obj::lean_export(
@@ -1466,10 +1462,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
         }
     }
     for entry in unique.iter().skip(1) {
-        let msg = crate::meta::meta_basic::exports::mk_level_stuck_error_message(
-            m.inner_mut(),
-            entry.clone(),
-        )?;
+        let msg = crate::meta::meta_basic::mk_level_stuck_error_message(m.inner_mut(), &entry)?;
         crate::core::rt::log::log_error_at(m, entry.r#ref(), msg)?;
     }
     let first = unique.first().cloned().unwrap_or_else(|| {
@@ -1477,10 +1470,7 @@ pub fn throw_stuck_at_universe_cnstr(m: &mut TermM<'_>) -> TermResult<()> {
             .get()
             .clone()
     });
-    let msg = crate::meta::meta_basic::exports::mk_level_stuck_error_message(
-        m.inner_mut(),
-        first.clone(),
-    )?;
+    let msg = crate::meta::meta_basic::mk_level_stuck_error_message(m.inner_mut(), &first)?;
     crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, first.r#ref(), msg)?;
     unreachable!("throwErrorAt returns no value")
 }
@@ -1688,13 +1678,13 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         let bis = tele.snd().fst().clone();
         let candidate = crate::data::vocab::expr::mk_app_n(candidate, &mvars);
         let mv = crate::data::vocab::expr::mk_mvar(mvar_id.clone());
-        let trace_eq = |m: &mut TermM<'_>, head: Vec<MessageData>| -> TermResult<()> {
+        let trace_eq = |m: &mut TermM<'_>, head: &dyn Fn() -> Vec<MessageData>| -> TermResult<()> {
             if !crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
                 return Ok(());
             }
             let mv_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv.clone())?;
             let c_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
-            let mut parts = head;
+            let mut parts = head();
             parts.extend([
                 crate::data::vocab::message_format::of_expr_port(mv.clone()),
                 text(" : "),
@@ -1710,16 +1700,11 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
                 .expect("nonempty");
             crate::core::rt::trace::add_trace(m, &cls, msg)
         };
-        let dbg = slean_leanobj::print::dbg_to_string(&mv);
-        trace_eq(
-            m,
-            vec![
-                crate::data::vocab::message_format::string_to_message_data_port(dbg),
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new(", "),
-                ),
-            ],
-        )?;
+        let text = |s| crate::data::vocab::message_format::string_to_message_data_port(s);
+        let its_text = || slean_leanobj::print::dbg_to_string(&mv);
+        trace_eq(m, &|| {
+            vec![text(its_text()), text(lean_obj::LString::new(", "))]
+        })?;
         let ctx = m.inner().ctx().clone();
         let cfg = {
             use lean_types::lean::meta::basic::{
@@ -1741,14 +1726,7 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         if !ok {
             return Ok(false);
         }
-        trace_eq(
-            m,
-            vec![
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new("isDefEq worked "),
-                ),
-            ],
-        )?;
+        trace_eq(m, &|| vec![text(lean_obj::LString::new("isDefEq worked "))])?;
         let mut pending = Vec::new();
         for (i, bi) in bis.iter().enumerate() {
             // `BinderInfo.instImplicit` = 3.

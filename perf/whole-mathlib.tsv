@@ -1,0 +1,3 @@
+# The commit of slean's beside which all of Mathlib is built from nothing (cargo xtask whole-mathlib; spec 004 FR97): the last line counts. A build
+# may take a twentieth longer than that commit's. Whoever moves it on says why, with what both take: a loss that stays is a new line, not a wider limit.
+4c0329d6a8a9ff206b75755bbf36e6a1dc6d0db3	Dec 29, 2026	the last commit before imports were read ahead (6a45fd5522): 308.5 to 313.7 s, 22,506 to 22,890 s user, 434 to 452 s system on 174 processors of an EPYC 9D64

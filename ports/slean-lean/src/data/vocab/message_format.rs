@@ -30,7 +30,7 @@ fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
         Some(first) => it.fold(first, |acc, f| app(app(acc, sep.clone()), f)),
     }
 }
-fn name_text(n: &Name) -> Format {
+pub(crate) fn name_text(n: &Name) -> Format {
     Format::text(
         slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
     )

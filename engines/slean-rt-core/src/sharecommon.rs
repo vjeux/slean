@@ -92,9 +92,7 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
         let sz = lean_string_size(a);
         let r = lean_alloc_string(sz, sz, lean_string_len(a));
         core::ptr::copy_nonoverlapping(lean_string_cstr(a), lean_string_cstr(r) as *mut u8, sz);
-        if string_may_be_no_text(a) {
-            string_mark_no_text(r);
-        }
+        string_marks_go_along(a, r);
         r
     }
 }
@@ -607,6 +605,20 @@ impl ShareCommonQuick {
     }
 }
 
+/// What the header of `o` says of it besides its kind and its size.
+///
+/// # Safety
+/// `o` is a live object.
+unsafe fn other(o: *mut lean_object) -> u32 {
+    // SAFETY: the caller's word.
+    unsafe {
+        match lean_ptr_tag(o) {
+            LeanString => string_own_marks(o).into(),
+            _ => lean_ptr_other(o),
+        }
+    }
+}
+
 impl Borrowed<'_> {
     /// [`lean_sharecommon_eq`] (spec 003 FR19).
     #[inline(always)]
@@ -624,7 +636,7 @@ impl Borrowed<'_> {
                 }
                 // compare relevant parts of the header
                 let tag = lean_ptr_tag(o1);
-                if tag != lean_ptr_tag(o2) || lean_ptr_other(o1) != lean_ptr_other(o2) {
+                if tag != lean_ptr_tag(o2) || other(o1) != other(o2) {
                     break 'raw 0;
                 }
                 if tag == LeanMPZ {
@@ -657,7 +669,7 @@ impl Borrowed<'_> {
                 }
                 let sz = crate::object::lean_object_data_byte_size(o);
                 // hash relevant parts of the header (as a C++ `unsigned`)
-                let init = hash(tag as u64, lean_ptr_other(o) as u64) as u32;
+                let init = hash(tag as u64, other(o) as u64) as u32;
                 hash_str(bytes(o, HEADER, sz), init as u64)
             }
         }

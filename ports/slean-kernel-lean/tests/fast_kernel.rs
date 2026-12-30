@@ -381,8 +381,9 @@ run_meta do
   for k in [0:COUNT] do
     -- (the first ones are light: they say nothing of what the others hold)
     let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit (if k < 6 then 80 else SIZE))
-    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
-    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    -- `false = !e`, not `e = true`: that one would be run as a program, too, which holds little (spec 014 FR111)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) (mkConst ``Bool.false) (mkApp (mkConst ``not) e)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.false)
     addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
 "#;
     // how many were found ahead of their turns, and how many had to stop
@@ -417,6 +418,58 @@ run_meta do
         assert!(tries.len() < 6, "{tries:?}");
         tries.push(found(little, "20", "24000"));
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107: checks are made ahead only on threads that Lean's workers leave of those that `-j` gives: with `-j2`, where one task computes all the while and the turn has the other worker,
+/// none is; with one more there are some. (They were made beside all workers: a file of 24 large evaluations held 420 MiB with `-j4` for 340.)
+#[cfg(target_os = "linux")]
+#[test]
+fn checks_ahead_take_no_more_threads_than_are_left() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let text = r#"import Lean
+open Lean
+def work (seed : Nat) : Nat → Bool
+  | 0 => true
+  | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
+set_option maxRecDepth 100000
+run_meta do
+  let is_over ← IO.mkRef false
+  let computes ← IO.asTask do
+    repeat if ← is_over.get then break
+  for k in [0:24] do
+    let e := mkApp2 (mkConst ``work) (mkNatLit k) (mkNatLit 4000)
+    let type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) e (mkConst ``Bool.true)
+    let value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)
+    addDecl (.thmDecl { name := .num `t k, levelParams := [], type, value })
+  let _ ← IO.wait (← getEnv).checked
+  is_over.set true
+  let _ ← IO.wait computes
+"#;
+    std::fs::write(dir.join("Left.lean"), text).expect("the file");
+    let found = |threads: &str, tune: &str| {
+        let log = dir.join("log");
+        let _ = std::fs::remove_file(&log);
+        let mut c = users_command(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0")
+            .env("SLEAN_LOG", format!("fast-kernel-all={}", log.display()));
+        if !tune.is_empty() {
+            c.env("SLEAN_TUNE", tune);
+        }
+        let o = c.current_dir(&dir).args([threads, "Left.lean"]).output();
+        let o = o.expect("run lean");
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        assert_eq!((o.status.code(), &*said), (Some(0), ""), "{threads}");
+        let log = std::fs::read_to_string(&log).expect("the log");
+        log.matches("slean-kernel ahead: ").count()
+    };
+    for _ in 0..3 {
+        assert_eq!(found("-j2", ""), 0);
+    }
+    // (with a number asked for it goes neither by the threads nor by what else the machine does: so these theorems are ones that can be checked ahead, and the log says it)
+    assert!(found("-j2", "theorems-ahead=1") > 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2291,6 +2344,21 @@ fn the_bound_variables_of_an_answer_have_lean_s_names() {
     output_is_lean_s("kernel_query_names.lean");
 }
 
+/// spec 014 FR29: a recursor of `K`'s kind takes a proof for its type's constructor, but not where an index of that type has a metavariable, which can
+/// be any term: 15 questions, with a metavariable as an index, in one, as a parameter, as a level, as the proof itself. (adversarial-tests, Dec 29, 2026: three of
+/// them were answered as if it weren't there.)
+#[test]
+fn k_leaves_a_proof_whose_type_has_a_metavariable() {
+    output_is_lean_s("kernel_query_k.lean");
+}
+
+/// spec 014 FR29: the same in a block of `unsafe` definitions, where the check of one unfolds a later one, whose value has a metavariable that nobody has looked at yet: ten
+/// cases, some with it in a function's body or domain, a `let` or metadata. The block is refused in each, but by which exception goes by this. (kernel-perf, Dec 29, 2026.)
+#[test]
+fn k_leaves_such_a_proof_in_a_block_too() {
+    output_is_lean_s("kernel_query_k_in_a_block.lean");
+}
+
 /// spec 014 FR29: a metavariable and a variable of no binder are no free variables to Lean's kernel, which
 /// computes the numbers of a comparison that holds one. Taken for free variables, they had the numbers
 /// counted up one by one instead (10,000,000,000 is never reached), and another part of the terms refused
@@ -2304,7 +2372,7 @@ fn numbers_are_computed_around_a_metavariable() {
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
-const CONVERSIONS: [&str; 7] = [
+const CONVERSIONS: [&str; 8] = [
     "recursors",
     "remembered",
     "projections",
@@ -2312,6 +2380,7 @@ const CONVERSIONS: [&str; 7] = [
     "lazy_delta",
     "shared",
     "turned",
+    "left",
 ];
 
 /// The verdict (`accept` or `reject`) `lean`'s kernel gives declaration `label` of `conversion_<name>.lean`.
@@ -2346,7 +2415,7 @@ fn conversion_verdicts_are_lean_s() {
             }
         }
     }
-    assert_eq!(seen, 536);
+    assert_eq!(seen, 806);
     assert_eq!(
         differs, "",
         "Lean's verdicts on the declarations that differ"

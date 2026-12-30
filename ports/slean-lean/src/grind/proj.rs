@@ -7,7 +7,6 @@
 use crate::grind::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use crate::m;
-use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
@@ -95,6 +94,3 @@ pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     crate::grind::goal_types::push_eq(g, parent_new, v, h)?;
     Ok(())
 }
-
-#[allow(dead_code)]
-fn _uses(_: Nat) {}

@@ -1,3 +1,4 @@
+-- on: linux macos (it starts `/bin/sh` and `/usr/bin/env`)
 /-!
 Adversarial IR test (spec 006 FR16, spec 010 FR73): which program `IO.Process.spawn`, `output` and `run` start, and
 with which variables. A command without a slash is looked up in the `PATH` the child gets, not in this process's:

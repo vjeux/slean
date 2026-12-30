@@ -966,37 +966,71 @@ type HeldCell = Option<std::sync::Arc<Section>>;
 
 /// The `Ilean` sections read so far, by pack path, with the version of the file they were read from
 /// (read by a build's every job: Lake asks about each module's `.ilean` six times).
-static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Version, HeldCell)>>> =
-    slean_base::sync::RwLock::new(None);
+static HELD: slean_base::sync::RwLock<Option<Sections>> = slean_base::sync::RwLock::new(None);
+
+/// See [`HELD`].
+#[derive(Default)]
+struct Sections {
+    by_path: HashMap<std::path::PathBuf, (Version, HeldCell)>,
+    /// The same by the file, while somebody has it: an install links one file into each of its packages.
+    by_file: HashMap<Version, std::sync::Weak<Section>>,
+}
+
+impl Sections {
+    /// The one of the pack at `pack`, whose file is `version` now, if it was read. None in it where that file has none.
+    fn of(&self, pack: &std::path::Path, version: Version) -> Option<HeldCell> {
+        let here = self.by_path.get(pack).filter(|(of, _)| *of == version);
+        let there = || Some(self.by_file.get(&version)?.upgrade());
+        here.map(|(_, cell)| cell.clone())
+            .or_else(|| there().filter(Option::is_some))
+    }
+
+    fn keep(&mut self, pack: &std::path::Path, version: Version, cell: &HeldCell) {
+        let before = self
+            .by_path
+            .insert(pack.to_path_buf(), (version, cell.clone()));
+        if let Some((before, _)) = before.filter(|(before, _)| *before != version) {
+            self.by_file.remove(&before);
+        }
+        if let Some(section) = cell {
+            self.by_file
+                .insert(version, std::sync::Arc::downgrade(section));
+        }
+    }
+}
 
 /// The section of the pack at `pack` is kept no longer ([`crate::install::let_go`]): a large one has the file mapped.
 pub(crate) fn let_go(pack: &std::path::Path) {
     let mut held = HELD.write().unwrap_or_else(|e| e.into_inner());
-    held.as_mut().map(|held| held.remove(pack));
+    if let Some(held) = held.as_mut()
+        && let Some((version, _)) = held.by_path.remove(pack)
+    {
+        held.by_file.remove(&version);
+    }
 }
 
 /// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
 const MAPPED_SECTION_MIN: usize = 32 << 20;
 
 fn held_of(pack: &std::path::Path) -> HeldCell {
-    let version = slean_olean::file::open(pack).ok()?.number();
+    let version = slean_olean::file::version(pack).ok()?;
     let cached = || {
-        HELD.read()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|m| {
-                m.get(pack)
-                    .filter(|(v, _)| *v == version)
-                    .map(|(_, c)| c.clone())
-            })
+        let held = HELD.read().unwrap_or_else(|e| e.into_inner());
+        held.as_ref()?.of(pack, version)
     };
     if let Some(c) = cached() {
         return c;
     }
+    let keep = |cell: &HeldCell| {
+        let mut held = HELD.write().unwrap_or_else(|e| e.into_inner());
+        held.get_or_insert_default().keep(pack, version, cell);
+    };
     // One reader at a time: a build's jobs ask for a package pack's at once.
     static LOADING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     let _one = LOADING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(c) = cached() {
+        // (by another path, it may be: from now on by this one, too)
+        keep(&c);
         return c;
     }
     // A package pack's section (Mathlib's: 450 MB) stays mapped; a module pack's, which a build may
@@ -1007,10 +1041,7 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
         false => open_owned(map[range].to_vec()),
     });
     let cell = section.map(std::sync::Arc::new);
-    HELD.write()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(HashMap::new)
-        .insert(pack.to_path_buf(), (version, cell.clone()));
+    keep(&cell);
     cell
 }
 

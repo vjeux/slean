@@ -506,7 +506,7 @@ pub fn name_append(a: Name, b: Name) -> Name {
 // ----- Source positions -----
 
 /// Where `info` starts, if it says so and is canonical where only such count.
-fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
+pub fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
     match info.view() {
         SourceInfoView::Original { pos, .. } => Some(pos),
         SourceInfoView::Synthetic { pos, canonical, .. } if canonical || !canonical_only => {
@@ -525,12 +525,17 @@ pub fn source_info_get_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption
 /// `Lean.SourceInfo.getTailPos? info canonicalOnly`.
 #[lean_obj::lean_export("Lean.SourceInfo.getTailPos?", boxed, reads = place)]
 pub fn source_info_get_tail_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
+    LOption::from_option(info_tail_pos(info, canonical_only).cloned())
+}
+
+/// Where `info` ends, if it says so and is canonical where only such count.
+pub fn info_tail_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
     match info.view() {
-        SourceInfoView::Original { end_pos, .. } => LOption::some(end_pos.clone()),
+        SourceInfoView::Original { end_pos, .. } => Some(end_pos),
         SourceInfoView::Synthetic {
             end_pos, canonical, ..
-        } if canonical || !canonical_only => LOption::some(end_pos.clone()),
-        _ => LOption::none(),
+        } if canonical || !canonical_only => Some(end_pos),
+        _ => None,
     }
 }
 
@@ -737,12 +742,12 @@ pub fn syntax_get_info_q(stx: &Syntax) -> LOption<SourceInfo> {
 }
 
 /// The source information of the first token, or of the first node that has some.
-fn head_info(stx: &Syntax) -> Option<&SourceInfo> {
+pub fn syntax_head_info(stx: &Syntax) -> Option<&SourceInfo> {
     match stx.view() {
         SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info),
         SyntaxView::Node { info, args, .. } => {
             if matches!(info.view(), SourceInfoView::None) {
-                args.iter().find_map(head_info)
+                args.iter().find_map(syntax_head_info)
             } else {
                 Some(info)
             }
@@ -754,18 +759,20 @@ fn head_info(stx: &Syntax) -> Option<&SourceInfo> {
 /// `Lean.Syntax.getHeadInfo?`.
 #[lean_obj::lean_export("Lean.Syntax.getHeadInfo?", boxed)]
 pub fn syntax_get_head_info_q(stx: &Syntax) -> LOption<SourceInfo> {
-    LOption::from_option(head_info(stx).cloned())
+    LOption::from_option(syntax_head_info(stx).cloned())
 }
 
 /// `Lean.Syntax.getHeadInfo`.
 #[lean_obj::lean_export("Lean.Syntax.getHeadInfo", boxed)]
 pub fn syntax_get_head_info(stx: &Syntax) -> SourceInfo {
-    head_info(stx).cloned().unwrap_or_else(SourceInfo::none)
+    syntax_head_info(stx)
+        .cloned()
+        .unwrap_or_else(SourceInfo::none)
 }
 
 /// Where the first token of `stx` starts.
 pub fn syntax_pos(stx: &Syntax, canonical_only: bool) -> Option<&PosRaw> {
-    head_info(stx).and_then(|info| info_pos(info, canonical_only))
+    syntax_head_info(stx).and_then(|info| info_pos(info, canonical_only))
 }
 
 /// `Lean.Syntax.getPos? stx canonicalOnly`.
@@ -778,25 +785,26 @@ pub fn syntax_get_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
 /// that has one.
 #[lean_obj::lean_export("Lean.Syntax.getTailPos?", boxed, reads = place)]
 pub fn syntax_get_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
-    let info = match stx.view() {
-        SyntaxView::Atom { info, .. }
-        | SyntaxView::Ident { info, .. }
-        | SyntaxView::Node { info, .. } => info,
-        _ => return LOption::none(),
-    };
-    let pos = source_info_get_tail_pos_q(info, canonical_only);
-    if pos.get().is_some() {
-        return pos;
-    }
-    if let SyntaxView::Node { args, .. } = stx.view() {
-        for a in args.as_slice().iter().rev() {
-            let r = syntax_get_tail_pos_q(a, canonical_only);
-            if r.get().is_some() {
-                return r;
-            }
+    LOption::from_option(syntax_tail_pos(stx, canonical_only).cloned())
+}
+
+/// Where the last token of `stx` ends, or the last node that says where.
+pub fn syntax_tail_pos(stx: &Syntax, canonical_only: bool) -> Option<&PosRaw> {
+    match stx.view() {
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
+            info_tail_pos(info, canonical_only)
         }
+        SyntaxView::Node { info, args, .. } => {
+            info_tail_pos(info, canonical_only).or_else(|| last_tail_pos(args, canonical_only))
+        }
+        _ => None,
     }
-    LOption::none()
+}
+
+/// The same of the last of `args` that has one.
+fn last_tail_pos(args: &LArray<Syntax>, canonical_only: bool) -> Option<&PosRaw> {
+    let mut from_the_end = args.as_slice().iter().rev();
+    from_the_end.find_map(|a| syntax_tail_pos(a, canonical_only))
 }
 
 /// `Lean.SourceInfo.fromRef ref canonical`: synthetic source information spanning `ref`.
@@ -1206,7 +1214,8 @@ pub fn with_the_reader(
 /// `getHeadInfo?.loop args i` (private): the first head information of `args[i:]`.
 #[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop", boxed)]
 pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<SourceInfo> {
-    LOption::from_option(i.cut().skip(args.as_slice()).find_map(head_info).cloned())
+    let mut its = i.cut().skip(args.as_slice());
+    LOption::from_option(its.find_map(syntax_head_info).cloned())
 }
 
 /// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read
@@ -1217,13 +1226,8 @@ pub fn syntax_get_tail_pos_q_loop(
     args: &LArray<Syntax>,
     i: Nat,
 ) -> LOption<PosRaw> {
-    for a in i.cut().skip(args.as_slice().iter().rev()) {
-        let r = syntax_get_tail_pos_q(a, canonical_only);
-        if r.get().is_some() {
-            return r;
-        }
-    }
-    LOption::none()
+    let mut from_the_end = i.cut().skip(args.as_slice().iter().rev());
+    LOption::from_option((from_the_end.find_map(|a| syntax_tail_pos(a, canonical_only))).cloned())
 }
 
 // ---- Instance builders (the bootstrap closure's instance dictionaries) ----

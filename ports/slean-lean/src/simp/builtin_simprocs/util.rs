@@ -24,16 +24,6 @@ pub fn eval_prop_step(m: &mut SimpM<'_>, p: &Expr, result: bool) -> R<Step> {
     Ok(Step::done(mk_result(mk_const(c), Some(proof), true)))
 }
 
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    /// `Lean.Meta.Simp.evalPropStep p result`.
-    pub fn eval_prop_step(m: &mut SimpM<'_>, p: Expr, result: bool) -> R<Step> {
-        super::eval_prop_step(m, &p, result)
-    }
-}
-
 names! {
     N_EQ_TRUE = "eq_true";
     N_EQ_FALSE = "eq_false";

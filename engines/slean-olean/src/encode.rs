@@ -166,8 +166,9 @@ impl<'t, T: TermRows> Encoder<'t, T> {
         if let NatValue::Small(m) = mag {
             let v = if neg { -(m as i128) } else { m as i128 };
             if v >= i32::MIN as i128 && v <= i32::MAX as i128 {
-                let x = (v as i32) as i64 as u64;
-                return Ok(Child::Scalar(x.wrapping_shl(1) | 1));
+                // (`lean_box((unsigned)((int)n))`: of one below 0 the box has 32 bits, not 64)
+                let x = u64::from(v as i32 as u32);
+                return Ok(Child::Scalar(x << 1 | 1));
             }
         }
         let limbs: Vec<u64> = match mag {
@@ -963,6 +964,29 @@ fn reencode_trie<T: TermRows>(
 mod tests {
     use super::*;
     use slean_term::{Store, TermsMut as _};
+
+    /// spec 017 FR57: an integer is what Lean makes of it, a box of its 32 bits where it has room there (`lean_int64_to_int`), else an object: Lean compares two boxes as they are.
+    #[test]
+    fn an_integer_below_zero_is_boxed_as_leans() {
+        let store = Store::new();
+        let b = store.builder();
+        let mut enc = Encoder::new(&b);
+        let mut of = |v: i64| enc.int(v < 0, NatValue::Small(v.unsigned_abs())).unwrap();
+        let boxed = |bits: u64| Child::Scalar(bits << 1 | 1);
+        for (v, bits) in [
+            (0, 0),
+            (5, 5),
+            (-1, 0xFFFF_FFFF),
+            (-70_000, 0xFFFE_EE90),
+            (i64::from(i32::MAX), 0x7FFF_FFFF),
+            (i64::from(i32::MIN), 0x8000_0000),
+        ] {
+            assert_eq!(of(v), boxed(bits), "{v}");
+        }
+        for v in [i64::from(i32::MAX) + 1, i64::from(i32::MIN) - 1, i64::MIN] {
+            assert!(matches!(of(v), Child::Obj(_)), "{v}");
+        }
+    }
 
     /// spec 017 FR50: a name has any number of parts, whatever stack the thread has: 100,000 of them on 128 KiB, each an object with the hash
     /// that the store says (slean-term's own way to it), above the part before it.

@@ -30,6 +30,7 @@
 use crate::abi::{self, Held, Obj};
 use crate::code::{FxMap, FxSet};
 use crate::jit::constructor_header_rest;
+use crate::name::Name;
 use crate::types::{CtorInfo, Expr, FnBody, Instr, JoinPointId, Terminal, VarId};
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -43,7 +44,7 @@ pub struct Watched {
     pub known_by: &'static [Held],
     pub number: u32,
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
-    /// and by what it holds itself, and there's one of these.
+    /// and by what it holds itself, and there's one of these at most for each `field`.
     pub moves: bool,
     /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
     pub whole: bool,
@@ -62,7 +63,7 @@ impl Watched {
 static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) }; SHAPES] }; 16];
 
 /// How many headers a field can be watched with.
-const SHAPES: usize = 8;
+const SHAPES: usize = 10;
 
 /// The headers of the objects of which somebody is told where a function goes through all their fields ([`Watched::whole`]):
 /// 0 after the last.
@@ -81,8 +82,9 @@ fn put(headers: &[AtomicU32; SHAPES], header: u32) {
 static WATCHED: [[OnceLock<Watched>; STRUCTURES]; 16] =
     [const { [const { OnceLock::new() }; STRUCTURES] }; 16];
 
-/// How many structures' fields at one position can be watched.
-const STRUCTURES: usize = 12;
+/// How many structures' fields at one position can be watched. (That all who are ever told have theirs is held by slean-ir-capi's
+/// `all_that_can_be_watched_has_a_place`.)
+const STRUCTURES: usize = 16;
 
 /// The fields, a bit each, that code compiled so far reads.
 static COMPILED: AtomicU32 = AtomicU32::new(0);
@@ -94,10 +96,10 @@ static TOLD: OnceLock<Told> = OnceLock::new();
 
 pub type Told = fn(u32, Obj, Obj);
 
-/// The one field whose watcher isn't told of what only moves ([`Watched::moves`]), if it's watched.
-fn but_moves() -> Option<&'static Watched> {
+/// The fields whose watchers aren't told of what only moves ([`Watched::moves`]).
+fn but_moves() -> impl Iterator<Item = &'static Watched> {
     let watched = WATCHED.iter().flatten().filter_map(OnceLock::get);
-    watched.into_iter().find(|w| !w.moves)
+    watched.filter(|w| !w.moves)
 }
 
 /// The second half of the header of an object of the constructor `cidx` of its type (a structure's is 0), with `objs` object
@@ -117,9 +119,11 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 /// 16, with [`SHAPES`] headers at most). Whether all of them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
-    if let Some(w) = reads.iter().find(|w| !w.moves) {
+    let new = reads.iter().filter(|w| !w.moves).copied();
+    let all: Vec<Watched> = but_moves().copied().chain(new).collect();
+    for w in &all {
         let by_itself = w.known_by.iter().all(|h| u32::from(h.field) == w.field);
-        assert!(by_itself && but_moves().is_none_or(|is| is == w));
+        assert!(by_itself && all.iter().all(|is| is == w || is.field != w.field));
     }
     let mut all = true;
     for read in reads {
@@ -195,7 +199,7 @@ fn tell_those(o: Obj, i: u32, is_told: impl Fn(&Watched) -> bool) {
 /// # Safety
 /// `o` is a live object.
 #[inline(always)]
-unsafe fn header_at(o: Obj) -> u32 {
+pub(crate) unsafe fn header_at(o: Obj) -> u32 {
     // SAFETY: a live object's header is readable.
     let o = unsafe { &*o };
     constructor_header_rest(o.m_tag.into(), o.m_other.into(), o.m_cs_sz.into())
@@ -333,16 +337,19 @@ pub(crate) struct Reads {
     /// The join points gone through, and whether one of them has to be once more: a loop's, which its own body jumps to.
     done: FxSet<JoinPointId>,
     again: bool,
-    /// Those of [`but_moves`]' field whose values only move.
+    /// Those of [`but_moves`]' fields whose values only move.
     moving: FxSet<VarId>,
+    /// The calls that give a place in the file which only goes on.
+    pub places: FxMap<VarId, Vec<Name>>,
 }
 
 impl Reads {
     pub fn of(body: &FnBody) -> Reads {
-        let mut reads = Reads::default();
-        if let Some(w) = but_moves() {
-            reads.moving = moving(body, w);
-        }
+        let mut reads = Reads {
+            places: crate::places::only_go_on(body),
+            ..Reads::default()
+        };
+        but_moves().for_each(|w| reads.moving.extend(moving(body, w)));
         let mut given = Vec::new();
         let asks = reads.uses(body, &mut given);
         if !asks && given.iter().all(|x| reads.is_used(*x)) {
@@ -364,6 +371,11 @@ impl Reads {
             true if self.opened.contains(&x) => Read::Opened,
             true => Read::Whole,
         }
+    }
+
+    /// Whether `x` is read of an object that may have lost some of its parts.
+    pub fn is_opened(&self, x: VarId) -> bool {
+        self.opened.contains(&x)
     }
 
     /// Whether the value of `x` only moves ([`moving`]).
@@ -422,6 +434,12 @@ impl Reads {
                     }
                     (!self.is_used(*x)).then_some(*y)
                 }
+                Expr::SProj(_, _, y) => {
+                    if lost.contains(y) {
+                        self.opened.insert(*x);
+                    }
+                    None
+                }
                 Expr::IsShared(y) | Expr::Reset(_, y) => Some(*y),
                 _ => None,
             };
@@ -462,7 +480,7 @@ mod tests {
     use super::*;
     use crate::code::FxSet;
     use crate::opt::own::{self, Sig};
-    use crate::types::IrType::{Object, TObject, UInt8};
+    use crate::types::IrType::{Object, TObject, UInt8, UInt64};
     use crate::types::{Alt, Arg, CaseOf, Decl, DeclInfo, Param};
 
     fn read(x: VarId, i: u32, y: VarId) -> Instr {
@@ -603,6 +621,33 @@ mod tests {
         let params = || vec![param(1, false), param(2, false)];
         assert_eq!(whole(params(), &b, &reads), Ok(()));
         let said = whole(params(), &b, &taken_for_whole(&b)).unwrap_err();
+        assert_eq!(said, "x_3 may have lost its field 1");
+    }
+
+    /// spec 043 FR38: the same where a word is read of it that stands beside its parts, a name's hash: whoever asks which name that is looks through all of it.
+    #[test]
+    fn nobody_looks_into_it_where_its_word_is_read() {
+        // `let x_4 := proj[1] x_3; dec x_4; let x_5 := sproj[2, 0] x_3; ..`, and with the word read first
+        let word = || Instr::Vdecl(5, UInt64, Expr::SProj(2, 0, 3));
+        let lets_go = |x, i| vec![read(x, i, 3), count(x, false)];
+        let end = || vec![Instr::Del(3), Instr::Vdecl(7, Object, Expr::Box(UInt64, 5))];
+        let of = |all: [Vec<Instr>; 5]| body(all.concat(), ret(7));
+        let made = || {
+            let mut with_a_word = pair(3, 1, 2);
+            if let Instr::Vdecl(_, _, Expr::Ctor(i, _)) = &mut with_a_word {
+                i.ssize = 8;
+            }
+            vec![with_a_word]
+        };
+        let after = of([made(), lets_go(4, 1), vec![word()], lets_go(6, 0), end()]);
+        let before = of([made(), vec![word()], lets_go(4, 1), lets_go(6, 0), end()]);
+        let params = || vec![param(1, false), param(2, false)];
+        for (b, opened) in [(&after, true), (&before, false)] {
+            let reads = Reads::of(b);
+            assert_eq!(reads.is_opened(5), opened);
+            assert_eq!(whole(params(), b, &reads), Ok(()));
+        }
+        let said = whole(params(), &after, &taken_for_whole(&after)).unwrap_err();
         assert_eq!(said, "x_3 may have lost its field 1");
     }
 

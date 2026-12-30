@@ -33,6 +33,9 @@ pub struct Record<N: Ord = u64> {
     pub env: BTreeMap<Vec<u8>, Option<Vec<u8>>>,
     /// What went through everything, or did what no name answers for: why nothing can be said of this run.
     pub whole: BTreeSet<Cow<'static, str>>,
+    /// Whether a program made a task, or asked if one had ended: what comes of that can go by which thread is first, so another run on the same imports may come out
+    /// otherwise. That's no question. But nobody can tell by such a run whether it was right to leave the module as it was.
+    pub races: bool,
 }
 
 /// In place of a module: each that has the table.
@@ -66,7 +69,7 @@ pub trait Stands: Copy + Ord {
 }
 
 impl Stands for u64 {
-    const HEAD: [u8; 8] = *b"slean-a5";
+    const HEAD: [u8; 8] = *b"slean-a6";
     fn write(self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.to_le_bytes());
     }
@@ -77,7 +80,7 @@ impl Stands for u64 {
 }
 
 impl Stands for Id {
-    const HEAD: [u8; 8] = *b"slean-i2";
+    const HEAD: [u8; 8] = *b"slean-i3";
     fn write(self, out: &mut Vec<u8>) {
         out.extend_from_slice(&self.0.to_le_bytes());
     }
@@ -98,7 +101,11 @@ impl<N: Ord> std::fmt::Display for Record<N> {
             f,
             "{names} names, {codes} functions, {proofs} proofs, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
             self.whole
-        )
+        )?;
+        match self.races {
+            true => f.write_str(", tasks of a program's"),
+            false => Ok(()),
+        }
     }
 }
 
@@ -118,6 +125,7 @@ impl Record {
             files: self.files.clone(),
             env: self.env.clone(),
             whole: self.whole.clone(),
+            races: self.races,
         }
     }
 
@@ -138,6 +146,7 @@ impl Record {
         self.files.extend(of.files.clone());
         self.env.extend(of.env.clone());
         self.whole.extend(of.whole.iter().cloned());
+        self.races |= of.races;
     }
 }
 
@@ -164,6 +173,7 @@ impl Record<Id> {
         let file = || of.files.keys().find(|f| !self.files.contains_key(*f));
         let var = || of.env.keys().find(|v| !self.env.contains_key(*v));
         let whole = || of.whole.difference(&self.whole).next();
+        let races = || (of.races && !self.races).then(|| "a program's task".to_string());
         let shown = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
         (name.map(|id| format!("a name, {id}")))
             .or_else(|| sets.into_iter().find_map(lacking))
@@ -171,6 +181,7 @@ impl Record<Id> {
             .or_else(|| file().map(|(f, _)| format!("the file {}", shown(f))))
             .or_else(|| var().map(|v| format!("the variable {}", shown(v))))
             .or_else(|| whole().map(|w| w.to_string()))
+            .or_else(races)
     }
 
     /// What a program of the run read and would find otherwise now, in the directory `dir` where the run was: a file,
@@ -216,6 +227,7 @@ impl<N: Stands> Record<N> {
             self.files.len(),
             self.env.len(),
             self.whole.len(),
+            usize::from(self.races),
         ];
         sizes.chain(more).for_each(|n| (n as u64).write(&mut out));
         let tables = self.tables.iter().flat_map(|(t, m)| [t, m]);
@@ -250,7 +262,7 @@ impl<N: Stands> Record<N> {
             return None;
         }
         let mut r = Reader(b.strip_prefix(&N::HEAD)?);
-        let mut sizes = [0u64; 10];
+        let mut sizes = [0u64; 11];
         for n in &mut sizes {
             *n = r.one()?;
         }
@@ -265,6 +277,7 @@ impl<N: Stands> Record<N> {
             files,
             env,
             whole,
+            races,
         ] = sizes;
         let mut set = |n| (0..n).map(|_| r.one()).collect::<Option<BTreeSet<N>>>();
         let mut out = Record {
@@ -278,6 +291,7 @@ impl<N: Stands> Record<N> {
             files: BTreeMap::new(),
             env: BTreeMap::new(),
             whole: BTreeSet::new(),
+            races: (races < 2).then_some(races == 1)?,
         };
         for _ in 0..tables {
             out.tables.insert((r.one()?, r.one()?));
@@ -356,6 +370,7 @@ mod tests {
             ]
             .into(),
             whole: ["all of it".into()].into(),
+            races: true,
         };
         fn is_read<N: Stands + std::fmt::Debug>(r: &Record<N>) {
             let bytes = r.to_bytes();

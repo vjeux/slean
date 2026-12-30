@@ -126,6 +126,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(lean_tests::LeanTestsSmokeV4_35),
         Box::new(lean_tests::LeanTestsV4_37),
         Box::new(lean_tests::LeanTestsSmokeV4_37),
+        Box::new(derived::LeanFiles),
         Box::new(derived::SleanTests),
         Box::new(derived::TcUnifierTraces),
         Box::new(elab_fuzz::ElabFuzz),

@@ -1,6 +1,6 @@
 //! `Lean.Elab.Deriving.*`: the deriving handlers.
 
-use lean_types::init::prelude::{Name, NameApi};
+pub(crate) use crate::tactic::names::dotted;
 
 pub mod basic;
 pub mod beq;
@@ -16,12 +16,3 @@ pub mod repr;
 pub mod size_of;
 pub mod to_expr;
 pub mod util;
-
-/// The name `a.b.c` of its components.
-pub(crate) fn dotted(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(crate::tactic::names::anonymous(), |n, s| {
-            Name::str(n, lean_obj::LString::new(s))
-        })
-}

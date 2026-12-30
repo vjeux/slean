@@ -50,6 +50,7 @@ pub fn name_part_cmp(
 
 /// `toKey n`: the parts from the first.
 fn to_key(n: &Name) -> Vec<Obj> {
+    lean_types::names::numbers_show(n);
     let mut parts = Vec::new();
     let mut cur = n;
     loop {

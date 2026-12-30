@@ -1177,7 +1177,7 @@ fn int_msg(k: &lean_obj::Int) -> MessageData {
     crate::data::vocab::message::of_format(Format::text(LString::new(&k.to_string())))
 }
 
-fn of_format_line() -> MessageData {
+pub(crate) fn of_format_line() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::line())
 }
@@ -2606,9 +2606,9 @@ pub fn elab_inductive_views(
                             &v0.decl_name(),
                         )?;
                         for e in es.iter() {
-                            crate::meta::injective::exports::mk_injective_theorems(
+                            crate::meta::injective::mk_injective_theorems(
                                 m.inner_mut(),
-                                e.view_().decl_name().clone(),
+                                &e.view_().decl_name(),
                             )?;
                         }
                     }
@@ -3331,7 +3331,7 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
         ))
     };
     if view.allow_indices() {
-        if !crate::meta::infer_type::exports::is_type_former_type(m.inner_mut(), ty.clone())? {
+        if !crate::meta::infer_type::is_type_former_type(m.inner_mut(), &ty)? {
             let msg = cat(
                 text("Invalid resulting type: Expected a sort or an indexed family of sorts"),
                 hint(),
@@ -4706,7 +4706,8 @@ pub fn simplify_resulting_universe(u: Level, param_const: bool) -> Level {
             || (!param_const && crate::data::vocab::level::has_param_ex(l.clone()))
     };
     let simp_acc = move |acc: LevelNatMap| -> LevelNatMap {
-        if acc.fold(false, |b, l, _| b || varies(l)) {
+        // order: whether one does
+        if acc.fold_in_any_order(false, |b, l, _| b || varies(l)) {
             let (f, _scope_f) = crate::elab::scoped::scoped_fn(2, move |args| {
                 let l = Level::from_obj(args.into_iter().next().expect("a level"));
                 let keep = crate::data::vocab::level::has_mvar_ex(l.clone())

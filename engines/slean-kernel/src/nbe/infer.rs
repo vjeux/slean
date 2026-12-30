@@ -143,15 +143,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
         self.one_more()?;
         let k = self.key(v)?;
-        let m = self.memo(k).ty;
+        let m = self.found_type(k)?;
         if !m.is_none() {
             return Ok(m);
         }
         self.guard()?;
         self.refuse_loose(v)?;
         let t = self.with_kept_answer(|k| k.nested(|k| k.type_of_miss(v)))?;
-        let kept = self.keep(self.memo(k).ty, t)?;
-        self.memo_mut(k).ty = kept;
+        self.keep_type(k, t)?;
         Ok(t)
     }
 

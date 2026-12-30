@@ -103,11 +103,6 @@ pub fn enable_info_tree<M: InfoTreeM>(m: &mut M, flag: bool) {
     m.modify_info_state(|s| s.with_enabled(flag));
 }
 
-/// `getInfoTrees`.
-pub fn get_info_trees<M: InfoTreeM>(m: &M) -> Trees {
-    m.get_info_state().trees().clone()
-}
-
 /// What `withInfoContext'`'s `mkInfo` yields: `Sum Info MVarId`.
 pub enum InfoOrHole {
     Info(Info),

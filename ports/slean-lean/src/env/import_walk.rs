@@ -32,15 +32,18 @@ use lean_types::lean::setup::{IRPhases, Import, ImportApi as _};
 use lean_types::{OptionApi as _, ProdApi as _};
 use slean_base::hash::table::FxHashMap;
 use slean_base::names;
+use slean_base::shares::Shares;
 use slean_base::slots::Slots;
-use slean_base::sync::{Mutex, OnceLock, RwLock};
+use slean_base::sync::{Mutex, OnceLock};
 use slean_olean::prevalidate::{self, Ahead};
 use slean_olean_abi::reader::WentBy;
 use slean_pack::held::{Found, Held, SearchPath};
 use slean_pack::raw::{Key, Pack};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// A module's name, as the process has met it.
 struct Named {
@@ -52,30 +55,29 @@ struct Named {
 
 static NAMED: Slots<OnceLock<Named>> = Slots::new();
 
-/// The number of `name`, given to it when it has none. It's the name's for good.
+/// The number of `name`, given to it when it has none. It's the name's for good. (In shares, spec 010 FR117: a walk over `.olean` files asks for each import that stands in one of them.)
 fn number(name: &names::Name) -> u32 {
-    static NUMBERS: RwLock<Option<FxHashMap<names::Name, u32>>> = RwLock::new(None);
-    let known = |all: &Option<FxHashMap<names::Name, u32>>| all.as_ref()?.get(name).copied();
-    if let Some(n) = known(&NUMBERS.read().unwrap_or_else(|e| e.into_inner())) {
-        return n;
-    }
-    let mut all = NUMBERS.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(n) = known(&all) {
-        return n;
-    }
-    let all = all.get_or_insert_default();
-    let n = all.len() as u32;
-    let object = slean_rt::alloc::persistent(|| lean_types::names::object(name));
-    object.as_obj().mark_persistent();
-    let object = Persistent::of(&object).expect("it was marked");
-    // (there before its number is told)
-    NAMED.slot(n).get_or_init(|| Named {
-        kept: name.clone(),
-        object,
-        record: Mutex::new(None),
-    });
-    all.insert(name.clone(), n);
-    n
+    static NUMBERS: Shares<names::Name, u32> = Shares::new();
+    static GIVEN: AtomicU32 = AtomicU32::new(0);
+    let new = || {
+        let n = GIVEN.fetch_add(1, Ordering::Relaxed);
+        let object = slean_rt::alloc::persistent(|| {
+            let object = lean_types::names::object(name);
+            object.as_obj().mark_persistent();
+            object
+        });
+        let object = Persistent::of(&object).expect("it was marked");
+        // (there before its number is told)
+        NAMED.slot(n).get_or_init(|| Named {
+            kept: name.clone(),
+            object,
+            record: Mutex::new(None),
+        });
+        n
+    };
+    // (who has none makes one where nobody else looks for this name meanwhile)
+    let give = || NUMBERS.change(name.clone(), |its| *its.or_insert_with(new));
+    NUMBERS.get(name).unwrap_or_else(give)
 }
 
 /// The process's own object of the name `name`, which is never freed.
@@ -260,6 +262,11 @@ pub(crate) struct Walk<'a> {
     order: Vec<u32>,
     /// The packages' packs that it read something of, each with its parts, which it goes through once.
     parts: FxHashMap<Key, Arc<PartIndex>>,
+    /// Which one is at each path.
+    packages: FxHashMap<OsString, Key>,
+    /// It ended where it came to another version of a package's pack than it has modules of already: these may import others of the new one, and what both prove together may be false.
+    /// So it doesn't count, and another walk follows (spec 044 FR22).
+    has_two_versions: bool,
     loads: usize,
     /// The files that others validate ahead of it (spec 017 FR28).
     ahead: Ahead,
@@ -278,7 +285,13 @@ pub(crate) fn walk(
     // (packs are built once it's known which walk counts)
     let go = |at_once| {
         let walk = || Walk::of(imports, above, asks, arts, from, at_once);
-        crate::env::fs_view::reading(walk)
+        // (another one follows only where a build has put a package's pack there again meanwhile)
+        loop {
+            let walk = crate::env::fs_view::reading(walk);
+            if !walk.has_two_versions {
+                return walk;
+            }
+        }
     };
     let mut first = go(false);
     let built = first.build().is_ok(); // not a Lean exception: the walk below comes to it, or to one before it
@@ -304,6 +317,8 @@ impl<'a> Walk<'a> {
     ) -> Walk<'a> {
         // (both dropped after all that was handed in for the walk is over: `Walk::ahead`)
         let _record = slean_olean::valid_cache::Walk::begin();
+        // (the modules' names, a few bytes each)
+        let _making = slean_rt::making::making();
         struct Ends;
         impl Drop for Ends {
             fn drop(&mut self) {
@@ -321,6 +336,8 @@ impl<'a> Walk<'a> {
             began: 0,
             order: Vec::new(),
             parts: FxHashMap::default(),
+            packages: FxHashMap::default(),
+            has_two_versions: false,
             loads: 0,
             ahead: Default::default(),
             ended: Ok(()),
@@ -399,6 +416,7 @@ impl<'a> Walk<'a> {
         }
         let asks = self.asks;
         for &(n, how) in imports {
+            slean_rt::making::breathes();
             let Some(takes) = above.below(how, asks) else {
                 continue;
             };
@@ -547,19 +565,17 @@ impl<'a> Walk<'a> {
             Some(_) => pack_read::open_pack(path)?,
             None => pack_read::open_named(path)?,
         };
-        let is_package = pack.profile == slean_pack::format::Profile::Package as u8;
-        let row = match row {
-            Some(row) => row,
-            None if is_package => {
-                slean_pack::held::row_of(&pack, &named(n).kept).ok_or_else(|| {
-                    let m = named(n).object.get();
-                    user_error(&format!("{}: no module {m}", path.display()))
-                })?
+        if pack.profile == slean_pack::format::Profile::Package as u8 {
+            let key = pack.key();
+            let first = self.packages.get(path.as_os_str()).copied();
+            if first.is_some_and(|first| first != key) {
+                self.has_two_versions = true;
+                let what = "replaced while it was read";
+                return Err(user_error(&format!("{}: {what}", path.display())));
             }
-            None => 0,
-        };
-        if !is_package {
-            pack_read::is_a_module_s(path, &pack)?;
+            if first.is_none() {
+                self.packages.insert(path.into(), key);
+            }
         }
         let record = self.record(n, path, &pack, row)?;
         self.met[at as usize].pack = Some((pack.clone(), record.clone()));
@@ -570,22 +586,28 @@ impl<'a> Walk<'a> {
         })
     }
 
-    /// What `pack`, found at `path`, says of its module `row`, which is the module `n`: read once.
+    /// What `pack`, found at `path`, says of the module `n`, which was found at `row`, if that's known: read once.
     fn record(
         &mut self,
         n: u32,
         path: &Path,
         pack: &Arc<Pack>,
-        row: u32,
+        row: Option<u32>,
     ) -> Result<Arc<Record>, IoError> {
         let its = &named(n).record;
         let known = its.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let is_it = |r: &Arc<Record>| {
-            r.key == pack.key() && r.row == row && r.path.as_os_str() == path.as_os_str()
-        };
+        let is_it = |r: &Arc<Record>| r.key == pack.key() && r.path.as_os_str() == path.as_os_str();
         if let Some(known) = known.filter(is_it) {
             return Ok(known);
         }
+        // (in this very pack: there may be another one by now than where it was looked for)
+        let row = match pack.profile == slean_pack::format::Profile::Package as u8 {
+            true => slean_pack::held::row_at(pack, &named(n).kept, row).ok_or_else(|| {
+                let m = named(n).object.get();
+                user_error(&format!("{}: no module {m}", path.display()))
+            })?,
+            false => pack_read::is_a_module_s(path, pack).map(|()| 0)?,
+        };
         let mut last: Option<(u32, Arc<[(u32, How)]>)> = None;
         let mut says = |p: &slean_pack::adapter::PartInfo| {
             // (a module's parts nearly always have one list)
@@ -852,6 +874,8 @@ impl<'a> Walk<'a> {
             had: (0..self.began as u32).map(|at| whole(&at)).collect(),
             came: self.order.iter().map(whole).collect(),
         };
+        // (another import may have made some of the names, and be in the middle of making more: spec 003 FR33)
+        slean_rt::making::closed_of(slean_rt::making::Of::NO_FILE);
         (left, ended)
     }
 }

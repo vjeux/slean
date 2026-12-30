@@ -5,6 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::elab_decl::util::cat as compose;
+use crate::elab_decl::util::text as s2m;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::form::MetaObjects;
@@ -170,18 +172,6 @@ names! {
     N_OF_NAT_OF_NAT_DIFF = "OfNat.ofNat";
     N_SORRY_AX_DIFF = "sorryAx";
     N_DIAGNOSTICS_OPT = "diagnostics";
-}
-
-fn s2m(s: &str) -> crate::core::rt::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
-
-fn compose(
-    a: crate::core::rt::message::MessageData,
-    b: crate::core::rt::message::MessageData,
-) -> crate::core::rt::message::MessageData {
-    use lean_types::lean::message::MessageDataApi as _;
-    crate::core::rt::message::MessageData::compose(a, b)
 }
 
 /// `has type{indentExpr g}\nbut is expected to have type{indentExpr e}{trailing}`, `trailing`
@@ -788,23 +778,5 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
-    pub fn throw_app_type_mismatch(
-        m: &mut MetaM<'_>,
-        f: Expr,
-        a: Expr,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::throw_app_type_mismatch(m, &f, &a)
-    }
-
     use super::*;
-
-    /// `Lean.Meta.isTypeCorrect`.
-    pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        super::is_type_correct(m, &e)
-    }
-
-    /// `Lean.Meta.checkProj`.
-    pub fn check_proj(m: &mut MetaM<'_>, struct_name: Name, idx: Nat, e: Expr) -> MetaResult<()> {
-        super::check_proj(m, &struct_name, &idx, &e)
-    }
 }

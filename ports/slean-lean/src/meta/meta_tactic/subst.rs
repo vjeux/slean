@@ -5,6 +5,7 @@
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::local_context::ty as decl_type;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -13,11 +14,16 @@ use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, get_type_prime, mk_fresh_expr_synthetic_opaque_mvar,
     throw_error, throw_tactic_ex,
 };
+use crate::meta_match::util::local_decl_user_name as decl_user_name;
+use crate::tactic::calls::local_decl_fvar_id as decl_fvar_id;
+use crate::tactic::elab::tactic::rcases::fvar_of;
+use crate::tactic::names::dotted;
 use crate::tactic::{calls, names};
+use crate::tactic_meta::meta::tactic::fun_ind::observing_q as observing;
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDeclKind, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
@@ -34,12 +40,6 @@ static HEQ_HOMO_NDREC: LeanStatic<Name> = LeanStatic::new();
 static HEQ_HOMO_NDREC_SYMM: LeanStatic<Name> = LeanStatic::new();
 static MSG_NOT_EQ: LeanStatic<MessageData> = LeanStatic::new();
 
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
-
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_SUBST.set(names::simple("subst"));
@@ -53,13 +53,6 @@ pub fn init() {
     MSG_NOT_EQ.set(calls::string_to_message_data(
         "argument must be an equality proof",
     ));
-}
-
-fn fvar_of(e: &Expr) -> Option<FVarId> {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
-        _ => None,
-    }
 }
 
 /// `e.replaceFVar x v`: `(e.abstract #[x]).instantiate1 v`.
@@ -247,22 +240,6 @@ pub fn subst_core(
             }
         })
     })
-}
-
-fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
-    match d.view() {
-        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
-        _ => unreachable!(),
-    }
-}
-
-fn decl_user_name(d: &lean_types::lean::local_context::LocalDecl) -> Name {
-    match d.view() {
-        LocalDeclView::Cdecl { user_name, .. } | LocalDeclView::Ldecl { user_name, .. } => {
-            user_name.clone()
-        }
-        _ => unreachable!(),
-    }
 }
 
 fn decl_is_implementation_detail(d: &lean_types::lean::local_context::LocalDecl) -> bool {
@@ -518,22 +495,6 @@ fn intro_subst_eq_fast(
     Ok((s, mvar_id_of(&e)))
 }
 
-/// `observing? x` in `MetaM`.
-fn observing<T>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
-) -> MetaResult<Option<T>> {
-    let s = m.save_state()?;
-    lean_obj::except::try_catch(
-        m,
-        |m| x(m).map(Some),
-        |m, _| {
-            m.restore(&s)?;
-            Ok(None)
-        },
-    )
-}
-
 /// `substVar? mvarId hFVarId`.
 pub fn subst_var_q(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &FVarId) -> MetaResult<Option<MVarId>> {
     observing(m, |m| subst_var(m, mvar_id, h))
@@ -585,15 +546,6 @@ pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
         g = g2;
     }
     Ok(g)
-}
-
-fn decl_fvar_id(d: &lean_types::lean::local_context::LocalDecl) -> FVarId {
-    match d.view() {
-        LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-            fvar_id.clone()
-        }
-        _ => unreachable!(),
-    }
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
@@ -672,13 +624,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.subst?", boxed)]
     pub fn subst_q(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<LOption<MVarId>> {
         Ok(lopt(super::subst_q(m, &mvar_id, &h)?))
-    }
-
-    pub fn try_subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        super::try_subst(m, &mvar_id, &h)
-    }
-
-    pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::subst_vars(m, &mvar_id)
     }
 }

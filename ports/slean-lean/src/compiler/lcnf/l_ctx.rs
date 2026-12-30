@@ -82,9 +82,17 @@ pub fn erase_code(pu: Purity, code: &Code, lctx: LCtx) -> LCtx {
     }
 }
 
-/// `LCtx.toLocalContext lctx pu`: params, then let declarations, then local functions, each map
-/// in its iteration order.
+/// `LCtx.toLocalContext lctx pu`, for whoever can see in which order its variables are.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.toLocalContext", boxed, repr(x1 = u8))]
+pub fn to_local_context_in_order(lctx: &LCtx, pu: Purity) -> LocalContext {
+    let fields = lctx.obj().ctor().expect("an LCtx").fields();
+    fields
+        .iter()
+        .for_each(slean_rt::containers::walked::looked_into);
+    to_local_context(lctx, pu)
+}
+
+/// The same: params, then let declarations, then local functions, each map in its iteration order.
 pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
     let (params, lets, funs) = match pu {
         Purity::Pure => (
@@ -98,44 +106,31 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
             lctx.fun_decls_impure(),
         ),
     };
-    let default_bi = lean_types::lean::expr::BinderInfo::Default;
-    let mut result = crate::lean_globals::lean::local_context::EMPTY
-        .get()
-        .clone();
-    result = params.fold(result, |r, _, p| {
-        let d = LocalDecl::cdecl(
-            Nat::small(0),
-            p.fvar_id().clone(),
-            p.binder_name().clone(),
-            p.r#type().clone(),
-            default_bi,
-            lean_types::lean::local_context::LocalDeclKind::Default,
-        );
-        crate::data::vocab::local_context::add_decl(r, d)
+    use crate::core::rt::views::{Expr, FVarId, Name};
+    let empty = crate::lean_globals::lean::local_context::EMPTY.get();
+    // (an ordinary variable, with its value if it has one)
+    let add = |ctx, id: &FVarId, name: &Name, ty: &Expr, value: Option<Expr>| {
+        let (at, id, name, ty) = (Nat::small(0), id.clone(), name.clone(), ty.clone());
+        let bi = lean_types::lean::expr::BinderInfo::Default;
+        let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+        let it = match value {
+            Some(v) => LocalDecl::ldecl(at, id, name, ty, v, true, kind),
+            None => LocalDecl::cdecl(at, id, name, ty, bi, kind),
+        };
+        crate::data::vocab::local_context::add_decl(ctx, it)
+    };
+    // order: a message's context, or a term's: each variable is looked up in it by its name
+    let ctx = params.fold_in_any_order(empty.clone(), |ctx, _, p| {
+        add(ctx, p.fvar_id(), p.binder_name(), p.r#type(), None)
     });
-    result = lets.fold(result, |r, _, d| {
-        let v =
-            crate::compiler::lcnf::basic_ports::entries::let_value_to_expr(pu, d.value().clone());
-        let ld = LocalDecl::ldecl(
-            Nat::small(0),
-            d.fvar_id().clone(),
-            d.binder_name().clone(),
-            d.r#type().clone(),
-            v,
-            true,
-            lean_types::lean::local_context::LocalDeclKind::Default,
-        );
-        crate::data::vocab::local_context::add_decl(r, ld)
+    // order: the same
+    let ctx = lets.fold_in_any_order(ctx, |ctx, _, d| {
+        use crate::compiler::lcnf::basic_ports::entries::let_value_to_expr;
+        let v = Some(let_value_to_expr(pu, d.value().clone()));
+        add(ctx, d.fvar_id(), d.binder_name(), d.r#type(), v)
     });
-    funs.fold(result, |r, _, d| {
-        let ld = LocalDecl::cdecl(
-            Nat::small(0),
-            d.fvar_id().clone(),
-            d.binder_name().clone(),
-            d.r#type().clone(),
-            default_bi,
-            lean_types::lean::local_context::LocalDeclKind::Default,
-        );
-        crate::data::vocab::local_context::add_decl(r, ld)
+    // order: the same
+    funs.fold_in_any_order(ctx, |ctx, _, d| {
+        add(ctx, d.fvar_id(), d.binder_name(), d.r#type(), None)
     })
 }

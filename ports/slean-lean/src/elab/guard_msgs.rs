@@ -827,7 +827,7 @@ pub fn init_fn_guard_msgs_code_action() -> Result<(), lean_types::init::system::
     let kind =
         lean_obj::Shared::new(crate::core::rt::names::name(&["Lean", "guardMsgsCmd"])).into_inner();
     let args = lean_obj::Shared::new(lean_obj::LArray::from_vec(vec![kind])).into_inner();
-    crate::server::server::code_actions::attr::exports::insert_builtin(
+    crate::server::server::code_actions::attr::insert_builtin(
         &args,
         guard_msgs_code_action_pap().into_obj(),
     )

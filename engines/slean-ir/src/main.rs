@@ -61,7 +61,6 @@ fn aot(args: &[String]) -> Result<u32, String> {
   The search path is --lean-path, else $LEAN_PATH, followed by the toolchain's library.";
     let mut search: Vec<PathBuf> = Vec::new();
     let mut packages: Vec<String> = Vec::new();
-    let mut jobs = slean_base::concurrency::budget();
     let mut out = None;
     let mut lib = None;
     let mut roots = Vec::new();
@@ -76,7 +75,10 @@ fn aot(args: &[String]) -> Result<u32, String> {
         match a.as_str() {
             "--lean-path" => search.push(PathBuf::from(val()?)),
             "--package" => packages.push(val()?),
-            "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
+            "--jobs" => {
+                let jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?;
+                slean_base::concurrency::set_budget(jobs);
+            }
             "--out" => out = Some(PathBuf::from(val()?)),
             "--lib" => lib = Some(PathBuf::from(val()?)),
             "--file" => file = Some(PathBuf::from(val()?)),
@@ -139,7 +141,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
     );
     let env: Arc<dyn slean_ir::jit::JitEnv> = Arc::new(env);
     let t1 = std::time::Instant::now();
-    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs, false)?;
+    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, false)?;
     eprintln!(
         "aot: {} functions and {} constants compiled ({:.1} s)",
         stats.functions,
@@ -222,8 +224,7 @@ fn lower(args: &[String]) -> Result<(), String> {
             });
             results.into_iter().sum::<Result<usize, String>>()
         }
-        "lib" => compile_modules(env, &mods, dir, slean_base::concurrency::budget(), false)
-            .map(|(_, stats)| stats.functions),
+        "lib" => compile_modules(env, &mods, dir, false).map(|(_, stats)| stats.functions),
         _ => Err(format!("unknown path {path}")),
     };
     if keep.is_none() {

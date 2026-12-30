@@ -1206,26 +1206,38 @@ fn kernel_env(env: &lean_types::lean::environment::LeanEnvironment) -> Imports {
     Imports::from_obj(private.clone())
 }
 
-impl<'a> MetaCtx<'a> {
-    /// Finds a constant in the environment the question is in when it asks, for its loader: the
-    /// kernel's, else (this file's, not checked yet) Meta's.
-    pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<'a> {
+/// The environment that a question is in when it asks for a constant: the kernel's, else (this file's, not checked yet) Meta's.
+pub(super) struct Constants<'a>(
+    &'a RefCell<Option<lean_types::lean::environment::LeanEnvironment>>,
+);
+
+impl slean_kernel_lean::nbe_bridge::MetaConstants for Constants<'_> {
+    fn find(&self, n: &Name) -> Option<Obj> {
         use lean_types::lean::environment::{
             KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
         };
         use slean_rt::containers::const_map::ConstMapExt as _;
-        let env = self.lookup;
-        move |n| {
-            let n = <Name as Value>::cast_ref(n);
-            let env = env.borrow();
-            let env = env.as_ref()?;
-            crate::env::asked::constant(env, n);
-            let kernels = env.base().private().constants_unrecorded().find_prime(n);
-            kernels
-                .cloned()
-                .or_else(|| crate::env::environment::find_meta(env, n, false))
-                .map(|c| c.into_obj())
-        }
+        let env = self.0.borrow();
+        let env = env.as_ref()?;
+        crate::env::asked::constant(env, n);
+        let kernels = env.base().private().constants_unrecorded().find_prime(n);
+        kernels
+            .cloned()
+            .or_else(|| crate::env::environment::find_meta(env, n, false))
+            .map(|c| c.into_obj())
+    }
+
+    fn is_own(&self, n: &Name) -> bool {
+        let env = self.0.borrow();
+        env.as_ref()
+            .is_some_and(|env| crate::env::environment::has_itself(env, n))
+    }
+}
+
+impl<'a> MetaCtx<'a> {
+    /// Where the question finds constants, for its loader.
+    pub(super) fn constants(&self) -> Constants<'a> {
+        Constants(self.lookup)
     }
 
     /// The session's tables.

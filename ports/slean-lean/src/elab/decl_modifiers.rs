@@ -4,6 +4,7 @@
 //! `checkIfShadowingStructureField`, `expandOptDocComment?`) stay compiled; `mkDeclName` and its
 //! callees at `TermElabM` (what `expandDeclId` specializes) are here.
 
+use crate::data::data::json::{app as fmt_app, text as fmt_text};
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -240,19 +241,6 @@ pub fn inst_to_string_modifiers() -> lean_obj::Obj {
         .clone()
         .into_obj();
     to_string_paps::comp(z(), z(), z(), to_string_paps::pretty().into_obj(), fmt).into_obj()
-}
-
-fn fmt_text(s: &str) -> lean_types::init::data::format::basic::Format {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    Format::text(lean_obj::LString::new(s))
-}
-
-fn fmt_app(
-    a: lean_types::init::data::format::basic::Format,
-    b: lean_types::init::data::format::basic::Format,
-) -> lean_types::init::data::format::basic::Format {
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    Format::append(a, b)
 }
 
 /// `Format.bracket l f r := group (nest l.length (l ++ f ++ r))`.

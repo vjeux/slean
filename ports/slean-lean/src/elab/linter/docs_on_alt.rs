@@ -9,6 +9,8 @@ use crate::core::rt::names::name;
 use crate::elab::linter::info_util::syntax_find;
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint};
 use crate::elab::quot::arg;
+use crate::elab::syntax::cmd_k as cmd;
+use crate::elab_decl::util::text as s;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
@@ -21,10 +23,6 @@ use lean_types::prelude::*;
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
 type R<T> = Result<T, Exception>;
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
 
 lean_obj::import! {
     /// `findInternalDocString? env declName includeBuiltin`.
@@ -68,10 +66,6 @@ fn is_doc_comment(stx: &Syntax) -> bool {
 fn is_modifiers(stx: &Syntax) -> bool {
     let k = kind(stx);
     k == cmd("declModifiers") || k == cmd("syntax")
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `docsOnAlt.run stx`: a doc comment on a declaration (or syntax) carrying `tactic_alt`, or the

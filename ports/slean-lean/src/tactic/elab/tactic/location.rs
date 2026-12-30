@@ -2,7 +2,7 @@
 //! locations of tactics (`expandLocation`, `expandOptLocation`).
 //! `withLocation` too, with `withSaveInfoContext` (Lean/Elab/InfoTree/Main.lean) in Rust.
 
-use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::{Name, Syntax};
@@ -12,12 +12,6 @@ use lean_types::prelude::*;
 static KIND_LOCATION: LeanStatic<Name> = LeanStatic::new();
 static KIND_WILDCARD: LeanStatic<Name> = LeanStatic::new();
 static KIND_TYPE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

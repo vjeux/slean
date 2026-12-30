@@ -248,11 +248,6 @@ pub mod exports {
         lean_types::init::prelude::Inhabited::mk(super::no_entries())
     }
 
-    /// `mkNoindexAnnotation e`.
-    pub fn mk_noindex_annotation(e: Expr) -> Expr {
-        super::mk_noindex_annotation(e)
-    }
-
     /// `DiscrTree.empty` (its type argument erased).
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn empty() -> DiscrTree<Obj> {
@@ -294,7 +289,7 @@ pub mod exports {
     use super::*;
 
     /// `Key.lt a b`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed, answers)]
     pub fn lt(a: &Key, b: &Key) -> bool {
         key_lt(a, b)
     }

@@ -10,7 +10,7 @@ ends at the same place in a hash set, and makes all of a set one identifier: the
 the set's order.
 
 The code has classes of numbered identifiers instead, joins two of them at each pair, and makes Lean's map and set only for a class with several
-constants, where their order decides. This file has both, `lean` word for word from Lean's source and `ours` as the code has it, and proves that for
+constants, where their order decides, and all of these in one pass (`sets_are`). This file has both, `lean` word for word from Lean's source and `ours` as the code has it, and proves that for
 every list of pairs and every identifier they say the same, and that Lean's loops end (`ours_is_lean`).
 
 ## What's taken as given
@@ -18,19 +18,18 @@ every list of pairs and every identifier they say the same, and that Lean's loop
 Lean's `Std.HashMap` and `Std.HashSet` are what Lean's library proves of them, and their order is one function of what was put into them, in which
 order: `toList` here, `hash_map::raw`'s `fold` in the code, which has Lean's buckets. An identifier's number stands for the identifier, since two
 have one number exactly if they are equal (`Classes::number`). Two identifiers are equal exactly if they're of one kind and the bytes of their two
-texts are (`BEq` derived, and `key`). What `firstInLeansOrder` says of a class is kept until two classes join, and it goes by nothing else that
-changes: a number that's given meanwhile is in no entry.
+texts are (`BEq` derived, and `key`).
 
 | here | in the code | as read |
 |---|---|---|
 | identifiers by their numbers | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::number` | `292dddbc` |
 | the same | `ports/slean-lean/src/server/server/references/classes.rs` `key` | `516af492` |
-| `Classes.join` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::join` | `286f70e4` |
-| `Classes.best`, and that one that's itself is `none` in `ours` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::best` | `407822dd` |
-| `Classes.firstInLeansOrder` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::first_in_leans_order` | `8dc62f7e` |
-| `l`: the pairs, in Lean's order | `ports/slean-lean/src/server/server/references.rs` `build_classes` | `c743ed7e` |
-| the same: those that the info trees say | `ports/slean-lean/src/server/server/references.rs` `aliases` | `ec189e87` |
-| what's done with what `ours` says | `ports/slean-lean/src/server/server/references.rs` `combine_idents` | `32911e34` |
+| `Classes.join` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::join` | `a727d807` |
+| `Classes.best`, and `Classes.asks` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::becomes` | `1da5f340` |
+| `Classes.sets` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::put_into` | `af7a1361` |
+| `l`: the pairs, in Lean's order: what's at one place first, then what the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Found::into_lsp` | `5fb272b4` |
+| the same: those that the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Walk::node` | `aa3ceb6a` |
+| what's done with what `ours` says | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::in_leans_order` | `eba72d09` |
 -/
 
 open Std
@@ -108,21 +107,23 @@ def Classes.join (s : Classes α) (a b : α) : Classes α :=
 /-- The identifiers of `l`, two by two. -/
 def flat (l : List (α × α)) : List α := l.flatMap fun p => [p.1, p.2]
 
-/-- `Classes::first_in_leans_order`: the first constant of the class with the representative `c`, by the order of Lean's hash set of it. -/
-def Classes.firstInLeansOrder (s : Classes α) (isConst : α → Bool) (c : α) : α :=
+/-- `Classes::put_into`: Lean's hash sets of the classes that are asked for, all of them in one pass over Lean's map. -/
+def Classes.sets (s : Classes α) (asks : α → Bool) : α → HashSet α :=
   let m : HashMap α α := s.entries.foldl (fun m p => m.insert p.1 p.2) ∅
-  let its := (flat m.toList).filter fun x => s.representative (s.of x) == c
-  let its : HashSet α := its.foldl (fun s x => s.insert x) ∅
-  (its.toList.find? isConst).getD c
+  (flat m.toList).foldl (fun sets x => if asks (s.of x) then set sets (s.of x) ((sets (s.of x)).insert x) else sets) fun _ => ∅
 
-/-- `Classes::best` -/
+/-- For which classes `Classes::becomes` asks: those with several constants whose chains end at none. -/
+def Classes.asks (s : Classes α) (isConst : α → Bool) (k : α) : Bool :=
+  !isConst (s.representative k) && decide (1 < ((s.members k).filter isConst).length)
+
+/-- `Classes::becomes` -/
 def Classes.best (s : Classes α) (isConst : α → Bool) (x : α) : α :=
   let c := s.representative (s.of x)
   if isConst c then c else
     match (s.members (s.of x)).filter isConst with
     | [] => c
     | [k] => k
-    | _ => s.firstInLeansOrder isConst c
+    | _ => ((s.sets (s.asks isConst) (s.of x)).toList.find? isConst).getD c
 
 def ours (isConst : α → Bool) (l : List (α × α)) (id : α) : Option α :=
   let s : Classes α := l.foldl (fun s p => s.join p.1 p.2) .new
@@ -317,6 +318,27 @@ theorem into_all (f : α → α) (c : α) : ∀ (l : List α) (classes : HashMap
       have got : (into f classes x).getD c ∅ = classes.getD c ∅ := by
         rw [HashMap.getD_eq_getD_getElem?, other, ← HashMap.getD_eq_getD_getElem?]
       simp only [List.filter_cons, beq_eq_false_iff_ne.2 e, Bool.false_eq_true, ite_false, other, got]
+
+/-- One pass makes each of the sets that are asked for as if it were the only one. -/
+theorem sets_are (of : α → α) (asks : α → Bool) (k : α) (h : asks k = true) : ∀ (l : List α) (sets : α → HashSet α),
+    l.foldl (fun sets x => if asks (of x) then set sets (of x) ((sets (of x)).insert x) else sets) sets k =
+      (l.filter fun x => of x == k).foldl (fun s x => s.insert x) (sets k) := by
+  intro l
+  induction l with
+  | nil => exact fun _ => rfl
+  | cons x l ih =>
+    intro sets
+    rw [List.foldl_cons, ih]
+    by_cases e : of x = k
+    · subst e
+      simp [h, set]
+    · have e' : (k == of x) = false := beq_eq_false_iff_ne.2 (Ne.symm e)
+      have same : (if asks (of x) then set sets (of x) ((sets (of x)).insert x) else sets) k = sets k := by
+        split
+        · simp [set, e']
+        · rfl
+      rw [same]
+      simp [e]
 
 omit [DecidableEq α] [Hashable α] in
 theorem foldl_flat {β : Type} (g : β → α → β) (l : List (α × α)) : ∀ i : β, l.foldl (fun b p => g (g b p.1) p.2) i = (flat l).foldl g i := by
@@ -619,9 +641,19 @@ theorem ours_is_lean (isConst : α → Bool) (l : List (α × α)) (x : α) : le
     · rename_i k one
       rw [find?_unique (k := k) fun y => by rw [mem, one, List.mem_singleton]]
       rfl
-    · unfold Classes.firstInLeansOrder
-      rw [← h.entries]
-      simp only [h.representative]
+    · rename_i some several
+      have asks : s.asks isConst (s.of x) = true := by
+        simp only [Classes.asks, h.representative, no, Bool.not_false, Bool.true_and, decide_eq_true_eq]
+        match g : (s.members (s.of x)).filter isConst with
+        | [] => exact absurd g some
+        | [k] => exact absurd g (several k)
+        | _ :: _ :: _ => simp
+      have one_class : (fun y => s.of y == s.of x) = fun y => f y == f x := by
+        funext y
+        rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+        exact ⟨fun e => by rw [← h.representative y, ← h.representative x, e], fun e => by rw [← h.own y, ← h.own x, e]⟩
+      unfold Classes.sets
+      rw [← h.entries, sets_are _ _ _ asks, one_class]
       rfl
   show _ = some (if s.best isConst x == x then none else some (s.best isConst x))
   rw [same]

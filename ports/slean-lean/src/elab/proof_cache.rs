@@ -231,7 +231,7 @@ const T_FOREIGN: u8 = 21;
 
 /// The entry format and the Lean release in every key and entry file: a cache directory shared
 /// with another release's slean never serves its entries.
-const MAGIC: &[u8] = b"slean-fr6-v7-lean-4.35.0\n";
+const MAGIC: &[u8] = b"slean-fr6-v8-lean-4.35.0\n";
 
 /// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
 /// each imported module, in the header's order, by its content where the pack holding it records
@@ -318,22 +318,26 @@ fn binary_fp() -> Option<u128> {
 }
 
 /// spec 017 FR48: whether an entry may depend on a read of this kind. The scope and the
-/// declaration's text are in the key (options, source); a fresh-name base and the
-/// type class cache decide no proof (a hit is kernel-checked against the current type); the
-/// extensions and the file's constants are validated by their fingerprints
-/// ([`slean_record::current_fp`]); anything else (a file, the process environment, a set of
+/// declaration's text are in the key (options, source); the
+/// type class cache decides no proof (a hit is kernel-checked against the current type); the
+/// extensions, the file's constants and the number that the command's fresh names begin with, where one of them showed (spec 043 FR38), are validated by their
+/// fingerprints ([`slean_record::current_fp`]); anything else (a file, the process environment, a set of
 /// constants, an index, the line that the body stands on) keeps the body out of the cache.
 fn read_kept(r: &slean_record::Read) -> Option<bool> {
     use slean_record::Read;
     match r {
-        Read::Option { .. } | Read::Source | Read::FreshIdBase | Read::TcCache { .. } => {
-            Some(false)
-        }
-        Read::Ext { .. }
+        Read::Option { .. } | Read::Source | Read::TcCache { .. } => Some(false),
+        Read::FreshIdBase
+        | Read::Ext { .. }
         | Read::ExtKey { .. }
         | Read::Branch { .. }
         | Read::Realized { .. }
-        | Read::Const { .. } => Some(true),
+        | Read::Const { .. }
+        | Read::OwnConst { .. }
+        | Read::Checked { .. }
+        | Read::OwnExt { .. }
+        | Read::OwnExtKey { .. }
+        | Read::OwnBranch { .. } => Some(true),
         _ => None,
     }
 }

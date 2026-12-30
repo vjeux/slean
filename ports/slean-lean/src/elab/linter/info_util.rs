@@ -11,7 +11,7 @@ use lean_types::lean::elab::info_tree::types::{ContextInfo, Info, InfoTree, Info
 use lean_types::prelude::*;
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
-fn to_lean_option<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
+pub(crate) fn to_lean_option<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
     match o {
         Some(v) => lean_types::Option::some(v),
         None => lean_types::Option::none(),

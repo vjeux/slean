@@ -452,7 +452,7 @@ pub fn is_def_eq(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
 
 /// `isDefEqGuarded a b`.
 pub fn is_def_eq_guarded(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
-    crate::meta::basic_misc::exports::is_def_eq_guarded(m, a.clone(), b.clone())
+    crate::meta::meta_basic::is_expr_def_eq_guarded(m, a.clone(), b.clone())
 }
 
 /// `getLevel type`.
@@ -650,7 +650,7 @@ pub fn subst_get(s: &FVarSubst, id: &FVarId) -> Expr {
 
 /// `s.insert fvarId v`.
 pub fn subst_insert(s: FVarSubst, id: FVarId, v: Expr) -> FVarSubst {
-    crate::meta::meta_tactic::fvar_subst::exports::insert(s, id, v)
+    crate::meta::meta_tactic::fvar_subst::insert(s, id, v)
 }
 
 /// `{} : FVarSubst`.
@@ -661,12 +661,12 @@ pub fn subst_empty() -> FVarSubst {
 
 /// `localDecl.applyFVarSubst s`.
 pub fn local_decl_apply_fvar_subst(s: &FVarSubst, d: &LocalDecl) -> LocalDecl {
-    crate::meta::meta_tactic::fvar_subst::exports::local_decl_apply(s.clone(), d.clone())
+    crate::meta::meta_tactic::fvar_subst::local_decl_apply(&s, &d)
 }
 
 /// `e.applyFVarSubst s`.
 pub fn expr_apply_fvar_subst(s: &FVarSubst, e: &Expr) -> Expr {
-    crate::meta::meta_tactic::fvar_subst::exports::expr_apply(s.clone(), e)
+    crate::meta::meta_tactic::fvar_subst::apply(&s, e)
 }
 
 /// `e.replaceFVarId fvarId v`.

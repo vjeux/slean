@@ -26,6 +26,7 @@ fn write_symbol(n: &Name, symbol: &mut Symbol<'_>) {
             symbol.text(str.as_str());
         }
         NameView::Num { pre, i } => {
+            lean_types::names::numbers_show(n);
             write_symbol(pre, symbol);
             match i.to_small() {
                 Some(i) => symbol.number(i as u64),

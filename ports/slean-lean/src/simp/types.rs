@@ -775,13 +775,20 @@ fn update_used_simps_with_zeta_delta_core(
 ) -> UsedSimps {
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
     use slean_rt::containers::TreeSetExt as _;
-    zeta_delta_set.foldl(s, |s, fvar_id| {
-        if crate::meta::imports::fvar_id_set_contains(used, fvar_id) {
-            used_simps_insert_ported(s, Origin::fvar(fvar_id.clone()))
-        } else {
-            s
+    // order: noted where two are put in, one after the other
+    let its = zeta_delta_set.foldl_in_any_order(Vec::new(), |mut its: Vec<Origin>, fvar_id| {
+        let it = Origin::fvar(fvar_id.clone());
+        if crate::meta::imports::fvar_id_set_contains(used, fvar_id)
+            && !used_simps_contains(&s, &it)
+        {
+            its.push(it);
         }
-    })
+        its
+    });
+    if its.len() > 1 {
+        lean_obj::numbers::show(its.iter().map(|it| it.as_obj()));
+    }
+    its.into_iter().fold(s, used_simps_insert_ported)
 }
 
 /// `SimpM.run ctx s methods k`: `k` run over the methods, the context (its local-context
@@ -948,35 +955,11 @@ pub mod exports {
         Ok(super::context_set_config(m, context, config))
     }
 
-    pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
-        super::used_simps_contains(s, thm_id)
-    }
-
-    pub fn pre(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
-        super::pre(m, e)
-    }
-    pub fn post(m: &mut SimpM<'_>, e: Expr) -> MetaResult<Step> {
-        super::post(m, e)
-    }
-    pub fn context_set_zeta_delta_set(
-        c: Context,
-        zeta_delta_set: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
-        init_used_zeta_delta: lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>,
-    ) -> Context {
-        super::context_set_zeta_delta_set(c, zeta_delta_set, init_used_zeta_delta)
-    }
-    pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
-        super::used_simps_to_array(s)
-    }
-
     // The module's sweep: helpers and accessors.
 
     use lean_types::init::meta_types::SimpConfig;
     use lean_types::lean::meta::tactic::simp::types::Context;
 
-    pub fn result_mk_eq_mpr_e(m: &mut MetaM<'_>, r: SimpResult, e: Expr) -> R<Expr> {
-        super::result_mk_eq_mpr(m, &r, e)
-    }
     pub fn get_context(m: &mut SimpM<'_>) -> R<Context> {
         Ok(m.simp_ctx().clone())
     }
@@ -1009,24 +992,9 @@ pub mod exports {
     use super::*;
     type Res = R<SimpResult>;
 
-    pub fn mk_eq_trans_result_step(m: &mut MetaM<'_>, r: SimpResult, s: Step) -> R<Step> {
-        super::mk_eq_trans_result_step(m, &r, s)
-    }
     #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqTrans", boxed)]
     pub fn result_mk_eq_trans(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
         super::result_mk_eq_trans(m, &r1, r2)
-    }
-    pub fn mk_congr_fun(m: &mut MetaM<'_>, r: SimpResult, a: Expr) -> Res {
-        super::mk_congr_fun(m, &r, a)
-    }
-    pub fn mk_congr_arg(m: &mut MetaM<'_>, f: Expr, r: SimpResult) -> Res {
-        super::mk_congr_arg(m, f, &r)
-    }
-    pub fn mk_congr(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
-        super::mk_congr(m, &r1, &r2)
-    }
-    pub fn mk_imp_congr(m: &mut MetaM<'_>, src: Expr, r1: SimpResult, r2: SimpResult) -> Res {
-        super::mk_imp_congr(m, &src, &r1, &r2)
     }
     #[lean_obj::lean_export("Lean.Meta.Simp.Result.addExtraArgs", boxed)]
     pub fn result_add_extra_args(

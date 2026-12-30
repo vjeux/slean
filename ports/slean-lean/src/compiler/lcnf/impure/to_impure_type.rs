@@ -578,7 +578,7 @@ fn run_meta<T>(
 )]
 pub fn impure_irrelevant_type(m: &mut lean_types::monad::MetaM<'_>, ty: Expr) -> Res<bool> {
     Ok(crate::meta::infer_type::exports::is_prop(m, ty.clone())?
-        || crate::meta::infer_type::exports::is_type_former_type(m, ty.clone())?
+        || crate::meta::infer_type::is_type_former_type(m, &ty)?
         || is_void_type(&crate::meta::meta_basic::exports::whnf_d(m, ty)?))
 }
 

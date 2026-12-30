@@ -25,6 +25,11 @@ pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 /// for a check that builds slean another way: with the Lean sources a build reads (`target/lean4`), `root`'s
 /// own.
 pub fn worktree_of_head(root: &Path, tree: &Path) -> Result<(), String> {
+    worktree_of(root, tree, "HEAD")
+}
+
+/// [`worktree_of_head`] of another commit of `root`'s, `rev`.
+pub(crate) fn worktree_of(root: &Path, tree: &Path, rev: &str) -> Result<(), String> {
     let git = |args: &[&str]| -> Result<String, String> {
         let o = std::process::Command::new("git")
             .args(args)
@@ -40,12 +45,12 @@ pub fn worktree_of_head(root: &Path, tree: &Path) -> Result<(), String> {
     };
     let t = tree.to_string_lossy();
     if tree.exists() {
-        let head = git(&["rev-parse", "HEAD"])?;
+        let head = git(&["rev-parse", rev])?;
         git(&[
             "-C", &t, "checkout", "--quiet", "--detach", "--force", &head,
         ])?;
     } else {
-        git(&["worktree", "add", "--quiet", "--detach", &t, "HEAD"])?;
+        git(&["worktree", "add", "--quiet", "--detach", &t, rev])?;
     }
     let (lean4, linked) = (root.join("target/lean4"), tree.join("target/lean4"));
     if lean4.exists() && !linked.exists() {
@@ -164,13 +169,7 @@ pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, St
     out
 }
 
-/// The repository root (the parent of `xtask/`).
-pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf()
-}
+pub use slean_oracle::repo_root;
 
 /// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
 /// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100

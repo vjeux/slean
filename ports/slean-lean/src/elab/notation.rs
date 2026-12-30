@@ -7,20 +7,15 @@
 
 use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{Quot, arg, get_id, is_none, is_of_kind, matches_null, name};
+use crate::elab::quotation::match_syntax::term_kind;
+use crate::elab::quotation::precheck::unsupported as cmd_unsupported;
+use crate::elab::syntax::cmd_k as cmd;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, Result as EResult, SourceInfo, SourceInfoView,
     State, Syntax, SyntaxView,
 };
 use lean_types::prelude::*;
-
-fn cmd(k: &str) -> Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn term_kind(k: &str) -> Name {
-    name(&["Lean", "Parser", "Term", k])
-}
 
 fn ident_kind() -> Name {
     name(&["ident"])
@@ -588,10 +583,6 @@ mod en_imports {
         /// `evalOptPrio prio?`, as a MacroM closure.
         pub pap fn eval_opt_prio_pap(prio: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
     }
-}
-
-fn cmd_unsupported<T>() -> Result<T, Exception> {
-    Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
 /// `elabNotation stx`: the notation's `syntax` declaration, its `macro_rules` (local notations

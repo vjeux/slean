@@ -164,7 +164,7 @@ fn a_check_goes_by_what_its_constant_rests_on() {
         (quotients, "Eq"),
         (&literals, "Nat"),
     ] {
-        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
         let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let is_declared = |n| full.get(n).is_some();
         let rests_on = slean_term::RestsOn::new(&mut ex.store.local(), is_declared);
@@ -225,7 +225,7 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
     use slean_kernel::names::Names;
     let literals = include_bytes!("data/bad-prelude/nat-native.ndjson.zst");
     let literals = zstd::decode_all(literals.as_slice()).expect("decompress the export");
-    let ex = slean_olean::ndjson::read_bytes(&literals, 1).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(&literals).expect("read the export");
     let mut decls = ex.decls;
     let store = ex
         .store
@@ -288,7 +288,7 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
         (vec![0, 1, 2, 3], vec!["text0", "text1", "text3"]),
     ] {
         for threads in [1, 4] {
-            let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+            let said = slean_kernel::kcheck::olean_check::check_records_loading(
                 &store,
                 &decls,
                 (first..first + 4).collect(),
@@ -298,7 +298,7 @@ fn a_text_is_taken_apart_only_where_that_is_declared_before() {
                 [vec![], no_texts.iter().map(|k| first + k).collect()],
                 Some(&make),
             );
-            let errors = errors.expect("the environment");
+            let errors = said.expect("the environment").errors;
             let names: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
             assert_eq!(names, want, "{no_texts:?} on {threads}");
             for e in &errors {
@@ -367,7 +367,7 @@ fn every_name_of_the_kernels_own_is_rested_on_or_only_compared() {
     let quotients = include_bytes!("data/quot-package.ndjson");
     let mut asked = 0;
     for text in [&literals[..], &quotients[..]] {
-        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text).expect("read the export");
         let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let mut t = ex.store.local();
         let names = Names::new(&mut t);
@@ -456,8 +456,7 @@ fn verdicts(
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let mut ex =
-                slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+            let mut ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
             // Drop the final DEC-13-only `And.rec` theorem so the export holds stock-valid decls.
             ex.decls.pop();
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
@@ -580,8 +579,8 @@ fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let mut ex = slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1)
-                .expect("read the export");
+            let mut ex =
+                slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes()).expect("read the export");
             // `andConst`, which names `And`, made unsafe.
             let k = ex
                 .decls
@@ -640,7 +639,7 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
     let r = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
-            let ex = slean_olean::ndjson::read_bytes(AND.as_bytes(), 1).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(AND.as_bytes()).expect("read the export");
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let eq = full
                 .iter()
@@ -743,7 +742,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
     std::thread::Builder::new()
         .stack_size(512 << 20)
         .spawn(move || {
-            let mut ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            let mut ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
             ex.decls.pop();
             let empty = Env::new();
             let loading = Loading::new(Copying {
@@ -820,7 +819,7 @@ fn a_declined_declaration_stops_the_check_without_a_verdict() {
 fn a_loader_serves_definition_values_when_a_check_unfolds_them() {
     let (mut loaded_defs, mut asked_values) = (0, 0);
     for text in [AND, AND_NO_WHNF] {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
         let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
         let has_value = |n: &NameId| full.get(*n).is_some_and(|e| e.info.value().is_some());
         for (want, got, asked, values) in verdicts(text, None, None, true, true) {
@@ -849,8 +848,8 @@ fn a_value_the_loader_cannot_serve_declines() {
     let r = std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
-            let ex = slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes(), 1)
-                .expect("read the export");
+            let ex =
+                slean_olean::ndjson::read_bytes(AND_NO_WHNF.as_bytes()).expect("read the export");
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
             let (k, c) = ex
                 .decls
@@ -915,7 +914,7 @@ fn a_worker_loads_values_when_it_unfolds() {
             .stack_size(64 << 20)
             .spawn(move || {
                 let mut ex =
-                    slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+                    slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
                 ex.decls.pop();
                 let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
                 let mut out = Vec::new();
@@ -1040,7 +1039,7 @@ fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(|| {
-            let ex = slean_olean::ndjson::read_bytes(AND.as_bytes(), 1).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(AND.as_bytes()).expect("read the export");
             let k = ex
                 .decls
                 .iter()
@@ -1815,7 +1814,7 @@ fn what_a_check_loads_goes_with_it() {
             said: &said,
         };
         let none = Default::default();
-        let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+        let report = slean_kernel::kcheck::olean_check::check_records_loading(
             &store,
             &decls,
             (0..CHECKS).collect(),
@@ -1825,8 +1824,8 @@ fn what_a_check_loads_goes_with_it() {
             Default::default(),
             Some(&make),
         );
-        let errors = errors.expect("the environment");
-        let wrong: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
+        let report = report.expect("the environment");
+        let wrong: Vec<&str> = report.errors.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(wrong, ["wrong"]);
         let mut said = said.into_inner().unwrap();
         said.sort_unstable();

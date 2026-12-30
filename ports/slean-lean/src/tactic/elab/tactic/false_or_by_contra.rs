@@ -10,6 +10,7 @@ use crate::tactic::meta::tactic::apply::apply_const;
 use crate::tactic::meta::tactic::intro::{intro1, intro1p};
 use crate::tactic::meta::tactic::util::get_type;
 use crate::tactic::names;
+use crate::tactic::names::dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
@@ -25,12 +26,6 @@ static NAME_NOT: LeanStatic<Name> = LeanStatic::new();
 static NAME_CLASSICAL_BY_CONTRADICTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_DECIDABLE_BY_CONTRADICTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_FALSE_ELIM: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

@@ -1490,9 +1490,6 @@ pub mod exports {
         let (r, d) = super::get_match(m, &d, &e)?;
         Ok(Prod::new(r, d))
     }
-    pub fn cache_empty(ngen: NameGenerator) -> Cache {
-        super::cache_empty(ngen)
-    }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

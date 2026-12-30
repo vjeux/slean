@@ -596,52 +596,24 @@ mod unix_imp {
             Some(s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())].to_vec())
         }
 
-        #[allow(deprecated)]
         pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
             let model =
                 sysctl_bytes(c"machdep.cpu.brand_string").unwrap_or_else(|| b"unknown".to_vec());
             let speed = sysctl_u64(c"hw.cpufrequency").unwrap_or(0) / 1_000_000;
-            let mut count: libc::natural_t = 0;
-            let mut info: libc::processor_info_array_t = core::ptr::null_mut();
-            let mut words: libc::mach_msg_type_number_t = 0;
-            // SAFETY: `host_processor_info` allocates `info` which we release with `vm_deallocate`.
-            unsafe {
-                if libc::host_processor_info(
-                    libc::mach_host_self(),
-                    libc::PROCESSOR_CPU_LOAD_INFO,
-                    &mut count,
-                    &mut info,
-                    &mut words,
-                ) != libc::KERN_SUCCESS
-                {
-                    return Err(crate::uv::UV_EINVAL);
+            let each = slean_os::each_processor().ok_or(crate::uv::UV_EINVAL)?;
+            let of = |p: [u32; 4]| {
+                let ms = |state: c_int| u64::from(p[state as usize]) * 10;
+                CpuInfo {
+                    model: model.clone(),
+                    speed,
+                    user: ms(libc::CPU_STATE_USER),
+                    nice: ms(libc::CPU_STATE_NICE),
+                    sys: ms(libc::CPU_STATE_SYSTEM),
+                    idle: ms(libc::CPU_STATE_IDLE),
+                    irq: 0,
                 }
-                let loads = core::slice::from_raw_parts(
-                    info as *const libc::processor_cpu_load_info,
-                    count as usize,
-                );
-                let ms = |l: &libc::processor_cpu_load_info, s: c_int| {
-                    u64::from(l.cpu_ticks[s as usize]) * 10
-                };
-                let out = loads
-                    .iter()
-                    .map(|l| CpuInfo {
-                        model: model.clone(),
-                        speed,
-                        user: ms(l, libc::CPU_STATE_USER),
-                        nice: ms(l, libc::CPU_STATE_NICE),
-                        sys: ms(l, libc::CPU_STATE_SYSTEM),
-                        idle: ms(l, libc::CPU_STATE_IDLE),
-                        irq: 0,
-                    })
-                    .collect();
-                libc::vm_deallocate(
-                    libc::mach_task_self(),
-                    info as libc::vm_address_t,
-                    words as usize * core::mem::size_of::<libc::integer_t>(),
-                );
-                Ok(out)
-            }
+            };
+            Ok(each.into_iter().map(of).collect())
         }
     }
     #[cfg(target_os = "macos")]

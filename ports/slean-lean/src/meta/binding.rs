@@ -183,9 +183,6 @@ pub fn elim_mvar_deps(
 pub mod exports {
     use super::*;
 
-    pub fn lift_mk_binding_m_obj(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
-        super::lift_mk_binding_m(m, x)
-    }
     /// `mkLetFVars xs e usedLetOnly generalizeNondepLet binderInfoForMVars`.
     #[lean_obj::lean_export("Lean.Meta.mkLetFVars", boxed, repr(x4 = u8))]
     pub fn mk_let_fvars(
@@ -210,13 +207,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Expr.abstractM", boxed)]
     pub fn abstract_m(m: &mut MetaM<'_>, e: Expr, xs: &LArray<Expr>) -> MetaResult<Expr> {
         super::abstract_range_m(m, e, &Nat::small(xs.len()), xs)
-    }
-    pub fn elim_mvar_deps(
-        m: &mut MetaM<'_>,
-        xs: &LArray<Expr>,
-        e: Expr,
-        preserve_order: bool,
-    ) -> MetaResult<Expr> {
-        super::elim_mvar_deps(m, xs, e, preserve_order)
     }
 }

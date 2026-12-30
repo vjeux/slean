@@ -91,6 +91,7 @@ fn write_nat_succ(out: &mut Vec<u8>, n: &ObjRef) {
 
 /// C++ `display_name` (`operator<<(ostream, name)`).
 fn write_name(out: &mut Vec<u8>, n: &ObjRef) {
+    lean_types::names::numbers_show(Name::cast_ref(n));
     let text = lean_types::names::parts(Name::cast_ref(n), |parts| {
         slean_base::names::text_in_cpp(parts.iter().copied())
     });

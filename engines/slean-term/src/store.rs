@@ -231,7 +231,7 @@ pub(crate) struct Data {
     /// nodes, frozen and thawed as they are.
     pub(crate) colds: Chunked<Cold>,
     /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
-    pub(crate) bulk_colds: slean_base::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    pub(crate) bulk_colds: slean_base::sync::RwLock<crate::cold::BulkColds>,
     /// Whether a bulk load keeps binders' names and infos ([`Store::bulk_exprs`]): without them
     /// no cold field is a binder's, which [`Data::freeze_colds`] then knows without reading the
     /// nodes.
@@ -314,8 +314,7 @@ impl Data {
                 .bulk_colds
                 .read()
                 .unwrap_or_else(|p| p.into_inner())
-                .get(&e)
-                .copied()
+                .get(e)
                 .unwrap_or_default(),
         }
     }
@@ -328,7 +327,7 @@ impl Data {
         if bulk.is_empty() {
             return;
         }
-        let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        let mut all: Vec<(u32, Cold)> = bulk.iter().collect();
         let mut had_binders = false;
         if let Some(t) = self.cold_table.take() {
             had_binders = t.binders;
@@ -623,7 +622,6 @@ impl Store {
         backing: crate::mapped::Backing,
         exprs: std::ops::Range<usize>,
         n: u32,
-        threads: usize,
     ) -> Result<Frozen, String> {
         let err = |m: &str| format!("expression rows: {m}");
         if self.data.len(K_EXPR) != 0 {
@@ -671,7 +669,7 @@ impl Store {
             }
         }
         self.data.next[K_EXPR].store(n, Ordering::Release);
-        let mut f = self.freeze_deferring_expr_index(n, threads);
+        let mut f = self.freeze_deferring_expr_index(n);
         let binders = colds
             .iter()
             .any(|&(id, _)| matches!(f.data.exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
@@ -681,12 +679,12 @@ impl Store {
     }
 
     /// [`Store::freeze`] for a store whose expressions `0..n` were published unindexed
-    /// ([`Store::bulk_publish_exprs_unindexed`]): the leaves among them are indexed on
-    /// `threads` threads when a lookup first needs it, or ahead of that by
+    /// ([`Store::bulk_publish_exprs_unindexed`]): the leaves among them are indexed
+    /// when a lookup first needs it, or ahead of that by
     /// [`Frozen::build_deferred_index`], and their compound terms never are: an overlay gives
     /// its compound terms their own ids even where the store has the same term, so code that
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
-    pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
+    pub fn freeze_deferring_expr_index(self, n: u32) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
         let built = self.bulk_built() == n;
         let mut ids = std::mem::take(
@@ -702,7 +700,6 @@ impl Store {
         let mut f = self.freeze();
         f.deferred_exprs = Some(DeferredIndex {
             n,
-            threads: threads.max(1),
             leaf_ids: built.then_some(ids),
             leaves: slean_base::sync::OnceLock::new(),
         });
@@ -1048,7 +1045,6 @@ pub struct Frozen {
 pub(crate) struct DeferredIndex {
     /// The expressions `0..n` are the store's.
     pub(crate) n: u32,
-    pub(crate) threads: usize,
     /// The leaves among them, when the bulk load's builders listed them.
     pub(crate) leaf_ids: Option<Vec<u32>>,
     /// The leaves among them (constants, sorts, bound variables, literals) by hash.

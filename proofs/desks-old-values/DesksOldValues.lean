@@ -35,7 +35,7 @@ rules allow with `Relaxed`: four such reads were gone through by hand (`Run::has
 | their order: what needs a thread, the desks, and the queue once more | `engines/slean-base/src/desks.rs` `next` | `87cb27b8` |
 | `I.takes`: the room | `engines/slean-base/src/desks.rs` `takes_one` | `d0f975a5` |
 | `I.puts`, `I.counted` | `engines/slean-base/src/desks.rs` `Lies::there` | `5faa3f54` |
-| `I.wakes`, `I.pop`, `I.back`, `I.again` | `engines/slean-base/src/desks.rs` `wakes` | `3bbc3ed1` |
+| `I.wakes`, `I.pop`, `I.back`, `I.again` | `engines/slean-base/src/desks.rs` `wakes` | `6873f223` |
 | `I.comes`, `I.oneComes` | `engines/slean-base/src/desks.rs` `one_comes` | `6933deb4` |
 | `I.gives`, `I.looksQueued` | `engines/slean-base/src/desks.rs` `Run::has_more_room` | `34984311` |
 | the same, for a job's own room | `engines/slean-base/src/desks.rs` `Job::is_left` | `47f6f12b` |
@@ -45,8 +45,8 @@ rules allow with `Relaxed`: four such reads were gone through by hand (`Run::has
 | `I.look`, `I.cut` | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |
 | `I.found` | `engines/slean-base/src/desks.rs` `Items::next` | `99ef5885` |
 | `I.arrives` | `engines/slean-base/src/desks.rs` `arrives` | `7b95eceb` |
-| `I.list`, `I.place`, `I.getsUp` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `259c4e01` |
-| `I.sleep` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `8c6d5c44` |
+| `I.list`, `I.place`, `I.getsUp` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `55e2ab18` |
+| `I.sleep` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `81971f30` |
 | `Mem.with_ DL`: what the desk's own thread changes there | `engines/slean-base/src/desks.rs` `Desk::has_its_own` | `7d3694b9` |
 | `PLACES`: a place counts 100 here, and whoever comes 1 | `engines/slean-base/src/desks.rs` `A_PLACE` | `657401a2` |
 | the same | `engines/slean-base/src/desks.rs` `ONE_COMES` | `77c20c60` |

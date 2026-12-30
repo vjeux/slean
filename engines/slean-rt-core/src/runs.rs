@@ -60,7 +60,6 @@ pub(crate) mod imp {
     pub fn goes_to_its_end() -> bool {
         false
     }
-    #[cfg(unix)]
     pub(crate) fn note() -> slean_base::scoped::PutBack {
         slean_base::scoped::PutBack::all([])
     }

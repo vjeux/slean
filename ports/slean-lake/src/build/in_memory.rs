@@ -62,7 +62,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 
 impl Cx<'_> {
     /// The job of `info`.
-    fn job(&self, info: Obj, log: Obj) -> Fetched<Obj> {
+    pub(crate) fn job(&self, info: Obj, log: Obj) -> Fetched<Obj> {
         parts(build_info_fetch(
             info,
             self.fetch.clone(),

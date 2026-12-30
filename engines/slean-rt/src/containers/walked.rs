@@ -1,14 +1,17 @@
 //! spec 027 FR75: an order that hashes decide, as a step sees it whose result may be used again ([`slean_base::step`]). The names that
 //! the step makes have other numbers when it's made another time, so other hashes, and what goes over a map of them, or sorts by them,
 //! can meet them in another order. The maps' walks tell here, and the comparisons that sort: such a step isn't used again.
+//!
+//! spec 043 FR38: it's the same with a command, whose fresh names have other numbers below an edit ([`slean_base::numbers`]). Its walks and comparisons are
+//! noted, unless what comes of one is the same in any order: whoever does that says so by the function that he calls (`fold_in_any_order`), and why.
 
 use crate::lean::LeanMPZ;
 use lean_obj::graph::{Node, node};
 use lean_obj::threads::Persistent;
-use lean_obj::{LArray, Nat, Obj, Value as _};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use slean_base::hash::table::FxHashMap;
-use slean_base::step;
+use slean_base::{numbers, step};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::collections::hash_map::Entry;
@@ -206,42 +209,101 @@ fn has_own(o: &Obj) -> bool {
 
 /// A walk over a map's keys.
 pub(crate) struct Walk {
-    on: bool,
-    keys: Cell<u32>,
+    /// Whether a step runs that may be kept.
+    step: bool,
+    /// Whether a step's own name was met.
     own: Cell<bool>,
+    /// What the command's own numbers begin with, where one that shows is to be noted.
+    first: Option<u64>,
+    /// Whether a name with one was met.
+    has_number: Cell<bool>,
+    keys: Cell<u32>,
 }
 
 impl Walk {
     #[inline]
     pub(crate) fn begins() -> Walk {
+        Walk::from(numbers::from())
+    }
+
+    /// The same, of whose order nothing shows.
+    #[inline]
+    pub(crate) fn begins_in_any_order() -> Walk {
+        Walk::from(None)
+    }
+
+    #[inline]
+    fn from(first: Option<u64>) -> Walk {
         Walk {
-            on: step::now() != 0,
-            keys: Cell::new(0),
+            step: step::now() != 0,
             own: Cell::new(false),
+            first,
+            has_number: Cell::new(false),
+            keys: Cell::new(0),
         }
     }
 
     /// The walk meets `key`. (One key alone has no order.)
     #[inline]
     pub(crate) fn meets(&self, key: &Obj) {
-        if self.on {
+        if self.step || self.first.is_some() {
             self.look(key);
+        }
+    }
+
+    /// `f` of each key that the walk meets, with its value.
+    #[inline]
+    pub(crate) fn of<K: Value, V: Value, A>(
+        self,
+        mut f: impl FnMut(A, &K, &V) -> A,
+    ) -> impl FnMut(A, &K, &V) -> A {
+        move |acc, k, v| {
+            self.meets(k.as_obj());
+            f(acc, k, v)
         }
     }
 
     #[cold]
     fn look(&self, key: &Obj) {
         self.keys.set(self.keys.get().saturating_add(1));
-        self.own.set(self.own.get() || has_own(key));
-        if self.own.get() && self.keys.get() > 1 {
-            step::spoils("an order of its own names' hashes");
+        let is_second = self.keys.get() > 1;
+        if self.step {
+            self.own.set(self.own.get() || has_own(key));
+            if self.own.get() && is_second {
+                step::spoils("an order of its own names' hashes");
+            }
+        }
+        if let Some(first) = self.first
+            && !(self.has_number.get() && self.keys.get() > 2)
+        {
+            let has = self.has_number.get() || lean_obj::numbers::has_number(key, first);
+            self.has_number.set(has);
+            if has && is_second {
+                numbers::shows();
+            }
         }
     }
 }
 
-/// Something is sorted by the hashes of `a` and `b`, or a map's own parts are looked at, of which these are two.
+/// Somebody gets at the parts of the map `o` that say where a key is, and may go through some of it only: a node's fields, the least key.
+#[inline]
+pub fn looked_into(o: &Obj) {
+    lean_obj::numbers::looks_into(o);
+    step::spoils_if(|| has_own(o), "an order of its own names' hashes");
+}
+
+/// Something is sorted by the hashes of `a` and `b`.
 #[inline(always)]
 pub fn compared(a: &Obj, b: &Obj) {
+    if !a.ptr_eq(b) {
+        lean_obj::numbers::show([a, b]);
+    }
+    compared_in_any_order(a, b);
+}
+
+/// The same, where nothing shows of which of the two is the lower one.
+#[inline(always)]
+pub fn compared_in_any_order(a: &Obj, b: &Obj) {
     let by_its_own = || !a.ptr_eq(b) && (has_own(a) || has_own(b));
     step::spoils_if(by_its_own, "an order of its own names' hashes");
 }

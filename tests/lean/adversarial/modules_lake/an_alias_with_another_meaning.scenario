@@ -1,0 +1,75 @@
+Programs that import again, where a module's initializer changed what a parser of an earlier import was made with: the
+parser that an alias stands for (`num` in `syntax "say " num`), or one of Lean's own tables, which a parser's constant reads
+as it's evaluated. The import that comes then has the parser made with what's there then; one after a module that only
+registers an alias of its own has the parsers as they were. (slean goes on from an import of the process, and has the parsers
+from there: until Dec 29, 2026 with the alias as it was.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Syn.lean
+import Lean
+open Lean Parser Elab Command
+syntax (name := sayNum) "say " num : command
+@[command_elab sayNum] def elabSay : CommandElab := fun s => logInfo m!"said {s[1].getKind}"
+/-- What one of Lean's own tables holds as it's asked. -/
+unsafe def yesImpl : Unit → Bool := fun _ => unsafeBaseIO do return ((← builtinTokenTable.get).find? "yes!").isSome
+@[implemented_by yesImpl] opaque yes : Unit → Bool
+def what : Parser := if yes () then strLit else numLit
+@[command_parser] def askWhat : Parser := leading_parser "ask " >> what
+@[command_elab askWhat] def elabAsk : CommandElab := fun s => logInfo m!"asked for {s[1].getKind}"
+--! file Adv/Swap.lean
+import Lean
+open Lean Parser
+initialize parserAliasesRef.modify fun m => match m.find? `str with
+  | some v => m.insert `num v
+  | none => m
+--! file Adv/Token.lean
+import Lean
+open Lean Parser
+initialize builtinTokenTable.modify (·.insert "yes!" "yes!")
+--! file Adv/Another.lean
+import Lean
+open Lean Parser
+initialize register_parser_alias "another" strLit
+--! alone Adv/Syn.lean
+--! files 4 Adv/S#.lean
+import Adv.Syn
+say 1
+ask 1
+--! file Adv/T.lean
+import Adv.Syn
+import Adv.S00
+import Adv.S01
+import Adv.Swap
+say "x"
+--! file Adv/U.lean
+import Adv.Syn
+import Adv.S00
+import Adv.S01
+import Adv.Token
+ask "x"
+--! file program.txt
+import Lean
+open Lean Parser
+def seen (env : Environment) : String :=
+  let ok (s : String) := match runParserCategory env `command s with | .ok _ => true | .error _ => false
+  s!"say 1: {ok "say 1"}, say \"x\": {ok "say \"x\""}, ask 1: {ok "ask 1"}, ask \"x\": {ok "ask \"x\""}"
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    let ms := (a.splitOn "+").map (`Adv ++ ·.toName)
+    enableInitializersExecution
+    let env ← importModules (ms.toArray.map fun m => ({ module := m } : Import)) {} (leakEnv := true) (loadExts := true)
+    IO.println s!"{ms}: {seen env}"
+--! run lake env lean --run program.txt Syn Syn+Swap Syn
+--! run lake env lean --run program.txt Syn Swap Syn Syn+S00
+--! run lake env lean --run program.txt Syn Syn+Token Syn
+--! run lake env lean --run program.txt Syn Token Syn
+--! run lake env lean --run program.txt Syn Syn+Another Syn Another Syn+S00
+--! step the module with the parsers is another
+--! edit Adv/Syn.lean: "ask " >> what ==> "ask " >> what >> optional "please"

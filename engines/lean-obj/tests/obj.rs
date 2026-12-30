@@ -731,6 +731,34 @@ fn strings_marked_linear() {
     assert_eq!(grown.as_str(), "abcdef");
 }
 
+/// spec 010 FR119: a string that grows to 3 MB, whose block moves with what's in it once it's a large one, has all of its bytes and characters, and stays
+/// what it is: marked as linear, or as no text. One that somebody else has too is copied, and stays as it was for him.
+#[test]
+fn a_long_string_grows_as_a_short_one() {
+    let grown = |mut s: LString, part: &str| {
+        for _ in 0..200_000 {
+            s = s.append(part);
+        }
+        s
+    };
+    let part = "schön is five letters";
+    let s = grown(LString::new("").mark_linear(), part);
+    assert!(s.is_marked_linear());
+    assert_eq!(s.as_str(), part.repeat(200_000));
+    assert_eq!(s.utf8_len(), 21 * 200_000);
+
+    let s = grown(LString::from_bytes(b"\xff"), part);
+    assert!(!s.is_text());
+    assert_eq!(s.as_bytes()[0], 0xff);
+    assert_eq!(&s.as_bytes()[1..], part.repeat(200_000).as_bytes());
+
+    let shared = s.clone();
+    let more = s.append(&part.repeat(200_000));
+    assert_eq!(shared.as_bytes().len(), 1 + 22 * 200_000);
+    assert_eq!(more.as_bytes().len(), 1 + 2 * 22 * 200_000);
+    assert_eq!(&more.as_bytes()[1..], part.repeat(400_000).as_bytes());
+}
+
 /// spec 003 FR5: pushes onto shared copies of a scalar array grow its capacity from its size, as
 /// the runtime's `lean_byte_array_push` does: 200 pushes, each onto a copy whose original stays
 /// alive, used to double the capacity every time (out of memory by the 60th).

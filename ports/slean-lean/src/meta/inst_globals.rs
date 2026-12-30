@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::vocab::message_format::name_text as name_format;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
@@ -164,13 +165,6 @@ pub fn key_to_expr(k: &Key) -> Expr {
         ),
         _ => unreachable!(),
     }
-}
-
-/// `format n` for a name: `ToFormat Name`'s `n.toString` as text.
-fn name_format(n: &Name) -> Format {
-    Format::text(
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true),
-    )
 }
 
 use lean_types::lean::meta::try_this::{Suggestion as TryThisSuggestion, SuggestionText};

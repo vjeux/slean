@@ -150,11 +150,6 @@ pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
     }
 }
 
-#[allow(dead_code)]
-fn _unused(p: lean_types::Prod<Obj, Obj>) -> Obj {
-    p.fst().clone()
-}
-
 /// `metaExt`'s own name, `decl_name%` of a `private` declaration:
 /// `_private.Lean.Compiler.MetaAttr.0.Lean.metaExt`.
 static PRIVATE_META_EXT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {

@@ -624,7 +624,8 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
     assert!(e1.as_obj().rc() < 0, "EGraphSlot.exprs[0] marked MT");
     assert!(k1.as_obj().rc() < 0, "EGraphSlot.hom[0] marked MT");
     let remote = shared.clone();
-    slean_base::thread::spawn(move || {
+    let on_another_thread = slean_base::desks::Kind::default().on_its_own();
+    slean_base::desks::later(on_another_thread, move || {
         let mut local = remote.into_inner();
         let orig = local.addr();
         assert_eq!(egraph_class().get(&local).unwrap().exprs.len(), 1);
@@ -644,8 +645,7 @@ pub fn assert_managed_egraph_marks_mt_and_cows_across_threads() {
         assert_eq!(egraph_class().get(&local).unwrap().exprs.len(), 2);
         drop(local);
     })
-    .join()
-    .unwrap();
+    .get();
     assert_eq!(egraph_class().get(shared.get()).unwrap().exprs.len(), 1);
     drop(shared);
 }

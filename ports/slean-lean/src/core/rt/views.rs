@@ -291,22 +291,3 @@ impl ExprUpdate for Expr {
         }
     }
 }
-
-/// `Level.updateSucc!`, `Level.updateMax!`, `Level.updateIMax!`.
-pub trait LevelUpdate {
-    fn update_succ(&self, v: Level) -> Level;
-    fn update_max(&self, a: Level, b: Level) -> Level;
-    fn update_imax(&self, a: Level, b: Level) -> Level;
-}
-
-impl LevelUpdate for Level {
-    fn update_succ(&self, v: Level) -> Level {
-        crate::data::vocab::level::update_succ_bang_impl(self, v)
-    }
-    fn update_max(&self, a: Level, b: Level) -> Level {
-        crate::data::vocab::level::update_max_bang_impl(self, a, b)
-    }
-    fn update_imax(&self, a: Level, b: Level) -> Level {
-        crate::data::vocab::level::update_imax_bang_impl(self, a, b)
-    }
-}

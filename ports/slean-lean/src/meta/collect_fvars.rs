@@ -112,9 +112,6 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
-    pub fn add_dependencies(m: &mut MetaM<'_>, s: State) -> R<State> {
-        super::add_dependencies(m, s)
-    }
     pub fn remove_unused(
         m: &mut MetaM<'_>,
         vars: &LArray<Expr>,

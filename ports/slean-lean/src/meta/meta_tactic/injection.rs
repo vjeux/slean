@@ -5,6 +5,7 @@
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
+use crate::data::vocab::local_context::ty as decl_type;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
@@ -20,7 +21,6 @@ use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstructorVal;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::injection::{
     InjectionResult, InjectionResultApi, InjectionResultCore, InjectionResultCoreApi,
@@ -75,13 +75,6 @@ pub fn get_ctor_num_prop_fields(m: &mut MetaM<'_>, ctor: &ConstructorVal) -> Met
         }
         Ok(n)
     })
-}
-
-fn decl_type(d: &lean_types::lean::local_context::LocalDecl) -> Expr {
-    match d.view() {
-        LocalDeclView::Cdecl { r#type, .. } | LocalDeclView::Ldecl { r#type, .. } => r#type.clone(),
-        _ => unreachable!(),
-    }
 }
 
 /// `injectionCore mvarId fvarId`: the `noConfusion` of the equation `fvarId` (an `HEq` of equal
@@ -392,15 +385,6 @@ pub fn injections_go(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-
-    pub fn injection(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        new_names: List<Name>,
-    ) -> MetaResult<InjectionResult> {
-        super::injection(m, &mvar_id, &fvar_id, new_names)
-    }
 
     pub fn injections(
         m: &mut MetaM<'_>,

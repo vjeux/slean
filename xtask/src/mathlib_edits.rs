@@ -191,6 +191,7 @@ impl Check {
         compared += modules.len();
         wrong.extend(differ);
         self.build("stock-first", TARGET, false)?;
+        let mut left = 0;
         for (module, times) in EDITS {
             for _ in 0..*times {
                 edits += 1;
@@ -207,12 +208,17 @@ impl Check {
                 let ours = built(&self.build(&name, TARGET, true)?.0);
                 let secs = t.elapsed().as_secs_f64();
                 let theirs = built(&self.build(&format!("stock-{name}"), TARGET, false)?.0);
-                if !theirs.contains(&printed(module)) || ours.len() < 2 {
+                // (slean leaves those as they are that asked for nothing of the edit, spec 043 FR34: they're compared all the same, by what stock Lean
+                // makes of them)
+                let edited = printed(module);
+                if !ours.contains(&edited) || !theirs.contains(&edited) || theirs.len() < 2 {
                     return Err(format!(
-                        "edit {edits}, of {module}: stock Lean built {} module(s) again and slean {ours:?}: the module and one that imports it were to be",
-                        theirs.len()
+                        "edit {edits}, of {module}: stock Lean built {} module(s) again and slean {}: the module was to be, and one that imports it by stock Lean",
+                        theirs.len(),
+                        ours.len()
                     ));
                 }
+                left += theirs.iter().filter(|m| !ours.contains(m)).count();
                 let mut modules = [ours.clone(), theirs.clone()].concat();
                 modules.sort();
                 modules.dedup();
@@ -226,6 +232,11 @@ impl Check {
                 );
                 wrong.extend(differ);
             }
+        }
+        if left == 0 {
+            also.push(format!(
+                "after {edits} edits of a theorem more slean built each module that stock Lean built: none was left as it was (spec 043 FR34)"
+            ));
         }
         also.extend(self.in_the_editor()?);
         if !wrong.is_empty() {
@@ -243,7 +254,7 @@ impl Check {
             return Err(also.join("\n"));
         }
         println!(
-            "mathlib-edit-check: ok: {compared} modules built by `lake build`, after {edits} edits too, all stock Lean's"
+            "mathlib-edit-check: ok: {compared} modules of `lake build`, after {edits} edits too, all stock Lean's; {left} times one was left as it was that stock Lean built"
         );
         Ok(())
     }

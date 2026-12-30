@@ -157,14 +157,3 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
 pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::context::FrameDB {
     INST_INHABITED_FRAME_DB_V.get().clone()
 }
-
-/// The generated entries' signatures (their `#[lean_export]` attributes).
-pub mod exports {
-    use super::*;
-
-    pub fn mk_backward_rules(
-        m: &mut lean_types::monad::MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
-        super::mk_backward_rules(m)
-    }
-}

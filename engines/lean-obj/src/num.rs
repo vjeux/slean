@@ -139,6 +139,13 @@ impl PartialEq for Nat {
 }
 impl Eq for Nat {}
 
+/// (Two that are equal have one hash. It's none of Lean's.)
+impl std::hash::Hash for Nat {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.to_u64().hash(state);
+    }
+}
+
 impl PartialOrd for Nat {
     #[inline]
     fn partial_cmp(&self, other: &Nat) -> Option<Ordering> {

@@ -233,7 +233,7 @@ const ELAB_EXPORT: &str = concat!(
 );
 
 pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> R) -> R {
-    let ex = slean_olean::ndjson::read_bytes(ELAB_EXPORT.as_bytes(), 1).expect("read export");
+    let ex = slean_olean::ndjson::read_bytes(ELAB_EXPORT.as_bytes()).expect("read export");
     let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("build env");
     let ctx = TestCtx {
         mctx: MCtx::new(Natural::ZERO, Natural::ZERO, Vec::new(), Vec::new(), [], []),

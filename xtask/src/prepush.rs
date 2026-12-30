@@ -652,22 +652,22 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     lanes.push(tests);
     // What runs a slean of these sources: the proofs, and spec 004 DEC-12, the elaborator's fifteen-second smoke check when the commits touch its sources.
-    lanes.push(vec![
-        (
-            "the proofs and what they are tied to",
-            Box::new(|| crate::proof_check::pre_push(root, changed).map_err(Red::Wrong)),
-        ),
-        (
-            "elab-smoke",
-            Box::new(|| crate::elab_smoke::pre_push(root, changed).map_err(Red::Wrong)),
-        ),
-    ]);
+    let mut own: Vec<(&str, Check)> = vec![(
+        "the proofs and what they are tied to",
+        Box::new(|| crate::proof_check::pre_push(root, changed).map_err(Red::Wrong)),
+    )];
+    let smoke: (&str, Check) = (
+        "elab-smoke",
+        Box::new(|| crate::elab_smoke::pre_push(root, changed).map_err(Red::Wrong)),
+    );
+    // (It goes by the clock, and the kernel's checks take every processor: behind them, not beside. Dec 29: a file that takes 9 to 12 s here was over its 15.)
     if touches_tcb(changed) {
-        lanes.push(vec![(
-            "the kernel's checks",
-            Box::new(|| tcb_checks().map(|()| None)),
-        )]);
+        let kernels: Check = Box::new(|| tcb_checks().map(|()| None));
+        lanes.push(vec![("the kernel's checks", kernels), smoke]);
+    } else {
+        own.push(smoke);
     }
+    lanes.push(own);
     let mut not_run = asked.ask_beside(lanes);
     if !packages.is_empty() && !args.has("tests") {
         not_run.push(format!("the tests of {} (--tests)", packages.join(", ")));

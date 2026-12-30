@@ -53,7 +53,7 @@ const PACKAGES: [Package; 2] = [
 ];
 
 /// The host's C compilers, by the names that slean looks for ([`slean_ir::leanc::host_cc`]): a `clang` on the path goes before `cc`.
-const COMPILERS: [&str; 2] = ["clang", "cc"];
+pub(super) const COMPILERS: [&str; 2] = ["clang", "cc"];
 
 /// `name`, one of [`COMPILERS`], which writes a part of its file and is killed on the run that `last` says, of those counted in
 /// `runs`; `lake`, its parent, before it where `both` says so.

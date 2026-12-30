@@ -1166,8 +1166,8 @@ pub enum Ex {
     /// The same as [`Read::LetGo`].
     LetGo(u32, u32),
     UProj(u32, u32),
-    /// Byte offset from the start of the object fields.
-    SProj(u32, u32),
+    /// Byte offset from the start of the object fields; and whether the object may be [`Read::Opened`].
+    SProj(u32, u32, bool),
     /// A call, and whether Lean's interpreter makes it (spec 015 FR2): in a function of its own library, its C does.
     Fap(FnId, Box<[A]>, bool),
     /// A nullary function ("constant").
@@ -1186,6 +1186,8 @@ pub enum Ex {
 #[derive(Debug)]
 pub enum Op {
     Let(u32, Ty, Ex),
+    /// The call that comes next gives a place in the file, which only goes on ([`crate::places`]): that function, and those that it goes to.
+    PlaceMoves(Box<[FnId]>),
     Set(u32, u32, A),
     SetTag(u32, u32),
     USet(u32, u32, u32),
@@ -1244,29 +1246,25 @@ pub struct Body {
     pub frame: u32,
     pub entry: Block,
     pub jps: Box<[JoinPoint]>,
+    /// What [`crate::numbers::its_own`] says of it.
+    pub(crate) its_own: Option<FxSet<VarId>>,
 }
 
 impl Body {
-    /// The constants that it reads, where it calls no function and applies nothing, on no path; `None` where it does.
-    pub(crate) fn reads_alone(&self) -> Option<Vec<FnId>> {
-        let mut found = Vec::new();
-        let mut todo = vec![&self.entry];
-        todo.extend(self.jps.iter().map(|j| &j.body));
-        while let Some(b) = todo.pop() {
-            for op in &b.ops {
-                match op {
-                    Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => return None,
-                    Op::Let(_, _, Ex::Const(f)) => found.push(*f),
-                    _ => {}
-                }
-            }
-            match &b.term {
-                Term::Case(_, _, alts) => todo.extend(alts.iter().map(|(_, b)| b)),
-                Term::TailSelf(_) => return None,
-                Term::Ret(_) | Term::Jmp(..) | Term::Throw(_) => {}
+    /// Whether it calls no function and applies nothing, on no path, and `is` is so of each constant that it reads.
+    pub(crate) fn reads_alone(&self, is: &dyn Fn(FnId) -> bool) -> bool {
+        fn block(b: &Block, is: &dyn Fn(FnId) -> bool) -> bool {
+            b.ops.iter().all(|op| match op {
+                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => false,
+                Op::Let(_, _, Ex::Const(f)) => is(*f),
+                _ => true,
+            }) && match &b.term {
+                Term::Case(_, _, alts) => alts.iter().all(|(_, b)| block(b, is)),
+                Term::TailSelf(_) => false,
+                Term::Ret(_) | Term::Jmp(..) | Term::Throw(_) => true,
             }
         }
-        Some(found)
+        block(&self.entry, is) && self.jps.iter().all(|j| block(&j.body, is))
     }
 
     /// The functions and constants that it names, as often as it does.
@@ -1348,6 +1346,9 @@ pub struct Code {
     pub tier2: slean_base::sync::OnceLock<JitCode>,
     /// spec 015 FR9: what [`crate::fixed`] worked out of it.
     pub(crate) noted: crate::fixed::Noted,
+    /// spec 043 FR38: whether what it gives is for its caller to ask about, and of what it sees it tells.
+    pub(crate) for_its_caller: slean_base::sync::OnceLock<bool>,
+    pub(crate) tells_numbers: slean_base::sync::OnceLock<crate::numbers::How>,
     body: slean_base::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
@@ -1461,8 +1462,10 @@ impl Code {
 pub struct JitCode {
     pub unboxed: usize,
     pub boxed: Option<usize>,
-    /// spec 015 FR9: whether it tells evaluations apart ([`crate::fixed::tells`]). A closure over it holds the environment that it was made in.
+    /// spec 015 FR9: whether it tells evaluations apart ([`crate::fixed::tells`]). A closure over it holds the environment that it was made in,
+    /// and this: where its entry is kept for whoever calls it ([`crate::jit::EntrySlot::key`]).
     pub tells: bool,
+    pub slot: usize,
 }
 
 /// Compiles a body on demand.
@@ -1541,6 +1544,8 @@ impl Code {
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
             noted: Default::default(),
+            for_its_caller: Default::default(),
+            tells_numbers: Default::default(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: Some(source),
@@ -1690,7 +1695,7 @@ impl Compiler<'_> {
                 if !t.is_scalar() || t == Ty::USize {
                     return Err(INVALID.to_string());
                 }
-                Ex::SProj(n * 8 + o, self.slot(*x)?)
+                Ex::SProj(n * 8 + o, self.slot(*x)?, false)
             }
             Expr::Fap(c, ys) => {
                 if ys.is_empty() {
@@ -1754,8 +1759,14 @@ impl Compiler<'_> {
                                 (Read::Whole, false) => Ex::Proj(*i, y),
                             })
                         }
-                        _ => self.expr(e, t),
+                        _ => self.expr(e, t).map(|ex| match ex {
+                            Ex::SProj(at, y, _) => Ex::SProj(at, y, self.reads.is_opened(*x)),
+                            ex => ex,
+                        }),
                     };
+                    if let Some(all) = self.reads.places.get(x) {
+                        ops.push(Op::PlaceMoves(all.iter().map(|f| self.meant(f)).collect()));
+                    }
                     match ex {
                         Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
                         Err(msg) if raised_when_run(&msg) => {
@@ -1898,6 +1909,8 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
             noted: Default::default(),
+            for_its_caller: Default::default(),
+            tells_numbers: Default::default(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: None,
@@ -1926,6 +1939,8 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 jit: slean_base::sync::OnceLock::new(),
                 tier2: slean_base::sync::OnceLock::new(),
                 noted: Default::default(),
+                for_its_caller: Default::default(),
+                tells_numbers: Default::default(),
                 calls: std::sync::atomic::AtomicU32::new(0),
                 body: slean_base::sync::OnceLock::from(compiled),
                 source: None,
@@ -1939,9 +1954,9 @@ pub fn compile_body(d: &Decl, names: Option<Owner>) -> Result<Body, String> {
     let Decl::Fdecl {
         name,
         params: ps,
+        ty,
         body,
         info,
-        ..
     } = d
     else {
         return Err(format!("{} is an extern declaration", d.name()));
@@ -1972,7 +1987,13 @@ pub fn compile_body(d: &Decl, names: Option<Owner>) -> Result<Body, String> {
             "parameters of {name} are not x_1..x_n, which the calling convention needs"
         ));
     }
-    Ok(Body { frame, entry, jps })
+    let its_own = crate::numbers::its_own(name, ps, ty, body);
+    Ok(Body {
+        frame,
+        entry,
+        jps,
+        its_own,
+    })
 }
 
 #[cfg(test)]

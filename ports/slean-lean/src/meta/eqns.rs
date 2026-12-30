@@ -10,7 +10,7 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Value};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
     TheoremVal,
@@ -615,11 +615,6 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
-    /// `saveEqnAffectingOptions declName`.
-    pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::save_eqn_affecting_options(m, &decl_name)
-    }
-
     /// `registerGetEqnsFn f`: only while initializing (`Lean.initializing`: `IO.initializing` or
     /// the importing flag), `f` consed onto the getters' reference; Lean's user error otherwise.
     #[lean_obj::lean_export("Lean.Meta.registerGetEqnsFn", io, boxed)]
@@ -684,12 +679,6 @@ pub mod exports {
         super::register_eqn_thms(m, &decl_name, &v);
         Ok(())
     }
-    pub fn ensure_eqn_reserved_names_available(
-        m: &mut CoreM<'_>,
-        decl_name: Name,
-    ) -> CoreResult<()> {
-        super::ensure_eqn_reserved_names_available(m, &decl_name)
-    }
     use super::*;
 
     pub fn is_eqn_like_suffix(s: LString) -> bool {
@@ -727,6 +716,3 @@ pub mod exports {
         ))
     }
 }
-
-#[allow(dead_code)]
-fn _nat(_: Nat) {}

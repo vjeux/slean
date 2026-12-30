@@ -5,6 +5,7 @@
 //! of their ported lambdas (closures stored in an attribute); their registration
 //! (startup code) is compiler-ir's.
 
+use crate::elab::port_util::coerced_text as fmt_msg;
 use crate::elab_decl::term;
 use crate::elab_decl::util::*;
 use lean_obj::closure::Closure;
@@ -420,12 +421,6 @@ names! {
     PARSER_COMMAND_CLASS_INDUCTIVE = "Lean.Parser.Command.classInductive";
     PARSER_TERM_BY_TACTIC = "Lean.Parser.Term.byTactic";
     CLASS_ATTR_NAME = "class";
-}
-
-/// A coerced string literal as a message (`MessageData.ofFormat (.text s)`).
-fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or

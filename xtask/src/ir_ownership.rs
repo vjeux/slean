@@ -79,13 +79,13 @@ const BUGS: [(&str, &str, &str); 10] = [
 
 /// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in
 /// their frame, other functions, functions with fewer counts, loops with their state in variables, functions that
-/// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10), and functions in which somebody who's told of the
-/// read of an object's field may look into the object (spec 043 FR20). Each is compiled as it was, which is right and slower, and nothing else
-/// says so: these numbers may only fall.
-const REFUSED: [(&str, [usize; 7]); 3] = [
-    ("lib", [0, 0, 0, 0, 0, 1, 0]),
-    ("exe", [0, 0, 0, 10, 0, 1, 0]),
-    ("told", [0, 0, 0, 0, 0, 1, 0]),
+/// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10), functions in which somebody who's told of the
+/// read of an object's field may look into the object (spec 043 FR20), and places where a field would be taken out (FR22). Each is compiled as it was,
+/// which is right and slower, and nothing else says so: these numbers may only fall.
+const REFUSED: [(&str, [usize; 8]); 3] = [
+    ("lib", [0, 0, 0, 0, 0, 1, 0, 0]),
+    ("exe", [0, 0, 0, 9, 0, 1, 0, 0]),
+    ("told", [0, 0, 0, 0, 0, 1, 0, 0]),
 ];
 
 /// How long each step may take.
@@ -182,7 +182,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 14;
+const THEOREMS: usize = 17;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -208,6 +208,11 @@ fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
 /// Builds the package of proofs `from` with stock Lean in `dir`: what `lake` said.
 pub(crate) fn build_proofs(from: &Path, stock: &Path, dir: &Path) -> Result<String, String> {
     copy_sources(from, dir)?;
+    lake_build(stock, dir)
+}
+
+/// `lake build` by stock Lean in `dir`: what it said.
+pub(crate) fn lake_build(stock: &Path, dir: &Path) -> Result<String, String> {
     let bin = stock.join("bin");
     let mut cmd = Command::new(bin.join("lake"));
     let path = std::env::var("PATH").unwrap_or_default();
@@ -219,7 +224,10 @@ pub(crate) fn build_proofs(from: &Path, stock: &Path, dir: &Path) -> Result<Stri
     let (code, out) = run_capture(cmd, &dir.join("build.log"), LIMIT, false)?;
     match code {
         0 => Ok(out),
-        _ => Err(format!("stock Lean did not build the checkers:\n{out}")),
+        _ => Err(format!(
+            "stock Lean did not build {}:\n{out}",
+            dir.display()
+        )),
     }
 }
 
@@ -258,6 +266,9 @@ struct Tied {
     /// How often the check of inlining was asked, and how often it said yes.
     inlines: usize,
     inlines_yes: usize,
+    /// The same of the check of fields taken out (FR22).
+    takes: usize,
+    takes_yes: usize,
 }
 
 impl std::iter::Sum for Tied {
@@ -273,6 +284,8 @@ impl std::iter::Sum for Tied {
             once: a.once + b.once,
             inlines: a.inlines + b.inlines,
             inlines_yes: a.inlines_yes + b.inlines_yes,
+            takes: a.takes + b.takes,
+            takes_yes: a.takes_yes + b.takes_yes,
         })
     }
 }
@@ -312,10 +325,16 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[inlines, inlines_yes, _, different5] = fifth.as_slice() else {
         return Err(format!("no comparison of the check of inlining:\n{out}"));
     };
-    if different + different2 + different3 + different5 > 0 {
+    let sixth = numbers("fields taken out: ").unwrap_or_else(|| vec![0; 4]);
+    let &[takes, takes_yes, _, different6] = sixth.as_slice() else {
+        return Err(format!(
+            "no comparison of the check of fields taken out:\n{out}"
+        ));
+    };
+    if different + different2 + different3 + different5 + different6 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
-             the one of changed code on {different3}, that of inlining on {different5}: {}",
+             the one of changed code on {different3}, that of inlining on {different5}, that of fields taken out on {different6}: {}",
             differ()
         ));
     }
@@ -330,6 +349,8 @@ fn tied(out: &str) -> Result<Tied, String> {
         once,
         inlines,
         inlines_yes,
+        takes,
+        takes_yes,
     })
 }
 
@@ -369,7 +390,7 @@ const PARTS: usize = 12;
 
 /// `text`, slean's log of functions and damaged copies, in at most [`PARTS`] parts of about one size. One starts
 /// at a function that says nothing of those before it: `was` in a log of damaged copies, `before` in one of functions with
-/// others' code in them.
+/// others' code in them, or with fields taken out.
 fn parts(text: &str) -> Vec<&str> {
     let start = match text {
         t if t.starts_with("was ") => "\nwas ",
@@ -515,6 +536,39 @@ fn inlined_as_expected(path: &str, log: &Path, t: Result<Tied, String>) -> Resul
     }
 }
 
+/// The fewest functions of `Init` that take fields out of objects (35 when this was written), and the fewest damaged copies of them.
+const TAKEN: [usize; 2] = [25, 6_000];
+
+/// The comparison of the checks on functions that take fields out of objects, and on damaged copies (`log` has `take nothing: ` for each function as it is):
+/// the two agree, on yes for each function that is compiled so. No damage of the new code alone is accepted, or of the old one; where both have the same
+/// (`in both, `), they may still do the same.
+fn taken_as_expected(log: &Path, t: Result<Tied, String>) -> Result<String, String> {
+    let text = std::fs::read_to_string(log)
+        .map_err(|e| format!("no field was taken out: {}: {e}", log.display()))?;
+    let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+    let (functions, right) = (count("take nothing: "), count("take nothing: yes"));
+    let wrong = |l: &&str| {
+        let l = l
+            .strip_prefix("take ")
+            .and_then(|l| l.strip_suffix(": yes"));
+        l.is_some_and(|l| l != "nothing" && !l.starts_with("in both, "))
+    };
+    if let Some(l) = text.lines().find(wrong) {
+        return Err(format!("the check of fields taken out accepts damage: {l}"));
+    }
+    let t = t?;
+    let damaged = t.takes.checked_sub(functions);
+    match damaged {
+        Some(d) if functions == right && functions >= TAKEN[0] && d >= TAKEN[1] => Ok(format!(
+            "{functions} functions take fields out of objects; the two versions of the check agree on these and on {d} damaged copies, {} accepted",
+            t.takes_yes - functions
+        )),
+        _ => Err(format!(
+            "{functions} functions take fields out of objects, {right} of them accepted, and of {t:?} damaged copies the wrong number is accepted"
+        )),
+    }
+}
+
 /// The fewest promises put in on purpose in `Init` that are right, and that are wrong (39,193 and 39,797 when this was
 /// written): that a function takes or returns something held once, or that one it calls does, or that it changes an array which is
 /// held once. With fewer, or with none of one kind, the comparison would say little of the rules they need.
@@ -538,7 +592,7 @@ fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
 /// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
 /// as [`REFUSED`] has.
 fn refused(path: &str, log: &str) -> Result<String, String> {
-    const KINDS: [&str; 7] = [
+    const KINDS: [&str; 8] = [
         "with an object in the frame",
         "other functions",
         "with fewer counts",
@@ -546,6 +600,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
         "writes into a freed cell",
         "with others' code",
         "with an object to look into",
+        "with a field to take out",
     ];
     let kind = |l: &str| {
         let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
@@ -557,6 +612,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
             made("reuse: "),
             made("inline: "),
             made("reads: "),
+            made("take: "),
         ];
         is.iter().position(|is| *is)
     };
@@ -651,6 +707,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
         let damage = dir.join(format!("{name}.damage"));
         let promises = dir.join(format!("{name}.promises"));
         let inlined = dir.join(format!("{name}.inlined"));
+        let taken = dir.join(format!("{name}.taken"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
         let jit = dir.join(format!("{name}.log"));
         let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
@@ -658,6 +715,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
         if path == "exe" {
             log += &format!(",ir-damage={}", damage.display());
             log += &format!(",ir-promises={}", promises.display());
+            log += &format!(",ir-take={}", taken.display());
         }
         cmd.args(["lower", path, "Init"])
             .env("LEAN_SYSROOT", stock)
@@ -695,6 +753,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
             let compared = [
                 passes_as_expected(&damage, tie(&checkers, &damage, &dir)),
                 promises_as_expected(tie(&checkers, &promises, &dir)),
+                taken_as_expected(&taken, tie(&checkers, &taken, &dir)),
             ];
             for c in compared {
                 match c {
@@ -731,7 +790,7 @@ mod tests {
     /// so; other lines of the log count for nothing.
     #[test]
     fn a_refusal_more_or_less_than_the_number_fails() {
-        let log = |n: [usize; 7]| {
+        let log = |n: [usize; 8]| {
             let lines = [
                 "as it was (frame): M.f: why\n",
                 "as it was: M.f: why\n",
@@ -740,6 +799,7 @@ mod tests {
                 "reuse: M.f refused: why\nreuse: M.g: 2 cells\n",
                 "inline: M.f refused: why\n",
                 "reads: M.f refused: why\n",
+                "take: M.f refused: why\ntake: M.g: 2 fields\n",
             ];
             lines
                 .iter()
@@ -890,6 +950,46 @@ mod tests {
         let _ = std::fs::remove_file(&file);
     }
 
+    /// spec 048 FR22: one difference between the two versions of the check of fields taken out fails, and so do too few functions, too few damaged copies, one
+    /// that's accepted, and a function that the check refuses as the pass made it. Where both codes have the same damage, they may do the same.
+    #[test]
+    fn a_difference_from_the_proved_check_of_fields_taken_out_fails() {
+        let file = std::env::temp_dir().join(format!("slean-iro-taken-{}", std::process::id()));
+        let with = |right: usize, wrong: usize, asked: usize, differ: usize, kind: &str| {
+            let text =
+                "take nothing: yes\n".repeat(right) + &"take nothing: no why\n".repeat(wrong);
+            std::fs::write(
+                &file,
+                text + "take a count one more: no why\ntake " + kind + ": yes\n",
+            )
+            .unwrap();
+            let out = format!(
+                "9 functions: 9 yes, 0 no, 0 not in the proof; 0 differ\n\
+                 fields taken out: {asked} asked, {} yes, 3 refused by slean alone; {differ} differ\n",
+                right + 1
+            );
+            taken_as_expected(&file, tied(&out))
+        };
+        let [n, copies] = TAKEN;
+        let both = "in both, a count one more";
+        assert!(
+            with(n, 0, n + copies, 0, both)
+                .unwrap()
+                .contains("damaged copies, 1 accepted")
+        );
+        let differ = with(n, 0, n + copies, 1, both).unwrap_err();
+        assert!(differ.contains("that of fields taken out on 1"), "{differ}");
+        let damage = with(n, 0, n + copies, 0, "a count left out").unwrap_err();
+        assert!(
+            damage.contains("accepts damage: take a count left out"),
+            "{damage}"
+        );
+        assert!(with(n - 1, 0, n - 1 + copies, 0, both).is_err());
+        assert!(with(n, 0, n + copies - 1, 0, both).is_err());
+        assert!(with(n, 1, n + 1 + copies, 0, both).is_err());
+        let _ = std::fs::remove_file(&file);
+    }
+
     /// spec 048 FR4: a log is compared whole when it is compared in parts.
     #[test]
     fn a_log_in_parts_is_the_whole_log() {
@@ -901,6 +1001,10 @@ mod tests {
             ),
             (
                 "before fn f\nown yes\nafter fn f\ncert 0 0\ninline nothing: yes\n",
+                "before ",
+            ),
+            (
+                "before fn f\nown yes\nafter fn f\ntook 0\ntake nothing: yes\n",
                 "before ",
             ),
         ] {

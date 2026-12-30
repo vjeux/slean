@@ -1,0 +1,169 @@
+What a program has run at an import runs in each file as often as in stock Lean, in the same order, and with the file's own effects: extensions' functions
+that fill a table, count, print, read what an initializer writes, keep a reference of their own or an earlier extension's, look at a later one's state, and
+one that refuses some imports. Files alone, files with the same imports, files that import these modules and more, and a program that imports the same
+again and again. (slean's files share an import: these functions ran once for all of them, or once more than in stock Lean, or behind the whole import, so
+that one saw states that weren't made yet, spec 044 FR17, FR18.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+globs = ["Base.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base/Refs.lean
+import Std.Data.HashMap
+/-- A table that the import fills, as a cache beside the environment. -/
+initialize table : IO.Ref (Std.HashMap String Nat) ← IO.mkRef {}
+/-- How often each of the functions ran in this file's import, and which came after which. -/
+initialize runs : IO.Ref (List String) ← IO.mkRef []
+initialize number : IO.Ref Nat ← IO.mkRef 0
+def ran (what : String) : BaseIO Unit := runs.modify (what :: ·)
+--! file Base/Ext.lean
+import Lean.Elab.ElabRules
+import Base.Refs
+open Lean
+
+/-- An extension with entries of numbers and nothing else than what its functions do. -/
+def ofNumbers {σ : Type} [Inhabited σ] (name : Name) (initial : IO σ) (imported : Array (Array Nat) → ImportM σ) :
+    IO (PersistentEnvExtension Nat Nat (List Nat × σ)) :=
+  registerPersistentEnvExtension {
+    name
+    mkInitial := return ([], ← initial)
+    addImportedFn := fun es => return ([], ← imported es)
+    addEntryFn := fun s n => (n :: s.1, s.2)
+    exportEntriesFn := fun s => s.1.toArray }
+
+abbrev OfNumbers (σ : Type) := PersistentEnvExtension Nat Nat (List Nat × σ)
+
+/-- It fills the table, and prints what came where that's more than nothing. -/
+initialize fills : PersistentEnvExtension (String × Nat) (String × Nat) (List (String × Nat)) ← registerPersistentEnvExtension {
+  name := `fills
+  mkInitial := return []
+  addImportedFn := fun ess => do
+    ran "fills"
+    for es in ess do
+      for (n, k) in es do
+        if (← table.get).contains n then throw <| IO.userError s!"'{n}' is noted twice"
+        table.modify (·.insert n k)
+    let all := (← table.get).size
+    if all > 2 then IO.eprintln s!"{all} notes at the import"
+    return []
+  addEntryFn := fun s e => e :: s
+  exportEntriesFn := fun s => s.toArray }
+
+instance : Inhabited (Thunk Nat) := ⟨Thunk.pure 0⟩
+
+/-- One gives a number, one a reference, one a thunk, and each says that it ran. -/
+initialize plain : OfNumbers Nat ← ofNumbers `plain (do ran "plain begins"; return 0) fun es => do ran "plain"; return es.size
+initialize withRef : OfNumbers (Option (IO.Ref Nat)) ← ofNumbers `withRef (do ran "withRef begins"; return none) fun es => do
+  ran "withRef"; return some (← IO.mkRef (es.foldl (· + ·.size) 0))
+initialize withThunk : OfNumbers (Thunk Nat) ← ofNumbers `withThunk (return Thunk.pure 0) fun es => do
+  ran "withThunk"; return Thunk.mk fun _ => es.size
+
+/-- What an initializer has written by then. -/
+initialize atFirst : EnvExtension Nat ← registerEnvExtension number.get
+initialize reads : OfNumbers Nat ← ofNumbers `reads number.get fun _ => number.get
+
+/-- The reference of an earlier one, and how many numbers a later one has as this one is made. -/
+initialize another : OfNumbers (Option (IO.Ref Nat)) ← ofNumbers `another (return none) fun _ => return (withRef.getState (← read).env).2
+abbrev Later := OfNumbers (List Nat)
+initialize early : OfNumbers (Option (IO.Ref Nat)) ← ofNumbers `early (return none) fun _ => do
+  let ctx ← read
+  let n := match unsafe ctx.env.evalConst Later ctx.opts `later (checkMeta := false) with
+    | .ok ext => (ext.getState ctx.env).2.length + 10
+    | .error _ => 1
+  return some (← IO.mkRef n)
+initialize later : Later ← ofNumbers `later (return []) fun es => return es.toList.flatMap (·.toList)
+
+elab "note " n:str k:num : command => modifyEnv (fills.addEntry · (n.getString, k.getNat))
+elab "add " k:num : command => modifyEnv fun env => later.addEntry (withRef.addEntry env k.getNat) k.getNat
+elab "says" : command => do
+  let env ← getEnv
+  let ofRef (r : Option (IO.Ref Nat)) : BaseIO String := do
+    let some r := r | return "none"
+    r.modify (· + 1)
+    return toString (← r.get)
+  let sorted := (← table.get).toList.toArray.qsort fun a b => a.1 < b.1
+  logInfo m!"table {sorted}; ran {(← runs.get).reverse}"
+  logInfo m!"plain {(plain.getState env).2} of {env.header.moduleNames.size}, a thunk {(withThunk.getState env).2.get}, at first {atFirst.getState env}, \
+    reads {(reads.getState env).2}, now {← number.get}"
+  logInfo m!"a reference {← ofRef (withRef.getState env).2}, another's {← ofRef (another.getState env).2}, early {← ofRef (early.getState env).2}, \
+    later {(later.getState env).2}"
+--! file Base/Notes.lean
+import Base.Ext
+note "foo" 5
+note "bar" 6
+add 1
+add 2
+says
+--! file Base/Sets.lean
+import Base.Ext
+initialize number.set 7
+--! file Base/Again.lean
+import Base.Ext
+note "foo" 8
+--! alone Base/Ext.lean
+--! files 6 Adv/Same#.lean
+import Base.Notes
+says
+--! file Adv/Alone.lean
+import Base.Ext
+says
+--! file Adv/More.lean
+import Base.Notes
+note "more" 9
+add 3
+--! files 3 Adv/Then#.lean
+import Base.Notes
+import Adv.More
+import Base.Sets
+says
+--! file Adv/Last.lean
+import Base.Notes
+import Adv.Same00
+import Adv.Then00
+says
+--! file program.txt
+import Base.Ext
+open Lean
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  for ms in [[`Base.Notes], [`Base.Notes], [`Base.Notes, `Adv.More], [`Base.Notes], [`Base.Notes, `Base.Again], [`Base.Notes, `Base.Sets],
+      [`Base.Notes, `Adv.More]] do
+    runs.set []
+    table.set {}
+    enableInitializersExecution
+    try
+      let imports := ms.toArray.map fun m => ({ module := m } : Import)
+      let env ← importModules imports {} (leakEnv := true) (loadExts := true)
+      let some r := (withRef.getState env).2 | return
+      let some a := (another.getState env).2 | return
+      let some e := (early.getState env).2 | return
+      r.modify (· + 1)
+      IO.println s!"{ms}: {env.header.moduleNames.size} modules, table {(← table.get).size}, ran {(← runs.get).reverse}"
+      IO.println s!"  {← r.get} {← a.get} {← e.get}, plain {(plain.getState env).2}, a thunk {(withThunk.getState env).2.get}, reads {(reads.getState env).2}, \
+        at first {atFirst.getState env}, later {(later.getState env).2}"
+    catch e => IO.println s!"{ms}: {e}, table {(← table.get).size}, ran {(← runs.get).reverse}"
+--! run lake env lean --run program.txt
+--! probe
+import Base.Ext
+says
+--! step two files whose import one of these functions refuses
+--! fails
+--! file Adv/Twice0.lean
+import Base.Notes
+import Base.Again
+says
+--! file Adv/Twice1.lean
+import Base.Notes
+import Base.Again
+says
+--! step without them, and another number
+--! delete Adv/Twice0.lean
+--! delete Adv/Twice1.lean
+--! edit Base/Notes.lean: "bar" 6 ==> "bar" 16

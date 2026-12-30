@@ -6,7 +6,8 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::linter::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
-use lean_obj::{LArray, LString, Obj, Value};
+use crate::elab_decl::util::text as s;
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -181,10 +182,6 @@ pub fn bad_params(l: Vec<Vec<Name>>) -> Vec<Name> {
                 .collect(),
         )
     }
-}
-
-fn s(text: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
 /// `checkUnivsLinter.run`: every new declaration of the command (and an inductive's

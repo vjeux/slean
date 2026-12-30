@@ -266,7 +266,7 @@ pub fn set_has_trivial_structure_q_lam_0(
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
     let ty = Expr::from_obj(ty);
     let trivial = crate::meta::infer_type::exports::is_prop(m, ty.clone())?
-        || crate::meta::infer_type::exports::is_type_former_type(m, ty)?;
+        || crate::meta::infer_type::is_type_former_type(m, &ty)?;
     Ok(lean_obj::Obj::boxed(trivial as usize))
 }
 

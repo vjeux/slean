@@ -5,7 +5,7 @@ use slean_base::name;
 use slean_base::random::Random;
 use slean_olean::{Image, ModuleData, Obj, Part, Ptr};
 use slean_pack::adapter;
-use slean_pack::changes::{self, Changed, View};
+use slean_pack::changes::{self, As, Changed, View};
 use slean_pack::raw::Pack;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
@@ -190,7 +190,39 @@ const EDITS: &[(&str, &str, Says)] = &[
     (
         "",
         "@[export foo_one] def one : Nat := 1\n",
-        Otherwise("Lean.exportAttr"),
+        Of(&["Foo.one"]),
+    ),
+    // an attribute alone, on what's there: each is asked by the declaration's name
+    (
+        "",
+        "attribute [export foo_small] small\n",
+        Of(&["Foo.small"]),
+    ),
+    (
+        "",
+        "attribute [extern \"foo_small\"] small\n",
+        Of(&["Foo.small"]),
+    ),
+    (
+        "",
+        "attribute [deprecated shown (since := \"2026-01-01\")] small\n",
+        Of(&["Foo.small"]),
+    ),
+    (
+        "",
+        "attribute [implemented_by shown] small\n",
+        Of(&["Foo.small"]),
+    ),
+    (
+        "",
+        "@[match_pattern] abbrev one : Nat := 1\n",
+        Of(&["Foo.one"]),
+    ),
+    ("", "attribute [nospecialize] add\n", Of(&["Foo.add"])),
+    (
+        "",
+        "class Own (α : Type) : Prop where\n  is : True\n",
+        Of(&["Foo.Own", "Foo.Own.is", "Foo.Own.mk"]),
     ),
     ("", "export Point (x)\n", Otherwise("Lean.aliasExtension")),
 ];
@@ -351,10 +383,9 @@ fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
     all
 }
 
-/// The tables that the comparison says are read by a name, or only as one module has them.
-fn is_known(table: &str) -> bool {
-    let by_name = changes::BY_NAME.iter().map(|t| t.0);
-    let mut all = by_name.chain(changes::ITS_OWN.iter().copied());
+/// Whether the comparison says that the table is read by a name.
+fn is_by_name(table: &str) -> bool {
+    let mut all = changes::BY_NAME.iter().map(|t| t.0);
     ["constants", "proofs", "extra"].contains(&table) || all.any(|t| t.text() == table)
 }
 
@@ -368,7 +399,7 @@ fn assert_is_what_differs(
 ) {
     let (was, is) = (said(old, view), said(new, view));
     let keys: BTreeSet<_> = was.keys().chain(is.keys()).collect();
-    let own: Vec<_> = changes::ITS_OWN.iter().map(|t| t.text()).collect();
+    let unnoted: Vec<_> = changes::UNNOTED.iter().map(|t| t.text()).collect();
     let (mut names, mut tables): (BTreeSet<&str>, BTreeSet<&str>) = Default::default();
     let (mut spaces, mut moved, mut others) = (BTreeSet::new(), BTreeSet::new(), Vec::new());
     // (by which code that names it runs otherwise: a constant that's there or gone, a function's name, its code)
@@ -380,8 +411,10 @@ fn assert_is_what_differs(
             tables.insert(table);
         }
         match table {
-            _ if own.contains(&table) => {}
-            _ if !is_known(table) || k.1.is_empty() => others.push(k),
+            _ if table.is_empty() || unnoted.contains(&table) => others.push(k),
+            // (whoever is given something of it says so)
+            _ if !is_by_name(table) => {}
+            _ if k.1.is_empty() => others.push(k),
             _ if table.ends_with("namespacesExt") => _ = spaces.insert(k.1.as_str()),
             "Lean.declRangeExt" => _ = moved.insert(k.1.as_str()),
             // (where its constant says something else, too, that's told)
@@ -395,7 +428,10 @@ fn assert_is_what_differs(
                 let is_there = |all: &BTreeMap<_, _>| all.contains_key(k);
                 let is_run = match table {
                     "constants" => is_there(&was) != is_there(&is),
-                    table => ["extra", "Lean.IR.declMapExt"].contains(&table),
+                    table => {
+                        let of_code = changes::BY_NAME.iter().filter(|t| t.2 == As::Code);
+                        table == "extra" || of_code.map(|t| t.0.text()).any(|t| t == table)
+                    }
                 };
                 names.insert(k.1.as_str());
                 if is_run {
@@ -530,6 +566,39 @@ fn an_edit_is_told_by_the_names_that_it_changes() {
                 assert!(names.values().eq(["Foo.more"]), "{above:?}");
             }
         });
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 043 FR34: another entry in a table that's in none of the lists of Lean's own, so a program's, is told by the table alone: whoever is given something of it
+/// says so.
+#[test]
+fn an_entry_of_a_program_s_table_is_told_by_the_table() {
+    let dir = std::env::temp_dir().join(format!("slean-programs-{}", std::process::id()));
+    let of = |name: &str, more: &str| {
+        let its = "({ protectedExt with name := `mine } : TagDeclarationExtension)";
+        let puts = "persistentEnvExtensionsRef.modify fun all => all.push";
+        let puts = format!("unsafe def put : IO Unit := {puts} (unsafeCast {its})");
+        let text = format!("import Lean\nopen Lean\n{puts}\nrun_cmd (unsafe put : IO Unit)\n");
+        build(&dir.join(name), &(text + more))
+    };
+    let none = of("none", "theorem X.a : True := trivial\n");
+    let one = of(
+        "one",
+        "theorem X.a : True := trivial\nprotected theorem X.b : True := trivial\n",
+    );
+    let other = of("other", "protected theorem X.a : True := trivial\n");
+    for (old, new, names) in [
+        (&none, &one, &["X.b"]),
+        (&one, &none, &["X.b"]),
+        (&none, &other, &["X.a"]),
+    ] {
+        let packs = [old, new].map(|files| files.pack(&dir).unwrap());
+        let changed = changes::compare(&packs[0], &packs[1]).unwrap();
+        assert_is_what_differs([old, new], View::All, &changed, &format!("{names:?}"));
+        let changed = changed.unwrap();
+        assert!(changed.tables.values().any(|t| t == "mine"), "{changed:?}");
+        assert!(changed.names.values().eq(names), "{changed:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

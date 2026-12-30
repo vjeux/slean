@@ -170,12 +170,15 @@ impl Reference {
 
 /// `PATH` with the directory `bin` first.
 pub fn path_with(bin: &Path) -> OsString {
-    let mut path = OsString::from(bin);
-    if let Some(p) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(p);
-    }
-    path
+    path_from([bin.to_path_buf()])
+}
+
+/// `PATH` with the directories `first` before those that it has.
+pub fn path_from(first: impl IntoIterator<Item = PathBuf>) -> OsString {
+    let has = std::env::var_os("PATH").filter(|p| !p.is_empty());
+    let has = has.iter().flat_map(std::env::split_paths);
+    std::env::join_paths(first.into_iter().chain(has))
+        .expect("no directory in PATH has its separator in its name")
 }
 
 /// Removes the Lean-related variables of the oracle's environment from a command, and `CI`,

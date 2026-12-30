@@ -5,7 +5,10 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_m::{MResult, MacroM};
-use crate::elab::quot::{Quot, arg, is_none, is_of_kind, matches_null, name, quote_nat, set_arg};
+use crate::elab::quot::{Quot, arg, is_of_kind, matches_null, name, quote_nat, set_arg};
+use crate::elab::quotation::match_syntax::term_kind as term;
+use crate::elab::syntax::cmd_k as cmd;
+use crate::elab::syntax::opt_node as opt_splice;
 use lean_obj::Nat;
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Result as EResult, State, Syntax,
@@ -21,14 +24,6 @@ lean_obj::global! {
     pub static MK_ATTR_KIND_GLOBAL: Syntax = "l_Lean_Elab_mkAttrKindGlobal";
 }
 
-fn cmd(k: &str) -> lean_types::init::prelude::Name {
-    name(&["Lean", "Parser", "Command", k])
-}
-
-fn term(k: &str) -> lean_types::init::prelude::Name {
-    name(&["Lean", "Parser", "Term", k])
-}
-
 /// The parts of a `mixfix` command its quotation pattern binds.
 struct Mixfix {
     doc: Option<Syntax>,
@@ -39,17 +34,6 @@ struct Mixfix {
     prio: Option<Syntax>,
     op: Syntax,
     f: Syntax,
-}
-
-/// `$[$x:k]?`-style optional splice: `None` for an empty node, `Some(None)` when it does not match.
-fn opt_splice(stx: &Syntax, k: &lean_types::init::prelude::Name) -> Option<Option<Syntax>> {
-    if is_none(stx) {
-        return Some(None);
-    }
-    if matches_null(stx, 1) && is_of_kind(&arg(stx, 0), k) {
-        return Some(Some(arg(stx, 0)));
-    }
-    None
 }
 
 /// The pattern `$[$doc?:docComment]? $[@[$attrs?,*]]? <kind>:$prec $[(name := $name)]?

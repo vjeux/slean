@@ -1,0 +1,121 @@
+Parsers that are what a user's code made of something that isn't in the modules' data: of an `initialize`d number, which its initializer read from a reference
+that the program, or the files before, had changed; and of the thread's count of heartbeats. Files that all import the same import these again themselves, and a
+program does so again and again: whether a parser has a token goes by what was there as the import made it, not as an earlier import did. (slean's files and
+programs had such a parser from the first import of the same modules: since 1.6.0 within a program, since 1.8.0 between the files of a `lake build`, until
+Dec 29, 2026, spec 044 FR18.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+globs = ["Base.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+needs = ["Base"]
+--! file Base/Counter.lean
+import Lean
+initialize counter : IO.Ref Nat ← IO.mkRef 0
+--! file Base/Seed.lean
+import Base.Counter
+initialize seed : Nat ← counter.get
+--! file Base/Uses.lean
+import Base.Seed
+open Lean Parser
+def tokenOf : Nat → String
+  | 0 => "zero_token"
+  | _ => "other_token"
+@[term_parser] def seedTerm : Parser := leading_parser symbol (tokenOf seed)
+@[term_elab seedTerm] def elabSeed : Elab.Term.TermElab := fun _ _ => return mkNatLit (seed + 100)
+macro "seeded " t:term : term => if seed == 0 then `($t + 0) else `($t + $(Syntax.mkNumLit (toString seed)))
+--! file Base/Beats.lean
+import Lean
+open Lean Parser
+unsafe def beatsImpl (_ : Unit) : Nat := unsafeBaseIO IO.getNumHeartbeats
+@[implemented_by beatsImpl] opaque beats (u : Unit) : Nat
+def tokenByBeats (_ : Unit) : String := if beats () > 100000000 then "many_token" else "few_token"
+@[term_parser] def beatsTerm : Parser := leading_parser symbol (tokenByBeats ())
+--! file Base/Ask.lean
+import Base.Counter
+open Lean
+/-- An import of these modules by the file that asks, and which of the terms it parses. -/
+unsafe def askImpl (ms : List Name) (terms : List String) : IO Unit := do
+  enableInitializersExecution
+  let env ← importModules (leakEnv := true) (loadExts := true) (ms.toArray.map fun m => ({ module := m } : Import)) {}
+  let parses (s : String) := match Parser.runParserCategory env `term s with | .ok _ => true | .error _ => false
+  IO.println s!"{terms.map fun t => (t, parses t)}, the counter {← counter.get}"
+@[implemented_by askImpl] opaque ask (ms : List Name) (terms : List String) : IO Unit
+def tokens := ["zero_token", "other_token", "seeded 1"]
+--! alone Base/Beats.lean
+--! alone Base/Ask.lean
+--! file Adv/A1.lean
+import Base.Ask
+#eval counter.set 5
+#eval ask [`Base.Uses] tokens
+#eval counter.set 0
+#eval ask [`Base.Uses] tokens
+--! file Adv/A2.lean
+import Base.Ask
+import Adv.A1
+#eval counter.set 5
+#eval ask [`Base.Uses] tokens
+--! file Adv/A3.lean
+import Base.Ask
+import Adv.A2
+#eval ask [`Base.Uses] tokens
+#eval ask [`Base.Uses, `Adv.A1] tokens
+--! file Adv/A4.lean
+import Base.Ask
+import Adv.A3
+#eval ask [`Base.Uses] tokens
+#eval counter.set 5
+#eval ask [`Base.Uses] tokens
+--! file Adv/B1.lean
+import Base.Ask
+#eval IO.addHeartbeats 200000000
+#eval ask [`Base.Beats] ["many_token", "few_token"]
+--! file Adv/B2.lean
+import Base.Ask
+import Adv.B1
+#eval IO.addHeartbeats 200000000
+#eval ask [`Base.Beats] ["many_token", "few_token"]
+--! file Adv/B3.lean
+import Base.Ask
+import Adv.B2
+#eval (IO.setNumHeartbeats 0 : BaseIO Unit)
+#eval ask [`Base.Beats] ["many_token", "few_token"]
+--! file Adv/B4.lean
+import Base.Ask
+import Adv.B3
+#eval (IO.setNumHeartbeats 0 : BaseIO Unit)
+#eval ask [`Base.Beats] ["many_token", "few_token"]
+#eval IO.addHeartbeats 200000000
+#eval ask [`Base.Beats] ["many_token", "few_token"]
+--! file Adv/B5.lean
+import Base.Ask
+import Adv.B4
+#eval (IO.setNumHeartbeats 0 : BaseIO Unit)
+#eval ask [`Base.Beats, `Adv.B1] ["many_token", "few_token"]
+--! file program.txt
+import Base.Ask
+open Lean
+/-- A number sets the counter, `+` adds heartbeats, `-` has none any more, and any other word is an import. -/
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    if a == "+" then IO.addHeartbeats 200000000
+    else if a == "-" then IO.setNumHeartbeats 0
+    else if let some n := a.toNat? then counter.set n
+    else ask ((a.splitOn "+").map (`Base ++ ·.toName)) (tokens ++ ["many_token", "few_token"])
+--! run lake env lean --run program.txt Uses 5 Uses Uses Uses+Beats
+--! run lake env lean --run program.txt 5 Uses 0 Uses Uses Uses+Beats
+--! run lake env lean --run program.txt - Beats + Beats Beats - Beats Uses+Beats
+--! run lake env lean --run program.txt + Beats - Beats Uses+Beats 5 Uses+Beats Uses+Beats
+--! probe
+import Base.Uses
+#check zero_token
+--! step the elaborator is another
+--! edit Base/Uses.lean: seed + 100 ==> seed + 200

@@ -1,4 +1,5 @@
 -- min-lean: 4.36.0 (before, a signal that comes after a one-shot's `cancel` ends stock Lean's process)
+-- executable-on: linux macos (it asks for a signal that Windows has none of, in its last line, and its build ends there)
 import Std.Internal.UV
 /-! A signal that comes while nobody waits for it, a one-shot's `next` having been cancelled: the next `next` gets it
 (stock's src/runtime/uv/signal.cpp). `uv_timers_signals` has the case where somebody waits again already. -/

@@ -7,6 +7,7 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::meta::meta_tactic::assert::decl_index;
 use crate::meta::meta_tactic::clear::clear;
 use crate::meta::tactic_util::{check_not_assigned, get_tag, set_tag, throw_error};
 use crate::tactic::calls;
@@ -35,15 +36,6 @@ fn decl_kind(d: &LocalDecl) -> LocalDeclKind {
 /// `localDecl.isAuxDecl`.
 fn is_aux_decl(d: &LocalDecl) -> bool {
     decl_kind(d) == LocalDeclKind::AuxDecl
-}
-
-fn decl_index(d: &LocalDecl) -> usize {
-    match d.view() {
-        LocalDeclView::Cdecl { index, .. } | LocalDeclView::Ldecl { index, .. } => index
-            .to_small()
-            .expect("a local declaration's index is small"),
-        _ => unreachable!(),
-    }
 }
 
 /// `mvarId.revert fvarIds preserveOrder clearAuxDeclsInsteadOfRevert`: the reverted free

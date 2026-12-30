@@ -200,6 +200,7 @@ vars! {
     SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
+    SLEAN_INTERNAL_IMPORTED, Run, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
@@ -295,6 +296,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function in which slean-ir puts other functions' code in the place of calls, before and after, with those functions, and copies damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR10).",
     ),
     e(
+        "ir-take",
+        "Each function in which slean-ir takes fields out of objects that it never reads again, before and after, and copies of both damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR22).",
+    ),
+    e(
         "ir-damage",
         "Each function of an executable that slean made to count less, whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
@@ -305,6 +310,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "moves",
         "Each function slean-ir compiles in which it leaves out a move of the register allocator's, with what becomes of each move, and copies of that with a fault planted: whether a path taken at random goes wrong in it, what slean's check of moves says, and the function, before and after, in numbers for the proved check (spec 048 FR16, `cargo xtask oracle registers`).",
+    ),
+    e(
+        "frame-slots",
+        "Each function slean-ir compiles in which it puts the values of the register allocator's slots into fewer ones, before and as it is compiled, with what is needed where each block begins and where that is, and copies of that with a fault planted: whether a path taken at random reads a wrong value in it, what slean's check says, and all of it as numbers for the proved check (`cargo xtask oracle registers`; spec 048 FR24).",
     ),
     e(
         "choices",
@@ -383,6 +392,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
+        "lake-ahead",
+        "Each time that `lake build` makes modules' jobs ahead of Lake's walk (spec 031 FR146): how many, and how many it left to that.",
+    ),
+    e(
         "lake-load",
         "How `lake` loaded its workspace (spec 031 FR113): `native: <n> packages` and what it read (`input file|absent|dir|git <path>`), or `fell back: <why>` to Lake's own load; under `SLEAN_DEBUG=lake-catalog-check`, the native workspace's catalog (`catalog <line>`, spec 031 FR105).",
     ),
@@ -424,7 +437,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "asked",
-        "Each module: what its run asked its imports, and how much; and in `lake build`, whether it stays though one below it changed, or why it runs again (`SLEAN_DEBUG=asked`, spec 043 FR34).",
+        "Each module: what its run asked its imports, and how much; and in `lake build`, whether it stays though one below it changed, or why it runs again (spec 043 FR34).",
     ),
     e(
         "env-loader",
@@ -594,6 +607,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Counts of the native simp engine's answers, declines and their reasons on standard error (spec 027 FR27).",
     ),
     e(
+        "held-more",
+        "Code compiled ahead of time holds some of its objects once more than it has to while it calls others: a program that's compiled so must print what it prints otherwise (spec 048 FR22).",
+    ),
+    e(
         "cranelift-verify",
         "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
     ),
@@ -615,7 +632,11 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "recheck",
-        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43).",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43). And an import makes each extension's state again that it has from another thread, another file's table or a kept import (spec 017 FR10, FR25, spec 012 FR5, spec 044 FR18).",
+    ),
+    e(
+        "rules-first",
+        "The kernel leaves a closed `Bool` that it compares with `true` at a step drawn by chance, not once it has done much for it, and the machine that computes such ones (spec 014 FR111) answers it if it can: the test of what the kernel goes on with.",
     ),
     e(
         "unfold",
@@ -639,20 +660,16 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Prints the extension writes made outside command frames.",
     ),
     e(
-        "base-paths",
-        "The walk of an import base (spec 044 FR19) logs the path to each reference cell it finds each session's (`SLEAN_LOG=env-loader`).",
-    ),
-    e(
-        "parallel-import-check",
-        "Each state a worker computed also computed in the loop and compared (a report on stderr).",
-    ),
-    e(
-        "import-rescan-check",
-        "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
-    ),
-    e(
         "asked",
-        "Each module's run writes down what it asked its imports, and `lake build` keeps a module that asked for nothing that's otherwise (spec 043 FR34). A `lean` that no Lake runs writes that beside the module's file, as `X.asked`.",
+        "A `lean` that no Lake runs writes down what it asked its imports, too, beside the module's file, as `X.asked` (spec 043 FR34).",
+    ),
+    e(
+        "all-again",
+        "Each module that `lake build` would leave as it is, though one below it changed, is built all the same, and has to come out as it was; else everything that stayed is built once more (spec 043 FR34). Without it some are, by chance.",
+    ),
+    e(
+        "none-again",
+        "None of them is: for whoever counts which modules a build made.",
     ),
     e(
         "freed-gone",

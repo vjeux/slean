@@ -259,6 +259,20 @@ pub fn package_fetch_opt_build_cache_core(
     build_info_fetch(info, fetch, pkg, stack, store, ctx, log)
 }
 
+/// Whether Lake looks for a build of the package `this` to download, before it builds a module of it.
+pub(crate) fn may_fetch_build_cache(this: &Obj, ctx: &Obj) -> bool {
+    use crate::config::package::{build_dir, prefer_release_build};
+    let env = lake_env(ctx);
+    let try_cache = env.ctor().expect("an Env").u8(0) == 0;
+    try_cache
+        && !slean_init::system::init::system::io::path_exists(&build_dir(this.clone()))
+        && (prefer_release_build(this) || {
+            let scope = LString::cast_ref(field(this, 10)).as_str().to_string();
+            (scope == "leanprover" || scope == "leanprover-community")
+                && !LString::cast_ref(field(&env, 19)).as_str().is_empty()
+        })
+}
+
 /// `Package.maybeFetchBuildCache self`: the package's optional build cache when the cache is on,
 /// its build directory is missing, and it prefers a release build or is a `leanprover`
 /// (-community) package under a known Elan toolchain; else a finished `true`.
@@ -277,18 +291,7 @@ pub fn package_maybe_fetch_build_cache(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let env = lake_env(ctx);
-    let try_cache = env.ctor().expect("an Env").u8(0) == 0;
-    let should = try_cache
-        && !slean_init::system::init::system::io::path_exists(&crate::config::package::build_dir(
-            this.clone(),
-        ))
-        && (crate::config::package::prefer_release_build(&this) || {
-            let scope = LString::cast_ref(field(&this, 10)).as_str().to_string();
-            (scope == "leanprover" || scope == "leanprover-community")
-                && !LString::cast_ref(field(&env, 19)).as_str().is_empty()
-        });
-    if should {
+    if may_fetch_build_cache(&this, ctx) {
         build_info_fetch(
             infos::package_opt_build_cache(this),
             fetch,
@@ -385,10 +388,12 @@ pub fn package_maybe_fetch_build_cache_with_warning(
         Ok(Obj::boxed(0))
     };
     let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
-    let j = crate::build::common::map_job_kind(
+    let is_here = crate::build::ahead::goes_on_here(&job);
+    let j = crate::build::common::map_job_kind_sync(
         DATA_KIND_UNIT_P.get().clone(),
         job,
         body,
+        is_here,
         fetch,
         pkg,
         stack,

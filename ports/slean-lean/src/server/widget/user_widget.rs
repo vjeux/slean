@@ -470,21 +470,6 @@ pub fn eval_widget_instance_unsafe_ported(
 /// The compiled entries.
 pub mod exports {
 
-    /// `evalModuleUnsafe e` (private).
-    pub fn eval_module_unsafe(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> Result<lean_types::lean::widget::types::Module, Exception> {
-        super::eval_module_unsafe_ported(m, e)
-    }
-    /// `evalWidgetInstanceUnsafe e` (private).
-    pub fn eval_widget_instance_unsafe(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> Result<WidgetInstance, Exception> {
-        super::eval_widget_instance_unsafe_ported(m, e)
-    }
-
     use super::*;
 
     #[lean_obj::lean_export("Lean.Widget.evalPanelWidgets", boxed)]

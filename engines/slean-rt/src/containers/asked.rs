@@ -11,12 +11,13 @@
 use lean_obj::{Nat, Obj, Value as _};
 use lean_types::computed::name_hash;
 use lean_types::init::prelude::{Name, NameView};
-use slean_base::hash::table::FxHashSet;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::observe::Event;
 use slean_base::record::{EACH_MODULE, Record};
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::Mutex;
 use slean_rt_core::session::SessionLocal;
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed, Ordering::SeqCst};
 
 /// Whether this process writes records: off, nobody is told of anything.
@@ -185,18 +186,40 @@ const FEW_MODULES: usize = 8;
 /// last.
 pub fn table_of(table: &Name, module: u64) {
     if on() {
-        told(|r| {
-            let table = name_hash(table.as_obj());
-            if r.tables.contains(&(table, EACH_MODULE)) {
-                return;
-            }
-            r.tables.insert((table, module));
-            let its = (table, 0)..=(table, EACH_MODULE);
-            if module == EACH_MODULE || r.tables.range(its).nth(FEW_MODULES).is_some() {
-                r.tables.retain(|&(t, _)| t != table);
-                r.tables.insert((table, EACH_MODULE));
-            }
-        });
+        part_of(name_hash(table.as_obj()), module);
+    }
+}
+
+fn part_of(table: u64, module: u64) {
+    told(|r| {
+        if r.tables.contains(&(table, EACH_MODULE)) {
+            return;
+        }
+        r.tables.insert((table, module));
+        let its = (table, 0)..=(table, EACH_MODULE);
+        if module == EACH_MODULE || r.tables.range(its).nth(FEW_MODULES).is_some() {
+            r.tables.retain(|&(t, _)| t != table);
+            r.tables.insert((table, EACH_MODULE));
+        }
+    });
+}
+
+/// The table of a program's whose extension has the index `index` got the modules' entries that they have under the name `table`. (It can be given another name later, or have had one
+/// before: what a module has for it goes by each name that it had here.)
+pub fn placed(index: usize, table: &Name) {
+    if on() {
+        let table = name_hash(table.as_obj());
+        given(|g| _ = g.placed.entry(index).or_default().insert(table));
+    }
+}
+
+/// The module `module`, by its name's hash, was asked for its part of the table whose extension has the index `index` ([`placed`]). One that never got any has none.
+pub fn placed_table(index: usize, module: u64) {
+    if on() {
+        let its = given(|g| g.placed.get(&index).cloned());
+        its.into_iter()
+            .flatten()
+            .for_each(|table| part_of(table, module));
     }
 }
 
@@ -240,6 +263,8 @@ struct Given {
     /// The counts of heartbeats that slean's own code has taken, among them each that it put into a context of Lean's: whoever reads one of these there has
     /// the process's count.
     counts: FxHashSet<u64>,
+    /// The names under which programs' tables got the modules' entries, by their extensions' indices ([`placed`]).
+    placed: FxHashMap<usize, BTreeSet<u64>>,
 }
 
 static GIVEN: SessionLocal<Mutex<Given>> = SessionLocal::new();
@@ -322,6 +347,9 @@ pub fn as_well(of: &SoFar) {
         given(|g| {
             g.maps.extend(&of.given.maps);
             g.counts.extend(&of.given.counts);
+            for (index, names) in &of.given.placed {
+                g.placed.entry(*index).or_default().extend(names);
+            }
         });
     }
 }
@@ -352,6 +380,14 @@ static PROGRAMS: SessionLocal<AtomicBool> = SessionLocal::new();
 pub fn programs() {
     if on() {
         PROGRAMS.with(|c| c.store(true, SeqCst));
+    }
+}
+
+/// A program of the run made a task, or asked if one had ended: what comes of that can go by which thread is first. (Where a program goes by that without a task of its own, by a
+/// reference that two proofs write into, say, nobody hears of it.)
+pub fn races() {
+    if on() && PROGRAMS.with(|c| c.load(SeqCst)) {
+        told(|r| r.races = true);
     }
 }
 
@@ -392,7 +428,6 @@ pub fn outside(event: Option<&Event<'_>>) {
 mod tests {
     use super::*;
     use slean_rt_core::session::Session;
-    use std::collections::BTreeSet;
 
     fn name(s: &str) -> Name {
         s.split('.')
@@ -491,6 +526,41 @@ mod tests {
         assert!(other.run(take).unwrap().whole.is_empty());
     }
 
+    /// spec 043 FR34: who's asked for a module's part of a program's table has asked for what the module has under each name that this table got entries by, in this run
+    /// or in the one that made its import; and for nothing where it got none.
+    #[test]
+    fn a_program_s_table_goes_by_the_names_that_it_got_entries_by() {
+        begin();
+        let (maker, taker) = (Session::new(), Session::new());
+        maker
+            .run(|| {
+                placed(300, &name("mine"));
+                placed(300, &name("renamed"));
+                placed(301, &name("another"));
+            })
+            .unwrap();
+        let so_far = maker.run(so_far).unwrap();
+        taker
+            .run(move || {
+                as_well(&so_far);
+                placed(300, &name("again"));
+            })
+            .unwrap();
+        let asks = |run: &std::sync::Arc<Session>, index: usize, module: u64| {
+            run.run(move || placed_table(index, module)).unwrap();
+            run.run(take).unwrap().tables
+        };
+        let of = |names: &[&str], module: u64| -> BTreeSet<_> {
+            let its = names.iter().map(|n| (name_hash(name(n).as_obj()), module));
+            its.collect()
+        };
+        assert_eq!(asks(&maker, 300, 7), of(&["mine", "renamed"], 7));
+        let all = ["mine", "renamed", "again"];
+        assert_eq!(asks(&taker, 300, EACH_MODULE), of(&all, EACH_MODULE));
+        assert_eq!(asks(&taker, 302, 7), of(&[], 7));
+        assert_eq!(asks(&Session::new(), 300, 7), of(&[], 7));
+    }
+
     /// spec 043 FR34: a name that's looked up for a function's code isn't noted, on that thread and as long as that takes, also where one such lookup
     /// makes another; the function that the run was given is, and its name isn't there twice.
     #[test]
@@ -566,5 +636,25 @@ mod tests {
         };
         assert_eq!(after(Box::new(its)).1, ["something outside Lean"]);
         assert_eq!(after(Box::new(clock)), nothing());
+    }
+
+    /// spec 043 FR34: a run in which a program made a task says so, and that's no question; one in which nobody but slean's own code did, or before any program ran, doesn't.
+    #[test]
+    fn a_program_s_tasks_are_noted_and_ask_nothing() {
+        begin();
+        let run = Session::new();
+        let after = |f: Box<dyn FnOnce() + Send>| {
+            run.run(f).unwrap();
+            let it = run.run(take).unwrap();
+            assert!(it.whole.is_empty(), "{it}");
+            it.races
+        };
+        assert!(!after(Box::new(races)));
+        let its = || {
+            programs();
+            races();
+        };
+        assert!(after(Box::new(its)));
+        assert!(!after(Box::new(programs)));
     }
 }

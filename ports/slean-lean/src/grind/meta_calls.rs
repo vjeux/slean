@@ -22,7 +22,7 @@ pub fn whnf(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 
 /// `isDefEq a b`.
 pub fn is_def_eq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    crate::meta::basic_misc::exports::is_def_eq(m, a, b)
+    crate::meta::meta_basic::is_expr_def_eq(m, a, b)
 }
 
 /// `isDefEqD a b`.

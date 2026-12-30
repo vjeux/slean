@@ -985,11 +985,5 @@ pub mod exports {
         LArray::from_vec(super::wait_all_unknown_identifier_message_ranges(&doc))
     }
 
-    pub fn import_all_unknown_identifiers_code_action(
-        params: lean_types::lean::data::lsp::code_actions::CodeActionParams,
-        kind: lean_obj::LString,
-    ) -> lean_types::lean::data::lsp::code_actions::CodeAction {
-        super::import_all_unknown_identifiers_code_action(params, kind)
-    }
     use super::*;
 }

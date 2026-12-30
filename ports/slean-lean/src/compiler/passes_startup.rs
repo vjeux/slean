@@ -33,7 +33,7 @@ lean_obj::import! {
 }
 
 /// `s.1.reverse.toArray`: the installers' names in registration order.
-fn installers(s: &Obj) -> LArray<Obj> {
+pub(crate) fn installers(s: &Obj) -> LArray<Obj> {
     let names: Vec<Obj> = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(s).fst())
         .iter()
         .cloned()

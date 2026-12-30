@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::elab_decl::util::run_meta_default as run_meta;
 use lean_obj::{LArray, LString, Nat, Value};
 
 /// `mkSpecTheoremName env instName privateSpecs suffix`.
@@ -298,22 +299,6 @@ fn of_format_line() -> MessageData {
     crate::core::rt::message::of_format(lean_types::init::data::format::basic::Format::line())
 }
 
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> CoreResult<T> {
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
-        .get()
-        .clone();
-    let st = crate::lean_globals::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
-    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
-        let mut m3 = m2.reborrow();
-        f(&mut m3)
-    });
-    r
-}
-
 /// `getParam instName _stx` (the attribute's preflight check).
 pub fn get_param(core: &mut CoreM<'_>, inst_name: &Name) -> CoreResult<MethodSpecsAttrData> {
     let info = run_meta(core, |m| get_method_specs_info(m, inst_name))?;
@@ -466,7 +451,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                 add_trace(m, C_METHOD_SPECS.get(), msg)?;
             }
             let lps = LArray::from_vec(thm.level_params().iter().cloned().collect());
-            let st = crate::simp::simp_theorems::exports::mk_dsimp_theorem(
+            let st = crate::simp::simp_theorems::mk_dsimp_theorem(
                 m,
                 lean_types::lean::meta::tactic::simp::simp_theorems::Origin::other(
                     thm.name().clone(),

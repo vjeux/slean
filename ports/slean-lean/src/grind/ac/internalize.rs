@@ -10,7 +10,7 @@ use super::util::{
 };
 use crate::grind::handles::{Res, config, trace};
 use crate::m;
-use lean_obj::{Nat, Value};
+use lean_obj::Value;
 use lean_types::init::grind::ac::{Expr as AcExpr, ExprApi, ExprView as AcExprView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -127,6 +127,3 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
         Ok(())
     })
 }
-
-#[allow(dead_code)]
-fn _n(_: Nat) {}

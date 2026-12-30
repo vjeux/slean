@@ -37,14 +37,16 @@ pub(super) fn ext_fp<A: Value, B: Value, S: Value>(
 ) -> slean_record::Fp {
     crate::env::environment::ext_key(ext.to_env_extension())
 }
-/// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
-/// computed only while a frame records: computed on every call it was 1% of core/simp in plain
-/// runs, which record nothing.
+/// A keyed read of `ext` at `decl` in `environment`, in the mode `mode`.
 #[inline]
-fn read_key<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>, decl: &Name) {
-    if slean_record::active() {
-        slean_record::keyed::read(ext_fp(ext), decl);
-    }
+fn read_key<A: Value, B: Value, S: Value>(
+    ext: &PersistentEnvExtension<A, B, S>,
+    environment: &LeanEnvironment,
+    decl: &Name,
+    mode: &AsyncMode,
+) {
+    let ext = ext.to_env_extension();
+    crate::env::environment::record_state_read(ext, environment, (mode, decl), true);
 }
 /// A keyed write of `ext` at `decl` with `entry`, fingerprinted only when this process records.
 #[inline]
@@ -221,7 +223,7 @@ pub fn simple_get_state_keyed(
 ) -> Obj {
     let pext =
         lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    read_key(pext, &decl);
+    read_key(pext, &environment, &decl, mode);
     slean_record::unrecorded(|| simple_state_ref(inst, ext, &environment, mode, &decl))
 }
 /// `SimplePersistentEnvExtension.getState` on a borrowed environment (see
@@ -325,7 +327,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         );
     }
     let pext = Simple::from_obj(ext);
-    read_key(&pext, &decl);
+    read_key(&pext, &environment, &decl, &AsyncMode::local());
     // v4.36: a declaration tagged already on this branch is not tagged again; up to v4.35 its entry
     // is added again (and exported twice).
 
@@ -361,7 +363,7 @@ pub fn is_tagged_ref(
     let pext = simple(ext);
     match crate::env::environment::module_idx_for(environment, decl) {
         None => {
-            read_key(pext, decl);
+            read_key(pext, environment, decl, mode);
             let s = get_state_unrecorded(tag_default, pext, environment, mode, decl);
             TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
@@ -420,7 +422,7 @@ pub fn map_insert(
     // `ext.addEntry (asyncDecl := declName) env (declName, val)`: over what the name has there, if it has something. (v4.36 asks first, and
     // refuses.)
     let is_new = !slean_record::active() || {
-        read_key(&pext, &decl);
+        read_key(&pext, &environment, &decl, &AsyncMode::local());
         let s = get_state_unrecorded(
             || TreeMap::<Name, Obj>::empty().into_obj(),
             &pext,
@@ -509,7 +511,7 @@ pub fn map_find_with<R>(
     let pext = ext.to_persistent_env_extension();
     match crate::env::environment::module_idx_for(environment, decl) {
         None => {
-            read_key(pext, decl);
+            read_key(pext, environment, decl, mode);
             let s = get_state_unrecorded(
                 || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
@@ -552,9 +554,9 @@ pub fn map_contains_ref(
     let pext = ext.to_persistent_env_extension();
     match crate::env::environment::module_idx_for(environment, decl) {
         None => {
-            read_key(pext, decl);
             // `ext.getState (asyncDecl := declName) env`: the extension's own async mode
             let mode = pext.to_env_extension().async_mode().clone();
+            read_key(pext, environment, decl, &mode);
             let s = get_state_unrecorded(
                 || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
@@ -567,9 +569,6 @@ pub fn map_contains_ref(
         Some(m) => map_entry(ext, environment, &m, OLeanLevel::Exported, decl).is_some(),
     }
 }
-
-#[allow(dead_code)]
-fn _uses(_: &Nat) {}
 
 /// `SimplePersistentEnvExtension.replayOfFilter p addEntryFn newEntries _ s`: the new entries `p s`
 /// keeps, and `s` with them added in order.
@@ -819,6 +818,7 @@ pub fn mk_tag_declaration_extension(
         lean_types::Option::some(replay.into_obj()),
     );
     let ext = register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)?;
+    crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Ignores);
     Ok(ext)
 }
 
@@ -943,6 +943,7 @@ pub fn mk_map_declaration_extension(
         &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
+    crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Ignores);
     Ok(lean_types::lean::env_extension::MapDeclarationExtension::from_obj(ext.into_obj()))
 }
 

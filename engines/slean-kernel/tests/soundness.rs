@@ -47,7 +47,7 @@ fn verdict(text: &'static str, threads: usize) -> Result<(), CheckError> {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 2).expect("read the export");
+            let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
             let opts = CheckOptions {
                 threads,
                 ..CheckOptions::default()
@@ -83,7 +83,7 @@ fn a_recursor_s_counts_are_not_summed_in_32_bits() {
         r#""numIndices":5,"numMinors":1,"numMotives":1,"numParams":4294967293,"rules":[{"ctor":4,"#;
     assert_eq!(text.matches(counts).count(), 1);
     let text = text.replace(counts, past);
-    let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read the export");
     let opts = CheckOptions {
         threads: 1,
         keep_going: true,
@@ -233,7 +233,7 @@ fn the_anonymous_name_is_a_name_like_any_other() {
         ),
     ] {
         let text = format!("{start}{text}");
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read");
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes()).expect("read");
         for threads in [1, 4] {
             let opts = CheckOptions {
                 threads,

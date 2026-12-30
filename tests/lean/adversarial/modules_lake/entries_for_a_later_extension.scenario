@@ -1,0 +1,61 @@
+A module that others import has entries of an extension whose module it imports for itself alone. Two files see that module, too, and so the extension with
+the entries of all; the others don't. (slean goes on from the import that files share: it had lost these entries, since nobody there had the extension,
+spec 011 FR31.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Tags.lean
+module
+public meta import Lean
+open Lean
+public meta initialize tags : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  addEntryFn := Array.push
+  addImportedFn := fun es => es.foldl (· ++ ·) #[] }
+public meta initialize registerBuiltinAttribute {
+  name := `tagged
+  descr := "tagged"
+  applicationTime := .afterCompilation
+  add := fun d _ _ => modifyEnv (tags.addEntry · d) }
+public meta def tagged : CoreM Unit := do
+  logInfo m!"tagged: {tags.getState (← getEnv)}"
+--! file Adv/Tagged.lean
+module
+public import Lean
+import Adv.Tags
+@[tagged] public def foo := 1
+@[tagged] public def bar := 2
+--! files 6 Adv/Same#.lean
+module
+public import Lean
+public meta import Lean
+public import Adv.Tagged
+public def a# := foo
+--! files 2 Adv/Then#.lean
+module
+public import Lean
+public meta import Lean
+public import Adv.Tagged
+public import Adv.Same00
+public import Adv.Same01
+public meta import Adv.Tags
+run_meta tagged
+@[tagged] public def b# := foo
+--! file Adv/Last.lean
+module
+public import Lean
+public meta import Lean
+public import Adv.Tagged
+public import Adv.Then00
+public import Adv.Then01
+public meta import Adv.Tags
+run_meta tagged
+--! probe
+import Adv.Tags
+run_meta tagged
+--! step another one is tagged
+--! edit Adv/Tagged.lean: @[tagged] public def bar := 2 ==> @[tagged] public def bar := 2\n@[tagged] public def third := 3

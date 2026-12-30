@@ -274,11 +274,11 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, match_cond: Option<&Expr>
         if has_loose_bvars(rhs) {
             return Ok(false);
         }
-        if !crate::meta::lit_values::exports::is_lit_value(meta(g), rhs.clone())? {
+        if !crate::meta::lit_values::is_lit_value(meta(g), &rhs)? {
             return Ok(false);
         }
-        let a = crate::meta::lit_values::exports::norm_lit_value(meta(g), root.self_().clone())?;
-        let b = crate::meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
+        let a = crate::meta::lit_values::norm_lit_value(meta(g), &root.self_())?;
+        let b = crate::meta::lit_values::norm_lit_value(meta(g), &rhs)?;
         Ok(!lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()))
     } else {
         // v4.37: pattern variables are loose bound variables in the condition.
@@ -418,8 +418,8 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
         // v4.37: `rhs` may be a pattern variable, as in `3 ≍ x` from `(3, false) = (x, true)`
         // (issue #16168).
 
-        let a = crate::meta::lit_values::exports::norm_lit_value(meta(g), rs.clone())?;
-        let b = crate::meta::lit_values::exports::norm_lit_value(meta(g), rhs.clone())?;
+        let a = crate::meta::lit_values::norm_lit_value(meta(g), &rs)?;
+        let b = crate::meta::lit_values::norm_lit_value(meta(g), &rhs)?;
         if !lean_glue::instances::lean_expr_eqv(a.obj(), b.obj()) {
             let eq = mk_eq(meta(g), rs, rhs)?;
             let hne = crate::meta::app_builder::exports::mk_decide_proof(
@@ -476,11 +476,10 @@ fn is_pattern_like(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     {
         return Ok(true);
     }
-    crate::meta::lit_values::exports::is_lit_value(meta(g), e.clone())
+    crate::meta::lit_values::is_lit_value(meta(g), &e)
 }
 
 /// `tryToProveFalse.go e`: a term equal to `e` built from constructor applications and literals.
-#[allow(dead_code)]
 fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
     let root = crate::grind::goal_types::entry_get_root_enode(g, e.clone())?;
     if root.ctor() {

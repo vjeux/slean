@@ -8,7 +8,7 @@ use crate::server::support;
 use crate::server::widget::interactive_code::tag_code_infos;
 use crate::server::widget::interactive_goal::{goal_to_interactive, interactive_goal_pretty};
 use crate::server::widget::tagged_text::{pretty_tagged, strip_tags};
-use lean_obj::closure::{Closure, decode_est_out};
+use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{FlattenBehavior, Format};
 use lean_types::init::dynamic::TypeName;
@@ -641,11 +641,6 @@ fn has_tag(m: &BaseMessage<MessageData>, n: &'static Name) -> bool {
         support::of_bool(Name::cast_ref(&a[0]) == Name::cast_ref(&caps[0]))
     });
     crate::data::vocab::message::has_tag(p.into_obj(), m.data().clone())
-}
-
-#[allow(dead_code)]
-fn _unused(_: Obj) -> Result<Obj, Obj> {
-    decode_est_out(Obj::boxed(0))
 }
 
 // The module's constants and instances, built here (spec 002 FR16).

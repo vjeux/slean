@@ -58,8 +58,8 @@ have changed hasn't said that this version is processed, for it ends before the 
 | `Step.come`: all of a version's, before `Step.hear` | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_whole` | `b18638b0` |
 | the same: the final ones | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_final` | `bf9d22e0` |
 | `Step.come`: a piece | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_update` | `144cc5b0` |
-| `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_update_worker_refs` | `bb8664ed` |
-| `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_finalize_worker_refs` | `ca4704c4` |
+| `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_update_worker_refs` | `73ea80b9` |
+| `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_finalize_worker_refs` | `8dd1be30` |
 | `Step.say` | `ports/slean-lean/src/server/server/file_worker.rs` `report_handle_tasks` | `776b7ec4` |
 | `Step.say`: a piece | `ports/slean-lean/src/server/server/file_worker.rs` `report_new_refs` | `7e22d9d6` |
 | `Step.say`: all that there are | `ports/slean-lean/src/server/server/file_worker.rs` `report_whole_refs` | `70a8f502` |

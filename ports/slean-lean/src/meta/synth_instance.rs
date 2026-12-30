@@ -165,15 +165,6 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    /// `SynthInstance.getInstances type`: the global and local instances that may unify with `type`,
-    /// tried last first.
-    pub fn get_instances(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-    ) -> MetaResult<LArray<lean_types::lean::meta::synth_instance::Instance>> {
-        crate::meta::arena::get_instances(m, &ty)
-    }
-
     use super::*;
     use lean_types::lean::data::l_option::LOption as LeanLOption;
 

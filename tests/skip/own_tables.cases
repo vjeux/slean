@@ -1,0 +1,549 @@
+Tables that a program registers: whoever is given something of the modules' entries runs again above another entry, and who isn't stays (spec 043 FR34).
+
+--! case a tag for declarations, which nobody asks for
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do logInfo m!"{noted.isTagged (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+theorem c : True := a
+--! then
+--! more A.lean
+note b
+
+--! case a tag for declarations, asked of the one that gets it
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do logInfo m!"{noted.isTagged (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+is_noted b
+--! then
+--! more A.lean
+note b
+
+--! case what a declaration has in a map, asked of one that isn't there yet
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize sizes : MapDeclarationExtension Nat ← mkMapDeclarationExtension
+elab "size " n:ident k:num : command => modifyEnv (sizes.insert · n.getId k.getNat)
+elab "its_size " n:ident : command => do logInfo m!"{sizes.find? (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+size a 1
+--! file B.lean
+import A
+its_size b
+--! then
+--! more A.lean
+theorem b : True := trivial
+size b 2
+
+--! case what a declaration has in a map, and is another number now
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize sizes : MapDeclarationExtension Nat ← mkMapDeclarationExtension
+elab "size " n:ident k:num : command => modifyEnv (sizes.insert · n.getId k.getNat)
+elab "its_size " n:ident : command => do logInfo m!"{sizes.find? (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+size a 1
+--! file B.lean
+import A
+its_size a
+--! then
+--! file A.lean
+import Ext
+theorem a : True := trivial
+size a 7
+
+--! case a map for declarations, which a module above writes into alone
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize sizes : MapDeclarationExtension Nat ← mkMapDeclarationExtension
+elab "size " n:ident k:num : command => modifyEnv (sizes.insert · n.getId k.getNat)
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+size a 1
+--! file B.lean
+import A
+theorem c : True := trivial
+size c 3
+--! then
+--! more A.lean
+size b 2
+
+--! case the attribute of a program's, asked of a declaration
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize liked : TagAttribute ← registerTagAttribute `liked "liked"
+elab "is_liked " n:ident : command => do logInfo m!"{liked.hasTag (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+--! file B.lean
+import A
+is_liked a
+--! then
+--! file A.lean
+import Ext
+@[liked] theorem a : True := trivial
+
+--! case the attribute of a program's, of which nobody asks
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize liked : TagAttribute ← registerTagAttribute `liked "liked"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+--! file B.lean
+import A
+@[liked] theorem c : True := trivial
+--! then
+--! more A.lean
+@[liked] theorem b : True := trivial
+
+--! case an attribute with a parameter, asked and given
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+syntax (name := weight) "weight " num : attr
+initialize weights : ParametricAttribute Nat ← registerParametricAttribute {
+  name := `weight, descr := "a weight", getParam := fun _ stx => return stx[1].isNatLit?.getD 0 }
+elab "its_weight " n:ident : command => do logInfo m!"{weights.getParam? (← getEnv) n.getId}"
+--! file A.lean
+import Ext
+@[weight 1] theorem a : True := trivial
+--! file B.lean
+import A
+its_weight a
+--! then
+--! file A.lean
+import Ext
+@[weight 2] theorem a : True := trivial
+
+--! case the entries of one module, asked for as a whole
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "those_of " n:ident : command => do
+  let env ← getEnv
+  logInfo m!"{noted.getModuleEntries env (env.getModuleIdx? n.getId).get!}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+those_of A
+--! then
+--! more A.lean
+note b
+
+--! case the entries of another module, asked for as a whole
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "those_of " n:ident : command => do
+  let env ← getEnv
+  logInfo m!"{noted.getModuleEntries env (env.getModuleIdx? n.getId).get!}"
+--! file Z.lean
+import Ext
+theorem z : True := trivial
+note z
+--! file A.lean
+import Z
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+those_of Z
+--! then
+--! more A.lean
+note b
+
+--! case a table whose import collects all entries, though nobody asks for them
+--! needn't
+--! file Ext.lean
+import Lean
+open Lean
+initialize all : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  addEntryFn := Array.push, addImportedFn := fun es => es.flatten }
+elab "put " n:ident : command => modifyEnv (all.addEntry · n.getId)
+--! file A.lean
+import Ext
+put one
+--! file B.lean
+import A
+theorem c : True := trivial
+--! then
+--! more A.lean
+put two
+
+--! case the state of a tag's extension, which has none of the imports, with the entries beside it
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "how_many" : command => do
+  let s := noted.toEnvExtension.getState (← getEnv)
+  logInfo m!"{s.importedEntries.foldl (fun n es => n + es.size) 0}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+how_many
+--! then
+--! more A.lean
+note b
+
+--! case a table that nobody knows in B, whose extension comes with the file that B imports besides
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+import Ext
+theorem c : True := a
+--! then
+--! more A.lean
+note b
+
+--! case a copy of a program's extension under another name, asked of a declaration
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do
+  let ext : TagDeclarationExtension := { noted with name := `another }
+  let env ← getEnv
+  logInfo m!"{ext.getModuleEntries env (env.getModuleIdx? `A).get! |>.contains n.getId}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+is_noted b
+--! then
+--! more A.lean
+note b
+
+--! case a function of a program's in the place of the one that ignores the entries
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize seen : IO.Ref Nat ← IO.mkRef 0
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+initialize
+  persistentEnvExtensionsRef.modify fun all => all.map fun e =>
+    if e.name == `noted then { e with addImportedFn := fun es ctx => do
+      seen.set (es.foldl (fun n es => n + es.size) 0)
+      e.addImportedFn es ctx } else e
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "how_many" : command => do logInfo m!"{← seen.get}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+how_many
+--! then
+--! more A.lean
+note b
+
+--! case a table whose import collects all entries, asked how many there are
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize all : SimplePersistentEnvExtension Name (Array Name) ← registerSimplePersistentEnvExtension {
+  addEntryFn := Array.push, addImportedFn := fun es => es.flatten }
+elab "put " n:ident : command => modifyEnv (all.addEntry · n.getId)
+elab "how_many" : command => do logInfo m!"{(all.getState (← getEnv)).size}"
+--! file A.lean
+import Ext
+put one
+--! file B.lean
+import A
+how_many
+--! then
+--! more A.lean
+put two
+
+--! case a program puts Lean's own table for a declaration's reducibility in the place of its own, by the index
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do
+  let env ← getEnv
+  let ext : TagDeclarationExtension := { Lean.protectedExt with toEnvExtension := noted.toEnvExtension }
+  logInfo m!"{ext.isTagged env n.getId} {(ext.getModuleEntries env (env.getModuleIdx? `A).get!).size}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+is_noted b
+--! then
+--! more A.lean
+note b
+
+--! case a tag's own state is all that's asked for, which the imports have no part in
+--! kept
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "own_ones" : command => do logInfo m!"{(noted.getState (← getEnv)).toList.length}"
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+own_ones
+--! then
+--! more A.lean
+note b
+
+--! case a linter that asks of each declaration whether it's noted
+--! runs
+--! file Ext.lean
+import Lean
+open Lean Elab Command
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+def uses : Linter where run := fun stx => do
+  let env ← getEnv
+  for n in stx.topDown do
+    if n.isIdent && noted.isTagged env n.getId then logWarningAt n m!"{n.getId} is noted"
+initialize addLinter uses
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+theorem c : True := b
+--! then
+--! more A.lean
+note b
+
+--! case the same linter, where another one is noted
+--! needn't
+--! file Ext.lean
+import Lean
+open Lean Elab Command
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+def uses : Linter where run := fun stx => do
+  let env ← getEnv
+  for n in stx.topDown do
+    if n.isIdent && noted.isTagged env n.getId then logWarningAt n m!"{n.getId} is noted"
+initialize addLinter uses
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+theorem c : True := a
+--! then
+--! more A.lean
+note b
+
+--! case a program's table under the name of one that a module below has entries of, registered later
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+def words (name : Name) : IO (TagDeclarationExtension) := mkTagDeclarationExtension name
+initialize noted : TagDeclarationExtension ← words `mine
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do logInfo m!"{noted.isTagged (← getEnv) n.getId}"
+elab "rename" : command => do
+  persistentEnvExtensionsRef.modify fun all => all.map fun e => if e.name == `mine then { e with name := `other } else e
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import A
+rename
+is_noted b
+--! then
+--! more A.lean
+note b
+
+--! case an exported entry is asked for in a module of the module system
+--! runs
+--! file Ext.lean
+module
+public meta import Lean
+public meta section
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+elab "is_noted " n:ident : command => do logInfo m!"{noted.isTagged (← getEnv) n.getId}"
+--! file A.lean
+module
+public import Ext
+public theorem a : True := trivial
+public theorem b : True := trivial
+note a
+--! file B.lean
+module
+import A
+import Ext
+is_noted b
+--! then
+--! more A.lean
+note b
+
+--! case and none is asked for there
+--! kept
+--! file Ext.lean
+module
+public meta import Lean
+public meta section
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+--! file A.lean
+module
+public import Ext
+public theorem a : True := trivial
+public theorem b : True := trivial
+note a
+--! file B.lean
+module
+import A
+import Ext
+theorem c : True := a
+--! then
+--! more A.lean
+note b
+
+--! case a copy of one of Lean's own extensions gets a program's entries, by its name
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension `noted
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import Lean
+import A
+open Lean
+unsafe def look : IO Unit := do
+  let its : TagDeclarationExtension := { protectedExt with name := `noted }
+  persistentEnvExtensionsRef.modify (·.push (unsafeCast its))
+  let env ← importModules #[{ module := `A }] {}
+  IO.println s!"{isProtected env `a} {isProtected env `b}"
+run_cmd (unsafe look : IO Unit)
+--! then
+--! more A.lean
+note b
+
+--! case one of Lean's own extensions under another name in the list, and a program's under its name
+--! runs
+--! file Ext.lean
+import Lean
+open Lean
+initialize noted : TagDeclarationExtension ← mkTagDeclarationExtension `noted
+elab "note " n:ident : command => modifyEnv (noted.tag · n.getId)
+--! file A.lean
+import Ext
+theorem a : True := trivial
+theorem b : True := trivial
+note a
+--! file B.lean
+import Lean
+import A
+open Lean
+unsafe def look : IO Unit := do
+  persistentEnvExtensionsRef.modify fun all => all.map fun e =>
+    if e.name == `noted then { e with name := protectedExt.name }
+    else if e.name == protectedExt.name then { e with name := `noted } else e
+  let env ← importModules #[{ module := `A }] {}
+  IO.println s!"{isProtected env `a} {isProtected env `b}"
+run_cmd (unsafe look : IO Unit)
+--! then
+--! more A.lean
+note b

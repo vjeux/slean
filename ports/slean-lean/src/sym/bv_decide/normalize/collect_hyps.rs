@@ -216,7 +216,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
         return Ok(None);
     }
     for e in get_eqc(g, root) {
-        if crate::meta::dec_level::exports::is_constructor_app(meta(g), e.clone())? {
+        if crate::meta::dec_level::is_constructor_app(meta(g), &e)? {
             return Ok(Some(e));
         }
     }

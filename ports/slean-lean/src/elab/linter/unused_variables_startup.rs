@@ -4,7 +4,10 @@
 //! `initFn` its registration. Ported by kernel perf (the all-Rust finish line's init steps).
 
 use super::builtin::is_none;
+use crate::compiler::passes_startup::installers as local_names;
 use crate::core::rt::names::name;
+use crate::doc::elab::doc_string::arg;
+use crate::elab::quot::matches_null;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _, Syntax};
@@ -14,7 +17,7 @@ use lean_types::{List, Prod, ProdApi as _};
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `stx.isOfKind k`.
-fn kind_is(stx: &Syntax, k: &[&str]) -> bool {
+pub(crate) fn kind_is(stx: &Syntax, k: &[&str]) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &name(k))
 }
 
@@ -245,14 +248,6 @@ pub fn ignore_pattern_var(_decl: &Obj, stack: Obj, opts: &Obj) -> u8 {
     }))
 }
 
-fn arg(stx: &Syntax, i: usize) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
-}
-
-fn matches_null(stx: &Syntax, n: usize) -> bool {
-    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
-}
-
 /// An optional part `$[k]?` of a quotation pattern: absent, or a one-element null node holding
 /// a node of kind `k` (any node when `k` is `None`).
 fn optional(stx: &Syntax, k: Option<&[&str]>) -> bool {
@@ -456,16 +451,6 @@ lean_obj::import! {
     pap fn ext_mk_initial(builtin_ref: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__4_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2____boxed" / 2;
     /// Its `addImportedFn` (`initFn._lam_5`, over the builtin ref).
     pap fn ext_add_imported_fn(builtin_ref: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__5_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2____boxed" / 4;
-}
-
-/// `s.1.reverse.toArray`: the local entries' names in their registration order.
-fn local_names(s: &Obj) -> lean_obj::LArray<Obj> {
-    use lean_types::containers::ListApi as _;
-    let names: Vec<Obj> = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(s).fst())
-        .iter()
-        .cloned()
-        .collect();
-    lean_obj::LArray::from_iter(names.into_iter().rev())
 }
 
 /// The builtin ignore functions: `builtinUnusedVariablesIgnoreFnsRef.get`.

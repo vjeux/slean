@@ -26,13 +26,13 @@ names! {
     TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed";
 }
 
-fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {
+pub(crate) fn get_pos_q(stx: &Syntax) -> Option<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
         .get()
         .cloned()
 }
 
-fn get_tail_pos_q(stx: &Syntax) -> Option<PosRaw> {
+pub(crate) fn get_tail_pos_q(stx: &Syntax) -> Option<PosRaw> {
     slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
         .get()
         .cloned()

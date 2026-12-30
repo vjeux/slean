@@ -142,6 +142,13 @@ pub(crate) const TABLE: Table = &[
         "oracle checker-fuzz --seed {seed} --cases 200",
         Full(Lean, 3, Cycle),
     ),
+    // (what the kernel's machine for `decide` runs in a check of Lean's library, held to its proof, and that proof's rules at random; before a
+    // release in a check of all of Mathlib, which few machines have)
+    (
+        "oracle decide-runs {stock}/lib/lean --seed {seed} --cases 8000",
+        Full(Lean, 4, Cycle),
+    ),
+    ("oracle decide-runs --cases 50", Full(Lean, 4, Release)),
     (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),
@@ -301,12 +308,18 @@ pub(crate) const TABLE: Table = &[
     ),
     // slean's own `unsafe` code, and the C code in it, under AddressSanitizer. (Of the first one left out the list of
     // differences says that it runs no slean, which with these two builds it does. The second goes deeper than the
-    // stack with the sanitizer's frames. The others panic on an evaluation's own stack, of which it says that it doesn't know it.)
+    // stack with the sanitizer's frames. The next three panic on an evaluation's own stack, of which it says that it doesn't know it. The last
+    // one's SAT solver gets 10 s by the clock, as in stock Lean: with the sanitizer it takes 6 where nothing else runs, and more beside 40 others.
+    // So that one is asked alone.)
     (
         "oracle lean-tests --strict --no-latest --slean {asan} -j 40 --exclude tests/pkg/lean-beam \
          --exclude tests/elab_bench/simp_congr --exclude mark_linear_panic --exclude mark_linear_grow_panic \
-         --exclude vector_propagate_mark_panic",
+         --exclude vector_propagate_mark_panic --exclude bv_bitblast_stress",
         Full(Lean, 60, Release),
+    ),
+    (
+        "oracle lean-tests --strict --no-latest --slean {asan} -j 1 --filter bv_bitblast_stress",
+        Full(Alone, 1, Release),
     ),
     // Lake, the editor, and what modules and packs hold.
     ("lake-slean-check", Full(Lake, 8, Cycle)),
@@ -485,8 +498,13 @@ pub(crate) const TABLE: Table = &[
         "op-bench --costs --toolchain {toolchain}",
         Full(Alone, 7, Cycle),
     ),
+    // (twice by this commit and twice by an older one, whose toolchain is built once on each machine)
+    (
+        "whole-mathlib --toolchain {toolchain}",
+        Full(Alone, 24, Main),
+    ),
     // The same by the clock alone, which any machine has: those that check `main` count no instructions, and nobody had asked for five days. (A release
-    // is timed beside its own build without a training instead: `release gate --checks training`.)
+    // is timed beside its own build without a training instead, and beside the release before: `release gate --checks training,older-operations`.)
     ("op-bench --toolchain {toolchain}", Full(Alone, 7, Main)),
     // What the full check does not run.
     (
@@ -546,6 +564,12 @@ pub(crate) const TABLE: Table = &[
     ),
     ("oracle tc-unifier-traces", No("part of `lean-tests`")),
     (
+        "oracle lean-files",
+        No(
+            "`lean-tests` runs the same files by Lean's own scripts; it's for systems without a shell (`elsewhere --compare`)",
+        ),
+    ),
+    (
         "perf-tests",
         No("it measures speed, on an idle machine; `op-bench` and `startup` watch the same code"),
     ),
@@ -558,6 +582,7 @@ pub(crate) const TABLE: Table = &[
     ("cycle", Tool),
     ("dead-code", Tool),
     ("elab-prof", Tool),
+    ("elsewhere", Tool),
     ("externs", Tool),
     ("full-check", Tool),
     // spec 004 FR93.
@@ -572,6 +597,7 @@ pub(crate) const TABLE: Table = &[
     ("lsp-wait", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),
+    ("moved-numbers", Tool),
     ("pack-convert", Tool),
     ("pack-package", Tool),
     ("pack-stats", Tool),
@@ -720,6 +746,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
     (
         "mutant-fuzz",
         ".lean: a check of slean's own failed: libc++abi: ",
+    ),
+    // A module that runs another one's function while it's elaborated, and imports that one without the code of what it calls: official Lean's process ends
+    // there, too, of all versions (Dec 29: plan 10 of the number 3190123317). Whether it does is asked by the check itself, which has it build the same files.
+    (
+        "skip-plans",
+        " native implementation of external declaration 'deep",
     ),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
@@ -1098,7 +1130,7 @@ const CAN_TURN_RED: &[Place] = &[
                 "oracle soundness-corpus --exclude tests/",
                 "oracle export-fuzz",
             ]),
-            // (the five families that ask random numbers at every length where slean takes another way: the other sixteen are the cycle's)
+            // (the five families that ask random numbers at every length where slean takes another way: the other eighteen are the cycle's)
             Asks::Part(
                 "oracle kernel-fuzz --seed {seed} --cases 4000 --filter",
                 &["numbers:"],
@@ -1195,8 +1227,16 @@ enum Asks {
     Part(&'static str, &'static [&'static str]),
 }
 
-/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't.
-const IN_THE_PROGRAM: [&str; 4] = ["lean-obj", "slean-ir", "slean-lean", "slean-rt-core"];
+/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't. (Dec 29, 2026: `slean-olean-abi` was missing, and
+/// perf-corpus-lake's test of an import that others helped, which is slean-cli's, would not have run at a landing that changes the reader alone.)
+const IN_THE_PROGRAM: [&str; 6] = [
+    "lean-obj",
+    "slean-ir",
+    "slean-lean",
+    "slean-olean",
+    "slean-olean-abi",
+    "slean-rt-core",
+];
 
 /// spec 004 FR79: the checks that a landing waits for whose commits change `files`, each with its lane and seconds: those of the files' places, or
 /// the whole list where one is in no place; the tests of each crate that they change, and the proofs, of those that are still there (`is_there`).
@@ -1481,6 +1521,20 @@ fn answers(found: &Found, asked: Option<u64>) -> bool {
     found.right && asked.is_none_or(|n| found.seed == Some(n))
 }
 
+/// What `--row` with `value` is told where that's no line of the table: the lines that have it in them, since each is named whole. (Dec 29, 2026: three of
+/// six checks asked by the first words of their lines didn't run, and the machine went on with the other three.)
+fn no_such_row(value: &str) -> String {
+    let mut said = format!("full-check: no line of the table: {value}");
+    let near = rows(|_| true).filter(|(_, row, _)| !value.is_empty() && row.contains(value));
+    let near: Vec<&str> = near.map(|(_, row, _)| row).collect();
+    if !near.is_empty() {
+        said.push_str("\n  a --row is a whole line, `{seed}` and the like as they stand there. These have it in them:");
+        near.iter()
+            .for_each(|row| said.push_str(&format!("\n    {row}")));
+    }
+    said
+}
+
 /// The checks that `flags` name one by one (`--row`), each with its random numbers if they're given (`--seed`, after it).
 fn named(
     flags: &[(String, Option<String>)],
@@ -1493,9 +1547,8 @@ fn named(
                 let is = |(_, row, _): &(Lane, &str, u64)| {
                     *row == value || without_counting(row) == value
                 };
-                let (lane, _, minutes) = rows(|_| true)
-                    .find(is)
-                    .ok_or_else(|| format!("full-check: no line of the table: {value}"))?;
+                let (lane, _, minutes) =
+                    rows(|_| true).find(is).ok_or_else(|| no_such_row(value))?;
                 named.push((lane, value.to_string(), minutes, None));
             }
             "seed" => {
@@ -2170,7 +2223,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 50] = [
+const HOLD: [(&str, u64); 52] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2188,6 +2241,7 @@ const HOLD: [(&str, u64); 50] = [
     ("oracle goal-fuzz", 128),
     // (twenty at once, each with what it may grow to)
     ("oracle checker-fuzz", 64),
+    ("oracle decide-runs", 64),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
@@ -2225,6 +2279,7 @@ const HOLD: [(&str, u64); 50] = [
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
     ("small-modules-over-mathlib", 48),
+    ("whole-mathlib", 48),
     // (with 32 tests of a program at a time: 130 where slean-cli's, slean-kernel-lean's and slean-rt-core's come together, whose stacks run over by a gigabyte each)
     ("crate-tests", 130),
     ("lake-slean-check", 62),
@@ -2272,7 +2327,8 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 21] = [
+const WITHOUT: [&str; 22] = [
+    "oracle decide-runs",
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",
@@ -2298,9 +2354,10 @@ const WITHOUT: [&str; 21] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 15] = [
+const AS_RELEASED: [&str; 16] = [
     "op-bench",
     "small-modules-over-mathlib",
+    "whole-mathlib",
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
@@ -2837,6 +2894,16 @@ pub(crate) mod tests {
                 .unwrap_err()
                 .contains("no line of the table: lint")
         );
+        // Part of a line is no line, and whoever writes one is told which lines have it: all of them, as they have to be written.
+        let part = ask("--row|oracle kernel-rules --stock").unwrap_err();
+        assert!(
+            part.ends_with("\n    oracle kernel-rules --stock {stock}"),
+            "{part}"
+        );
+        let fuzzes = ask("--row|-fuzz --").unwrap_err();
+        let of_the_table = rows(|_| true).filter(|(_, row, _)| row.contains("-fuzz --"));
+        assert_eq!(fuzzes.lines().count(), of_the_table.count() + 2, "{fuzzes}");
+        assert_eq!(ask("--row|no such thing").unwrap_err().lines().count(), 1);
         assert!(ask("--row|lints|--seed|3").unwrap_err().contains("--seed"));
         // (Dec 26: `--row A --row B --seed N` had asked A with a number of its own, and "right" was told of N.)
         let other = "oracle options --slean {lean} --seed {seed}";
@@ -3224,6 +3291,18 @@ pub(crate) mod tests {
             of(&[proof]),
             ["spec-check", "one-answer", own[0], own[1], its]
         );
+        // The crates that slean-cli's tests see through the program: a change of the reader alone asks for them, too (`IN_THE_PROGRAM`).
+        for (krate, file) in [
+            ("slean-olean-abi", "engines/slean-olean-abi/src/reader.rs"),
+            ("slean-olean", "engines/slean-olean/src/lib.rs"),
+            ("slean-rt-core", "engines/slean-rt-core/src/lib.rs"),
+        ] {
+            let reader = of(&[file]);
+            let its = reader.iter().filter(|r| r.starts_with("crate-tests"));
+            let of_it: Vec<&String> = its.filter(|r| r.contains(krate)).collect();
+            assert_eq!(of_it.len(), 1, "{krate}: {reader:?}");
+            assert!(of_it[0].contains("slean-cli"), "{krate}: {}", of_it[0]);
+        }
         let checker = of(&["proofs/lcnf/Lcnf/Sim.lean"]);
         assert!(checker.contains(&"oracle lcnf --slean {lean}".into()) && checker.len() == 8);
         // Of two places: each one's, a part of the same row as one.
@@ -3457,6 +3536,7 @@ pub(crate) mod tests {
         assert_eq!(run(&["lints"], true), Ok(()));
         let said = |only: &str, without| run(&["lints", only], without).unwrap_err();
         for (only, why) in [
+            ("corpus run --tier release", "--release"),
             ("corpus run --tier papers", "`main`'s Lean"),
             ("canary --memcheck", "--release"),
             ("oracle calls Init,Std,Lean", "85 minutes"),

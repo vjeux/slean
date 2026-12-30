@@ -200,3 +200,59 @@ fn what_cannot_be_built_ends_an_import_where_lean_reads_it() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 044 FR22: each way in which a build can change where a module lies and what's there, while a program imports it (`env_packs_changed.lean`): no import has a newer `M.X` over an older `N.Y`, which
+/// that imports, whatever others were told of `N.Y` before, or the import itself of its package and its directory. And as nothing goes wrong here, each has both as they are when its walk comes there.
+/// And none has two versions of a package's pack, which was replaced between two modules that it took of it.
+/// (Stock Lean reads no packs. Of `.olean` files it's asked the same: tests/lean/adversarial/modules/files_changed_under_an_import.lean.)
+#[test]
+fn whatever_a_build_does_no_new_module_stands_over_an_old_one() {
+    let Some(slean) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-packs-changed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let lean = |what: &str| {
+        let out = std::process::Command::new(slean.join("bin/lean"))
+            .args([
+                "--run",
+                "env_packs_changed.lean",
+                dir.to_str().unwrap(),
+                what,
+            ])
+            .current_dir(slean_test_env::root().join("ports/slean-lean/tests/unit"))
+            .env("LEAN_SYSROOT", &slean)
+            .env("LEAN_NUM_THREADS", "8")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{said}{err}");
+        said
+    };
+    lean("make");
+    // (beside each `.olean` file the module's own pack, and its package's)
+    let pack = |olean: std::path::PathBuf, name: &str| {
+        let module: slean_base::names::Name = slean_base::names::printed(name).collect();
+        let data = slean_olean::image::Image::open_module(&olean).unwrap();
+        let raw = slean_pack::adapter::module_pack(&module, &data, None, Vec::new()).unwrap();
+        std::fs::write(olean.with_extension("slean"), &raw).unwrap();
+        slean_pack::raw::Pack::of_bytes(raw).unwrap()
+    };
+    for n in ["0", "1"] {
+        let of = dir.join(n);
+        let pack = |name: &str| pack(of.join(format!("{name}.olean")), name);
+        let [x, y, a] = ["M.X", "N.Y", "N.A"].map(pack);
+        let package = |file: &str, modules: &[&slean_pack::raw::Pack]| {
+            std::fs::write(of.join(file), slean_pack::merge::package(modules).unwrap()).unwrap();
+        };
+        package("N.package", &[&a, &y]);
+        package("M.package", &[&x]);
+    }
+    let said = lean("ask");
+    assert_eq!(said.lines().count(), 2 * 8, "{said}");
+    let is_right = |l: &str| l.contains(": 0 of 8 have") && l.contains(", 0 two versions");
+    assert!(said.lines().all(is_right), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
