@@ -578,7 +578,7 @@ pub fn main(args: &[String]) -> i32 {
     slean_frontend::set_up();
     read_proof_cache();
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
-    lean_obj::lean_main::run_lean_main_with_args(cargs, crate::check::init, repl_main)
+    lean_obj::lean_main::run_lean_main_with_args(cargs, None, crate::check::init, repl_main)
 }
 
 /// spec 017 FR48: the REPL reads the proof-term cache (a theorem whose entry the kernel accepts is not

@@ -55,7 +55,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |
 | `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `05a9d646` |
 | `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
-| `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
+| `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
 | `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `Act.resolve`, of a promise that nobody holds any more | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
 | `Act.shut`, `Act.join` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `77b29a34` |

@@ -1586,10 +1586,13 @@ impl<O: Objects> LeanEnv<O> {
     fn imports(&self) -> &Arc<Imports> {
         self.imports.get_or_init(|| {
             let header = self.env().base().private().header().as_obj();
-            let known = FOUND_BY_IMPORTS.with(|c| {
+            let held = |c: &FoundByImports| {
                 let c = c.0.read().unwrap();
                 c.held(header.addr()).map(|(_, imports)| imports.clone())
-            });
+            };
+            // (an import that was there before the sessions was found out for all of them: spec 033 FR2)
+            let known = FOUND_BY_IMPORTS.with(held);
+            let known = known.or_else(|| held(FOUND_BY_IMPORTS.of_process()));
             known.unwrap_or_else(|| {
                 let number = slean_lean::compiler_ir::compiler::init_attr::library_of(self.env());
                 let library = slean_ir::library::numbered(number);
@@ -2002,7 +2005,12 @@ impl<O: Objects> LeanEnv<O> {
     }
 
     /// The code of the file's own function `f`, of which `d` is the declaration.
+    ///
+    /// spec 044 FR62: this is the one place where a function of the file's own comes to run. A run that has only its imports' code here leaves before it does.
     fn own_code(&self, d: &LObj, f: &Name) -> Arc<Code> {
+        if slean_rt::session::leaves_before("code of its own") {
+            interp::throw("the run of this file is over");
+        }
         if asked::on() {
             gives_what_it_names(d);
         }
@@ -2833,6 +2841,18 @@ fn cpp_name(s: &str) -> LName {
 pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -> Obj {
     init();
     interp::note_bound_session_env(&make_lean_env(env, opts));
+    abi::lean_box(0)
+}
+
+/// spec 033 FR2: finds what the modules that `env` imports are ([`Imports`]), before the process has sessions: for all of them. Returns `()`.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_know_imports(env: Obj, opts: Obj) -> Obj {
+    init();
+    // SAFETY: the caller's contract.
+    unsafe { LeanEnv::new(env, opts) }.imports();
     abi::lean_box(0)
 }
 

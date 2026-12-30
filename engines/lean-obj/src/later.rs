@@ -82,7 +82,12 @@ impl ManagedValue for Behind {
 }
 
 fn class() -> ManagedClass<Behind> {
-    static CLASS: LazyLock<ManagedClass<Behind>> = LazyLock::new(ManagedClass::of);
+    static CLASS: LazyLock<ManagedClass<Behind>> = LazyLock::new(|| {
+        let class = ManagedClass::<Behind>::of();
+        // (whoever reads it first makes it, of what doesn't change)
+        class.is_everyones();
+        class
+    });
     *CLASS
 }
 

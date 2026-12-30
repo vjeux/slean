@@ -253,10 +253,7 @@ fn last_lines(text: &str) -> String {
 
 /// The error of a `slean check` that ended otherwise than with 0.
 fn ended_otherwise(exit: &slean_oracle::process::Exit, stderr: &str) -> String {
-    format!(
-        "slean check ended with {exit}: {}",
-        last_lines(stderr)
-    )
+    format!("slean check ended with {exit}: {}", last_lines(stderr))
 }
 
 /// Cold `lean` on each file, `jobs` at a time; each file's verdict, wall time and peak RSS (KiB),
@@ -405,9 +402,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let reference = reference_lean(a)?;
     let dir = match a.value("keep") {
         Some(d) => PathBuf::from(d),
-        None => {
-            std::env::temp_dir().join(format!("slean-check-test-{}", std::process::id()))
-        }
+        None => std::env::temp_dir().join(format!("slean-check-test-{}", std::process::id())),
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let files: Vec<(String, String)> = e2e_files()
@@ -769,7 +764,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     )?;
     let took = t0.elapsed();
     check(
-        "--timeout-ms interrupts the spinning file in place: no worker again, the files after it ok"
+        "--timeout-ms interrupts the spinning file in place, in the process that it has as it runs code of its own: that one alone, the files after it ok"
             .into(),
         ires.len() == 3
             && ires[0]["ok"] == false
@@ -778,7 +773,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
                 .is_some_and(|t| t.starts_with("timeout"))
             && ires[1]["ok"] == true
             && ires[2]["ok"] == true
-            && ierr.contains("3 worker(s)")
+            && ierr.contains("2 worker(s)")
             && took < std::time::Duration::from_secs(30),
         format!("{ires:?} in {took:?}: {ierr}"),
     );
@@ -817,10 +812,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             && outcomes.contains("hit pc"),
         format!("{c1:?} {c2:?}: {outcomes}"),
     );
-    println!(
-        "slean-check test: {passed} passed, {} failed",
-        failed.len()
-    );
+    println!("slean-check test: {passed} passed, {} failed", failed.len());
     if failed.is_empty() {
         if a.value("keep").is_none() {
             let _ = std::fs::remove_dir_all(&dir);

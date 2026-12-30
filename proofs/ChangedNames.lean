@@ -181,9 +181,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: `shareCommon` with a state | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonFn::visit_ctor` | `16489b1f` |
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |
 | the same: the hash of an object's words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_hash` | `15588a61` |
-| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `419f94e6` |
+| the same: `deepCopy` | `engines/slean-rt-core/src/io.rs` `deep_copy` | `621aa331` |
 | the same: the writer of the module's file, on the thread that writes it | `engines/slean-olean-abi/src/live.rs` `LiveGraph::node` | `49f3c6d7` |
-| the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `73c2a7e1` |
+| the same: what the writer's other threads leave to that one | `engines/slean-olean-abi/src/live.rs` `SeenByAll::plain` | `b93a9a7f` |
 | the same: whose data is the module's own | `engines/slean-olean-abi/src/externs.rs` `module_files` | `6a0bc78d` |
 | the same: all of a module's official files at once, for its own file | `engines/slean-olean-abi/src/externs.rs` `module_file` | `6dcd9b2e` |
 | the same: who goes through each object there | `ports/slean-lean/src/env/module_data.rs` `Given::file` | `b591a754` |
@@ -388,7 +388,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
 | `outside`: whoever reads modules' files for a program says so, and an import can't begin without saying whose it is | `ports/slean-lean/src/env/fs_view.rs` `files_for` | `44741908` |
 | the header's import, which is compared by itself: `lean`'s own run of a file, and no other caller of `runFrontend` | `ports/slean-lean/src/meta_match/shell.rs` `shell_main` | `0593bfad` |
-| an import of slean's own, for no module's run: a batch of files | `engines/slean-driver/src/check.rs` `import_header` | `f8684e4c` |
+| an import of slean's own, for no module's run: a batch of files | `engines/slean-driver/src/check.rs` `Work::of` | `7189c8a9` |
 | an import of slean's own, for no module's run: a configuration of Lake's. (Called in a module's run it's a question of that one's: `files_for`) | `ports/slean-lean/src/elab/import.rs` `import_modules_persistent` | `0b0ff053` |
 | an import of slean's own, for no module's run: the language server's | `ports/slean-lean/src/server/server/file_worker.rs` `lean_process_closure` | `ba5fa3f8` |
 | a file that Lake writes of a configuration of its own, for no module's run | `ports/slean-lake/src/load/lean/elab.rs` `elab_config` | `2463374e` |

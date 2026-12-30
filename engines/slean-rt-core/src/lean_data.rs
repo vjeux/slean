@@ -489,6 +489,11 @@ pub unsafe fn lean_mk_thunk(c: lean_obj_arg) -> lean_obj_res {
         let t = lean_to_thunk(o);
         (&raw mut (*t).m_value).write(AtomicPtr::new(core::ptr::null_mut()));
         (&raw mut (*t).m_closure).write(AtomicPtr::new(c));
+        // spec 044 FR60: one that was there before the sessions
+        if crate::session::tracking() {
+            lean_inc_ref(o);
+            crate::session::note_pristine(o as usize);
+        }
         o
     }
 }
@@ -576,6 +581,9 @@ pub unsafe fn lean_alloc_external(cls: *mut lean_external_class, data: *mut c_vo
         lean_set_st_header(o, LeanExternal as u32, 0);
         (*lean_to_external(o)).m_class = cls;
         (*lean_to_external(o)).m_data = data;
+        if crate::session::tracking() {
+            crate::session::note_external(cls);
+        }
         o
     }
 }

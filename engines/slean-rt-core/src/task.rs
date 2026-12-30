@@ -1898,6 +1898,9 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
         }
         crate::task_context::created(t as usize);
         crate::session::task_created(t as usize);
+        if crate::session::tracking() {
+            crate::session::note_unshared("a task");
+        }
         t
     }
 }
@@ -2145,6 +2148,9 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
         // the promise owns one task token
         (*lean_to_promise(p)).m_result = t;
         crate::cell_reads::made(<Borrowed<'_> as crate::frame::FromC>::from_c(o));
+        if crate::session::tracking() {
+            crate::session::note_unshared("a promise");
+        }
         p
     }
 }

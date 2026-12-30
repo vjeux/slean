@@ -617,6 +617,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "crate-tests",
         " --incr-load=stock A.lean: runs on another toolchain: ",
     ),
+    // The files of slean-cli's tests/checks that end official Lean's process so, too: the test asks that no other of them does (spec 033 FR2).
+    (
+        "crate-tests",
+        " --alone --worker -: ended by a signal: a segmentation fault",
+    ),
+    ("crate-tests", " --alone --worker -: stack overflow: "),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
@@ -653,15 +659,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
     ),
-    // Both once more where all files are one batch of `slean check --strict` (spec 040 FR124): the process that has the file ends, and
-    // what the batch says of each file is compared.
+    // Both once more where all files are one batch of `slean check --strict` (spec 040 FR124): the process that has the file ends, first the one that it
+    // shares with others and then one of its own, and what the batch says of each file is compared.
     (
         "oracle soundness-corpus",
-        " check --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+        " --worker -: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
     (
         "oracle soundness-corpus",
-        " check --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
+        " --worker -: INTERNAL PANIC: out of memory",
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
@@ -739,10 +745,7 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // (with nothing asked, a `repl` ends as its worker did)
     ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
-    (
-        "slean-check test",
-        " check --worker -: stack overflow: ",
-    ),
+    ("slean-check test", " --worker -: stack overflow: "),
 ];
 
 /// What was found of a check.

@@ -8,7 +8,8 @@
 //! global cell goes to the session's own cell for it, made on first use from the global cell's
 //! value ([`cell_of`], FR3); the global cell itself is never written by a session. A cell created
 //! after the pristine phase is local: its header has no mark and it takes the plain path, at the
-//! cost of the one test of that mark.
+//! cost of the one test of that mark. A thunk that nobody has asked by then is as such a cell: each
+//! session has a thunk of its own for it ([`thunk_of`]), whose value is the session's.
 //!
 //! A session also holds the values Rust code keeps per session ([`SessionLocal`]), its standard
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
@@ -37,9 +38,9 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 /// sessions ([`Session::run`]: spec 033 FR7, `slean check`'s files, each interrupted alone with
 /// its tasks).
 static CARRY: AtomicBool = AtomicBool::new(false);
-/// Whether cells created now are global (from [`enable`] to [`freeze`]).
+/// Whether cells and thunks created now are global (from [`enable`] to [`freeze`]).
 static TRACKING: AtomicBool = AtomicBool::new(false);
-/// The cells created while [`TRACKING`], one reference held to each ([`note_pristine`]).
+/// The cells and thunks created while [`TRACKING`], one reference held to each ([`note_pristine`]).
 static PRISTINE: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// spec 044 FR11: the global cells whose session cells start from a fresh value of their own, by
@@ -116,8 +117,8 @@ thread_local! {
     static THREAD_TRACKING: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
 }
 
-/// The cell at `cell` was created while [`tracking`], a reference taken to it for good (so that no
-/// later cell gets its address, which would then pass for global).
+/// The cell or thunk at `cell` was created while [`tracking`], a reference taken to it for good (so that no
+/// later one gets its address, which would then pass for global).
 #[cold]
 pub(crate) fn note_pristine(cell: usize) {
     lock(&PRISTINE).push(cell);
@@ -145,6 +146,42 @@ pub fn run_pristine_tracking<R>(f: impl FnOnce() -> R) -> R {
     slean_base::mem::for_the_process(f)
 }
 
+/// spec 044 FR61: what was made while [`tracking`] that sessions can't share and have none of their own of: a task, a promise, or an object of the runtime's that
+/// isn't known to be the same for everybody ([`is_everyones`]). Noted as it's made, by what it's called: the last one.
+static UNSHARED: Mutex<Option<&'static str>> = Mutex::new(None);
+/// The classes of [`is_everyones`].
+static EVERYONES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+/// Something was made while [`tracking`] that's [`UNSHARED`].
+#[cold]
+pub(crate) fn note_unshared(what: &'static str) {
+    *lock(&UNSHARED) = Some(what);
+}
+
+/// spec 044 FR61: an object of `class` holds nothing that one session could change and another see, or keeps it by the session.
+pub fn is_everyones(class: *mut lean_external_class) {
+    let mut all = lock(&EVERYONES);
+    if !all.contains(&(class as usize)) {
+        all.push(class as usize);
+    }
+}
+
+/// An external object of `class` was made while [`tracking`].
+#[cold]
+pub(crate) fn note_external(class: *mut lean_external_class) {
+    if !lock(&EVERYONES).contains(&(class as usize)) {
+        note_unshared("an object of the runtime's");
+    }
+}
+
+/// spec 044 FR61: `f`, which makes something in the pristine phase that all sessions will begin with, and what it made on the way that they couldn't share, if anything.
+pub fn made_for_all<R>(f: impl FnOnce() -> R) -> (R, Option<&'static str>) {
+    *lock(&UNSHARED) = None;
+    let r = f();
+    let foreign = slean_base::natives::foreign_code().then_some("a native library");
+    (r, lock(&UNSHARED).take().or(foreign))
+}
+
 /// Runs `f` with no session bound to the calling thread.
 pub fn run_unbound<R>(f: impl FnOnce() -> R) -> R {
     let _unbound = Bound::new(None);
@@ -154,9 +191,14 @@ pub fn run_unbound<R>(f: impl FnOnce() -> R) -> R {
 /// spec 044 FR2: ends the pristine phase: every cell created since [`enable`] is a global cell from
 /// now on, marked multi-threaded with what it holds (sessions on other threads read its value and
 /// count references to it). Returns how many there are.
+///
+/// spec 044 FR60: and a thunk that nobody has asked yet is one as such a cell is. It and its function are never freed.
 pub fn freeze() -> usize {
     TRACKING.store(false, Ordering::Relaxed);
-    let cells = std::mem::take(&mut *lock(&PRISTINE));
+    let all = std::mem::take(&mut *lock(&PRISTINE));
+    // SAFETY: each is kept alive by the reference that was taken when it was made.
+    let is_thunk = |c: &usize| unsafe { lean_is_thunk(*c as *mut lean_object) };
+    let (thunks, cells): (Vec<usize>, Vec<usize>) = all.into_iter().partition(is_thunk);
     for &c in &cells {
         let c = c as *mut lean_object;
         // SAFETY: a cell kept alive by the reference `lean_st_mk_ref` took; its header's
@@ -164,6 +206,21 @@ pub fn freeze() -> usize {
         unsafe {
             (*c).m_other |= GLOBAL_CELL;
             crate::object::lean_mark_mt(c);
+        }
+    }
+    for t in thunks {
+        let t = t as *mut lean_object;
+        // SAFETY: as above; a thunk's `m_other` is used for nothing else. Its function is there or its value is, but for one that a task is running now: that one stays as it is.
+        unsafe {
+            let its = &*lean_to_thunk(t);
+            let f = its.m_closure.load(Ordering::Acquire);
+            if its.m_value.load(Ordering::Acquire).is_null() && !f.is_null() {
+                // (Each by itself: what's in a thunk that threads share already isn't looked at from there. And without a wait for the tasks and promises that the function
+                // holds, which `lean_mark_persistent` waits for: one may have no end, and whoever is told of it by `made_for_all` hears it after this.)
+                crate::object::freeze_persistent(t);
+                crate::object::freeze_persistent(f);
+                AtomicU8::from_ptr(&raw mut (*t).m_other).fetch_or(GLOBAL_CELL, Ordering::Release);
+            }
         }
     }
     cells.len()
@@ -221,7 +278,7 @@ pub struct Session {
     since: u64,
     /// spec 010 FR116: whose work it is that its threads share out.
     run: Arc<desks::Run>,
-    /// The session's own cell for each global cell it used, by the global cell's address, one
+    /// The session's own cell for each global cell it used, and its own thunk for each global one ([`thunk_of`]), by the global one's address, one
     /// reference held to each.
     cells: Mutex<HashMap<usize, usize>>,
     /// The values of [`SessionLocal`]s, by the address of the `SessionLocal`.
@@ -279,6 +336,8 @@ pub struct Session {
     share: Mutex<(Option<Arc<Share>>, Weak<Share>)>,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
     place: AtomicU8,
+    /// spec 044 FR62: whether it leaves before it runs code of its file's own, or changes something outside ([`Session::only_imports_run`]).
+    only_imports: AtomicBool,
     /// What it left for.
     left_for: slean_base::sync::OnceLock<&'static str>,
     /// spec 044 FR41: where its effects are noted ([`crate::runs`]; 0: nowhere).
@@ -360,6 +419,7 @@ impl Session {
             ran_on: Mutex::default(),
             share: Mutex::new((Some(share), others)),
             place: AtomicU8::new(STAYS),
+            only_imports: AtomicBool::new(false),
             left_for: slean_base::sync::OnceLock::new(),
             effects_at: AtomicUsize::new(0),
             own_files: crate::runs::OwnFiles::new(),
@@ -387,6 +447,13 @@ impl Session {
         self.shares.store(true, Ordering::Release);
         let place = if may_leave { MAY_LEAVE } else { STAYS };
         self.place.store(place, Ordering::Release);
+    }
+
+    /// spec 044 FR62: the session may leave, and does so before any code runs that its file has itself, and before it changes anything outside. So only what its imports
+    /// brought runs here beside others: no memory is written that isn't its own, as code of any kind could do, and nothing that it did is done twice.
+    pub fn only_imports_run(&self) {
+        self.shares_process(true);
+        self.only_imports.store(true, Ordering::Release);
     }
 
     /// spec 010 FR58: the session's `lean` was given `-j n`: what its threads spread takes at most `n` of them.
@@ -434,8 +501,11 @@ impl Session {
     }
 
     /// spec 044 FR48: the run changes something outside, or writes its result: it goes on here to
-    /// its end. `false` when it left: it must not.
+    /// its end. `false` when it left: it must not. (One that changes nothing outside here, spec 044 FR62, leaves now, if it hasn't yet.)
     pub(crate) fn stays(&self) -> bool {
+        if self.only_imports.load(Ordering::Acquire) {
+            return !self.leaves("a change outside");
+        }
         self.place
             .compare_exchange(MAY_LEAVE, STAYS, Ordering::AcqRel, Ordering::Acquire)
             != Err(LEFT)
@@ -885,6 +955,27 @@ impl Session {
         c
     }
 
+    /// The session's own thunk for the global thunk `t` (borrowed: the session holds it), made on first use with the function that `t` has.
+    fn thunk(&self, t: *mut lean_object) -> *mut lean_object {
+        let mut cells = lock(&self.cells);
+        if let Some(&own) = cells.get(&(t as usize)) {
+            return own as *mut lean_object;
+        }
+        // SAFETY: `t` is a thunk that's never freed, nor its function (`freeze`). Only a thread without a session takes that out, whose thunk it is then.
+        let own = unsafe {
+            let f = (*lean_to_thunk(t)).m_closure.load(Ordering::Acquire);
+            if f.is_null() {
+                return t;
+            }
+            lean_inc(f);
+            let own = lean_mk_thunk(f);
+            crate::object::lean_mark_mt(own);
+            own
+        };
+        cells.insert(t as usize, own as usize);
+        own
+    }
+
     /// Runs `f` with this session bound to the calling thread (and to the tasks `f` creates):
     /// `Ok` with its result, or the panic that ended it early, which ends only the session (spec
     /// 044 FR10; an exit ends it without unwinding, [`end_by_exit`]). Fires [`on_session_switch`] hooks when this thread last ran
@@ -1168,6 +1259,22 @@ pub(crate) unsafe fn is_global_cell(r: *mut lean_object) -> bool {
     unsafe { crate::cell_reads::marks(r) }.load(Ordering::Relaxed) & GLOBAL_CELL != 0
 }
 
+/// spec 044 FR60: the thunk that whoever asks for the value of `t` uses: `t` itself, unless it is one that was there before the sessions and had no value then, and a session is
+/// bound, whose own thunk for it it is. That one runs the same function once for the session, and has its value, which `t` never gets.
+///
+/// # Safety
+/// `t` is a live thunk.
+#[inline(always)]
+pub unsafe fn thunk_of(t: *mut lean_object) -> *mut lean_object {
+    // SAFETY: a live thunk (the caller's contract), whose `m_other` is written before there are sessions.
+    if unsafe { AtomicU8::from_ptr(&raw mut (*t).m_other) }.load(Ordering::Relaxed) & GLOBAL_CELL
+        == 0
+    {
+        return t;
+    }
+    current().map_or(t, |s| s.thunk(t))
+}
+
 fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
     match current() {
         Some(s) => s.cell(r),
@@ -1203,27 +1310,53 @@ pub fn end_by_exit(code: i32) -> bool {
 /// has the process to itself, it changed something outside already, or nobody can run it elsewhere
 /// ([`shares_process`] tells the first from the others).
 pub fn leave(what: &'static str) -> bool {
-    let Some(s) = current() else {
-        return false;
-    };
-    match s
-        .place
-        .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire)
-    {
-        Ok(_) => {
-            let _ = s.left_for.set(what);
-            s.drop_output();
-            s.end_input();
-            s.stop.leave();
-            #[cfg(unix)]
-            s.open_files.let_go(false);
-            true
-        }
-        Err(place) => place == LEFT,
-    }
+    current().is_some_and(|s| s.leaves(what))
+}
+
+/// spec 044 FR62: [`leave`] for a run that lets only its imports' code run here ([`Session::only_imports_run`]); `false`, nothing done, for any other.
+pub fn leaves_before(what: &'static str) -> bool {
+    let is_such = |s: &Arc<Session>| s.only_imports.load(Ordering::Acquire);
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(is_such)) && leave(what)
 }
 
 impl Session {
+    /// [`leave`] of this session by a thread that does nothing of its work: one whose time is up leaves so. It counts as one of the session's tasks meanwhile, so nobody lets
+    /// go of what the session has, its streams above all. `false`, nothing done, once the session has ended. (Whether the run really ends so, or was over at that very moment, says
+    /// whoever waits for it: [`crate::stop::run_apart`].)
+    pub fn is_told_to_leave(self: &Arc<Self>, what: &'static str) -> bool {
+        let one_more = |life| match life & ENDED {
+            0 => life + A_TASK,
+            _ => life,
+        };
+        if self.life.changes(one_more) & ENDED != 0 {
+            return false;
+        }
+        let leaves = self.leaves(what);
+        if self.task_ran() {
+            self.release();
+        }
+        leaves
+    }
+
+    /// [`leave`] of this session, by a thread that works for it.
+    fn leaves(&self, what: &'static str) -> bool {
+        match self
+            .place
+            .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire)
+        {
+            Ok(_) => {
+                let _ = self.left_for.set(what);
+                self.drop_output();
+                self.end_input();
+                self.stop.leave();
+                #[cfg(unix)]
+                self.open_files.let_go(false);
+                true
+            }
+            Err(place) => place == LEFT,
+        }
+    }
+
     /// spec 044 FR48: what the run left the process for ([`leave`]).
     pub fn left_for(&self) -> &'static str {
         self.left_for.get().copied().unwrap_or("?")
@@ -1323,9 +1456,10 @@ pub fn shares_process() -> bool {
 }
 
 /// spec 044 FR48: the run bound to this thread is about to write its result. `false` when it left
-/// ([`leave`]) or was stopped: it writes nothing.
+/// ([`leave`]) or was stopped: it writes nothing. (One that changes nothing outside here, spec 044 FR62, has none that it writes: it goes on as it is.)
 pub fn writes_result() -> bool {
-    current().is_none_or(|s| s.stays() && !s.stop.gone())
+    let goes_on = |s: &Session| s.only_imports.load(Ordering::Acquire) || s.stays();
+    current().is_none_or(|s| goes_on(&s) && !s.stop.gone())
 }
 
 /// spec 044 FR39: whether the session bound to this thread is over ([`Session::end`], [`end_by_exit`]): a

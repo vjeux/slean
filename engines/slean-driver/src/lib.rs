@@ -24,12 +24,14 @@ mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
+#[cfg(feature = "slean-runtime")]
+mod sessions;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
-mod tools;
 mod check;
+mod tools;
 
 use slean_base::toolchain::Toolchain;
 use std::io::Write;

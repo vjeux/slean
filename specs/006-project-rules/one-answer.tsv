@@ -10,7 +10,6 @@ systems	engines/slean-driver/src/lib.rs	4
 systems	engines/slean-driver/src/repl/serve.rs	1
 systems	engines/slean-driver/src/repl/supervise.rs	1
 systems	engines/slean-driver/src/tools/lake/mod.rs	2
-systems	engines/slean-driver/src/check.rs	1
 systems	engines/slean-ir/src/abi.rs	2
 systems	engines/slean-ir/src/exe_link.rs	4
 systems	engines/slean-ir/src/exe_link/bundled.rs	2
@@ -73,12 +72,12 @@ thread	engines/slean-rt-core/src/stop.rs	2
 thread	engines/slean-rt-core/src/task.rs	1
 thread	engines/slean-rt-core/src/uv/system.rs	1
 thread	ports/slean-lake/src/build/signals.rs	1
-process	engines/slean-driver/src/lake_worker.rs	1
+process	engines/slean-driver/src/check.rs	1
 process	engines/slean-driver/src/repl/serve.rs	1
 process	engines/slean-driver/src/repl/supervise.rs	2
+process	engines/slean-driver/src/sessions.rs	1
 process	engines/slean-driver/src/tools/lake/mod.rs	1
 process	engines/slean-driver/src/tools/leanmake.rs	1
-process	engines/slean-driver/src/check.rs	1
 process	engines/slean-ir/src/exe_link.rs	3
 process	engines/slean-ir/src/exe_link/owed.rs	1
 process	engines/slean-ir/src/exe_link/unwinder.rs	2
@@ -97,8 +96,8 @@ at-once	engines/slean-base/src/desks.rs	3
 at-once	engines/slean-base/src/imported.rs	1
 at-once	engines/slean-base/src/mem.rs	9
 at-once	engines/slean-base/src/sync.rs	1
-at-once	engines/slean-driver/src/lake_worker.rs	4
 at-once	engines/slean-driver/src/check.rs	3
+at-once	engines/slean-driver/src/lake_worker.rs	4
 at-once	engines/slean-ir/src/main.rs	1
 at-once	engines/slean-kernel/src/kcheck/mod.rs	1
 at-once	engines/slean-kernel/src/kcheck/olean_check.rs	1
@@ -152,8 +151,8 @@ tuning	ports/slean-lake/src/build/lake_workers.rs	1
 tuning	ports/slean-lean/src/elab/proof_cache.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
-timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-driver/src/check.rs	2
+timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-pack/src/cdn/mod.rs	3
 timed-wait	engines/slean-pages/src/memory.rs	1
 timed-wait	engines/slean-pages/src/words.rs	2
@@ -516,7 +515,7 @@ number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	2
 number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	19
 number-cut	ports/slean-leanobj/src/term_data.rs	2
 number-cut	ports/slean-meta-arena/src/offset.rs	1
-number-zero	engines/slean-driver/src/check.rs	3
+number-zero	engines/slean-driver/src/check.rs	2
 number-zero	engines/slean-ir/src/jit/damage.rs	1
 number-zero	ports/slean-lake/src/build/job_m.rs	1
 number-zero	ports/slean-lake/src/build/job_monad.rs	3

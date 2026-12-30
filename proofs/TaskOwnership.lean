@@ -65,11 +65,11 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `b0cd2364` |
+| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `4b401acb` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `pure` | `engines/slean-rt-core/src/task.rs` `alloc_task_value` | `4b585238` |
-| `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
+| `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
 | `link`, `linkLate`, `linkNested`, `linkNestedLate` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `98bae32b` |
 | `handOn`: a list becomes one of those that can run | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |

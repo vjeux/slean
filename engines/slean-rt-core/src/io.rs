@@ -856,8 +856,10 @@ fn handle_of(
 }
 
 /// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
-/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it.
+/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it. A run that changes nothing outside here (spec 044 FR62) leaves now,
+/// before the effect, and is over.
 pub(crate) fn refused() -> Option<Owned> {
+    crate::session::leaves_before("a change outside");
     crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
 }
 
@@ -981,9 +983,8 @@ fn wide_name(path: &std::path::Path) -> Vec<u16> {
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
-    // a mode that creates or truncates the file
+    // (one to read and write, too, though that alone changes nothing: a run that has left, or leaves for this, goes no further than here, and what comes below would keep its thread for good)
     if mode != 0
-        && mode != 3
         && let Some(e) = refused()
     {
         return e;
@@ -3410,7 +3411,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                     }
                     LeanExternal => return fail(root, "external objects cannot be copied"),
                     LeanThunk => {
-                        let v = (*lean_to_thunk(src))
+                        let v = (*lean_to_thunk(crate::session::thunk_of(src)))
                             .m_value
                             .load(core::sync::atomic::Ordering::Acquire);
                         if v.is_null() {

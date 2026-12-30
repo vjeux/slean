@@ -929,11 +929,11 @@ unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_re
 
 /// spec 010 FR36: [`lean_mark_persistent`] of a thunk's value, by the thread that forced it: the cells
 /// other threads hold are marked but not looked into, so it waits for no task (one could be waiting
-/// for this thunk).
+/// for this thunk). Of a thunk and its function, too, that are to stay for good before anybody asks ([`crate::session::freeze`]).
 ///
 /// # Safety
 /// `o` is a scalar or a live object the caller holds a reference to.
-unsafe fn freeze_persistent(o: *mut lean_object) {
+pub(crate) unsafe fn freeze_persistent(o: *mut lean_object) {
     // SAFETY: the caller's contract.
     unsafe { mark_kept(o, SharedCells::Left, nothing) }
 }
@@ -1248,7 +1248,13 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     // it) and publishes the value, marked multi-threaded, with a SeqCst store the others wait for;
     // the value lives as long as the thunk.
     unsafe {
+        // (a session's own thunk, for one that was there before the sessions: spec 044 FR60. It may have its value.)
+        let t = crate::session::thunk_of(t);
         let th = lean_to_thunk(t);
+        let v = (*th).m_value.load(Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
         loop {
             let c = (*th)
                 .m_closure
@@ -1285,7 +1291,7 @@ pub unsafe fn thunk_closure(t: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: the caller's; the closure that this thread swapped out is its own until it's put back, and the thunk's
     // again after that.
     unsafe {
-        let th = lean_to_thunk(t);
+        let th = lean_to_thunk(crate::session::thunk_of(t));
         let mut spinning = slean_base::sync::Spinning::new();
         for _ in 0..PAUSES {
             // (first, so that one with a value is never written to: it may lie in a module's file)

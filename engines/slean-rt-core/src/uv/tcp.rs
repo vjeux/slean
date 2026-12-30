@@ -1052,6 +1052,9 @@ impl<'a> SocketRef<'a> {
 /// `Std.Internal.UV.TCP.Socket.new : IO Socket`
 #[abi(frame)]
 pub fn lean_uv_tcp_new() -> Owned {
+    if let Some(e) = crate::io::refused() {
+        return e;
+    }
     crate::observe::outside();
     crate::runs::effect();
     // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).

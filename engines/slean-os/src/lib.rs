@@ -117,6 +117,26 @@ fn raise(noted: impl FnOnce(libc::rlim_t)) -> bool {
     }
 }
 
+/// From now on a crash of this process, or of a program that it starts, leaves nothing behind: no core file, which has all of its memory, and on Windows no report and no window that asks somebody.
+pub fn leaves_nothing_when_it_crashes() {
+    #[cfg(unix)]
+    // SAFETY: a limit of this process's own, from a plain C struct.
+    unsafe {
+        // (1, not 0: Linux gives the memory to a program that takes core files, `core_pattern` with a `|`, at a limit of 0 as well)
+        let one = libc::rlimit {
+            rlim_cur: 1,
+            rlim_max: 1,
+        };
+        libc::setrlimit(libc::RLIMIT_CORE, &one);
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug as debug;
+        // SAFETY: a setting of the process, a number.
+        unsafe { debug::SetErrorMode(debug::GetErrorMode() | debug::SEM_NOGPFAULTERRORBOX) };
+    }
+}
+
 /// `f`, while this process may have many files open, and then it has the limit from before: for what's made once, while there's one thread, as large as [`allow_many_open_files`] will need it.
 pub fn while_many_may_be_open(f: impl FnOnce()) {
     #[cfg(unix)]

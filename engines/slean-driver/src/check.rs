@@ -1,21 +1,30 @@
 //! `slean check`: many independent Lean files checked at once, each as `lean <file>` checks
 //! it (spec 033).
 //!
-//! Each file has a worker process of its own (`--worker`), so that nothing one file's code does
-//! reaches another's answer (FR2): it imports the file's header (`Lean.Elab.processHeaderCore`)
-//! and elaborates its commands on that environment (`Lean.Elab.process`, the command loop `lean` runs
-//! after the header) on a task of Lean's thread pool. A file's verdict is the one `lean <file>` gives:
+//! The files that import the same share a worker process (`--worker`). It imports that once, before
+//! it has any session, and then each file is a session (spec 044) that begins with it, as if it had
+//! just imported it: whatever Lean keeps in a process (the facts derived from an imported constant, the tables of linters, attributes and
+//! elaborators) is each session's own, so nothing of one file reaches another's answer (FR2). Memory is not: so a file leaves
+//! before any code of its own runs, and before it changes anything outside, and is checked from
+//! the start in a process of its own ([`alone`]). So is each file that was running when its worker went, and
+//! each one of a header that leaves something which sessions can't share.
+//!
+//! A file is taken up as `lean` does it: its header by Lean's parser, then its commands by `Lean.Elab.IO.processCommands`, on the whole text. Its verdict is the one `lean <file>` gives:
 //! its errors, and whether a declaration uses `sorry`; `--strict` adds the axioms and the kernel's
 //! check of everything the file declared (slean-lean's `env::claims`, FR12).
 
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
+use lean_types::lean::data::options::Options;
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::message::MessageLog;
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::desks;
-use slean_base::sync::{Arc, Mutex, OnceLock};
+use slean_base::sync::{Arc, Mutex, OnceLock, Weak};
 use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
+use slean_rt::session::Session;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
@@ -23,16 +32,15 @@ use std::time::Instant;
 const USAGE: &str = "usage: slean check [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
                    [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
 
-Checks many independent Lean files, each in a process of its own, so that its answer is the one it
-gets alone. Input: one JSON object per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
+Checks many independent Lean files, and gives each the answer that it gets alone: those that import
+the same share that import and nothing else. Input: one JSON object per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
 JSON line per input, in input order:
   {\"id\", \"ok\", \"errors\", \"sorry\", \"declarations\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
 where ok means no error and no declaration using `sorry`, and declarations are the names of what the
 file declared: a file whose theorem is not among them did not declare it. A summary goes to stderr.
 
   --jobs N        files checked at once (default: the machine's parallelism), fewer where their
-                  imports would not fit in memory; the first file of each header is checked
-                  alone, to see what its import takes
+                  imports would not fit in memory
   --timeout-ms T  fail a file still running after T ms, on top of the `maxHeartbeats` limit
   --forbid-axioms a file that declares anything resting on an axiom beyond propext,
                   Classical.choice and Quot.sound (its `axioms`, always reported) is not ok
@@ -41,12 +49,12 @@ file declared: a file whose theorem is not among them did not declare it. A summ
                   theorem that a later command takes out of the environment
   --strict        --forbid-axioms and --kernel-replay
   --memory-limit-mb M  fail a file whose process's own memory, beyond what its import took, goes
-                  over M MB
+                  over M MB; each file has a process of its own then
   --out F         write the results to F instead of stdout
 
 --strict checks proofs. It does not say that a file proves what its text seems to say (a file can
 change what `theorem` means), and it does not contain a hostile program: a file's code runs as you
-(`#eval`, metaprograms) and can reach its checker's memory and your files. Check files you do not
+(`#eval`, metaprograms), in a process of its own, and can reach that one's memory and your files. Check files you do not
 trust in a sandbox, and compare what they prove with `lake comparator`.
 A file that imports modules itself (`importModules`) and declares something on them is refused: what
 it declared cannot be judged from its own imports.";
@@ -56,9 +64,6 @@ struct Snippet {
     id: Json,
     code: String,
 }
-
-/// The worker process's file.
-static FILE: OnceLock<Snippet> = OnceLock::new();
 
 /// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
 static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -70,7 +75,10 @@ static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// goes over it is stopped, and the file that took it there found as a crash's is (spec 033 FR11).
 static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Worker processes started (one a file, and one more for a file that crashed it).
+/// `--jobs`, 0 without it ([`threads`]).
+static THREADS: AtomicUsize = AtomicUsize::new(0);
+
+/// Worker processes started: one for each header, and one for each file that is checked alone ([`alone`]).
 static WORKERS: AtomicUsize = AtomicUsize::new(0);
 
 /// `--timeout-ms` in a worker, in ms (0: none): a file still running after it is interrupted in
@@ -84,34 +92,61 @@ fn grace(timeout: std::time::Duration) -> std::time::Duration {
     (timeout / 4).max(std::time::Duration::from_secs(2))
 }
 
-/// A worker's file as it runs: when it started, its session (whose interruption stops its elaboration and
+/// A file as it runs: when it started, its session (whose interruption stops its elaboration and
 /// its tasks), and whether it was interrupted for running past the limit (spec 033 FR7).
 struct Running {
     started: Instant,
-    session: Arc<slean_rt::session::Session>,
-    late: bool,
+    session: Arc<Session>,
+    late: AtomicBool,
 }
 
-static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+impl Running {
+    /// The file whose run `session` is begins now.
+    fn begins(session: Arc<Session>) -> Arc<Running> {
+        let its = Arc::new(Running {
+            started: Instant::now(),
+            session,
+            late: AtomicBool::new(false),
+        });
+        RUNNING
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(Arc::downgrade(&its));
+        its
+    }
+}
 
-/// spec 033 FR7: a worker's watch of its file's wall-clock limit: still running `timeout` after it started,
-/// the file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
-/// it stops at its next check and fails as a timeout.
+/// This worker's files that run now.
+static RUNNING: Mutex<Vec<Weak<Running>>> = Mutex::new(Vec::new());
+
+/// spec 033 FR7: a worker's watch of its files' wall-clock limit: still running `timeout` after it started,
+/// a file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
+/// it stops at its next check and fails as a timeout. One that shares the process and still runs after the grace period leaves it: whoever waits for it
+/// goes on, and its thread stays behind.
 fn watch_deadline(timeout: std::time::Duration) {
     let watch = move || {
         loop {
             std::thread::sleep(std::time::Duration::from_millis(20));
-            let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(r) = r.as_mut().filter(|r| !r.late)
-                && r.started.elapsed() >= timeout
-            {
-                r.session.interrupt();
-                r.late = true;
-            }
+            RUNNING
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .retain(|r| {
+                    let Some(r) = r.upgrade() else {
+                        return false;
+                    };
+                    let since = r.started.elapsed();
+                    if since >= timeout && !r.late.swap(true, Ordering::AcqRel) {
+                        r.session.interrupt();
+                    }
+                    since < timeout + grace(timeout) || !r.session.is_told_to_leave(NO_TIME)
+                });
         }
     };
     let _ = desks::outside("check-deadline", "a file's clock", watch);
 }
+
+/// What a file leaves for that has no time left.
+const NO_TIME: &str = "no time left";
 
 /// How often a worker's memory is read against `--memory-limit-mb`.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
@@ -135,7 +170,9 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn run(args: &[String]) -> Result<i32, String> {
-    let (mut input, mut out, mut worker) = (None, None, false);
+    let (mut input, mut out) = (None, None);
+    // (what slean itself says to a worker)
+    let (mut worker, mut is_alone) = (false, false);
     let mut timeout = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -148,15 +185,15 @@ fn run(args: &[String]) -> Result<i32, String> {
             "--jobs" => {
                 let n = it.next().ok_or("--jobs needs a number")?;
                 let jobs = n.parse::<usize>().map_err(|_| format!("--jobs: {n}"))?;
-                slean_base::concurrency::set_budget(jobs);
+                THREADS.store(jobs.clamp(1, u32::MAX as usize), Ordering::Relaxed);
             }
             "--timeout-ms" => {
                 let n = it.next().ok_or("--timeout-ms needs a number")?;
                 let ms = n.parse::<u64>().map_err(|_| format!("--timeout-ms: {n}"))?;
                 timeout = Some(std::time::Duration::from_millis(ms.max(1)));
             }
-            // Internal: run one header group in this process (the parent splits the groups).
             "--worker" => worker = true,
+            "--alone" => is_alone = true,
             "--forbid-axioms" => FORBID_AXIOMS.store(true, Ordering::Relaxed),
             "--kernel-replay" => KERNEL_REPLAY.store(true, Ordering::Relaxed),
             "--memory-limit-mb" => {
@@ -177,28 +214,33 @@ fn run(args: &[String]) -> Result<i32, String> {
     let started = Instant::now();
     let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
     let n = snippets.len();
-    let headers: Vec<String> = snippets.iter().map(|s| imports_of(&s.code)).collect();
+    let by_itself = |i: usize| format!("the header of file {i}");
+    let headers = snippets.iter().enumerate();
+    let headers = headers.map(|(i, s)| imports_of(&s.code).unwrap_or_else(|| by_itself(i)));
+    let headers: Vec<String> = headers.collect();
     let groups: std::collections::HashSet<String> = headers.iter().cloned().collect();
     let results: Vec<Json> = if n == 0 {
         vec![]
     } else if worker {
-        // A worker reports on stdout as it goes (`emit`); its parent assembles the results. A
-        // file that crashes the worker leaves no core file (a multi-GB process each time).
-        // 1, not 0: the kernel also skips a piped core helper (`core_pattern` starting with `|`)
-        // for a limit of 1, which a limit of 0 does not stop.
-        #[cfg(unix)]
-        let _ = nix::sys::resource::setrlimit(nix::sys::resource::Resource::RLIMIT_CORE, 1, 1);
+        // (it reports on stdout as it goes, `emit`, and its parent assembles the results)
         // spec 033 FR7: the worker interrupts its own files past the limit.
         if let Some(t) = timeout {
             WORKER_TIMEOUT_MS.store(t.as_millis() as u64, Ordering::Relaxed);
             watch_deadline(t);
         }
-        for s in snippets {
-            run_here(s)?;
+        if is_alone || snippets.len() == 1 {
+            for s in snippets {
+                run_here(s)?;
+            }
+            is_over();
+            return Ok(0);
         }
-        return Ok(0);
+        run_together(snippets, timeout)?;
+        is_over();
+        // (what a file left running isn't waited for)
+        slean_rt::ending::process_exit(0);
     } else {
-        run_alone_each(&snippets, &headers, timeout)?
+        check_all(&snippets, &headers, timeout)?
     };
     let mut text = String::new();
     for r in &results {
@@ -265,106 +307,181 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
     Ok(out)
 }
 
-/// spec 033 FR2: each file checked in a worker process of its own, as many of them at a time as this process has threads (`--jobs`) and no
-/// more than the memory holds ([`Gate`]). Files that shared a process shared what Lean keeps in it: the
-/// facts derived from an imported constant (its equations), the tables of linters, attributes and
-/// elaborators. One file's code could so change another's verdict: a file that put a false equation in
-/// that table made the next one's wrong proof pass (Dec 22, 2026).
-fn run_alone_each(
+/// spec 033 FR2: the answers to `files`, whose imports are `headers`, in order. Files that import the same are checked by one process. Where that ends before it has answered
+/// all of them, each one that it had begun is checked by a process of its own, and the others by one together again; where it had begun none, each has its own: the header
+/// leaves what sessions can't share. With a memory limit, which is a process's, each file has one from the start.
+fn check_all(
     files: &[Snippet],
     headers: &[String],
     timeout: Option<std::time::Duration>,
 ) -> Result<Vec<Json>, String> {
-    let (gate, failed) = (Gate::new(), AtomicBool::new(false));
-    // (A piece waits for its worker, or for room for one, at a place of this process's own: it's the worker that works there. A machine whose threads are all
-    // taken has fewer pieces begun, one at least.)
-    let checked = desks::each(files.len(), |i| {
-        if failed.load(Ordering::Relaxed) {
-            return Err(String::new());
+    let together = cfg!(feature = "slean-runtime") && MEMORY_LIMIT_KB.load(Ordering::Relaxed) == 0;
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut place = std::collections::HashMap::new();
+    for (i, h) in headers.iter().enumerate() {
+        let new = groups.len();
+        let at = if together {
+            *place.entry(h).or_insert(new)
+        } else {
+            new
+        };
+        if at == new {
+            groups.push(Vec::new());
         }
-        let place = gate.enter(&headers[i]);
-        let r = run_alone(&files[i], timeout, &place);
-        failed.fetch_or(r.is_err(), Ordering::Relaxed);
-        r
-    });
-    let first = checked
-        .iter()
-        .find(|r| matches!(r, Err(e) if !e.is_empty()));
-    match first {
-        Some(Err(e)) => Err(e.clone()),
-        _ => checked.into_iter().collect(),
+        groups[at].push(i);
     }
+    let mut answers: Vec<Option<Json>> = files.iter().map(|_| None).collect();
+    while !groups.is_empty() {
+        // order: the largest first, which takes all places, and the small ones fill what's left; the answers don't go by it
+        groups.sort_by_key(|its| std::cmp::Reverse(its.len()));
+        let checked = check_groups(files, headers, &groups, timeout)?;
+        let mut left: Vec<Vec<usize>> = Vec::new();
+        for (its, of) in groups.iter().zip(checked) {
+            for (i, answer) in of.answers {
+                answers[i] = Some(answer);
+            }
+            let open = its.iter().copied().filter(|i| answers[*i].is_none());
+            let has_begun = |i: &usize| of.begun.is_empty() || of.begun.contains(i);
+            let (alone, together): (Vec<usize>, Vec<usize>) = open.partition(has_begun);
+            left.extend(alone.into_iter().map(|i| vec![i]));
+            left.extend((!together.is_empty()).then_some(together));
+        }
+        groups = left;
+    }
+    let answers: Option<Vec<Json>> = answers.into_iter().collect();
+    answers.ok_or_else(|| "a file has no answer".into())
 }
 
-/// The memory the workers may take at once: a worker reserves what its header's import took when it
-/// was first measured, half of that again and [`FILE_KB`] for its file (or `--memory-limit-mb` in
-/// place of those two), out of what was free at the start. The first file of a header, whose
+/// What a worker did of the files that it was given, each by its place among all.
+struct Checked {
+    answers: Vec<(usize, Json)>,
+    begun: Vec<usize>,
+}
+
+/// The answers to `groups` of `files`, each by a worker process of its own. A file that's a group by itself has one always.
+fn check_groups(
+    files: &[Snippet],
+    headers: &[String],
+    groups: &[Vec<usize>],
+    timeout: Option<std::time::Duration>,
+) -> Result<Vec<Checked>, String> {
+    let jobs = threads();
+    let gate = Gate::new(jobs);
+    let at_once = |its: &Vec<usize>| its.len().min(jobs);
+    let all: usize = groups.iter().map(at_once).sum();
+    // (A piece waits for its worker, or for room for one, at a place of this process's own: it's the worker that works there. A machine whose threads are all
+    // taken has fewer pieces begun, one at least.)
+    let checked = desks::each(groups.len(), |g| {
+        let its = &groups[g];
+        let n = at_once(its);
+        // (one file each, and what nobody else takes)
+        let threads = n.max(jobs * n / all);
+        let place = gate.enter(&headers[its[0]], n);
+        let imported = |kb| place.imported(kb);
+        if let [i] = its[..] {
+            let answers = vec![(i, alone(&files[i], threads, timeout, imported)?)];
+            return Ok(Checked {
+                answers,
+                begun: vec![i],
+            });
+        }
+        let group: Vec<&Snippet> = its.iter().map(|i| &files[*i]).collect();
+        let run = run_worker(&group, threads, timeout, false, imported)?;
+        let answers = run
+            .done
+            .into_iter()
+            .filter_map(|(at, r)| Some((*its.get(at)?, r)));
+        let begun = run.begun.into_iter().filter_map(|at| its.get(at).copied());
+        Ok(Checked {
+            answers: answers.collect(),
+            begun: begun.collect(),
+        })
+    });
+    checked.into_iter().collect()
+}
+
+/// The files that may be checked at once, and the memory that their workers may take: a worker reserves what its header's import took when it
+/// was first measured, half of that again and [`FILE_KB`] for each file (or `--memory-limit-mb` in
+/// place of those two), out of what was free at the start. The first worker of a header, whose
 /// import nobody measured yet (Mathlib's modules from a pack are about 4.5 GB), starts alone and
 /// holds everything until its import is done.
 struct Gate {
     room_kb: u64,
+    places: usize,
     state: Mutex<GateState>,
     changed: slean_base::sync::Condvar,
 }
 
 #[derive(Default)]
 struct GateState {
-    running: usize,
+    /// How many files' places are taken.
+    files: usize,
     reserved_kb: u64,
-    /// What a file of each header reserves.
+    /// What each header's import took.
     known: std::collections::HashMap<String, u64>,
 }
 
 /// What a file's elaboration is taken to need beyond its import, in KiB.
 const FILE_KB: u64 = 512 * 1024;
 
+/// What a worker reserves whose import took `imported_kb`, for so many files at once.
+fn needs(imported_kb: u64, files: usize) -> u64 {
+    match MEMORY_LIMIT_KB.load(Ordering::Relaxed) {
+        0 => imported_kb + imported_kb / 2 + FILE_KB * files as u64,
+        limit => imported_kb + limit * files as u64,
+    }
+}
+
 impl Gate {
-    fn new() -> Gate {
+    fn new(places: usize) -> Gate {
         Gate {
             room_kb: slean_base::mem::available() / 1024,
+            places,
             state: Mutex::new(GateState::default()),
             changed: slean_base::sync::Condvar::new(),
         }
     }
 
-    /// Waits until there is room for a file of this header.
-    fn enter(&self, header: &str) -> Place<'_> {
+    /// Waits until there is room for a worker with so many files of this header at once.
+    fn enter(&self, header: &str, files: usize) -> Place<'_> {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let kb = loop {
-            let kb = s.known.get(header).copied().unwrap_or(self.room_kb);
-            if s.running == 0 || s.reserved_kb.saturating_add(kb) <= self.room_kb {
+            let known = s.known.get(header);
+            let kb = known.map_or(self.room_kb, |imported| needs(*imported, files));
+            let fits =
+                s.reserved_kb.saturating_add(kb) <= self.room_kb && s.files + files <= self.places;
+            if s.files == 0 || fits {
                 break kb;
             }
             s = self.changed.wait(s).unwrap_or_else(|e| e.into_inner());
         };
-        s.running += 1;
+        s.files += files;
         s.reserved_kb = s.reserved_kb.saturating_add(kb);
         Place {
             gate: self,
             header: header.to_string(),
+            files,
             kb: AtomicU64::new(kb),
         }
     }
 }
 
-/// A running file's reservation, given back when it drops.
+/// A running worker's reservation, given back when it drops.
 struct Place<'a> {
     gate: &'a Gate,
     header: String,
+    files: usize,
     kb: AtomicU64,
 }
 
 impl Place<'_> {
-    /// The file's worker imported its header, which took `imported_kb`.
+    /// The worker imported its header, which took `imported_kb`.
     fn imported(&self, imported_kb: u64) {
-        let need = match MEMORY_LIMIT_KB.load(Ordering::Relaxed) {
-            0 => imported_kb + imported_kb / 2 + FILE_KB,
-            limit => imported_kb + limit,
-        };
+        let need = needs(imported_kb, self.files);
         let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
         let had = self.kb.swap(need, Ordering::Relaxed);
         s.reserved_kb = s.reserved_kb.saturating_sub(had).saturating_add(need);
-        s.known.insert(self.header.clone(), need);
+        s.known.insert(self.header.clone(), imported_kb);
         self.gate.changed.notify_all();
     }
 }
@@ -372,7 +489,7 @@ impl Place<'_> {
 impl Drop for Place<'_> {
     fn drop(&mut self) {
         let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
-        s.running -= 1;
+        s.files -= self.files;
         s.reserved_kb = s
             .reserved_kb
             .saturating_sub(self.kb.load(Ordering::Relaxed));
@@ -380,43 +497,41 @@ impl Drop for Place<'_> {
     }
 }
 
-/// Checks a file in a process of its own (`slean check --worker`), so that one that brings its process
+/// Checks a file in a process of its own (`slean check --worker --alone`), so that whatever its code does is done there alone, and one that brings its process
 /// down (a stack overflow, an abort) takes no other file with it. A file its worker died on is run once
 /// more, in another; when that one dies too, it fails with "the checker crashed" (spec 033 FR6). With a
-/// wall-clock limit, a file running past it fails as a timeout (FR7).
-fn run_alone(
+/// wall-clock limit, a file running past it fails as a timeout (FR7). The process has so many `threads`; `imported` hears what its import took, in KiB.
+fn alone(
     s: &Snippet,
+    threads: usize,
     timeout: Option<std::time::Duration>,
-    place: &Place<'_>,
+    imported: impl Fn(u64),
 ) -> Result<Json, String> {
     let mut again = true;
     loop {
-        let run = run_worker(s, timeout, place)?;
-        if let Some(r) = run.done {
+        let mut run = run_worker(&[s], threads, timeout, true, &imported)?;
+        if let Some((_, r)) = run.done.pop() {
             return Ok(r);
         }
         if run.timed_out {
             return Ok(timeout_failure(&s.id, timeout));
         }
         // (one that died before it started the file, on the header or the runtime, would again)
-        if !(run.started && std::mem::take(&mut again)) {
+        if run.begun.is_empty() || !std::mem::take(&mut again) {
             return Ok(failure(&s.id, &run.crash_message(), 0.0));
         }
     }
 }
 
-/// What a file imports, as Lean's parser of headers reads it: files that import the same take the same
-/// memory for it ([`Gate`]), whatever their headers' spelling. Nothing else goes by it: a file's worker imports
-/// what the file itself says.
-fn imports_of(code: &str) -> String {
+/// What a file imports, as Lean's quick parser of headers reads it: files that import the same are given to one worker, whatever their headers' spelling. Nothing else goes by it: a file begins with
+/// what it says itself ([`Read`]). `None` for one that this parser can't read.
+fn imports_of(code: &str) -> Option<String> {
     use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
     let header = slean_lean::elab::parse_imports_fast::parse_imports_prime(
         LString::new(code),
         LString::new("<batch>"),
     );
-    let Ok(header) = header else {
-        return String::new();
-    };
+    let header = header.ok()?;
     let name = |n: &Name| {
         slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     };
@@ -425,7 +540,7 @@ fn imports_of(code: &str) -> String {
         let how = (i.import_all(), i.is_exported(), i.is_meta());
         key.push_str(&format!("\n{} {how:?}", name(i.module()).as_str()));
     }
-    key
+    Some(key)
 }
 
 fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
@@ -439,11 +554,11 @@ fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
 
 /// What a worker process reported before it exited.
 struct WorkerRun {
-    /// The file's result.
-    done: Option<Json>,
-    /// Whether the file started: its header was imported.
-    started: bool,
-    /// Whether the worker was stopped with the file still running past the wall-clock limit.
+    /// The answers, each with its file's place among those that the worker had.
+    done: Vec<(usize, Json)>,
+    /// The files that it began with, by their places: its import was there.
+    begun: Vec<usize>,
+    /// Whether the worker, on one file alone, was stopped with that still running past the wall-clock limit.
     timed_out: bool,
     /// Whether the worker was stopped for going over `--memory-limit-mb`.
     over_memory: bool,
@@ -473,19 +588,24 @@ impl WorkerRun {
     }
 }
 
-/// One worker process on the file `s`: its reports read as they come, and the worker stopped when the file
-/// runs past `timeout`.
+/// One worker process with so many `threads` on `files`, which import the same: its reports read as they come. One that has its file `alone` is stopped when that
+/// runs past `timeout`, or takes too much memory; one with several looks after that itself. `imported` hears what the import took, in KiB.
 fn run_worker(
-    s: &Snippet,
+    files: &[&Snippet],
+    threads: usize,
     timeout: Option<std::time::Duration>,
-    place: &Place<'_>,
+    alone: bool,
+    imported: impl Fn(u64),
 ) -> Result<WorkerRun, String> {
-    use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let nonce = fresh_nonce()?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
+    let failed = |e: std::io::Error| format!("slean check's worker: {e}");
+    let (stdout, mut to_stdout) = std::io::pipe().map_err(failed)?;
+    let (stderr_pipe, mut to_stderr) = std::io::pipe().map_err(failed)?;
     let mut worker = std::process::Command::new(exe);
     worker
-        .args([crate::COMMAND, "check", "--worker", "-"])
+        .args([crate::COMMAND, "check", "--jobs", &threads.to_string()])
         .args(
             timeout
                 .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])
@@ -502,36 +622,53 @@ fn run_worker(
                 .load(Ordering::Relaxed)
                 .then_some("--kernel-replay"),
         )
+        .args(alone.then_some("--alone"))
+        .args(["--worker", "-"])
         .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
-    let mut child =
-        slean_base::starts::spawn(&mut worker).map_err(|e| format!("slean check's worker: {e}"))?;
-    let nonce = fresh_nonce();
+        .stdout(to_stdout.try_clone().map_err(failed)?)
+        .stderr(to_stderr.try_clone().map_err(failed)?);
+    let mut child = slean_base::starts::spawn(&mut worker).map_err(failed)?;
+    drop(worker);
     let mut input = json!({"nonce": nonce}).to_string();
     input.push('\n');
-    input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
-    input.push('\n');
+    for s in files {
+        input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
+        input.push('\n');
+    }
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
-    let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
-    let stdout = child.stdout.take().ok_or("worker stdout")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     const WORKERS_PIPE: &str = "a worker's pipe";
+    // Both pipes end with a line of this process's own, once the worker has written its last: a program that a file has left running may have them open for as long
+    // as it runs, and nobody waits for that.
+    let mark = json!({"nonce": nonce, "ended": true}).to_string();
+    let is_mark = |mark: &str| {
+        let mark = format!("{mark}\n").into_bytes();
+        move |line: &[u8]| line == mark
+    };
+    let (ends_out, ends_err) = (is_mark(&mark), is_mark(&mark));
     let threads = desks::outside("check-in", WORKERS_PIPE, move || {
         stdin.write_all(input.as_bytes())
     })
     .and_then(|writer| {
         let stderr_reader = desks::outside("check-err", WORKERS_PIPE, move || {
-            let mut s = String::new();
-            let _ = stderr_pipe.read_to_string(&mut s);
-            s
+            let (mut pipe, mut said) = (std::io::BufReader::new(stderr_pipe), Vec::new());
+            loop {
+                let from = said.len();
+                let n = pipe.read_until(b'\n', &mut said).unwrap_or(0);
+                if n == 0 || ends_err(&said[from..]) {
+                    said.truncate(from);
+                    return String::from_utf8_lossy(&said).into_owned();
+                }
+            }
         })?;
         let stdout_reader = desks::outside("check-out", WORKERS_PIPE, move || {
-            for line in std::io::BufReader::new(stdout).lines() {
-                let Ok(line) = line else { break };
-                if tx.send(line).is_err() {
+            let (mut pipe, mut line) = (std::io::BufReader::new(stdout), Vec::new());
+            while pipe.read_until(b'\n', &mut line).unwrap_or(0) > 0 && !ends_out(&line) {
+                let whole = String::from_utf8_lossy(&line).into_owned();
+                if tx.send(whole).is_err() {
                     break;
                 }
+                line.clear();
             }
         })?;
         Ok((writer, stderr_reader, stdout_reader))
@@ -544,10 +681,16 @@ fn run_worker(
             return Err(format!("no thread could be started for a worker: {e}"));
         }
     };
-    let (mut done, mut started, mut timed_out) = (None, None, false);
+    let (mut done, mut begun, mut timed_out) = (vec![], vec![], false);
+    let mut started = None;
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
     // The worker's private memory once it imported its header (spec 033 FR11).
     let mut imported_kb = 0u64;
+    let mut has_ended = false;
+    let ends = |pipe: &mut std::io::PipeWriter| {
+        // (after a newline: what it wrote may end in the middle of a line)
+        let _ = pipe.write_all(format!("\n{mark}\n").as_bytes());
+    };
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(20)) {
             Ok(l) => {
@@ -557,20 +700,32 @@ fn run_worker(
                 if v.get("nonce").and_then(Json::as_str) != Some(nonce.as_str()) {
                     continue;
                 }
-                if v.get("start").is_some() {
+                if let Some(at) = v.get("start").and_then(Json::as_u64) {
                     started = Some(Instant::now());
+                    begun.push(at as usize);
                 } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
                     imported_kb = kb;
-                    place.imported(kb);
+                    imported(kb);
                 } else if let Some(r) = v.get("result") {
-                    done = Some(r.clone());
+                    let at = v.get("at").and_then(Json::as_u64).unwrap_or(0);
+                    done.push((at as usize, r.clone()));
+                } else if let Some(more) = v.get("over").and_then(Json::as_u64) {
+                    WORKERS.fetch_add(more as usize, Ordering::Relaxed);
+                    break;
                 }
             }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                // (one that says no more: it was ended, or crashed. All that it wrote is in the pipe by now.)
+                if !has_ended && child.try_wait().is_ok_and(|ended| ended.is_some()) {
+                    has_ended = true;
+                    ends(&mut to_stdout);
+                }
+            }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
         // The file still runs (a header's import, which is no file's own time and memory, is left out).
-        let Some(started) = started.filter(|_| done.is_none() && !timed_out && !over_memory) else {
+        let runs = alone && done.is_empty() && !timed_out && !over_memory;
+        let Some(started) = started.filter(|_| runs) else {
             continue;
         };
         // spec 033 FR7: the worker interrupts its file at the limit; one still running after the grace
@@ -590,12 +745,16 @@ fn run_worker(
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
+    if !has_ended {
+        ends(&mut to_stdout);
+    }
+    ends(&mut to_stderr);
     let _ = writer.join();
     let _ = stdout_reader.join();
     let stderr = stderr_reader.join().unwrap_or_default();
     Ok(WorkerRun {
         done,
-        started: started.is_some(),
+        begun,
         timed_out,
         over_memory,
         status,
@@ -608,23 +767,11 @@ fn run_worker(
 /// `#eval` going around Lean's stream isolation) cannot forge a verdict.
 static NONCE: OnceLock<String> = OnceLock::new();
 
-/// A fresh nonce for a worker (16 bytes of /dev/urandom, else the time and process id).
-fn fresh_nonce() -> String {
-    let bytes = std::fs::File::open("/dev/urandom").and_then(|mut f| {
-        use std::io::Read;
-        let mut b = [0u8; 16];
-        f.read_exact(&mut b).map(|_| b)
-    });
-    match bytes {
-        Ok(b) => b.iter().map(|x| format!("{x:02x}")).collect(),
-        Err(_) => format!(
-            "{:x}{:x}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ),
-    }
+/// A fresh nonce for a worker.
+fn fresh_nonce() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    slean_base::fill_by_chance(&mut b)?;
+    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
 /// A worker's report line on stdout, written whole and flushed (the pool's threads share it),
@@ -643,11 +790,17 @@ fn emit(v: &Json) {
     let _ = out.flush();
 }
 
+/// This worker has said all that it has to say, and how many it has started itself.
+fn is_over() {
+    emit(&json!({"over": WORKERS.load(Ordering::Relaxed)}));
+}
+
 /// Runs the worker's file in this process: Lean starts as the `lean` executable does, imports the file's header
 /// and elaborates the file on the pool.
 fn run_here(snippet: Snippet) -> Result<(), String> {
+    static FILE: OnceLock<Snippet> = OnceLock::new();
     if FILE.set(snippet).is_err() {
-        return Err("a worker checks one file".into());
+        return Err("a worker that checks a file alone has one".into());
     }
     slean_frontend::set_up();
     // spec 017 FR48: the files are elaborated as the command line elaborates a module (`run_frontend`'s batch elaboration): a
@@ -655,7 +808,9 @@ fn run_here(snippet: Snippet) -> Result<(), String> {
     // takes from an info tree).
     let _batch = slean_lean::elab::info_tree::batch::enter_batch();
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
-    let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
+    let main = |_| worker_main(FILE.get().expect("set"));
+    let code =
+        lean_obj::lean_main::run_lean_main_with_args(cargs, Some(threads() as u32), init, main);
     match code {
         0 => Ok(()),
         _ => Err(format!("the worker exited with {code}")),
@@ -673,99 +828,127 @@ pub(crate) fn init(_builtin: u8) -> Obj {
     lean_obj::closure::est_out(Ok(Obj::boxed(0)))
 }
 
-/// A file split at the end of its header: the header's syntax and the byte offset where its
-/// commands start.
-struct Split {
+/// What a file is called in its messages.
+const FILE_NAME: &str = "<file 0>";
+
+/// A file as `lean` takes it up: Lean's parser has read its header.
+struct Read {
     header: lean_types::init::prelude::TSyntax,
-    header_messages: lean_types::lean::message::MessageLog,
-    input_ctx: lean_types::lean::parser::types::InputContext,
-    body_start: usize,
+    /// Where its commands begin.
+    behind: lean_types::lean::parser::module::ModuleParserState,
+    /// What the parser says of the header.
+    said: MessageLog,
+    input: lean_types::lean::parser::types::InputContext,
 }
 
-fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
-    let input_ctx = slean_lean::parser::safe::extension::mk_input_context(
-        &LString::new(code),
-        &LString::new(file_name),
-        true,
-        &PosRaw::mk(Nat::small(code.len())),
-    );
-    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())
-        .map(
-            lean_obj::retype::<
-                _,
-                lean_types::Prod<
-                    lean_types::init::prelude::TSyntax,
-                    lean_types::Prod<
-                        lean_types::lean::parser::module::ModuleParserState,
-                        lean_types::lean::message::MessageLog,
-                    >,
-                >,
-            >,
+impl Read {
+    /// `code`, `begins_with` an environment where there's one: Lean's parser makes an empty one for each header otherwise, and asks it for nothing.
+    fn of(code: &str, begins_with: Option<&LeanEnvironment>) -> Result<Read, String> {
+        use slean_lean::parser::safe::module::{parse_header, parse_header_in};
+        let input = slean_lean::parser::safe::extension::mk_input_context(
+            &LString::new(code),
+            &LString::new(FILE_NAME),
+            true,
+            &PosRaw::mk(Nat::small(code.len())),
+        );
+        let parsed = match begins_with {
+            Some(env) => parse_header_in(input.clone(), env.clone()),
+            None => parse_header(input.clone()),
+        };
+        let r = parsed.map_err(said_of)?;
+        Ok(Read {
+            header: lean_obj::retype(r.fst().clone()),
+            behind: r.snd().fst().clone(),
+            said: r.snd().snd().clone(),
+            input,
+        })
+    }
+
+    /// Whether `lean` ends with what the parser says.
+    fn is_wrong(&self) -> bool {
+        slean_lean::data::vocab::message::has_errors(&self.said)
+    }
+
+    /// What `lean` says of the imports, those of `env`, before the first command: of each that's deprecated (`checkDeprecatedImports`, as `processHeaderCore` asks it).
+    fn said_of_imports(&self, env: &LeanEnvironment, opts: &Options) -> MessageLog {
+        use slean_lean::elab::import::{
+            check_deprecated_imports, header_start_pos, header_to_imports,
+        };
+        let header = || LOption::some(self.header.clone());
+        check_deprecated_imports(
+            env,
+            &header_to_imports(self.header.clone(), true),
+            opts.clone(),
+            self.input.clone(),
+            header_start_pos(&self.header),
+            no_messages(),
+            header(),
+            header(),
         )
-        .map_err(|e| {
-            slean_init::system::init::system::io_error::to_string(e)
-                .as_str()
-                .to_string()
-        })?;
-    let (header, mps, msgs) = (
-        r.fst().clone(),
-        r.snd().fst().clone(),
-        r.snd().snd().clone(),
-    );
-    use lean_types::lean::parser::module::ModuleParserStateApi as _;
-    let body_start = mps.pos().byte_idx().to_small().unwrap_or(0).min(code.len());
-    Ok(Split {
-        header,
-        header_messages: msgs,
-        input_ctx,
-        body_start,
-    })
+    }
+
+    /// What `lean` says where the import fails with `error`, as `processHeaderCore` says it: that, where the header begins.
+    fn not_imported(&self, error: &str) -> Json {
+        use lean_types::lean::parser::types::InputContextApi as _;
+        let begins = slean_lean::elab::import::header_start_pos(&self.header);
+        let map = self.input.file_map().clone();
+        let at = slean_lean::data::data::position::to_position(map, &begins);
+        message("error", &at, error)
+    }
 }
 
-/// The worker's Lean `main`: its file's header imported, the file elaborated on the pool.
-fn worker_main(_args: Obj) -> Result<Obj, Obj> {
-    let s = FILE.get().expect("set");
-    // The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
-    // asynchronous elaboration of proofs.
-    let bool_value = || {
-        slean_lean::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
-            .get()
-            .clone()
-    };
-    let opts = slean_lean::data::data::options::option_set_if_not_set(
-        bool_value(),
-        slean_lean::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone(),
-        slean_lean::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS
-            .get()
-            .clone(),
-        lean_types::Boxed::new(true),
-    );
-    let opts = slean_lean::data::data::options::option_set_if_not_set(
-        bool_value(),
-        opts,
-        slean_lean::lean_globals::lean::core_m::R_ASYNC
-            .get()
-            .clone(),
-        lean_types::Boxed::new(true),
-    );
-    let env = match import_header(&s.code, &opts) {
-        Ok(env) => env,
-        Err(e) => {
-            emit(&json!({"result": failure(&s.id, &e, 0.0)}));
-            return Ok(Obj::boxed(0));
-        }
-    };
-    // spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
-    // are built in the worker's own memory, not mapped).
-    emit(&json!({"imported": slean_base::imported::own() >> 10}));
-    let work = Work {
-        env: Shared::new(env),
-        opts: Shared::new(opts),
-    };
+/// What `lean` says of an error.
+fn said_of(e: lean_types::init::system::io_error::Error) -> String {
+    let said = slean_init::system::init::system::io_error::to_string(e);
+    said.as_str().to_string()
+}
+
+/// The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
+/// asynchronous elaboration of proofs.
+fn options() -> Options {
+    use slean_lean::lean_globals::lean;
+    let on = [
+        lean::core_m::CMDLINE_SNAPSHOTS.get(),
+        lean::core_m::R_ASYNC.get(),
+    ];
+    on.into_iter()
+        .fold(lean::data::options::EMPTY.get().clone(), |opts, option| {
+            slean_lean::data::data::options::option_set_if_not_set(
+                lean::data::kv_map::INST_VALUE_BOOL.get().clone(),
+                opts,
+                option.clone(),
+                lean_types::Boxed::new(true),
+            )
+        })
+}
+
+/// spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
+/// are built in the worker's own memory, not mapped). In KiB.
+fn says_what_was_imported() -> u64 {
+    let imported_kb = slean_base::imported::own() >> 10;
+    emit(&json!({"imported": imported_kb}));
+    imported_kb
+}
+
+/// The files checked at once, and the threads that all of them have: `--jobs`, else what the process has. (A worker's desks have so many from when its task manager begins, as `lean -j`'s.)
+fn threads() -> usize {
+    match THREADS.load(Ordering::Relaxed) {
+        0 => slean_base::concurrency::budget(),
+        jobs => jobs,
+    }
+}
+
+/// The Lean `main` of a worker with one file: its header imported, the file elaborated on the pool.
+fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
+    // (once `lean`'s own settings are made, which `run_lean_main` does)
+    slean_os::leaves_nothing_when_it_crashes();
+    let work = Read::of(&s.code, None).map(|read| Work::of(&read, options()));
+    says_what_was_imported();
     let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-        work.run(s);
+        match &work {
+            Ok(work) => work.run(s),
+            Err(e) => emit(&json!({"result": failure(&s.id, e, 0.0)})),
+        }
         lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
     });
     let task =
@@ -774,86 +957,272 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     Ok(Obj::boxed(0))
 }
 
+/// The worker of files that import the same, where the runtime has no sessions (Lean's own, which slean's tests link): it answers none.
+#[cfg(not(feature = "slean-runtime"))]
+fn run_together(_: Vec<Snippet>, _: Option<std::time::Duration>) -> Result<(), String> {
+    Ok(())
+}
+
+/// spec 033 FR2: the worker of files that import the same. It imports that before it has sessions, then checks each file as one that begins with it ([`Together::check`]),
+/// as many at a time as it has threads. Where that import fails each file is told so; one that leaves what sessions can't share (spec 044 FR61) has this process answer none.
+#[cfg(feature = "slean-runtime")]
+fn run_together(files: Vec<Snippet>, timeout: Option<std::time::Duration>) -> Result<(), String> {
+    slean_os::leaves_nothing_when_it_crashes();
+    let mut made = None;
+    let set_up = || {
+        // (an import's initializers may wait for tasks, which nobody runs without a manager)
+        slean_rt::io::lean_io_mark_end_initialization();
+        slean_rt::task::lean_init_task_manager_using(threads() as u32);
+        made = Some(slean_rt::session::made_for_all(|| {
+            // (the quick parser has read all of them alike, and may have passed over what's wrong with one)
+            let right = |s: &Snippet| Read::of(&s.code, None).ok().filter(|r| !r.is_wrong());
+            let work = Work::of(&files.iter().find_map(right)?, options());
+            if let Ok(env) = &work.env {
+                // (once for all of them)
+                let _ = know_imports(env.get(), work.opts.get());
+            }
+            Some(work)
+        }));
+    };
+    crate::sessions::set_up_with(set_up)?;
+    let work = match made.unwrap_or_default() {
+        (Some(work), None) => work,
+        (_, why) => {
+            let why = why.map_or("none can be read".into(), |why| format!("it leaves {why}"));
+            slean_base::logln!(
+                "own-process",
+                "all {} files of a header: {why}",
+                files.len()
+            );
+            return Ok(());
+        }
+    };
+    let imported_kb = says_what_was_imported();
+    // (for those that leave: the memory that's there beside this import)
+    let gate = Gate::new(files.len());
+    let known = std::collections::HashMap::from([(String::new(), imported_kb)]);
+    gate.state.lock().unwrap_or_else(|e| e.into_inner()).known = known;
+    let together = Arc::new(Together {
+        files,
+        work,
+        timeout,
+        gate,
+        checked_now: AtomicUsize::new(0),
+    });
+    desks::each(together.files.len(), |at| {
+        emit(&json!({"start": at}));
+        together.checked_now.fetch_add(1, Ordering::Relaxed);
+        let answer = together.check(at);
+        together.checked_now.fetch_sub(1, Ordering::Relaxed);
+        if let Some(r) = answer {
+            emit(&json!({"at": at, "result": r}));
+        }
+    });
+    Ok(())
+}
+
+#[cfg(feature = "slean-runtime")]
+lean_obj::import! {
+    /// slean-ir-capi's: finds what the modules of `env` are, for every session of the process.
+    fn know_imports(env: &LeanEnvironment, opts: &Options) -> lean_obj::Obj = "slean_ir_know_imports";
+}
+
+/// spec 033 FR2: `env`, an import that several files begin with, for one of them: with a table of its own for what's derived from the imports, as empty as one that has just
+/// been imported has it.
+#[cfg(feature = "slean-runtime")]
+fn as_just_imported(env: LeanEnvironment) -> LeanEnvironment {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
+        return env;
+    };
+    let ctx = ctx.with_realize_map_ref(slean_lean::env::environment::realize_map_ref());
+    env.with_import_realization_ctx_q(LOption::some(ctx))
+}
+
+/// The files of one worker that import the same, and what each begins with.
+#[cfg(feature = "slean-runtime")]
+struct Together {
+    files: Vec<Snippet>,
+    work: Work,
+    timeout: Option<std::time::Duration>,
+    /// Whether there's room for a process more, for a file that leaves.
+    gate: Gate,
+    /// How many of them are being checked.
+    checked_now: AtomicUsize,
+}
+
+#[cfg(feature = "slean-runtime")]
+impl Together {
+    /// The answer to the file `at`, as a session of this process, or from a process of its own where it left for one ([`Session::only_imports_run`]) or
+    /// ended its session: this one has another way to end than a process. `None` where nothing could be begun for it.
+    fn check(self: &Arc<Self>, at: usize) -> Option<Json> {
+        use slean_rt::session::Ended;
+        let s = &self.files[at];
+        let session = Session::new();
+        session.only_imports_run();
+        // (what it prints is no message of its commands', and it reads nothing)
+        lean_obj::set_streams(&session, [(); 3].map(|()| nobodys_stream()));
+        let running = Running::begins(session.clone());
+        let its = self.clone();
+        let ended = crate::sessions::run_session(&session, move || {
+            let _batch = slean_lean::elab::info_tree::batch::enter_batch();
+            slean_lean::session::ElabSession::run(|| its.work.begun(&its.files[at]))
+        });
+        let is_late = running.late.load(Ordering::Acquire);
+        let why = match ended {
+            Ok(_) if is_late => return Some(timeout_failure(&s.id, self.timeout)),
+            Ok(Ok(Some(r))) => return Some(r),
+            Ok(Ok(None)) => "its header isn't the others'",
+            Ok(Err(Ended::Left)) => session.left_for(),
+            Ok(Err(_)) => "its session ended before it",
+            Err(_) => "no thread could be started for it",
+        };
+        slean_base::logln!("own-process", "{}: {why}", s.id);
+        // (This thread keeps the file's place and does nothing meanwhile: its process works there. It has as many threads as each of those that are checked now can have.)
+        let _place = self.gate.enter("", 1);
+        let now = self.checked_now.load(Ordering::Relaxed).max(1);
+        alone(s, (threads() / now).max(1), self.timeout, |_| {}).ok()
+    }
+}
+
+/// A stream that has nothing to read, and keeps what's written to it for nobody.
+#[cfg(feature = "slean-runtime")]
+fn nobodys_stream() -> Obj {
+    use lean_types::init::system::io::BufferApi as _;
+    use slean_init::system::init::system::io::{mk_ref, of_buffer};
+    let empty = slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY.get();
+    let empty = lean_types::init::system::io::Buffer::mk(empty.clone(), Nat::small(0));
+    of_buffer(mk_ref(empty.into_obj())).into_obj()
+}
+
 /// `Task.Priority.max`: the file runs on one of the pool's threads.
 const PRIO_MAX: usize = 8;
 
-/// The header of the file `code` imported (`processHeaderCore`, as `lean` does).
-fn import_header(
-    code: &str,
-    opts: &lean_types::lean::data::options::Options,
-) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
-    let split = split_header(code, "<batch>")?;
-    let imports = slean_lean::elab::import::header_to_imports(split.header.clone(), true);
-    let is_module = slean_lean::elab::import::header_is_module(&split.header);
-    let r = slean_lean::elab::import::process_header_core(
-        slean_lean::elab::import::header_start_pos(&split.header),
-        imports,
-        is_module,
-        opts.clone(),
-        split.header_messages,
-        split.input_ctx,
-        1024,
-        lean_obj::LArray::from_vec(vec![]),
-        true,
-        Name::str(Name::anonymous(), LString::new("_batch")),
-        LOption::none(),
-        Obj::boxed(0),
-        LOption::some(split.header.clone()),
-        LOption::none(),
-        slean_lean::env::fs_view::Whose::Sleans,
-    )
-    .map_err(|e| {
-        slean_init::system::init::system::io_error::to_string(e)
-            .as_str()
-            .to_string()
-    })?;
-    let (env, msgs) = (r.fst().clone(), r.snd().clone());
-    let errors: Vec<String> = messages_of(&msgs, 0)
-        .into_iter()
-        .filter(|m| m["severity"] == "error")
-        .map(|m| m["text"].as_str().unwrap_or("").to_string())
-        .collect();
-    if !errors.is_empty() {
-        return Err(format!("header: {}", errors.join("; ")));
-    }
-    // An import clears the flag that a process sets once at its start (`withImporting`): set again for the
-    // file's commands, which may import too (`#eval` of `importModules`).
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
-    Ok(env)
-}
-
-/// What the worker's file is elaborated on.
+/// What a worker's files begin with: a header's import (`processHeaderCore`, as `lean` does it).
 struct Work {
-    env: Shared<lean_types::lean::environment::LeanEnvironment>,
-    opts: Shared<lean_types::lean::data::options::Options>,
+    imports: Shared<lean_obj::LArray<lean_types::lean::setup::Import>>,
+    is_module: bool,
+    /// The environment, or why there's none.
+    env: Result<Shared<LeanEnvironment>, String>,
+    opts: Shared<Options>,
 }
 
 impl Work {
-    /// Checks the file and reports its result.
+    fn of(read: &Read, opts: Options) -> Work {
+        use slean_lean::elab::import::{header_is_module, header_to_imports, process_header_core};
+        let imports = header_to_imports(read.header.clone(), true);
+        let is_module = header_is_module(&read.header);
+        let work = |env| Work {
+            imports: Shared::new(imports.clone()),
+            is_module,
+            env,
+            opts: Shared::new(opts.clone()),
+        };
+        if read.is_wrong() {
+            // (`lean` ends before it imports anything, and an import can run code)
+            return work(Err("its header can't be read".into()));
+        }
+        let imported = process_header_core(
+            slean_lean::elab::import::header_start_pos(&read.header),
+            imports.clone(),
+            is_module,
+            opts.clone(),
+            no_messages(),
+            read.input.clone(),
+            1024,
+            lean_obj::LArray::from_vec(vec![]),
+            true,
+            // (`lean`'s for a file of which it can't tell a module's name)
+            Name::str(Name::anonymous(), LString::new("_stdin")),
+            LOption::none(),
+            Obj::boxed(0),
+            LOption::none(),
+            LOption::none(),
+            slean_lean::env::fs_view::Whose::Sleans,
+        );
+        let env = imported.map_err(said_of).and_then(|r| {
+            // (what's said of a module that's deprecated goes by each file's header: `said_of_imports`)
+            let is_error = |m: &Json| m["severity"] == "error";
+            match messages_of(r.snd()).into_iter().find(is_error) {
+                Some(e) => Err(e["text"].as_str().unwrap_or_default().to_string()),
+                None => Ok(Shared::new(r.fst().clone())),
+            }
+        });
+        // An import clears the flag that a process sets once at its start (`withImporting`): set again for the
+        // file's commands, which may import too (`#eval` of `importModules`).
+        slean_lean::data::util::importing_flag::enable_initializers_execution();
+        work(env)
+    }
+
+    /// The answer to a file that begins with this import in the bound session; `None` where it imports something else.
+    #[cfg(feature = "slean-runtime")]
+    fn begun(&self, s: &Snippet) -> Option<Json> {
+        let started = Instant::now();
+        let env = self.env.as_ref().ok().map(|env| env.get());
+        let read = match Read::of(&s.code, env) {
+            Ok(read) => read,
+            Err(e) => return Some(failure(&s.id, &e, ms(started))),
+        };
+        let begins = |env: &LeanEnvironment| {
+            slean_lean::elab::import::noted(as_just_imported(env.clone()), self.opts.get())
+        };
+        self.answer(s, &read, started, begins)
+    }
+
+    /// The answer to a file whose header is `read`, which `begins` with this import as that says; `None` where it imports something else.
+    fn answer(
+        &self,
+        s: &Snippet,
+        read: &Read,
+        started: Instant,
+        begins: impl FnOnce(&LeanEnvironment) -> LeanEnvironment,
+    ) -> Option<Json> {
+        use slean_lean::elab::import::{header_is_module, header_to_imports, same_imports};
+        let ends_with = |said| Some(ended_with(&s.id, said, started));
+        if read.is_wrong() {
+            return ends_with(messages_of(&read.said));
+        }
+        let imports = header_to_imports(read.header.clone(), true);
+        let is_its = same_imports(self.imports.get(), &imports);
+        if !is_its || self.is_module != header_is_module(&read.header) {
+            return None;
+        }
+        match &self.env {
+            Err(e) => ends_with(vec![read.not_imported(e)]),
+            Ok(env) => Some(self.check(s, read, begins(env.get()), started)),
+        }
+    }
+
+    /// Checks the file, which has the process alone, and reports its result.
     fn run(&self, s: &Snippet) {
-        emit(&json!({"start": true}));
+        emit(&json!({"start": 0}));
         // spec 033 FR7: the file in a session of its own, which the worker's watch interrupts (with the tasks
         // the file starts) once it runs past the limit.
-        let session = slean_rt::session::Session::new();
-        let started = Instant::now();
-        *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running {
-            started,
-            session: session.clone(),
-            late: false,
-        });
+        let session = Session::new();
+        let running = Running::begins(session.clone());
+        let started = running.started;
         // spec 006 FR13: in an elaboration session, as every file.
         let r = session
             .run(|| {
                 // (the batch elaboration's flag is the session's own: spec 017 FR48's hits and stores, as in the worker's own)
                 let _batch = slean_lean::elab::info_tree::batch::enter_batch();
-                slean_lean::session::ElabSession::run(|| self.check(s))
+                slean_lean::session::ElabSession::run(|| {
+                    let env = self.env.as_ref().ok().map(|env| env.get());
+                    let answer = Read::of(&s.code, env)
+                        .map(|read| self.answer(s, &read, started, LeanEnvironment::clone));
+                    let other = || failure(&s.id, "its header is another each time", ms(started));
+                    match answer {
+                        Ok(answer) => answer.unwrap_or_else(other),
+                        Err(e) => failure(&s.id, &e, ms(started)),
+                    }
+                })
             })
             .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
-        let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take();
-        let r = if running.is_some_and(|r| r.late) {
+        let r = if running.late.load(Ordering::Acquire) {
             let timeout =
                 std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
             emit(&json!({"result": timeout_failure(&s.id, Some(timeout))}));
+            is_over();
             // Its tasks, interrupted with it, may go on: the worker ends without them.
             slean_rt::ending::process_exit(0);
         } else if let Some(code) = session.exit_code() {
@@ -870,55 +1239,48 @@ impl Work {
         emit(&json!({"result": r}));
     }
 
-    /// One file's commands elaborated on the imported environment (`Lean.Elab.process`).
-    fn check(&self, s: &Snippet) -> Json {
-        let started = Instant::now();
-        let file_name = "<file 0>";
-        let split = match split_header(&s.code, file_name) {
-            Ok(x) => x,
-            Err(e) => return failure(&s.id, &e, ms(started)),
-        };
-        let line_offset = s.code[..split.body_start].matches('\n').count();
-        let body = &s.code[split.body_start..];
+    /// One file's commands, behind its header, elaborated on `env`, the import (`Lean.Elab.IO.processCommands`).
+    fn check(&self, s: &Snippet, read: &Read, env: LeanEnvironment, started: Instant) -> Json {
+        use lean_types::lean::elab::command::StateApi as _;
+        use lean_types::lean::elab::frontend::StateApi as _;
+        let opts = self.opts.get();
         // spec 014 FR103: the text is at work until the answer is there, whose axioms go by what it asks for: each constant that
         // nobody checked is one. (With `--kernel-replay` the kernel checks them all.)
-        let text = AtWork::file(|| asks_for_unchecked(&s.code, self.opts.get()));
+        let text = AtWork::file(|| asks_for_unchecked(&s.code, opts));
         let replay = KERNEL_REPLAY.load(Ordering::Relaxed);
         let asks = text.as_ref().is_some_and(AtWork::asks);
         // spec 033 FR12: what the file declares, also what its last environment lacks
-        let claims = slean_lean::env::claims::Recording::of_process();
-        let r = slean_lean::elab::frontend::process(
-            LString::new(body),
-            self.env.get().clone(),
-            self.opts.get().clone(),
-            LOption::some(LString::new(file_name)),
+        let claims = slean_lean::env::claims::Recording::of_all();
+        let said = read.said_of_imports(&env, opts);
+        let state = slean_lean::elab::command::mk_state(env.clone(), no_messages(), opts.clone());
+        let r = slean_lean::elab::frontend::io_process_commands(
+            read.input.clone(),
+            read.behind.clone(),
+            state,
         );
-        let (env_after, msgs) = match r {
-            Ok(p) => (p.fst().clone(), p.snd().clone()),
-            Err(e) => {
-                let e = slean_init::system::init::system::io_error::to_string(e);
-                return failure(&s.id, e.as_str(), ms(started));
-            }
+        let ended = match r {
+            Ok(ended) => ended.command_state().clone(),
+            Err(e) => return failure(&s.id, &said_of(e), ms(started)),
         };
-        let mut messages = messages_of(&msgs, line_offset);
+        let env_after = ended.env().clone();
+        let mut messages = messages_of(&said);
+        messages.extend(messages_of(ended.messages()));
         // spec 014 FR99, FR103, FR105: what `lean` asks at the end of a run, and that it's the batch's import still which the file's
         // declarations are judged over
         use slean_lean::env::module_data::{check_declared, check_goes_on};
-        let end = check_goes_on(&env_after, self.env.get())
-            .and_then(|()| check_declared(&env_after, Some(self.env.get()), asks));
+        let end = check_goes_on(&env_after, &env)
+            .and_then(|()| check_declared(&env_after, Some(&env), asks));
         if let Err(e) = end {
-            let e = slean_init::system::init::system::io_error::to_string(e);
             messages.push(json!({
                 "severity": "error", "line": 1, "column": 0,
-                "text": e.as_str(),
+                "text": said_of(e),
             }));
         }
         let _text = text.filter(|_| !replay);
         // `--kernel-replay`: what the file declared checked again by the kernel, from the imported
         // environment (`Lean.Kernel.Environment.replay`, as `leanchecker` does), whatever options
         // or metaprograms added it (`debug.skipKernelTC`, `addDecl` from `run_cmd`).
-        let judged =
-            slean_lean::env::claims::judge(self.env.get(), &env_after, &claims.finish(), replay);
+        let judged = slean_lean::env::claims::judge(&env, &env_after, &claims.finish(), replay);
         if let Some(e) = judged.kernel {
             messages.push(json!({
                 "severity": "error", "line": 1, "column": 0,
@@ -983,9 +1345,35 @@ fn ms(started: Instant) -> f64 {
     (started.elapsed().as_secs_f64() * 1e6).round() / 1e3
 }
 
-/// A message log as JSON, lines shifted down by `line_offset` (the header's lines).
-fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) -> Vec<Json> {
+fn no_messages() -> MessageLog {
+    slean_lean::lean_globals::lean::message::EMPTY.get().clone()
+}
+
+/// The answer to a file that `lean` ends before its first command.
+fn ended_with(id: &Json, messages: Vec<Json>, started: Instant) -> Json {
+    let errors = messages.iter().filter(|m| m["severity"] == "error").count();
+    json!({
+        "id": id,
+        "ok": false,
+        "errors": errors,
+        "sorry": false,
+        "messages": messages,
+        "elapsedMs": ms(started),
+    })
+}
+
+fn message(severity: &str, at: &lean_types::lean::data::position::Position, text: &str) -> Json {
     use lean_types::lean::data::position::PositionApi as _;
+    json!({
+        "severity": severity,
+        "line": at.line().to_small().unwrap_or(0),
+        "column": at.column().to_small().unwrap_or(0),
+        "text": text,
+    })
+}
+
+/// A message log as JSON.
+fn messages_of(log: &MessageLog) -> Vec<Json> {
     use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
     slean_lean::data::vocab::message::to_array(log)
         .iter()
@@ -995,12 +1383,9 @@ fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) 
                 MessageSeverity::Warning => "warning",
                 _ => "information",
             };
-            json!({
-                "severity": severity,
-                "line": msg.pos().line().to_small().unwrap_or(0) + line_offset,
-                "column": msg.pos().column().to_small().unwrap_or(0),
-                "text": slean_lean::data::vocab::message_format::message_to_string(msg.data().clone()).as_str(),
-            })
+            let text =
+                slean_lean::data::vocab::message_format::message_to_string(msg.data().clone());
+            message(severity, msg.pos(), text.as_str())
         })
         .collect()
 }
@@ -1022,5 +1407,6 @@ mod tests {
         assert_ne!(commented("import A\n"), commented("import B\n"));
         assert_eq!(commented("import A\n"), imports_of("import A\n"));
         assert_ne!(commented("module\nimport A\n"), commented("import A\n"));
+        assert_eq!(imports_of("/- no end\nimport A\n"), None);
     }
 }

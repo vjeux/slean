@@ -47,6 +47,7 @@ engines/slean-os/src/start.rs	start	libc::sigfillset	process	a set of signals fo
 engines/slean-os/src/start.rs	start	libc::waitpid	subprocess-only	a new process that couldn't become its program
 engines/slean-os/src/lib.rs	allow_many_open_files	extern "C" fn _setmaxstdio	process	as `setrlimit`, for the C library's streams on Windows
 engines/slean-os/src/lib.rs	raise	libc::getrlimit	process	the process's own limit, asked by `lake` before the first module runs in it (spec 031 FR149)
+engines/slean-os/src/lib.rs	leaves_nothing_when_it_crashes	libc::setrlimit	subprocess-only	a limit of `slean check`'s own worker processes, set before their first file
 engines/slean-os/src/lib.rs	raise	libc::setrlimit	process	the process's own limit, raised by `lake` before the first module runs in it (spec 031 FR149)
 engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use

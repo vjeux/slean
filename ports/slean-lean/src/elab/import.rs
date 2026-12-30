@@ -1449,7 +1449,7 @@ pub mod lean_consts {
 /// any session, then finds their declarations in the session's own environment (a session taking
 /// an import base enters no interpreter while importing, and another session's, the one recorded
 /// last, may lack them).
-fn noted(env: LeanEnvironment, opts: &Options) -> LeanEnvironment {
+pub fn noted(env: LeanEnvironment, opts: &Options) -> LeanEnvironment {
     let _ = note_session_env(&env, opts);
     env
 }

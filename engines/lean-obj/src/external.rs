@@ -318,6 +318,11 @@ impl<T: ManagedValue> ManagedClass<T> {
         }
     }
 
+    /// spec 044 FR61: what an object of this class holds is the same for all sessions of a process.
+    pub fn is_everyones(&self) {
+        slean_rt::session::is_everyones(self.class as *mut lean_external_class);
+    }
+
     /// An object with the constructor's number `tag` and three fields, the last of which owns `v`: it stays for good, and the two others are numbers until
     /// [`ManagedClass::fill_two`] gives them something else (`slean_rt::given`).
     pub fn three_for_good(&self, tag: u8, fields: [usize; 2], v: T) -> Obj {

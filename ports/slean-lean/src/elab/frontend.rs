@@ -694,8 +694,8 @@ fn check_imports(
         return written.map(crate::env::module_data::import_of).transpose();
     };
     let env = r.cmd_state().env();
-    let header = crate::parser::safe::module::parse_header_again(input.clone(), env.clone())?;
-    let header = lean_types::init::prelude::TSyntax::mk(header);
+    let read = crate::parser::safe::module::parse_header_in(input.clone(), env.clone())?;
+    let header = lean_types::init::prelude::TSyntax::mk(read.fst().clone());
     let setup = setup_q.get();
     let is_module =
         crate::elab::import::header_is_module(&header) || setup.is_some_and(|s| s.is_module());
