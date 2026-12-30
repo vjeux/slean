@@ -52,12 +52,7 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> Cow<'a, Path> {
     } else {
         p
     };
-    if !p.is_absolute()
-        && let Some(r) = slean_rt::session::resolve(p)
-    {
-        return Cow::Owned(r);
-    }
-    Cow::Borrowed(p)
+    slean_rt::session::resolve(p).map_or(Cow::Borrowed(p), Cow::Owned)
 }
 
 /// An import begins on the calling thread, finding its modules in `roots`.
@@ -87,6 +82,7 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
         i.since.store(n, Ordering::Release);
         *r = (n, Arc::new(roots));
     });
+    slean_tables::begins();
 }
 
 /// [`begin_import_in`] the search path (`Lean.searchPathRef`).

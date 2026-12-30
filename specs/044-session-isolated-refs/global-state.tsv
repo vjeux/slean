@@ -2797,7 +2797,7 @@ slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
 slean-rt-core	stack_overflow::others	THEIRS	once	process	the signal handler of a library that was loaded, which slean's hands on to: the process's, as the library is
 slean-lean	grind::types_solvers::own_solvers	OWN	once	immutable	which functions are the `internalize`s of `grind`'s own solvers, by where their code is: the binary's, the same whatever ran before
-slean-tables	crate	MINE	lock	session-scoped	the tables of `simp`'s lemmas and of the instances that the file's import has (spec 012 FR5), from which others go on while it runs
+slean-tables	crate	MINE	static	session-scoped	the tables of `simp`'s lemmas and of the instances that the file's import has (spec 012 FR5), from which others go on while it runs, and its hold of those that were made last, with all files that run (FR16)
 slean-tables	kinds	INSTANCES	static	process	what each module's entries put where, by the address of their array, which is never freed, and the tables of the files that run (spec 012 FR5, FR16): each table is the one that the file's own import makes, whoever ran before
 slean-tables	kinds	SIMP_LEMMAS	static	process	the same of the sets of `simp` lemmas
 slean-tables	tree	NO_ELEMENTS	lazy	immutable	the array without elements that all nodes of a tree share, a closed term in Lean

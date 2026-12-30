@@ -36,7 +36,7 @@ the later one does (`given_again`), whoever asked, and in whichever order. So on
 | `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `75f714ee` |
 | the same: of an environment that a process keeps | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
 | `given_again`: which imports an answer is for: `began ≤ a.found` | `ports/slean-lean/src/env/session_base.rs` `base_of` | `54936317` |
-| `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ce48542c` |
+| `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ae6fc1cf` |
 | the same: of a program that goes through the imports itself | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `af6a7adb` |
 
 What's taken for granted (`Files.stays`): a path that has led to another version meanwhile doesn't lead back to the one before; and a file is the same version if its identity is, where the

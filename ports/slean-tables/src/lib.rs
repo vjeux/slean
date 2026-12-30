@@ -11,9 +11,10 @@
 //! That's for files that run beside each other. One that has nobody beside it makes its tables as Lean does ([`lean_obj::session::has_company`]): what each module puts
 //! where takes as long to work out as a file's tables, and it would be for nobody, as a table goes with its file.
 //!
-//! Nobody has to say how long such a table stays, or how many: the file's session holds it ([`MINE`]), and it goes when the file ends. Its nodes are
-//! counted objects as any other, and go with the last table that has them. They lead to the entries of their files' own modules, and to keys that are the
-//! build's own copies ([`Own`]): to nothing of a module that only another file has.
+//! Nobody has to say how long such a table stays, or how many: the file's session holds it ([`MINE`]), and it goes when the file ends. And the last one of
+//! each extension is held by all files that run ([`begins`]): so whoever makes a table finds one to go on from, however short the others' files are. Its
+//! nodes are counted objects as any other, and go with the last table that has them. They lead to the entries of their files' own modules, and to keys that
+//! are the build's own copies ([`Own`]): to nothing of a module that only another file has.
 
 #![forbid(unsafe_code)]
 
@@ -32,7 +33,7 @@ use lean_types::lean::scoped_env_extension::{Entry, EntryView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
 use slean_base::slots::Slots;
-use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, RwLockReadGuard};
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock, RwLockReadGuard};
 use slean_rt::containers::key::Key as _;
 use slean_rt::containers::phash_map::{self, Change, Turn};
 use std::sync::Weak;
@@ -309,7 +310,7 @@ impl Lasts {
     }
 }
 
-/// The tables of the files that run, by the extension that each is of.
+/// The tables that somebody holds, by the extension that each is of.
 type Running = FxHashMap<u64, Vec<Weak<Table>>>;
 
 struct Store {
@@ -317,20 +318,61 @@ struct Store {
     running: Mutex<Running>,
 }
 
-/// The tables that this session's file has: by kind and extension.
-static MINE: SessionLocal<Mutex<FxHashMap<(usize, u64), Arc<Table>>>> = SessionLocal::new();
+/// The tables of a kind that were made last, by the extension that each is of. All files that run hold them together, and they go with the last of these
+/// ([`begins`]).
+#[derive(Default)]
+struct Latest(Mutex<FxHashMap<u64, Arc<Table>>>);
+
+/// What this session's file holds.
+#[derive(Default)]
+struct Mine {
+    /// Its own tables: by kind and extension.
+    own: Mutex<FxHashMap<(usize, u64), Arc<Table>>>,
+    /// With all others that run, once its import has begun.
+    latest: OnceLock<[Arc<Latest>; 2]>,
+}
+
+static MINE: SessionLocal<Mine> = SessionLocal::new();
+
+/// spec 012 FR16: the calling thread's file begins an import. From now on until it ends it holds the tables that were made last, together with all others
+/// that run. So they're there as long as each file begins before all others have ended.
+///
+/// (A small file has its own table for a moment alone, between its import and its end. Of a thousand of them hardly one found another one's to go on from,
+/// but for the sessions that had ended and that nobody had freed yet.)
+pub fn begins() {
+    if lean_obj::session::shares_process() {
+        let latest = || [&SIMP_LEMMAS, &INSTANCES].map(|kind| kind.known.latest());
+        MINE.with(|mine| _ = mine.latest.get_or_init(latest));
+    }
+}
 
 /// What's known of a [`Kind`]: nothing once the program has freed a region (`Environment.freeRegions`). Its bytes may be others from then on (spec 003
 /// FR17).
 pub struct Known {
     store: OnceLock<Store>,
+    latest: Mutex<Weak<Latest>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Known {
     pub const fn new() -> Known {
         Known {
             store: OnceLock::new(),
+            latest: Mutex::new(Weak::new()),
         }
+    }
+
+    /// The tables that were made last, for the caller to hold.
+    fn latest(&self) -> Arc<Latest> {
+        let mut its = lock(&self.latest);
+        its.upgrade().unwrap_or_else(|| {
+            let new = Arc::default();
+            *its = Arc::downgrade(&new);
+            new
+        })
     }
 
     fn store(&self) -> Option<&Store> {
@@ -905,7 +947,7 @@ impl Store {
     /// The table of a running file of the extension `ext` that's most like one of the modules in `set`: the one with the fewest entries in
     /// modules that only one of the two has.
     fn nearest(&self, ext: u64, set: &[u64], all: usize) -> Option<Arc<Table>> {
-        let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+        let mut running = lock(&self.running);
         let its = running.entry(ext).or_default();
         its.retain(|t| t.strong_count() > 0);
         let tables: Vec<Arc<Table>> = its.iter().filter_map(Weak::upgrade).collect();
@@ -1014,15 +1056,15 @@ impl Kind {
                 "a table of {} modules with entries: {made} of its lists of entries are another file's no more",
                 table.modules.len()
             );
-            // (others go on from it as long as this file runs)
-            let mut running = store.running.lock().unwrap_or_else(|e| e.into_inner());
-            running.entry(ext).or_default().push(Arc::downgrade(&table));
-            drop(running);
+            // (others go on from it as long as somebody holds it: this file, or all that run, until the next one is made)
+            let entry = Arc::downgrade(&table);
+            lock(&store.running).entry(ext).or_default().push(entry);
+            let latest = lock(&self.known.latest).upgrade();
+            let before = latest.and_then(|latest| lock(&latest.0).insert(ext, table.clone()));
+            // (with none of these locks held: what nobody else has of it is taken apart)
+            drop(before);
             let kind = self as *const Kind as usize;
-            MINE.with(|mine| {
-                let mut mine = mine.lock().unwrap_or_else(|e| e.into_inner());
-                mine.insert((kind, ext), table)
-            });
+            MINE.with(|mine| lock(&mine.own).insert((kind, ext), table));
             Some(Imported { state, scoped })
         })
     }
