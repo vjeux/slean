@@ -190,7 +190,9 @@ fn walked(lean: &Path, work: &Path, file: &str, error: Option<&str>) -> Result<W
         let (said, _) = line.split_once(what)?;
         said.rsplit(' ').next()?.parse().ok()
     };
-    let lines: Vec<&str> = err.lines().filter(|l| l.starts_with("walk: ")).collect();
+    // (what an import read ahead has a line of its own, which says of no load)
+    let lines = err.lines().filter(|l| l.starts_with("walk: "));
+    let lines: Vec<&str> = lines.filter(|l| l.contains(" loads, ")).collect();
     let of = |what: &str| lines.first().and_then(|l| before(l, what));
     let packs = err.lines().filter(|l| l.starts_with("pack: "));
     let packs = packs.filter(|l| before(l, " parts gone through").is_some_and(|n| n > 1));
