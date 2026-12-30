@@ -848,6 +848,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
                 None => None,
             };
+            // spec 004 FR98.
+            if slean.as_ref().is_some_and(|its| its.sanitizer) {
+                crate::checks::many_open_files();
+            }
             Ctx::new(
                 work.clone(),
                 jobs,
