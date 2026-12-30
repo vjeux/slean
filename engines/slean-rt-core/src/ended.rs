@@ -7,6 +7,7 @@
 //! it all, and the threads that run modules help it ([`free_one`]) when more sessions end than it can free.
 
 use crate::lean::{lean_dec, lean_object};
+use slean_base::regions::Kept;
 use slean_base::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::any::Any;
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -17,12 +18,28 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub(crate) struct Left {
     /// The session, if it was freed.
     pub(crate) id: Option<u64>,
-    /// References to objects: its own cells, what was handed to it, its streams.
-    pub(crate) objects: Vec<usize>,
+    /// Its own cells, what was handed to it, and what its tasks held.
+    pub(crate) objects: Vec<Kept<Objects>>,
+    /// Its streams, which the runtime made itself: nothing that they lead to lies in a region. So they always go, and with each of them an open file: a build whose modules
+    /// free regions would have three more for each module else, until the system gives no more.
+    pub(crate) streams: Vec<Objects>,
     /// What its locals keep.
     pub(crate) locals: HashMap<usize, Arc<dyn Any + Send + Sync>>,
     /// spec 044 FR58: the threads that ran something of it: what's freed here lies in their heaps.
     pub(crate) workers: RanOn,
+}
+
+/// References to objects of Lean's, 0 for none. All that these lead to is read as they go, the names in a module's file, too: so they're [`Kept`], and forgotten where a region was freed since
+/// their session began (spec 003 FR17).
+pub(crate) struct Objects(pub(crate) Vec<usize>);
+
+impl Drop for Objects {
+    fn drop(&mut self) {
+        for o in self.0.drain(..).filter(|&o| o != 0) {
+            // SAFETY: a reference that the session held, taken out of it once and released once.
+            unsafe { lean_dec(o as *mut lean_object) };
+        }
+    }
 }
 
 /// spec 044 FR58: who did something of a run: the task manager's workers, by number, and the threads of the desks (spec 010 FR116).
@@ -53,6 +70,7 @@ impl Share {
         let mut all = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         all.id = all.id.or(left.id);
         all.objects.extend(left.objects);
+        all.streams.extend(left.streams);
         all.locals.extend(left.locals);
         all.workers.of_tasks.extend(left.workers.of_tasks);
         all.workers.of_desks.extend(left.workers.of_desks);
@@ -69,10 +87,8 @@ impl Drop for Share {
 impl Left {
     /// Frees it, and what other crates keep for the session ([`on_session_end`]).
     fn free(self) {
-        for o in self.objects.into_iter().filter(|&o| o != 0) {
-            // SAFETY: a reference that the session held, taken out of it once and released once.
-            unsafe { lean_dec(o as *mut lean_object) };
-        }
+        drop(self.objects);
+        drop(self.streams);
         drop(self.locals);
         if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
             forget(id);
@@ -134,10 +150,8 @@ pub(crate) fn keep(left: Left) {
 /// a promise can run Lean code.)
 pub fn free_elsewhere(what: Arc<dyn Any + Send + Sync>) {
     keep(Left {
-        id: None,
-        objects: Vec::new(),
         locals: HashMap::from([(0, what)]),
-        workers: RanOn::default(),
+        ..Left::default()
     });
 }
 
