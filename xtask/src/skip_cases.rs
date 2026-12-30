@@ -45,6 +45,10 @@ pub const USAGE: &str = "  skip-cases [--toolchain DIR] [--stock DIR] [--filter 
       modules kept wrongly.
 ";
 
+/// How often stock Lean runs a module again that's said to vary by itself, until it says something else ([`Comes::Varies`]). (Once was too few: on Dec 30, 2026, three of five
+/// checks were wrong by that, two beside others and one alone.)
+const TRIES: usize = 20;
+
 /// What comes of the last module.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Comes {
@@ -334,7 +338,18 @@ fn wrong(
         let now = side.run(last)?;
         came.push(differs(&before.ok_or("no module")?, &now));
         if !side.is_slean {
-            varies = differs(&now, &side.run(last)?).is_some();
+            // (tasks that race may come in the same order twice, on a busy machine or by chance)
+            let again = if case.comes == Comes::Varies {
+                TRIES
+            } else {
+                1
+            };
+            for _ in 0..again {
+                varies = varies || differs(&now, &side.run(last)?).is_some();
+                if varies {
+                    break;
+                }
+            }
         }
     }
     let [stock, slean] = &came[..] else {
