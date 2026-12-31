@@ -154,7 +154,7 @@ const WORKSPACES: &[Workspace] = &[
         &[
             (
                 "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-lm\"]\n@[default_target] lean_lib G where\n  plugins := #[`@/W:shared]\n",
+                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-L.\"]\n@[default_target] lean_lib G where\n  plugins := #[`@/W:shared]\n",
             ),
             T,
         ],
@@ -246,7 +246,7 @@ const WORKSPACES: &[Workspace] = &[
         &[
             (
                 "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-lm\"]\nlean_lib G where\n  plugins := #[`@/W:shared]\n",
+                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-L.\"]\nlean_lib G where\n  plugins := #[`@/W:shared]\n",
             ),
             G,
         ],

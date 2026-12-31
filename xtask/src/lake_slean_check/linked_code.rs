@@ -129,7 +129,7 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "Lean code in a library below",
-            two("  moreLinkArgs := #[\"-lm\"]\n"),
+            two("  moreLinkArgs := #[\"-L.\"]\n"),
             of_two("n + 1"),
             edit_lean(),
         ),
@@ -147,7 +147,7 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "C code of a library below",
-            two("  moreLinkArgs := #[\"-lm\"]\n"),
+            two("  moreLinkArgs := #[\"-L.\"]\n"),
             of_two("answer n"),
             edit_c(),
         ),
