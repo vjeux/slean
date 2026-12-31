@@ -51,9 +51,14 @@ impl PackSrc {
     /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
     /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
+        let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
+        PackSrc::of(path, pack)
+    }
+
+    /// [`PackSrc::open`] of the `pack` that somebody has opened at `path`.
+    pub fn of(path: &Path, pack: Arc<Pack>) -> std::result::Result<Arc<PackSrc>, String> {
         static PACKS: slean_base::open_cache::OpenCache<PathBuf, usize, PackSrc> =
             slean_base::open_cache::OpenCache::new(8);
-        let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
         // (what is kept holds its pack: while it lives, no other pack is at that address)
         let at = Arc::as_ptr(&pack) as usize;
         PACKS.get_or_open(path.to_path_buf(), at, || {

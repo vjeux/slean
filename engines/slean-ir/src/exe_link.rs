@@ -97,9 +97,8 @@ fn static_symbols(lib_dir: &Path) -> Result<Arc<FxSet<String>>, String> {
     for flag in STATIC_LIBS {
         let path = lib_dir.join(format!("lib{}.a", flag.trim_start_matches("-l")));
         let why = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-        let file = std::fs::File::open(&path).map_err(|e| why(&e))?;
-        let cache = object::read::ReadCache::new(file);
-        let archive = object::read::archive::ArchiveFile::parse(&cache).map_err(|e| why(&e))?;
+        let bytes = whole(&path)?;
+        let archive = object::read::archive::ArchiveFile::parse(&bytes[..]).map_err(|e| why(&e))?;
         let index = archive.symbols().map_err(|e| why(&e))?;
         for s in index.ok_or_else(|| why(&"no index"))? {
             let s = s.map_err(|e| why(&e))?;
@@ -1688,6 +1687,16 @@ fn units_of<'a>(
     places.iter().map(of).collect()
 }
 
+/// All of the library at `path`, one of the toolchain's, mapped: whoever wants its names reads them all. (Until Dec 31, 2026 each of `libleanshared`'s 115,000 names was a seek and a read
+/// of its own, for each program that imports Lean.) Where the system gives the process no mapping more, it's read into memory.
+fn whole(path: &Path) -> Result<Box<dyn std::ops::Deref<Target = [u8]>>, String> {
+    if let Some(map) = slean_olean::archive::map_readonly(path) {
+        return Ok(Box::new(map));
+    }
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Box::new(bytes))
+}
+
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
 /// many executables in one).
 pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
@@ -1707,9 +1716,8 @@ pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
         .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
     {
         use object::read::Object as _;
-        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let cache = object::read::ReadCache::new(file);
-        let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+        let bytes = whole(path)?;
+        let f = object::File::parse(&bytes[..]).map_err(|e| format!("{}: {e}", path.display()))?;
         // (those that slean has no native code for lie in a section of their own: xtask's `win_dll`)
         use object::read::ObjectSection as _;
         let lacks = f.section_by_name(".lacks");
@@ -1741,9 +1749,8 @@ pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
             .insert(path.to_path_buf(), syms.clone());
         return Ok(syms);
     }
-    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let cache = cranelift_object::object::read::ReadCache::new(file);
-    let f = cranelift_object::object::File::parse(&cache)
+    let bytes = whole(path)?;
+    let f = cranelift_object::object::File::parse(&bytes[..])
         .map_err(|e| format!("{}: {e}", path.display()))?;
     // A Mach-O library's exports are its symbol table's global definitions, named with a leading
     // underscore (spec 035 FR7).
