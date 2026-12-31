@@ -116,8 +116,12 @@ fn called(name: &str) -> String {
 
 /// Gives `toolchain`, one for macOS, the libraries: with the names that official Lean's have of the modules in `host`, the toolchain for this machine that its
 /// core comes from, or itself, as the `lean` there says them; and with the functions that slean's own `libleanshared` has besides: C code calls
-/// the runtime by those.
+/// the runtime by those. One that has no `libleanshared` gets none: that's the toolchain that only trains (spec 035 FR10), and nobody links a library against that.
 pub fn add(toolchain: &Path, host: &Path) -> Result<(), String> {
+    let library = toolchain.join("lib/lean").join(ALL);
+    if !library.is_file() {
+        return Ok(());
+    }
     let (lean, core) = (host.join("bin/lean"), host.join("lib/lean"));
     let mut lean = Command::new(lean);
     let said = lean.arg("--slean-library-names").arg(core).output();
@@ -139,7 +143,6 @@ pub fn add(toolchain: &Path, host: &Path) -> Result<(), String> {
         };
         names.insert(name.to_string(), is);
     }
-    let library = toolchain.join("lib/lean").join(ALL);
     let data = crate::symbols::object_data_symbols(&library)?;
     for name in crate::shared_lib::called_by_c(&library)? {
         if !data.contains_key(&name) {
@@ -696,6 +699,16 @@ mod tests {
                 assert!(path.with_file_name(beside).is_file(), "{file}: {to}");
             }
         }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 035 FR10: the toolchain that only trains has no `libleanshared`, and is made without these. (An Apple Silicon release begins with one: no other build has none.)
+    #[test]
+    fn a_toolchain_that_only_trains_has_none() {
+        let root = std::env::temp_dir().join(format!("slean-trains-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("lib/lean")).unwrap();
+        add(&root, &root).unwrap();
+        assert!(!root.join(DIRECTORY).exists());
         std::fs::remove_dir_all(&root).unwrap();
     }
 

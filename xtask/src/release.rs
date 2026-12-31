@@ -2592,11 +2592,17 @@ fn under_bar(
 }
 
 /// The machine a release is verified on, for its barred steps' lines (olean/db, Dec 16: so that a
-/// slower runner is told apart from a regression): its CPU model and how many threads it runs.
+/// slower runner is told apart from a regression) and for its verdict: its CPU model, how many threads it runs, and on a Mac which macOS, since
+/// an archive is checked on two of them.
 fn machine() -> String {
     let threads = std::thread::available_parallelism()
         .map(usize::from)
         .unwrap_or(0);
+    let said = |program: &str, args: &[&str]| {
+        let o = Command::new(program).args(args).output().ok();
+        let o = o.filter(|o| o.status.success())?;
+        Some(String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
     let model = if cfg!(target_os = "linux") {
         std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| {
             let field = |name: &str| {
@@ -2610,19 +2616,18 @@ fn machine() -> String {
                 .or_else(|| field("CPU part").map(|p| format!("an Arm CPU, part {p}")))
         })
     } else if cfg!(target_os = "macos") {
-        Command::new("sysctl")
-            .args(["-n", "machdep.cpu.brand_string"])
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        said("sysctl", &["-n", "machdep.cpu.brand_string"])
     } else {
         std::env::var("PROCESSOR_IDENTIFIER").ok()
     };
     let model = model
         .filter(|m| !m.is_empty())
         .unwrap_or_else(|| "an unknown CPU".to_string());
-    format!("{model}, {threads} threads")
+    let system = match cfg!(target_os = "macos") {
+        true => said("sw_vers", &["-productVersion"]).map(|v| format!(", macOS {v}")),
+        false => None,
+    };
+    format!("{model}, {threads} threads{}", system.unwrap_or_default())
 }
 
 /// spec 035 FR8, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars, its Lean core one

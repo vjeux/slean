@@ -35,6 +35,7 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+mod early_roots;
 mod elsewhere;
 #[cfg(target_os = "linux")]
 mod few_files;
@@ -8492,6 +8493,20 @@ fn step_183(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 187 of [`run`].
+fn step_187(check: &Check) -> Result<(), String> {
+    // 187. Executables that need their whole library (spec 031 FR151): see [`early_roots`].
+    let dir = check.scratch.join("early-roots");
+    let wrong = early_roots::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        187,
+        "an executable's root runs before what the executable needs is made, where nobody can tell (spec 031 FR151)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 186 of [`run`].
 fn step_186(check: &Check) -> Result<(), String> {
     // 186. One store of packages for a workspace of stock Lake's and one of slean's (spec 017 FR64): see [`shared_store`].
@@ -9123,6 +9138,7 @@ const STEPS: &[Step] = &[
     (182, step_182),
     (183, step_183),
     (186, step_186),
+    (187, step_187),
     (172, step_172),
     (177, step_177),
     (174, step_174),
@@ -9290,7 +9306,10 @@ fn provider_hashes_by_order(s: &str) -> String {
 /// DEC-7, DEC-9), as slean-oracle compares them. A `.slean`'s parts are written under `tmp`.
 fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(), String> {
     use slean_olean::image::Image;
-    std::fs::create_dir_all(tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    // (`module` as a path: `In/Its/Own`)
+    let of = tmp.join(module);
+    let of = of.parent().unwrap_or(tmp);
+    std::fs::create_dir_all(of).map_err(|e| format!("{}: {e}", of.display()))?;
     for part in ["", ".server", ".private"] {
         let name = format!("{module}.olean{part}");
         let bytes = std::fs::read(ours.join(&name))
@@ -9304,6 +9323,8 @@ fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(
             std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
+    // (Windows lets nobody put another file in the place of one that this process has mapped)
+    slean_pack::install::let_go(&ours.join(format!("{module}.slean")));
     let open = |dir: &Path| {
         let f = dir.join(format!("{module}.olean"));
         Image::open_module(&f).map_err(|e| format!("{}: {e}", f.display()))
@@ -11200,9 +11221,16 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
         for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
             let d = scratch.join(format!("{k}-{side}"));
             let _ = std::fs::remove_dir_all(&d);
+            // (stock's clang computes `floor` and `sqrt` in place for a Mac, whatever the file defines, and slean's program runs what's written: DIFFERENCES.md. So stock's is told to do as it's written.)
+            let told = match env == REFERENCE {
+                true => c_library_names::as_written(),
+                false => String::new(),
+            };
             write(
                 &d.join("lakefile.toml"),
-                "name = \"exported\"\ndefaultTargets = [\"exported\"]\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n",
+                &format!(
+                    "name = \"exported\"\ndefaultTargets = [\"exported\"]\n{told}\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n"
+                ),
             )?;
             write(&d.join("B.lean"), &format!("{b}\n"))?;
             write(&d.join("Main.lean"), main)?;
@@ -11337,13 +11365,17 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             ),
         ),
     ];
-    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these in
-    // place, more of them for an ARM Mac. Its program prints the same.)
-    let in_place = match cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
-        true => "ceil, ceilf, fabs, fabsf, floor, floorf, fma, fmaf, round, roundf, sqrt, sqrtf",
+    // (In C a call of the program's `fabs` is a call of Lean's too, and every compiler computes these four in place. Stock Lean's
+    // clang computes more of them for a Mac.)
+    let prints = |in_place| format!("{} [{in_place}] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    let right = prints("fabs, fabsf, sqrt, sqrtf");
+    let stocks = prints(match cfg!(target_vendor = "apple") {
+        true if cfg!(target_arch = "aarch64") => {
+            "ceil, ceilf, fabs, fabsf, floor, floorf, fma, fmaf, round, roundf, sqrt, sqrtf"
+        }
+        true => "ceil, ceilf, fabs, fabsf, floor, floorf, round, roundf, sqrt, sqrtf",
         false => "fabs, fabsf, sqrt, sqrtf",
-    };
-    let right = format!("{} [{in_place}] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    });
     // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
     // of the same.
     let cache = scratch.join("cache").to_string_lossy().into_owned();
@@ -11374,7 +11406,12 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             0 => run_in(&d, &program, &[], &[])?.out,
             _ => String::new(),
         };
-        if ran != right {
+        let right = if env.contains(&REFERENCE) {
+            &stocks
+        } else {
+            &right
+        };
+        if ran != *right {
             wrong.push(format!(
                 "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
                 built.code, built.out, built.err

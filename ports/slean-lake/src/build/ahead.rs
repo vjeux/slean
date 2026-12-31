@@ -155,7 +155,7 @@ fn at_it<R>(pass: &Arc<Pass>, f: impl FnOnce() -> R) -> (R, Vec<Shared<Obj>>, Ve
 }
 
 /// A package's module, or its library, by the names of both: its own, and the package's.
-type Key = [NameKey; 2];
+pub(crate) type Key = [NameKey; 2];
 
 /// The module or the library `of` its package.
 fn key_of(of: &Obj, package: &Obj) -> Key {
@@ -163,7 +163,7 @@ fn key_of(of: &Obj, package: &Obj) -> Key {
 }
 
 /// The module `m`, as the build's store knows it.
-fn module_key(m: &Obj) -> Key {
+pub(crate) fn module_key(m: &Obj) -> Key {
     key_of(m, field(field(m, 0), 0))
 }
 
@@ -385,7 +385,7 @@ fn shared(cx: &Cx<'_>) -> Ctx {
 
 /// Whether the jobs of the module `m` may ask for a target of the lakefile's, or for a library that it loads: Lake's walk does that as it comes back from the module, and such a target
 /// can write what's read after it.
-fn has_targets(m: &Obj) -> bool {
+pub(crate) fn has_targets(m: &Obj) -> bool {
     !md::module_dynlibs(m.clone()).is_empty()
         || !md::module_plugins(m.clone()).is_empty()
         || md::module_should_precompile_imports(m)
@@ -393,7 +393,7 @@ fn has_targets(m: &Obj) -> bool {
 }
 
 /// Whether who imports the module `m`, which the store has, loads its library or another one below it, and so asks for that as [`has_targets`] says.
-fn is_loaded(m: &Obj, cx: &Cx<'_>) -> bool {
+pub(crate) fn is_loaded(m: &Obj, cx: &Cx<'_>) -> bool {
     let below = || {
         let job = fetch::job_for(cx.store, &infos::precompile_imports(m.clone()));
         let done = job.filter(is_done).map(wait);
@@ -734,7 +734,7 @@ impl Walk<'_, '_> {
 }
 
 /// Whether all facets that a module's jobs go through are Lake's own. (A lakefile's facet can take one's name, and do what it likes.)
-fn are_lakes(ctx: &Obj) -> bool {
+pub(crate) fn are_lakes(ctx: &Obj) -> bool {
     let all = [
         &infos::MODULE_INPUT,
         &infos::MODULE_HEADER,

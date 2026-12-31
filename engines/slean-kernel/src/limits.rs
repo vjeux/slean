@@ -57,8 +57,10 @@ fn read_nat_size(value: Option<&std::ffi::OsStr>) -> usize {
 /// occupies one machine word, and so does a one-limb number; [`nat_bytes`]).
 pub const WORD_NAT_BYTES: usize = 8;
 
-/// The stack size kernel threads should get (virtual memory; pages are committed as used).
-pub const STACK_SIZE: usize = 4 << 30;
+/// The stack that a check gets which needs a thread for it (only what's used of it is memory): twice what a thread of Lean's has. Per level of a recursion this kernel takes from a tenth to
+/// not quite twice of what Lean's takes, so it goes at least as deep in one as Lean's. (Not yet in every term that is itself millions of levels deep: spec 014 FR115.) And not more than that,
+/// since a check that goes ever deeper takes about as much memory again beside its stack, until that ends it.
+pub const STACK_SIZE: usize = 2 << 30;
 /// Stack kept free below the recursion limit.
 pub const STACK_MARGIN: usize = 32 << 20;
 

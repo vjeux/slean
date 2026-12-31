@@ -25,11 +25,15 @@ pub const USAGE: &str = "  release elsewhere c-libraries --out DIR [--ref BRANCH
       draft release, which is deleted when all was right; called again, it uploads only what isn't there. Archives and installers
       go into the release's own draft if `release publish --draft` has made it: `--attach` has nothing to upload then, and until it
       has seen the verdict, `--finalize` refuses them. What was right is fetched also when another platform wasn't: then
-      `--platforms` names that one the next time.
+      `--platforms` names that one the next time. Apple Silicon's archive is checked on macOS 15 and on macOS 26, and has a verdict where
+      both were right.
 ";
 
 /// The workflow's file.
 const WORKFLOW: &str = "release-check.yml";
+
+/// Its job that checks Apple Silicon's archive once more, on the newer macOS.
+const ON_THE_NEWER_MAC: &str = "verify-macos-26";
 
 /// What a run of the workflow does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,17 +88,20 @@ impl What {
         all
     }
 
-    /// The jobs of a run for `platforms` that make something, as GitHub names them, each with the artifact that has it.
+    /// The jobs of a run for `platforms` that make something, as GitHub names them, each with the artifact that has it. Apple Silicon's
+    /// verdict has two: that archive has to be right on both versions of macOS.
     fn asked(self, platforms: &[Platform]) -> Vec<(String, String)> {
         let of = |p: &Platform| {
-            (
-                format!("{} ({})", self.name(), p.informal()),
-                self.artifact(*p),
-            )
+            let its = format!("{} ({})", self.name(), p.informal());
+            let twice = self == What::Verify && *p == Platform::DarwinAarch64;
+            let again = twice.then(|| ON_THE_NEWER_MAC.to_string());
+            let artifact = self.artifact(*p);
+            let jobs = [Some(its), again].into_iter().flatten();
+            jobs.map(move |job| (job, artifact.clone()))
         };
         match self {
             What::CLibraries => vec![(self.name().into(), self.name().into())],
-            _ => platforms.iter().map(of).collect(),
+            _ => platforms.iter().flat_map(of).collect(),
         }
     }
 
@@ -347,7 +354,8 @@ fn newest_run(runs: &str, name: &str, since: &str) -> Result<Option<(u64, String
 }
 
 /// Of the jobs `asked` for, each with its artifact, the artifacts of those that were right, and the jobs that weren't; `all`: how each job
-/// of the run ended. A job that is wrong may have left its artifact: `release verify` was right, and what came after it wasn't.
+/// of the run ended. A job that is wrong may have left its artifact: `release verify` was right, and what came after it wasn't. An artifact
+/// that two jobs were asked for is right where both were.
 pub(crate) fn what_was_right(
     all: &[(String, String)],
     asked: &[(String, String)],
@@ -366,7 +374,10 @@ pub(crate) fn what_was_right(
         Some("skipped") | None => format!("{job} (it didn't run)"),
         _ => job.clone(),
     }));
-    (right.into_iter().map(|(_, a)| a.clone()).collect(), names)
+    let mut artifacts: Vec<String> = right.iter().map(|(_, a)| a.clone()).collect();
+    artifacts.dedup();
+    artifacts.retain(|a| wrong.iter().all(|(_, w)| w != a));
+    (artifacts, names)
 }
 
 /// Says how the jobs of `run` go until all have ended: each one's name and how it ended.
@@ -520,6 +531,68 @@ mod tests {
         }
         let call = call(What::CLibraries, "", None, &[]);
         assert!(call.ends_with("--ref main -f what=c-libraries"), "{call}");
+    }
+
+    /// spec 035 FR42: Apple Silicon's archive has a verdict where it was right on macOS 15 and on macOS 26. Neither alone brings one, whichever
+    /// ends first, and a run without the second job doesn't either.
+    #[test]
+    fn apple_silicon_s_archive_is_right_on_both_versions_of_macos() {
+        let mac = [Platform::Windows, Platform::DarwinAarch64];
+        let asked = What::Verify.asked(&mac);
+        let ended = |on_15: &str, on_26: Option<&str>| {
+            let mut all = vec![
+                ("verify (windows)".to_string(), "success".to_string()),
+                ("verify (darwin_aarch64)".to_string(), on_15.to_string()),
+            ];
+            all.extend(on_26.map(|how| (ON_THE_NEWER_MAC.to_string(), how.to_string())));
+            what_was_right(&all, &asked)
+        };
+        let (windows, its) = ("verified-windows", "verified-darwin_aarch64");
+        let both = ended("success", Some("success"));
+        assert_eq!(both, (vec![windows.into(), its.into()], vec![]));
+        for (on_15, on_26, wrong) in [
+            ("success", Some("failure"), vec!["verify-macos-26"]),
+            ("failure", Some("success"), vec!["verify (darwin_aarch64)"]),
+            (
+                "cancelled",
+                Some("failure"),
+                vec!["verify (darwin_aarch64)", "verify-macos-26"],
+            ),
+            ("success", None, vec!["verify-macos-26 (it didn't run)"]),
+        ] {
+            let (right, not) = ended(on_15, on_26);
+            assert_eq!(right, [windows], "{on_15}, {on_26:?}");
+            assert_eq!(not, wrong);
+        }
+        for (what, of) in [(What::Verify, &mac[..1]), (What::Train, &mac[1..])] {
+            assert_eq!(what.asked(of).len(), 1);
+        }
+        // (all platforms: each verdict once)
+        let asked = What::Verify.asked(&What::Verify.platforms());
+        let all = asked
+            .iter()
+            .map(|(job, _)| (job.clone(), "success".to_string()));
+        let (right, wrong) = what_was_right(&all.collect::<Vec<_>>(), &asked);
+        assert!(wrong.is_empty() && asked.len() == 5, "{asked:?}");
+        let each = What::Verify.platforms().into_iter();
+        let each: Vec<_> = each.map(|p| What::Verify.artifact(p)).collect();
+        assert_eq!(right, each);
+
+        let yml = include_str!("../../.github/workflows/release-check.yml");
+        let job = yml.split(&format!("\n  {ON_THE_NEWER_MAC}:\n")).nth(1);
+        let job = job.unwrap();
+        for line in [
+            "    if: inputs.what == 'verify' && contains(fromJSON(inputs.platforms), 'darwin_aarch64')\n",
+            "    needs: files\n",
+            "    runs-on: macos-26\n",
+            "          name: files-darwin_aarch64\n",
+        ] {
+            assert!(job.contains(line), "{line}");
+        }
+        assert!(!job.contains("\n    name:"));
+        // (the same call as on the other machines)
+        let call = "./xtask-\"$PLATFORM\" release verify slean-*-\"$PLATFORM\".tar.zst\n";
+        assert_eq!(yml.matches(call).count(), 2);
     }
 
     /// spec 035 FR42: a release's archives and installers go into its own draft for their check, the rest into the draft of the run's

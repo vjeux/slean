@@ -11,13 +11,8 @@ use crate::ffi::catch;
 use crate::interrupt::{Scope, set_ticks, ticks};
 use lean_obj::{Obj, Shared};
 use slean_base::desks::{Kind, each_of};
-use slean_kernel::limits::STACK_MARGIN;
+use slean_kernel::limits::{STACK_MARGIN, STACK_SIZE};
 use std::cell::Cell;
-
-/// The stack that such a check asks for: twice what a thread of Lean's has. For each level that a recursion goes down,
-/// slean-kernel takes about what Lean's kernel does or less, and keeps [`STACK_MARGIN`] free. (Not more than twice: a check
-/// that goes ever deeper takes ten times as much memory beside its stack, until the stack ends it.)
-const LARGE: usize = 2 << 30;
 
 /// The least stack left that a check is made on when no thread has more for it.
 const LEAST: usize = 4 << 20;
@@ -49,7 +44,7 @@ pub(crate) fn room_to_check() -> Option<usize> {
 /// What `check` says of the objects `of`, as Lean's `Except`: here, and where this thread has too little
 /// stack for it, on a thread with a large one.
 pub(crate) fn enough_for(of: &[&Obj], check: impl Fn(&[&Obj]) -> R<Obj> + Sync) -> Obj {
-    enough_in(LARGE, of, &check)
+    enough_in(STACK_SIZE, of, &check)
 }
 
 /// [`enough_for`] with a stack of `size` bytes, and where no thread has more than the check had here, with what is left

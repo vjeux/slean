@@ -28,7 +28,7 @@ counted before anybody can run it, and until it's over: that's the callers' (`Ta
 | `word_ended`, `word_goesOn`, `word_isOver`, `word_refused`, `word_served` | `engines/slean-rt-core/src/session.rs` `Life::changes` | `9915b254` |
 | `word` | `engines/slean-rt-core/src/session.rs` `Life::is` | `85a492b9` |
 | `word_queued`, `Step.queued`, `queuedMine` | `engines/slean-rt-core/src/session.rs` `Session::task_queued` | `821a3792` |
-| `Step.queued` where it hasn't ended, then `Step.ran`: whoever tells it to leave counts as one of its tasks meanwhile | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
+| `Step.queued` where it hasn't ended, then `Step.ran`: whoever tells it to leave counts as one of its tasks meanwhile | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `2bb1c149` |
 | `word_ran`, `Step.ran`, `ranMine` | `engines/slean-rt-core/src/session.rs` `Session::task_ran` | `e71770fd` |
 | `word_ended`, `Step.ends`, `endsMine` | `engines/slean-rt-core/src/session.rs` `Session::set_ended` | `a2230816` |
 | `Step.ends`, `endsMine`, `hasLooked` | `engines/slean-rt-core/src/task.rs` `end_session` | `4a4f3017` |

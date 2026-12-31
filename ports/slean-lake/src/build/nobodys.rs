@@ -154,6 +154,12 @@ pub(crate) fn is_leans(module: &Name, (ws, names): (&Obj, &Names)) -> bool {
     }
 }
 
+/// The same, where that's known by now: nothing is looked for.
+pub(crate) fn is_known(module: &Name, ws: &Obj) -> bool {
+    let first = root(&lean_types::names::kept(module));
+    crate::config::config_target::is_known_as_leans(&first, ws)
+}
+
 /// What a walk over the imports below a module knows of those that nobody builds.
 #[derive(Default)]
 pub(crate) struct Below {

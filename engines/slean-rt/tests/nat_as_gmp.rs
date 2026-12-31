@@ -174,6 +174,26 @@ fn limbs(r: &mut Random, n: usize) -> Vec<u64> {
     v
 }
 
+/// spec 010 FR2: `==` of the big number `x` with itself, which is one object, and with a copy; and of numbers that have one bit of it otherwise,
+/// in whichever limb, or another sign: none of these is equal to it.
+fn equal_or_not(r: &mut Random, x: &Nat) {
+    let limbs = x.limbs().expect("a big number");
+    let int = |below_zero, limbs: &[u64]| Int::from_parts(below_zero, limbs);
+    let (above, below) = (int(false, limbs), int(true, limbs));
+    let (copy, copy_below) = (Nat::from_limbs(limbs), int(true, limbs));
+    assert!(n::big_eq(x, x) && n::big_eq(x, &copy), "{x:?}");
+    assert!(n::int_big_eq(&below, &below) && n::int_big_eq(&below, &copy_below));
+    assert!(!n::int_big_eq(&above, &below) && !n::int_big_eq(&below, &above));
+    for k in [0, limbs.len() - 1, r.below(limbs.len())] {
+        let mut other = limbs.to_vec();
+        other[k] ^= 1 << r.below(64);
+        let (y, z) = (Nat::from_limbs(&other), int(true, &other));
+        assert!(!n::big_eq(x, &y) && !n::big_eq(&y, x), "{x:?} {y:?}");
+        assert!(!n::int_big_eq(&above, &int(false, &other)));
+        assert!(!n::int_big_eq(&below, &z) && !n::int_big_eq(&z, &below));
+    }
+}
+
 /// Every operation on one pair of numbers of `n` and `m` limbs, beside GMP.
 fn compare(gmp: &Gmp, r: &mut Random, n: usize, m: usize) {
     let x = Natural::from_limbs(limbs(r, n));
@@ -225,6 +245,9 @@ fn compare(gmp: &Gmp, r: &mut Random, n: usize, m: usize) {
         assert_eq!(n::big_le(&p, &q), order <= 0, "≤ {}", what());
         assert_eq!(n::big_lt(&p, &q), order < 0, "< {}", what());
         assert_eq!(n::big_eq(&p, &q), order == 0, "= {}", what());
+        if p.limbs().is_some() {
+            equal_or_not(r, &p);
+        }
     }
     let right = gmp.of_two(gmp.gcd, &a, &b);
     assert!(
@@ -256,6 +279,9 @@ fn compare(gmp: &Gmp, r: &mut Random, n: usize, m: usize) {
     let order = unsafe { (gmp.cmp)(&za.1, &zb.1) };
     assert_eq!(n::int_big_le(&i, &j), order <= 0, "Int ≤ {}", what());
     assert_eq!(n::int_big_lt(&i, &j), order < 0, "Int < {}", what());
+    if i.parts().is_some() || j.parts().is_some() {
+        assert_eq!(n::int_big_eq(&i, &j), order == 0, "Int = {}", what());
+    }
     assert!(Integer::from(&n::int_big_neg(&i)) == -Integer::from(&i));
     for _ in 0..3 {
         let k = match r.below(3) {

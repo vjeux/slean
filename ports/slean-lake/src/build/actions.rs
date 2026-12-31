@@ -766,18 +766,23 @@ lean_obj::import! {
     fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
 }
 
-/// The module setup `setup` written to `file`, as `lean` and `leanir` read it: what was written.
+/// The text of the module setup `setup`, as `lean` and `leanir` read it.
+pub(crate) fn setup_text(setup: &Obj, for_a_pack: bool) -> LString {
+    let json = module_setup_to_json(setup.clone());
+    let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+    match for_a_pack {
+        true => LString::new(&slean_base::made::signed(text.as_str())),
+        false => text,
+    }
+}
+
+/// The module setup `setup` written to `file` ([`setup_text`]): what was written.
 pub(crate) fn write_setup(
     file: &FilePath,
     setup: &Obj,
     for_a_pack: bool,
 ) -> Result<LString, lean_types::init::system::io_error::Error> {
-    let json = module_setup_to_json(setup.clone());
-    let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
-    let text = match for_a_pack {
-        true => LString::new(&slean_base::made::signed(text.as_str())),
-        false => text,
-    };
+    let text = setup_text(setup, for_a_pack);
     // (what a build that was stopped just then has left goes with an hour, as a pack's does)
     let at = file.to_string();
     if let Some(dir) = std::path::Path::new(at.as_str()).parent() {
@@ -807,10 +812,89 @@ pub fn compile_lean_module(
     log: Obj,
 ) -> Obj {
     let of = (lean_file, rel_lean_file, setup, setup_file, arts);
-    compile_lean_module_at(of, lean_args, (lean_path, lean, leanir), None, log)
+    compile_lean_module_at(of, lean_args, (lean_path, lean, leanir), None, None, log)
 }
 
-/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place.
+/// spec 031 FR151: what this `lean`, with these arguments and variables, has said by now, in a run ahead of its turn, whose module lies where [`Making`] says.
+///
+/// [`Making`]: crate::build::native_slean::Making
+pub(crate) type Ahead<'a> =
+    &'a dyn Fn(&str, &[String], &[(&str, String)]) -> Option<lean_types::init::system::io::Output>;
+
+/// The path of the `i`th of a module's artifacts, if it's to have that.
+fn artifact_path(arts: &lean_types::lean::setup::ModuleArtifacts, i: usize) -> Option<FilePath> {
+    let its = arts.as_obj().ctor().expect("ModuleArtifacts").field(i);
+    LOption::<FilePath>::cast_ref(its).get().cloned()
+}
+
+/// Whether the code of the module with this setup is made after it, by `leanir`.
+fn is_postponed(setup: &lean_types::lean::setup::ModuleSetup) -> bool {
+    let sc = setup.as_obj().ctor().expect("a ModuleSetup");
+    sc.u8(0) != 0 && {
+        let opts = lean_options_to_options(sc.field(6).clone());
+        slean_lean::data::data::options::get(
+            &opts,
+            slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+        )
+    }
+}
+
+/// The command that makes a module.
+pub(crate) struct Command {
+    pub(crate) args: Vec<String>,
+    /// The files that it's to write.
+    files: Vec<FilePath>,
+    pub(crate) env: Vec<(&'static str, String)>,
+}
+
+/// The arguments and the variables of the `lean` that makes a module of `lean_file` with the setup `setup`, which it reads in `setup_file`; `arts` says which files it's to write, and `made` where its pack is
+/// written, if Lake puts that in place itself.
+pub(crate) fn command_of(
+    (lean_file, setup, setup_file, arts): (
+        &FilePath,
+        &lean_types::lean::setup::ModuleSetup,
+        &FilePath,
+        &lean_types::lean::setup::ModuleArtifacts,
+    ),
+    (lean_args, lean_path): (&LArray<LString>, &List<FilePath>),
+    made: Option<&str>,
+) -> Command {
+    let art = |i: usize| artifact_path(arts, i);
+    let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+    args.push(s(lean_file));
+    let mut files = Vec::new();
+    let mut writes = |flag: &str, file: Option<FilePath>| {
+        if let Some(file) = file {
+            args.push(flag.to_string());
+            args.push(s(&file));
+            files.push(file);
+        }
+    };
+    let native = art(1).is_some() && crate::build::native_slean::enabled();
+    let in_a_pack = |o: FilePath| match native {
+        true => crate::build::native_slean::output_file(&o),
+        false => o,
+    };
+    writes("-o", art(1).map(in_a_pack));
+    writes("-i", art(4));
+    // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
+    // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there
+    // (`module_imports::compile_c`).
+    writes("-c", art(7).filter(|_| !is_postponed(setup)));
+    writes("-b", art(8));
+    args.extend(["--setup".to_string(), s(setup_file), "--json".to_string()]);
+    let mut env = vec![("LEAN_PATH", search_path_string(lean_path))];
+    if native {
+        env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
+    }
+    if let Some(at) = made {
+        env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
+    }
+    Command { args, files, env }
+}
+
+/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place. Where `ahead` has it already it isn't made
+/// once more.
 pub(crate) fn compile_lean_module_at(
     (lean_file, rel_lean_file, setup, setup_file, arts): (
         FilePath,
@@ -822,24 +906,11 @@ pub(crate) fn compile_lean_module_at(
     lean_args: LArray<LString>,
     (lean_path, lean, leanir): (List<FilePath>, FilePath, FilePath),
     making: Option<&crate::build::native_slean::Making>,
+    ahead: Option<Ahead<'_>>,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
-        let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
-        args.push(s(&lean_file));
-        let art = |i: usize| -> Option<FilePath> {
-            LOption::<FilePath>::cast_ref(arts.as_obj().ctor().expect("ModuleArtifacts").field(i))
-                .get()
-                .cloned()
-        };
-        let out_arg = |log: &mut Log, args: &mut Vec<String>, i: usize, flag: &str| {
-            if let Some(f) = art(i) {
-                create_parent_dirs(log, &f)?;
-                args.push(flag.to_string());
-                args.push(s(&f));
-            }
-            Ok::<(), Failed>(())
-        };
+        let art = |i: usize| artifact_path(&arts, i);
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
         // in place of the `.olean` files, which are removed (`lean` reads a module's own `.slean`
         // only when its `.olean` does not exist).
@@ -858,48 +929,25 @@ pub(crate) fn compile_lean_module_at(
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
-                let out = crate::build::native_slean::output_file(&o);
-                create_parent_dirs(log, &out)?;
-                args.push("-o".to_string());
-                args.push(s(&out));
             }
-            _ => out_arg(log, &mut args, 1, "-o")?,
+            _ => {}
         }
-        out_arg(log, &mut args, 4, "-i")?;
+        let Command { args, files, env } = command_of(
+            (&lean_file, &setup, &setup_file, &arts),
+            (&lean_args, &lean_path),
+            making.and_then(|making| making.made.to_str()),
+        );
+        for file in files.iter().chain([&setup_file]) {
+            create_parent_dirs(log, file)?;
+        }
         let sc = setup.as_obj().ctor().expect("a ModuleSetup");
-        let is_module = sc.u8(0) != 0;
-        let postpone = is_module && {
-            let opts = lean_options_to_options(sc.field(6).clone());
-            slean_lean::data::data::options::get(
-                &opts,
-                slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
-            )
-        };
-        // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
-        // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there
-        // (`module_imports::compile_c`).
-        if !postpone {
-            out_arg(log, &mut args, 7, "-c")?;
-        }
-        out_arg(log, &mut args, 8, "-b")?;
-        create_parent_dirs(log, &setup_file)?;
         // (a run for the C alone, too, whose module may be in a pack: the module stays slean's)
         let signed = native || (art(1).is_none() && crate::build::native_slean::enabled());
         let wrote = log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
         if let Some(making) = making {
             making.has_setup(wrote.as_str());
         }
-        args.push("--setup".to_string());
-        args.push(s(&setup_file));
-        args.push("--json".to_string());
         crate::util::elog::with_log_error_pos(log, |log| {
-            let mut env = vec![("LEAN_PATH", search_path_string(&lean_path))];
-            if native {
-                env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
-            }
-            if let Some(at) = making.and_then(|making| making.made.to_str()) {
-                env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
-            }
             // spec 031 FR147
             let imports = slean_rt::containers::tree_map::raw::size(sc.field(3));
             let imports = imports.low_u64();
@@ -915,26 +963,27 @@ pub(crate) fn compile_lean_module_at(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
             let priority = crate::build::lake_workers::schedule::priority(&module);
+            let ran = || {
+                let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
+                ahead.or_else(|| worker_output(&s(&lean), &args, &env))
+            };
             let out =
-                crate::build::lake_workers::schedule::with_priority(
-                    priority,
-                    || match worker_output(&s(&lean), &args, &env) {
-                        Some(out) => {
-                            log.push(
-                                crate::util::elog::TRACE,
-                                &crate::util::proc::cmd_log(&spawn_args),
-                            );
-                            Ok(out)
-                        }
-                        None => {
-                            let run = || {
-                                let nothing = LOption::none();
-                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
-                            };
-                            crate::build::lake_workers::with_imports(imports, run)
-                        }
-                    },
-                )?;
+                crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
+                    Some(out) => {
+                        log.push(
+                            crate::util::elog::TRACE,
+                            &crate::util::proc::cmd_log(&spawn_args),
+                        );
+                        Ok(out)
+                    }
+                    None => {
+                        let run = || {
+                            let nothing = LOption::none();
+                            crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                        };
+                        crate::build::lake_workers::with_imports(imports, run)
+                    }
+                })?;
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
@@ -952,7 +1001,9 @@ pub(crate) fn compile_lean_module_at(
                 }
                 return Err(failed);
             }
-            if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
+            if is_postponed(&setup)
+                && let (Some(ir_file), Some(c_file)) = (art(6), art(7))
+            {
                 // (it finds the module by its name)
                 if let Some(making) = making {
                     let own = making.own.display().to_string();

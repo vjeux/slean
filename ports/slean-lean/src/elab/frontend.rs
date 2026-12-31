@@ -1257,10 +1257,9 @@ pub(crate) fn run_frontend_with_c(
                 // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
                 crate::env::import_census::report_module(&env, &caps[5]);
                 let r = crate::env::module_data::write_module_as(
-                    env,
+                    (env, write_ir, read.clone()),
                     FilePath::cast_ref(&caps[4]).clone(),
-                    write_ir,
-                    read.clone(),
+                    slean_rt::runs::asks_to_write_its_result,
                 );
                 lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
             },

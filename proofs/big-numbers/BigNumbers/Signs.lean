@@ -53,7 +53,9 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `intMul_right` | `engines/slean-rt/src/nat.rs` `int_big_mul` | `ab63b319` |
 | `intCmpByLength_right`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `7bc55195` |
 | `intCmpByLength_right`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `448537a8` |
-| the same signs and limbs | `engines/slean-rt/src/nat.rs` `int_big_eq` | `c0690fcc` |
+| `bigEq` | `engines/slean-rt/src/nat.rs` `big_eq` | `6b56d782` |
+| `bigEq` | `engines/slean-rt/src/nat.rs` `int_big_eq` | `d9ba0cf5` |
+| `same` | `engines/slean-rt/src/nat.rs` `same` | `519453b4` |
 | `intCmpByLength` | `engines/slean-rt/src/nat.rs` `int_cmp` | `add82ed3` |
 -/
 
@@ -325,5 +327,72 @@ theorem intCmpByLength_eq (a b : Bool × List Nat) (za : a.1 = true → a.2 ≠ 
 theorem intCmpByLength_right {β : Nat} (hβ : 0 < β) {a b : Bool × List Nat} (ha : Held β a.2) (hb : Held β b.2)
     (za : a.1 = true → value β a.2 ≠ 0) (zb : b.1 = true → value β b.2 ≠ 0) : intCmpByLength a b = compare (toInt β a) (toInt β b) := by
   rw [intCmpByLength_eq a b (fun h e => za h (by rw [e]; rfl)) (fun h e => zb h (by rw [e]; rfl)), intCmp_right hβ ha hb za zb]
+
+/-- `same`: the signs, the first limbs, and then all. -/
+def same (a b : Bool × List Nat) : Bool := a.1 == b.1 && (a.2.head? == b.2.head? && a.2 == b.2)
+
+theorem same_iff (a b : Bool × List Nat) : same a b = true ↔ a = b := by
+  rw [same, Bool.and_eq_true, Bool.and_eq_true, beq_iff_eq, beq_iff_eq, beq_iff_eq]
+  exact ⟨fun h => Prod.ext h.1 h.2.2, fun e => ⟨by rw [e], by rw [e], by rw [e]⟩⟩
+
+/-- As many limbs with one value are the same limbs. -/
+theorem same_length_limbs {β : Nat} : ∀ {a b : List Nat}, a.length = b.length → Limbs β a → Limbs β b → value β a = value β b → a = b
+  | [], [], _, _, _, _ => rfl
+  | x :: xs, y :: ys, l, ha, hb, e => by
+    rw [Limbs.cons] at ha hb
+    simp only [value] at e
+    have mx : (x + β * value β xs) % β = x := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt ha.1]
+    have my : (y + β * value β ys) % β = y := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hb.1]
+    have dx : (x + β * value β xs) / β = value β xs := by
+      rw [Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt ha.1, Nat.zero_add]
+    have dy : (y + β * value β ys) / β = value β ys := by
+      rw [Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt hb.1, Nat.zero_add]
+    rw [← mx, ← my, e, same_length_limbs (by simpa using l) ha.2 hb.2 (by rw [← dx, ← dy, e])]
+
+/-- What a number has as limbs is one list alone, where none has a zero above. -/
+theorem limbs_of_value {β : Nat} (hβ : 0 < β) {a b : List Nat} (ha : Held β a) (hb : Held β b) (e : value β a = value β b) : a = b := by
+  have h1 := length_le hβ ha hb (Nat.le_of_eq e.symm)
+  have h2 := length_le hβ hb ha (Nat.le_of_eq e)
+  exact same_length_limbs (by omega) ha.1 hb.1 e
+
+/-- What has the sign and the limbs of a number is one pair alone, where 0 has no sign. -/
+theorem parts_of_number {β : Nat} (hβ : 0 < β) {a b : Bool × List Nat} (ha : Held β a.2) (hb : Held β b.2)
+    (za : a.1 = true → value β a.2 ≠ 0) (zb : b.1 = true → value β b.2 ≠ 0) (e : toInt β a = toInt β b) : a = b := by
+  obtain ⟨s, x⟩ := a
+  obtain ⟨t, y⟩ := b
+  have both : s = t ∧ value β x = value β y := by
+    cases s <;> cases t <;> simp only [toInt, Bool.false_eq_true, ite_true, ite_false] at e
+    · exact ⟨rfl, by omega⟩
+    · have := zb rfl; simp only at this; omega
+    · have := za rfl; simp only at this; omega
+    · exact ⟨rfl, by omega⟩
+  exact Prod.ext both.1 (limbs_of_value hβ ha hb both.2)
+
+/-- That a word has the number `n`: it is the number itself, boxed, which only a small one is (`small`), or an object with the sign and the limbs `a`,
+which only another one has. -/
+def Has (β : Nat) (small : Int → Prop) (n : Int) : Option (Bool × List Nat) → Prop
+  | none => small n
+  | some a => ¬small n ∧ toInt β a = n ∧ Held β a.2 ∧ (a.1 = true → value β a.2 ≠ 0)
+
+/-- `big_eq` and `int_big_eq` of two words: whether they are the same (`one`), else what their objects hold, where both are objects. -/
+def bigEq (one : Bool) (a b : Option (Bool × List Nat)) : Bool :=
+  one || match a, b with
+    | some a, some b => same a b
+    | _, _ => false
+
+/-- **`big_eq` and `int_big_eq` say whether the two numbers are equal,** of any lengths and signs, boxed or not. `one`: one word is one number, and two
+boxed numbers are one word where they are equal. -/
+theorem bigEq_right {β : Nat} (hβ : 0 < β) {small : Int → Prop} {m n : Int} {a b : Option (Bool × List Nat)} (ha : Has β small m a) (hb : Has β small n b)
+    {one : Bool} (h1 : one = true → m = n) (boxed : a = none → b = none → m = n → one = true) : bigEq one a b = decide (m = n) := by
+  rw [Bool.eq_iff_iff, decide_eq_true_iff]
+  match a, b with
+  | none, none => simpa only [bigEq, Bool.or_false] using ⟨h1, boxed rfl rfl⟩
+  | none, some b => simpa only [bigEq, Bool.or_false] using ⟨h1, fun e => absurd (e ▸ ha) hb.1⟩
+  | some a, none => simpa only [bigEq, Bool.or_false] using ⟨h1, fun e => absurd (e ▸ hb) ha.1⟩
+  | some a, some b =>
+    rw [bigEq, Bool.or_eq_true, same_iff]
+    refine ⟨fun h => h.elim h1 fun e => ?_, fun e => .inr ?_⟩
+    · rw [← ha.2.1, ← hb.2.1, e]
+    · exact parts_of_number hβ ha.2.2.1 hb.2.2.1 ha.2.2.2 hb.2.2.2 (by rw [ha.2.1, hb.2.1, e])
 
 end BigNumbers

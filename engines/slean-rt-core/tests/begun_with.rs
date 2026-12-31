@@ -11,6 +11,7 @@ use core::ffi::c_void;
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io;
 use slean_rt_core::lean::*;
+use slean_rt_core::runs;
 use slean_rt_core::session::{self, Ended, Session};
 use slean_rt_core::stop::run_apart;
 use slean_rt_core::task::{lean_io_promise_new, lean_task_spawn_core};
@@ -375,6 +376,28 @@ fn a_run_with_its_imports_code_alone_leaves_before_it_changes_anything() {
                 (session::writes_result(), session::may_leave())
             });
             assert_eq!(r.unwrap(), Ok((true, true)));
+            // nor does what it prints, where whoever runs it has given it a stream for that; the process's own output is everybody's
+            for (own, is) in [(true, Ok(true)), (false, Err(Ended::Left))] {
+                let (s, at) = (only_imports(), dir.join("printed"));
+                if own {
+                    s.capture(1, std::fs::File::create(&at).unwrap()).unwrap();
+                }
+                let r = run_apart(&s, || {
+                    // SAFETY: the results are owned.
+                    unsafe {
+                        let out = Owned::from_raw(io::lean_get_stdout());
+                        let put = out.borrow().field(4).to_owned();
+                        let said = Owned::string(b"said").into_raw();
+                        let r = lean_apply_2(put.into_raw(), said, lean_box(0));
+                        Owned::from_raw(r).borrow().ctor_tag() == Some(0)
+                    }
+                });
+                assert_eq!(r.unwrap(), is, "its own: {own}");
+                if own {
+                    s.flush_streams();
+                    assert_eq!(std::fs::read_to_string(&at).unwrap(), "said");
+                }
+            }
             std::fs::remove_dir_all(&dir).unwrap();
         },
     );
@@ -408,6 +431,23 @@ fn a_run_can_be_told_to_leave() {
             assert_eq!(s.left_for(), "no time left");
             clock.join().unwrap();
             ENDS.store(true, SeqCst);
+            drop(s);
+            // one that writes its own result can't be told any more: whoever waits for its end finds that whole. It leaves by itself all the same, before code of its own runs, say
+            static WAS_TOLD: AtomicUsize = AtomicUsize::new(0);
+            let s = Session::new();
+            s.only_imports_run();
+            let (its, file) = (s.clone(), std::env::temp_dir().join("M.olean"));
+            let r = run_apart(&s, move || {
+                runs::writes_outputs_of(&["-o".into(), file.to_str().unwrap().into()]);
+                assert!(runs::asks_to_write_its_result(&file).is_ok());
+                WAS_TOLD.store(1 + usize::from(told(&its)), SeqCst);
+                assert!(!session::over() && session::writes_result());
+                assert!(session::leaves_before("code of its own"));
+                assert!(runs::asks_to_write_its_result(&file).is_err());
+            });
+            assert_eq!(r.unwrap(), Err(Ended::Left));
+            assert_eq!(WAS_TOLD.load(SeqCst), 1);
+            assert_eq!(s.left_for(), "code of its own");
             drop(s);
             // one that's over has nothing to leave
             let s = Session::new();

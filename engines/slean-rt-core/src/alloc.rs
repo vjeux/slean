@@ -230,6 +230,10 @@ struct Heap {
     swept_at: u32,
     /// spec 010 FR64: whether it stands for a thread's heap in [`persistent`]: a [`Region`]'s, or [`persistent_heap`].
     persistent: bool,
+    /// spec 010 FR120: whether it's a heap for what stays as long as the process ([`for_the_process`]): it is that for good, whichever thread has it.
+    is_the_second: bool,
+    /// The heap that its thread took before it, or null ([`HEAP_KEY`]; its thread's alone).
+    before: *mut Heap,
 }
 
 // The invariants the `unsafe` blocks of this file rely on, cited as I1-I5:
@@ -345,6 +349,8 @@ const fn heap_without_pages(tid: usize, swept_at: u32) -> Heap {
         grown_since_declaration: 0,
         swept_at,
         persistent: false,
+        is_the_second: false,
+        before: null_mut(),
     }
 }
 
@@ -441,7 +447,13 @@ pub(crate) fn in_heap_sites<R>(f: impl FnOnce() -> R) -> R {
 // MB per request). A destructor that allocates after this one sets the key again, and the C
 // library runs the destructors again (up to `PTHREAD_DESTRUCTOR_ITERATIONS` rounds).
 
-/// The key whose value is the thread's heap, plus one (0: not created yet).
+/// The key whose value is the heap that the thread took last, which knows the one before it (`Heap::before`), plus one (0: not created yet).
+///
+/// **On macOS** nothing else leads to a thread's heaps once it ends: the memory of its thread-local variables is another key's value, which is freed before, and whoever asks for one of them afterwards gets it as it
+/// is in a new thread. (1.29.0 looked for the two heaps there, and found none: whatever ended threads had left was nobody's.)
+///
+/// **On Windows** the value belongs to a fiber, of which a thread can have several ([`crate::second_stack`]), and another thread may be the one that deletes it. It only says that there's a heap, and the thread's
+/// variables, which stay until it has ended, say which.
 static HEAP_KEY: AtomicUsize = AtomicUsize::new(0);
 
 #[cfg(unix)]
@@ -495,67 +507,41 @@ fn heap_key() -> u32 {
 #[cfg(windows)]
 unsafe extern "system" fn abandon_at_exit_win(h: *const core::ffi::c_void) {
     if !h.is_null() {
-        // SAFETY: `h` is the exiting thread's live `Heap` stored by `init_heap`.
-        unsafe { abandon_at_exit(h as *mut libc::c_void) };
+        for heap in own_heaps() {
+            // SAFETY: the thread's own live heaps, each by itself (none has one before it: [`init_heap`]).
+            unsafe { abandon_at_exit(heap as *mut libc::c_void) };
+        }
     }
 }
 
-/// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heap.
-unsafe extern "C" fn abandon_at_exit(_: *mut libc::c_void) {
-    // `TLS` has no destructor, so it is readable until the thread's thread-local block goes. (The key's value only says that
-    // the thread had a heap.)
-    let both = TLS.try_with(|t| {
-        let is_there = t.is_for_the_process.replace(false);
-        let of = |heap: &Cell<*mut Heap>| heap.replace(empty_heap());
-        let both = [(of(&t.heap), is_there), (of(&t.other), !is_there)];
+/// The thread-specific data destructor of `HEAP_KEY`: abandons the exiting thread's heaps, `last` and those that it took before.
+unsafe extern "C" fn abandon_at_exit(last: *mut libc::c_void) {
+    // (where its variables are still there: a later allocation takes a heap anew, and sets the key, for which the C library calls this again)
+    let _ = TLS.try_with(|t| {
+        t.is_for_the_process.set(false);
+        t.heap.set(empty_heap());
+        t.other.set(empty_heap());
         // (after that: whoever leaves a region goes on taking his objects from `heap`)
         t.objects.set(empty_heap());
         leave_region(t);
-        both
     });
-    let both = both.into_iter().flatten();
-    for (heap, is_the_second) in both.filter(|&(heap, _)| heap != empty_heap()) {
-        // SAFETY: I3: the exiting thread's own live heaps, out of its `TLS` so nothing allocates from them again; a later
-        // allocation installs a heap and sets the key anew.
-        unsafe { abandon_heap(heap, is_the_second) };
+    let mut heap = last as *mut Heap;
+    while !heap.is_null() {
+        // SAFETY: I3: a live heap of the exiting thread's, in none of its places any more, so that nothing is allocated from it. What it took before is read first: another thread may have this one from then on.
+        unsafe {
+            let before = (*heap).before;
+            abandon_heap(heap);
+            heap = before;
+        }
     }
 }
 
-/// A unique id of the current thread, never 0. spec 010 FR29: on Linux (x86-64, AArch64) it is
-/// the thread pointer, read with one instruction; a thread-local access would be a
+/// A unique id of the current thread, never 0, until the last of its code has run. spec 010 FR29: it's read with an instruction or two; a thread-local access would be a
 /// `__tls_get_addr` call in the static runtime archive (position-independent code), which made the
 /// free path save four registers around it even where the linker relaxes the call away.
 #[inline(always)]
 pub(crate) fn thread_id() -> usize {
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    {
-        let tp: usize;
-        // SAFETY: reads the thread control block's self pointer at `%fs:0` (the x86-64 TLS ABI),
-        // set up before the thread runs: it writes nothing.
-        unsafe {
-            core::arch::asm!("mov {}, qword ptr fs:[0]", out(reg) tp,
-                options(nostack, readonly, preserves_flags, pure))
-        };
-        tp
-    }
-    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-    {
-        let tp: usize;
-        // SAFETY: reads the thread pointer register, which the C library sets before the thread
-        // runs: it touches no memory.
-        unsafe {
-            core::arch::asm!("mrs {}, tpidr_el0", out(reg) tp,
-                options(nostack, nomem, preserves_flags, pure))
-        };
-        tp
-    }
-    #[cfg(not(all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    )))]
-    {
-        TLS.with(|t| t as *const Tls as usize)
-    }
+    slean_os::this_thread()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1364,8 +1350,8 @@ unsafe fn new_heap() -> *mut Heap {
     // heap fully written before it is returned.
     unsafe {
         let tid = thread_id();
+        let is_the_second = TLS.with(|t| t.is_for_the_process.get());
         let adopted = {
-            let is_the_second = TLS.with(|t| t.is_for_the_process.get());
             let mut head = ABANDONED[usize::from(is_the_second)].lock();
             let h = head.get() as *mut Heap;
             if !h.is_null() {
@@ -1379,10 +1365,14 @@ unsafe fn new_heap() -> *mut Heap {
             if h.is_null() {
                 out_of_memory(core::mem::size_of::<Heap>(), last_error());
             }
-            h.write(heap_without_pages(tid, now_ms()));
+            h.write(Heap {
+                is_the_second,
+                ..heap_without_pages(tid, now_ms())
+            });
             return h;
         }
         (*adopted).tid = tid;
+        (*adopted).before = null_mut();
         for_each_segment(adopted, |seg| (*seg).owner.store(tid, Ordering::SeqCst));
         // what other threads freed into it since it was abandoned (its free pages' memory stays:
         // this thread is about to allocate)
@@ -1880,8 +1870,12 @@ unsafe fn init_heap() -> *mut Heap {
         });
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
-        if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
-            internal_panic(b"pthread_setspecific failed");
+        {
+            let key = heap_key();
+            (*heap).before = libc::pthread_getspecific(key) as *mut Heap;
+            if libc::pthread_setspecific(key, heap as *const libc::c_void) != 0 {
+                internal_panic(b"pthread_setspecific failed");
+            }
         }
         #[cfg(windows)]
         if windows_sys::Win32::System::Threading::FlsSetValue(
@@ -2518,7 +2512,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
     }
 }
 
-unsafe fn abandon_heap(heap: *mut Heap, is_the_second: bool) {
+unsafe fn abandon_heap(heap: *mut Heap) {
     // SAFETY: I3: the exiting thread's own heap: swept while it still owns it (its free pages'
     // memory given back: nothing allocates from it until a later thread adopts it), then its
     // segments lose their owner and the heap goes on the abandoned list under that list's lock.
@@ -2526,7 +2520,7 @@ unsafe fn abandon_heap(heap: *mut Heap, is_the_second: bool) {
         sweep_heap(heap, Purge::All);
         for_each_segment(heap, |seg| (*seg).owner.store(0, Ordering::SeqCst));
         (*heap).tid = 0;
-        let mut head = ABANDONED[usize::from(is_the_second)].lock();
+        let mut head = ABANDONED[usize::from((*heap).is_the_second)].lock();
         (*heap).abandoned_next = head.get() as *mut Heap;
         head.set(heap as usize);
     }
@@ -2622,7 +2616,7 @@ fn write_number(mut n: usize) {
 }
 
 /// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
-/// straight to file descriptor 2, then the process ends at once: with status 1 after what `stdout`
+/// straight to file descriptor 2, then the process ends at once: with status 1 (or what its program says that this is: [`crate::ending::gives_up_with`]) after what `stdout`
 /// buffers is written, as the `exit` of Lean's runtime writes it (what the program had printed was
 /// lost), or by an abort under `LEAN_ABORT_ON_PANIC`. Nothing on this path allocates, waits for a
 /// lock or unwinds: an allocation that fails while a lock is held (the task manager's; std's
@@ -2657,7 +2651,7 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
         }
         crate::io::flush_stdout_without_waiting();
     }
-    crate::ending::force_exit(1)
+    crate::ending::force_exit(crate::ending::gives_up())
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -2674,7 +2668,7 @@ fn internal_panic(msg: &[u8]) -> ! {
         write_stderr(b"INTERNAL PANIC: ");
         write_stderr(msg);
         write_stderr(b"\n");
-        crate::ending::after_streams(1)
+        crate::ending::after_streams(crate::ending::gives_up())
     }
 }
 
@@ -3689,6 +3683,64 @@ unsafe impl core::alloc::GlobalAlloc for HugePageAlloc {
 mod tests {
     use super::*;
 
+    /// spec 010 FR13, FR120: a thread leaves each of its heaps to later threads of the same kind though none of its thread-local variables is as it was by then: on macOS their memory has been given back before the C
+    /// library calls [`abandon_at_exit`], and whoever asks for one gets it as in a new thread. Here the thread itself puts them to that, and in the second round takes a block once more behind it, as a thread's other
+    /// ends do, which is a third heap. (Red first, on every system: 1.29.0 looked for the heaps in these variables.)
+    #[cfg(all(unix, feature = "runtime", not(feature = "memcheck")))]
+    #[test]
+    fn a_thread_leaves_its_heaps_without_its_variables() {
+        const NAME: &str = "a_thread_leaves_its_heaps_without_its_variables";
+        // What the lists have, the last that came first, and the threads that these heaps say.
+        let left = || {
+            ABANDONED.each_ref().map(|list| {
+                let mut its = Vec::new();
+                let mut heap = list.lock().get() as *mut Heap;
+                while !heap.is_null() {
+                    // SAFETY: I3: a live heap, which nobody takes meanwhile: there's no other thread.
+                    unsafe {
+                        assert_eq!((*heap).tid, 0);
+                        its.push(heap as usize);
+                        heap = (*heap).abandoned_next;
+                    }
+                }
+                its
+            })
+        };
+        crate::task::tests::alone_in("alloc", NAME, || {
+            for takes_one_more in [false, true] {
+                let ends = move || {
+                    let block = || {
+                        let its = raw_alloc(64) as usize;
+                        (TLS.with(|t| t.heap.get() as usize), its)
+                    };
+                    let own = block();
+                    for_the_process(Some(true));
+                    let stays = block();
+                    for_the_process(Some(false));
+                    TLS.with(|t| {
+                        for its in [&t.heap, &t.other, &t.objects] {
+                            its.set(empty_heap());
+                        }
+                    });
+                    (own, stays, takes_one_more.then(block))
+                };
+                let (own, stays, more) = slean_base::thread::spawn(ends).join().unwrap();
+                assert!(own.0 != stays.0 && more.is_none_or(|more| more.0 != own.0));
+                let [of_own, of_what_stays] = left();
+                let its = [Some(own), more].map(|its| its.map(|its| its.0));
+                assert!(its.iter().flatten().all(|heap| of_own.contains(heap)));
+                assert_eq!(of_what_stays, [stays.0]);
+                // (whoever has the blocks frees them, whose heaps are nobody's)
+                for (_, block) in [Some(own), Some(stays), more].into_iter().flatten() {
+                    // SAFETY: a block that the thread took, freed once.
+                    unsafe { dealloc(block as *mut lean_object, 64) };
+                }
+            }
+            // (each heap was taken again in the second round, and is on its list once)
+            assert_eq!(left().map(|its| its.len()), [2, 1]);
+        });
+    }
+
     /// Whether `p` lies in one of this allocator's segments.
     fn in_segment(p: *mut u8) -> bool {
         in_a_segment(p.addr())
@@ -4331,7 +4383,7 @@ mod stress {
             let its_last = objects_from(true, || raw_alloc(64));
             TLS.with(|t| {
                 assert!(!t.region.get().is_null() && t.objects.get() == t.heap.get());
-                // SAFETY: as the C library calls it once the thread is over: it's in the middle of nothing.
+                // SAFETY: as the C library calls it once the thread is over: it's in the middle of nothing. (It gets no heap here: that's the C library's to say, once the thread has ended.)
                 unsafe { abandon_at_exit(null_mut()) };
                 let left =
                     [t.heap.get(), t.other.get(), t.objects.get()].map(|h| h == empty_heap());

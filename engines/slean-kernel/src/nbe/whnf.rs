@@ -693,6 +693,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[inline(never)]
     #[allow(clippy::indexing_slicing)] // `args.len() > mk_pos > arg_pos`, checked above
     fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<At>> {
         let (mk_pos, arg_pos) = match kind {
@@ -754,14 +755,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, a rule found among the recursor's, and its fields below the constructor's arguments, checked above
+    /// Its major premise's form may take a recursor's step itself, one inside the other: so nothing but numbers is held here while that is found, and what takes room
+    /// is in the function behind it.
     fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<At>> {
         let major_idx = r.major_idx();
         if major_idx >= nargs as usize {
             return Ok(None);
         }
-        let args = self.args(v);
-        let mut major = args[major_idx];
+        let mut major = self.arg(v, major_idx as u32);
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
@@ -774,7 +775,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.debug {
             self.debug_ctx.pop();
         }
-        major = mw?;
+        self.with_major(r, ls, v, mw?)
+    }
+
+    /// [`Vk::reduce_ind_rec`] with the form of its major premise.
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, which the caller has seen, a rule found among the recursor's, and its fields below the constructor's arguments
+    fn with_major(&mut self, r: &RecursorVal, ls: LevelsId, v: V, mut major: V) -> R<Option<At>> {
+        let major_idx = r.major_idx();
+        let args = self.args(v);
         if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str) {
             major = self.ctor_when_structure(r, major)?;
         }
@@ -853,6 +862,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `to_cnstr_when_K` (src/kernel/inductive.h, v4.36.0): for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
+    #[inline(never)]
     #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
     fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
         let t = self.type_of(e)?;
@@ -1083,6 +1093,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.is_nat_lit_ext(a2) {
             return Ok(None);
         }
+        self.nat_op_of(which, a1, a2).map(Some)
+    }
+
+    /// The operation of the number `which` on two literals.
+    #[inline(never)]
+    fn nat_op_of(&mut self, which: u8, a1: V, a2: V) -> R<V> {
         let (x, y) = (self.nat_ref(a1), self.nat_ref(a2));
         let (x, y): (&Natural, &Natural) = (&x, &y);
         let truth = |x: bool| {
@@ -1107,8 +1123,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             4 => x.gcd(y),
             5 => x % y,
             6 => x / y,
-            7 => return Ok(Some(truth(x == y))),
-            8 => return Ok(Some(truth(x <= y))),
+            7 => return Ok(truth(x == y)),
+            8 => return Ok(truth(x <= y)),
             9 => x & y,
             10 => x | y,
             11 => x ^ y,
@@ -1121,7 +1137,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             13 => y.to_usize().map_or(Natural::ZERO, |k| x >> k),
             _ => unreachable!(),
         };
-        Ok(Some(self.mk_nat(r)))
+        Ok(self.mk_nat(r))
     }
 
     /// Whether `v` is the built-in `Nat.succ` of something (spec 014 FR20).
@@ -1133,6 +1149,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// One more than `v`, in weak head normal form, if that's a number.
+    #[inline(never)]
     fn succ_of(&mut self, v: V) -> R<Option<V>> {
         if !self.is_nat_lit_ext(v) {
             return Ok(None);

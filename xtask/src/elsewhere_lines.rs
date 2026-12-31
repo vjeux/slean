@@ -13,13 +13,13 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 mod there;
 
-pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N] [--with DIR] [--minutes N] [--ref BRANCH] [--commit SHA] [--repo OWNER/NAME] LINE...
+pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N] [--with DIR] [--minutes N] [--mac 15|26] [--ref BRANCH] [--commit SHA] [--repo OWNER/NAME] LINE...
   elsewhere --compare [--filter TEXT] --with DIR --out DIR [...]
       Runs each LINE (`cargo test -p slean-os`; quote it) with bash on a machine of GitHub's of each platform (darwin_aarch64 and windows, if
       none is named), one after the other and all of them, in a checkout of BRANCH (main), with Rust there and stock Lean in LEAN_SYSROOT
       (spec 040 FR137; elsewhere.yml, started, watched and read through `gh`). It has to be on GitHub: what isn't pushed isn't run. A line is
       ended after 60 minutes, or --minutes N. --parts N:
-      N machines of each platform, whose lines have their number in $PART. --with DIR: what is in DIR/<platform> goes there, too, into the
+      N machines of each platform, whose lines have their number in $PART. --mac: the macOS of Apple Silicon's, 15 if none is named. --with DIR: what is in DIR/<platform> goes there, too, into the
       directory `with`. --compare: slean's own tests and Lean's, by slean and by stock Lean, both sides' output compared: DIR/<platform> has the
       platform's archive (slean-*-<platform>.tar.zst) and `release xtask --platform P`'s program; in 4 parts unless --parts says another number.
       What each line said is in OUT/<platform>-<part>/<number>.txt, and lines.txt there says how each ended.
@@ -27,6 +27,21 @@ pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N]
 
 /// The workflow's file.
 const WORKFLOW: &str = "elsewhere.yml";
+
+/// The versions of macOS that GitHub has machines of Apple Silicon with (`macos-<version>`). It waits a day for a machine of any other name.
+const MACS: [&str; 2] = ["15", "26"];
+
+/// The macOS that `--mac` names, for the machines of Apple Silicon among `platforms`: `None` leaves it to the workflow.
+fn mac_arg<'a>(args: &'a Args, platforms: &[Platform]) -> Result<Option<&'a str>, String> {
+    let mac = args.value("mac");
+    match mac {
+        Some(mac) if !MACS.contains(&mac) => Err(format!("--mac: one of {}", MACS.join(", "))),
+        Some(_) if !platforms.contains(&Platform::DarwinAarch64) => {
+            Err("--mac: it's for Apple Silicon's machine, and that isn't asked".into())
+        }
+        _ => Ok(mac),
+    }
+}
 
 /// How many minutes a comparison has for the items that run when it stops: the longest take ten.
 const LAST_ITEMS: u32 = 15;
@@ -170,6 +185,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "repo",
         "filter",
         "minutes",
+        "mac",
     ];
     let args = Args::parse(args, &known)?;
     args.check(&[&known[..], &["compare"]].concat())?;
@@ -205,6 +221,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let given = |name| args.value(name).map(|value| (name, value));
     more.extend([given("commit"), given("minutes")].into_iter().flatten());
+    more.extend(mac_arg(&args, &platforms)?.map(|mac| ("mac", mac)));
     let branch = args.value("ref").unwrap_or("main");
     let argv = dispatch(repo, branch, &started, &lines, &platforms, parts, &more);
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
@@ -248,7 +265,12 @@ mod tests {
     fn a_run_is_asked_as_the_workflow_reads_it() {
         let lines = ["cargo test -p slean-os".to_string(), "true".to_string()];
         let both = [Platform::DarwinAarch64, Platform::Windows];
-        let more = [("files", "files-x"), ("commit", "abc"), ("minutes", "9")];
+        let more = [
+            ("files", "files-x"),
+            ("commit", "abc"),
+            ("minutes", "9"),
+            ("mac", "26"),
+        ];
         let argv = dispatch("a/b", "main", "now", &lines, &both, 2, &more);
         assert_eq!(
             argv[..7].join(" "),
@@ -344,6 +366,36 @@ mod tests {
                 format!("xtask-{}", p.informal())
             );
         }
+    }
+
+    /// spec 040 FR137: Apple Silicon's machine has the macOS that's named, one that GitHub has.
+    #[test]
+    fn a_mac_has_the_macos_that_is_named() {
+        let args = |line: &str| {
+            let words = line.split_whitespace().map(String::from);
+            Args::parse(words, &["mac"]).unwrap()
+        };
+        let both = [Platform::Windows, Platform::DarwinAarch64];
+        assert_eq!(mac_arg(&args("verify"), &both), Ok(None));
+        for mac in MACS {
+            let named = args(&format!("--mac {mac}"));
+            assert_eq!(mac_arg(&named, &both), Ok(Some(mac)));
+            assert!(mac_arg(&named, &[Platform::Windows, Platform::Darwin]).is_err());
+        }
+        for other in ["macos-26", "14", "latest"] {
+            assert!(mac_arg(&args(&format!("--mac {other}")), &both).is_err());
+        }
+        let yml = include_str!("../../.github/workflows/elsewhere.yml");
+        let input = yml.split("\n      mac:\n").nth(1).unwrap();
+        let default = input
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("default: "));
+        assert_eq!(default, Some("\"15\""));
+        assert!(
+            yml.contains(
+                "matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) ||"
+            )
+        );
     }
 
     /// spec 040 FR137: what the machines said is summed over the parts, and each line that isn't right is named with its file.
