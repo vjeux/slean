@@ -450,6 +450,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         || root.join("target/slean-toolchain/bin/lean"),
         PathBuf::from,
     );
+    // (each run has a directory of its own)
+    let bin = std::path::absolute(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     let read = |f: &str| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"));
     let number = |name: &str, default: u64| {
         args.value(name).map_or(Ok(default), |n| {
@@ -504,11 +506,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     if all.is_empty() {
         return Err(format!("usage:\n{USAGE}"));
     }
+    let out = args
+        .value("out")
+        .map_or_else(|| root.join("target/commands-check"), PathBuf::from);
     let setup = Setup {
         bin,
-        out: args
-            .value("out")
-            .map_or_else(|| root.join("target/commands-check"), PathBuf::from),
+        out: std::path::absolute(&out).map_err(|e| format!("{}: {e}", out.display()))?,
     };
     let _ = std::fs::remove_dir_all(&setup.out);
     let jobs = crate::util::jobs(&args, 1024 * slean_oracle::room::MIB);
