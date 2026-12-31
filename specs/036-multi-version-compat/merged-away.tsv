@@ -1,2 +1,2 @@
-before	e41c904bd578fb20c753afa192f069586d8a2e20
-ports/slean-kernel-lean/src/nbe_bridge.rs	constant	bd44e828765f	meant: nothing is gone: `as_stored`, `stored_as_lean` and `keep_if_checked` stand behind it as before; the last asks for all terms in one go now (`all_equal`), and `read_both_ways` of `main`'s stands behind the `impl`
+before	0bac79c19f970a5fc6f55e936c8dd5e9e72f5d23
+ports/slean-lean/src/meta/arena.rs	stash_native_effects	02cb9c2c50a0	meant: `refused` is no cell any more, and is taken as before (spec 023 FR114: `Refusals`, for exponents and shifts, where `main` has `Exponents`)
