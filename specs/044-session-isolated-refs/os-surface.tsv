@@ -492,6 +492,6 @@ engines/slean-rt-core/src/io.rs	fd_of	libc::fileno	process	a C stream the run ho
 engines/slean-rt-core/src/io.rs	stream_over	libc::fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/process.rs	start_batch_file	std::process::Stdio::from	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-os/src/descriptors.rs	*	*	process	what a descriptor is open on that the caller names (a file, a pipe or a stream of a run's, FR7, FR46): written, closed, or the null device from then on; this process's own input and output for its worker's protocol
-engines/slean-os/src/files.rs	may_enter	libc::access	process	whether the system lets the process into a directory that a session makes its own (FR8): nothing is changed
-engines/slean-os/src/files.rs	may_enter	std::fs::File::options	process	whether the system lets the process into a directory that a session makes its own (FR8): nothing is changed
+engines/slean-os/src/files.rs	enter	libc::access	process	whether the system lets the process into a directory that a session makes its own (FR8): nothing is changed
+engines/slean-os/src/files.rs	enter	std::fs::File::options	process	the directory that a session makes its own (FR8), open until its run is over: so nobody removes it (Windows)
 engines/slean-os/src/programs.rs	kill	libc::kill	process	a process that runs modules of a build ends with that (spec 031 FR125)

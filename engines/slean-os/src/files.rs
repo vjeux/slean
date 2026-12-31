@@ -7,15 +7,22 @@ use std::path::Path;
 /// The null device's name.
 pub const NULL: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
 
-/// Whether this process may go into the directory at `path`, as the system asks when a process makes one its own.
-pub fn may_enter(path: &Path) -> Result<()> {
+/// That somebody is in a directory, as a process is in the one that it makes its own: until this is dropped Windows lets nobody remove that one or give it another name.
+#[derive(Debug)]
+pub struct Entered {
+    #[cfg(windows)]
+    _open: File,
+}
+
+/// Goes into the directory at `path`, where the system would let this process make it its own.
+pub fn enter(path: &Path) -> Result<Entered> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt as _;
         let path = std::ffi::CString::new(path.as_os_str().as_bytes())?;
         // SAFETY: a path with its NUL, which is only read.
         match unsafe { libc::access(path.as_ptr(), libc::X_OK) } {
-            0 => Ok(()),
+            0 => Ok(Entered {}),
             _ => Err(Error::last_os_error()),
         }
     }
@@ -24,9 +31,13 @@ pub fn may_enter(path: &Path) -> Result<()> {
         use std::os::windows::fs::OpenOptionsExt as _;
         use windows_sys::Win32::Storage::FileSystem as fs;
         let mut how = File::options();
+        // (as `SetCurrentDirectoryW` opens it)
         let how = how.access_mode(fs::FILE_TRAVERSE);
-        let is = how.custom_flags(fs::FILE_FLAG_BACKUP_SEMANTICS).open(path);
-        is.map(drop)
+        let how = how.share_mode(fs::FILE_SHARE_READ | fs::FILE_SHARE_WRITE);
+        let _open = how
+            .custom_flags(fs::FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)?;
+        Ok(Entered { _open })
     }
 }
 

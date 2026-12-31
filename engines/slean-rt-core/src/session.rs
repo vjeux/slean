@@ -232,6 +232,8 @@ pub fn freeze() -> usize {
 struct Dir {
     path: std::path::PathBuf,
     id: Option<Place>,
+    /// That the session is in there, until its run is over: so Windows lets nobody remove it.
+    is_in: Option<Arc<slean_os::files::Entered>>,
 }
 
 impl Dir {
@@ -311,6 +313,8 @@ pub struct Session {
     /// spec 044 FR8: the scheduling priorities the session gave its process and its threads
     /// ([`set_priority`]).
     priorities: Mutex<Vec<(u64, i32)>>,
+    /// spec 044 FR8: the title of its process, once there is one.
+    pub(crate) title: Mutex<Option<crate::uv::sys::Title>>,
     /// spec 044 FR8: the tool the session is a run of ([`Session::run_as`]).
     tool: OnceLock<&'static str>,
     /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
@@ -408,6 +412,7 @@ impl Session {
             env: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
             priorities: Mutex::new(Vec::new()),
+            title: Mutex::new(None),
             tool: OnceLock::new(),
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
@@ -561,8 +566,16 @@ impl Session {
         self.end_without_its_thread();
     }
 
+    /// spec 044 FR8: whoever wants to remove the directory that it's in may.
+    fn is_in_no_directory(&self) {
+        if let Some(dir) = &mut *lock(&self.cwd) {
+            dir.is_in = None;
+        }
+    }
+
     /// spec 044 FR46: its files, pipes and sockets are let go of, whatever its own threads still do with them; what the C streams of the files hold is written first where they're to be `flush`ed.
     fn lets_go_of_what_is_open(&self, flush: bool) {
+        self.is_in_no_directory();
         self.open_files.let_go(flush);
         // (it was said before that the session is over, and who opens one says so before he asks that)
         core::sync::atomic::fence(Ordering::SeqCst);
@@ -1867,14 +1880,10 @@ pub fn getcwd() -> std::io::Result<std::path::PathBuf> {
     Ok(d.path)
 }
 
-/// spec 044 FR8: whether the bound session stands for a process of its own: a session is bound, and not the
-/// one of this process's own command ([`Session::set_pass_through_exit`]).
-pub(crate) fn has_own_process() -> bool {
-    CURRENT.with(|c| {
-        c.borrow()
-            .as_ref()
-            .is_some_and(|s| !s.pass_through_exit.load(Ordering::Relaxed))
-    })
+/// spec 044 FR8: the bound session, if it stands for a process of its own: it's not the one of this process's own command
+/// ([`Session::set_pass_through_exit`]).
+pub(crate) fn of_a_process() -> Option<Arc<Session>> {
+    current().filter(|s| !s.pass_through_exit.load(Ordering::Relaxed))
 }
 
 /// spec 044 FR8: the scheduling priority that the bound session gave `id`, its own process or a thread of it.
@@ -1938,9 +1947,17 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
         if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
             return Err(no_directory);
         }
-        slean_os::files::may_enter(&real).map_err(errno)?;
+        let is_in = slean_os::files::enter(&real).map_err(errno)?;
         let id = Dir::id(&real).map_err(errno)?;
-        *lock(&s.cwd) = Some(Dir { path: real, id });
+        let is_in = Some(Arc::new(is_in));
+        *lock(&s.cwd) = Some(Dir {
+            path: real,
+            id,
+            is_in,
+        });
+        if s.is_over() {
+            s.is_in_no_directory();
+        }
         Ok(())
     })();
     Some(r)
@@ -2430,14 +2447,29 @@ mod tests {
             assert_eq!(change_dir(b"../a/only-in-a"), Some(Err(no_directory)));
             assert_eq!(change_dir(b""), Some(Err(unnamed)));
             assert_eq!(cur(), canon(&db));
-            // a directory removed since, or another one made in its place, is gone, as `getcwd` says
-            std::fs::create_dir(root.join("c")).unwrap();
+            // a directory removed since, or another one made in its place, is gone, as `getcwd` says; and Windows lets nobody remove
+            // the one that somebody is in
+            let c = root.join("c");
+            std::fs::create_dir(&c).unwrap();
             assert!(set_dir("../c"));
             assert!(getcwd().is_ok());
-            std::fs::remove_dir(root.join("c")).unwrap();
+            let removed = std::fs::remove_dir(&c).map_err(|e| e.raw_os_error());
             let gone = |r: std::io::Result<std::path::PathBuf>| r.unwrap_err().raw_os_error();
-            assert_eq!(gone(getcwd()), Some(libc::ENOENT));
+            match cfg!(windows) {
+                true => {
+                    // (ERROR_SHARING_VIOLATION)
+                    assert_eq!(removed, Err(Some(32)));
+                    assert!(std::fs::rename(&c, root.join("d")).is_err());
+                    assert_eq!(cur(), canon(&c));
+                }
+                false => {
+                    assert_eq!(removed, Ok(()));
+                    assert_eq!(gone(getcwd()), Some(libc::ENOENT));
+                }
+            }
             assert!(set_dir(&da.display().to_string()));
+            // (it's in another one now)
+            assert!(!c.exists() || std::fs::remove_dir(&c).is_ok());
         })
         .unwrap();
         b.run(|| {
