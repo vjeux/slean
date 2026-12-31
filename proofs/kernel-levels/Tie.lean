@@ -1,11 +1,13 @@
 import KernelLevels.Right
+import KernelLevels.Meaning
 import Std.Data.HashMap
 open KernelLevels
 
 /-!
 `tie TRACE`: what the functions of the kernel's `level.rs` answered, asked again of the model that `KernelLevels/Right.lean` proves right;
 and whether the kernel's store has each level once, which the model goes by. `the_levels_are_the_proved_ones`
-(engines/slean-kernel/src/level.rs) writes the trace.
+(engines/slean-kernel/src/level.rs) writes the trace. And what `own.rs` writes of a level, asked of the model of `KernelLevels/Meaning.lean`:
+`a_level_is_written_as_the_proof_says` there writes that one.
 -/
 
 deriving instance Hashable for Level
@@ -48,12 +50,20 @@ def Trace.same (t : Trace) : List String → IO Bool
   | ["mk_level_imax_prime", r, a, b] => return mkLevelIMax' (← t.level! a) (← t.level! b) == (← t.level! r)
   | "instantiate_level" :: r :: a :: by_ => instantiated false r a by_
   | "instantiate_level'" :: r :: a :: by_ => instantiated true r a by_
+  | "meaning" :: a :: ps => do
+    let (ps, says) := ps.span (· != "says")
+    let is := meaning ps.length (← ps.mapM nat!) (← t.level! a)
+    return says.drop 1 == (is.elim ["none"] fun all => all.map text)
   | "undef_param" :: r :: a :: ps => return undefParam (← ps.mapM nat!) (← t.level! a) == r.toNat?
   | ws => throw (.userError s!"what is this? {ws}")
 where
   instantiated (ofMeta : Bool) (r a : String) (by_ : List String) : IO Bool := do
     let (ps, ls) := by_.span (· != "by")
     return instantiateLevel (← ps.mapM nat!) (← (ls.drop 1).mapM t.level!) ofMeta (← t.level! a) == (← t.level! r)
+  /-- As the code writes it: the number, and each parameter that has something, by its place, with that. -/
+  text {n : Nat} (p : Parts n) : String :=
+    let plus := (List.finRange n).filterMap fun i => (p.plus i).map fun k => s!"{i}+{k}"
+    s!"{p.number}/{",".intercalate plus}"
 
 
 def main (args : List String) : IO UInt32 := do
