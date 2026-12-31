@@ -20,6 +20,7 @@ initialize asked : String ← return s!\"{(← IO.getEnv \"ASKED_AT_THE_IMPORT\"
 elab \"what_was_asked \" x:ident : command => do elabCommand (← `(def $x : String := $(quote asked)))
 initialize counts : IO.Ref Nat ← IO.mkRef 0
 elab \"counts\" : command => do counts.modify (· + 1); logInfo m!\"{← counts.get} so far\"
+elab \"says_slowly\" : command => do IO.sleep 2000; logInfo m!\"slowly said\"
 ";
 
 /// The module: `(A)` is a definition, `(P)` a proof, `(N)` a number that's said, `(L)` lines more.
@@ -54,6 +55,12 @@ const ABOVE: &str = "import W.Edited\ntheorem uses (a b : Nat) : a + b = b + a :
 /// A command that changes something outside Lean: it adds a line to a file.
 const ADDS: &str =
     "#eval show IO Unit from do (← IO.FS.Handle.mk \"lines.txt\" .append).putStrLn \"a line\"\n";
+
+/// A command that takes longer over what it says than whoever ends the process waits for it.
+const SLOW: &str = "says_slowly\n";
+
+/// The same, and a program below it that ends the process.
+const ENDS: &str = "says_slowly\n#eval show IO Unit from IO.Process.exit 3\n";
 
 /// What a build may do with the module's 22 commands.
 enum Runs {
@@ -186,6 +193,28 @@ const EDITS: &[(&str, [&str; 4], &str, &str, Runs)] = &[
         "a",
         "two",
         AtMost(9),
+    ),
+    (
+        "one that takes its time",
+        ["1", "by omega", "7", SLOW],
+        "a",
+        "two",
+        AtMost(10),
+    ),
+    // (what the one above it has to say isn't lost, though that runs beside)
+    (
+        "a program below it ends the process",
+        ["1", "by rw [Nat.add_comm]", "7", ENDS],
+        "a",
+        "two",
+        AtMost(24),
+    ),
+    (
+        "it doesn't any more",
+        ["1", "by omega", "7", SLOW],
+        "a",
+        "two",
+        AtMost(24),
     ),
 ];
 
