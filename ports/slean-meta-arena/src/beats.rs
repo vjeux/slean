@@ -14,7 +14,9 @@
 //! Mathlib: which functions a call calls, and what it allocates itself. A number is what a way takes at the low end, not in the
 //! middle: a proof that Lean accepts must not run out of heartbeats here.
 
+use crate::FxHashMap;
 use slean_term::ExprView;
+use std::hash::Hash;
 
 /// The most that one charge adds ([`charged`]). A term's parts are counted as often as they occur, so a count can be
 /// anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
@@ -25,6 +27,67 @@ const MOST: u64 = 1 << 40;
 /// charge beside is charged whole.
 pub fn charged(n: u64) -> u64 {
     n.min(MOST) * 3 / 4
+}
+
+/// What a walk over a term or a level knows of its parts, and what Lean's function takes for each in heartbeats (spec 001 FR5). Lean's goes through a
+/// part as often as it occurs, which can be twice as often with each step of a proof that doesn't end (`x = F 3` as a `simp` lemma): here
+/// what's asked of a part is worked out once, and counts as often (proofs/PartsOnce.lean).
+#[derive(Debug)]
+pub struct Parts<K, T> {
+    known: FxHashMap<K, (T, u64)>,
+    /// How many were worked out.
+    worked_out: u32,
+    pub(crate) beats: u64,
+    /// How often the walk met a metavariable that nobody declares: Lean's says so in a panic each time that it comes there. So a part with one
+    /// isn't kept.
+    pub(crate) undeclared: u32,
+}
+
+impl<K: Copy + Eq + Hash, T: Copy> Default for Parts<K, T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<K: Copy + Eq + Hash, T: Copy> Parts<K, T> {
+    /// So many aren't kept: most terms are small, and a table is an allocation.
+    const FIRST: u32 = 32;
+
+    /// A walk that knows nothing yet.
+    pub fn new() -> Self {
+        Parts {
+            known: FxHashMap::default(),
+            worked_out: 0,
+            beats: 0,
+            undeclared: 0,
+        }
+    }
+
+    /// The walk takes `n` more, where it is.
+    pub fn count(&mut self, n: u64) {
+        self.beats = self.beats.saturating_add(n);
+    }
+
+    /// `anew`'s answer for the part `l`, or the one from before.
+    pub fn part(&mut self, l: K, anew: impl FnOnce(&mut Self) -> T) -> T {
+        if let Some(&(r, beats)) = self.known.get(&l) {
+            self.count(beats);
+            return r;
+        }
+        let (before, undeclared) = (std::mem::take(&mut self.beats), self.undeclared);
+        let r = anew(self);
+        self.worked_out = self.worked_out.saturating_add(1);
+        if self.undeclared == undeclared && self.worked_out > Self::FIRST {
+            self.known.insert(l, (r, self.beats));
+        }
+        self.count(before);
+        r
+    }
+
+    /// What's counted since it was asked for last, at most [`MOST`].
+    pub fn take_beats(&mut self) -> u64 {
+        std::mem::take(&mut self.beats).min(MOST)
+    }
 }
 
 /// What a function takes in Lean beside what it calls, charged as it is ([`crate::ctx::ReduceCtx::called`]).
@@ -148,6 +211,16 @@ pub const LOOK_UP: Call = 5;
 pub const UNFOLDABLE: Call = 10;
 /// The same of a definition of the module itself.
 pub const UNFOLDABLE_HERE: Call = 8;
+/// `smartUnfoldingReduce?`, for each application that it goes through; it goes through a part as often as it occurs.
+pub const SMART_APP: Call = 3;
+/// The same for a projection, and for metadata that marks nothing.
+pub const SMART_PART: Call = 2;
+/// The same for a function, with `lambdaTelescope` and `mkLambdaFVars`: beside what each of its binders takes.
+pub const SMART_FUN: Call = 8;
+/// What each of these binders takes.
+pub const SMART_BINDER: Call = 15;
+/// The same for a `let` or a `have`, with `mapLetDecl`.
+pub const SMART_LET: Call = 25;
 /// `unfoldDefinition?`, beside the terms that the definition's value becomes.
 pub const UNFOLD: Call = 11;
 /// The same of what isn't a constant's application.
