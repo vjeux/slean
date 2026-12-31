@@ -13,6 +13,8 @@
 //! benchmark size MUST be equal, and both run by turns, their median wall times compared, and their
 //! instructions where the machine counts them: those tell a difference under 10%, which a time does not
 //! (where a program's code lies in memory changes it by as much).
+//!
+//! Three of Lean's programs have to end in a panic that slean's code doesn't come to ([`GOES_ON`]): slean's build has to go on there, and say so.
 
 use slean_oracle::toolchain::users_command;
 use slean_oracle::turns;
@@ -32,6 +34,32 @@ pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--pile compile
       geometric means of those.
       --pile compile takes the programs of tests/compile, which have one size.
 ";
+
+/// Programs of `tests/compile` that end in a panic with stock Lean's code, because an array, a scalar array or a string that they have marked is copied
+/// (`Array.markLinear`, `LEAN_ABORT_ON_NONLINEAR`), and what slean's build of each says in place of that: where a function gives an array to one that
+/// changes it, and only asks for its length behind that, code that's compiled ahead of time asks for the length first and copies nothing (spec 015
+/// FR127; DIFFERENCES.md, "Whether a value is shared"). An entry goes with that difference: slean's build may end in no other way, not in Lean's either.
+///
+/// Difference-Approved: coordinator, Dec 31 2026, 04:13 Paris
+const GOES_ON: &[(&str, &str)] = &[
+    ("array_mark_linear_panic.lean", "10\n"),
+    ("sarray_mark_linear_panic.lean", "10\n"),
+    ("string_mark_linear_panic.lean", "11\n"),
+];
+
+/// What slean's build of the program in `file` has to say and how it has to end, where Lean's has to say `expected` and to end as `init` has it.
+fn wanted_of_sleans(file: &str, expected: &str, init: &Init) -> (String, Init) {
+    match GOES_ON.iter().find(|(f, _)| *f == file) {
+        Some((_, says)) => {
+            let init = Init {
+                exit: None,
+                ..init.clone()
+            };
+            (says.to_string(), init)
+        }
+        None => (expected.to_string(), init.clone()),
+    }
+}
 
 /// One of the two builds.
 pub(crate) struct Build {
@@ -293,13 +321,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ];
             // The test size, against Lean's expected output.
             let test = pile.join(&p.file);
+            let goes_on = GOES_ON.iter().any(|(file, _)| *file == p.file);
+            let sleans = wanted_of_sleans(&p.file, "", bench).1;
+            let benches = [bench, &sleans];
             if let Ok(expected) = std::fs::read_to_string(with_suffix(&test, ".out.expected")) {
                 let init = parse_init(&with_suffix(&test, ".init.sh"), false)?;
-                for (b, exe) in builds.iter().zip(&exes) {
+                let sleans = wanted_of_sleans(&p.file, &expected, &init);
+                let wanted = [(expected, init), sleans];
+                for ((b, exe), (says, init)) in builds.iter().zip(&exes).zip(&wanted) {
                     let to = b.dir.join("test.txt");
-                    let (_, out) = run_exe(b, exe, &init, &pile, &to, timeout, false)
+                    let (_, out) = run_exe(b, exe, init, &pile, &to, timeout, false)
                         .map_err(|e| format!("{}: {e}", b.name))?;
-                    if normalize(&out) != normalize(&expected) {
+                    if normalize(&out) != normalize(says) {
                         return Err(format!(
                             "{}: unexpected output at the test size:\n{out}",
                             b.name
@@ -314,11 +347,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 for side in turns::order(2, round) {
                     let (b, exe) = (&builds[side], &exes[side]);
                     let to = b.dir.join("bench.txt");
-                    let (t, out) = run_exe(b, exe, bench, &pile, &to, timeout, counted)?;
+                    let init = benches[side];
+                    let (t, out) = run_exe(b, exe, init, &pile, &to, timeout, counted)?;
                     took[side].push(t);
                     outs[side] = out;
                 }
-                if normalize(&outs[0]) != normalize(&outs[1]) {
+                if !goes_on && normalize(&outs[0]) != normalize(&outs[1]) {
                     return Err(format!(
                         "the builds' outputs differ:\n--- lean\n{}--- slean\n{}",
                         outs[0], outs[1]
@@ -465,6 +499,31 @@ mod tests {
         let nonzero = [0, 1, 134].map(|code| exits(Some("nonzero"), code));
         assert_eq!(nonzero, [false, true, true]);
         assert_eq!([0, 3].map(|code| exits(Some("3"), code)), [false, true]);
+    }
+
+    /// spec 015 FR127: a program that ends in Lean's panic and not in slean's code has to go on there, by its own list and no other's: it ends well, and says
+    /// what comes behind.
+    #[test]
+    fn a_program_that_copies_nothing_has_to_go_on() {
+        let panics = Init {
+            exit: Some("nonzero".to_string()),
+            ..Init::default()
+        };
+        let lean = "INTERNAL PANIC: array marked by `Array.markLinear` was used non-linearly";
+        for (file, says) in GOES_ON {
+            let (wanted, init) = wanted_of_sleans(file, lean, &panics);
+            assert_eq!(&wanted, says);
+            assert!(init.exits(0).is_ok() && init.exits(1).is_err(), "{file}");
+        }
+        // (these two hold the array for more than its length)
+        for file in [
+            "vector_mark_linear_panic.lean",
+            "hashmap_mark_linear_panic.lean",
+        ] {
+            let (wanted, init) = wanted_of_sleans(file, lean, &panics);
+            assert_eq!(wanted, lean);
+            assert!(init.exits(0).is_err() && init.exits(1).is_ok(), "{file}");
+        }
     }
 
     /// spec 004 FR60: the instructions are read from what `perf stat` writes, and a line that has no count
