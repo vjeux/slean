@@ -296,6 +296,13 @@ fn initialized_modules(
 /// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
 pub const EXE_SHIM: &str = "SleanExeShim";
 
+/// Whether `file` is a program's shim, or its import library, by its name, which goes by what's in it.
+pub fn is_an_exe_shim(file: &Path) -> bool {
+    let name = file.file_name().unwrap_or_default().as_encoded_bytes();
+    let of_it = name.strip_prefix(EXE_SHIM.as_bytes());
+    of_it.is_some_and(|more| more.starts_with(b"_"))
+}
+
 /// The linker argument of an executable's shim library `file`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`), the file's
 /// name, which the executable needs beside it (spec 035 FR7, FR10).
 pub fn exe_shim_link_args(file: &str) -> Vec<String> {

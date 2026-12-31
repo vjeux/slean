@@ -237,17 +237,29 @@ impl Own {
         }
         let is_of_before =
             self.is_there && std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
+        let mut along = Some(Vec::new());
         if made.is_err() {
             if self.is_there && !is_of_before {
                 let _ = std::fs::remove_file(at);
             }
-        } else if is_of_before || !self.is_alone() || self.is_named_in_its_file() {
+        } else {
+            along = self
+                .along()
+                .filter(|_| !is_of_before && !self.is_named_in_its_file());
+        }
+        let Some(along) = along else {
             log.cut(from);
             return None;
-        }
+        };
         log.says(from, &self.more, "");
         Some(made.and_then(|r| {
-            let put = || replace::place_or_same(&self.path, at);
+            // (a program's shims first: whoever starts it finds them)
+            let put = || {
+                for file in along {
+                    replace::replace_other(&file, &at.with_file_name(file.file_name().unwrap()))?;
+                }
+                replace::place_or_same(&self.path, at)
+            };
             let put = match goes.take() {
                 Some(goes) => goes.replaced_by(put),
                 None => put(),
@@ -257,13 +269,23 @@ impl Own {
         }))
     }
 
-    /// Whether the file is there, and no other that the tool wrote.
-    fn is_alone(&self) -> bool {
-        let there = self
-            .dir
-            .as_ref()
-            .and_then(|dir| std::fs::read_dir(dir).ok());
-        self.path.is_file() && there.is_none_or(|files| files.count() == 1)
+    /// What was put beside the file: a program's shims (spec 035 FR10), whose names go by what's in them. None where the file isn't there, or the tool wrote another one, which may
+    /// go by its name.
+    fn along(&self) -> Option<Vec<PathBuf>> {
+        if !self.path.is_file() {
+            return None;
+        }
+        let there = self.dir.as_ref().map(std::fs::read_dir);
+        let mut along = Vec::new();
+        for file in there.into_iter().flatten().flatten().flatten() {
+            let file = file.path();
+            if slean_ir::jit::shim::is_an_exe_shim(&file) {
+                along.push(file);
+            } else if file != self.path {
+                return None;
+            }
+        }
+        Some(along)
     }
 
     /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts, and a library on a Mac says where it lies itself,
@@ -1343,6 +1365,24 @@ mod tests {
                 assert_eq!(all(), ["a.o", "a.o.d", "a.o.rsp"]);
                 let other = std::fs::read_to_string(format!("{name}.d")).unwrap();
                 assert_eq!(other, name);
+                // a program with its shim, which comes along: it's made once (red first: twice, wherever a shim is a file of its own)
+                let (shim, runs) = ("SleanExeShim_0f.dll", std::cell::Cell::new(0));
+                assert!(make(&|out| {
+                    runs.set(runs.get() + 1);
+                    assert_ne!(out, name);
+                    write(out, "a program");
+                    write(
+                        &Path::new(out).with_file_name(shim).to_string_lossy(),
+                        "its shim",
+                    );
+                    true
+                }));
+                assert_eq!((runs.get(), there().as_deref()), (1, Some("a program")));
+                assert_eq!(all(), ["SleanExeShim_0f.dll", "a.o", "a.o.d", "a.o.rsp"]);
+                assert_eq!(
+                    std::fs::read_to_string(at.with_file_name(shim)).unwrap(),
+                    "its shim"
+                );
             }
             std::fs::remove_dir_all(&dir).unwrap();
         }
