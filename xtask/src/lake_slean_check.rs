@@ -11240,12 +11240,13 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             ),
         ),
     ];
-    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these four in
-    // place. Its program prints the same.)
-    let right = format!(
-        "{} [fabs, fabsf, sqrt, sqrtf] 2\n",
-        slean_ir::abi::LIBM_NATIVES.len()
-    );
+    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these in
+    // place, more of them for an ARM Mac. Its program prints the same.)
+    let in_place = match cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
+        true => "ceil, ceilf, fabs, fabsf, floor, floorf, fma, fmaf, round, roundf, sqrt, sqrtf",
+        false => "fabs, fabsf, sqrt, sqrtf",
+    };
+    let right = format!("{} [{in_place}] 2\n", slean_ir::abi::LIBM_NATIVES.len());
     // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
     // of the same.
     let cache = scratch.join("cache").to_string_lossy().into_owned();
