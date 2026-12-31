@@ -90,7 +90,10 @@ pub(crate) fn save(
 ) -> Result<(), IoError> {
     match CUT_OFF.get() {
         Some(it) => (it.save)(path, env, snapshot, beside),
-        None => Ok(()),
+        None => Err(IoError::user_error(LString::new(&format!(
+            "failed to write '{}': this program has no snapshots",
+            path.to_string().as_str()
+        )))),
     }
 }
 

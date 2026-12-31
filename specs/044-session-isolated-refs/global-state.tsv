@@ -89,9 +89,8 @@ slean-lean	compiler_ir::compiler::init_attr	IDLE	static	process	which modules th
 slean-lean	compiler_ir::compiler::init_attr	LOADS	lock	session-scoped	a SessionLocal: the files that say which precompiled libraries each session loads in memory, and which of the process it has of them (spec 015 FR77)
 slean-lean	compiler_ir::compiler::init_attr	OF_IMPORTS	lock	immutable	spec 015 FR77: the number of the libraries that the run which made each import had loaded, by the address of its list of module data: set or removed by every import, which makes the list, and read by an environment of that import alone
 slean-lean	elab::info_tree::batch	FLAGS	static	session-scoped	a SessionLocal: each run's info-tree batch flags (FR3)
+slean-lean	elab::proof_cache	KEEPER	once	immutable	who has the cache of proofs (slean-reuse's functions), named once a process
 slean-lean	elab::proof_cache	WRITES_MODULE	atomic	session-scoped	a SessionLocal: whether each run writes its module (spec 017 FR48), its own in a process of sessions (FR3)
-slean-lean	elab::proof_cache::binary_fp	FP	once	immutable	spec 017 FR48: this lean binary's size and modification time, read once: the same whatever ran before
-slean-lean	elab::proof_cache::imports_fp	MEMO	lock	session-scoped	a SessionLocal: each session's imports' contents and file identities, once (spec 017 FR48)
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS	lock	immutable	the direct entries of builtin term elaborators by their persistent closures' addresses, registered at start-up
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS_GEN	atomic	process	the registry's generation, which the threads' copies follow
 slean-lean	env::fs_view	DIRS	static	immutable	directories' names by path, each with the import clock it was asked at: an import takes none asked before it began
@@ -1038,16 +1037,9 @@ slean-lean	elab::open::ambiguous_open	LINTER_AMBIGUOUS_OPEN	static	immutable	glo
 slean-lean	elab::proof_cache	ANY_DEFERRED	atomic	process	whether the process ever made a deferred body: until then force_deferred skips its walk, right for every session
 slean-lean	elab::proof_cache	DISABLED	atomic	process	`--no-proof-cache`, the process's (a lake worker declines it: FR12)
 slean-lean	elab::proof_cache	HITS	thread-local	thread	how many bodies this thread was given from the cache, a number that a call compares with the one before it
-slean-lean	elab::proof_cache	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-lean	elab::proof_cache	NO_HITS	thread-local	thread	how many without_hits calls run on this thread
-slean-lean	elab::proof_cache	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob
 slean-lean	elab::proof_cache	READ_ONLY	atomic	process	the language server's and the REPL's processes only read the cache (spec 017 FR48)
-slean-lean	elab::proof_cache	WRITTEN	atomic	process	bytes the process wrote to the cache
-slean-lean	elab::proof_cache::aux_lemmas_ext	AT	once	immutable	an extension's index, found once
 slean-lean	elab::proof_cache::deferred_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-lean	elab::proof_cache::dir	DIR	once	immutable	the cache's directory, read once from the process environment or configuration, before any session
-slean-lean	elab::proof_cache::log_to	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("proof-cache""): read once from the process environment
-slean-lean	elab::proof_cache::min_elab_us	MIN	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-lean	elab::quotation::elab	FIRST_FRONTEND_MACRO_SCOPE	static	immutable	global! reader of l_Lean_firstFrontendMacroScope: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::quotation::precheck	LINTER_DEPRECATED_SYNTAX	static	immutable	global! reader of l_Lean_Linter_linter_deprecated_syntax: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::quotation::precheck	PRECHECK_ATTRIBUTE	static	immutable	global! reader of l_Lean_Elab_Term_Quotation_precheckAttribute: a builtin global its module initializer stores once, in the pristine phase
@@ -2426,6 +2418,16 @@ slean-record	keyed	WALK	thread-local	thread	emptied tables this thread's calls r
 slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint, computed once
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
+slean-reuse	proofs	*	lazy	immutable	LeanLazy closed terms: names, built once from constants, persistent
+slean-reuse	proofs	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
+slean-reuse	proofs	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob
+slean-reuse	proofs	WRITTEN	atomic	process	bytes the process wrote to the cache
+slean-reuse	proofs::aux_lemmas_ext	AT	once	immutable	an extension's index, found once
+slean-reuse	proofs::binary_fp	FP	once	immutable	spec 017 FR48: this lean binary's size and modification time, read once: the same whatever ran before
+slean-reuse	proofs::dir	DIR	once	immutable	the cache's directory, read once from the process environment or configuration, before any session
+slean-reuse	proofs::imports_fp	MEMO	lock	session-scoped	a SessionLocal: each session's imports' contents and file identities, once (spec 017 FR48)
+slean-reuse	proofs::log_to	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("proof-cache""): read once from the process environment
+slean-reuse	proofs::min_elab_us	MIN	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-reuse	snapshot	LOADED	lock	session-scoped	a SessionLocal: the recordings each run loaded (spec 031 FR88)
 slean-reuse	splice	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
 slean-rt	containers::const_trie::LookupCache::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before

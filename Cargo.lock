@@ -1091,6 +1091,7 @@ dependencies = [
  "slean-os",
  "slean-pack",
  "slean-record",
+ "slean-reuse",
  "slean-rt",
  "slean-term",
 ]
@@ -1486,12 +1487,14 @@ dependencies = [
 name = "slean-reuse"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "lean-obj",
  "lean-types",
  "slean-base",
  "slean-init",
  "slean-kernel-lean",
  "slean-lean",
+ "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
  "slean-pack",

@@ -147,7 +147,7 @@ tuning	engines/slean-rt-core/src/memcheck.rs	1
 tuning	ports/slean-kernel-lean/src/ahead.rs	1
 tuning	ports/slean-lake/src/build/in_memory.rs	1
 tuning	ports/slean-lake/src/build/lake_workers.rs	1
-tuning	ports/slean-lean/src/elab/proof_cache.rs	1
+tuning	ports/slean-reuse/src/proofs.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
 timed-wait	engines/slean-driver/src/check.rs	2
@@ -299,7 +299,7 @@ number-cut	ports/slean-lean/src/elab/parse_imports_fast.rs	1
 number-cut	ports/slean-lean/src/elab/pre_definition/structural/find_rec_arg.rs	5
 number-cut	ports/slean-lean/src/elab/pre_definition/wf/main.rs	1
 number-cut	ports/slean-lean/src/elab/print.rs	3
-number-cut	ports/slean-lean/src/elab/proof_cache.rs	6
+number-cut	ports/slean-reuse/src/proofs.rs	6
 number-cut	ports/slean-lean/src/elab/struct_inst.rs	2
 number-cut	ports/slean-lean/src/elab/struct_inst_hint.rs	3
 number-cut	ports/slean-lean/src/elab_decl/coinductive.rs	7

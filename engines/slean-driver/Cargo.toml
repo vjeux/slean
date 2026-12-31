@@ -23,6 +23,7 @@ slean-olean = { path = "../slean-olean" }
 slean-pack = { path = "../slean-pack" }
 slean-frontend = { path = "../../ports/slean-frontend" }
 slean-lean = { path = "../../ports/slean-lean" }
+slean-reuse = { path = "../../ports/slean-reuse" }
 slean-kernel = { path = "../slean-kernel" }
 slean-record = { path = "../slean-record" }
 slean-olean-abi = { path = "../slean-olean-abi" }

@@ -1515,17 +1515,17 @@ fn elab_fun_value_telescope(
         // spec 017 FR48 (opt-in, `SLEAN_PROOF_CACHE`): a theorem's proof from the
         // proof-term cache when the kernel accepts it, else elaborated (and stored).
         let probe = if def_kind_is_theorem(view.kind()) {
-            crate::elab::proof_cache::probe(
-                m,
-                data.decl_name(),
-                data.level_names(),
+            let theorem = crate::elab::proof_cache::Theorem {
+                name: data.decl_name(),
+                levels: data.level_names(),
                 vars,
-                &xs,
-                data.r#type(),
-                &ty,
-                &val_stx,
-                view.r#ref(),
-            )?
+                xs: &xs,
+                header: data.r#type(),
+                ty: &ty,
+                body: &val_stx,
+                stx: view.r#ref(),
+            };
+            crate::elab::proof_cache::probe(m, theorem)?
         } else {
             None
         };
@@ -4277,7 +4277,7 @@ fn deferred_finish_elab(
     headers: &LArray<DefViewElabHeader>,
 ) -> Option<Box<crate::elab::proof_cache::DeferredRun>> {
     use lean_obj::Shared;
-    if !crate::elab::proof_cache::read_only() || crate::elab::proof_cache::dir().is_none() {
+    if !crate::elab::proof_cache::read_only() || !crate::elab::proof_cache::is_on() {
         return None;
     }
     let opts = {

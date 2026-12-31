@@ -372,8 +372,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `changed_file` | `98272b52` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `is_read_again` | `c33ada59` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `59908aeb` |
-| a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `5ecb047a` |
-| `all`: a proof from the cache | `ports/slean-lean/src/elab/proof_cache.rs` `Probe::hit_or_miss` | `944e00e4` |
+| a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `3a189245` |
+| `all`: a proof from the cache | `ports/slean-reuse/src/proofs.rs` `Probe::hit_or_miss` | `1c36ad58` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `ad8394cc` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `add_entry` | `d4d2d0d1` |
 | `table`: which module's part | `ports/slean-lean/src/env/environment.rs` `asked_for_table` | `83ad5bce` |

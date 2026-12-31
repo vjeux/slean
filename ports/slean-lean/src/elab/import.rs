@@ -1044,9 +1044,7 @@ pub fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
 
 /// Of each region of `env`, in the order of its header's: the path, the root, and the pack
 /// whose rows it was built from, if it was (spec 017 FR54).
-pub(crate) fn regions_of(
-    env: &LeanEnvironment,
-) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
+pub fn regions_of(env: &LeanEnvironment) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     read_from(crate::env::environment::header(env).regions())
 }

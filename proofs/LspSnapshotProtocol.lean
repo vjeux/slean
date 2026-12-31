@@ -22,7 +22,7 @@ Models and formally proves the concurrency, cancellation, splicing, and publicat
       - Reuses unchanged prefix commands before the first diff (`parse_cmd_unchanged`),
       - Cancels `old.nextCmdSnap?` on the first changed command (`entry_cancel_rec_full`),
       - Checks `parse_cancel_tk` AND `session::interrupted()` BEFORE calling `try_splice` or elaborating.
-    - `try_splice` (`batch.rs:507–546`):
+    - `try_splice` (`slean-reuse/src/splice.rs:348–401`):
       - Checks `parse_cancel_tk == false`, `interrupted == false`, `ptr_eq(input, armed.newTextPtr)`
         (exact pointer identity, NEVER string-equality fallback!), and takes `Armed` out of the
         mutex BEFORE running `splice` (zero main-thread freeze!).
@@ -267,7 +267,7 @@ inductive LspStep (oracle : CleanOracle) : LspState → LspState → Prop where
       (hnc : (s.slots v).parseCancel = false) :
       LspStep oracle s { s with stashSettled := upd s.stashSettled v true }
 
-  /-- **Fixed `FR12` `try_splice` (`main.rs:879`, `batch.rs:507–545`):**
+  /-- **Fixed `FR12` `try_splice` (`main.rs:879`, `slean-reuse/src/splice.rs:348–401`):**
       Requires: `!interrupted`, `!parseCancel`, exact `ptr_eq` (`slot.ptr == armed.newPtr`),
       `!armed.decided`, `v`'s OWN `STASH` recordings settled (`stashSettled v = true`), and
       non-conflicting `base` in `kept` (yielding exact `oracle (slot.text)`!). -/
