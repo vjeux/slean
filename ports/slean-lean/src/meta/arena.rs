@@ -37,6 +37,7 @@ use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::Walk;
 use slean_kernel_lean::environment::Imports;
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
+use slean_meta_arena::beats::Parts;
 use slean_meta_arena::congr_theorems::{CongrArgKind, CongrTheorem};
 use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, Head, ReduceCtx, Rule};
 use slean_meta_arena::form::{self, Quick};
@@ -4105,6 +4106,32 @@ fn lean_kv(
     })
 }
 
+/// Whether `smartUnfoldingReduce?` leaves the term `e` as it is: it has applications, projections and metadata that marks nothing, down to what has no parts. `parts` counts
+/// what Lean's walk takes for it, which goes through a part as often as it occurs: that can be twice as often with each step of a computation (`f (x + x)`).
+fn is_left_alone(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    parts: &mut Parts<ExprId, bool>,
+) -> bool {
+    use slean_meta_arena::beats::{SMART_APP, SMART_PART};
+    match chk.st.expr_view(e) {
+        TExprView::App(f, a) => parts.part(e, |parts| {
+            parts.count(SMART_APP);
+            is_left_alone(chk, f, parts) && is_left_alone(chk, a, parts)
+        }),
+        TExprView::Proj(_, _, x) => parts.part(e, |parts| {
+            parts.count(SMART_PART);
+            is_left_alone(chk, x, parts)
+        }),
+        TExprView::MData(_, x) => parts.part(e, |parts| {
+            parts.count(SMART_PART);
+            annotation(chk, N_SUNFOLD_MATCH.get(), e).is_none() && is_left_alone(chk, x, parts)
+        }),
+        TExprView::Lam(..) | TExprView::Let(..) => false,
+        _ => true,
+    }
+}
+
 /// `smartUnfoldingReduce? e` on the checker (Lean/Meta/WHNF.lean): the term rebuilt with each
 /// match marked `sunfoldMatch` reduced to its alternative's body (`sunfoldMatchAlt`); `None`
 /// when one does not reduce.
@@ -4112,42 +4139,62 @@ fn smart_unfolding_reduce(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
 ) -> slean_meta_arena::R<Option<ExprId>> {
+    smart_unfolding_reduce_in(chk, e, &mut Parts::new())
+}
+
+fn smart_unfolding_reduce_in(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    parts: &mut Parts<ExprId, bool>,
+) -> slean_meta_arena::R<Option<ExprId>> {
+    use slean_meta_arena::beats::{SMART_APP, SMART_BINDER, SMART_FUN, SMART_LET, SMART_PART};
+    let alone = is_left_alone(chk, e, parts);
+    let beats = parts.take_beats();
+    if alone {
+        chk.ctx.count(beats);
+        return Ok(Some(e));
+    }
     match chk.st.expr_view(e) {
         TExprView::Let(n, t, v, b, nondep) => {
-            let Some(v) = smart_unfolding_reduce(chk, v)? else {
+            chk.ctx.count(SMART_LET);
+            let Some(v) = smart_unfolding_reduce_in(chk, v, parts)? else {
                 return Ok(None);
             };
             slean_meta_arena::mk_binding::map_let_decl(chk, (n, t, v, nondep), |chk, x| {
                 let body = chk.instantiate_body(b, x);
-                smart_unfolding_reduce(chk, body)
+                smart_unfolding_reduce_in(chk, body, parts)
             })
         }
         TExprView::Lam(..) => slean_meta_arena::synth::lambda_telescope(chk, e, |chk, xs, b| {
-            let Some(r) = smart_unfolding_reduce(chk, b)? else {
+            chk.ctx.count(SMART_FUN + SMART_BINDER * xs.len() as u64);
+            let Some(r) = smart_unfolding_reduce_in(chk, b, parts)? else {
                 return Ok(None);
             };
             slean_meta_arena::mk_binding::mk_lambda_fvars(chk, xs, r, false).map(Some)
         }),
         TExprView::App(f, a) => {
-            let Some(f) = smart_unfolding_reduce(chk, f)? else {
+            chk.ctx.count(SMART_APP);
+            let Some(f) = smart_unfolding_reduce_in(chk, f, parts)? else {
                 return Ok(None);
             };
-            let Some(a) = smart_unfolding_reduce(chk, a)? else {
+            let Some(a) = smart_unfolding_reduce_in(chk, a, parts)? else {
                 return Ok(None);
             };
             Ok(Some(chk.st.mk_app(f, a)))
         }
         TExprView::Proj(sn, i, x) => {
-            let Some(x) = smart_unfolding_reduce(chk, x)? else {
+            chk.ctx.count(SMART_PART);
+            let Some(x) = smart_unfolding_reduce_in(chk, x, parts)? else {
                 return Ok(None);
             };
             Ok(Some(chk.st.mk_proj(sn, i, x)))
         }
         TExprView::MData(m, b) => {
             if let Some(mt) = annotation(chk, N_SUNFOLD_MATCH.get(), e) {
-                return smart_unfolding_reduce_match(chk, mt);
+                return smart_unfolding_reduce_match(chk, mt, parts);
             }
-            let Some(b) = smart_unfolding_reduce(chk, b)? else {
+            chk.ctx.count(SMART_PART);
+            let Some(b) = smart_unfolding_reduce_in(chk, b, parts)? else {
                 return Ok(None);
             };
             Ok(Some(chk.st.mk_mdata(m, b)))
@@ -4161,6 +4208,7 @@ fn smart_unfolding_reduce(
 fn smart_unfolding_reduce_match(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
+    parts: &mut Parts<ExprId, bool>,
 ) -> slean_meta_arena::R<Option<ExprId>> {
     let mut args = Vec::new();
     let f = chk.st.app_spine(e, &mut args);
@@ -4182,7 +4230,7 @@ fn smart_unfolding_reduce_match(
             if !<MetaCtx as slean_meta_arena::ArenaCtx>::synth_pending(chk, m)? {
                 return Ok(None);
             }
-            return smart_unfolding_reduce_match(chk, e);
+            return smart_unfolding_reduce_match(chk, e, parts);
         }
         Matched::Not | Matched::Partial => return Ok(None),
     };
@@ -4190,7 +4238,7 @@ fn smart_unfolding_reduce_match(
     if let Some(alt) = annotation(chk, N_SUNFOLD_MATCH_ALT.get(), r) {
         return Ok(Some(alt));
     }
-    smart_unfolding_reduce(chk, r)
+    smart_unfolding_reduce_in(chk, r, parts)
 }
 
 /// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: [`matcher::reduce_matcher`].
