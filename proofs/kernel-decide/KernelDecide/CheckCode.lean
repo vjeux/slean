@@ -291,7 +291,7 @@ def Way_.counted {a : Eye} {ctx : List Frame} {c c' : Now} (w : Way_ F a ctx c')
 /-- Where no step is left and nothing is put in: a choice, or the way's end. -/
 def choice_ (R : Runner F) (M : Makers F) (from_ : Nat) (a : Eye) (ctx : List Frame) (d : Now) : Err (Way_ F a ctx d) :=
   match a with
-  | .slot s => do endWay from_ (.slot s) ctx d (← value_ M (.slot s) ctx d)
+  | .slot s => do endWay from_ (.slot s) ctx d (← value_ M true (.slot s) ctx d)
   | .term e env =>
     let rules := match F.B.t.view e with
       | .const n _ => match F.B.E.recursor n with
@@ -306,10 +306,10 @@ def choice_ (R : Runner F) (M : Makers F) (from_ : Nat) (a : Eye) (ctx : List Fr
         | some w => .ok (w.counted rfl d.choices)
         | none => do
           let d2 := { d1 with choices := d.choices }
-          let w ← endWay from_ (.term e env) ctx d2 (← value_ M (.term e env) ctx d2)
+          let w ← endWay from_ (.term e env) ctx d2 (← value_ M true (.term e env) ctx d2)
           .ok (w.counted rfl w.d.choices)
-      else do endWay from_ (.term e env) ctx d (← value_ M (.term e env) ctx d)
-    | none => do endWay from_ (.term e env) ctx d (← value_ M (.term e env) ctx d)
+      else do endWay from_ (.term e env) ctx d (← value_ M true (.term e env) ctx d)
+    | none => do endWay from_ (.term e env) ctx d (← value_ M true (.term e env) ctx d)
 
 /-- A way from its beginning on. Where the code there is `Leave`, all that the maker wrote was cut off again: it's gone through without the code, for what's left of the counters. That such a
 way is right needs nothing: the kernel answers. -/
@@ -327,11 +327,11 @@ def run_ (F : Fun_ O) (k : Nat) : Nat → (isNew : Bool) → (from_ : Nat) → R
     let M := makers F k
     let app := isAnApp F.B a
     -- (what needs a proof in sight is unfolded whole: with little left it's a function of its own)
-    if isNew && app && c.hasLittle && F.B.needsAProof F.named c.S a then do endWay from_ a ctx c (← value_ M a ctx c) else
+    if isNew && app && c.hasLittle && F.B.needsAProof F.named c.S a then do endWay from_ a ctx c (← value_ M true a ctx c) else
     let isAnother := match a with
       | .term e _ => ctx.isEmpty && F.whole ≠ some e && F.B.t.isClosed e
       | .slot _ => false
-    if isAnother then do endWay from_ a ctx c (← value_ M a ctx c) else
+    if isAnother then do endWay from_ a ctx c (← value_ M true a ctx c) else
     match step1 F a ctx c with
     | (s, true) => do
       let w ← run_ F k n (!app) from_ s.at_ s.ctx' s.d
@@ -425,7 +425,7 @@ def constant_ (F : Fun_ O) (e : Nat) (ctx : List Frame) (d : Now) : Err (Way_ F 
       match ← choose_ M (begin_ F fun F => run_ F deep deep true) e [] ctx d with
       | some w => .ok w
       | none => leaveWay F d.pc _ ctx d d
-    | _ => do endWay d.pc (.term e []) ctx d (← value_ M (.term e []) ctx d)
+    | _ => do endWay d.pc (.term e []) ctx d (← value_ M true (.term e []) ctx d)
   | _ => .error "no constant"
 
 /-- A function's code against its term. `constTerm`: the number of the constant `c` at the levels `ls`, where its term is one of the table's. -/
