@@ -250,7 +250,7 @@ theorem takenOf_ok {S : Knows_} {x i t y : Nat} (h : takenOf S x i t = some y) :
 def stepSlot (B : Book O) (skip : Nat → Nat → Bool) (named : List Nat) (s : Nat) (ctx : List Frame) (S : Knows_) : Option (Knows_ × Option Spot) := match ctx with
   | .proj t i :: ctx => match asCon B skip named S s with
     | some (c, its, S') => match B.E.ctor c, its[i]? with
-      | some (t', _, _), some x => if t' = t then some (S', some ⟨.slot x, ctx, S'⟩) else some (S', none)
+      | some (t', _, _), some x => if t' = t ∧ t ≠ B.E.quotient then some (S', some ⟨.slot x, ctx, S'⟩) else some (S', none)
       | _, _ => some (S', none)
     | none => match S.vals[s]? with
       | some (.var x) => (takenOf S x i t).map fun y => (S, some ⟨.slot S.vals.size, ctx, S.push (.var y)⟩)
@@ -279,8 +279,9 @@ theorem stepSlot_ok {B : Book O} {skip : Nat → Nat → Bool} (hs : ∀ {c ls},
       split at h
       · rename_i ht
         obtain ⟨rfl, rfl⟩ : S1 = S' ∧ some _ = n := by simpa using h
+        obtain ⟨ht, nq⟩ := ht
         subst ht
-        exact .one (.field hc h3 h4)
+        exact .one (.field hc h3 nq h4)
       · obtain ⟨rfl, rfl⟩ : S1 = S' ∧ none = n := by simpa using h
         exact .one (.look hc)
     · obtain ⟨rfl, rfl⟩ : S1 = S' ∧ none = n := by simpa using h

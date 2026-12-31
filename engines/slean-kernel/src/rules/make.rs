@@ -321,6 +321,11 @@ impl Machine {
         matches!(w.st().expr(e).shape(), Shape::Sort(l) if l == LevelId::ZERO)
     }
 
+    /// Whether the kernel answers wherever somebody takes a field of the type `t`: a proposition's, and what's called `Quot` ([`quotient`]).
+    fn is_no_structure<'a, W: World<'a>>(&mut self, w: &mut W, t: NameId) -> bool {
+        t == self.n.quot || self.is_prop(w, t)
+    }
+
     /// Whether `e` is a type or a proof by its head: nobody computes with it.
     pub(super) fn idle<'a, W: World<'a>>(&mut self, w: &mut W, e: ExprId) -> Option<Idle> {
         let (head, args) = w.st().app_head_and_num_args(e);
@@ -328,7 +333,7 @@ impl Machine {
         match w.st().expr(head).shape() {
             Shape::Sort(_) | Shape::Pi(..) => Some(Idle::Type),
             Shape::Const(c, _) => match self.info(w, c)? {
-                ConstantInfo::Induct(_) => Some(Idle::Type),
+                ConstantInfo::Induct(_) | ConstantInfo::Quot(_) => Some(Idle::Type),
                 ConstantInfo::Thm(_) => Some(Idle::Proof),
                 ConstantInfo::Axiom(a) => self.is_proved(w, a.cval.ty).then_some(Idle::Proof),
                 ConstantInfo::Ctor(c) => self.is_prop(w, c.induct).then_some(Idle::Proof),
@@ -689,7 +694,7 @@ impl Machine {
             Shape::BVar(i) => c.of_var(env, i).map(At::Slot),
             Shape::Proj(i, b) => {
                 let s = w.st().proj_struct(e);
-                if self.is_prop(w, s) {
+                if self.is_no_structure(w, s) {
                     return None;
                 }
                 ctx.push(Frame::Proj(i, s));
@@ -781,7 +786,7 @@ impl Machine {
             return None;
         };
         let s = w.st().proj_struct(e);
-        let is = matches!(w.st().expr(x).shape(), Shape::BVar(0)) && !self.is_prop(w, s);
+        let is = matches!(w.st().expr(x).shape(), Shape::BVar(0)) && !self.is_no_structure(w, s);
         is.then_some((i, s, k))
     }
 

@@ -376,7 +376,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
       (.apply hg args (.refl _) (by show T.ok ((theKernel T terms fns).apps g us).1; rw [theKernel_apps]; exact eq.good hk')) l
     refine ⟨D', _, mv.trans m1, Nat.lt_succ_self _, _, got, ?_⟩
     rw [theKernel_apps]; exact .symm eq
-  | @proj at_ ctx y s i p q m at_ins l ih =>
+  | @proj at_ ctx y s i p q nq m at_ins l ih =>
     intro D σ f hw hk
     have hk : T.ok (D.all named at_ (ctx ++ [.proj s i])) := hk
     obtain ⟨w1, _⟩ := there_append hw
@@ -395,7 +395,7 @@ theorem mk_right (ops : OpsRight E P) (types : TypesRight E P) {w : Want} {p q :
         · exact cp a m
         · obtain ⟨b, _, rfl⟩ := List.mem_map.1 m; exact b.2
       have q := Theory.Same.proj kr e'
-      refine .trans q (.step (q.good kr) (.field ct ?_) ca x.2)
+      refine .trans q (.step (q.good kr) (.field ct nq ?_) ca x.2)
       rw [List.getElem?_append_right (by omega), show np + i - ps.length = i by omega, List.getElem?_map, get]
       rfl) l
     have hy : (σ'.set q.n r)[y]? = some u := (m1.keep y l1).trans hu

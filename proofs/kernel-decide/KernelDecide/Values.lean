@@ -95,7 +95,7 @@ inductive Mk (E : World O) (P : Program Nat O) (terms : Nat → CTm) (fns : Nat 
       Mk E P terms fns named N (.app at_ (ctx ++ ss.map .arg) y xs) p r
   | apply {at_ ctx y xs p q} (m : Mk E P terms fns named N (.app at_ ctx y xs) p q) (at_ins : P.code q.pc = some (.apply q.n y xs)) (l : q.n < N) :
       Mk E P terms fns named N (.value at_ ctx q.n) p q.next
-  | proj {at_ ctx y s i p q} (m : Mk E P terms fns named N (.value at_ ctx y) p q) (at_ins : P.code q.pc = some (.proj q.n y s i)) (l : q.n < N) :
+  | proj {at_ ctx y s i p q} (nq : s ≠ E.quotient) (m : Mk E P terms fns named N (.value at_ ctx y) p q) (at_ins : P.code q.pc = some (.proj q.n y s i)) (l : q.n < N) :
       Mk E P terms fns named N (.value at_ (ctx ++ [.proj s i]) q.n) p (q.next.fact (.field y i s q.n))
 
 /-- The variables that a fact names are set. -/

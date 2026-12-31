@@ -181,8 +181,9 @@ def tail_ (M : Makers F) (a : Eye) (c : Now) : (n : Nat) → (did : List Frame) 
   | n + 1, did, .proj t i :: left, l => do
     let o ← l.commit
     if hl : o.d.left = true then .ok (.set ⟨0, o.d, o.mono, fun st => by rw [st.2] at hl; cases hl⟩) else do
+    if nq : t = F.B.E.quotient then .error "a field of a quotient" else do
     let ⟨h⟩ ← F.puts o.d (.proj o.d.n o.x t i)
-    let r ← tail_ M a c n (did ++ [.proj t i]) left (.set ⟨o.d.n, o.d.done.fact (.field o.x i t o.d.n), o.mono, fun st => .proj (o.ok st) (h st).1 (h st).2⟩)
+    let r ← tail_ M a c n (did ++ [.proj t i]) left (.set ⟨o.d.n, o.d.done.fact (.field o.x i t o.d.n), o.mono, fun st => .proj nq (o.ok st) (h st).1 (h st).2⟩)
     .ok (r.to (by rw [List.append_assoc]; rfl))
   | n + 1, did, .arg s :: left, l => do
     let o ← l.commit
