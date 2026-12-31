@@ -18,23 +18,6 @@ theorem argsOf_length : ∀ ctx : List Frame, (argsOf ctx).2.length ≤ ctx.leng
   | .proj .. :: _ => Nat.le_refl _
   | .arg _ :: ctx => Nat.le_succ_of_le (argsOf_length ctx)
 
-/-- What a part of the maker's comes to, but for its last instruction if that's a call: it's written as one (`commit`), or as the function's end. -/
-inductive Last (F : Fun_ O) (a : Look_) (ctx : List Frame) (c : Now) where
-  | set (o : Out F (.value a ctx) c)
-  | fn (f : Nat) (xs : List Nat) (d : Now) (mono : c.left = true → d.left = true) (ok : F.Stays d → F.Mk (.fn a ctx f xs) c d)
-  | app (y : Nat) (xs : List Nat) (d : Now) (mono : c.left = true → d.left = true) (ok : F.Stays d → F.Mk (.app a ctx y xs) c d)
-
-def Last.commit {a : Look_} {ctx : List Frame} {c : Now} : Last F a ctx c → Res F (.value a ctx) c
-  | .set o => .ok o
-  | .fn f xs d mono ok => do
-    let ⟨h⟩ ← F.puts d (.call d.n f xs)
-    .ok ⟨d.n, d.done, mono, fun st => .call (ok st) (h st).1 (h st).2⟩
-  | .app y xs d mono ok => do
-    let ⟨h⟩ ← F.puts d (.apply d.n y xs)
-    .ok ⟨d.n, d.done, mono, fun st => .apply (ok st) (h st).1 (h st).2⟩
-
-def Last.to {a : Look_} {ctx ctx' : List Frame} {c : Now} (l : Last F a ctx c) (h : ctx = ctx') : Last F a ctx' c := h ▸ l
-
 /-- What the constant gives for the first of its arguments, and how many of them (`call`). -/
 structure Called_ (F : Fun_ O) (at_ : Eye) (ctx : List Frame) (c : Now) where
   k : Nat
@@ -155,10 +138,19 @@ def call_ (M : Makers F) (e : Nat) (env : List Nat) (ctx : List Frame) (c : Now)
 /-! ## The value of what's looked at -/
 
 /-- The first of what's looked at, without what becomes of it, or with a constant's arguments (`value`, its head). -/
-def head_ (M : Makers F) (a : Eye) (ctx : List Frame) (c : Now) : Err (Called_ F a ctx c) := match a with
-  | .slot s => do
-    let o ← varNow M s c
-    .ok ⟨0, .set ⟨o.x, o.d, o.mono, fun st => by simpa [Eye.up] using Rules.Mk.slot (o.ok st)⟩⟩
+def head_ (M : Makers F) (isLast : Bool) (a : Eye) (ctx : List Frame) (c : Now) : Err (Called_ F a ctx c) := match a with
+  | .slot s =>
+    let itsVar : Err (Called_ F (.slot s) ctx c) := do
+      let o ← varNow M s c
+      .ok ⟨0, .set ⟨o.x, o.d, o.mono, fun st => by simpa [Eye.up] using Rules.Mk.slot (o.ok st)⟩⟩
+    match h : c.S.vals[s]? with
+    | some (.term e env) =>
+      -- (where the function gives this and nothing becomes of it, what the slot's term calls last is what the function calls last)
+      if isLast && ctx.isEmpty then do
+        let l ← M.now true e env c
+        .ok ⟨0, l.after (.more .none (.shared (up_get (t := F.B.t) h))) ⟨rfl, rfl, rfl⟩⟩
+      else itsVar
+    | _ => itsVar
   | .term e env => match hv : F.B.t.view e with
     | .const .. => call_ M e env ctx c
     | v =>
@@ -201,9 +193,9 @@ def tail_ (M : Makers F) (a : Eye) (c : Now) : (n : Nat) → (did : List Frame) 
       (.app o.x os.xs os.d (fun h => os.mono (o.mono h)) fun st => .args (o.ok (st.before os.mono)) (os.ok st))
     .ok (r.to (by rw [List.append_assoc, ← argsOf_eq (.arg s :: left)]))
 
-/-- `value`: the variable with what's looked at after what becomes of it, without another step; its last call not yet written. -/
-def value_ (M : Makers F) (a : Eye) (ctx : List Frame) (c : Now) : Err (Last F (a.up F.B.t) ctx c) := do
-  let h ← head_ M a ctx c
+/-- `value`: the variable with what's looked at after what becomes of it, without another step; its last call not yet written. `isLast`: the function gives it. -/
+def value_ (M : Makers F) (isLast : Bool) (a : Eye) (ctx : List Frame) (c : Now) : Err (Last F (a.up F.B.t) ctx c) := do
+  let h ← head_ M isLast a ctx c
   let r ← tail_ M a c (ctx.length + 1) (ctx.take h.k) (ctx.drop h.k) h.last
   .ok (r.to (List.take_append_drop _ _))
 
