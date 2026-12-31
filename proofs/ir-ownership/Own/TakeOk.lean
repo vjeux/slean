@@ -503,6 +503,9 @@ theorem room_ok
     (hn : Near (σ.off ++ T.flags) now H e e0) (hnm : NewNames T ρ e e0)
     (hbl : ∀ b', b' ∈ blocksI (.jdecl j ps b :: is') ++ blocksT t' → b' ∈ blocksB g'.body) : With P (TakenAt P Q K) K (sitesI T (.jdecl j ps b :: is') t') m (.code g H e0 is t) r := by
   have hsites : sitesI T (.jdecl j ps b :: is') t' = 1 + sitesB T b + sitesI T is' t' := by simp only [sitesI, hj0, hj]
+  have hM : (TakenAt P Q K).slots g s.g s.k is t H e0 :=
+    ⟨f, g', cert, T, Z, ρ, σ, j, s, ps, b, is', t', e, F, top, W, α, p, hf, hf', k, ⟨hj0, hj, rfl, rfl, hbl ⟨j, ps, b⟩ (by simp only [blocksI, List.cons_append, List.mem_cons, true_or]), ht⟩,
+      ⟨hn.none _, hnm⟩, h, hq⟩
   unfold tookI at ht
   simp only [hj0, hj, Bool.and_eq_true] at ht
   obtain ⟨⟨⟨hover, hask⟩, hcl, hcd, hoff⟩, htook⟩ := ht
@@ -576,7 +579,7 @@ theorem room_ok
       | isSharedImm h8 =>
         have : m = 0 := by omega
         subst this
-        exact .same ⟨0, .noArray ⟨f, g', cert, T, Z, ρ, σ, j, s, _, hf, hf', k, hj, rfl, rfl, hfind, hcd, htook⟩ (hgg.trans h8), Nat.zero_le _⟩
+        exact .same ⟨0, .noArray hM (hgg.trans h8), Nat.zero_le _⟩
     | mistyped h8 h9 => cases h8; cases h9
   obtain ⟨F1, top1, α1, L1, s1, _⟩ := goes_ok hP k.ok h hq1 h6
   cases h6 with
@@ -692,8 +695,8 @@ theorem room_ok
           | root h30 => exact .root h30
           | step _ h30 h31 ih => rw [Heap.set_ne _ _ (below _ ih).1] at h30; exact .step ih h30 h31
         have hca : H5 a = some (cl.put i (.imm 0)) := by rw [drop_keeps hd rfl fun z hz => (below z (hfrom z hz)).1, Heap.set_same]
-        have h30 := fillsS hP hL hW hf hf' k hj hfind h28 hcd htook (ih N (by omega)) h9 hone (upd_same ..)
-          (by rw [(sameU same5 (x := s.e) (by simp)).1 _ hk0]; exact hki) hold hd hca below ⟨_, hpre.inv.bound⟩ h27 hb h29 hcl hnear5 hnames5 (hgg.trans h8) (hgk.trans hki)
+        have h30 := fillsS hP hL hW k hj hfind h28 hcd htook (ih N (by omega)) h9 hone (upd_same ..)
+          (by rw [(sameU same5 (x := s.e) (by simp)).1 _ hk0]; exact hki) hold hd hca below ⟨_, hpre.inv.bound⟩ h27 hb h29 hcl hnear5 hnames5 (hgg.trans h8) (hgk.trans hki) hM
         refine h30.map id (fun _ _ h => h) fun m' h31 => ?_
         have h31 : N ≤ (K + 1) * m' + sitesB T b := h31
         simp only [id]; omega

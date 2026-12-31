@@ -8,10 +8,10 @@ namespace Own
 
 /-- Places in code. -/
 structure CodePlaces where
-  /-- A function, a variable that holds an object, one of that object's fields, and the code that's left. -/
-  fields : Fn → Nat → Nat → List Instr → Term → Prop
-  /-- A function, a variable that holds an array, one that holds the index of one of its slots, and the code that's left. -/
-  slots : Fn → Nat → Nat → List Instr → Term → Prop
+  /-- A function, a variable that holds an object, one of that object's fields, the code that's left behind the count, and what the heap and the variables hold there. -/
+  fields : Fn → Nat → Nat → List Instr → Term → Heap → Env → Prop
+  /-- A function, a variable that holds an array, one that holds the index of one of its slots, the code that's left, and what the heap and the variables hold there. -/
+  slots : Fn → Nat → Nat → List Instr → Term → Heap → Env → Prop
   /-- A function, a variable that holds an object, a call that's given that, the code that's left behind it, and in which heap the call begins, with what in the variables. -/
   kept : Fn → Nat → Instr → List Instr → Term → Heap → Env → Prop
 
@@ -20,7 +20,7 @@ where nobody else holds `x`, that field may hold a copy of it from then on: othe
 held once less often. At the places `M.slots`, where nobody else holds array `x`, the slot at the index that `k` holds may hold a copy of what it holds, and that itself is released (`slot`).
 So whoever else has it holds it once less often, too. There `x` holds an array, or the run has found a value of another type than the code says (`noArray`). At the places `M.kept`, a call
 that's given what `x` holds, which the function has counted for itself, too, `x` may hold a copy of that from the call on, and the call finds the object held once less often (`kept`,
-`keptHalts`). Whether a call is such a place goes by the heap in which it begins so, too: it isn't one of every call (Own/Kept.lean). -/
+`keptHalts`). What's a place goes by the heap and the variables there, too, not by the code alone: the same code can stand at two places, and this isn't so of both (Own/Kept.lean). -/
 inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
   | stop {c} : RunC P M 0 c .more
   | fn {f H vs g r N} : P.fns f = some g → g.sig.params.length = vs.length → argsOk (P.sig f).params vs = true →
@@ -33,15 +33,15 @@ inductive RunC (P : Prog) (M : CodePlaces) : Nat → Conf → Out → Prop where
   | goes {g H e i H1 e1 is t r m n} : Onwards P (fun n f H vs r => RunC P M n (.call f H vs) r) m H e i H1 e1 → RunC P M n (.code g H1 e1 is t) r →
       RunC P M (m + n) (.code g H e (i :: is) t) r
   | halts {g H e i is t r n} : Halts P (fun n f H vs r => RunC P M n (.call f H vs) r) n H e i r → RunC P M n (.code g H e (i :: is) t) r
-  | apart {g H e x i y is t a b c d E b' r n} : M.fields g x i is t → e x = .ptr a → H a = some c → c.count = 1 → c.fields[i]? = some (.ptr b) →
+  | apart {g H e x i y is t a b c d E b' r n} : M.fields g x i is t H e → e x = .ptr a → H a = some c → c.count = 1 → c.fields[i]? = some (.ptr b) →
       e y = .ptr b → H b = some d → d.count ≠ 0 →
       Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → SameVal (fun _ _ => True) H (.ptr b) (H.and E) (.ptr b') → E b' ≠ none →
       RunC P M n (.code g ((H.and E).set a (some (c.put i (.ptr b')))) e is t) r → RunC P M n (.code g H e (.inc y 1 :: is) t) r
-  | slot {g H e x k i is t a b c H1 E b' r n} : M.slots g x k is t → e x = .ptr a → H a = some c → c.count = 1 → e k = .imm i → c.fields[i]? = some (.ptr b) →
+  | slot {g H e x k i is t a b c H1 E b' r n} : M.slots g x k is t H e → e x = .ptr a → H a = some c → c.count = 1 → e k = .imm i → c.fields[i]? = some (.ptr b) →
       Drop (H.set a (some (c.put i (.imm 0)))) [.ptr b] (some H1) →
       Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → SameVal (fun _ _ => True) H (.ptr b) (H.and E) (.ptr b') → E b' ≠ none →
       RunC P M n (.code g ((H1.and E).set a (some (c.put i (.ptr b')))) e is t) r → RunC P M n (.code g H e is t) r
-  | noArray {g H e x k is t m} : M.slots g x k is t → e x = .imm m → RunC P M 0 (.code g H e is t) .confused
+  | noArray {g H e x k is t m} : M.slots g x k is t H e → e x = .imm m → RunC P M 0 (.code g H e is t) .confused
   | kept {g H e x i is t a c k H1 e1 E a' r m n} : M.kept g x i is t (H.set a (some { c with count := k + 1 })) e → e x = .ptr a → H a = some c → c.count = k + 2 →
       Onwards P (fun n f H vs r => RunC P M n (.call f H vs) r) m (H.set a (some { c with count := k + 1 })) e i H1 e1 →
       Static E → Bounded E → (∀ z z', H z = some z' → E z = none) → (∀ z z', H1 z = some z' → E z = none) →
