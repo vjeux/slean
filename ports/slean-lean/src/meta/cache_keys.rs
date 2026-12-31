@@ -33,6 +33,14 @@ pub fn kept_in(env: &LeanEnvironment) -> SynthInstanceCache {
     PersistentHashMap::empty()
 }
 
+/// `Environment.setSynthCache env c`, called by a program: a step by itself (spec 043 FR41).
+#[lean_obj::lean_export("Lean.Environment.setSynthCache")]
+pub fn set_synth_cache_by_itself(env: LeanEnvironment, c: SynthInstanceCache) -> LeanEnvironment {
+    crate::env::journal::by_itself(env, "setSynthCache", |env| {
+        environment_set_synth_cache(env, c)
+    })
+}
+
 /// `Environment.setSynthCache env c`: `c` tagged with the environment's `trackedGen`.
 pub fn environment_set_synth_cache(env: LeanEnvironment, c: SynthInstanceCache) -> LeanEnvironment {
     let p = PersistentSynthInstanceCache::mk(crate::env::environment::tracked_gen(&env), c);

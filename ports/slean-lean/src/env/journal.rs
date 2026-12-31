@@ -33,6 +33,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_base::names;
 use slean_base::sync::Mutex;
 use slean_rt::containers::const_map::ConstMapExt as _;
 
@@ -514,18 +515,44 @@ fn whose(env: &LeanEnvironment, for_const: &Name) -> Name {
 /// What each realization of this run did, by the constant in whose table it is ([`whose`]) and its own name: the list of its branch, and what it answered; or its steps as plain data, where a
 /// command that's given back had it worked out. Whoever asks for one that was made already gets the same constants.
 static REALIZED: lean_obj::session::SessionLocal<
-    Mutex<std::collections::HashMap<(String, String), lean_obj::Shared<Obj>>>,
+    Mutex<std::collections::HashMap<[names::Name; 2], lean_obj::Shared<Obj>>>,
+> = lean_obj::session::SessionLocal::new();
+
+/// Those of them that a program's code made, and not Lean's own.
+static BY_A_PROGRAM: lean_obj::session::SessionLocal<
+    Mutex<std::collections::HashSet<[names::Name; 2]>>,
 > = lean_obj::session::SessionLocal::new();
 
 /// A run begins: what an earlier one in this process realized is forgotten.
 pub(crate) fn begins() {
     let all = REALIZED.get();
     all.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    BY_A_PROGRAM.with(|all| all.lock().unwrap_or_else(|e| e.into_inner()).clear());
+}
+
+fn key(env: &LeanEnvironment, for_const: &Name, name: &Name) -> [names::Name; 2] {
+    [&whose(env, for_const), name].map(lean_types::names::kept)
+}
+
+/// A program's code works out `name` for `for_const` in `env`.
+pub(crate) fn a_program_realizes(env: &LeanEnvironment, for_const: &Name, name: &Name) {
+    let key = key(env, for_const, name);
+    BY_A_PROGRAM.with(|all| {
+        all.lock().unwrap_or_else(|e| e.into_inner()).insert(key);
+    });
+}
+
+/// Whether a program's code has worked out `name` for `for_const` in `env`, and so whoever asked first decided what came of it.
+pub fn is_a_programs(env: &LeanEnvironment, for_const: &Name, name: &Name) -> bool {
+    BY_A_PROGRAM.with(|all| {
+        let all = all.lock().unwrap_or_else(|e| e.into_inner());
+        !all.is_empty() && all.contains(&key(env, for_const, name))
+    })
 }
 
 /// The realization of `name` for `for_const` in `env` did `steps`, which are plain data already.
 pub fn realized_again(env: &LeanEnvironment, for_const: &Name, name: &Name, steps: &Obj) {
-    let key = (whose(env, for_const).to_string(), name.to_string());
+    let key = key(env, for_const, name);
     let all = REALIZED.get();
     let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
     all.entry(key)
@@ -535,7 +562,7 @@ pub fn realized_again(env: &LeanEnvironment, for_const: &Name, name: &Name, step
 fn realized(whose: &Name, name: &Name) -> Option<Obj> {
     let all = REALIZED.get();
     let all = all.lock().unwrap_or_else(|e| e.into_inner());
-    let key = (whose.to_string(), name.to_string());
+    let key = [whose, name].map(lean_types::names::kept);
     all.get(&key).map(|did| did.get().clone())
 }
 
@@ -548,11 +575,10 @@ pub(crate) fn watched(env: &LeanEnvironment, for_const: &Name, name: &Name, real
         let both = Prod::<LeanEnvironment, Obj>::cast_ref(&made);
         if let Some(list) = list_of(both.fst()) {
             let did = Prod::<Obj, Obj>::new(list.clone(), both.snd().clone()).into_obj();
-            let key = [1, 2].map(|i| Name::cast_ref(&caps[i]).to_string());
+            let key = [1, 2].map(|i| lean_types::names::kept(Name::cast_ref(&caps[i])));
             let all = REALIZED.get();
             let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
-            let [whose, name] = key;
-            all.insert((whose, name), lean_obj::Shared::new(did));
+            all.insert(key, lean_obj::Shared::new(did));
         }
         made
     })

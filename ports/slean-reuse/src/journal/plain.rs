@@ -603,11 +603,56 @@ impl Whole {
         }
     }
 
-    /// What `o` stands for. `on`: where a program's functions are looked up.
+    /// What `o` stands for. `on`: where a program's functions are looked up. (A list of functions is as deep as it's long: what's in something is read before that.)
     pub(crate) fn of(&self, o: &Obj, on: &LeanEnvironment) -> Done<Obj> {
-        if o.tag() != Some(SAID) {
+        let is_said = |o: &Obj| o.tag() == Some(SAID);
+        if !is_said(o) {
             return Ok(o.clone());
         }
+        let mut done: HashMap<usize, Obj> = HashMap::new();
+        let mut jobs = vec![(o.clone(), false)];
+        while let Some((o, are_read)) = jobs.pop() {
+            if o.is_scalar() || done.contains_key(&o.addr()) {
+                continue;
+            }
+            if !are_read {
+                let first = read_before(&o);
+                jobs.push((o, true));
+                jobs.extend(first.into_iter().map(|part| (part, false)));
+                continue;
+            }
+            let now = |p: &Obj| match p.is_scalar() {
+                true => p.clone(),
+                false => done.get(&p.addr()).unwrap_or(p).clone(),
+            };
+            let as_it_is = |parts: &[Obj]| parts.iter().all(|p| now(p).ptr_eq(p));
+            let made = match node(&o) {
+                Node::Ctor {
+                    tag: SAID, fields, ..
+                } => {
+                    let held = fields.iter().skip(2);
+                    let held = held.map(|h| if is_said(h) { now(h) } else { h.clone() });
+                    self.one(&o, fields.get(1).map(now), held.collect(), on)?
+                }
+                Node::Ctor {
+                    tag,
+                    fields,
+                    scalars,
+                } if !as_it_is(fields) => {
+                    Obj::new_ctor_from(tag, fields.iter().map(now).collect::<Vec<_>>(), scalars)
+                }
+                Node::Array(parts) if !as_it_is(parts) => {
+                    LArray::from_vec(parts.iter().map(now).collect()).into_obj()
+                }
+                _ => o.clone(),
+            };
+            done.insert(o.addr(), made);
+        }
+        done.remove(&o.addr()).ok_or_else(|| "nothing".into())
+    }
+
+    /// What `o` says, whose second word stands for `first`, and those behind it for `held`.
+    fn one(&self, o: &Obj, first: Option<Obj>, held: Vec<Obj>, on: &LeanEnvironment) -> Done<Obj> {
         let c = o.ctor().ok_or("an object without fields")?;
         let field = |i: usize| {
             c.fields()
@@ -615,17 +660,13 @@ impl Whole {
                 .ok_or("something that's said in too few words")
         };
         let is = |what: Said| c.fields().first().and_then(|w| w.unbox()) == Some(what as usize);
-        let held = |from: usize| -> Done<Vec<Obj>> {
-            let all = c.fields().iter().skip(from);
-            all.map(|h| self.of(h, on)).collect()
-        };
         if is(Said::Own) {
             let by = By::numbered(field(1)?).ok_or("a function of slean's that there isn't")?;
-            return Ok(by.with(held(2)?));
+            return Ok(by.with(held));
         }
         if is(Said::Program) {
             let name = Name::from_obj(field(1)?.clone());
-            return program(&name, held(2)?, on);
+            return program(&name, held, on);
         }
         if is(Said::Extension) {
             let number = |i: usize| -> Done<usize> { Ok(field(i)?.unbox().ok_or("no number")?) };
@@ -651,47 +692,30 @@ impl Whole {
             let made = slean_lean::env::attributes::mk_attribute_impl_of_entry(entry.clone());
             return made.map(Value::into_obj).map_err(super::as_said);
         }
-        if is(Said::Inside) {
-            return self.inside(field(1)?, on, &mut HashMap::new());
-        }
-        Err("something that nobody can read".into())
+        let inside = first.filter(|_| is(Said::Inside));
+        inside.ok_or_else(|| "something that nobody can read".into())
     }
+}
 
-    /// `o` with what's said somewhere in it. (Whoever made it has gone through it without going deep: see [`Plain::gone_through`].)
-    fn inside(&self, o: &Obj, on: &LeanEnvironment, done: &mut HashMap<usize, Obj>) -> Done<Obj> {
-        if o.is_scalar() {
-            return Ok(o.clone());
-        }
-        if let Some(is) = done.get(&o.addr()) {
-            return Ok(is.clone());
-        }
-        let mut all = |parts: &[Obj]| -> Done<Vec<Obj>> {
-            parts.iter().map(|p| self.inside(p, on, done)).collect()
-        };
-        let made = match node(o) {
-            Node::Ctor { tag: SAID, .. } => self.of(o, on)?,
-            Node::Ctor {
-                tag,
-                fields,
-                scalars,
-            } => {
-                let now = all(fields)?;
-                match now.iter().zip(fields).all(|(a, b)| a.ptr_eq(b)) {
-                    true => o.clone(),
-                    false => Obj::new_ctor_from(tag, now, scalars),
-                }
+/// What's in `o` that has to be read before it: all of data in which something's said, and what a function holds where that's no plain data.
+fn read_before(o: &Obj) -> Vec<Obj> {
+    match node(o) {
+        Node::Ctor {
+            tag: SAID, fields, ..
+        } => {
+            let is = |what: Said| fields.first().and_then(|w| w.unbox()) == Some(what as usize);
+            if is(Said::Inside) {
+                return fields.get(1).into_iter().cloned().collect();
             }
-            Node::Array(parts) => {
-                let now = all(parts)?;
-                match now.iter().zip(parts).all(|(a, b)| a.ptr_eq(b)) {
-                    true => o.clone(),
-                    false => LArray::from_vec(now).into_obj(),
-                }
+            let held = fields.iter().skip(2);
+            let held = held.filter(|h| h.tag() == Some(SAID));
+            match is(Said::Own) || is(Said::Program) {
+                true => held.cloned().collect(),
+                false => Vec::new(),
             }
-            _ => o.clone(),
-        };
-        done.insert(o.addr(), made.clone());
-        Ok(made)
+        }
+        Node::Ctor { fields, .. } | Node::Array(fields) => fields.to_vec(),
+        _ => Vec::new(),
     }
 }
 

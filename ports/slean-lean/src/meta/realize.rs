@@ -833,10 +833,19 @@ pub mod exports {
         const_name: lean_types::init::prelude::Name,
         realize: Obj,
     ) -> MetaResult<()> {
+        let held = vec![
+            realize,
+            m.env().into_obj(),
+            for_const.as_obj().clone(),
+            const_name.as_obj().clone(),
+        ];
         let realize = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-            vec![realize],
+            held,
             0,
             |m, caps, _| {
+                let [for_const, name] = [2, 3].map(|i| Name::cast_ref(&caps[i]));
+                let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[1]);
+                crate::env::journal::a_program_realizes(env, for_const, name);
                 crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
                 Closure::from_obj(caps[0].take()).into_call(m, Vec::new())
             },

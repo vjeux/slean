@@ -20,7 +20,7 @@ use lean_types::{List, Option as LOption, Prod};
 use slean_base::sync::Mutex;
 use slean_lean::data::vocab::declaration::get_names;
 use slean_lean::env::environment as env;
-use slean_lean::env::journal::{Event, Kind, made_names, made_of, realized_again};
+use slean_lean::env::journal::{Event, Kind, is_a_programs, made_names, made_of, realized_again};
 use slean_lean::reuse::kept::same;
 use slean_record::{Fp, Noted};
 use std::cell::RefCell;
@@ -279,7 +279,10 @@ impl Again {
                     }
                     made
                 });
-                realized_again(&on, &for_const, &name, said(4)?);
+                // (who compares has a table of his own of what's worked out, and it's none of the run's)
+                if self.others.is_none() {
+                    realized_again(&on, &for_const, &name, said(4)?);
+                }
                 let made = env::realize_const(on, for_const, name, again.into_obj());
                 made.map_err(as_said)?.fst().clone()
             }
@@ -472,6 +475,21 @@ fn asks_the_kernel(steps: &Obj) -> Done<bool> {
             kind,
             Kind::Declare | Kind::Realize | Kind::TakeOver
         ))
+    })
+}
+
+/// Whether one of `steps` has something worked out that a program's code has by now, in the file whose constants are in `env`. That's done once, by whoever asks first: Lean's own code makes the same of it
+/// whoever that is, a program's needn't.
+pub(crate) fn a_program_was_first(steps: &Obj, env: &LeanEnvironment) -> Done<bool> {
+    any_step(steps, &|kind, step| {
+        let word = |i: usize| step.get(i).filter(|_| kind == Kind::Realize);
+        let Some((for_const, name)) = word(2).zip(word(3)) else {
+            return Ok(false);
+        };
+        let whole = Whole::new();
+        let [for_const, name] =
+            [whole.of(for_const, env)?, whole.of(name, env)?].map(Name::from_obj);
+        Ok(is_a_programs(env, &for_const, &name))
     })
 }
 

@@ -927,9 +927,16 @@ pub(crate) fn persistent_whole_state(
 
 // ----- Constants -----
 
+/// `Environment.registerConstAdded env n`, called by Lean code: a step by itself (spec 043 FR41).
+#[lean_obj::lean_export("Lean.Environment.registerConstAdded")]
+pub fn register_const_added_by_itself(env: LeanEnvironment, n: Name) -> LeanEnvironment {
+    journal::by_itself(env, "registerConstAdded", |env| {
+        register_const_added(env, n)
+    })
+}
+
 /// `Environment.registerConstAdded env n`: the constant `n` is added now on this branch, unless it
 /// already was (`slean_record::const_added` records it).
-#[lean_obj::lean_export("Lean.Environment.registerConstAdded")]
 pub fn register_const_added(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         slean_record::const_added(keyed::name_fp(&n));
@@ -1909,6 +1916,7 @@ pub fn check_decl_change_log(env: LeanEnvironment, from_pos: &Nat, base_const_ge
     }
 }
 /// `Environment.markRecordingStart env`.
+#[lean_obj::lean_export("Lean.Environment.markRecordingStart")]
 pub fn mark_recording_start(env: LeanEnvironment) -> LeanEnvironment {
     let since = env.const_gen().clone();
     asked_since(env, since)
@@ -1927,6 +1935,7 @@ fn asked_since(env: LeanEnvironment, since: Nat) -> LeanEnvironment {
     }
 }
 /// `Environment.raiseRecordingConstGen env gen`.
+#[lean_obj::lean_export("Lean.Environment.raiseRecordingConstGen")]
 pub fn raise_recording_const_gen(env: LeanEnvironment, r#gen: Nat) -> LeanEnvironment {
     asked_since(env, r#gen)
 }
@@ -2704,6 +2713,17 @@ pub fn enter_async_realizing(decl_name: Name, env: LeanEnvironment) -> LeanEnvir
         List::cons(decl_name, realizing_stack(&env)),
     );
     with_async_ctx(env, Some(ctx))
+}
+/// The two (private in Lean) called by a program: a step by itself each (spec 043 FR41).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.enterAsync", boxed)]
+pub fn enter_async_by_itself(decl_name: &Name, env: LeanEnvironment) -> LeanEnvironment {
+    journal::by_itself(env, "enterAsync", |env| enter_async(decl_name, env))
+}
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.enterAsyncRealizing")]
+pub fn enter_async_realizing_by_itself(decl_name: Name, env: LeanEnvironment) -> LeanEnvironment {
+    journal::by_itself(env, "enterAsyncRealizing", |env| {
+        enter_async_realizing(decl_name, env)
+    })
 }
 /// `Environment.mkFallbackConstInfo constName kind`: a `sorry`-typed stand-in (Lean's panic for
 /// another kind).
@@ -6257,7 +6277,7 @@ pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
 }
 
 /// `Environment.realizeConst`, called by Lean code. Lean's own realizations give the same whoever asks first, a program's needn't: it's
-/// elaborated again after each edit, and so is whoever is given what it worked out (spec 043 FR31).
+/// elaborated again after each edit, and so is whoever is given what it worked out (spec 043 FR31): [`realize_const`] says so of both.
 #[lean_obj::lean_export("Lean.Environment.realizeConst", io, boxed, reads = unseen)]
 pub fn realize_const_of_a_program(
     env: LeanEnvironment,
@@ -6271,7 +6291,15 @@ pub fn realize_const_of_a_program(
     >,
     ExtIoError,
 > {
-    let realize = Closure::from_fn_with(vec![realize], 3, |caps, args| {
+    let held = vec![
+        realize,
+        env.as_obj().clone(),
+        for_const.as_obj().clone(),
+        const_name.as_obj().clone(),
+    ];
+    let realize = Closure::from_fn_with(held, 3, |caps, args| {
+        let [for_const, name] = [2, 3].map(|i| Name::cast_ref(&caps[i]));
+        journal::a_program_realizes(LeanEnvironment::cast_ref(&caps[1]), for_const, name);
         crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
         Closure::cast_ref(&caps[0]).clone().into_apply(args)
     });
@@ -6308,6 +6336,7 @@ pub fn realize_const(
         )));
     }
 
+    let asked = (for_const.clone(), const_name.clone());
     let before =
         journal::Before::of(&env).map(|before| (before, for_const.clone(), const_name.clone()));
     let realize = match &before {
@@ -6343,6 +6372,9 @@ pub fn realize_const(
         return Err(crate::data::panic::unreachable_at(
             error, module, decl, 3118, 48,
         ));
+    }
+    if journal::is_a_programs(&env, &asked.0, &asked.1) {
+        crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
     }
     let res = RealizeConstResult::from_obj(d.snd().clone());
     let ex_promise: lean_types::init::system::promise::Promise<Obj> =
@@ -7161,6 +7193,17 @@ pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) ->
     use lean_types::lean::environment::VisibilityMapApi as _;
     env.update_base(|base| base.with_private(new_checked.clone()))
         .with_checked(lean_types::Task::pure(new_checked))
+}
+
+/// The same, called by a program: a step by itself (spec 043 FR41).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.setCheckedSync")]
+pub fn set_checked_sync_by_itself(
+    env: LeanEnvironment,
+    new_checked: KernelEnvironment,
+) -> LeanEnvironment {
+    journal::by_itself(env, "setCheckedSync", |env| {
+        set_checked_sync(env, new_checked)
+    })
 }
 
 /// `toString n` of an extension's name, for the panic messages below.
