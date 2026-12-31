@@ -184,6 +184,7 @@ pub(crate) fn goes(
     let open = |writes| std::fs::File::options().read(true).write(writes).open(&own);
     let last = crate::build::kept::is_on().then(|| last_of(&own));
     let mut was_there = false;
+    // (each round has another file, which another build has put there since)
     let (is_to_be_replaced, left) = loop {
         // (what this process knows of the module's records may be from before)
         written_elsewhere(trace);
@@ -214,8 +215,12 @@ pub(crate) fn goes(
             true => Ended::Stays,
             false => end(old, (&own, trace, last), stays).map_err(failed)?,
         };
+        let place = match ended {
+            Ended::Stays => return Ok(Went::Stays(place)),
+            Ended::Is(place) => place,
+            Ended::Cannot => place,
+        };
         match (ended, place_at(&own)) {
-            (Ended::Stays, _) => return Ok(Went::Stays(place)),
             (_, Ok(now)) if now != place => {}
             (Ended::Cannot, Ok(_)) => break (true, None),
             _ => break (false, Some(place)),

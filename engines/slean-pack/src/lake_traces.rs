@@ -669,8 +669,9 @@ pub(crate) fn is_ended(head: &[u8]) -> bool {
 /// What [`end`] came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ended {
-    /// The file is no module any more.
-    Is,
+    /// The file is no module any more. It's this one, asked behind the write: that moves the date at which it was made where a file system has none and says the
+    /// last write's (wine, some network drives).
+    Is(slean_base::file::Place),
     /// It's to stay, by what its trace says.
     Stays,
     /// It can't be ended: nobody may write to it, or somebody else has it by another name.
@@ -685,10 +686,11 @@ pub fn end(
     (own, trace, last): (&Path, &Path, Option<&Path>),
     stays: impl FnOnce(&str) -> bool,
 ) -> std::io::Result<Ended> {
+    use slean_olean::file::place_of;
     use std::io::{Seek, Write};
     // (one that holds nothing is none already)
     if old.metadata()?.len() == 0 {
-        return Ok(Ended::Is);
+        return Ok(Ended::Is(place_of(&old)?));
     }
     // (against none where the file system has no locks)
     let _ = slean_base::sync::lock_file(&old, false);
@@ -715,10 +717,11 @@ pub fn end(
     slean_base::observe::mutate("write", own);
     let mut at = &old;
     let is_done = at.rewind().and_then(|()| at.write_all(&[ENDED]));
+    let place = place_of(&old)?;
     // (the file's lock goes before anybody is told: [`put_trace`])
     drop(old);
     written_elsewhere(trace);
-    Ok(is_done.map_or(Ended::Cannot, |()| Ended::Is))
+    Ok(is_done.map_or(Ended::Cannot, |()| Ended::Is(place)))
 }
 
 /// Whether the pack `own` is the module that it's named for, as all lies there now.
@@ -1001,25 +1004,27 @@ mod tests {
         assert_eq!(ends(open(true), true), Ended::Stays);
         assert!(is_the_pack() && read(&own) == bytes && !last.exists());
         assert!(!says_none());
+        // (which file it is, whoever ends it gets as it is behind that: the one that's there, unless another build has put its own there)
+        let place = |path: &Path| slean_olean::file::place_at(path).unwrap();
         // Another build's takes its place while this one has the old one in its hands. (In two steps: not every disk of Windows' has a file replaced that's open.)
         let (old, moved) = (open(true), at("Old.slean"));
         std::fs::rename(&own, &moved).unwrap();
         std::fs::write(&own, &bytes).unwrap();
-        assert_eq!(ends(old, false), Ended::Is);
-        assert!(!crate::raw::is_pack(&read(&moved)));
+        assert_eq!(ends(old, false), Ended::Is(place(&moved)));
+        assert!(!crate::raw::is_pack(&read(&moved)) && place(&moved) != place(&own));
         assert!(is_the_pack() && read(&own) == bytes);
         assert_eq!(read(&last), bytes);
         // The one that's there.
         let had = crate::install::open(&own).unwrap();
         assert!(get(&trace).is_some());
-        assert_eq!(ends(open(true), false), Ended::Is);
+        assert_eq!(ends(open(true), false), Ended::Is(place(&own)));
         assert_eq!(is(), Own::Nothing);
         assert!(says_none());
         assert!(get(&trace).is_none() && get_now(&trace).is_none());
         assert!(crate::install::open(&own).is_err() && !crate::install::is_whole(&own));
         assert!(had.is_what_it_says());
         // (once more: nothing's left to do, and what was copied stays)
-        assert_eq!(ends(open(true), false), Ended::Is);
+        assert_eq!(ends(open(true), false), Ended::Is(place(&own)));
         assert!(is() == Own::Nothing && read(&last) == bytes);
         for (holds, none) in [
             (&b""[..], true),
