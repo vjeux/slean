@@ -13,6 +13,7 @@ elab "value_of " f:ident n:num x:ident : command => do
   elabCommand (← `(theorem $x : $(quote v.n) = $(quote v.n) := rfl))
 -- lsp-edits: first version
 import WorksOutAValue
+-- lsp-edits: after the same edits
 def f (n : Nat) : Nat := n + 1
 theorem between : 1 = 1 := rfl
 value_of Nat.succ 1 one
@@ -25,6 +26,7 @@ theorem below : 2 = 2 := rfl
 #print four
 -- lsp-edits: next version
 import WorksOutAValue
+-- lsp-edits: after the same edits
 def f (n : Nat) : Nat := n + 1
 theorem between : 1 = 1 := rfl
 value_of Nat.succ 2 one
@@ -37,6 +39,7 @@ theorem below : 2 = 2 := rfl
 #print four
 -- lsp-edits: next version
 import WorksOutAValue
+-- lsp-edits: after the same edits
 def f (n : Nat) : Nat := n + 1
 theorem between : 1 = 1 := rfl
 theorem between2 : 1 = 1 := rfl
