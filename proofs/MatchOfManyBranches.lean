@@ -53,7 +53,7 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `Rules`: a recursor's | `ports/slean-lean/src/meta/arena.rs` `rec_rule` | `08aa516e` |
 | `Step.rule` for a recursor | `ports/slean-lean/src/meta/arena.rs` `reduce_rec` | `dc5582f4` |
 | `Rules`: whether there's one, and a value | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::head_step` | `6362ddcc` |
-| `unfolded_once`: what's kept of a matcher | `ports/slean-meta-arena/src/matcher.rs` `matcher` | `228c0d10` |
+| `unfolded_once`: what's kept of a matcher | `ports/slean-meta-arena/src/matcher.rs` `matcher` | `3bb890e6` |
 | `levels g`, made once for the levels that a matcher was last at | `ports/slean-meta-arena/src/matcher.rs` `AtLevels::at` | `1d9c776d` |
 | `alternatives_once` | `ports/slean-meta-arena/src/matcher.rs` `body` | `ba3d7c36` |
 | `Tm.unfold` | `ports/slean-meta-arena/src/matcher.rs` `unfold_nested_dite` | `66ade61f` |
