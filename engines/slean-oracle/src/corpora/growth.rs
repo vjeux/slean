@@ -206,6 +206,17 @@ const KINDS: &[Kind] = &[
             each(n, |i| format!("  | c{i} (a b : Nat)\n"))
         )
     }),
+    ("rules of a relation", 100, |n| {
+        let rule = |i: usize| {
+            format!(
+                "  | r{i} {{I : S}} {{a b : Nat}} {{s t : List String}} : I.xs[a]? = some b → I.ys[b]? = some a →\n      R I ([\"(\", \"i{i}\"] ++ s ++ t) (a + {i}) b\n"
+            )
+        };
+        format!(
+            "structure S where\n  xs : List Nat\n  ys : List Nat\ninductive R : S → List String → Nat → Nat → Prop where\n{}",
+            each(n, rule)
+        )
+    }),
     ("constants of a type", 250, |n| {
         format!("inductive E where\n{}", each(n, |i| format!("  | c{i}\n")))
     }),
