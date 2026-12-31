@@ -163,7 +163,9 @@ pub(crate) fn flush_pending(table_ref: &Obj) {
         entries.fold(Table::from_obj(t), table_insert).into_obj()
     };
     // (an extension's function that reads the table changes nothing)
-    lean_obj::init_watch::unwatched(|| table.modify(insert_all));
+    // (and nobody registers anything: spec 043 FR19)
+    let puts = || table.modify(insert_all);
+    lean_obj::init_watch::unwatched(|| slean_rt::task_reads::by_ports(puts));
     table.settled(Keeper::BuiltinEntries);
 }
 

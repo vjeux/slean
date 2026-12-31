@@ -354,6 +354,11 @@ impl<T: Value> Global<T> {
         // (set by its module's initializer, never replaced or freed), so the borrow lives forever.
         unsafe { borrow::<T>(slot) }
     }
+
+    /// The value, if somebody has stored it by now; for whoever may ask before the modules' initializers have run.
+    pub fn if_there(&'static self) -> Option<&'static T> {
+        (!(self.read)().is_null()).then(|| self.get())
+    }
 }
 
 /// spec 031 FR85: what a program that deferred some modules' initializers runs when a global of

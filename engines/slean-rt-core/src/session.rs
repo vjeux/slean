@@ -1265,15 +1265,6 @@ pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
     cell_of_global(r)
 }
 
-/// Whether `r` is a global cell: one the builtin initializers made (spec 044 FR2).
-///
-/// # Safety
-/// `r` is a live reference cell.
-pub(crate) unsafe fn is_global_cell(r: *mut lean_object) -> bool {
-    // SAFETY: a live cell (the caller's contract).
-    unsafe { crate::cell_reads::marks(r) }.load(Ordering::Relaxed) & GLOBAL_CELL != 0
-}
-
 /// spec 044 FR60: the thunk that whoever asks for the value of `t` uses: `t` itself, unless it is one that was there before the sessions and had no value then, and a session is
 /// bound, whose own thunk for it it is. That one runs the same function once for the session, and has its value, which `t` never gets.
 ///
