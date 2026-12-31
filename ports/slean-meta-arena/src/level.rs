@@ -3,12 +3,13 @@
 //! Apache 2.0) over the native metavariable context. What would make a fresh universe
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
+use crate::Checker;
+use crate::beats::Parts;
 use crate::error::{R, Throw, throw};
 use crate::trace::{self, Asked, Class, Event, Piece};
 use crate::{
     ArenaCtx, Config, Cut, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
-use crate::{Checker, FxHashMap};
 use slean_kernel::level::LevelOps as _;
 use slean_term::form::{level_never_zero, level_norm_lt};
 use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Natural, Terms as _, TermsMut as _};
@@ -76,46 +77,6 @@ fn is_read_only<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<bool> {
     Ok(depth(chk, l)? < chk.ctx.mctx().level_assign_depth)
 }
 
-/// What a walk over a level knows of its parts, and what Lean's function takes for each in heartbeats (spec 001 FR5). Lean's goes through a
-/// part as often as it occurs, which can be twice as often with each step of a proof that doesn't end (`x = F 3` as a `simp` lemma): here
-/// what's asked of a part is worked out once, and counts as often.
-struct Parts<T> {
-    known: FxHashMap<LevelId, (T, u64)>,
-    beats: u64,
-    /// How often the walk met a metavariable that nobody declares: Lean's says so in a panic each time that it comes there. So a part with one
-    /// isn't kept.
-    undeclared: u32,
-}
-
-impl<T: Copy> Parts<T> {
-    fn new() -> Self {
-        Parts {
-            known: FxHashMap::default(),
-            beats: 0,
-            undeclared: 0,
-        }
-    }
-
-    fn count(&mut self, n: u64) {
-        self.beats = self.beats.saturating_add(n);
-    }
-
-    /// `anew`'s answer for the part `l`, or the one from before.
-    fn part(&mut self, l: LevelId, anew: impl FnOnce(&mut Self) -> T) -> T {
-        if let Some(&(r, beats)) = self.known.get(&l) {
-            self.count(beats);
-            return r;
-        }
-        let (before, undeclared) = (std::mem::take(&mut self.beats), self.undeclared);
-        let r = anew(self);
-        if self.undeclared == undeclared {
-            self.known.insert(l, (r, self.beats));
-        }
-        self.count(before);
-        r
-    }
-}
-
 /// `hasAssignableLevelMVar l`
 pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
@@ -132,7 +93,7 @@ pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) 
 fn has_assignable_in<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     l: LevelId,
-    parts: &mut Parts<bool>,
+    parts: &mut Parts<LevelId, bool>,
 ) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
@@ -658,7 +619,7 @@ fn get_max_args<C: ArenaCtx>(
     l: LevelId,
     normalized: bool,
     out: &mut Vec<LevelId>,
-    parts: &mut Parts<LevelId>,
+    parts: &mut Parts<LevelId, LevelId>,
 ) {
     match chk.st.level_view(l) {
         LevelView::Max(a, b) => {
@@ -679,7 +640,7 @@ fn acc_max<C: ArenaCtx>(
     result: LevelId,
     prev: LevelId,
     k: u32,
-    parts: &mut Parts<LevelId>,
+    parts: &mut Parts<LevelId, LevelId>,
 ) -> LevelId {
     let p = add_offset(chk, prev, k, parts);
     if result == LevelId::ZERO {
@@ -695,7 +656,7 @@ fn add_offset<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     l: LevelId,
     k: u32,
-    parts: &mut Parts<LevelId>,
+    parts: &mut Parts<LevelId, LevelId>,
 ) -> LevelId {
     parts.count(k.into());
     chk.st.mk_succ_n(l, k)
@@ -717,7 +678,7 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
 fn normalize_in<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     l: LevelId,
-    parts: &mut Parts<LevelId>,
+    parts: &mut Parts<LevelId, LevelId>,
 ) -> LevelId {
     match already_normalized_cheap(chk, l) {
         true => l,
@@ -730,7 +691,7 @@ fn normalize_in<C: ArenaCtx>(
 fn normalize_anew<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     l: LevelId,
-    parts: &mut Parts<LevelId>,
+    parts: &mut Parts<LevelId, LevelId>,
 ) -> LevelId {
     let (u, k) = chk.st.to_offset(l);
     match chk.st.level_view(u) {

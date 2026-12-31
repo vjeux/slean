@@ -488,6 +488,28 @@ pub(crate) fn with_all_ctor_args<C: ArenaCtx>(
     })
 }
 
+/// Whether `c` is one of the functions that select one of their arguments by a condition, for [`smart_unfolding_cond`].
+fn selects<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId) -> bool {
+    let known = [
+        name!("Bool.and"),
+        name!("Bool.or"),
+        name!("cond"),
+        name!("ite"),
+        name!("dite"),
+    ];
+    known.into_iter().any(|n| C::static_name(chk, n) == c)
+}
+
+/// Whether [`smart_unfolding_cond`] may answer about an application of `f`, whatever its arguments are: `f` is one of these functions, or a metavariable, which can
+/// have one for its value.
+pub fn may_select<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> bool {
+    match chk.st.expr_view(f) {
+        ExprView::Const(c, _) => selects(chk, c),
+        ExprView::MVar(_) => true,
+        _ => false,
+    }
+}
+
 /// `reduceSmartUnfoldingCond? e` (v4.37.0's `src/Lean/Meta/WHNF.lean`), where `smartUnfoldingReduce?` meets the
 /// application `e`: the argument of `ite`, `dite`, `cond`, `Bool.and` or `Bool.or` that its condition selects, so that
 /// a marked `match` in the other one is not asked to reduce.
@@ -501,14 +523,7 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
     let ExprView::Const(f, _) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };
-    let known = [
-        name!("Bool.and"),
-        name!("Bool.or"),
-        name!("cond"),
-        name!("ite"),
-        name!("dite"),
-    ];
-    if !known.into_iter().any(|n| C::static_name(chk, n) == f) {
+    if !selects(chk, f) {
         return Ok(None);
     }
     // The condition, and what it selects when it is `true` and when it is `false`.
@@ -528,6 +543,10 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
         };
         let decide = constant(chk, name!("Decidable.decide"));
         let d = chk.st.mk_apps(decide, &[a[1], a[2]]);
+        chk.ctx.called(match dependent {
+            false => crate::beats::SMART_ITE,
+            true => crate::beats::SMART_DITE,
+        });
         if !dependent {
             (d, a[3], a[4])
         } else {
