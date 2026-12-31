@@ -10,7 +10,7 @@
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in};
+use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in, proc_unnamed};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
@@ -237,17 +237,29 @@ impl Own {
         }
         let is_of_before =
             self.is_there && std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
+        let mut along = Some(Vec::new());
         if made.is_err() {
             if self.is_there && !is_of_before {
                 let _ = std::fs::remove_file(at);
             }
-        } else if is_of_before || !self.is_alone() || self.is_named_in_its_file() {
+        } else {
+            along = self
+                .along()
+                .filter(|_| !is_of_before && !self.is_named_in_its_file());
+        }
+        let Some(along) = along else {
             log.cut(from);
             return None;
-        }
+        };
         log.says(from, &self.more, "");
         Some(made.and_then(|r| {
-            let put = || replace::place_or_same(&self.path, at);
+            // (a program's shims first: whoever starts it finds them)
+            let put = || {
+                for file in along {
+                    replace::replace_other(&file, &at.with_file_name(file.file_name().unwrap()))?;
+                }
+                replace::place_or_same(&self.path, at)
+            };
             let put = match goes.take() {
                 Some(goes) => goes.replaced_by(put),
                 None => put(),
@@ -257,13 +269,23 @@ impl Own {
         }))
     }
 
-    /// Whether the file is there, and no other that the tool wrote.
-    fn is_alone(&self) -> bool {
-        let there = self
-            .dir
-            .as_ref()
-            .and_then(|dir| std::fs::read_dir(dir).ok());
-        self.path.is_file() && there.is_none_or(|files| files.count() == 1)
+    /// What was put beside the file: a program's shims (spec 035 FR10), whose names go by what's in them. None where the file isn't there, or the tool wrote another one, which may
+    /// go by its name.
+    fn along(&self) -> Option<Vec<PathBuf>> {
+        if !self.path.is_file() {
+            return None;
+        }
+        let there = self.dir.as_ref().map(std::fs::read_dir);
+        let mut along = Vec::new();
+        for file in there.into_iter().flatten().flatten().flatten() {
+            let file = file.path();
+            if slean_ir::jit::shim::is_an_exe_shim(&file) {
+                along.push(file);
+            } else if file != self.path {
+                return None;
+            }
+        }
+        Some(along)
     }
 
     /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts, and a library on a Mac says where it lies itself,
@@ -496,9 +518,46 @@ pub fn compile_static_lib(
         args.push(s(lib));
         let files: Vec<String> = o_files.iter().map(s).collect();
         args.extend(mk_args_in(log, lib, files.iter().map(String::as_str))?);
-        let made = proc_in(log, &spawn(&s(&ar), args, vec![]), false, &LOption::none());
+        let (ar, command) = (s(&ar), spawn(&s(&ar), args, vec![]));
+        let made = if slean_os::AR_READS_A_LIST {
+            proc_in(log, &command, false, &LOption::none())
+        } else {
+            // (the log says the command that stock Lake runs, whose own archiver reads such a list on macOS, too)
+            log.push(TRACE, &cmd_log(&command));
+            archive(log, (&ar, &s(lib)), &files, slean_os::room_for_arguments())
+        };
         archived(log, lib, made)
     })
+}
+
+/// Has the archiver `ar` make the archive `lib` of `files`, whose names it's given itself: as many at a time as have `room` in a command.
+fn archive(
+    log: &mut Log,
+    (ar, lib): (&str, &str),
+    files: &[String],
+    room: usize,
+) -> Result<(), Failed> {
+    // (it makes none of nothing, which stock Lean's does)
+    if files.is_empty() {
+        let none = std::fs::write(lib, b"!<arch>\n");
+        let why = |e| IoError::user_error(LString::new(&format!("{lib}: {e}")));
+        return log.io(none.map_err(why));
+    }
+    let mut left = files;
+    while !left.is_empty() {
+        let mut size = 0;
+        let fits = left.iter().take_while(|file| {
+            size += file.len() + 1 + size_of::<usize>();
+            size <= room
+        });
+        let (now, later) = left.split_at(fits.count().max(1));
+        // (`q` puts each behind what's there, also one that's called as another. Beside an `s` or an `S` it doesn't for GNU's, but the table of all that they define is made without.)
+        let args = ["qc", lib].map(String::from).into_iter();
+        let args = args.chain(now.iter().cloned()).collect();
+        proc_unnamed(log, &spawn(ar, args, vec![]))?;
+        left = later;
+    }
+    Ok(())
 }
 
 fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
@@ -727,19 +786,29 @@ lean_obj::import! {
     fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
 }
 
-/// The module setup `setup` written to `file`, as `lean` and `leanir` read it: what was written.
+/// The text of the module setup `setup`, as `lean` and `leanir` read it.
+pub(crate) fn setup_text(setup: &Obj, for_a_pack: bool) -> LString {
+    let json = module_setup_to_json(setup.clone());
+    let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+    match for_a_pack {
+        true => LString::new(&slean_base::made::signed(text.as_str())),
+        false => text,
+    }
+}
+
+/// The module setup `setup` written to `file` ([`setup_text`]): what was written.
 pub(crate) fn write_setup(
     file: &FilePath,
     setup: &Obj,
     for_a_pack: bool,
 ) -> Result<LString, lean_types::init::system::io_error::Error> {
-    let json = module_setup_to_json(setup.clone());
-    let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
-    let text = match for_a_pack {
-        true => LString::new(&slean_base::made::signed(text.as_str())),
-        false => text,
-    };
-    slean_init::system::init::system::io::write_file(file, &text).map(|_| text)
+    let text = setup_text(setup, for_a_pack);
+    // (what a build that was stopped just then has left goes with an hour, as a pack's does)
+    let at = file.to_string();
+    if let Some(dir) = std::path::Path::new(at.as_str()).parent() {
+        super::native_slean::clear_once(dir);
+    }
+    crate::util::io::write_text(file, &text).map(|()| text)
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -762,10 +831,85 @@ pub fn compile_lean_module(
     log: Obj,
 ) -> Obj {
     let of = (lean_file, rel_lean_file, setup, setup_file, arts);
-    compile_lean_module_at(of, lean_args, lean_path, lean, None, log)
+    compile_lean_module_at(of, lean_args, lean_path, lean, None, None, log)
 }
 
-/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place.
+/// spec 031 FR151: what this `lean`, with these arguments and variables, has said by now, in a run ahead of its turn, whose module lies where [`Making`] says.
+///
+/// [`Making`]: crate::build::native_slean::Making
+pub(crate) type Ahead<'a> =
+    &'a dyn Fn(&str, &[String], &[(&str, String)]) -> Option<lean_types::init::system::io::Output>;
+
+/// The path of the `i`th of a module's artifacts, if it's to have that.
+fn artifact_path(arts: &lean_types::lean::setup::ModuleArtifacts, i: usize) -> Option<FilePath> {
+    let its = arts.as_obj().ctor().expect("ModuleArtifacts").field(i);
+    LOption::<FilePath>::cast_ref(its).get().cloned()
+}
+
+/// The command that makes a module.
+pub(crate) struct Command {
+    pub(crate) args: Vec<String>,
+    /// The files that it's to write.
+    files: Vec<FilePath>,
+    pub(crate) env: Vec<(&'static str, String)>,
+}
+
+/// The arguments and the variables of the `lean` that makes a module of `lean_file` with the setup `setup`, which it reads in `setup_file`; `arts` says which files it's to write, and `made` where its pack is
+/// written, if Lake puts that in place itself.
+pub(crate) fn command_of(
+    (lean_file, setup, setup_file, arts): (
+        &FilePath,
+        &lean_types::lean::setup::ModuleSetup,
+        &FilePath,
+        &lean_types::lean::setup::ModuleArtifacts,
+    ),
+    (lean_args, lean_path): (&LArray<LString>, &List<FilePath>),
+    made: Option<&str>,
+) -> Command {
+    let art = |i: usize| artifact_path(arts, i);
+    let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
+    args.push(s(lean_file));
+    let mut files = Vec::new();
+    let mut writes = |flag: &str, file: Option<FilePath>| {
+        if let Some(file) = file {
+            args.push(flag.to_string());
+            args.push(s(&file));
+            files.push(file);
+        }
+    };
+    let native = art(1).is_some() && crate::build::native_slean::enabled();
+    let in_a_pack = |o: FilePath| match native {
+        true => crate::build::native_slean::output_file(&o),
+        false => o,
+    };
+    writes("-o", art(1).map(in_a_pack));
+    writes("-i", art(4));
+    let sc = setup.as_obj().ctor().expect("a ModuleSetup");
+    let postpone = sc.u8(0) != 0 && {
+        let opts = lean_options_to_options(sc.field(6).clone());
+        slean_lean::data::data::options::get(
+            &opts,
+            slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+        )
+    };
+    // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
+    // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there
+    // (`module_imports::compile_c`).
+    writes("-c", art(7).filter(|_| !postpone));
+    writes("-b", art(8));
+    args.extend(["--setup".to_string(), s(setup_file), "--json".to_string()]);
+    let mut env = vec![("LEAN_PATH", search_path_string(lean_path))];
+    if native {
+        env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
+    }
+    if let Some(at) = made {
+        env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
+    }
+    Command { args, files, env }
+}
+
+/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place. Where `ahead` has it already it isn't made
+/// once more.
 pub(crate) fn compile_lean_module_at(
     (lean_file, rel_lean_file, setup, setup_file, arts): (
         FilePath,
@@ -778,85 +922,48 @@ pub(crate) fn compile_lean_module_at(
     lean_path: List<FilePath>,
     lean: FilePath,
     making: Option<&crate::build::native_slean::Making>,
+    ahead: Option<Ahead<'_>>,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
-        let mut args: Vec<String> = lean_args.iter().map(|a| a.as_str().to_string()).collect();
-        args.push(s(&lean_file));
-        let art = |i: usize| -> Option<FilePath> {
-            LOption::<FilePath>::cast_ref(arts.as_obj().ctor().expect("ModuleArtifacts").field(i))
-                .get()
-                .cloned()
-        };
-        let out_arg = |log: &mut Log, args: &mut Vec<String>, i: usize, flag: &str| {
-            if let Some(f) = art(i) {
-                create_parent_dirs(log, &f)?;
-                args.push(flag.to_string());
-                args.push(s(&f));
-            }
-            Ok::<(), Failed>(())
-        };
+        let art = |i: usize| artifact_path(&arts, i);
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
         // in place of the `.olean` files, which are removed (`lean` reads a module's own `.slean`
         // only when its `.olean` does not exist).
         let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
             Some(o) if native => {
-                for f in crate::build::native_slean::left_of_before(
+                let left = crate::build::native_slean::left_of_before(
                     &o,
                     &setup_file,
                     &slean_base::part::Part::LEVELS,
-                ) {
-                    // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
-                    // is cleared there.
-                    if slean_pack::lake_traces::clear(&f) {
-                        continue;
-                    }
+                );
+                // spec 017 FR77: the setup file is replaced as a whole, since the `lean` of another build may be about to read it; and what a pack says that's
+                // there by now is another build's.
+                let setup = std::path::PathBuf::from(s(&setup_file));
+                for f in left.into_iter().filter(|f| *f != setup) {
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
-                let out = crate::build::native_slean::output_file(&o);
-                create_parent_dirs(log, &out)?;
-                args.push("-o".to_string());
-                args.push(s(&out));
             }
-            _ => out_arg(log, &mut args, 1, "-o")?,
+            _ => {}
         }
-        out_arg(log, &mut args, 4, "-i")?;
+        let Command { args, files, env } = command_of(
+            (&lean_file, &setup, &setup_file, &arts),
+            (&lean_args, &lean_path),
+            making.and_then(|making| making.made.to_str()),
+        );
+        for file in files.iter().chain([&setup_file]) {
+            create_parent_dirs(log, file)?;
+        }
         let sc = setup.as_obj().ctor().expect("a ModuleSetup");
-        let is_module = sc.u8(0) != 0;
-        let postpone = is_module && {
-            let opts = lean_options_to_options(sc.field(6).clone());
-            slean_lean::data::data::options::get(
-                &opts,
-                slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
-            )
-        };
-        // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
-        // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there
-        // (`module_imports::compile_c`).
-        if !postpone {
-            out_arg(log, &mut args, 7, "-c")?;
-        }
-        out_arg(log, &mut args, 8, "-b")?;
-        create_parent_dirs(log, &setup_file)?;
         // (a run for the C alone, too, whose module may be in a pack: the module stays slean's)
         let signed = native || (art(1).is_none() && crate::build::native_slean::enabled());
         let wrote = log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
         if let Some(making) = making {
             making.has_setup(wrote.as_str());
         }
-        args.push("--setup".to_string());
-        args.push(s(&setup_file));
-        args.push("--json".to_string());
         crate::util::elog::with_log_error_pos(log, |log| {
-            let mut env = vec![("LEAN_PATH", search_path_string(&lean_path))];
-            if native {
-                env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
-            }
-            if let Some(at) = making.and_then(|making| making.made.to_str()) {
-                env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
-            }
             // spec 031 FR147
             let imports = slean_rt::containers::tree_map::raw::size(sc.field(3));
             let imports = imports.low_u64();
@@ -872,26 +979,27 @@ pub(crate) fn compile_lean_module_at(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
             let priority = crate::build::lake_workers::schedule::priority(&module);
+            let ran = || {
+                let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
+                ahead.or_else(|| worker_output(&s(&lean), &args, &env))
+            };
             let out =
-                crate::build::lake_workers::schedule::with_priority(
-                    priority,
-                    || match worker_output(&s(&lean), &args, &env) {
-                        Some(out) => {
-                            log.push(
-                                crate::util::elog::TRACE,
-                                &crate::util::proc::cmd_log(&spawn_args),
-                            );
-                            Ok(out)
-                        }
-                        None => {
-                            let run = || {
-                                let nothing = LOption::none();
-                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
-                            };
-                            crate::build::lake_workers::with_imports(imports, run)
-                        }
-                    },
-                )?;
+                crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
+                    Some(out) => {
+                        log.push(
+                            crate::util::elog::TRACE,
+                            &crate::util::proc::cmd_log(&spawn_args),
+                        );
+                        Ok(out)
+                    }
+                    None => {
+                        let run = || {
+                            let nothing = LOption::none();
+                            crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                        };
+                        crate::build::lake_workers::with_imports(imports, run)
+                    }
+                })?;
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
@@ -1068,6 +1176,52 @@ pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
 mod tests {
     use super::*;
 
+    /// spec 035 FR4: an archiver that reads no list of its files, as macOS' own, makes the same archive of them where they're more than a command can name at once: all of them, in their order, two of one name both,
+    /// and a program is linked with what they define. Of no file it's an empty one, as stock Lean's makes it.
+    #[test]
+    #[cfg(unix)]
+    fn an_archive_is_made_in_as_many_parts_as_it_takes() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-{}", std::process::id()));
+        let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+        let runs = |program: &str, args: &[&str]| {
+            let out = std::process::Command::new(program).args(args).output();
+            let out = out.unwrap();
+            let said = String::from_utf8_lossy(&out.stdout).into_owned();
+            assert_eq!(out.status.code(), Some(0), "{program} {args:?}: {out:?}");
+            said
+        };
+        let mut objects = Vec::new();
+        for (n, name) in ["a/Basic", "b/Basic", "Last"].into_iter().enumerate() {
+            let (source, object) = (at(&format!("{name}.c")), at(&format!("{name}.o")));
+            std::fs::create_dir_all(Path::new(&source).parent().unwrap()).unwrap();
+            std::fs::write(&source, format!("int f{n}(void) {{ return {n} + 1; }}\n")).unwrap();
+            runs("cc", &["-c", "-o", &object, &source]);
+            objects.push(object);
+        }
+        let main = "int f0(void), f1(void), f2(void);\nint main(void) { return f0() + f1() + f2() - 6; }\n";
+        std::fs::write(at("main.c"), main).unwrap();
+        // (all at once; one by one, as no two have room)
+        for room in [slean_os::room_for_arguments(), 1] {
+            let lib = at(&format!("lib{room}.a"));
+            let mut log = Log::of(LArray::<Obj>::new().into_obj());
+            assert!(archive(&mut log, ("ar", &lib), &objects, room).is_ok());
+            assert_eq!(log.pos(), 0, "nothing said");
+            let members = runs("ar", &["t", &lib]);
+            let members = members.lines().filter(|m| !m.starts_with("__.SYMDEF"));
+            assert_eq!(
+                members.collect::<Vec<_>>(),
+                ["Basic.o", "Basic.o", "Last.o"]
+            );
+            runs("cc", &["-o", &at("main"), &at("main.c"), &lib]);
+            runs(&at("main"), &[]);
+        }
+        let none = at("none.a");
+        let mut log = Log::of(LArray::<Obj>::new().into_obj());
+        assert!(archive(&mut log, ("ar", &none), &[], 1).is_ok());
+        assert_eq!(std::fs::read(none).unwrap(), b"!<arch>\n");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// spec 017 FR77: a file that Lake is to take away first is none to the tool, and stands there for everybody else until the new one takes its place; where the tool fails,
     /// or does nothing, it's gone. (Red first: it was gone all the while that the tool ran.)
     #[test]
@@ -1174,7 +1328,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-tools-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for writes in [Writes::OneFile, Writes::Others, Writes::ByItsName] {
-            let at = dir.join("made/a.o");
+            let at = dir.join("made").join("a.o");
             let name = at.to_str().unwrap();
             let there = || std::fs::read_to_string(&at).ok();
             let all = || {
@@ -1254,6 +1408,24 @@ mod tests {
                 assert_eq!(all(), ["a.o", "a.o.d", "a.o.rsp"]);
                 let other = std::fs::read_to_string(format!("{name}.d")).unwrap();
                 assert_eq!(other, name);
+                // a program with its shim, which comes along: it's made once (red first: twice, wherever a shim is a file of its own)
+                let (shim, runs) = ("SleanExeShim_0f.dll", std::cell::Cell::new(0));
+                assert!(make(&|out| {
+                    runs.set(runs.get() + 1);
+                    assert_ne!(out, name);
+                    write(out, "a program");
+                    write(
+                        &Path::new(out).with_file_name(shim).to_string_lossy(),
+                        "its shim",
+                    );
+                    true
+                }));
+                assert_eq!((runs.get(), there().as_deref()), (1, Some("a program")));
+                assert_eq!(all(), ["SleanExeShim_0f.dll", "a.o", "a.o.d", "a.o.rsp"]);
+                assert_eq!(
+                    std::fs::read_to_string(at.with_file_name(shim)).unwrap(),
+                    "its shim"
+                );
             }
             std::fs::remove_dir_all(&dir).unwrap();
         }

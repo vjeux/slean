@@ -187,6 +187,30 @@ pub fn utf8_get(s: &LString, i: &Nat) -> u32 {
     }
 }
 
+/// The characters of `s`, and the byte where each starts, as the loops of Lean's own functions find them ([`utf8_get`], [`utf8_next`]): of a text those of the text. Where `s` is none
+/// (spec 010 FR84), each is as long as its first byte says, whatever comes after that, and an `A` where none starts.
+pub fn characters(s: &LString) -> impl Iterator<Item = (usize, char)> + '_ {
+    let (b, mut i) = (s.as_bytes(), 0);
+    std::iter::from_fn(move || {
+        let (at, first) = (i, *b.get(i)?);
+        i += utf8::width(first);
+        let c = if first < 0x80 {
+            u32::from(first)
+        } else {
+            utf8_get_fast_cold(b, at)
+        };
+        Some((at, char::from_u32(c).unwrap_or('A')))
+    })
+}
+
+/// The text of [`characters`]: what a loop of Lean's own makes that puts each of them into a new string.
+pub fn read(s: &LString) -> std::borrow::Cow<'_, str> {
+    match s.is_text() {
+        true => s.as_str().into(),
+        false => characters(s).map(|x| x.1).collect::<String>().into(),
+    }
+}
+
 /// `String.Pos.Raw.get? s i` (`lean_string_utf8_get_opt`).
 pub fn utf8_get_opt(s: &LString, i: &Nat) -> Option<u32> {
     let b = s.as_bytes();

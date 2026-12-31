@@ -1,16 +1,15 @@
-//! spec 044 FR46: what a session has open: its files, the pipes to the programs it started, its
-//! sockets. The system lets go of them when a process ends, and others may wait for that: another
-//! module for the lock of a file, a program for the end of its input, whoever connected for an
-//! answer. In a process that runs sessions the thread that ends one lets go of them
+//! spec 044 FR46: which files a session has open, and which pipes to the programs that it started. The system lets go of them when a process ends, and others may wait for that: another
+//! module for the lock of a file, a program for the end of its input. In a process that runs sessions the thread that ends one lets go of them
 //! ([`OpenFiles::let_go`]), whatever the session's own threads still do with them: each descriptor
-//! is pointed at `/dev/null`, its number staying taken until its owner closes it.
+//! is pointed at the null device ([`slean_os::descriptors`]), its number staying taken until its owner closes it. (Its sockets are the event loop's: [`crate::uv::event_loop::lets_go_of`].)
 //!
 //! Only a session that ends as a process does is noted ([`crate::stop::run_apart`]): what the
 //! process's own command opens (Lake) is on no list.
 
-use core::ffi::c_int;
+use core::ffi::{c_int, c_void};
 use core::sync::atomic::{AtomicUsize, Ordering};
-use slean_base::sync::{Mutex, MutexGuard, OnceLock};
+use slean_base::sync::{Mutex, MutexGuard};
+use slean_os::descriptors::{flush, point_at_null};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -27,7 +26,7 @@ struct Open {
 #[derive(Default)]
 struct Held {
     open: BTreeMap<c_int, Open>,
-    /// Whether the session let go of it: every descriptor here is `/dev/null`'s.
+    /// Whether the session let go of it: every descriptor here is the null device's.
     gone: bool,
 }
 
@@ -70,11 +69,11 @@ impl OpenFiles {
     }
 
     /// spec 044 FR46: the session ended: lets go of what it has open. What its C streams buffer is
-    /// written first (`flush`), as `exit` writes it and an abort does not, but for a stream one of
+    /// written first (`written`), as `exit` writes it ([`crate::stop::Stop::writes_streams`]), but for a stream one of
     /// its threads holds.
-    pub(crate) fn let_go(&self, flush: bool) {
+    pub(crate) fn let_go(&self, written: bool) {
         let mut streams = Vec::new();
-        if flush {
+        if written {
             let mut held = self.lock();
             for (&fd, o) in &mut held.open {
                 if o.file != 0 && !o.writing {
@@ -86,7 +85,7 @@ impl OpenFiles {
         for (fd, file) in streams {
             // SAFETY: a C stream noted here is open: its owner takes it out before it closes it, and
             // not while it is written.
-            unsafe { crate::io::flush_without_waiting(file as *mut libc::FILE) };
+            unsafe { flush(file as *mut c_void) };
             if let Some(o) = self.lock().open.get_mut(&fd) {
                 o.writing = false;
             }
@@ -103,23 +102,9 @@ impl OpenFiles {
 static OWNERS: Mutex<Option<HashMap<c_int, Arc<OpenFiles>>>> = Mutex::new(None);
 /// How many entries [`OWNERS`] has.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
-/// `/dev/null`, opened before anything runs: a process at its limit of open files could not later.
-static NULL: OnceLock<Option<std::fs::File>> = OnceLock::new();
-
-fn null() -> Option<&'static std::fs::File> {
-    let open = || {
-        std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open("/dev/null")
-    };
-    NULL.get_or_init(|| open().ok()).as_ref()
-}
 
 /// Sets up a process that will run sessions.
-pub(crate) fn prepare() {
-    null();
-}
+pub(crate) use slean_os::descriptors::prepare;
 
 /// `f` on whose each descriptor is.
 fn owners<R>(f: impl FnOnce(&mut HashMap<c_int, Arc<OpenFiles>>) -> R) -> R {
@@ -127,36 +112,10 @@ fn owners<R>(f: impl FnOnce(&mut HashMap<c_int, Arc<OpenFiles>>) -> R) -> R {
     f(owners.get_or_insert_default())
 }
 
-/// Points the descriptor `fd` at `/dev/null`; what it was open on is closed, unless another
-/// descriptor is open on it too.
-pub(crate) fn point_at_null(fd: c_int) {
-    use std::os::fd::AsRawFd as _;
-    let Some(null) = null() else { return };
-    // SAFETY: `fd` is replaced atomically with a descriptor of the same number, which its owner
-    // goes on using and closes.
-    #[cfg(target_os = "linux")]
-    unsafe {
-        libc::dup3(null.as_raw_fd(), fd, libc::O_CLOEXEC)
-    };
-    // SAFETY: as above.
-    #[cfg(not(target_os = "linux"))]
-    unsafe {
-        libc::dup2(null.as_raw_fd(), fd);
-        libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC)
-    };
-}
-
 /// The session bound to this thread opened `fd`, with the C stream `file` over it or none.
 pub(crate) fn note(fd: c_int, file: *mut libc::FILE) {
     if let Some(s) = crate::session::current().filter(|s| s.stop().ends_alone()) {
         s.open_files().insert(fd, file as usize);
-    }
-}
-
-/// A connection to the socket `server` was accepted as `fd`: it is the same session's.
-pub(crate) fn note_accepted(server: c_int, fd: c_int) {
-    if let Some(files) = owners(|o| o.get(&server).cloned()) {
-        files.insert(fd, 0);
     }
 }
 
@@ -177,6 +136,6 @@ pub(crate) fn forget(fd: c_int) {
 pub(crate) unsafe fn forget_file(file: *mut libc::FILE) {
     if COUNT.load(Ordering::Acquire) != 0 {
         // SAFETY: an open C stream (the caller's contract).
-        forget(unsafe { libc::fileno(file) });
+        forget(unsafe { crate::io::fd_of(file) });
     }
 }

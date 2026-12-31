@@ -78,6 +78,7 @@ struct Meta {
 }
 
 impl ReduceCtx for Meta {
+    type Object = ();
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = true;
 

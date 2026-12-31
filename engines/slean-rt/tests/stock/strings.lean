@@ -86,13 +86,13 @@ def main : IO Unit := do
       sum := sum * 31 + ((⟨0⟩ : String.Pos.Raw).get s).val.toUInt64
     if n % 4096 == 4095 then IO.println s!"characters up to {n}: {sum}"
   -- what stands for bytes that are no text, where the runtime reads a line
-  let file := (← IO.getEnv "TMPDIR").getD "/tmp" ++ s!"/strings-{← IO.Process.getPID}"
   let of : List Nat := [0x41, 0x80, 0x90, 0x9F, 0xA0, 0xBF, 0xC1, 0xC3, 0xE0, 0xE2, 0xED, 0xF0, 0xF4, 0xF8, 0xFF]
   let longer (l : List (List Nat)) := l.flatMap fun s => of.map (s ++ [·])
   let two := longer (longer [[]])
   let all := two ++ longer two ++ longer (longer two)
-  IO.FS.writeBinFile file ⟨(all.flatMap (· ++ [10])).toArray.map (·.toUInt8)⟩
-  IO.FS.withFile file .read fun h => do
-    for s in all do
-      IO.println s!"{list (s.map toString)} reads {list ((← h.getLine).toUTF8.data.toList.map toString)}"
-  IO.FS.removeFile file
+  IO.FS.withTempDir fun dir => do
+    let file := dir / "strings"
+    IO.FS.writeBinFile file ⟨(all.flatMap (· ++ [10])).toArray.map (·.toUInt8)⟩
+    IO.FS.withFile file .read fun h => do
+      for s in all do
+        IO.println s!"{list (s.map toString)} reads {list ((← h.getLine).toUTF8.data.toList.map toString)}"

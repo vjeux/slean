@@ -1572,6 +1572,9 @@ pub trait MetaConstants {
 
     /// Whether the environment's own branch has `n`, not one that a proof was made on.
     fn is_own(&self, n: &Name) -> bool;
+
+    /// Whether the environment has the constant `c`, this object, as far as that can be told at once.
+    fn has(&self, c: &Obj) -> bool;
 }
 
 /// A constant that a loader found.
@@ -1652,15 +1655,6 @@ impl Loader<'_> {
             Err(changed) => changed,
         }
     }
-
-    /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
-    /// once: what a question runs in another environment ([`swap_meta_locals`]) has a record of its
-    /// own, which the question's end is too late for.
-    fn note_meta_local(&self, name: NameId, ci: &Obj) {
-        if matches!(self.constants, Constants::Metas(_)) {
-            META_LOCALS.with(|v| v.borrow_mut().push((name, ci.clone())));
-        }
-    }
 }
 
 impl<'e> Loader<'e> {
@@ -1701,6 +1695,47 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         name: NameId,
         local: &mut slean_term::Local<'_>,
     ) -> Result<Option<ConstantInfo>, String> {
+        let c = self.load_from(name, local)?;
+        Ok(c.map(|(c, _)| c))
+    }
+
+    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
+    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        crate::ahead::reading(|| self.read_value(name, local))
+    }
+}
+
+/// For Meta's questions, whose sessions go on in other environments.
+impl slean_meta_arena::checker::Loads<Obj> for Loader<'_> {
+    fn load_info(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<Option<(ConstantInfo, Option<Obj>)>, String> {
+        self.load_from(name, local)
+    }
+
+    fn load_value(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<ExprId, String> {
+        slean_kernel::EnvLoader::value(self, name, local)
+    }
+
+    fn has(&self, c: &Obj) -> bool {
+        matches!(self.constants, Constants::Metas(all) if all.has(c))
+    }
+}
+
+impl Loader<'_> {
+    /// The constant `name`, if there's one, and for one of this file's the object that it was decoded from.
+    fn load_from(
+        &self,
+        name: NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<Option<(ConstantInfo, Option<Obj>)>, String> {
         if self.skip.contains(&name) {
             return Ok(None);
         }
@@ -1722,11 +1757,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && r.info().obj().ptr_eq(ci.obj())
             && record.as_ref().is_none_or(|own| own.fingerprint == r.fingerprint)
         {
-            self.note_meta_local(name, ci.obj());
             // With its value, when an earlier check asked for it: this one unfolds the constant
             // without asking.
             self.record_read(&n, Some(&ci), has_value(c));
-            return Ok(Some(c.clone()));
+            return Ok(Some((c.clone(), Some(ci.into_obj()))));
         }
         let c = Loaded {
             info: ci,
@@ -1736,13 +1770,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         crate::ahead::reading(|| self.read_in(name, n, c, local))
     }
 
-    /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
-    /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
-    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
-        crate::ahead::reading(|| self.read_value(name, local))
-    }
-}
-impl Loader<'_> {
     /// spec 031 FR88, spec 043 FR5: records what a check or a question of Meta's reads of `n`, one of the file's constants
     /// (`None`: a constant the environment lacks): all of it, or a theorem's statement alone unless the
     /// check has its proof (`value`), which it asks for only to unfold the theorem. In the frame of the
@@ -1772,7 +1799,7 @@ impl Loader<'_> {
             record,
         }: Loaded,
         local: &mut slean_term::Local<'_>,
-    ) -> Result<Option<ConstantInfo>, String> {
+    ) -> Result<Option<(ConstantInfo, Option<Obj>)>, String> {
         let local_const = !imported;
         if local_const {
             self.record_read(&n, Some(&ci), self.theorems);
@@ -1797,7 +1824,6 @@ impl Loader<'_> {
             Some(f.statement) == read.map(|r| r.statement)
         })?;
         if local_const {
-            self.note_meta_local(name, ci.obj());
             // (An open one holds an environment, which no store is to keep: it's decoded again.)
             if let Some(r) = record.filter(|r| r.open.is_none()) {
                 self.fresh.borrow_mut().push((n.into_obj(), r));
@@ -1805,7 +1831,7 @@ impl Loader<'_> {
         } else {
             self.imported.borrow_mut().push(n.into_obj());
         }
-        Ok(Some(c))
+        Ok(Some((c, local_const.then(|| ci.into_obj()))))
     }
 
     /// The value of the constant `name`, decoded into the overlay ([`Loader::value`]).
@@ -1844,15 +1870,10 @@ impl Loader<'_> {
         }
         self.believe(&n, named, &record, |f| f.value == read)?;
         self.values.set(self.values.get() + 1);
-        let local_const = !imported;
-        if local_const {
+        if !imported {
             self.record_read(&n, Some(&ci), true);
         }
-        let ci = ci.into_obj();
-        if local_const {
-            self.note_meta_local(name, &ci);
-        }
-        self.asked.borrow_mut().push((n.into_obj(), ci));
+        self.asked.borrow_mut().push((n.into_obj(), ci.into_obj()));
         Ok(e)
     }
 }
@@ -3533,7 +3554,7 @@ fn drop_native_caches() -> bool {
 /// so an overlay must not hold what the store gained): what earlier calls interned stays, with its
 /// ids. `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are
 /// void).
-pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
+pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx<Object = Obj>, R>(
     env: &Imports,
     constants: &dyn MetaConstants,
     arena: &mut MetaArena,
@@ -3570,7 +3591,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             // Another store's overlay is emptied rather than dropped and made again.
             overlay.clear(frozen, ARENA_ROOM);
         }
-        meta_locals_follow_overlay(kept);
         let r =
             slean_meta_arena::Checker::on_overlay(frozen, &mut overlay, &known.env, ctx, |chk| {
                 chk.set_loader(&loader);
@@ -4694,23 +4714,6 @@ mod tests {
         assert_ne!(known.id, new, "other imports: afresh");
     }
 
-    /// spec 014 FR15: the Meta checker's loaded constants are named by its overlay's ids: a check on
-    /// an emptied overlay drops those of the overlay before (a later session looked them up in the
-    /// new overlay, out of its bounds), a check on the kept overlay keeps them.
-    #[test]
-    fn an_emptied_overlay_drops_the_constants_loaded_on_the_one_before() {
-        let local = (NameId(0x8000_002c), Obj::boxed(0));
-        META_LOCALS.with(|v| v.borrow_mut().push(local.clone()));
-        meta_locals_follow_overlay(true);
-        assert_eq!(take_meta_locals().len(), 1, "the kept overlay keeps them");
-        META_LOCALS.with(|v| v.borrow_mut().push(local));
-        meta_locals_follow_overlay(false);
-        assert!(
-            take_meta_locals().is_empty(),
-            "an emptied overlay drops them"
-        );
-    }
-
     /// spec 014 FR15: the address of a metadata object the table does not hold is another map's once
     /// it is freed: that map gets a slot of its own, not the freed one's (the kernel took two
     /// nested occurrences with other metadata for one, and accepted a recursor of the wrong type).
@@ -4812,10 +4815,6 @@ mod tests {
 }
 
 thread_local! {
-    /// This file's constants the Meta checker loaded since [`take_meta_locals`] or
-    /// [`swap_meta_locals`] last ran, with the objects they were decoded from.
-    static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
-        const { std::cell::RefCell::new(Vec::new()) };
     /// The active Meta checker store's [`KvTable`], set while [`with_persistent_meta_checker`] runs
     /// on this thread.
     static ACTIVE_META_KVT: std::cell::RefCell<Option<SharedKvTable>> =
@@ -4825,7 +4824,7 @@ thread_local! {
 slean_base::noted! {
     /// What the Meta checker's calls keep of this thread, noted before an evaluation
     /// (`slean_base::scoped`).
-    pub fn note { locals: copied(META_LOCALS), key_values: copied(ACTIVE_META_KVT) }
+    pub fn note { key_values: copied(ACTIVE_META_KVT) }
 }
 
 struct MetaKvtGuard(Option<SharedKvTable>);
@@ -4866,41 +4865,14 @@ fn in_meta_kvt<R>(f: impl FnOnce(&mut KvTable) -> Option<R>) -> Option<R> {
     ACTIVE_META_KVT.with(|c| f(&mut locked(c.borrow().as_ref()?)))
 }
 
-/// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied
-/// overlay (another store's, or none kept) drops those of the overlay before, which a session
-/// continued later would otherwise look up in the new one (a check that leaves before taking them,
-/// a declined question, hands them on).
-fn meta_locals_follow_overlay(kept: bool) {
-    if !kept {
-        META_LOCALS.with(|v| v.borrow_mut().clear());
-    }
-}
-
-/// This file's constants (and constants' values) the Meta checker loaded on this thread since
-/// the last call, by the overlay's names, with the objects they were decoded from: a session
-/// that keeps them for another environment checks that it holds the same objects.
-pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
-    META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
-}
-
 /// spec 044 FR47: lets go of what the kernel knows of the environments that nobody else has any more, those of sessions that have
 /// ended. It keeps the maps of constants of each environment that it knows, so it's asked after everybody else who had one.
 pub fn let_go_of_the_ended() {
     crate::records::let_go();
 }
 
-/// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room, and the constants that a `Meta`
-/// check loaded.
+/// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room.
 pub fn release_thread_tables() {
     FINGERPRINTS.with(|f| drop(f.take()));
     SCRATCH_MEMO.with(|m| drop(m.take()));
-    drop(take_meta_locals());
-}
-
-/// Replaces this thread's `META_LOCALS` buffer with `locals`, returning the previous buffer.
-/// Used by `Persist` so re-entrant Meta arena overlays on the same thread never mix their
-/// overlay-local `NameId`s into another overlay's `GlueSession`, and by a question's part that
-/// runs in another environment, whose constants are not the question's.
-pub fn swap_meta_locals(locals: Vec<(NameId, Obj)>) -> Vec<(NameId, Obj)> {
-    META_LOCALS.with(|v| std::mem::replace(&mut *v.borrow_mut(), locals))
 }

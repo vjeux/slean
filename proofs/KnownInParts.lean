@@ -54,6 +54,7 @@ the count before it reads that. So where the count is two and the map is said to
 | who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f27b38ff` |
 | who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `0921d645` |
 | who walks: the environments of one import | `ports/slean-kernel-lean/src/records.rs` `over` | `4dccb563` |
+| who walks: whether there are any of another one | `ports/slean-kernel-lean/src/records.rs` `are_others` | `b43d3d80` |
 -/
 
 namespace KnownInParts

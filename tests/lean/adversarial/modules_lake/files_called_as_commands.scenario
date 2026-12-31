@@ -1,4 +1,4 @@
-A Lean file may be called as one of slean's own commands: `lean gc` compiles the file `gc`, `lean verify-batch` the file `verify-batch`, and so on. slean ran its
+A Lean file may be called as one of slean's own commands: `lean gc` compiles the file `gc`, `lean check` the file `check`, and so on. slean ran its
 command whatever was there. (`build`, `serve`, `setup-file` and `snapshot` were commands of slean's until Dec 30, 2026.) What slean does itself isn't taken for a file: the REPL (`bin/repl`), with a file `repl` beside it, looks at the workspace after
 each build, as in every scenario. (Spec 004 FR26.)
 
@@ -24,8 +24,8 @@ def Adv.value : Nat := 1
 --! file snapshot
 #eval "the file snapshot"
 example : 1 = 2 := rfl
---! file verify-batch
-def main (args : List String) : IO Unit := IO.println s!"the file verify-batch: {args}"
+--! file check
+def main (args : List String) : IO Unit := IO.println s!"the file check: {args}"
 --! run lean build
 --! run lean gc
 --! run lean repl
@@ -33,8 +33,8 @@ def main (args : List String) : IO Unit := IO.println s!"the file verify-batch: 
 --! run lean setup-file
 --! run lean snapshot
 --! run lean --json snapshot
---! run lean verify-batch
---! run lean --run verify-batch build
+--! run lean check
+--! run lean --run check build
 --! run lake env lean build
 --! run lake lean serve
 --! probe

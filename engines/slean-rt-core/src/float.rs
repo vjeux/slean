@@ -33,34 +33,12 @@ pub fn frexpf(x: f32) -> (f32, i32) {
     (m, exp - 126)
 }
 
-/// C's `scalbn(x, n) = x * 2^n`, correctly rounded (musl's algorithm).
-pub fn scalbn(mut x: f64, mut n: i32) -> f64 {
-    let p1023 = f64::from_bits(0x7fe0000000000000);
-    let pm1022 = f64::from_bits(0x0010000000000000);
-    let p53 = f64::from_bits(0x4340000000000000);
-    if n > 1023 {
-        x *= p1023;
-        n -= 1023;
-        if n > 1023 {
-            x *= p1023;
-            n -= 1023;
-            if n > 1023 {
-                n = 1023;
-            }
-        }
-    } else if n < -1022 {
-        // make sure final n < -53 to avoid double rounding in the subnormal range
-        x *= pm1022 * p53;
-        n += 1022 - 53;
-        if n < -1022 {
-            x *= pm1022 * p53;
-            n += 1022 - 53;
-            if n < -1022 {
-                n = -1022;
-            }
-        }
-    }
-    x * f64::from_bits(((0x3ff + n) as u64) << 52)
+// `x * 2^n`, by the C library, as Lean's runtime asks it: macOS' says something else than the others here and there. (On Windows that's `ucrtbase`'s; the linker would take the one of
+// mingw's own library, as `ucrt` lacks it.)
+#[cfg_attr(windows, link(name = "ucrtbase", kind = "raw-dylib"))]
+unsafe extern "C" {
+    pub safe fn scalbn(x: f64, n: core::ffi::c_int) -> f64;
+    pub safe fn scalbnf(x: f32, n: core::ffi::c_int) -> f32;
 }
 
 #[abi]
@@ -152,6 +130,8 @@ mod tests {
         assert_eq!(frexp(5e-324), (0.5, -1073));
         assert_eq!(scalbn(1.0, 1024), f64::INFINITY);
         assert_eq!(scalbn(1.0, -1074), 5e-324);
+        assert_eq!(scalbnf(1.0, 128), f32::INFINITY);
+        assert_eq!(scalbnf(1.0, -149), 1e-45);
         assert_eq!(format_g(12.3456, 3), "12.3");
         assert_eq!(format_g(0.000123456, 3), "0.000123");
         assert_eq!(format_g(1234.0, 3), "1.23e+03");

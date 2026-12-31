@@ -172,7 +172,7 @@ fn fingerprint(o: &Obj) -> Option<u128> {
 
 /// Whether two objects have the same content (within the budget), whatever in either is one object at several places: that
 /// can change from run to run, as an answer of the engine's is made of objects that an earlier answer left.
-pub(crate) fn same(a: &Obj, b: &Obj) -> bool {
+pub fn same(a: &Obj, b: &Obj) -> bool {
     Walk::new(BUDGET).closures().thunks().same(a, b)
 }
 
@@ -221,7 +221,7 @@ pub fn scope_syntax_moved(
 
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
-pub(crate) fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
+pub fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
     {
         let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
         gens.foldl(Vec::new(), |mut acc, n, g| {
@@ -724,6 +724,20 @@ fn is_a_name_map(ext: Fp) -> bool {
         .iter()
         .filter(|(_, path, hashed)| *path == [1] && !hashed);
     whole.into_iter().any(|(name, ..)| is(*name))
+}
+
+/// Whether [`changes`] says of the extension `ext` of which names it knows something else, where only what's known of some of them is another. Who changes such a state by a function that isn't
+/// an entry of one name has read all of it then: that function may put in one name by what's there of another.
+pub fn is_told_by_name(ext: Fp) -> bool {
+    static ALL: crate::sync::OnceLock<HashSet<Fp>> = crate::sync::OnceLock::new();
+    let all = || {
+        let names = BY_DECLARATION.iter().map(|(name, ..)| *name);
+        let names = names.chain([MOD_USES]);
+        names
+            .map(|n| keyed::ext_fp(&lean_types::names::of(n)))
+            .collect()
+    };
+    ALL.get_or_init(all).contains(&ext)
 }
 
 /// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.

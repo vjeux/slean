@@ -62,11 +62,12 @@ and matching stock Lean v4.36.0.
 
 | here | in the code | as read |
 |---|---|---|
-| `createHeap`, `adoptHeap` | `engines/slean-rt-core/src/alloc.rs` `new_heap` | `804b3912` |
-| the same: it's the thread's own from here on | `engines/slean-rt-core/src/alloc.rs` `init_heap` | `8fb3f166` |
+| `ThreadId`: never 0, and no two threads' at once, until the last of a thread's code has run | `engines/slean-os/src/lib.rs` `this_thread` | `9b58efa7` |
+| `createHeap`, `adoptHeap` | `engines/slean-rt-core/src/alloc.rs` `new_heap` | `9f5b2c3d` |
+| the same: it's the thread's own from here on | `engines/slean-rt-core/src/alloc.rs` `init_heap` | `1f769155` |
 | `State.owns`: which one of its heaps a thread's blocks come from changes here, and nothing else | `engines/slean-rt-core/src/alloc.rs` `for_the_process` | `e629e848` |
-| `abandonHeap`, for each of a thread's heaps, once it's in none of the thread's places any more | `engines/slean-rt-core/src/alloc.rs` `abandon_at_exit` | `9d1c5749` |
-| `abandonHeap`, after `sweep_heap` | `engines/slean-rt-core/src/alloc.rs` `abandon_heap` | `7334b989` |
+| `abandonHeap`, for each of a thread's heaps, once it's in none of the thread's places any more | `engines/slean-rt-core/src/alloc.rs` `abandon_at_exit` | `a645e61f` |
+| `abandonHeap`, after `sweep_heap` | `engines/slean-rt-core/src/alloc.rs` `abandon_heap` | `7d7b6041` |
 | `allocFreshSegment`, `takeSegmentFromPool`; `pageStart` | `engines/slean-rt-core/src/alloc.rs` `new_segment` | `8c96ac2f` |
 | `takeSegmentFromPool` | `engines/slean-rt-core/src/alloc.rs` `Pool::take` | `053eda32` |
 | `poolEmptySegment` | `engines/slean-rt-core/src/alloc.rs` `Pool::put` | `0a8b0ebc` |

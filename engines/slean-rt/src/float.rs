@@ -6,7 +6,7 @@
 use lean_obj::{Int, LString};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
-use slean_rt_core::float::{frexp, scalbn};
+use slean_rt_core::float::{frexp, scalbn, scalbnf};
 
 /// `std::to_string(double)`, i.e. `%f`; `NaN` as Lean prints it.
 fn to_string_f(x: f64) -> String {
@@ -38,11 +38,10 @@ pub fn float_scaleb(a: f64, b: &Int) -> f64 {
     }
 }
 
-/// `Float32.scaleB a b` (`lean_float32_scaleb`): the double `scalbn` on the promoted float, then
-/// narrowed, as C++ does.
+/// `Float32.scaleB a b` (`lean_float32_scaleb`).
 pub fn float32_scaleb(a: f32, b: &Int) -> f32 {
     match b.to_i64() {
-        Some(e) if b.parts().is_none() => scalbn(a as f64, e as i32) as f32,
+        Some(e) if b.parts().is_none() => scalbnf(a, e as i32),
         _ if a == 0.0 || b.parts().is_some_and(|(neg, _)| neg) => 0.0,
         _ => (a as f64 * f64::INFINITY) as f32,
     }

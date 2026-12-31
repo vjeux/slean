@@ -560,6 +560,12 @@ pub(crate) fn finds_roots(roots: lean_obj::Obj) {
     olean_root_cache_ref().set(roots);
 }
 
+/// What a session has found that hasn't imported yet.
+pub(crate) fn no_roots() -> lean_obj::Obj {
+    let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
+    lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(nil(), nil()).into_obj()
+}
+
 fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
     lean_obj::monad::LeanRef::new(
         crate::lean_globals::lean::util::path::OLEAN_ROOT_CACHE_REF
@@ -854,13 +860,8 @@ pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::syst
 )]
 pub fn init_fn_olean_root_cache_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
-    let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(nil(), nil());
-    Ok(
-        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(pair.into_obj())
-            .as_obj()
-            .clone(),
-    )
+    let its = lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(no_roots());
+    Ok(its.as_obj().clone())
 }
 
 /// `FilePath.extension p`: the file name's text after its last `.`, unless that `.` starts it.

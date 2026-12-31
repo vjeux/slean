@@ -173,7 +173,7 @@ pub fn simple_get_state(
 ) -> Obj {
     crate::env::environment::given_state(lean_obj::Value::cast_ref(ext));
     let whole = simple_whole_state(inst, ext, environment, mode, decl);
-    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    crate::env::pack_read::build_in_state(whole.as_obj(), false);
     Prod::<Obj, Obj>::cast_ref(whole.state()).snd().clone()
 }
 /// spec 031 FR99: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
@@ -261,9 +261,8 @@ pub fn spes_lam_0(st: Obj, p: Obj) -> Obj {
 /// `fun (entries, s) => (entries, f s)`.
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0")]
 pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
-    let p = Prod::<List<Obj>, Obj>::from_obj(p);
-    let st = Closure::from_obj(f).into_apply1(p.snd().clone());
-    Prod::new(p.fst().clone(), st).into_obj()
+    let (entries, s) = Prod::<List<Obj>, Obj>::from_obj(p).into_pair();
+    Prod::new(entries, Closure::from_obj(f).into_apply1(s)).into_obj()
 }
 
 /// `SimplePersistentEnvExtension.setState ext env s`.
@@ -592,9 +591,9 @@ pub fn replay_of_filter(
 /// `fun (entries, s) e => (e :: entries, descr.addEntryFn s e)`.
 #[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_0")]
 pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
-    let s = Prod::<List<Obj>, Obj>::from_obj(s);
-    let entries = List::cons(e.clone(), s.fst().clone());
-    let st = Closure::from_obj(add_entry_fn).into_apply2(s.snd().clone(), e);
+    let (entries, s) = Prod::<List<Obj>, Obj>::from_obj(s).into_pair();
+    let entries = List::cons(e.clone(), entries);
+    let st = Closure::from_obj(add_entry_fn).into_apply2(s, e);
     Prod::new(entries, st).into_obj()
 }
 
@@ -604,8 +603,8 @@ pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_1")]
 pub fn rspe_export_entries_lam(export_q: Obj, to_array_fn: Obj, env: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
-    let s = Prod::<List<Obj>, Obj>::from_obj(s);
-    let mut rev: Vec<Obj> = s.fst().iter().cloned().collect();
+    let (its, state) = Prod::<List<Obj>, Obj>::from_obj(s).into_pair();
+    let mut rev: Vec<Obj> = its.iter().cloned().collect();
     rev.reverse();
     let entries = List::from_vec(rev);
     match lean_types::Option::<Obj>::cast_ref(&export_q).get() {
@@ -613,7 +612,7 @@ pub fn rspe_export_entries_lam(export_q: Obj, to_array_fn: Obj, env: Obj, s: Obj
             let arr = Closure::from_obj(to_array_fn).into_apply1(entries.into_obj());
             OLeanEntries::<Obj>::mk(arr.clone(), arr.clone(), arr).into_obj()
         }
-        Some(f) => Closure::cast_ref(f).apply3(env, s.snd().clone(), entries.into_obj()),
+        Some(f) => Closure::cast_ref(f).apply3(env, state, entries.into_obj()),
     }
 }
 
@@ -727,17 +726,12 @@ pub fn imported_state(
 #[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_5", boxed)]
 pub fn rspe_replay_lam(replay: Obj, old: &Obj, new: Obj, _consts: &Obj, s: Obj) -> Obj {
     type St = Prod<List<Obj>, Obj>;
-    let s = St::from_obj(s);
-    let new = St::from_obj(new);
-    let new_entries =
-        crate::env::environment::take_new_entries(new.fst().clone(), St::cast_ref(old).fst());
-    let r = St::from_obj(Closure::from_obj(replay).into_apply3(
-        new_entries.into_obj(),
-        new.snd().clone(),
-        s.snd().clone(),
-    ));
-    let all = List::from_vec_onto(r.fst().iter().cloned().collect(), s.fst().clone());
-    Prod::new(all, r.snd().clone()).into_obj()
+    let [(own, s), (all, new)] = [s, new].map(|s| St::from_obj(s).into_pair());
+    let more = crate::env::environment::take_new_entries(all, St::cast_ref(old).fst());
+    let r = Closure::from_obj(replay).into_apply3(more.into_obj(), new, s);
+    let (its, s) = St::from_obj(r).into_pair();
+    let all = List::from_vec_onto(its.iter().cloned().collect(), own);
+    Prod::new(all, s).into_obj()
 }
 
 static RSPE_EMPTY_IMPORTS: lean_obj::LeanLazy<Obj> =

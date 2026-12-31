@@ -30,6 +30,12 @@ inductive Op where
   | sees (x : Nat)
   /-- `IO.getTaskState`: go on if `x` has begun, and never if it hasn't. -/
   | begun (x : Nat)
+  /-- The same, the other way round: go on if `x` waits, and never if it has begun. -/
+  | notBegun (x : Nat)
+  /-- `IO.hasFinished`, once: go on if `x` has its value, and never if it hasn't. -/
+  | isOver (x : Nat)
+  /-- The same, the other way round. -/
+  | notOver (x : Nat)
   /-- Set `r`, unless the process has begun to end by now (`IO.checkCanceled`). -/
   | goesOn (r : Nat)
   /-- The last reference to `x` goes. -/
@@ -72,17 +78,24 @@ def prog : Prog Mem L Unit where
       | .exit => .shut { l.next with ops := .joined :: l.next.ops }
       | .joined => .join l.next
       | .begun x => .phase (l.var x) fun p => if p = .waiting then { l.next with ops := [.forever] } else l.next
+      | .notBegun x => .phase (l.var x) fun p => if p = .waiting then l.next else { l.next with ops := [.forever] }
+      | .isOver x => .peek (l.var x) fun v => if v.isSome then l.next else { l.next with ops := [.forever] }
+      | .notOver x => .peek (l.var x) fun v => if v.isSome then { l.next with ops := [.forever] } else l.next
       | .goesOn r => .canceled fun ends => if ends then l.next else { l.next with ops := .set r :: l.next.ops }
 
 /-- The main thread runs this, with `n` workers. -/
 def official (n : Nat) (ops : List Op) : State Mem L Unit := Official.start n [] { ops, vars := [] }
-def slean (n : Nat) (ops : List Op) : LSt Mem L Unit := Line.start n [] { ops, vars := [] }
+def slean (n : Nat) (ops : List Op) : RSt Mem L Unit := Ring.start n [] { ops, vars := [] }
+/-- With the line in between, for what the proof takes as so. -/
+def line (n : Nat) (ops : List Op) : LSt Mem L Unit := Line.start n [] { ops, vars := [] }
 
 /-- What may happen next, and by whose step. -/
 def officialNexts (s : State Mem L Unit) : List (Official.Who × State Mem L Unit) :=
   ([Official.Who.looker, .idle, .new, .back] ++ (List.range (s.nextTask + 1)).map Official.Who.thread).filterMap fun w => (Official.moves prog s w).map (w, ·)
-def nexts (s : LSt Mem L Unit) : List (Line.Who × LSt Mem L Unit) :=
-  ([Line.Who.back, .line, .gives] ++ (List.range (s.nextTask + 1)).map Line.Who.thread).filterMap fun w => (Line.moves prog s w).map (w, ·)
+def nexts (r : RSt Mem L Unit) : List (Ring.Who × RSt Mem L Unit) :=
+  (Ring.Who.back :: (List.range (r.s.nextTask + 1)).flatMap fun i => [.thread i, .gives i]).filterMap fun w => (Ring.moves prog r w).map (w, ·)
+def lineNexts (s : LSt Mem L Unit) : List (Line.Who × LSt Mem L Unit) :=
+  (Line.Who.back :: .line :: (List.range (s.nextTask + 1)).flatMap fun i => [.thread i, .gives i]).filterMap fun w => (Line.moves prog s w).map (w, ·)
 
 /-- All that there is in a state, to know it again. (Threads that are over don't count.) -/
 def key (s : State Mem L Unit) : String := Id.run do
@@ -104,7 +117,7 @@ def key (s : State Mem L Unit) : String := Id.run do
   for p in List.range 9 do out := out ++ s!"q{s.queue p}"
   return out
 
-/-- The same for slean's. -/
+/-- The same for slean's, with the line. -/
 def keyLine (s : LSt Mem L Unit) : String := Id.run do
   let frame : LFr L → String
     | .runs t l => s!"r{t}{hash l}"
@@ -124,8 +137,11 @@ def keyLine (s : LSt Mem L Unit) : String := Id.run do
   for p in List.range 9 do out := out ++ s!"q{s.queue p}"
   return out
 
+def keyRing (r : RSt Mem L Unit) : String := s!"{r.c.queued} {r.c.above} {r.c.idle} {r.c.places} {r.c.isOver} {keyLine r.s}"
+
 /-- The program has ended when its main thread is over. -/
 def over (s : State Mem L Unit) : Bool := (s.threads 0).isNone
+def overRing (r : RSt Mem L Unit) : Bool := (r.s.threads 0).isNone
 def overLine (s : LSt Mem L Unit) : Bool := (s.threads 0).isNone
 
 /-- All states that can be reached from `s`, each with the one that it was first reached from and by whose step; and for each those that lead to it. (`none`: more than `most`.) -/
@@ -173,6 +189,13 @@ def ends {S W : Type} (mem : S → Mem) (key : S → String) (over : S → Bool)
   let last := all.map fun (s, _) => over s
   let memories : Std.HashSet Mem := all.foldl (fun m (s, _) => if over s then m.insert (mem s) else m) {}
   return (all.size, ((canEnd last before).filter (!·)).size, memories.toList)
+
+/-- The memories that a run can stay with for good, without having come to the end: of the states from which no other memory can be reached, and no end. (Whoever hangs, hangs with one of these.) `none`: more than `most` states. -/
+def stays {S W : Type} (mem : S → Mem) (key : S → String) (over : S → Bool) (nexts : S → List (W × S)) (s : S) (most : Nat) : Option (List Mem) := do
+  let (all, before) ← reach key over nexts s most
+  let goes := all.map fun (s, _) => over s || (nexts s).any fun (_, s') => mem s' != mem s
+  let still := (canEnd goes before).zip all |>.filter fun (goes, _) => !goes
+  return ((still.foldl (fun m (_, s, _) => m.insert (mem s)) ({} : Std.HashSet Mem))).toList
 
 /-! ### The programs, with `n` workers of which all but one are busy for good -/
 

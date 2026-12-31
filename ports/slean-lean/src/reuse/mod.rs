@@ -4,9 +4,7 @@
 //! is, whether a recorded read sees a change), [`lean`] the Lean side (a processed file's
 //! commands, what the edited commands changed, the report of a spliced run), [`left`] every field
 //! that a command hands on, for the language
-//! server's file worker (slean-server), [`batch`] the same cut-off for a batch run loading a
-//! snapshot (`--incr-load`, spec 043) and for the language server (spec 043 FR12), whose spliced
-//! commands [`rebase`] moves onto the new text.
+//! server's file worker, and [`batch`] what asks for the cut-off (spec 043), which is a crate of its own: `slean-reuse`.
 #![forbid(unsafe_code)]
 
 pub mod batch;
@@ -14,5 +12,4 @@ pub mod fast;
 pub mod kept;
 pub mod lean;
 pub mod left;
-pub mod rebase;
 pub mod shift;

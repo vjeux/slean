@@ -19,8 +19,8 @@ pub const USAGE: &str = "  crate-tests [--no-run] [CRATE]...
       program that fails beside the others runs once more, alone. Tests that don't build fail, as a failed one does, and
       a crate that ran none. --no-run: only builds them, which needs no toolchain: a machine can do it while that is built.
   kernel-exports
-      slean's kernel reads stock Lean's exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004
-      FR68).
+      slean's kernel, built as a release is, goes as deep as stock Lean's (spec 014 FR115). And it reads stock Lean's
+      exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004 FR68).
 ";
 
 /// The kernel's crates.
@@ -50,6 +50,7 @@ const NO_TESTS: &[&str] = &[
     "lean-glue",
     "slean-lean-capi",
     "slean-leanexport",
+    "slean-reuse",
     "slean-rt-static",
     "slean-shared",
     "slean-start",
@@ -870,10 +871,38 @@ fn verdict(output: &str, succeeded: bool, none: bool) -> Result<u64, String> {
     Ok(passed)
 }
 
+/// spec 014 FR115: the kernel's own test of how deep it goes beside stock Lean's, in a program built as a release is: what a level of a recursion takes is for the compiler to say, and
+/// without optimization it's ten times as much.
+fn goes_as_deep_as_leans(root: &Path) -> Result<(), String> {
+    const TEST: &str = "a_check_goes_as_deep_as_leans";
+    let how = ["--release", "--test", "as_deep_as_lean"];
+    let its = built_tests(root, &["slean-kernel"], None, &how)?;
+    let [program] = &its[..] else {
+        return Err(format!("cargo built {} programs, not one", its.len()));
+    };
+    let mut run = Command::new(&program.path);
+    run.args(["--exact", TEST, "--nocapture"])
+        .current_dir(&program.dir)
+        .env("CARGO_MANIFEST_DIR", &program.dir)
+        .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
+        .env_remove(slean_test_env::MAY_SKIP);
+    let (out, in_time) =
+        crate::util::run_with_budget(&mut run, CORE_LIMIT).map_err(|e| format!("{TEST}: {e}"))?;
+    let said = [out.stdout, out.stderr].concat();
+    verdict(
+        &String::from_utf8_lossy(&said),
+        in_time && out.status.success(),
+        false,
+    )?;
+    println!("the kernel goes as deep as stock Lean's");
+    Ok(())
+}
+
 /// The kernel of `root`'s sources on stock Lean's exports of `Init` and `Std` (of Mathlib too with
 /// `mathlib`), on one thread and on every processor: a worker keeps what its earlier checks learnt,
 /// so a declaration can pass on one count and never finish on another.
 pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
+    goes_as_deep_as_leans(root)?;
     cargo(
         root,
         &[

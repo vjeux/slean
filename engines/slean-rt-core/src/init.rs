@@ -843,5 +843,5 @@ pub extern "C" fn slean_link_trap() -> ! {
     slean_base::eprintln!(
         "slean: a test called a function only the slean binary defines (build_support/test_link.rs)"
     );
-    std::process::abort()
+    slean_os::abort()
 }

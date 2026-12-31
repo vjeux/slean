@@ -326,7 +326,7 @@ fn a_child_of_a_session_has_the_session_s_streams() {
     input.rewind().unwrap();
     let session = slean_rt_core::session::Session::new();
     for (i, f) in [&input, &out, &err].into_iter().enumerate() {
-        session.capture(i, f.try_clone().unwrap().into()).unwrap();
+        session.capture(i, f.try_clone().unwrap()).unwrap();
     }
     session
         .run(|| {

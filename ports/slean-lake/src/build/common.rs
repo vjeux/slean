@@ -658,17 +658,16 @@ pub(crate) fn saved(text: &[u8]) -> std::option::Option<Obj> {
     parse_metadata_fast(std::str::from_utf8(text).ok()?)
 }
 
-/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for the modules that it imports: of the same
-/// text, by the same Lean, with the same options, libraries and targets before it. (`Module.recFetchPreSetup`: `deps` has the hash of
-/// `imports` last.)
-pub(crate) fn same_but_imports(saved: &Obj, dep_trace: &Obj) -> bool {
+/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for what's `asked`: two things of which its record says what its run asked, the modules that it imports (`imports`), and what its library
+/// needs. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, whose name the library says, and the hash of `imports` last.)
+pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, asked: &[&str]) -> bool {
     let now = serialize(lean_types::List::cast_ref(trace::fields(dep_trace).1));
     let was = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
-    let imports = |of: &Json| is_named(of, "imports");
+    let is_asked = |of: &Json| asked.iter().any(|name| is_named(of, name));
     let text = |caption: &LString, value: &Json| {
         let value = match (caption.as_str(), value.view()) {
             ("deps", JsonView::Arr { elems }) => {
-                let elems = elems.iter().filter(|of| !imports(of)).cloned();
+                let elems = elems.iter().filter(|of| !is_asked(of)).cloned();
                 jarr(elems.collect())
             }
             _ => value.clone(),
@@ -790,7 +789,7 @@ pub fn is_cacheable(status: u8) -> bool {
 
 // ----- File hashes.
 
-fn hash_file(file: &FilePath) -> FilePath {
+pub(crate) fn hash_file(file: &FilePath) -> FilePath {
     path(&format!("{}.hash", path_string(file)))
 }
 
@@ -2278,24 +2277,6 @@ pub(crate) fn build_artifact_in(
             |a: &Obj| crate::config::artifact::artifact_descr_to_json(field(a, 0).clone());
         build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD, false)
     };
-    // `setMTime art traceFile`: the trace file's modification time, if it exists.
-    let set_m_time = |m: &mut JobM<'_>, art: Obj| -> Result<Obj, Failed> {
-        match trace::get_file_m_time(&trace_file) {
-            Ok(mtime) => {
-                let mut a = art;
-                a.make_mut().expect("an Artifact").set(3, mtime.into_obj());
-                Ok(a)
-            }
-            Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
-            Err(e) => {
-                let e = slean_init::system::init::system::io_error::to_string(e);
-                Err(m.log.error(&format!(
-                    "failed to retrieve artifact modification time: {}",
-                    e.as_str()
-                )))
-            }
-        }
-    };
     let Some(pkg) = pkg_q.get().cloned() else {
         let s = replay_if_in(m, &ce, &gm, &file_obj, &dep_trace, &saved, &old);
         let art = if is_up_to_date(s) {
@@ -2303,8 +2284,7 @@ pub(crate) fn build_artifact_in(
         } else {
             do_build(m)?
         };
-        m.set_trace(crate::config::artifact::artifact_trace(&art));
-        return set_m_time(m, art);
+        return is_the_jobs(m, art, &trace_file, None);
     };
     let input_hash = trace::fields(&dep_trace).3;
     // `fetchArt? restore`: the cached artifact of the input hash (`XArtifact exe` resolves
@@ -2409,27 +2389,83 @@ pub(crate) fn build_artifact_in(
             None => do_build(m)?,
         }
     };
-    // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
-    // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
-    let ctx = m.ctx.ctor().expect("a BuildContext");
-    let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
-    let ws_idx = Nat::cast_ref(field(&pkg, 0)).clone();
-    if ws_idx == outputs_idx {
-        if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
-            // `ref.insert inputHash art.descr platformIndependent`.
-            let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
-            let map = st_ref_take_c(r);
-            let map = crate::config::cache::cache_map_insert_core(
-                input_hash,
-                descr,
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(map),
-                platform_independent,
-            );
-            let _ = st_ref_put_c(r, map.into_obj());
+    let made_of = (&pkg, input_hash, platform_independent);
+    is_the_jobs(m, art, &trace_file, Some(made_of))
+}
+
+/// The artifact `art`, whose trace is in the file `trace_file`, as what the job gives: its trace is the job's from here on, and its time that of the trace file (`setMTime art traceFile`), if
+/// there's one. `made_of`: the package that it's of, the hash of its inputs, and whether they are the same on every platform.
+fn is_the_jobs(
+    m: &mut JobM<'_>,
+    art: Obj,
+    trace_file: &FilePath,
+    made_of: Option<(&Obj, u64, bool)>,
+) -> Result<Obj, Failed> {
+    if let Some((pkg, input_hash, platform_independent)) = made_of {
+        // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
+        // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
+        let ctx = m.ctx.ctor().expect("a BuildContext");
+        let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
+        let ws_idx = Nat::cast_ref(field(pkg, 0)).clone();
+        if ws_idx == outputs_idx {
+            if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
+                // `ref.insert inputHash art.descr platformIndependent`.
+                let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+                let map = st_ref_take_c(r);
+                let map = crate::config::cache::cache_map_insert_core(
+                    input_hash,
+                    descr,
+                    lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(map),
+                    platform_independent,
+                );
+                let _ = st_ref_put_c(r, map.into_obj());
+            }
         }
     }
     m.set_trace(crate::config::artifact::artifact_trace(&art));
-    set_m_time(m, art)
+    match trace::get_file_m_time(trace_file) {
+        Ok(mtime) => {
+            let mut a = art;
+            a.make_mut().expect("an Artifact").set(3, mtime.into_obj());
+            Ok(a)
+        }
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
+        Err(e) => {
+            let e = slean_init::system::init::system::io_error::to_string(e);
+            Err(m.log.error(&format!(
+                "failed to retrieve artifact modification time: {}",
+                e.as_str()
+            )))
+        }
+    }
+}
+
+/// The artifact `file` of extension `ext` of the package `pkg`, as what the job gives, if it's there with the trace of a build that has made it of inputs with the trace `dep_trace`: that build's log is
+/// replayed, and nothing is written. (A `synthetic` trace is of a file that somebody has fetched.)
+pub(crate) fn built_already(
+    m: &mut JobM<'_>,
+    pkg: &Obj,
+    (file, ext): (&FilePath, &str),
+    dep_trace: &Obj,
+) -> Result<Option<Obj>, Failed> {
+    let trace_file = path(&format!("{}.trace", path_string(file)));
+    // (whoever makes it then reads the trace again, and says what's wrong with it)
+    let mut log = Log::of(LArray::<Obj>::new().into_obj());
+    let read = read_trace(trace_file.clone(), log.take(), false);
+    let Ok(saved) = log.adopt(read.saved) else {
+        return Ok(None);
+    };
+    let input_hash = trace::fields(dep_trace).3;
+    let is_its = saved.ctor().filter(|c| c.tag() == 2).is_some_and(|c| {
+        let data = c.field(0).ctor().expect("a BuildMetadata");
+        data.u64(0) == input_hash && data.u8(8) == 0
+    });
+    if !is_its || !slean_init::system::init::system::io::path_exists(file) {
+        return Ok(None);
+    }
+    replay_cached_in(m, input_hash, &saved);
+    let art = compute_artifact_in(m, file, &LString::new(ext), false)?;
+    is_the_jobs(m, art, &trace_file, Some((pkg, input_hash, false))).map(Some)
 }
 
 lean_obj::import! {
@@ -2751,17 +2787,22 @@ pub fn internal_build_lean_o(
 }
 
 /// spec 015 FR80: what the C compiler `cc` is told besides its other arguments when it compiles `c`, a module's C: to
-/// make of the C library's functions what clang makes of them, stock Lean's compiler. gcc puts calls of others into a
-/// file that names none (one `sincos` of a `sin` and a `cos`) and computes `floor` itself, while any module of the
-/// program may export a function under such a name: it's to know none of them. But clang does compute four in place,
-/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (More
-/// where a newer CPU's instructions do: so the host's compiler is told of none, `slean_ir::leanc::told`.)
+/// call each of the C library's functions that the C names, as slean's own code does. A compiler puts calls of others into a
+/// file that names none (gcc one `sincos` of a `sin` and a `cos`, clang such a one on a Mac, and an `exp2 x` for `pow 2 x`), whose last bits
+/// are others, and computes `floor` itself, while any module of the
+/// program may export a function under such a name: it's to know none of them. But all compute four in place,
+/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (gcc does that for a function that it knows by another name,
+/// clang only for one that it knows by its own: so it's told of each of the others.)
 ///
 /// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73). So it's an error where `cc` doesn't say which compiler it
 /// is, or `c` can't be read (spec 031 FR141): the object of a guess would stay.
 pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Result<Vec<String>, NoAnswer> {
     if is_clang(path_string(cc))? {
-        return Ok(Vec::new());
+        let others = slean_ir::abi::LIBM_NATIVES.iter();
+        let others = others.filter(|f| !IN_PLACE.contains(f));
+        let told = others.map(|f| format!("-fno-builtin-{f}"));
+        // (a `sqrt` of what has no root is called: on a Mac it wouldn't be)
+        return Ok(told.chain(["-fmath-errno".to_string()]).collect());
     }
     let c = path_string(c);
     let text = std::fs::read_to_string(&c).map_err(|e| NoAnswer {
@@ -2774,13 +2815,16 @@ pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Result<Vec<String>, NoAns
             .any(|l| l.starts_with("LEAN_EXPORT ") && l.contains(&of))
     };
     let mut args = vec!["-fno-builtin".to_string()];
-    for f in ["fabs", "fabsf", "sqrt", "sqrtf"] {
+    for f in IN_PLACE {
         if !f.starts_with("sqrt") || !defines(f) {
             args.push(format!("-D{f}=__builtin_{f}"));
         }
     }
     Ok(args)
 }
+
+/// The C library's functions that are computed in place, whatever a module exports (spec 015 FR80): `sqrt` of what isn't below 0.
+const IN_PLACE: [&str; 4] = ["fabs", "fabsf", "sqrt", "sqrtf"];
 
 /// Whether the C compiler `cc` is a clang, as its `--version` says, which is asked once. An error where it gives no answer.
 fn is_clang(cc: String) -> Result<bool, NoAnswer> {

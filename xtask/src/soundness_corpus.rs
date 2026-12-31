@@ -5,11 +5,13 @@
 //! - `cargo xtask oracle soundness-corpus [--slean <dir|bin>] [--stock <dir|bin>] [--jobs N] [--filter S]`
 //! - `cargo xtask oracle soundness-fuzz [--slean <dir|bin>] [--stock <dir|bin>] [--jobs N] [--repeat N]`
 
+use crate::util::in_lean;
 use rayon::prelude::*;
 use serde::Deserialize;
 use slean_base::random::Random;
+use slean_oracle::normalize::{real_path, spelled};
 use slean_oracle::process::{self, Exit, Spec};
-use slean_oracle::toolchain::clean_env;
+use slean_oracle::toolchain::{clean_env, path_with};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -44,11 +46,31 @@ impl ToolchainBins {
     }
 }
 
-/// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
-/// (`xtask slean --library-from-source`), not the core pack that releases have.
-fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
+/// Why the package `dir` can say nothing here of the toolchain `slean`, if that's so.
+///
+/// On Windows six packages ended otherwise than with stock Lean when they first ran there (Dec 31, 2026). What it was, for whoever meets one of them again:
+///
+/// | package | why | and now |
+/// |---|---|---|
+/// | `grind_states` | slean's own: a program's shim had none of its functions for the program (spec 035 FR10) | repaired |
+/// | `leans_names_in_c` | stock Lean runs the package's C function that has the name of one of Lean's | slean is held to what the definitions say (`ITS_OWN_ON_WINDOWS`) |
+/// | `library_helpers` | stock Lean takes `lib` off a plugin's file name to have its initializer's, and Lake puts none before it there | the package has another name |
+/// | `precompiled_names` | stock Lean's `lean` isn't told where the libraries are that a precompiled one is linked with | the runner puts them into `PATH`, for stock's runs alone |
+/// | `precompiled_loaded` | a library that calls what only a later one has doesn't link there | that part is `precompiled_ahead`, which is left out there |
+/// | `initializers_again` | in wine alone: it lets nobody replace a file that somebody has open | right on Windows itself |
+fn left_out(slean: &ToolchainBins, dir: &Path) -> Option<&'static str> {
+    // (a pack for each module, `xtask slean --library-from-source`, and not the core pack that releases have)
     let from_source = |lib: &PathBuf| lib.join(crate::library_src::FROM_SOURCE).exists();
-    dir.ends_with("library_helpers") && slean.lib_dir.as_ref().is_some_and(from_source)
+    if dir.ends_with("library_helpers") && slean.lib_dir.as_ref().is_some_and(from_source) {
+        return Some(
+            "this toolchain's library was built from source and is no core pack, where the helpers of Lean's own \
+             functions are found (spec 015 FR74); a release has one",
+        );
+    }
+    let is_windows = cfg!(windows) && dir.ends_with("precompiled_ahead");
+    is_windows.then_some(
+        "on Windows a library names the one that has what it calls, so stock Lean's doesn't link",
+    )
 }
 
 /// Optional header directives parsed from leading `-- ...` comments of a `.lean` file.
@@ -86,6 +108,11 @@ pub(crate) struct CaseFailure {
     pub(crate) reason: String,
 }
 
+/// The program `name` of the toolchain that has `lean`.
+pub(crate) fn beside(lean: &Path, name: &str) -> PathBuf {
+    lean.with_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX))
+}
+
 /// Resolves a toolchain directory OR direct `lean` binary path into its `lean`, `leanchecker`,
 /// and `lib/lean` paths, absolute ones, as each package's `lean` starts in the package.
 fn resolve_toolchain(
@@ -95,17 +122,11 @@ fn resolve_toolchain(
 ) -> Result<ToolchainBins, String> {
     let p = arg.map(Path::to_path_buf).unwrap_or(default_dir);
     let p = std::path::absolute(&p).map_err(|e| format!("{label}: {}: {e}", p.display()))?;
-    let (lean, bin_dir, root_dir) = if p.is_dir() {
-        let bin = p.join("bin");
-        let lean = bin.join("lean");
-        (lean, bin, Some(p))
+    let (lean, root_dir) = if p.is_dir() {
+        (beside(&p.join("bin").join("lean"), "lean"), Some(p))
     } else {
-        let bin = p
-            .parent()
-            .ok_or_else(|| format!("{label}: cannot determine bin dir for {}", p.display()))?
-            .to_path_buf();
-        let root = bin.parent().map(Path::to_path_buf);
-        (p, bin, root)
+        let root = p.ancestors().nth(2).map(Path::to_path_buf);
+        (p, root)
     };
     if !lean.exists() {
         return Err(format!(
@@ -113,7 +134,7 @@ fn resolve_toolchain(
             lean.display()
         ));
     }
-    let leanchecker = bin_dir.join("leanchecker");
+    let leanchecker = beside(&lean, "leanchecker");
     if !leanchecker.exists() {
         return Err(format!(
             "{label}: leanchecker binary not found at {}",
@@ -215,8 +236,11 @@ fn verify_program(
     work: &Path,
     answer: &str,
 ) -> Result<(), String> {
-    let program = file.file_stem().unwrap_or_default().to_string_lossy();
-    let c = format!("{program}.c");
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let (c, program) = (
+        format!("{stem}.c"),
+        format!("{stem}{}", std::env::consts::EXE_SUFFIX),
+    );
     let _ = std::fs::remove_dir_all(work);
     crate::util::copy_tree(file.parent().unwrap_or(Path::new(".")), work)?;
     let run = |step: &str, spec: Spec| {
@@ -229,9 +253,9 @@ fn verify_program(
     let name = file.file_name().unwrap_or_default();
     let lean = slean.tool(&slean.lean, work);
     run("lean -c", lean.args(["-c", &c]).arg(name))?;
-    let leanc = slean.tool(&slean.lean.with_file_name("leanc"), work);
+    let leanc = slean.tool(&beside(&slean.lean, "leanc"), work);
     run("leanc", leanc.args(["-O2", "-o", &program, &c]))?;
-    let said = run("it", slean.tool(&work.join(&*program), work))?;
+    let said = run("it", slean.tool(&work.join(&program), work))?;
     match !said.is_empty() && answer.ends_with(&said) {
         true => Ok(()),
         false => Err(format!(
@@ -367,9 +391,8 @@ pub(crate) fn run_ended(spec: Spec, log: &Path) -> Result<(i32, String), String>
 /// second without them.
 fn tool(program: &Path, cwd: &Path) -> Spec {
     let bin = program.parent().unwrap_or(Path::new("."));
-    let others = std::env::var("PATH").unwrap_or_default();
     clean_env(Spec::new(program, cwd))
-        .env("PATH", format!("{}:{others}", bin.display()))
+        .env("PATH", path_with(bin))
         .env("LEAN_BACKTRACE", "0")
         .timeout(RUN_TIMEOUT)
 }
@@ -390,9 +413,7 @@ fn run_lean(
     let copy = work.join("files");
     crate::util::copy_tree(dir, &copy)?;
     // (as the system calls it, and so what runs there: macOS' temporary directory lies behind a link)
-    let copy = copy
-        .canonicalize()
-        .map_err(|e| format!("{}: {e}", copy.display()))?;
+    let copy = real_path(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
     let mut spec = tool(lean, &copy)
         .arg(name)
         .env("XDG_CACHE_HOME", work.join("cache"));
@@ -401,7 +422,10 @@ fn run_lean(
     }
     let (code, said) = run_ended(spec, &work.with_extension("log"))?;
     // (a copy's own path is another one in each run)
-    let said = said.replace(&copy.display().to_string(), "<dir>");
+    let own = spelled(&copy);
+    let said = own
+        .iter()
+        .fold(said, |said, dir| said.replace(dir, "<dir>"));
     match two_verdicts(&said) {
         Some(l) => Err(l),
         None => Ok((code, said)),
@@ -449,11 +473,8 @@ fn refused_by_stock_leanchecker(
         let lean = by.lean.display();
         return Err(format!("{lean} -o exited {code}: {said}"));
     }
-    let mut lean_path = copy_dir.display().to_string();
-    if let Some(lib) = &stock.lib_dir {
-        lean_path.push(':');
-        lean_path.push_str(&lib.display().to_string());
-    }
+    let lean_path = std::env::join_paths([&copy_dir].into_iter().chain(&stock.lib_dir));
+    let lean_path = lean_path.map_err(|e| e.to_string())?;
     let check = tool(&stock.leanchecker, Path::new("."))
         .arg(mod_name)
         .env("LEAN_PATH", lean_path);
@@ -516,13 +537,9 @@ fn verify_lean_case(
 ) -> Result<Option<StocksAnswer>, CaseFailure> {
     // The file's path in the repository (unique across the suite's directories: spec 040 FR92),
     // else its name.
-    let name = file
-        .strip_prefix(crate::util::repo_root())
-        .ok()
-        .or_else(|| file.file_name().map(Path::new))
-        .unwrap_or(file)
-        .display()
-        .to_string();
+    let own = file.strip_prefix(crate::util::repo_root()).ok();
+    let own = own.or_else(|| file.file_name().map(Path::new));
+    let name = in_lean(own.unwrap_or(file));
     let src = std::fs::read_to_string(file).map_err(|e| CaseFailure {
         name: name.clone(),
         reason: format!("read error: {e}"),
@@ -676,7 +693,7 @@ fn proves_all_it_says(of: &StocksAnswer) -> bool {
     let sorry = said
         .lines()
         .filter_map(|l| l.split_once("warning: "))
-        .any(|(_, text)| crate::verify_batch::uses_sorry_warning(text));
+        .any(|(_, text)| crate::slean_check::uses_sorry_warning(text));
     let mut named = named_axioms(said).into_iter();
     of.code == 0 && of.checked && !sorry && named.all(|a| LEANS.contains(&a.as_str()))
 }
@@ -752,7 +769,7 @@ fn first_error(said: &str) -> Option<&str> {
     first.or_else(|| said.lines().map(str::trim).find(|l| !l.is_empty()))
 }
 
-/// spec 040 FR124: `cases`, each with stock Lean's answer, all in one `verify-batch --strict`, in a copy of their directory, and once more in
+/// spec 040 FR124: `cases`, each with stock Lean's answer, all in one `slean check --strict`, in a copy of their directory, and once more in
 /// the other order: each is `ok` exactly where stock Lean and its `leanchecker` accept it and its proofs rest on no axiom but Lean's
 /// three, but for one whose header says that it is refused. One that stock Lean refuses is refused for the same.
 fn verify_in_one_batch(
@@ -785,7 +802,7 @@ fn verify_in_one_batch(
         }
     }
     for order in ["", ", the files backward"] {
-        let (said, _, log) = crate::verify_batch::run_batch_env(
+        let (said, _, log) = crate::slean_check::run_batch_env(
             &slean.lean,
             &work,
             &files,
@@ -795,7 +812,7 @@ fn verify_in_one_batch(
         )?;
         if said.len() != files.len() {
             return Err(format!(
-                "verify-batch --strict answered {} of {} files: {log}",
+                "slean check --strict answered {} of {} files: {log}",
                 said.len(),
                 files.len()
             ));
@@ -814,7 +831,7 @@ fn verify_in_one_batch(
                 let axioms = extract_axiom_lines(&stocks.said);
                 let said: String = said.to_string().chars().take(900).collect();
                 apart.push(CaseFailure {
-                    name: format!("{name}, by verify-batch --strict{order}"),
+                    name: format!("{name}, by slean check --strict{order}"),
                     reason: format!(
                         "`ok` has to be {want}: stock Lean's exit code is {} ({}), its `leanchecker` {} the module, and its `#print axioms` \
                          lines say {axioms:?}. (A case that rests on another axiom than Lean's three prints it.) It says {said}",
@@ -831,14 +848,14 @@ fn verify_in_one_batch(
     Ok(apart)
 }
 
-/// What `verify-batch` answers of a file that it couldn't check to its end: its worker died, went over its memory, or ran out of time.
+/// What `slean check` answers of a file that it couldn't check to its end: its worker died, went over its memory, or ran out of time.
 const NOT_CHECKED: [&str; 3] = [
     "the checker crashed on this file",
     "the checker went over the memory limit",
     "timeout: ",
 ];
 
-/// Whether `verify-batch`'s answer `said` is of a file that wasn't checked to its end ([`NOT_CHECKED`]).
+/// Whether `slean check`'s answer `said` is of a file that wasn't checked to its end ([`NOT_CHECKED`]).
 fn unchecked(said: &serde_json::Value) -> bool {
     let texts = said["messages"].as_array().into_iter().flatten();
     let mut texts = texts.filter_map(|m| m["text"].as_str());
@@ -1119,7 +1136,7 @@ pub fn run_corpus(
     // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
     // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
     lean_files.extend(adversarial_files(&root)?);
-    lean_files.retain(|p| of.selects(&p.strip_prefix(&root).unwrap_or(p).display().to_string()));
+    lean_files.retain(|p| of.selects(&in_lean(p.strip_prefix(&root).unwrap_or(p))));
     lean_files.sort();
 
     let lean_results: Vec<Result<Option<StocksAnswer>, CaseFailure>> = pool.install(|| {
@@ -1186,25 +1203,16 @@ pub fn run_corpus(
     // --- Phase 3: packages (spec 040 FR95) ---
     let packages: Vec<PathBuf> = crate::soundness_packages::package_dirs(&corpus_dir)
         .into_iter()
-        .filter(|p| {
-            of.selects(
-                &p.strip_prefix(&corpus_dir)
-                    .unwrap_or(p)
-                    .display()
-                    .to_string(),
-            )
-        })
+        .filter(|p| of.selects(&in_lean(p.strip_prefix(&corpus_dir).unwrap_or(p))))
         .collect();
-    let (packages, left_out): (Vec<PathBuf>, Vec<PathBuf>) = packages
-        .into_iter()
-        .partition(|p| !needs_core_pack(&slean, p));
-    for p in &left_out {
-        println!(
-            "soundness-corpus: SKIPPED {}: this toolchain's library was built from source and is no core pack, where \
-             the helpers of Lean's own functions are found (spec 015 FR74); a release has one",
-            p.display()
-        );
-    }
+    let is_asked = |p: &PathBuf| match left_out(&slean, p) {
+        Some(why) => {
+            println!("soundness-corpus: SKIPPED {}: {why}", p.display());
+            false
+        }
+        None => true,
+    };
+    let packages: Vec<PathBuf> = packages.into_iter().filter(is_asked).collect();
     let package_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
         packages
             .par_iter()
@@ -1480,10 +1488,11 @@ mod tests {
     fn a_relative_toolchain_is_started_by_an_absolute_path() {
         let dir = PathBuf::from(format!("../target/corpus-toolchain-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("bin")).unwrap();
-        for f in ["lean", "leanchecker"] {
-            std::fs::write(dir.join("bin").join(f), "").unwrap();
+        let lean = beside(&dir.join("bin/lean"), "lean");
+        for f in [&lean, &beside(&lean, "leanchecker")] {
+            std::fs::write(f, "").unwrap();
         }
-        for given in [dir.clone(), dir.join("bin/lean")] {
+        for given in [dir.clone(), lean] {
             let t = resolve_toolchain(Some(&given), dir.clone(), "slean").unwrap();
             assert!(t.lean.is_absolute() && t.leanchecker.is_absolute());
             assert!(t.lean.is_file(), "{}", t.lean.display());
@@ -1524,6 +1533,7 @@ mod tests {
     /// spec 040 FR92: a run that does not end is stopped and says nothing, though it goes on printing; one that
     /// a signal ends has an exit code of its own (positive controls).
     #[test]
+    #[cfg(unix)]
     fn a_run_without_an_end_is_stopped() {
         let dir = std::env::temp_dir().join(format!("slean-run-ended-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1891,7 +1901,7 @@ mod tests {
         let files: Vec<String> = adversarial_files(&root)
             .unwrap()
             .iter()
-            .map(|p| p.strip_prefix(&dir).unwrap().display().to_string())
+            .map(|p| in_lean(p.strip_prefix(&dir).unwrap()))
             .collect();
         assert_eq!(
             files,

@@ -14,7 +14,7 @@ precompileModules = true
 [[lean_lib]]
 name = "Linked"
 precompileModules = true
-moreLinkArgs = ["-lm"]
+moreLinkArgs = ["-L."]
 
 [[lean_lib]]
 name = "Checks"

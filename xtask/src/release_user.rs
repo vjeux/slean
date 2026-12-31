@@ -18,8 +18,9 @@ pub const USAGE: &str = "  release user-check ARCHIVE [--published TAG] [--start
 
 /// Each tool of a toolchain, what it is asked and what its answer holds. `leanir` has only its usage
 /// to give, with exit code 1; `leanmake` runs the machine's `make`.
-const TOOLS: [(&str, &[&str], i32, &str); 10] = [
+const TOOLS: [(&str, &[&str], i32, &str); 11] = [
     ("lean", &["--version"], 0, "Lean (version "),
+    ("slean", &["check", "--help"], 0, "usage: slean check "),
     ("lake", &["--version"], 0, "Lake version "),
     ("leanc", &["--version"], 0, "clang version "),
     ("leanchecker", &["Init.Prelude"], 0, ""),
@@ -132,13 +133,19 @@ fn says_so(tool: &str, says: &str, said: &str, lean: &str) -> bool {
     said.contains(says) || (tool == "cadical" && lean != VERSION && !said.trim().is_empty())
 }
 
+/// Whether the toolchain of `tag` has the tool: `slean` came with 1.30.0.
+fn has(tag: &Tag, tool: &str) -> bool {
+    tool != "slean" || tag.version >= [1, 30, 0]
+}
+
 /// Every tool of the toolchain at `dir`, `tag`'s, starts, as itself. Its caches go to `work`: the user's own
 /// folders may be another user's, whose environment started this one.
 fn tools_run(dir: &Path, tag: &Tag, work: &Path) -> Result<(), String> {
     let home = work.join("home");
     std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     let mut failed = Vec::new();
-    for (tool, args, code, says) in TOOLS {
+    let tools = TOOLS.into_iter().filter(|(tool, ..)| has(tag, tool));
+    for (tool, args, code, says) in tools.clone() {
         let exe: PathBuf = dir
             .join("bin")
             .join(format!("{tool}{}", std::env::consts::EXE_SUFFIX));
@@ -159,7 +166,7 @@ fn tools_run(dir: &Path, tag: &Tag, work: &Path) -> Result<(), String> {
     if !failed.is_empty() {
         return Err(format!("{}:\n{}", dir.display(), failed.join("\n")));
     }
-    println!("ok: its {} tools run", TOOLS.len());
+    println!("ok: its {} tools run", tools.count());
     Ok(())
 }
 
@@ -185,6 +192,9 @@ mod tests {
         assert!(says(super::CADICAL, super::VERSION) && says("0.0.7\n", "4.0.0"));
         assert!(!says("0.0.7\n", super::VERSION) && !says("", "4.0.0"));
         assert!(!super::says_so("lake", "Lake version ", "0.0.7", "4.0.0"));
+        let has = |tag, tool| super::has(&super::Tag::parse(tag).unwrap(), tool);
+        assert!(has("v4.36.0-slean.1.9.0", "lake") && !has("v4.36.0-slean.1.29.0", "slean"));
+        assert!(has("v4.37.1-slean.1.30.0", "slean") && has("v4.36.0-slean.2.0.0", "slean"));
         let mut checked = super::TOOLS.map(|t| t.0).to_vec();
         let mut tools = crate::stdlib::MULTICALL_TOOLS.to_vec();
         tools.push("lean");

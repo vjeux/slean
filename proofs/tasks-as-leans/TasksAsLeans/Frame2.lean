@@ -70,15 +70,14 @@ theorem tellsEarly (b : Bool) : Frame2 j s (s.tellsEarly b) := by
       · exact ⟨h.told, h.lends, rfl, id, .inl rfl⟩
     · dsimp only at hh; rw [hn] at hh; cases hh
   · exact refl
-theorem gives : Frame2 j s s.gives := by
-  refine ⟨fun h hh => ?_, fun hn h hh => ?_, fun _ x hx => ⟨x, hx, rfl⟩⟩
-  · show ∃ tb lb, (s.threads j).map _ = _ ∧ _
-    rw [hh, Option.map_some]
-    split
-    · next e => exact ⟨h.told, false, rfl, id, .inr ⟨rfl, e⟩⟩
-    · exact ⟨h.told, h.lends, rfl, id, .inl rfl⟩
-  · have hh : (s.threads j).map _ = some h := hh
-    rw [hn] at hh; cases hh
+/-- The thread `i` has its place back, and has been told. -/
+theorem gives {h : LTh L} (hi : s.threads i = some h) (ht : h.told = true) : Frame2 j s (s.gives i h) := by
+  by_cases n : i = j
+  · subst n
+    refine ⟨fun y hy => ⟨h.told, false, ?_, fun _ => ht, .inr ⟨rfl, ht⟩⟩, fun hn y _ => (by rw [hi] at hn; cases hn), fun _ x hx => ⟨x, hx, rfl⟩⟩
+    rw [hi] at hy; cases hy
+    simp [LSt.gives, LSt.setThread, upd]
+  · exact setThread n _
 
 theorem keeps (k : Keeps s s1) : ∀ t x, s.tasks t = some x → ∃ x', s1.tasks t = some x' ∧ x'.kind = x.kind := fun t x hx => by
   have q := k t

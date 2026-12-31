@@ -38,7 +38,7 @@ fn a_shim_that_is_made_again_stays() {
         shim.unwrap().expect("a shim")
     };
     let shim = make();
-    let is = || slean_base::file::FileId::of(&std::fs::metadata(&shim).unwrap());
+    let is = || slean_base::file::FileId::at(&shim, true).unwrap();
     let first = is();
     assert_eq!(make(), shim);
     assert!(is() == first);
@@ -132,8 +132,8 @@ fn closure_calls_use_lean_apply_n_direct() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 035 FR10: a shim holds functions of the toolchain's modules alone. What else a program's objects lack is a user's
-/// module's, and it does not link then, as with stock Lean.
+/// spec 035 FR10: a shim holds functions of the toolchain's modules alone, and there's none where the program lacks none of those. What else its objects lack is a user's module's, which a
+/// library of the link has, or the linker names, as with stock Lean.
 #[test]
 fn a_shim_takes_only_the_toolchains_modules() {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -147,8 +147,15 @@ fn a_shim_takes_only_the_toolchains_modules() {
     let name = slean_ir::Name::from_dotted("T");
     let compile =
         |undefined: &[String]| shim::compile_objects(undefined, "t", &search, &has, &name, &dir);
-    let why = compile(&users).unwrap_err();
-    assert!(why.contains("none of them the toolchain's"), "{why}");
+    assert_eq!(compile(&users), Ok(Vec::new()));
+    let beside = |undefined: &[String]| {
+        shim::build_exe_shim(undefined, "a program", &search, &dir, &has, &[])
+    };
+    assert_eq!(beside(&users), Ok(None));
+    // (where nothing is Lean's, it says each name, the initializers', too)
+    let nowhere = [dir.join("none")];
+    let why = shim::compile_objects(&users, "t", &nowhere, &has, &name, &dir).unwrap_err();
+    assert!(users.iter().all(|u| why.contains(u)), "{why}");
     let objs = compile(&[users.clone(), lacks(&["l_List_reverse___redArg"])].concat());
     let defined: HashSet<String> = objs
         .unwrap()
@@ -294,5 +301,39 @@ fn the_rest_of_a_module_has_nothing_of_rusts() {
         "meta_initialize_Init_Data_Array_Basic",
     ];
     assert!(whole.iter().all(|s| defined.contains(*s)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 035 FR10: a constant of `Lean`'s or `Lake`'s that Rust lacks is in an object besides, with its value and with what that is made of; nothing that Rust has is in there, no
+/// constant of `Init` or `Std` (which is in the object of its module), and no function that nobody needs.
+#[test]
+fn the_constants_that_rust_lacks_are_in_one_object() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let toolchain = slean_base::toolchain::Toolchain::at(&sysroot);
+    slean_ir::abi::load_toolchain(&toolchain).expect("load libleanshared");
+    let dir = std::env::temp_dir().join(format!("slean-constants-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let search = [sysroot.join("lib/lean")];
+    // (Rust has all but two of them here)
+    let lacked = ["l_Lean_NameSet_empty", "l_Lake_BuildType_instToString"];
+    let all = slean_ir::jit::leans::exported(&search).unwrap();
+    let mut there: slean_ir::code::FxSet<String> = all.into_iter().map(|e| e.symbol).collect();
+    assert!(lacked.iter().all(|s| there.remove(*s)));
+    there.remove("l_Array_range");
+    let made = slean_ir::jit::rest::constants(&there, &search, &dir).unwrap();
+    let defined: HashSet<String> = made.iter().flat_map(|o| object_symbols(o).0).collect();
+    assert!(lacked.iter().all(|s| defined.contains(*s)), "{defined:?}");
+    assert!(
+        !defined
+            .iter()
+            .any(|s| there.contains(s) || s == "l_Array_range")
+    );
+    // (and where it has all, nothing's made)
+    there.extend(lacked.map(str::to_string));
+    assert!(
+        slean_ir::jit::rest::constants(&there, &search, &dir)
+            .unwrap()
+            .is_empty()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

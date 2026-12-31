@@ -6,7 +6,7 @@
 use super::{Outcome, REFERENCE, comparable, run_in, write};
 use std::path::Path;
 
-/// The modules above `P.A`: each says where something lies, but the last one. What `P.Sources` asks nobody can say again, and it always runs.
+/// The modules above `P.A`: each says where something lies, but the last one. (Until Dec 30, 2026 what `P.Sources` is told was asked by nobody again, and it ran above every edit.)
 const MODULES: [(&str, &str); 5] = [
     (
         "File",

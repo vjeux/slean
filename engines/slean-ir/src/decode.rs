@@ -248,6 +248,20 @@ pub struct DeclSig {
 }
 
 impl DeclSig {
+    /// The function that has this signature, without its body.
+    pub fn function(self) -> Decl {
+        Decl::Fdecl {
+            name: self.name,
+            params: self.params,
+            ty: self.ty,
+            body: FnBody {
+                instrs: Vec::new(),
+                term: Terminal::Unreachable,
+            },
+            info: DeclInfo::default(),
+        }
+    }
+
     /// That of [`Decl::as_no_extern`].
     pub fn as_no_extern(mut self) -> DeclSig {
         if self.is_extern {
@@ -689,6 +703,14 @@ impl Decoder {
                 })
             }
             t => err(format!("invalid Decl tag {t}")),
+        }
+    }
+
+    /// The same without its body, which isn't decoded: it's `⊥` there.
+    pub fn without_body<V: View>(&mut self, o: V, name: Option<Name>) -> Result<Decl> {
+        match o.tag()? {
+            0 => Ok(self.decl_signature(o, name)?.function()),
+            _ => self.decl(o, name),
         }
     }
 

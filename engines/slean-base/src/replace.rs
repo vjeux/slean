@@ -329,7 +329,7 @@ mod tests {
         let d = std::env::temp_dir().join(format!("slean-same-bytes-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let (made, path) = (d.join("made"), d.join("there"));
-        let id = || crate::file::FileId::of(&std::fs::metadata(&path).unwrap());
+        let id = || crate::file::FileId::at(&path, true).unwrap();
         std::fs::write(&made, "one").unwrap();
         super::replace_other(&made, &path).unwrap();
         let first = id();

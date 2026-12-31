@@ -81,7 +81,7 @@ pub fn head_scope(scopes: &List<Scope>) -> Scope {
 
 /// The options of `state`'s innermost scope, none in a state without scopes: for what slean asks for itself, where Lean has no
 /// [`head_scope`] and so no report.
-pub(crate) fn options_of(
+pub fn options_of(
     state: &lean_types::lean::elab::command::State,
 ) -> lean_types::lean::data::options::Options {
     let innermost = state.scopes().iter().next();

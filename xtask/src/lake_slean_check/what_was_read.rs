@@ -278,8 +278,8 @@ impl Round<'_> {
             first.goes_on()?;
             self.more(5)?;
         } else {
-            // (just before its `lean` reads what it's to import; nothing is put aside here, as nobody would compare it)
-            let first = self.held("first", "More", "open", "/More.setup.json")?;
+            // (its setup file is written once that's decided, just before its `lean` runs)
+            let first = self.held("first", "More", "after", "/More.setup.json")?;
             self.dep(2)?;
             self.run(&["build", "Dep"])?;
             first.goes_on()?;

@@ -402,7 +402,7 @@ pub(crate) const TABLE: Table = &[
     ),
     ("proof-cache-check", Full(Lake, 4, Cycle)),
     ("errors-alone --toolchain {toolchain}", Full(Lake, 1, Cycle)),
-    ("verify-batch test --slean {lean}", Full(Lake, 1, Cycle)),
+    ("slean-check test --slean {lean}", Full(Lake, 1, Cycle)),
     ("repl diff --repl {repl}", Full(Lake, 3, Release)),
     // slean's own code. The sources first: they are quick, need no build, and what they find is mostly a line. (`pre-push` asks these of
     // each author's commits, `other-systems` where a line can be right on one system alone; two that pass by themselves can fail together.)
@@ -466,7 +466,8 @@ pub(crate) const TABLE: Table = &[
         "canary --memcheck --slean {memcheck}",
         Full(Code, 13, Release),
     ),
-    ("session-stress --tsan", Full(Code, 15, Release)),
+    // (Until Dec 30, 2026 before a release alone. `92f2eb079d` and `d321266c25`, both of that day, had it red, and nobody had asked it of them.)
+    ("session-stress --tsan", Full(Code, 15, Cycle)),
     ("stage5-ratchet", PRE_PUSH),
     // On a release's archive.
     ("stock-exports", In("release_gate.rs")),
@@ -632,6 +633,17 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "crate-tests",
         " --incr-load=stock A.lean: runs on another toolchain: ",
     ),
+    // The files of slean-cli's tests/checks that end official Lean's process so, too: the test asks that no other of them does (spec 033 FR2).
+    (
+        "crate-tests",
+        " --alone --worker -: ended by a signal: a segmentation fault",
+    ),
+    ("crate-tests", " --alone --worker -: stack overflow: "),
+    // The recursion without an end that a file leaves behind in a stream's worker: that gets no more files, and the test asks that the next ones have another (spec 033 FR15).
+    (
+        "crate-tests",
+        " --slean-command check --jobs 2 --timeout-ms 3000 --worker -: stack overflow: ",
+    ),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
@@ -668,15 +680,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
     ),
-    // Both once more where all files are one batch of `verify-batch --strict` (spec 040 FR124): the process that has the file ends, and
-    // what the batch says of each file is compared.
+    // Both once more where all files are one batch of `slean check --strict` (spec 040 FR124): the process that has the file ends, first the one that it
+    // shares with others and then one of its own, and what the batch says of each file is compared.
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+        " --worker -: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
+        " --worker -: INTERNAL PANIC: out of memory",
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
@@ -704,10 +716,18 @@ const ASKED_FOR: &[(&str, &str)] = &[
         " powers_and_shifts_child.lean: INTERNAL PANIC: Nat.",
     ),
     ("oracle slean-tests", " process_end_prog.lean "),
+    // The marked values that linear_mark_just_in_time.lean has its own `lean --run` copy (spec 010 FR70).
+    ("oracle slean-tests", " linear_mark_just_in_time_prog.lean "),
     ("oracle slean-tests", "/Down.lean: stack overflow: "),
     (
         "oracle slean-tests",
         " Unseen.lean: a check of slean's own failed: libc++abi: ",
+    ),
+    // The build of evaluated_as_it_comes.scenario in which a parser runs a function that nobody has the code of. Stock Lean's process ends there, too, and what
+    // both say of it is compared.
+    (
+        "oracle slean-tests",
+        " native implementation of external declaration 'nobodys'",
     ),
     // The modules that end in the middle (its `one_ends`) and by their own `unsafe` code, and two that evaluate what Lake's own
     // session alone has set (its `names_of_lake`).
@@ -754,10 +774,7 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // (with nothing asked, a `repl` ends as its worker did)
     ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
-    (
-        "verify-batch test",
-        " verify-batch --worker -: stack overflow: ",
-    ),
+    ("slean-check test", " --worker -: stack overflow: "),
 ];
 
 /// What was found of a check.
@@ -1234,12 +1251,13 @@ enum Asks {
 
 /// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't. (Dec 29, 2026: `slean-olean-abi` was missing, and
 /// perf-corpus-lake's test of an import that others helped, which is slean-cli's, would not have run at a landing that changes the reader alone.)
-const IN_THE_PROGRAM: [&str; 6] = [
+const IN_THE_PROGRAM: [&str; 7] = [
     "lean-obj",
     "slean-ir",
     "slean-lean",
     "slean-olean",
     "slean-olean-abi",
+    "slean-reuse",
     "slean-rt-core",
 ];
 
@@ -1701,15 +1719,42 @@ fn commits_with_records(root: &Path) -> BTreeSet<String> {
 }
 
 /// The files in which `above` is another commit than `commit`, where it comes after it and both make the same programs
-/// ([`crate::util::is_built_with`]).
+/// ([`crate::util::is_built_with`]). A Rust source may have other tests at its end ([`without_its_tests`]): cargo leaves them out of a
+/// program, and every line above them stays where it was.
 pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
     let git = |args: &[&str]| crate::git::out(root, args).ok();
     git(&["merge-base", "--is-ancestor", commit, above])?;
     // (of a file that moved, the place where it was, too)
     let files = git(&["diff", "--name-only", "--no-renames", commit, above])?;
     let files: Vec<String> = files.lines().map(str::to_string).collect();
-    let same = !files.iter().any(|f| crate::util::is_built_with(f));
+    let has_other_tests = |file: &str| {
+        // (`out` leaves out what's empty around a text, and an empty line at the beginning moves all others)
+        let program = |at: &str| {
+            let args = ["cat-file", "blob", &format!("{at}:{file}")];
+            let text = Command::new("git").args(args).current_dir(root).output();
+            let text = String::from_utf8(text.ok().filter(|o| o.status.success())?.stdout).ok()?;
+            without_its_tests(&text).map(str::to_string)
+        };
+        let was = program(commit);
+        file.ends_with(".rs") && was.is_some() && was == program(above)
+    };
+    let same = (files.iter()).all(|f| !crate::util::is_built_with(f) || has_other_tests(f));
     (above != commit && same).then_some(files)
+}
+
+/// What stands before the tests of `text`, a Rust source: a `#[cfg(test)] mod tests { … }` as its last item, by the parser, with nothing
+/// behind it, a comment neither. `None` of any other source.
+fn without_its_tests(text: &str) -> Option<&str> {
+    let file = syn::parse_file(text).ok()?;
+    let syn::Item::Mod(last) = file.items.last()? else {
+        return None;
+    };
+    let at = syn::spanned::Spanned::span(last).byte_range();
+    let is_whole = text.get(at.start..)?.starts_with("#[cfg(test)]")
+        && last.ident == "tests"
+        && last.content.is_some()
+        && text.get(at.end..)?.trim().is_empty();
+    is_whole.then(|| &text[..at.start])
 }
 
 /// spec 035 FR34: an error unless each check that a release waits for was right on `commit`, of which it's made, or on one below it from
@@ -4145,6 +4190,44 @@ pub(crate) mod tests {
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
     }
 
+    /// spec 035 FR34: a commit above a release that changes only the tests at the end of a source makes the same programs, and what was right there
+    /// counts. It doesn't where anything else is another text: a line above them, by which what comes after it has another number, or something
+    /// behind them.
+    #[test]
+    fn the_tests_of_a_source_are_in_no_program() {
+        let r = of_this_lean("tests-of-a-source");
+        let (w, file) = (r.dir(), "ports/a/src/lib.rs");
+        let tests = "#[cfg(test)]\nmod tests {\n    const A: &str = \"}\";\n}\n";
+        r.commit(file, &format!("pub fn a() {{}}\n\n{tests}"), "a program");
+        let release = head(&w);
+        let is_same = |file: &str, text: &str| {
+            r.commit(file, text, "above it");
+            let same = same_programs(&w, &release, &head(&w)).is_some();
+            r.commit(file, &format!("pub fn a() {{}}\n\n{tests}"), "as it was");
+            same
+        };
+        let other = "#[cfg(test)]\nmod tests {\n    /* } */\n    #[test]\n    fn b() {}\n}\n";
+        assert!(is_same(file, &format!("pub fn a() {{}}\n\n{other}")));
+        for text in [
+            format!("pub fn b() {{}}\n\n{tests}"),
+            format!("\npub fn a() {{}}\n\n{tests}"),
+            format!("pub fn a() {{}}\n\n{other}\npub fn b() {{}}\n"),
+            format!("pub fn a() {{}}\n\n{other}// b\n"),
+            "pub fn a() {}\n\nmod tests {\n    const A: u8 = 0;\n}\n".to_string(),
+            "pub fn a() {}\n\n#[cfg(test)]\nmod others {}\n".to_string(),
+            "pub fn a() {}\n\n#[cfg(test)]\nmod tests;\n".to_string(),
+            "pub fn a() {}\n".to_string(),
+            format!("pub fn a( {{}}\n\n{tests}"),
+        ] {
+            assert!(!is_same(file, &text), "{text}");
+        }
+        // a file that's no Rust, and one that wasn't there
+        for (file, text) in [("ports/a/src/a.txt", tests), ("ports/a/src/b.rs", tests)] {
+            r.commit(file, text, "a new file");
+            assert!(same_programs(&w, &release, &head(&w)).is_none(), "{file}");
+        }
+    }
+
     /// spec 035 FR34: what was right on a commit above a release counts once a branch that's published has it, not on the shared copy's own ones; until
     /// then the refusal names the commit.
     #[test]
@@ -4476,6 +4559,13 @@ pub(crate) mod tests {
                     let in_a_test =
                         before.len() < at && before.lines().take(3).any(|l| l.starts_with("mod "));
                     assert!(is_built_with(&rel(&is)) || in_a_test, "{file}: {name}");
+                    // (a source's tests are part of its text: `same_programs`)
+                    let is_text = with.starts_with("include_") && name.ends_with(".rs");
+                    let in_its_tests = without_its_tests(&text).is_some_and(|b| b.len() < at);
+                    assert!(
+                        !is_text || in_a_test || in_its_tests,
+                        "{file}: the text of {name}"
+                    );
                 }
             }
         }
@@ -4553,6 +4643,15 @@ pub(crate) mod tests {
             "Rust panic",
         ];
         assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
+        // (a function that nobody has the code of, which one scenario has a parser run: not another one that a program calls)
+        let unprovided = |f: &str| {
+            let left = format!(
+                "7 in /r/eager/evaluated_as_it_comes/w: /t/bin/lake build: {abi}: terminating due to uncaught exception of type lean::exception: Could not find \
+                 native implementation of external declaration '{f}' (symbols 'lp_adversarial_{f}___boxed' or 'lp_adversarial_{f}').\n"
+            );
+            crashes("oracle slean-tests --strict --filter (.slean,", &left).len()
+        };
+        assert_eq!(["nobodys", "deep"].map(unprovided), [0, 1]);
         // (a program that reads what it has freed is what `oracle freed` looks for)
         let freed = |how: &str| {
             let left = format!(

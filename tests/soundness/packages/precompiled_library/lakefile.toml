@@ -9,7 +9,7 @@ defaultTargets = ["Native"]
 name = "Native"
 roots = ["Lost", "Chain", "Nest", "Turn", "Wide", "Threads", "Few", "Nothing", "LeftOut"]
 precompileModules = true
-moreLinkArgs = ["-lm"]
+moreLinkArgs = ["-L."]
 
 [[lean_lib]]
 name = "Checks"

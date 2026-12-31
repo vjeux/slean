@@ -73,7 +73,7 @@ enum Is {
     Block,
 }
 
-/// What it is, and its parts' numbers or what it holds. No node has the number 0: it stands for the anonymous name, the level 0 and the end
+/// What it is, and its parts' numbers or what it holds. No node has the number 0: it stands for the anonymous name and the end
 /// of a list.
 type Node = [u32; 4];
 

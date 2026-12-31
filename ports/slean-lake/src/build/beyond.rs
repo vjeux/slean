@@ -242,6 +242,16 @@ impl Pass {
     }
 }
 
+/// Whether anybody has a note of what the module `m`'s files import besides, of whatever text of its source.
+pub(crate) fn is_noted(store: &Store, m: &Obj) -> bool {
+    of(store, |pass| {
+        let its = which(m);
+        let notes = pass.notes_in(notes_beside(m));
+        notes.contains(OsStr::new(&file_of(&its)))
+            || pass.before.keys().any(|(module, _)| *module == its)
+    })
+}
+
 /// The pass whose store is `store`, in its object.
 fn pass_in(store: &Store, known: impl FnOnce() -> Arc<Known>) -> Obj {
     fetch::kept_in(store, "beyond", || Pass::class().wrap(Pass::new(known())))

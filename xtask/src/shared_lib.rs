@@ -37,33 +37,26 @@ pub fn soname() -> &'static str {
     if made_for().is_mac() {
         "libleanshared.dylib"
     } else if made_for().is_windows() {
-        crate::win_dll::MAIN_DLL
+        crate::win_dll::BENEATH
     } else {
         "libleanshared.so"
     }
 }
-/// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a
-/// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`, and where its `leanSharedDynlibs`
-/// looks for them): the main DLL, which holds all the code, and the thin DLLs that export the
-/// functions it has no room for ([`crate::win_dll`]).
-pub const WINDOWS_DLLS: [&str; 6] = [
-    crate::win_dll::MAIN_DLL,
-    crate::win_dll::THIN_DLLS[0],
-    crate::win_dll::THIN_DLLS[1],
-    crate::win_dll::THIN_DLLS[2],
-    crate::win_dll::THIN_DLLS[3],
-    crate::win_dll::THIN_DLLS[4],
+/// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`, and where its `leanSharedDynlibs` looks for them): the one with
+/// all of the code, and the six by the names of official Lean's ([`crate::win_dll`]).
+pub const WINDOWS_DLLS: [&str; 7] = [
+    crate::win_dll::BENEATH,
+    crate::win_dll::DOORS[0],
+    crate::win_dll::DOORS[1],
+    crate::win_dll::DOORS[2],
+    crate::win_dll::DOORS[3],
+    crate::win_dll::DOORS[4],
+    crate::win_dll::DOORS[5],
 ];
-/// spec 035 FR10 on Windows: the import libraries of [`WINDOWS_DLLS`], in a toolchain's
-/// `lib/lean`, all of which a program importing Lean links.
-pub const WINDOWS_IMPORT_LIBS: [&str; 6] = [
-    "libleanshared.dll.a",
-    "libInit_shared.dll.a",
-    "libleanshared_1.dll.a",
-    "libleanshared_2.dll.a",
-    "libleanshared_3.dll.a",
-    "libLake_shared.dll.a",
-];
+/// spec 035 FR10 on Windows: the import libraries, in a toolchain's `lib/lean`, all of which a program importing Lean links. (Nobody links with the DLL beneath the six by itself.)
+pub fn windows_import_libs() -> [String; 6] {
+    crate::win_dll::DOORS.map(crate::win_dll::import_library)
+}
 /// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
 /// launcher calls.
 pub const ENTRY: &str = "slean_lib_main";
@@ -397,7 +390,10 @@ pub fn stock_lib_link(name: &str) -> String {
 pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Result<(), String> {
     let lib_lean = root.join("lib").join("lean");
     if is_windows_set(shared) {
-        install_windows(shared, root)?;
+        // (a build's own has nothing in it until there's a core to compile the rest from: `win_dll::link_first`)
+        if std::fs::metadata(shared).is_ok_and(|file| file.len() > 0) {
+            install_windows(shared, root)?;
+        }
     } else {
         install(shared, &lib_lean)?;
     }
@@ -504,8 +500,20 @@ pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
         "lake_",
         "llvm_",
     ];
+    begin_with(path, &OURS)
+}
+
+/// The same, and what C code calls besides that was compiled with stock Lean's headers: mimalloc's functions, by which it makes and frees a small object, and
+/// a few of Lean's in C++.
+pub fn called_by_c(path: &Path) -> Result<BTreeSet<String>, String> {
+    let mut names = exported(path)?;
+    names.extend(begin_with(path, &["mi_", "_ZN4lean"])?);
+    Ok(names)
+}
+
+fn begin_with(path: &Path, of: &[&str]) -> Result<BTreeSet<String>, String> {
     // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
-    let is_ours = |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
+    let is_ours = |n: &String| of.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
     Ok(all_exported(path)?.into_iter().filter(is_ours).collect())
 }
 
@@ -583,7 +591,7 @@ fn windows_set_dirs(main: &Path) -> (PathBuf, PathBuf) {
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
-    if dir.join(WINDOWS_IMPORT_LIBS[0]).is_file() {
+    if dir.join(&windows_import_libs()[0]).is_file() {
         (dir.clone(), dir)
     } else {
         let lib_lean = dir.join("..").join("lib").join("lean");
@@ -614,10 +622,16 @@ pub fn install_windows(main: &Path, root: &Path) -> Result<(), String> {
     for dll in WINDOWS_DLLS {
         copy(dll_dir.join(dll), root.join("bin"), dll)?;
     }
-    for lib in WINDOWS_IMPORT_LIBS {
-        copy(lib_dir.join(lib), root.join("lib").join("lean"), lib)?;
+    for lib in windows_import_libs() {
+        copy(lib_dir.join(&lib), root.join("lib").join("lean"), &lib)?;
     }
-    Ok(())
+    // (the one that `lean.exe` has beneath the six)
+    let small = crate::win_dll::SMALL;
+    copy(
+        lib_dir.join(small).join(crate::win_dll::BENEATH),
+        root.join("lib").join("lean").join(small),
+        crate::win_dll::BENEATH,
+    )
 }
 
 /// Problems with `root`'s libraries (a release's unpacked toolchain) under spec 035 FR10: a
@@ -639,17 +653,21 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     }
     bad.extend(crate::c_math::problems(root)?);
     // A Windows toolchain: the six DLLs in `bin`, each slean's, and their import libraries.
-    if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
+    if root.join("bin").join(crate::win_dll::DOORS[0]).exists() {
         for dll in WINDOWS_DLLS {
             let p = root.join("bin").join(dll);
             if !p.is_file() || !is_sleans(&p)? {
                 bad.push(format!("bin/{dll} is not slean's"));
             }
         }
-        for implib in WINDOWS_IMPORT_LIBS {
-            if !lib.join(implib).is_file() {
+        for implib in windows_import_libs() {
+            if !lib.join(&implib).is_file() {
                 bad.push(format!("no lib/lean/{implib}"));
             }
+        }
+        let small = Path::new(crate::win_dll::SMALL).join(crate::win_dll::BENEATH);
+        if !lib.join(&small).is_file() {
+            bad.push(format!("no lib/lean/{}", small.display()));
         }
         return Ok(bad);
     }
@@ -872,8 +890,14 @@ mod tests {
         let d = std::env::temp_dir().join(format!("slean-win-install-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let out = d.join("out");
-        std::fs::create_dir_all(&out).unwrap();
-        for f in WINDOWS_DLLS.iter().chain(&WINDOWS_IMPORT_LIBS) {
+        let small = Path::new(crate::win_dll::SMALL).join(crate::win_dll::BENEATH);
+        std::fs::create_dir_all(out.join(crate::win_dll::SMALL)).unwrap();
+        std::fs::write(out.join(&small), "small").unwrap();
+        let import_libs = windows_import_libs();
+        for f in WINDOWS_DLLS
+            .into_iter()
+            .chain(import_libs.iter().map(|l| &**l))
+        {
             std::fs::write(out.join(f), format!("slean {f}")).unwrap();
         }
         let tc = d.join("tc");
@@ -886,22 +910,20 @@ mod tests {
                 format!("slean {dll}")
             );
         }
-        for lib in WINDOWS_IMPORT_LIBS {
+        for lib in &import_libs {
             assert!(tc.join("lib/lean").join(lib).is_file());
         }
+        let small_one = |root: &Path| std::fs::read_to_string(root.join("lib/lean").join(&small));
+        assert_eq!(small_one(&tc).unwrap(), "small");
         // from a toolchain's layout, and into the toolchain that holds the set already
         let stage = d.join("stage");
         install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &stage).unwrap();
-        assert!(stage.join("bin").join(WINDOWS_DLLS[4]).is_file());
-        assert!(
-            stage
-                .join("lib/lean")
-                .join(WINDOWS_IMPORT_LIBS[4])
-                .is_file()
-        );
+        assert!(stage.join("bin").join(WINDOWS_DLLS[6]).is_file());
+        assert!(stage.join("lib/lean").join(&import_libs[5]).is_file());
+        assert_eq!(small_one(&stage).unwrap(), "small");
         install_windows(&tc.join("bin").join(WINDOWS_DLLS[0]), &tc).unwrap();
         assert!(tc.join("bin").join(WINDOWS_DLLS[1]).is_file());
-        assert!(is_windows_set(Path::new("x/libleanshared.dll")));
+        assert!(is_windows_set(Path::new("x/libslean_shared.dll")));
         assert!(!is_windows_set(Path::new("x/libleanshared.so")));
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -930,10 +952,7 @@ mod tests {
             let dll = format!("lib{name}.dll");
             assert!(WINDOWS_DLLS.contains(&dll.as_str()), "bin/{dll}");
             let implib = crate::win_dll::import_library(&dll);
-            assert!(
-                WINDOWS_IMPORT_LIBS.contains(&implib.as_str()),
-                "lib/lean/{implib}"
-            );
+            assert!(windows_import_libs().contains(&implib), "lib/lean/{implib}");
             if !cfg!(windows) {
                 let ext = if cfg!(target_vendor = "apple") {
                     "dylib"
@@ -946,10 +965,6 @@ mod tests {
                     "lib/lean/{unix}"
                 );
             }
-        }
-        // each import library is its DLL's
-        for (dll, implib) in WINDOWS_DLLS.iter().zip(WINDOWS_IMPORT_LIBS) {
-            assert_eq!(crate::win_dll::import_library(dll), implib);
         }
     }
 

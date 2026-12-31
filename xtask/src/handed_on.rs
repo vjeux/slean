@@ -15,10 +15,16 @@
 //!   captures are the application's, to take: `c[0].take()`;
 //! - **a value read after it was taken.** `take` leaves `box(0)` behind, which is no `Expr` and no `Array`.
 //!   So nothing of a slice of captures or of a vector of arguments is read on a path that took it: not the
-//!   slot again, not in the next turn of a loop, nor the whole slice.
+//!   slot again, not in the next turn of a loop, nor the whole slice;
+//! - **a field copied for a function that's applied, of a value that's done with:** `f.into_apply1(s.state().clone())` and
+//!   then `s.with_state(x)`, or no more of `s`. The function gets a state that `s` holds, too, and copies it: a loop that
+//!   changes an extension's array by `modifyState` took 1.1 s for 40,000 steps, stock Lean 16 ms (Dec 30). `s.update_state(|x|
+//!   f.into_apply1(x))` takes the field out first, and so does a pair's `into_pair`.
 //!
 //! Not seen: a Rust closure inside that takes a capture and runs twice, and slots taken by another name than
-//! the slice's: `let d = c`, `let [f, x] = c`, `c.iter_mut()`, `c.get_mut(0)`, a function given all of `c`.
+//! the slice's: `let d = c`, `let [f, x] = c`, `c.iter_mut()`, `c.get_mut(0)`, a function given all of `c`. Nor a field
+//! that was copied before the function is applied (`let x = s.state().clone();`), or that's given to a function of the
+//! port's which applies one.
 
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
@@ -159,6 +165,160 @@ fn rest_of(e: &Expr, slots: &str) -> Option<usize> {
     }
 }
 
+/// The way that a function of Lean's is applied: `apply2`, `into_call`.
+fn applies(method: &str) -> bool {
+    KEEPS.contains(&method.strip_prefix("into_").unwrap_or(method))
+}
+
+/// What's done with a value that a function owns.
+#[derive(Clone, PartialEq, Debug)]
+enum Done {
+    /// A copy of this field is given to a function that's applied, at this line.
+    Hands(String, usize),
+    /// This field is read, or put in anew (`with_state`).
+    Reads(String),
+    Puts(String),
+    /// Anything else.
+    Whole,
+}
+
+/// All that's done with the value `of`, in the order in which it's written.
+struct Owned {
+    of: String,
+    done: Vec<Done>,
+    /// Whether the expression is an argument of a function that's applied.
+    is_given: bool,
+    /// The loops and closures around it: what's in one may run more than once.
+    again: usize,
+}
+
+impl Owned {
+    fn new(of: &syn::Ident) -> Owned {
+        Owned {
+            of: of.to_string(),
+            done: vec![],
+            is_given: false,
+            again: 0,
+        }
+    }
+
+    fn is_it(&self, e: &Expr) -> bool {
+        matches!(bare(e), Expr::Path(p) if p.path.is_ident(&self.of))
+    }
+
+    /// The field `f` of `of.f()`.
+    fn field<'a>(&self, e: &'a Expr) -> Option<&'a syn::ExprMethodCall> {
+        match bare(e) {
+            Expr::MethodCall(m) if m.args.is_empty() && self.is_it(&m.receiver) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// The field that `of.with_a(x).with_b(y)` puts in last: `b`.
+    fn puts(&self, m: &syn::ExprMethodCall) -> Option<String> {
+        let field = m.method.to_string().strip_prefix("with_")?.to_string();
+        let is_its = match bare(&m.receiver) {
+            Expr::MethodCall(before) => self.puts(before).is_some(),
+            e => self.is_it(e),
+        };
+        is_its.then_some(field)
+    }
+
+    /// Those whose field the value still holds while the function runs, and is done with: `is_owned`, or by what's put in anew behind it.
+    fn found(self, is_owned: bool) -> Vec<(usize, String)> {
+        let its = &self.of;
+        let kept = |(i, done): (usize, &Done)| {
+            let Done::Hands(field, line) = done else {
+                return None;
+            };
+            let (reads, puts) = (Done::Reads(field.clone()), Done::Puts(field.clone()));
+            let later = self.done[i + 1..].iter().take_while(|d| **d != puts);
+            let is_put = self.done[i + 1..].contains(&puts);
+            let holds = later.clone().any(|d| {
+                *d == Done::Whole || *d == reads || matches!(d, Done::Hands(f, _) if f == field)
+            });
+            ((is_owned || is_put) && !holds).then(|| {
+                let what = format!("`{its}.{field}()` is copied for a function that's applied, and `{its}` is done with it: take it out first, `{its}.update_{field}(…)` or `into_pair`");
+                (*line, what)
+            })
+        };
+        self.done.iter().enumerate().filter_map(kept).collect()
+    }
+}
+
+impl<'a> Visit<'a> for Owned {
+    fn visit_expr(&mut self, e: &'a Expr) {
+        if self.is_it(e) {
+            return self.done.push(Done::Whole);
+        }
+        if let Some(m) = self.field(e) {
+            return self.done.push(Done::Reads(m.method.to_string()));
+        }
+        match e {
+            Expr::MethodCall(m) => {
+                let method = m.method.to_string();
+                if method == "clone"
+                    && let Some(f) = self.field(&m.receiver)
+                {
+                    let (field, line) = (f.method.to_string(), f.method.span().start().line);
+                    // (`get_env` and its like are a monad's actions, in a dictionary that everybody has)
+                    let hands = self.is_given && self.again == 0 && !field.starts_with("get_");
+                    return self.done.push(match hands {
+                        true => Done::Hands(field, line),
+                        false => Done::Reads(field),
+                    });
+                }
+                if let Some(field) = self.puts(m) {
+                    if !self.is_it(&m.receiver) {
+                        self.visit_expr(&m.receiver);
+                    }
+                    m.args.iter().for_each(|a| self.visit_expr(a));
+                    return self.done.push(Done::Puts(field));
+                }
+                self.visit_expr(&m.receiver);
+                // (`x.clone().into_obj()` as an argument is one still)
+                let was = std::mem::replace(&mut self.is_given, applies(&method));
+                m.args.iter().for_each(|a| self.visit_expr(a));
+                self.is_given = was;
+            }
+            Expr::Call(c) => {
+                self.visit_expr(&c.func);
+                let was = std::mem::replace(&mut self.is_given, false);
+                c.args.iter().for_each(|a| self.visit_expr(a));
+                self.is_given = was;
+            }
+            Expr::ForLoop(_) | Expr::While(_) | Expr::Loop(_) => {
+                self.again += 1;
+                visit::visit_expr(self, e);
+                self.again -= 1;
+            }
+            Expr::Closure(f) => {
+                let same = |p: &Pat| matches!(p, Pat::Ident(p) if p.ident == self.of);
+                if !f.inputs.iter().any(same) {
+                    self.again += 1;
+                    self.visit_expr(&f.body);
+                    self.again -= 1;
+                }
+            }
+            e => visit::visit_expr(self, e),
+        }
+    }
+
+    fn visit_macro(&mut self, m: &'a syn::Macro) {
+        let Some(args) = arguments(m) else {
+            return self.done.push(Done::Whole);
+        };
+        let mut inner = Owned {
+            of: self.of.clone(),
+            done: vec![],
+            is_given: self.is_given,
+            again: self.again,
+        };
+        args.iter().for_each(|e| inner.visit_expr(e));
+        self.done.append(&mut inner.done);
+    }
+}
+
 struct Ports {
     found: Vec<(usize, String)>,
 }
@@ -192,9 +352,36 @@ impl Ports {
 }
 
 impl<'a> Visit<'a> for Ports {
+    /// The values that are made here (`let s = State::from_obj(…)`).
+    fn visit_block(&mut self, b: &'a syn::Block) {
+        for (i, stmt) in b.stmts.iter().enumerate() {
+            let syn::Stmt::Local(l) = stmt else { continue };
+            let (Pat::Ident(name), Some(init)) = (&l.pat, &l.init) else {
+                continue;
+            };
+            let Expr::Call(c) = bare(&init.expr) else {
+                continue;
+            };
+            if callee(&c.func).as_deref() == Some("from_obj") {
+                let mut its = Owned::new(&name.ident);
+                b.stmts[i + 1..].iter().for_each(|s| its.visit_stmt(s));
+                self.found.extend(its.found(true));
+            }
+        }
+        visit::visit_block(self, b);
+    }
+
     fn visit_expr_closure(&mut self, f: &'a syn::ExprClosure) {
         let body = |s: &mut Taking| s.visit_expr(&f.body);
         self.found.extend(Taking::of_function(&f.inputs, &body));
+        // (whether it's given a value or lent one is said by what it does with it)
+        for p in &f.inputs {
+            if let Pat::Ident(p) = p {
+                let mut its = Owned::new(&p.ident);
+                its.visit_expr(&f.body);
+                self.found.extend(its.found(false));
+            }
+        }
         visit::visit_expr_closure(self, f);
     }
 
@@ -246,6 +433,16 @@ impl Ports {
         });
         let found = Taking::of_function(params, &|s| s.visit_block(block));
         self.found.extend(found);
+        for p in &sig.inputs {
+            if let syn::FnArg::Typed(t) = p
+                && let Pat::Ident(p) = &*t.pat
+                && !matches!(*t.ty, syn::Type::Reference(_))
+            {
+                let mut its = Owned::new(&p.ident);
+                its.visit_block(block);
+                self.found.extend(its.found(true));
+            }
+        }
     }
 
     fn call(&mut self, name: Option<String>, last: Option<&Expr>) {
@@ -639,6 +836,59 @@ let x = vec![Closure::from_obj(f).apply2(a, b)];";
             ),
             [1]
         );
+    }
+
+    /// spec 002 FR34: a field that a function is given while the value it's of still holds it is found, where that's done with it: where it's put in anew, or no more of the value is wanted than
+    /// other fields. One of a value that's only lent, that's read again, or that goes on as a whole isn't.
+    #[test]
+    fn a_field_given_while_its_value_holds_it_is_found() {
+        let of = "let s = St::from_obj(s);\n";
+        for (after, is_wrong) in [
+            (
+                "let x = Closure::from_obj(f).into_apply1(s.state().clone());\ns.with_state(x)",
+                true,
+            ),
+            (
+                "let x = g.apply2(a, s.state().clone().into_obj());\nh(x)",
+                true,
+            ),
+            (
+                "let x = Closure::from_obj(f).into_apply1(s.snd().clone());\nProd::new(s.fst().clone(), x)",
+                true,
+            ),
+            ("let x = f.call(m, vec![s.state().clone()]);\nx", true),
+            (
+                "let x = f.into_apply1(s.state().clone());\ns.with_state(x).with_state(y)",
+                true,
+            ),
+            (
+                "let x = f.into_apply1(s.state().clone());\ng(s.state(), x)",
+                false,
+            ),
+            ("let x = f.into_apply1(s.state().clone());\ng(s, x)", false),
+            ("let x = g(s.state().clone());\ns.with_state(x)", false),
+            ("s.update_state(|x| f.into_apply1(x))", false),
+            ("for a in all { f.apply1(s.state().clone()); }", false),
+            ("k.into_apply2(s.get_env().clone(), a)", false),
+        ] {
+            let expected = if is_wrong { vec![2] } else { vec![] };
+            assert_eq!(lines(&format!("{of}{after}")), expected, "{after}");
+        }
+        let closure = |lent: &str| {
+            lines(&format!(
+                "m.state().update(|s| {{ let x = f.into_apply1(s.a().clone()); {lent} }});"
+            ))
+        };
+        assert_eq!(closure("s.with_a(x)"), [1]);
+        assert_eq!(closure("x"), NONE);
+        let of_a_parameter = |ty: &str| {
+            kept(&format!(
+                "fn g(s: {ty}) -> Obj {{ f.apply1(s.a().clone()) }}"
+            ))
+            .unwrap()
+            .len()
+        };
+        assert_eq!(["St", "&St"].map(of_a_parameter), [1, 0]);
     }
 
     /// spec 002 FR34: a slot read on a path that took it is found: again, in the next turn of a loop, or

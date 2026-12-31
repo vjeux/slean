@@ -77,8 +77,9 @@ pub const USAGE: &str =
                   --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
                   --attach-late ARCHIVE,BOOTSTRAPPER [--repair REV] | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
-      or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main or
-      on origin/lean-<version>, the branch of TAG's Lean version), with FILE's release notes
+      or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
+      on origin/lean-<version>, the branch of TAG's Lean version, or on the release's own branch,
+      origin/lean-<version>-slean.<major>.<minor>), with FILE's release notes
       (Markdown: what changed since the previous release, written from `git log --oneline
       <previous tag>..REV`) under \"What's new\"; --notes FILE alone puts them in an existing
       release's notes, in place of the ones it has (FR31);
@@ -310,7 +311,12 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    let small = Path::new("lib/lean").join(crate::win_dll::SMALL);
+    let small = small.join(crate::win_dll::BENEATH);
+    match dir.join(&small).is_file() {
+        true => Ok(()),
+        false => Err(format!("spec 035 FR10: no {}", small.display())),
+    }
 }
 
 /// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds the whole set: each DLL of
@@ -318,14 +324,9 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
 /// libraries (`Lake.leanSharedDynlibs`, `libleanshared_3.dll` among them since v4.37), and each
 /// import library a program links in `lib/lean`.
 fn windows_set_is_complete(dir: &Path) -> Result<(), String> {
-    let missing: Vec<String> = crate::shared_lib::WINDOWS_DLLS
-        .iter()
-        .map(|dll| format!("bin/{dll}"))
-        .chain(
-            crate::shared_lib::WINDOWS_IMPORT_LIBS
-                .iter()
-                .map(|lib| format!("lib/lean/{lib}")),
-        )
+    let dlls = crate::shared_lib::WINDOWS_DLLS.map(|dll| format!("bin/{dll}"));
+    let libs = crate::shared_lib::windows_import_libs().map(|lib| format!("lib/lean/{lib}"));
+    let missing: Vec<String> = (dlls.into_iter().chain(libs))
         .filter(|rel| !dir.join(rel).is_file())
         .collect();
     if missing.is_empty() {
@@ -339,8 +340,8 @@ fn windows_set_is_complete(dir: &Path) -> Result<(), String> {
 }
 
 /// spec 035 FR10 (Windows): copies into the release `stage` the toolchain's DLLs that are slean's (each
-/// exports the binary's entry point: `libleanshared.dll`, which holds the code, and the export DLLs
-/// beside it) into `bin`, and its import libraries (`lib/lean/*.dll.a`) into `lib/lean`; returns
+/// exports the binary's entry point: the one that holds the code, and those by the names of official Lean's) into `bin`, its import libraries
+/// (`lib/lean/*.dll.a`) into `lib/lean`, and there the small one that `lean.exe` loads ([`crate::win_dll`]); returns
 /// how many DLLs. A toolchain with none fails: its release would link nothing.
 fn stage_windows_libs(toolchain: &Path, stage: &Path) -> Result<usize, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
@@ -368,6 +369,11 @@ fn stage_windows_libs(toolchain: &Path, stage: &Path) -> Result<usize, String> {
             std::fs::copy(e.path(), &to).map_err(|err| io(&e.path(), err))?;
         }
     }
+    let small = Path::new("lib/lean").join(crate::win_dll::SMALL);
+    std::fs::create_dir_all(stage.join(&small)).map_err(|e| io(&stage.join(&small), e))?;
+    let small = small.join(crate::win_dll::BENEATH);
+    std::fs::copy(toolchain.join(&small), stage.join(&small))
+        .map_err(|e| io(&toolchain.join(&small), e))?;
     Ok(dlls)
 }
 
@@ -419,10 +425,16 @@ const SYSTEM_LIBS: [&str; 11] = [
 /// spec 035 FR2, spec 036 FR6: the branches a release's commit may be on: origin/main, and its Lean
 /// version's branch (`origin/lean-<version>`, main merged into it with its version's changes; a
 /// release candidate's is its release's; main's own version has one while a release of it holds
-/// less than main).
-fn release_homes(tag: &Tag) -> [String; 2] {
+/// less than main). And the release's own (`origin/lean-<version>-slean.<major>.<minor>`), where its
+/// last commits lie once the others have gone on (1.29.0 of Lean 4.36.0).
+fn release_homes(tag: &Tag) -> [String; 3] {
     let release = tag.lean.split("-rc").next().unwrap_or(&tag.lean);
-    ["origin/main".to_string(), format!("origin/lean-{release}")]
+    let [major, minor, _] = tag.version;
+    [
+        "origin/main".to_string(),
+        format!("origin/lean-{release}"),
+        format!("origin/lean-{release}-slean.{major}.{minor}"),
+    ]
 }
 
 /// The commit `rev` that a platform's archive, which comes late, is built from in place of the release's own commit `of`,
@@ -959,6 +971,17 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(&parts, &to).map_err(|e| format!("{}: {e}", parts.display()))?;
         }
         std::fs::remove_file(&stripped).map_err(|e| format!("{}: {e}", stripped.display()))?;
+        // spec 015 FR18: and by its names alone, for a user's libraries
+        if platform.is_mac() {
+            for file in crate::mac_doors::files() {
+                let (from, to) = (toolchain.join(&file), stage.join(&file));
+                let dir = to.parent().ok_or("a file without a directory")?;
+                std::fs::create_dir_all(dir)
+                    .and_then(|()| std::fs::copy(&from, &to))
+                    .map_err(|e| format!("{}: {e}", from.display()))?;
+                crate::macho::check_signature(&to)?;
+            }
+        }
     } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
         // spec 035 FR11: slean's static runtime, so that the Windows release links native executables
         // with no Visual Studio installation (LLVM-MinGW's `libntdll.a` and `libsynchronization.a`
@@ -2591,11 +2614,17 @@ fn under_bar(
 }
 
 /// The machine a release is verified on, for its barred steps' lines (olean/db, Dec 16: so that a
-/// slower runner is told apart from a regression): its CPU model and how many threads it runs.
+/// slower runner is told apart from a regression) and for its verdict: its CPU model, how many threads it runs, and on a Mac which macOS, since
+/// an archive is checked on two of them.
 fn machine() -> String {
     let threads = std::thread::available_parallelism()
         .map(usize::from)
         .unwrap_or(0);
+    let said = |program: &str, args: &[&str]| {
+        let o = Command::new(program).args(args).output().ok();
+        let o = o.filter(|o| o.status.success())?;
+        Some(String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
     let model = if cfg!(target_os = "linux") {
         std::fs::read_to_string("/proc/cpuinfo").ok().and_then(|s| {
             let field = |name: &str| {
@@ -2609,19 +2638,18 @@ fn machine() -> String {
                 .or_else(|| field("CPU part").map(|p| format!("an Arm CPU, part {p}")))
         })
     } else if cfg!(target_os = "macos") {
-        Command::new("sysctl")
-            .args(["-n", "machdep.cpu.brand_string"])
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        said("sysctl", &["-n", "machdep.cpu.brand_string"])
     } else {
         std::env::var("PROCESSOR_IDENTIFIER").ok()
     };
     let model = model
         .filter(|m| !m.is_empty())
         .unwrap_or_else(|| "an unknown CPU".to_string());
-    format!("{model}, {threads} threads")
+    let system = match cfg!(target_os = "macos") {
+        true => said("sw_vers", &["-productVersion"]).map(|v| format!(", macOS {v}")),
+        false => None,
+    };
+    format!("{model}, {threads} threads{}", system.unwrap_or_default())
 }
 
 /// spec 035 FR8, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars, its Lean core one
@@ -2912,7 +2940,7 @@ fn smoke(
         ),
     ]);
     // On Windows once its libraries are slean's DLLs (spec 035 FR10): the executable loads
-    // `libleanshared.dll` and the export DLLs from the toolchain's `bin`, first on its `PATH`.
+    // them from the toolchain's `bin`, first on its `PATH`.
     if cfg!(unix) || windows_libs_are_sleans(tc).is_ok() {
         steps.extend([
             (
@@ -3227,8 +3255,8 @@ fn a_c_program_has_a_lean_library(
     let (include, headers) = (format!("-I{}", at("include")), at("include/clang"));
     let run_path = format!("-Wl,-rpath,{lib}");
     let mut link = vec!["-o", "within", "main.c", "Within.c", &include, "-L", &lib];
-    link.extend(["-lInit_shared", "-lleanshared_2", "-lleanshared_1"]);
-    link.push("-lleanshared");
+    link.extend(["-lInit_shared", "-lleanshared_3", "-lleanshared_2"]);
+    link.extend(["-lleanshared_1", "-lleanshared"]);
     // (Windows has the compiler that the archive brings, with its headers, and finds a program's DLLs by `PATH`)
     let cc = match cfg!(windows) {
         true => {
@@ -5292,21 +5320,33 @@ mod tests {
 
     /// spec 035 FR2, spec 036 FR6: a release's commit is on origin/main, or on its Lean version's
     /// branch (`v4.34.1-slean.1.6.0` from `lean-4.34.1`, Dec 18), main's own version's too (1.11.0
-    /// is 1.10.0 with a few repairs, and main had gone on; Dec 23).
+    /// is 1.10.0 with a few repairs, and main had gone on; Dec 23), or on the release's own.
     #[test]
     fn a_release_s_commit_is_on_main_or_its_lean_s_branch() {
         let homes = |t: &str| release_homes(&Tag::parse(t).unwrap());
         assert_eq!(
-            homes("v4.36.0-slean.1.11.0"),
-            ["origin/main", "origin/lean-4.36.0"]
+            homes("v4.36.0-slean.1.29.0"),
+            [
+                "origin/main",
+                "origin/lean-4.36.0",
+                "origin/lean-4.36.0-slean.1.29"
+            ]
         );
         assert_eq!(
             homes("v4.34.1-slean.1.6.0"),
-            ["origin/main", "origin/lean-4.34.1"]
+            [
+                "origin/main",
+                "origin/lean-4.34.1",
+                "origin/lean-4.34.1-slean.1.6"
+            ]
         );
         assert_eq!(
             homes("v4.37.0-rc2-slean.1.6.0"),
-            ["origin/main", "origin/lean-4.37.0"]
+            [
+                "origin/main",
+                "origin/lean-4.37.0",
+                "origin/lean-4.37.0-slean.1.6"
+            ]
         );
     }
 
@@ -5887,14 +5927,11 @@ mod tests {
         for d in ["bin", "lib/lean"] {
             std::fs::create_dir_all(dir.join(d)).unwrap();
         }
-        let (dlls, implibs) = (
-            crate::shared_lib::WINDOWS_DLLS,
-            crate::shared_lib::WINDOWS_IMPORT_LIBS,
-        );
-        for (dll, implib) in dlls.iter().zip(implibs) {
-            if !dll.contains("leanshared_3") {
-                std::fs::write(dir.join("bin").join(dll), b"MZ").unwrap();
-                std::fs::write(dir.join("lib/lean").join(implib), b"!<arch>\n").unwrap();
+        let dlls = crate::shared_lib::WINDOWS_DLLS.map(|dll| format!("bin/{dll}"));
+        let libs = crate::shared_lib::windows_import_libs().map(|lib| format!("lib/lean/{lib}"));
+        for file in dlls.iter().chain(&libs) {
+            if !file.contains("leanshared_3") {
+                std::fs::write(dir.join(file), b"MZ").unwrap();
             }
         }
         let e = windows_set_is_complete(&dir).unwrap_err();

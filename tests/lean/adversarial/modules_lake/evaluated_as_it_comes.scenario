@@ -1,0 +1,154 @@
+What an import evaluates it evaluates one after the other, whatever other threads have looked at by then: they read the code of all that the entries of `initialize`, `syntax`, `macro` and
+`elab` declarations name, and of what this names in turn, ahead of the import (spec 015 FR128). Here the names lead to code of every kind: an initializer that never comes to the function that it
+names, which no `lean` has the code of; a parser that's no description, and one that names another one's constant; functions of one name that two modules have, each its own; a syntax of a namespace
+that isn't opened; an initializer that puts an extension before all others while the later ones are looked at, or gives Lean's own tables other names, the one of all functions' code too; one that
+fails, and what comes behind it isn't evaluated then. Files that import the same, all at once in one build, and a program that imports it again and again.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Base", "Adv"]
+
+[[lean_lib]]
+name = "Base"
+globs = ["Base.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base/Said.lean
+/-- What the initializers have said so far, the last one first. -/
+initialize said : IO.Ref (List String) ← IO.mkRef []
+def says (s : String) : BaseIO Unit := said.modify (s :: ·)
+@[noinline] def deep : Nat → Nat
+  | 0 => 1
+  | n + 1 => (deep n + n) % 1000
+/-- One that no `lean` has the code of. -/
+@[extern "nobody_has_this_function"] opaque nobodys : Nat → Nat
+--! file Base/One.lean
+import Base.Said
+namespace One
+private def helper (n : Nat) : Nat := n + 1
+def table : Array Nat := (Array.range 50).map fun n => deep n + helper n
+end One
+initialize one : Nat ← do says s!"one {One.table.size}"; return One.table.foldl (· + ·) 0
+/-- It comes to that function only where somebody says so. -/
+initialize two : Nat ← do
+  says "two"
+  if (← IO.getEnv "NOBODY_SETS_THIS").isSome then return nobodys 5
+  return 2
+--! file Base/Other.lean
+import Base.Said
+namespace One
+/-- Another module has a private function of this name, too. -/
+private def helper (n : Nat) : Nat := n * 100
+def other : Array Nat := (Array.range 50).map fun n => deep n + helper n
+end One
+initialize three : Nat ← do says s!"three {One.other.size}"; return One.other.foldl (· + ·) 0
+--! file Base/Syntax.lean
+import Lean
+import Base.Said
+open Lean Elab
+syntax (name := plain) "plain_one! " term : term
+/-- A parser that isn't a description, and one that names another one's constant. -/
+@[term_parser] def aWord : Parser.Parser := leading_parser "word! " >> Parser.ident
+syntax inner := "inner! " num
+syntax (name := outer) "outer! " inner : term
+macro_rules
+  | `(plain_one! $t) => `($t + 1)
+  | `(outer! inner! $n) => `($n + deep $n)
+@[macro aWord] def expandWord : Macro := fun s => return (quote (toString s[1].getId) : Term)
+elab "how_many" : term => do return mkNatLit (← said.get).length
+namespace Hidden
+scoped syntax (name := closed) "closed! " term : term
+scoped macro_rules | `(closed! $t) => `($t * 2)
+/-- Of a scope that nobody opens here: what it stands on is evaluated only where it's opened. -/
+scoped elab "never!" : term => return mkNatLit (nobodys 3)
+end Hidden
+--! file Base/Moves.lean
+import Lean.Elab.Command
+import Base.Said
+open Lean
+def names (name : Name) : IO (SimplePersistentEnvExtension Name (List Name)) :=
+  registerSimplePersistentEnvExtension { name, addEntryFn := fun s n => n :: s, addImportedFn := fun ess => (ess.flatMap id).toList.reverse }
+/-- It has its own come before all others. -/
+initialize mine : SimplePersistentEnvExtension Name (List Name) ← do
+  let e ← names `mine
+  says "moves"
+  persistentEnvExtensionsRef.modify fun all => #[all.back!] ++ all.pop
+  return e
+initialize four : Nat ← do says "four"; return deep 100
+elab "put_mine " n:ident : command => modifyEnv (mine.addEntry · n.getId)
+elab "show_mine" : command => do logInfo m!"{mine.getState (← getEnv)} {four}"
+--! file Base/Uses.lean
+import Base.Moves
+put_mine a
+put_mine b
+show_mine
+--! file Base/Fails.lean
+import Base.One
+initialize says "before"
+/-- It fails where there's such a file, which the program below makes. -/
+initialize fails : Nat ← do
+  if ← System.FilePath.pathExists "it-fails.txt" then throw (IO.userError s!"it fails after {one}")
+  return 1
+initialize says "after"
+--! files 6 Adv/F#.lean
+import Base.One
+import Base.Other
+import Base.Syntax
+open Lean Elab Command
+run_cmd logInfo m!"{← said.get}"
+run_cmd logInfo m!"{(one, two, three, how_many, plain_one! 5, outer! inner! 7, word! abc)}"
+open Hidden in
+run_cmd logInfo m!"{(closed! 4 : Nat)}"
+run_cmd logInfo m!"{One.table.size + One.other.size + #}"
+--! files 4 Adv/G#.lean
+import Base.Uses
+import Base.One
+import Base.Syntax
+open Lean Elab Command
+show_mine
+run_cmd logInfo m!"{← said.get}"
+run_cmd logInfo m!"{(one, two, four, plain_one! 5, #)}"
+put_mine own#
+show_mine
+--! file program.txt
+import Lean
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  for a in args do
+    if a == "fails" then IO.FS.writeFile "it-fails.txt" ""; continue
+    enableInitializersExecution
+    let ms := (a.splitOn "+").toArray.map fun m => ({ module := `Base ++ m.toName } : Import)
+    try
+      let env ← importModules ms {} (leakEnv := true) (loadExts := true)
+      let kinds := [`plain, `outer, `Hidden.closed].map fun k => ((Elab.macroAttribute.getEntries env k).length, (Parser.parserExtension.getState env).kinds.contains k)
+      IO.println s!"{a}: {env.header.moduleNames.size} modules, {kinds}"
+    catch e => IO.println s!"{a}: {e}"
+  if ← System.FilePath.pathExists "it-fails.txt" then IO.FS.removeFile "it-fails.txt"
+--! run lake env lean --run program.txt Syntax One+Other Uses+Syntax Syntax
+--! run lake env lean --run program.txt Renames+Syntax Syntax
+--! run lake env lean --run program.txt fails Fails One+Fails One Fails+Syntax Syntax
+--! probe
+#eval One.table.size
+--! step the helper of one module is another
+--! edit Base/Other.lean: n * 100 ==> n * 10
+--! step a parser runs what nobody has, and an initializer gives the table of all code another name
+--! fails
+--! file Adv/Closed.lean
+import Base.Syntax
+#eval closed! 4
+open Hidden
+#eval closed! 4
+#eval never!
+--! file Base/Renames.lean
+import Lean.EnvExtension
+import Base.One
+open Lean
+/-- It gives the table of all functions' code another name, and those of parsers and macros. -/
+initialize
+  says "renames"
+  let of := [`Lean.IR.declMapExt, `Lean.Parser.parserExtension, `Lean.Elab.macroAttribute, `Lean.regularInitAttr]
+  persistentEnvExtensionsRef.modify fun all => all.map fun e => if of.contains e.name then { e with name := `other ++ e.name } else e
+initialize five : Nat ← do says s!"five {One.table.size}"; return deep 200

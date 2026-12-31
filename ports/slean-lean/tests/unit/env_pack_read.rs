@@ -748,8 +748,9 @@ fn what_another_import_s_thread_built_is_read_only_when_it_s_read() {
             assert_eq!(build_ahead(&job).expect("the build ahead"), 3);
             is_built.store(true, SeqCst);
             // (its next module, and so on)
+            let next = slean_rt::making::Of::file(1);
             while !is_read.load(SeqCst) {
-                slean_rt::making::breathes();
+                slean_rt::alloc::persistent(next, || ());
             }
         });
         while !is_built.load(SeqCst) {
@@ -770,6 +771,52 @@ fn what_another_import_s_thread_built_is_read_only_when_it_s_read() {
         is_read.store(true, SeqCst);
         assert_eq!(written, [false; 10]);
     });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 003 FR33, spec 010 FR64: what somebody asks for by itself is read-only when he has it, and the next one lies behind it, whichever thread asks. (Red before: each lay on a page of its own, which
+/// was closed behind it.)
+#[test]
+#[cfg(target_os = "linux")]
+fn what_is_asked_for_by_itself_takes_no_page() {
+    let dir = std::env::temp_dir().join(format!("slean-pack-alone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(_) = prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")) else {
+        return;
+    };
+    let entries = functions_of(&read_in(&dir, "Init.Prelude", true, 2));
+    let names = read_in(&dir, "Init.Prelude", false, 1);
+    let names = names.get(0).expect("its data").fst().const_names().clone();
+    let names = slean_lean::env::pack_read::built(lean_obj::retype(names));
+    let names = lean_obj::Shared::new(names);
+    let entries = lean_obj::Shared::new(entries);
+    let asked = |t: usize| {
+        let (names, entries) = (names.clone(), entries.clone());
+        move || {
+            let of = |n: &lean_obj::Obj| {
+                let n = Name::from_obj(n.clone());
+                let its = slean_lean::env::pack_read::deferred_entry(entries.get(), &n);
+                Some(its.expect("they wait")?.addr())
+            };
+            let mine = names.get().iter().skip(t).step_by(4);
+            mine.filter_map(of).collect::<Vec<usize>>()
+        }
+    };
+    let threads: Vec<_> = (0..4).map(|t| std::thread::spawn(asked(t))).collect();
+    let all: Vec<usize> = threads
+        .into_iter()
+        .flat_map(|t| t.join().unwrap())
+        .collect();
+    let pages: std::collections::BTreeSet<usize> = all.iter().map(|at| at / 4096).collect();
+    assert!(all.len() > 400, "{} functions", all.len());
+    assert!(pages.iter().all(|page| !can_be_written(page * 4096)));
+    assert!(
+        4 * pages.len() < all.len(),
+        "{} on {} pages",
+        all.len(),
+        pages.len()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -933,6 +980,7 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
 fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     use slean_ir::decode::{Decoder, LiveObj, View as _};
     use slean_ir::packobj::{PackObj, PackSrc};
+    use slean_ir::types::{Callable as _, Decl, Terminal};
     use slean_pack::format::Ref;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-decode-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -995,6 +1043,20 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
             from_pack == from_object,
             "{f}: decoded from the pack as built"
         );
+        // (without its body: what a caller goes by, and of an extern all)
+        let alone = Decoder::new().without_body(live, Some(f.clone())).unwrap();
+        let callers = |d: &Decl| {
+            let (params, ty) = (d.params().to_vec(), d.result_type().clone());
+            (d.name().clone(), params, ty, d.ext().map(<[_]>::to_vec))
+        };
+        assert!(callers(&alone) == callers(&from_object), "{f}");
+        let is_right = match &alone {
+            Decl::Fdecl { body, .. } => {
+                body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable)
+            }
+            Decl::Extern { .. } => alone == from_object,
+        };
+        assert!(is_right, "{f}: its body");
     }
     let (first, other) = (&decls[0], &decls[1]);
     let Ref::Value(r) = first.r else { panic!() };
@@ -1173,6 +1235,67 @@ fn what_waits_is_built_by_the_value_that_is_read() {
     before_read(last, None, entries.as_obj());
     assert_eq!(deferred().len(), 0);
     assert!(built(LArray::from_obj(waits.clone())).len() > 1000);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR72: a thread that has looked through an array of all modules' entries for Lean's code keeps it, and doesn't look through it again. An array that it can't keep unchanged, since nobody else
+/// has it, is looked through each time: with other entries in it, which wait, these are built. So are those of an array that lies where another one lay.
+#[test]
+fn an_array_that_can_change_is_looked_through_again() {
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{build_in_state, is_deferred_marker};
+    let dir = std::env::temp_dir().join(format!("slean-pack-looked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if prelude_pack(&dir, ("Init.Tactics", "Init/Tactics")).is_none() {
+        return;
+    }
+    let ir = ["Init.Prelude", "Init.Tactics"].map(|m| read_in(&dir, m, true, 2));
+    let parts = ir.iter().flat_map(|parts| parts.iter());
+    let arrays = parts.flat_map(|p| p.fst().entries().iter().cloned().collect::<Vec<_>>());
+    let waiting = arrays.map(|e| e.snd().clone()).filter(is_deferred_marker);
+    let waiting: Vec<LArray<Obj>> = waiting.collect();
+    let [first, second, third, ..] = &waiting[..] else {
+        panic!("{} arrays that wait", waiting.len())
+    };
+    let state =
+        |of: &LArray<LArray<Obj>>| Obj::new_ctor_from(0, [of.as_obj().clone(), Obj::boxed(0)], &[]);
+
+    // nobody else has it: it's changed in its place
+    let mine = LArray::from_vec(vec![LArray::<Obj>::new()]);
+    let at = mine.as_obj().addr();
+    let whole = Obj::new_ctor_from(0, [mine.into_obj(), Obj::boxed(0)], &[]);
+    build_in_state(&whole, true);
+    let mut mine = LArray::<LArray<Obj>>::from_obj(whole.ctor().expect("a state").field(0).clone());
+    drop(whole);
+    mine.make_mut().set(0, first.clone());
+    assert_eq!(mine.as_obj().addr(), at);
+    let whole = Obj::new_ctor_from(0, [mine.into_obj(), Obj::boxed(0)], &[]);
+    assert!(is_deferred_marker(first));
+    build_in_state(&whole, true);
+    assert!(!is_deferred_marker(first));
+
+    // somebody else has it: the thread has it from the first look on, and who changes it gets a copy
+    let mut ours = LArray::from_vec(vec![LArray::<Obj>::new()]);
+    let whole = state(&ours);
+    assert_eq!(ours.as_obj().rc(), 2);
+    for _ in 0..2 {
+        build_in_state(&whole, true);
+        assert_eq!(ours.as_obj().rc(), 3);
+    }
+    drop(whole);
+    let at = ours.as_obj().addr();
+    ours.make_mut().set(0, second.clone());
+    assert_ne!(ours.as_obj().addr(), at);
+    build_in_state(&state(&ours), true);
+    assert!(!is_deferred_marker(second));
+
+    // what an extension has made of its entries, where it's these alone, goes the same way
+    let theirs = LArray::from_vec(vec![third.clone()]).into_obj();
+    let whole = Obj::new_ctor_from(0, [theirs.clone(), theirs], &[]);
+    build_in_state(&whole, false);
+    assert!(!is_deferred_marker(third));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

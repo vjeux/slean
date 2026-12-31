@@ -18,18 +18,22 @@
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into
 /// slean-lean's port at startup.
 mod cadical_search;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
 mod deferred_init;
 mod gc;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
 mod lake_worker;
 mod repl;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(feature = "slean-runtime")]
+mod sessions;
+#[cfg(feature = "slean-runtime")]
 mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
+mod check;
+mod check_queue;
+mod expected;
 mod tools;
-mod verify_batch;
 
 use slean_base::toolchain::Toolchain;
 use std::io::Write;
@@ -112,7 +116,7 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
         .is_some_and(|p| slean_rt::io::tool_named(p, &["repl"]).is_some())
 }
 
-/// spec 004 FR26: the first argument of a process that slean starts for one of its own commands (`repl`'s and `verify-batch`'s workers), before the
+/// spec 004 FR26: the first argument of a process that slean starts for one of its own commands (`repl`'s and `check`'s workers), before the
 /// command, which no file's name is taken for then ([`names_a_file`]).
 pub(crate) const COMMAND: &str = "--slean-command";
 
@@ -152,6 +156,17 @@ fn set_up_a_program(frontend: fn()) {
     });
 }
 
+/// Writes what a command of xtask's has `said`, or why it couldn't. Its exit code.
+fn said(said: Result<String, String>) -> i32 {
+    match said {
+        Ok(all) => i32::from(std::io::stdout().write_all(all.as_bytes()).is_err()),
+        Err(e) => {
+            eprintln!("slean: {e}");
+            1
+        }
+    }
+}
+
 /// `--slean-library-objects DIR THERE SEARCH` (spec 035 FR50): see [`main`].
 fn library_objects(args: &[String]) -> Result<(), String> {
     let [dir, there, search] = args else {
@@ -160,7 +175,10 @@ fn library_objects(args: &[String]) -> Result<(), String> {
     let there = std::fs::read_to_string(there).map_err(|e| format!("{there}: {e}"))?;
     let there = there.lines().map(str::to_string).collect();
     let search = [std::path::PathBuf::from(search)];
-    for object in slean_ir::jit::rest::objects(&there, &search, std::path::Path::new(dir))? {
+    let dir = std::path::Path::new(dir);
+    let mut objects = slean_ir::jit::rest::objects(&there, &search, dir)?;
+    objects.extend(slean_ir::jit::rest::constants(&there, &search, dir)?);
+    for object in objects {
         println!("{}", object.display());
     }
     Ok(())
@@ -299,12 +317,12 @@ fn run() -> i32 {
             return repl::main(&rest);
         }
         // Many independent files checked in one warm process per header (spec 033).
-        Some("verify-batch") => {
+        Some("check") => {
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            return verify_batch::main(&rest);
+            return check::main(&rest);
         }
         Some("--slean-library-objects") => {
             // spec 035 FR50 (`cargo xtask slean`): `--slean-library-objects DIR THERE SEARCH`, the objects in DIR of what
@@ -322,6 +340,19 @@ fn run() -> i32 {
                 }
             };
         }
+        // spec 035 FR10 (`cargo xtask slean`): `--slean-library-names SEARCH`, the names that official Lean's shared libraries have of the modules in SEARCH.
+        Some("--slean-library-names") if args.len() == 3 => {
+            return said(slean_ir::jit::leans::listed(&[args[2].clone().into()]));
+        }
+        // `--slean-library-asked SEARCH [N]`: that each of them, or of the functions each Nth one, has an answer, as a user's library asks for it: `Lean`'s modules are
+        // initialized then, `Lake`'s aren't.
+        #[cfg(feature = "slean-runtime")]
+        Some("--slean-library-asked") if args.len() == 3 || args.len() == 4 => {
+            let nth = args.get(3).and_then(|n| n.to_str()?.parse().ok());
+            let search = [args[2].clone().into()];
+            let asked = || slean_ir::jit::leans::asked(&search, nth.unwrap_or(1));
+            return said(slean_rt::startup::init_runtime().and_then(|()| asked()));
+        }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
             let rest: Vec<String> = args[2..]
@@ -333,14 +364,14 @@ fn run() -> i32 {
         _ => {}
     }
     // spec 031 FR66: the worker slean's `lake build` runs its modules in.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(feature = "slean-runtime")]
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
         return lake_worker::main();
     }
-    // spec 031 FR66: a `lean` without the worker (not Linux, or without slean's runtime) says so,
+    // spec 031 FR66: a `lean` without the worker (without slean's runtime) says so,
     // and its `lake build` runs each module in a `lean` of its own (GitHub #2: asked anyway, macOS
     // printed lean's usage).
-    #[cfg(not(all(target_os = "linux", feature = "slean-runtime")))]
+    #[cfg(not(feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == "--lake-worker") {
         println!("unsupported");
         return 0;
@@ -351,7 +382,7 @@ fn run() -> i32 {
         slean_rt::ending::at_exit(write_region_stats);
     }
     // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(feature = "slean-runtime")]
     if deferred_init::is_watchdog(&args) {
         slean_rt::startup::set_initializer(deferred_init::initialize);
     }
@@ -483,7 +514,7 @@ mod command_name_tests {
             named("/t/bin/lean", "repl"),
             named("/t/bin/slean", "repl"),
             named("lean", "gc"),
-            named("lean", "verify-batch"),
+            named("lean", "check"),
             super::names_a_file("lean".as_ref(), "--slean-version"),
         ];
         std::fs::remove_dir_all(&dir).unwrap();

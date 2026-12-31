@@ -202,7 +202,8 @@ pub(super) fn wrong(
         let own = std::fs::read_to_string(&own).unwrap_or_default();
         for (library, _, needs) in LIBRARIES {
             for (module, _) in MODULES {
-                let file = format!("{library}/{module}.lean: ");
+                let file = Path::new(library).join(format!("{module}.lean: "));
+                let file = file.display().to_string();
                 if own.lines().any(|l| l.contains(&file)) != needs {
                     let had = if needs { "no process" } else { "a process" };
                     wrong.push(format!("{side}, {library}.{module} had {had} of its own"));

@@ -17,18 +17,24 @@ paths one after the other, each chosen by what those before held: so does lookin
 `Place::read`, `Module::read`, and what's read of its files later), and so does all of an object's making. Nothing is said of what the work
 does with what it reads. What's read through a file's mapping was read at the last moment when the path was that file.
 
+Modules may be read before the making comes to them, many at once, each by a thread of its own: `Holds` asks of a reading that somebody has done it, by whomever and whenever, and `Took` that
+each module that was taken is current when the object is made. Which modules are taken, and in which order, goes by the making alone.
+
 | here | in the code | as read |
 |---|---|---|
 | the moment `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::begin` | `8979d1f2` |
-| `Holds`: somebody has read it, or whoever asks does; `Current` by the reading itself, where its `at` isn't before `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::get` | `cba617c1` |
-| `work`: a module's reading, every file noted before it | `engines/slean-ir/src/fileenv/modules.rs` `Modules::module` | `5d970dd4` |
+| `Holds`: somebody has read it, or whoever asks does; `Current` by the reading itself, where its `at` isn't before `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::get` | `bc4a9634` |
+| the same: what somebody has read, for one who won't read it himself | `engines/slean-ir/src/fileenv/modules.rs` `Modules::known` | `5058d916` |
+| `work`: a module's reading, every file noted before it | `engines/slean-ir/src/fileenv/modules.rs` `Modules::module` | `0ad75737` |
 | `work`: which directory a package is in | `engines/slean-ir/src/fileenv/modules.rs` `Modules::dir` | `dcae1be0` |
 | `noted`: what a path is, before it's asked for more | `engines/slean-ir/src/fileenv/modules.rs` `Asked::noted` | `2c162f62` |
 | `noted` | `engines/slean-ir/src/fileenv/modules.rs` `Noted::of` | `55aacfcf` |
 | `tells` | `engines/slean-ir/src/fileenv/modules.rs` `Noted::shows` | `730a7afa` |
 | `Current`: each path is still what it was | `engines/slean-ir/src/fileenv/modules.rs` `Noted::is_same` | `3f76facc` |
 | `Current`: somebody has looked since, or does now | `engines/slean-ir/src/fileenv/modules.rs` `Modules::is_since` | `7897ffaa` |
-| `take`: a module that others have, or one that it reads itself | `engines/slean-ir/src/fileenv.rs` `FileEnv::add` | `7ea27743` |
+| the same: whether what was read last will do for whoever asks; without a `since` he looks at the end (`Took`) | `engines/slean-ir/src/fileenv/modules.rs` `Modules::will_do` | `c734e49c` |
+| `take`: a module that others have, or one that it reads itself | `engines/slean-ir/src/fileenv.rs` `FileEnv::add` | `088f25d5` |
+| the same: those that nobody has read yet are read at once, by as many threads as are free, before the making comes to them | `engines/slean-ir/src/fileenv.rs` `FileEnv::reads_with_its_imports` | `65c97b13` |
 | `take`: a package's directory | `engines/slean-ir/src/fileenv.rs` `FileEnv::dir_of` | `4f947370` |
 | `Took`: each module that was taken is current at the end | `engines/slean-ir/src/fileenv.rs` `FileEnv::is_as_its_files` | `5d6befb1` |
 | `making`; and again, where `Took` isn't so, each module `Current` as it's taken | `engines/slean-ir/src/exe_object.rs` `module_object_among` | `d3ded11d` |

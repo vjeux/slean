@@ -34,7 +34,7 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
 - `-- by-definition: why`: the same for every version: stock Lean's answer isn't asked, and slean is held to the `.out` file.
 - `-- skip-leanchecker`: skip official `leanchecker` `.olean` replay (for files that only run `#eval` meta probes).
 - `-- strict-refuses: why`: neither stock Lean nor its `leanchecker` says what is wrong with the file: an `example` is in no
-  module, and has no name that `#print axioms` could be asked about. slean's `verify-batch --strict` must refuse it. (It gets
+  module, and has no name that `#print axioms` could be asked about. `slean check --strict` must refuse it. (It gets
   all the files in one batch, forward and backward, and must say `ok` of those that both accept and whose `#print axioms`
   lines name no axiom but Lean's three.)
 

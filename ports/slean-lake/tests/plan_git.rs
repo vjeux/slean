@@ -7,7 +7,7 @@
 #[path = "../src/plan/git.rs"]
 mod git;
 
-use slean_base::file::FileId;
+use slean_base::file::Seen;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -458,9 +458,9 @@ fn unseen(place: &Place, (name, kind, make): &(&str, Kind, fn(&Place))) -> Vec<S
         let Ok(observed) = observed else { continue };
         bounded += 1;
         let after = place.answers(&repo);
-        let holds = observed.iter().all(|(path, follow, stamp)| {
+        let holds = observed.iter().all(|(path, follow, is)| {
             use std::os::unix::ffi::OsStrExt as _;
-            FileId::at(Path::new(std::ffi::OsStr::from_bytes(path)), *follow) == *stamp
+            Seen::at(Path::new(std::ffi::OsStr::from_bytes(path)), *follow) == *is
         });
         if before != after && holds {
             wrong.push(format!(

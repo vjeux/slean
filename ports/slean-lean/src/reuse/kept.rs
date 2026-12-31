@@ -53,11 +53,17 @@ fn is_moved(ext: Fp) -> bool {
 }
 
 /// The command being elaborated changes the state of the extension with the key `ext` by a function, which can make anything of what's
-/// there. Where slean writes into that state itself after an edit (FR3), nobody can say what the function would have made of it.
+/// there: what it makes of one name can go by what's there of another, so it has read all of the state (spec 043 FR40). Where slean writes into that state itself after an edit (FR3), nobody
+/// can say what the function would have made of it.
 pub fn changed_by_a_function(ext: Fp) {
-    if slean_record::active() && is_moved(ext) {
+    if !slean_record::active() {
+        return;
+    }
+    if is_moved(ext) {
         super::batch::log("a command changes places that move by a function");
         slean_record::record(Read::Volatile, 0);
+    } else if super::lean::is_told_by_name(ext) {
+        slean_record::record_ext(ext);
     }
 }
 

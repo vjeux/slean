@@ -64,7 +64,7 @@ const THREADS: &[(&str, usize, &str)] = &[
         "STAYS: waits for a child process's end",
     ),
     (
-        "engines/slean-rt-core/src/runs_linux.rs",
+        "engines/slean-rt-core/src/runs/end.rs",
         1,
         "STAYS: ends a run whose process is over",
     ),
@@ -187,6 +187,7 @@ const SESSION_CRATES: &[&str] = &[
     "slean-meta-arena",
     "slean-pack",
     "slean-record",
+    "slean-reuse",
     "slean-rt-core",
 ];
 

@@ -5,12 +5,12 @@ defaultTargets = ["Held", "Order"]
 [[lean_lib]]
 name = "Held"
 precompileModules = true
-moreLinkArgs = ["-lm"]
+moreLinkArgs = ["-L."]
 
 [[lean_lib]]
 name = "Order"
 precompileModules = true
-moreLinkArgs = ["-lm"]
+moreLinkArgs = ["-L."]
 
 [[lean_lib]]
 name = "Checks"

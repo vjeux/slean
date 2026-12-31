@@ -10,7 +10,7 @@ use lean_obj::{LString, Obj, Value};
 pub fn string_foldl_impl(f: Obj, init: LString, s: LString) -> LString {
     let f = Closure::cast_ref(&f);
     let mut acc = init.into_obj();
-    for c in s.as_str().chars() {
+    for (_, c) in slean_rt::string::characters(&s) {
         acc = f.apply2(acc, Obj::boxed(c as usize));
     }
     LString::from_obj(acc)

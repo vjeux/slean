@@ -1052,8 +1052,9 @@ impl Unpacked {
         sigs: &own::Sigs,
         granted: &dyn Fn(&Name) -> Granted,
     ) -> Verdict {
-        let untouched = sigs(old.name()).map_or(Vec::new(), |s| s.untouched);
-        let held = sigs(old.name()).map_or(Vec::new(), |s| s.held);
+        let me = sigs(old.name());
+        let untouched = me.as_ref().map_or(Vec::new(), |s| s.untouched.clone());
+        let held = me.map_or(Vec::new(), |s| s.held.clone());
         let Some(state) = state.state(old.params(), &untouched, &held) else {
             return Verdict::of((Err("other state".into()), Default::default()));
         };

@@ -5,6 +5,7 @@
 //! A module's initializers ([`module_init!`]) run its init steps, whose table has their init
 //! functions: the ports' `#[lean_export]` entries (spec 002 FR22).
 
+use lean_obj::ffi::sets;
 use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 use std::sync::atomic::Ordering;
@@ -351,15 +352,15 @@ pub unsafe fn run_steps(steps: &[Step], builtin: Option<BuiltinRun>) -> Option<*
                     Store::None => {}
                     Store::Obj(g) => {
                         lean_mark_persistent(b);
-                        *g = b;
+                        sets(g, b)
                     }
-                    Store::U8(g) => *g = lean_unbox(b) as u8,
-                    Store::U16(g) => *g = lean_unbox(b) as u16,
-                    Store::U32(g) => *g = lean_unbox(b) as u32,
-                    Store::U64(g) => *g = lean_unbox_uint64(b),
-                    Store::Usize(g) => *g = lean_unbox_usize(b),
-                    Store::F32(g) => *g = lean_unbox_float32(b),
-                    Store::F64(g) => *g = lean_unbox_float(b),
+                    Store::U8(g) => sets(g, lean_unbox(b) as u8),
+                    Store::U16(g) => sets(g, lean_unbox(b) as u16),
+                    Store::U32(g) => sets(g, lean_unbox(b) as u32),
+                    Store::U64(g) => sets(g, lean_unbox_uint64(b)),
+                    Store::Usize(g) => sets(g, lean_unbox_usize(b)),
+                    Store::F32(g) => sets(g, lean_unbox_float32(b)),
+                    Store::F64(g) => sets(g, lean_unbox_float(b)),
                 }
                 lean_dec_ref(res);
             },
@@ -386,12 +387,71 @@ pub unsafe fn run_steps(steps: &[Step], builtin: Option<BuiltinRun>) -> Option<*
                 // SAFETY: `v` is an owned object; `global` the constant's global.
                 unsafe {
                     lean_mark_persistent(v);
-                    *global = v;
+                    sets(global, v);
                 }
             }
         }
     }
     None
+}
+
+#[cfg(test)]
+mod steps_tests {
+    use super::*;
+
+    use std::sync::atomic::{AtomicPtr, AtomicU8, AtomicU64, Ordering::Acquire};
+
+    unsafe extern "C" fn an_object() -> *mut lean_object {
+        // SAFETY: a new string, in an IO result.
+        unsafe { lean_io_result_mk_ok(lean_mk_string(c"set".as_ptr())) }
+    }
+    unsafe extern "C" fn a_byte() -> *mut lean_object {
+        // SAFETY: a scalar, in an IO result.
+        unsafe { lean_io_result_mk_ok(lean_box(0xab)) }
+    }
+    unsafe extern "C" fn a_float() -> *mut lean_object {
+        // SAFETY: a boxed number, in an IO result.
+        unsafe { lean_io_result_mk_ok(lean_box_float(-0.5)) }
+    }
+
+    /// spec 002 FR5: each step sets its constant's variable, and nothing beside it.
+    #[test]
+    fn a_step_sets_its_constants_variable_alone() {
+        static OBJECT: AtomicPtr<lean_object> = AtomicPtr::new(std::ptr::null_mut());
+        static BYTES: [AtomicU8; 2] = [AtomicU8::new(0), AtomicU8::new(0xff)];
+        static FLOAT: AtomicU64 = AtomicU64::new(0);
+        static BOXED: AtomicPtr<lean_object> = AtomicPtr::new(std::ptr::null_mut());
+        let steps = [
+            Step::Init {
+                run: an_object,
+                store: Store::Obj(OBJECT.as_ptr()),
+            },
+            Step::Init {
+                run: a_byte,
+                store: Store::U8(BYTES[0].as_ptr()),
+            },
+            Step::Init {
+                run: a_float,
+                store: Store::F64(FLOAT.as_ptr().cast()),
+            },
+            Step::Boxed {
+                global: BOXED.as_ptr(),
+                value: Lit::U32(125),
+            },
+        ];
+        // SAFETY: each one's function gives a value of its variable's type.
+        assert!(unsafe { run_steps(&steps, None) }.is_none());
+        assert_eq!(
+            BYTES.each_ref().map(|byte| byte.load(Acquire)),
+            [0xab, 0xff]
+        );
+        assert_eq!(f64::from_bits(FLOAT.load(Acquire)), -0.5);
+        assert_eq!(lean_unbox(BOXED.load(Acquire)), 125);
+        // SAFETY: the string that the step has set.
+        let text =
+            unsafe { std::ffi::CStr::from_ptr(lean_string_cstr(OBJECT.load(Acquire)).cast()) };
+        assert_eq!(text, c"set");
+    }
 }
 
 #[cfg(test)]

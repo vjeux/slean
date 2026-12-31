@@ -4,7 +4,7 @@
 
 use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use slean_ir::abi::{self, Boxed, Held, Obj};
@@ -78,6 +78,12 @@ const READ_BEFORE: u32 = 104;
 
 /// The number of [`decls`]' function that gives a copy of its object of 5 fields, with field 0 in the place of field 1.
 const COPIED: u32 = 105;
+
+/// The number of [`decls`]' function that reads fields 1, 2, 0 and once more 1 right behind each other, and gives a new object with what it got.
+const TOGETHER: u32 = 106;
+
+/// The same as [`TAKEN_APART`] that reads both fields before it lets go of the first of them.
+const APART_TOGETHER: u32 = 107;
 
 fn read(x: u32, i: u32) -> Instr {
     Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))
@@ -170,10 +176,12 @@ fn decls() -> Arc<Decls> {
     let shared = || (vec![r(6, 0), inc(6), dec(1)], 6);
     let taken = [lost(), vec![r(2, 0), Instr::Del(1)]].concat();
     let let_go = [lost(), vec![r(3, 0), dec(3), Instr::Del(1), zero]].concat();
+    let together = vec![r(4, 1), r(2, 0), dec(4), Instr::Del(1)];
     let read_before = [lost(), vec![Instr::Del(1)]].concat();
     let apart = [
         (TAKEN_APART, taken_apart(vec![], (taken, 2), shared())),
         (LET_GO, taken_apart(vec![], (let_go, 2), shared())),
+        (APART_TOGETHER, taken_apart(vec![], (together, 2), shared())),
         (
             READ_BEFORE,
             taken_apart(vec![r(2, 0)], (read_before, 2), (vec![inc(2), dec(1)], 2)),
@@ -187,16 +195,31 @@ fn decls() -> Arc<Decls> {
         ssize: 0,
     };
     let fields = [2, 2, 3, 4, 5].map(Arg::Var).to_vec();
-    let new = Instr::Vdecl(6, IrType::Object, Expr::Ctor(five, fields));
+    let new = Instr::Vdecl(6, IrType::Object, Expr::Ctor(five.clone(), fields));
     let taken = [(2, 0), (3, 2), (4, 3), (5, 4)].into_iter();
     let taken = taken.flat_map(|(x, i)| [r(x, i), inc(x)]);
     let copied = FnBody {
         instrs: taken.chain([inc(2), new]).collect(),
         term: Terminal::Ret(Arg::Var(6)),
     };
+    let four = CtorInfo {
+        name: Name::from_dotted("Test.Four.mk"),
+        size: 4,
+        ..five.clone()
+    };
+    let reads = [(2, 1), (3, 2), (4, 0), (5, 1)].map(|(x, i)| r(x, i));
+    let new = Expr::Ctor(four, [2, 3, 4, 5].map(Arg::Var).to_vec());
+    let new = [2, 3, 4, 5]
+        .map(inc)
+        .into_iter()
+        .chain([Instr::Vdecl(6, IrType::Object, new)]);
+    let together = FnBody {
+        instrs: reads.into_iter().chain(new).collect(),
+        term: Terminal::Ret(Arg::Var(6)),
+    };
     Arc::new(Decls(
         bodies
-            .chain([(COPIED, copied)])
+            .chain([(COPIED, copied), (TOGETHER, together)])
             .chain(matched)
             .chain(apart)
             .map(|(i, body)| {
@@ -204,7 +227,7 @@ fn decls() -> Arc<Decls> {
                     name: field(i),
                     params: vec![Param {
                         x: 1,
-                        borrow: ![TAKEN_APART, LET_GO, READ_BEFORE].contains(&i),
+                        borrow: ![TAKEN_APART, LET_GO, READ_BEFORE, APART_TOGETHER].contains(&i),
                         ty: IrType::Object,
                     }],
                     ty: IrType::TObject,
@@ -234,9 +257,17 @@ fn told_with(value: Obj) -> Vec<(usize, u32)> {
     .collect()
 }
 
+/// What whoever is told under the number [`MADE`] puts into field 1 of that object, if it's not 0: as an import's map is made when somebody first reads it.
+static MAKES: AtomicUsize = AtomicUsize::new(0);
+
 fn tell(number: u32, o: Obj, value: Obj) {
     let told = (o as usize, number, value as usize);
     TOLD.lock().unwrap().push(told);
+    let made = MAKES.load(Ordering::Relaxed);
+    if number == MADE && made != 0 {
+        // SAFETY: a live object with 3 fields, which nobody else has, and an array that's never freed.
+        unsafe { abi::lean_ctor_set(o, 1, made as Obj) };
+    }
 }
 
 /// A constructor object with fields 100, 101, … and `scalars` bytes of others.
@@ -409,6 +440,7 @@ fn reads_of_a_watched_field_are_told() {
     }
 
     told_by_what_it_holds(&env);
+    told_of_reads_behind_each_other(&env);
     nobody_looks_into_what_lost_a_part(&env);
     told_where_a_function_has_all_of_it();
 
@@ -425,6 +457,10 @@ const MOVES: u32 = 24;
 
 /// The first of the numbers under which fields are watched for functions that go through objects whatever they are.
 const WHOLE: u32 = 30;
+
+/// The first of the numbers under which fields are watched that are read right behind each other, and that of one whose watcher makes what's in it.
+const BEHIND: u32 = 40;
+const MADE: u32 = 50;
 
 /// The numbers under which a file's map is watched, by its text and by its array; a pair of two constructors' objects, the second of which may be `box(0)`,
 /// by its first; three such fields, whose code is too large to ask in place; and three fields the first of which is a number.
@@ -589,6 +625,94 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
     }
 }
 
+/// spec 043 FR20: code asks once about reads of one object that are right behind each other, before the first of them, by one multiplication of its header and one
+/// comparison. Whoever is told of what they read is told the same as by the interpreter, which asks at each read: of objects of many shapes, watched and not, with
+/// many things in them, and in the same order. And where the first who's told makes what the field holds, the function gets that at each of its reads.
+fn told_of_reads_behind_each_other(env: &Arc<Decls>) {
+    static AN_ARRAY: [Held; 1] = [holds(1, abi::LeanArray, abi::LeanArray, Boxed::None)];
+    static OR_NONE: [Held; 1] = [holds(2, 0, abi::LeanMaxCtorTag, Boxed::Zero)];
+    static BOTH: [Held; 2] = [
+        holds(0, abi::LeanString, abi::LeanString, Boxed::None),
+        holds(2, abi::LeanMPZ, abi::LeanMPZ, Boxed::Any),
+    ];
+    // (as a map that waits has something of slean's own there)
+    static A_TEXT: [Held; 1] = [holds(2, abi::LeanString, abi::LeanString, Boxed::None)];
+    let last = abi::LeanMaxCtorTag;
+    let shapes: [(u32, u8, u8, usize, &'static [Held]); 10] = [
+        (1, 0, 3, 1, &AN_ARRAY),
+        (2, 0, 3, 1, &OR_NONE),
+        (1, 0, 4, 0, &BOTH),
+        (1, 0, 4, 0, &AN_ARRAY),
+        (2, 0, 5, 1, &OR_NONE),
+        (1, 0, 5, 1, &BOTH),
+        (0, 0, 8, 9, &[]),
+        (2, 0, 8, 1, &BOTH),
+        (2, last, 3, 0, &OR_NONE),
+        (1, last, 3, 0, &A_TEXT),
+    ];
+    let all = (BEHIND..).zip(shapes);
+    let all = all.map(|(number, (field, tag, objs, scalars, known_by))| Watched {
+        field,
+        header: header(tag, objs, scalars),
+        known_by,
+        number: if tag == last && field == 1 {
+            MADE
+        } else {
+            number
+        },
+        moves: true,
+        whole: false,
+    });
+    // (the functions that read one of these alone are compiled by now, and tell of fewer)
+    let _ = watch(&all.collect::<Vec<_>>(), tell);
+    let (zero, number) = (abi::lean_box(0), abi::lean_box(7));
+    let (text, array, some) = (text(), array(), object(1, 1, 0));
+    let values = [zero, number, text, array, some];
+    let runs = ways(env, TOGETHER);
+    let took = || std::mem::take(&mut *TOLD.lock().unwrap());
+    let mut told_of = HashMap::new();
+    for (tag, objs) in [0, 1, 3, last.into()]
+        .into_iter()
+        .flat_map(|tag| (3..=9).map(move |n| (tag, n)))
+    {
+        for (scalars, held) in (0..3 * 125).map(|k| ([0, 1, 9][k / 125], k % 125)) {
+            let held = [held / 25, held / 5 % 5, held % 5].map(|k| values[k]);
+            let o = of(tag, &[&held[..], &vec![number; objs - 3]].concat(), scalars);
+            let mut told = runs.iter().map(|(how, run)| {
+                let new = run(o);
+                // SAFETY: a new object with four fields.
+                let got = [0, 1, 2, 3].map(|i| unsafe { abi::lean_ctor_get(new, i) });
+                assert_eq!(got, [1, 2, 0, 1].map(|i| held[i]), "what's read, {how}");
+                (*how, took())
+            });
+            let (_, first) = told.next().expect("one way");
+            for (how, others) in told {
+                assert_eq!(first, others, "{tag}, {objs}, {scalars}, {held:?}: {how}");
+            }
+            (first.iter()).for_each(|(_, number, _)| *told_of.entry(*number).or_insert(0) += 1);
+        }
+    }
+    let all = (BEHIND..BEHIND + 9).chain([MADE]);
+    assert!(
+        all.into_iter().all(|n| told_of.contains_key(&n)),
+        "{told_of:?}"
+    );
+    // Who's told first makes the array, and the function has it at both reads of the field.
+    // SAFETY: a live object, which nobody else knows.
+    unsafe { (*array).m_rc = 0 };
+    MAKES.store(array as usize, Ordering::Relaxed);
+    for (how, run) in &runs {
+        let new = run(of(last.into(), &[number, zero, text], 0));
+        // SAFETY: a new object with four fields.
+        let got = [0, 1, 2, 3].map(|i| unsafe { abi::lean_ctor_get(new, i) });
+        assert_eq!(got, [array, text, number, array], "{how}");
+        let told = took().into_iter().map(|(_, number, value)| (number, value));
+        let expected = [zero, array].map(|value| (MADE, value as usize));
+        assert_eq!(told.collect::<Vec<_>>(), expected, "{how}");
+    }
+    MAKES.store(0, Ordering::Relaxed);
+}
+
 /// spec 043 FR34: a function that goes through an object whatever it is has all of its fields. Whoever watches a field for that is told of
 /// it, in each object that holds what the structure is known by, and nobody else is.
 fn told_where_a_function_has_all_of_it() {
@@ -642,6 +766,7 @@ fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
     // (whether the object is told where nothing else holds it)
     for (i, alone) in [
         (TAKEN_APART, Some(false)),
+        (APART_TOGETHER, Some(false)),
         (LET_GO, None),
         (READ_BEFORE, Some(true)),
     ] {

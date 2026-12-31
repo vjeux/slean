@@ -10,10 +10,12 @@
 //! environments; code of the current module's declarations lives as long as its `LeanEnv`. The
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure
 //! contexts and stub declarations) is the few audited blocks left.
+mod ahead;
 pub mod dynlib;
 mod runtime;
 
 use slean_base::code_exts::CodeExt;
+use slean_base::shares::Shares;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_rt::containers::asked;
 
@@ -117,6 +119,12 @@ fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>) -> LNa
         }
         o
     })
+}
+
+/// The Lean `Name` object of the function's name `f` for one question, which it goes with. ([`name_obj`]'s is there for good, as the name's id is.) It isn't counted in
+/// heartbeats either.
+fn name_obj_for_now(f: &Name) -> LName {
+    abi::without_heartbeats(|| f.parts().fold(LName::anonymous(), lean_types::names::with))
 }
 
 /// The name of the (borrowed) Lean `Name` object `n`.
@@ -550,6 +558,14 @@ fn name_id(o: &LObj) -> FnId {
     known.unwrap_or_else(|| intern(&decode_name(o)))
 }
 
+/// The function's name that the (borrowed) Lean `Name` object `o` is, for a question that many names are asked of once: one that has no id gets none by that
+/// ([`name_id`]), for that's there for good.
+fn name_for_now(o: &LObj) -> Name {
+    let hash = slean_rt::containers::name::hash_of(o);
+    let known = slean_ir::code::interned_as(hash, |n| name_obj_eq(o, n));
+    known.map_or_else(|| decode_name(o), |id| name_of(id).clone())
+}
+
 /// The name object of the `Decl` object `d` (its field 0).
 fn decl_name_obj(d: &LObj) -> &LObj {
     match d.ctor() {
@@ -611,9 +627,7 @@ fn gives_what_it_names(d: &LObj) {
         Ok(slean_ir::types::Decl::Fdecl { body, .. }) => {
             let mut named = Vec::new();
             body.callees(&mut named);
-            named
-                .iter()
-                .for_each(|f| asked::code_of(&name_obj(intern(&f.plain()))));
+            named.iter().for_each(is_given);
         }
         Ok(slean_ir::types::Decl::Extern { .. }) => {}
         Err(_) => asked::everything("a function whose code can't be read"),
@@ -720,10 +734,7 @@ type PackCodeKey = (slean_base::serial::Serial, u32, World);
 /// spec 015 FR64: the codes decoded from imported declarations' pack rows, never dropped (as a
 /// persistent `Decl` object is not). spec 015 FR73: a pack's key is its content's, the same for a
 /// module built again after an edit of a module it imports only, so the world is part of it.
-fn pack_codes() -> &'static RwLock<FxMap<PackCodeKey, Arc<Code>>> {
-    static P: OnceLock<RwLock<FxMap<PackCodeKey, Arc<Code>>>> = OnceLock::new();
-    P.get_or_init(Default::default)
-}
+static PACK_CODES: Shares<PackCodeKey, Arc<Code>> = Shares::new();
 
 /// spec 015 FR64: the code of the IR declaration `name` at value row `d` of the pack at `path`
 /// (`id` at the import) in the world `world` of its module, the names in whose body are `names`,
@@ -740,7 +751,7 @@ fn pack_code_at(
 ) -> Option<Arc<Code>> {
     let src = decoded_pack(path, id)?;
     let key = (src.serial(), d, world);
-    let known = pack_codes().read().unwrap().get(&key).cloned();
+    let known = PACK_CODES.get(&key);
     if known.is_some() {
         return known;
     }
@@ -751,14 +762,8 @@ fn pack_code_at(
     }
     let code = slean_ir::packobj::pack_decl_code(&src, d, name.clone(), names, is_extern())
         .unwrap_or_else(|e| interp::unreadable(e))?;
-    Some(
-        pack_codes()
-            .write()
-            .unwrap()
-            .entry(key)
-            .or_insert(kept_apart(code, world))
-            .clone(),
-    )
+    let new = kept_apart(code, world);
+    Some(PACK_CODES.change(key, |its| its.or_insert(new).clone()))
 }
 
 /// spec 015 FR60: the code of the declaration `f` with its body, as module `module`'s IR (its
@@ -946,8 +951,7 @@ impl<O: Objects> Modules for LeanEnv<O> {
     fn has_boxed(&self, m: u32, f: &Name) -> Result<bool, String> {
         use slean_ir::types::{Callable as _, has_boxed_version};
         let d = self.find_decl_at(intern(f), false, Some(u64::from(m)));
-        let leans = self.imports().leans[m as usize];
-        let d = d.and_then(|d| decoded_decl(d.as_obj(), leans, || self.is_extern_in(m, f)));
+        let d = d.and_then(|d| signature_of(d.as_obj(), || self.is_extern_in(m, f)));
         Ok(d.is_some_and(|d| has_boxed_version(d.params(), d.result_type(), d.ext())))
     }
 
@@ -1036,27 +1040,28 @@ impl<O: Objects> LeanEnv<O> {
             Some(Owner::Build(_) | Owner::Unclear(_)) => return None,
         }
         let id = intern(f);
-        let mut memo = self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((g, m)) = &*memo
+        let memo = || self.module_memo.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((g, m)) = &*memo()
             && *g == id
         {
             return m.clone();
         }
-        let env = self.env();
-        let opt_idx = asked::by_code(|| {
-            slean_lean::env::environment::get_module_idx_for_q(env, &name_obj(id))
-        });
-        let found = opt_idx.get().and_then(|idx| {
-            let i = idx.to_u64()?;
-            let names = slean_lean::env::environment::module_names(env);
-            let name = names.get(i as usize)?;
-            Some(ImportedModule {
-                idx: i,
-                name: name_id(name.as_obj()),
-            })
-        });
-        *memo = Some((id, found.clone()));
+        // (without the lock: a file that can't be read is left from here)
+        let found = self.module_with_name(&name_obj(id));
+        *memo() = Some((id, found.clone()));
         found
+    }
+
+    /// The first imported module that declares something of the name `f`.
+    fn module_with_name(&self, f: &LName) -> Option<ImportedModule> {
+        let env = self.env();
+        let idx = asked::by_code(|| slean_lean::env::environment::get_module_idx_for_q(env, f));
+        let i = idx.get()?.to_u64()?;
+        let name = slean_lean::env::environment::module_names(env).get(i as usize)?;
+        Some(ImportedModule {
+            idx: i,
+            name: name_id(name.as_obj()),
+        })
     }
 
     /// An imported module's name and its initializer's symbol.
@@ -1143,42 +1148,53 @@ impl<O: Objects> LeanEnv<O> {
     /// spec 003 FR25: what the modules it imports export definitions under.
     fn exports(&self) -> &Exports {
         let imports = self.imports();
+        if let Some(its) = imports.exports.get() {
+            return its;
+        }
+        // (before anybody waits for it: a file that can't be read is left from here, spec 015 FR128)
+        let its = self.sees_exports();
         imports.exports.get_or_init(|| {
-            let mut exports = Exports::default();
-            // (spec 015 FR77: what a library in memory exports is no symbol of this process)
-            let names = slean_lean::env::environment::module_names(self.env());
-            let in_memory = |i: usize| {
-                let library = imports.library.as_ref().zip(names.get(i));
-                library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
-            };
-            let users = |(i, leans): (usize, &bool)| (!leans && !in_memory(i)).then_some(i);
-            for i in imports.leans.iter().enumerate().filter_map(users) {
-                let names = slean_lean::compiler_ir::compiler::export_attr::exported_by(
-                    self.env(),
-                    &Nat::from_u64(i as u64),
-                );
-                for name in names {
-                    let name = name_of(name_id(name.as_obj()));
-                    let name = name.last_str().unwrap_or_default();
-                    if name.contains("initialize_") {
-                        let of = exports.initializers.entry(name.to_string());
-                        of.or_default().push(i as u32);
-                    }
-                    if abi::LIBM_NATIVES.contains(&name) {
-                        exports.maths.get_or_insert_with(|| name.to_string());
-                    } else if exports.all.insert(name.to_string(), i as u32).is_some()
-                        || name.starts_with(slean_base::symbol::OF_A_PACKAGE)
-                    {
-                        exports.shared.insert(name.to_string());
-                    }
-                    if exports.anyones.is_none() && abi::is_called_by_any(name) {
-                        exports.anyones = Some(name.to_string());
-                    }
+            its.log();
+            its
+        })
+    }
+
+    /// [`LeanEnv::exports`], read now.
+    fn sees_exports(&self) -> Exports {
+        let imports = self.imports();
+        let mut exports = Exports::default();
+        // (spec 015 FR77: what a library in memory exports is no symbol of this process)
+        let names = slean_lean::env::environment::module_names(self.env());
+        let in_memory = |i: usize| {
+            let library = imports.library.as_ref().zip(names.get(i));
+            library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
+        };
+        let users = |(i, leans): (usize, &bool)| (!leans && !in_memory(i)).then_some(i);
+        for i in imports.leans.iter().enumerate().filter_map(users) {
+            let names = slean_lean::compiler_ir::compiler::export_attr::exported_by(
+                self.env(),
+                &Nat::from_u64(i as u64),
+            );
+            for name in names {
+                let name = name_of(name_id(name.as_obj()));
+                let name = name.last_str().unwrap_or_default();
+                if name.contains("initialize_") {
+                    let of = exports.initializers.entry(name.to_string());
+                    of.or_default().push(i as u32);
+                }
+                if abi::LIBM_NATIVES.contains(&name) {
+                    exports.maths.get_or_insert_with(|| name.to_string());
+                } else if exports.all.insert(name.to_string(), i as u32).is_some()
+                    || name.starts_with(slean_base::symbol::OF_A_PACKAGE)
+                {
+                    exports.shared.insert(name.to_string());
+                }
+                if exports.anyones.is_none() && abi::is_called_by_any(name) {
+                    exports.anyones = Some(name.to_string());
                 }
             }
-            exports.log();
-            exports
-        })
+        }
+        exports
     }
 
     /// spec 003 FR25: what the code of the process's libraries gets by its names ([`NamesOfLibraries`]). `None` where nothing says
@@ -1391,7 +1407,7 @@ impl<O: Objects> LeanEnv<O> {
     ) -> bool {
         use slean_ir::types::Callable as _;
         let module = self.imported_module(f);
-        let Some((module, d)) = module.and_then(|m| Some((m, self.decoded(f)?))) else {
+        let Some((module, d)) = module.and_then(|m| Some((m, self.signature_alone(f)?))) else {
             return true;
         };
         let gets_another = |c: &str| {
@@ -1438,11 +1454,14 @@ impl<O: Objects> LeanEnv<O> {
         if !asked::by_code(|| extern_attr::is_extern_in(self.env(), &module, &name)) {
             return false;
         }
-        let as_module = |boxed| {
-            let d = self.find_decl_at(f, boxed, Some(m.into()))?;
-            Decoder::new().decl(LiveObj(raw(d.as_obj())), None).ok()
+        let as_module = |boxed| self.find_decl_at(f, boxed, Some(m.into()));
+        let is_boxed = || {
+            let (b, g) = (as_module(true)?, as_module(false)?);
+            let [b, g] = [&b, &g].map(|d| LiveObj(raw(d.as_obj())));
+            let b = Decoder::new().decl(b, None).ok()?;
+            let g = Decoder::new().without_body(g, None).ok()?;
+            Some(slean_ir::jit::boxes(&b, g.name(), &g))
         };
-        let is_boxed = || Some(slean_ir::jit::boxes(&as_module(true)?, &as_module(false)?));
         let is_exported = asked::by_code(|| is_exported_in(self.env(), &module, &name));
         !is_exported || is_boxed().unwrap_or(false)
     }
@@ -1454,6 +1473,13 @@ impl<O: Objects> LeanEnv<O> {
             self.gives(Owner::Library, f),
             || self.is_extern(f),
         )
+    }
+
+    /// That of `f` without its body.
+    fn signature_alone(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        signature_of(self.find_decl(intern(f), false)?.as_obj(), || {
+            self.is_extern(f)
+        })
     }
 
     /// This environment holding its own references, for this thread ([`Owned`]).
@@ -1542,65 +1568,76 @@ impl<O: Objects> LeanEnv<O> {
     /// What the modules this environment imports are, kept with the answers for its header
     /// ([`FoundByImports`]).
     fn imports(&self) -> &Arc<Imports> {
-        self.imports.get_or_init(|| {
-            let header = self.env().base().private().header().as_obj();
-            let known = FOUND_BY_IMPORTS.with(|c| {
-                let c = c.0.read().unwrap();
-                c.held(header.addr()).map(|(_, imports)| imports.clone())
-            });
-            known.unwrap_or_else(|| {
-                let number = slean_lean::compiler_ir::compiler::init_attr::library_of(self.env());
-                let library = slean_ir::library::numbered(number);
-                let mut modules = self.seen_modules();
-                for m in &mut modules {
-                    let has = |l: &Arc<Library>| l.has(name_of(m.name));
-                    if library.as_ref().is_some_and(has) {
-                        m.library = number;
-                    }
-                }
-                let (whose, pack) = self.whose_modules();
-                let mut shared: FxMap<FnId, Vec<u32>> = FxMap::default();
-                for (i, m) in modules.iter().enumerate() {
-                    for t in &m.taken {
-                        let have = shared.entry(t.name).or_insert_with(|| vec![t.by as u32]);
-                        // (a constant's name can be noted twice, its function's IR has it too)
-                        if have.last() != Some(&(i as u32)) {
-                            have.push(i as u32);
-                        }
-                    }
-                }
-                let imports = Arc::new(Imports {
-                    worlds: slean_ir::code::worlds(&modules),
-                    listed: modules
-                        .iter()
-                        .map(|m| m.version.map(|_| m.imports.clone()))
-                        .collect(),
-                    only_code: self.modules_by_code_alone(),
-                    leans: whose.iter().map(|of| *of == Whose::Library).collect(),
-                    toolchains: whose.iter().map(|of| *of != Whose::User).collect(),
-                    pack,
-                    shared,
-                    had: Default::default(),
-                    named: Default::default(),
-                    files: OnceLock::new(),
-                    hidden: Default::default(),
-                    have_two: Default::default(),
-                    codes: modules.iter().map(|_| OnceLock::new()).collect(),
-                    places: OnceLock::new(),
-                    library,
-                    objects: Default::default(),
-                    exports: Default::default(),
-                    names: Default::default(),
-                    kept: Default::default(),
-                });
-                // (at once: each command's environments ask, and working it out takes longer than most of what they ask it for)
-                FOUND_BY_IMPORTS.with(|c| {
-                    let mut c = c.0.write().unwrap();
-                    let held = c.hold(header.addr(), (Shared::new(header.clone()), imports));
-                    held.1.clone()
-                })
+        if let Some(its) = self.imports.get() {
+            return its;
+        }
+        let header = self.env().base().private().header().as_obj();
+        let held = |c: &FoundByImports| {
+            let c = c.0.read().unwrap();
+            c.held(header.addr()).map(|(_, imports)| imports.clone())
+        };
+        // (an import that was there before the sessions was found out for all of them: spec 033 FR2)
+        let known = FOUND_BY_IMPORTS.with(held);
+        let known = known.or_else(|| held(FOUND_BY_IMPORTS.of_process()));
+        // (before anybody waits for it: a file that can't be read is left from here, spec 015 FR128)
+        let its = known.unwrap_or_else(|| {
+            let imports = Arc::new(self.sees_imports());
+            // (at once: each command's environments ask, and working it out takes longer than most of what they ask it for)
+            FOUND_BY_IMPORTS.with(|c| {
+                let mut c = c.0.write().unwrap();
+                let held = c.hold(header.addr(), (Shared::new(header.clone()), imports));
+                held.1.clone()
             })
-        })
+        });
+        self.imports.get_or_init(|| its)
+    }
+
+    /// [`LeanEnv::imports`], worked out now.
+    fn sees_imports(&self) -> Imports {
+        let number = slean_lean::compiler_ir::compiler::init_attr::library_of(self.env());
+        let library = slean_ir::library::numbered(number);
+        let mut modules = self.seen_modules();
+        for m in &mut modules {
+            let has = |l: &Arc<Library>| l.has(name_of(m.name));
+            if library.as_ref().is_some_and(has) {
+                m.library = number;
+            }
+        }
+        let (whose, pack) = self.whose_modules();
+        let mut shared: FxMap<FnId, Vec<u32>> = FxMap::default();
+        for (i, m) in modules.iter().enumerate() {
+            for t in &m.taken {
+                let have = shared.entry(t.name).or_insert_with(|| vec![t.by as u32]);
+                // (a constant's name can be noted twice, its function's IR has it too)
+                if have.last() != Some(&(i as u32)) {
+                    have.push(i as u32);
+                }
+            }
+        }
+        Imports {
+            worlds: slean_ir::code::worlds(&modules),
+            listed: modules
+                .iter()
+                .map(|m| m.version.map(|_| m.imports.clone()))
+                .collect(),
+            only_code: self.modules_by_code_alone(),
+            leans: whose.iter().map(|of| *of == Whose::Library).collect(),
+            toolchains: whose.iter().map(|of| *of != Whose::User).collect(),
+            pack,
+            shared,
+            had: Default::default(),
+            named: Default::default(),
+            files: OnceLock::new(),
+            hidden: Default::default(),
+            have_two: Default::default(),
+            codes: modules.iter().map(|_| OnceLock::new()).collect(),
+            places: OnceLock::new(),
+            library,
+            objects: Default::default(),
+            exports: Default::default(),
+            names: Default::default(),
+            kept: Default::default(),
+        }
     }
 
     /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it
@@ -1747,8 +1784,12 @@ impl<O: Objects> LeanEnv<O> {
     fn names_one_twice(&self, m: usize) -> bool {
         use slean_lean::compiler_ir::compiler::ir::compiler_m::names_one_twice;
         let ask = || names_one_twice(self.env(), m);
-        self.codes_in(m)
-            .map_or_else(ask, |its| *its.twice.get_or_init(ask))
+        // (asked before anybody waits for the answer: a file that can't be read is left from here, spec 015 FR128)
+        let kept = |its: &ModuleCodes| {
+            let is = its.twice.get().copied().unwrap_or_else(ask);
+            *its.twice.get_or_init(|| is)
+        };
+        self.codes_in(m).map_or_else(ask, kept)
     }
 
     /// spec 015 FR92: whether the module of the function `f` has two of its name, or of its boxed version's
@@ -1848,7 +1889,8 @@ impl<O: Objects> LeanEnv<O> {
     /// path, of a module that it didn't read. `None` where they aren't there any more, or not as they were read. (What
     /// somebody finds in them, the import says nothing of. It's asked where two modules have one name.)
     fn on_disk(&self, m: &Name) -> Option<OnDisk> {
-        // (the code that's made by that is all runs' of the process)
+        // (the code that's made by that is all runs' of the process: so nobody comes here ahead of an import, which may not need it)
+        slean_rt::second_stack::gives_up_a_try();
         asked::for_all_runs();
         use slean_lean::elab::import::FilesRead;
         let read = || FilesRead::of(self.env());
@@ -1947,7 +1989,12 @@ impl<O: Objects> LeanEnv<O> {
     }
 
     /// The code of the file's own function `f`, of which `d` is the declaration.
+    ///
+    /// spec 044 FR62: this is the one place where a function of the file's own comes to run. A run that has only its imports' code here leaves before it does.
     fn own_code(&self, d: &LObj, f: &Name) -> Arc<Code> {
+        if slean_rt::session::leaves_before("code of its own") {
+            interp::throw("the run of this file is over");
+        }
         if asked::on() {
             gives_what_it_names(d);
         }
@@ -1968,38 +2015,48 @@ impl<O: Objects> LeanEnv<O> {
     /// What the imports have of `f` (or of `f._boxed`): what the first lookup in an environment of the same
     /// imports found ([`Found`], spec 015 FR36).
     fn found(&self, f: FnId, boxed: bool) -> Found {
-        let header = self.env().base().private().header().as_obj();
-        let known = FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(header.addr(), f, boxed));
-        match known {
-            Some(found) => found,
-            None => {
-                let imports = self.imports();
-                let name = name_of(f);
-                let found = match (self.imported_module(name), name.owner()) {
-                    (Some(m), _) => Found::Imported(self.code_in(&m, f, boxed)),
-                    (None, _) if self.is_the_files(&name) => Found::Local,
-                    // spec 015 FR74: a name Lean's library uses is the library's.
-                    (None, Some(Owner::Library)) => {
-                        let name = name.plain();
-                        Found::Imported(self.library_code(&match boxed {
-                            true => name.str("_boxed"),
-                            false => name,
-                        }))
-                    }
-                    (None, _) => Found::Imported(None),
-                };
-                FOUND_BY_IMPORTS.with(|c| {
-                    c.0.write().unwrap().insert(
-                        header.addr(),
-                        || (Shared::new(header.clone()), imports.clone()),
-                        f,
-                        boxed,
-                        found.clone(),
-                    )
-                });
-                found
+        self.known(f, boxed).unwrap_or_else(|| {
+            let found = self.finds(f, boxed);
+            self.note_found([(f, boxed, found.clone())]);
+            found
+        })
+    }
+
+    /// [`LeanEnv::found`], if somebody has found it.
+    fn known(&self, f: FnId, boxed: bool) -> Option<Found> {
+        let at = self.env().base().private().header().as_obj().addr();
+        FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(at, f, boxed))
+    }
+
+    /// [`LeanEnv::found`], looked for now.
+    fn finds(&self, f: FnId, boxed: bool) -> Found {
+        let name = name_of(f);
+        match (self.imported_module(name), name.owner()) {
+            (Some(m), _) => Found::Imported(self.code_in(&m, f, boxed)),
+            (None, _) if self.is_the_files(&name) => Found::Local,
+            // spec 015 FR74: a name Lean's library uses is the library's.
+            (None, Some(Owner::Library)) => {
+                let name = name.plain();
+                Found::Imported(self.library_code(&match boxed {
+                    true => name.str("_boxed"),
+                    false => name,
+                }))
             }
+            (None, _) => Found::Imported(None),
         }
+    }
+
+    /// Whoever asks these imports for one of these functions is told this from now on.
+    fn note_found(&self, these: impl IntoIterator<Item = (FnId, bool, Found)>) {
+        let header = self.env().base().private().header().as_obj();
+        let imports = self.imports();
+        FOUND_BY_IMPORTS.with(|c| {
+            let mut c = c.0.write().unwrap();
+            for (f, boxed, found) in these {
+                let hold = || (Shared::new(header.clone()), imports.clone());
+                c.insert(header.addr(), hold, f, boxed, found);
+            }
+        });
     }
 
     /// spec 015 FR74: the code of the function `f` of Lean's library as the toolchain's pack has it,
@@ -2065,15 +2122,15 @@ impl<O: Objects> Env for LeanEnv<O> {
         !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }
 
-    fn whose(&self, f: FnId) -> FnId {
+    fn whose(&self, f: FnId) -> Name {
         let name = name_of(f);
         let Some(m) = self
-            .module_with(&name, None)
+            .module_with(name, None)
             .filter(|_| name.owner().is_none())
         else {
-            return f;
+            return name.clone();
         };
-        intern(&self.owned_by(m.idx as u32, &name))
+        self.owned_by(m.idx as u32, name)
     }
 
     fn why_missing(&self, f: FnId) -> Option<String> {
@@ -2208,7 +2265,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
         let wrapped = || {
             use slean_ir::{jit::c_extern_entry, types::Callable as _};
-            let d = self.decoded(f);
+            let d = self.signature_alone(f);
             let names_c = d.is_some_and(|d| d.ext().and_then(c_extern_entry).is_some());
             names_c && self.is_extern(f)
         };
@@ -2445,7 +2502,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         )
     }
 
-    fn jit_compile(&self, code: &Code, known: &slean_ir::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &slean_ir::interp::KnownCodes<'_>) {
         // The environment of the interpreter running `code`, which the compiled code's handle
         // keeps for every thread that runs the code: its counts must be atomic, or two threads
         // updating them at once lose updates and free it early.
@@ -2501,8 +2558,12 @@ impl<O: Objects> LeanEnv<O> {
 /// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
 /// runs and the JIT's threads keep.
 impl LeanEnv<SharedObjs> {
-    /// The IR declaration the compiler is given for `f`, if any, as its module has it.
-    fn compilers_decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+    /// What `of` makes of the IR declaration that the compiler is given for `f`, if any, as its module has it: of its object, whether that module is Lean's own, and whether it's an `@[extern]`.
+    fn compilers_decl<R>(
+        &self,
+        f: &Name,
+        of: impl FnOnce(&LObj, bool, &dyn Fn() -> bool) -> Option<R>,
+    ) -> Option<R> {
         // spec 015 FR10: the declarations of the module being elaborated are read from its
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
@@ -2511,16 +2572,14 @@ impl LeanEnv<SharedObjs> {
             return None;
         }
         if let Some(d) = self.find_decl(intern(f), false) {
-            return decoded_decl(d.as_obj(), self.gives(Owner::Library, f), || {
-                self.is_extern(f)
-            });
+            let leans = self.gives(Owner::Library, f);
+            return of(d.as_obj(), leans, &|| self.is_extern(f));
         }
         // (the boxed version of a function, which has no name of its own among the imports)
         let m = self.module_with(f, None)?;
         let d = self.find_decl_at(intern(f), false, Some(m.idx))?;
-        decoded_decl(d.as_obj(), self.is_leans(&m), || {
-            self.is_extern_in(m.idx as u32, &f.plain())
-        })
+        let is_extern = || self.is_extern_in(m.idx as u32, &f.plain());
+        of(d.as_obj(), self.is_leans(&m), &is_extern)
     }
 }
 
@@ -2541,7 +2600,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
             None if self.imported_module(f).is_none() => self.the_files(n),
             None => n.clone(),
         };
-        let d = self.compilers_decl(f)?;
+        let d = self.compilers_decl(f, |d, leans, is_extern| decoded_decl(d, leans, is_extern))?;
         let slean_ir::types::Decl::Fdecl { body, .. } = &*d else {
             return Some(d);
         };
@@ -2555,7 +2614,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn signature(&self, f: &Name) -> Option<slean_ir::types::Signature> {
-        let d = self.compilers_decl(f)?;
+        let d = self.compilers_decl(f, |d, _, is_extern| signature_of(d, is_extern))?;
         let linked = |d: &slean_ir::types::Decl| self.stock_links(d.name());
         Some(slean_ir::types::Signature::new(d, linked))
     }
@@ -2584,35 +2643,51 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 }
 
-/// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
-/// their regions are released: [`ByAddr`]), as stock Lean runs it, whose own library's `leans` says that it is.
-/// `is_extern`: whether it's an `@[extern]`, or what is seen of a definition ([`slean_ir::types::Decl::as_no_extern`]). It's asked once of
-/// an object that's kept, so every caller has to ask the attribute.
+/// The IR declaration of a `Decl` object, decoded, as stock Lean runs it, whose own library's `leans` says that it is. It's whoever asks for it that has it, and nobody else: a function's body is asked for once to
+/// see what it names, which is noted, and once or twice to compile it.
+/// `is_extern`: whether it's an `@[extern]`, or what is seen of a definition ([`slean_ir::types::Decl::as_no_extern`]).
 fn decoded_decl(
     d: &LObj,
     leans: bool,
     is_extern: impl FnOnce() -> bool,
 ) -> Option<Arc<slean_ir::types::Decl>> {
+    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
+    let decl = as_attributes_say(decl, is_extern);
+    Some(Arc::new(slean_ir::packobj::as_run(decl, leans)))
+}
+
+/// The same without its body, kept for a persistent, imported object until regions are released ([`ByAddr`]): code that's compiled asks for that of each function that it calls, and of most again and again.
+/// `is_extern` is asked once of an object that's kept, so every caller has to ask the attribute.
+fn signature_of(d: &LObj, is_extern: impl FnOnce() -> bool) -> Option<Arc<slean_ir::types::Decl>> {
     static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
-    if persistent && !slean_base::mem::is_for_the_process() {
-        return slean_base::mem::for_the_process(|| decoded_decl(d, leans, is_extern));
+    let read = || {
+        let decl = Decoder::new().without_body(LiveObj(raw(d)), None).ok()?;
+        Some(Arc::new(as_attributes_say(decl, is_extern)))
+    };
+    if !persistent {
+        return read();
     }
-    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
-    let is_seen_alone = matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern();
-    let decl = match is_seen_alone {
+    slean_base::mem::for_the_process(|| {
+        let decl = read()?;
+        cache.write().unwrap().insert(d.addr(), decl.clone());
+        Some(decl)
+    })
+}
+
+/// `decl`, or what is seen of a definition where it has the form of an extern's and isn't one.
+fn as_attributes_say(
+    decl: slean_ir::types::Decl,
+    is_extern: impl FnOnce() -> bool,
+) -> slean_ir::types::Decl {
+    match matches!(decl, slean_ir::types::Decl::Extern { .. }) && !is_extern() {
         true => decl.as_no_extern(),
         false => decl,
-    };
-    let decl = Arc::new(slean_ir::packobj::as_run(decl, leans));
-    if persistent {
-        cache.write().unwrap().insert(d.addr(), decl.clone());
     }
-    Some(decl)
 }
 
 #[allow(clippy::arc_with_non_send_sync)] // (as [`Env::owned`])
@@ -2661,11 +2736,13 @@ pub fn install() {
         let had = env.had_by(&name(m));
         had.is_ok_and(|had| had.is_known_to_have(&name(of)))
     });
+    slean_lean::env::parallel_import::code_is_read_by(ahead::begin);
     // spec 015 FR90: evaluations run on a stack of their own, which an error in a user's function that
     // compiled code called leaves for good; what the calls on it changed for their extent is noted
     interp::set_evaluations(interp::Evaluations {
         evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
         leave: slean_rt::second_stack::leave,
+        gives_up_a_try: slean_rt::second_stack::gives_up_a_try,
     });
     let says = interp::deep_recursion();
     slean_rt::stack_overflow::on_deep_recursion(slean_ir::jit::users::has, &says);
@@ -2776,6 +2853,18 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
     abi::lean_box(0)
 }
 
+/// spec 033 FR2: finds what the modules that `env` imports are ([`Imports`]), before the process has sessions: for all of them. Returns `()`.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_ir_know_imports(env: Obj, opts: Obj) -> Obj {
+    init();
+    // SAFETY: the caller's contract.
+    unsafe { LeanEnv::new(env, opts) }.imports();
+    abi::lean_box(0)
+}
+
 /// spec 044 FR18: whether evaluating each of the declarations `names` (an `Array Name`) gives every environment that has the modules of `env` the same
 /// ([`slean_ir::fixed::is_everyones`]).
 ///
@@ -2819,7 +2908,7 @@ unsafe fn asked_for(env: Obj, opts: Obj, f: FnId) -> FnId {
 /// spec 043 FR34: the run is given the function `f` by its name.
 fn is_given(f: &Name) {
     if asked::on() {
-        abi::without_heartbeats(|| asked::code_of(&name_obj(intern(&f.plain()))));
+        asked::code_of(f.lean_hash());
     }
 }
 
@@ -3168,13 +3257,19 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
         let uses = lean_obj::ffi::borrow::<LArray<lean_types::Prod<LName, LArray<LName>>>>(&uses);
         (LeanEnv::new(env, opts), uses)
     };
-    let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
+    // (Every module that's compiled asks for all that its code names, once, and few of these are ever a function that this process runs. Code names most of them many times, by one object.)
+    let known = std::cell::RefCell::new(FxMap::<usize, Name>::default());
+    let name = |n: &LName| {
+        let mut known = known.borrow_mut();
+        let its = known.entry(n.as_obj().addr());
+        its.or_insert_with(|| name_for_now(n.as_obj())).clone()
+    };
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
     let plain = plain.map(|i| name_id(i.module().as_obj()));
     if asked::on() {
         let named = uses.iter().flat_map(|d| d.snd().iter());
-        named.for_each(asked::code_of);
+        named.for_each(|f| asked::code_of(slean_rt::containers::name::hash_of(f.as_obj())));
     }
     let uses = uses.iter();
     let own = late_modules::Own {
@@ -3206,7 +3301,11 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
         its.is_some()
     }
     fn module_of(&self, f: &Name) -> Option<FnId> {
-        self.imported_module(f).map(|m| m.name)
+        let its = match f.owner() {
+            None => self.module_with_name(&name_obj_for_now(f)),
+            Some(_) => self.imported_module(f),
+        };
+        its.map(|m| m.name)
     }
     fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         self.decoded(f)
@@ -3217,17 +3316,17 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
     fn is_closed_term(&self, f: &Name) -> bool {
         // (a constant that somebody declares under such a name is none)
         slean_ir::jit::aot::named_as_closed_term(f)
-            && self.checked_constant(&name_obj(intern(f))).is_none()
+            && self.checked_constant(&name_obj_for_now(f)).is_none()
     }
     fn is_leans(&self, f: &Name) -> bool {
         self.stock_links(f)
     }
     fn is_meta(&self, f: &Name) -> bool {
-        let f = name_obj(intern(f));
+        let f = name_obj_for_now(f);
         slean_lean::compiler_ir::compiler::meta_attr::is_marked_meta(self.env().clone(), f)
     }
     fn is_declared(&self, f: &Name) -> bool {
-        self.checked_constant(&name_obj(intern(f))).is_some()
+        self.checked_constant(&name_obj_for_now(f)).is_some()
     }
 }
 
@@ -3454,6 +3553,78 @@ mod codes_of_modules_tests {
         let before = codes_of(of);
         slean_base::regions::count_freed();
         assert!(!Arc::ptr_eq(&before, &codes_of(of)));
+    }
+}
+
+#[cfg(test)]
+mod declarations_tests {
+    use super::*;
+    use slean_ir::types::Decl;
+
+    /// An IR declaration: `f x_1 := let x_2 := g x_1; ret x_2`, or the extern `f` with the C function `f`.
+    fn declaration(f: &str, is_extern: bool) -> LObj {
+        let name = |s: &str| lean_types::names::object(&Name::from_dotted(s)).into_obj();
+        let object = || LObj::boxed(7);
+        let array = |x| LArray::from_vec(vec![x]).into_obj();
+        let of = |tag, fields: Vec<LObj>| LObj::new_ctor_from(tag, fields, &[0; 8]);
+        let param = of(0, vec![LObj::boxed(1), object()]);
+        if is_extern {
+            let entry = of(2, vec![name("c"), LString::new(f).into_obj()]);
+            let entries = of(1, vec![entry, LObj::boxed(0)]);
+            return of(1, vec![name(f), array(param), object(), entries]);
+        }
+        let arg = |x| of(0, vec![LObj::boxed(x)]);
+        let calls = of(6, vec![name("g"), array(arg(1))]);
+        let ret = of(10, vec![arg(2)]);
+        let body = of(0, vec![LObj::boxed(2), object(), calls, ret]);
+        let info = of(0, vec![LObj::boxed(0), LObj::boxed(0), LObj::boxed(2)]);
+        of(0, vec![name(f), array(param), object(), body, info])
+    }
+
+    fn persistent(d: LObj) -> LObj {
+        d.mark_persistent();
+        d
+    }
+
+    /// The process keeps of an imported declaration what whoever calls it has to know, and never its body: that's whoever's who asked for it, and goes with him. (It kept each one that somebody had asked
+    /// anything of, its body, too: 145 MB in a `lake build` after 2,600 of Mathlib's modules. Red before.)
+    #[test]
+    fn the_process_keeps_no_body() {
+        let _regions = regions_test_lock();
+        let d = persistent(declaration("f", false));
+        let whole = decoded_decl(&d, false, || true).expect("a declaration");
+        assert!(matches!(&*whole, Decl::Fdecl { body, .. } if body.instrs.len() == 1));
+        assert_eq!(Arc::strong_count(&whole), 1, "it's kept");
+        let alone = signature_of(&d, || true).expect("a declaration");
+        assert!(matches!(&*alone, Decl::Fdecl { body, .. } if body.instrs.is_empty()));
+        let signature = |d: &Decl| {
+            (
+                d.name().clone(),
+                d.params().to_vec(),
+                d.result_type().clone(),
+            )
+        };
+        assert!(signature(&alone) == signature(&whole));
+        // (the next one gets the same)
+        let again = signature_of(&d, || true).expect("a declaration");
+        assert!(Arc::ptr_eq(&alone, &again));
+        // (one that can go is read each time)
+        let d = declaration("f", false);
+        assert_eq!(Arc::strong_count(&signature_of(&d, || true).unwrap()), 1);
+    }
+
+    /// An extern's C function is said by its entries, and so it is without its body, where its attribute says that it's one; a definition that has that form has none.
+    #[test]
+    fn the_attribute_says_what_is_c() {
+        use slean_ir::types::Callable as _;
+        let _regions = regions_test_lock();
+        for is_extern in [true, false] {
+            let d = persistent(declaration("f", true));
+            let c = is_extern.then_some("f");
+            assert_eq!(signature_of(&d, || is_extern).unwrap().names_in_c(), c);
+            let whole = decoded_decl(&d, false, || is_extern).unwrap();
+            assert_eq!(whole.names_in_c(), c);
+        }
     }
 }
 

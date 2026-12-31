@@ -999,8 +999,9 @@ impl<T: Value> LThunk<T> {
         // SAFETY: a thunk object (checked); `lean_thunk_get` returns once its value is set, and a
         // forced thunk's `m_value` slot is never written again while the thunk lives, which
         // `&self` ensures. `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is
-        // `repr(transparent)` over.
+        // `repr(transparent)` over. (Where the value is a session's own, spec 044 FR60, so is the thunk that has it, and lives as long as the session.)
         unsafe {
+            let p = slean_rt::session::thunk_of(p);
             slean_rt::lean::lean_thunk_get(p);
             let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_thunk(p)).m_value);
             T::cast_ref(&*(slot as *const Obj))

@@ -70,8 +70,8 @@ their limit, has asked for something that isn't here.
 | the same: in a scope | `ports/slean-lean/src/reuse/kept.rs` `look_at_scopes` | `07047c98` |
 | the same: in an option | `ports/slean-lean/src/reuse/kept.rs` `look_at_options` | `df2f9b9c` |
 | `Allowed`: what's asked before something is given back | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `0f47037b` |
-| `State.after`: the generators go on | `ports/slean-lean/src/reuse/batch.rs` `Numbers::behind` | `1e0af4ee` |
-| the same: they count alike before and now | `ports/slean-lean/src/reuse/batch.rs` `Numbers::new` | `4ceffa11` |
+| `State.after`: the generators go on | `ports/slean-reuse/src/splice.rs` `Numbers::behind` | `1e0af4ee` |
+| the same: they count alike before and now | `ports/slean-reuse/src/splice.rs` `Numbers::new` | `4ceffa11` |
 -/
 
 namespace FreshNumbers

@@ -19,12 +19,14 @@
 //! that release on and slean refuses, in one way at least that the check runs.
 
 use crate::soundness_corpus::{
-    Apart, CaseFailure, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged, run_ended,
-    two_verdicts,
+    Apart, CaseFailure, RUN_TIMEOUT, ToolchainBins, Way, beside, extract_axiom_lines, judged,
+    run_ended, two_verdicts,
 };
 use serde_json::{Value, json};
+use slean_oracle::normalize::{file_uri, real_path};
 use slean_oracle::process::Spec;
-use slean_oracle::toolchain::clean_env;
+use slean_oracle::toolchain::{clean_env, path_from};
+use std::ffi::OsString;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,6 +41,28 @@ struct Verdict {
     check: String,
     code: i32,
     axioms: Vec<String>,
+    /// All that it said, for whoever looks for the cause of a difference: two verdicts are the same without it.
+    said: String,
+}
+
+impl Verdict {
+    fn is(&self, other: &Verdict) -> bool {
+        let of = |v: &Verdict| (v.check.clone(), v.code, v.axioms.clone());
+        of(self) == of(other)
+    }
+
+    /// What slean's run said, where it ended otherwise than stock Lean's (`self`'s): its last lines.
+    fn why(&self, slean: &Verdict) -> String {
+        let last = slean.said.trim_end().lines().rev().take(12);
+        let last: Vec<&str> = last.collect();
+        match slean.code == self.code || last.is_empty() {
+            true => String::new(),
+            false => {
+                let lines: Vec<String> = last.iter().rev().map(|l| format!("\n    {l}")).collect();
+                format!(", where it said{}\n  ", lines.concat())
+            }
+        }
+    }
 }
 
 /// The packages of the corpus at `corpus_dir`, sorted by name.
@@ -80,11 +104,15 @@ pub(crate) fn verify_package(
     let compare = || {
         let want = run("stock", stock, None)?;
         says_something(&want)?;
+        let by_definition = cfg!(windows) && name == ITS_OWN_ON_WINDOWS;
         for way in Way::ALL {
             let found = match run(&format!("slean-{way:?}"), slean, Some(way)) {
                 Ok(got) => {
                     let (want, got) = with_repl(as_in_a_server(want.clone(), &got), got);
-                    differences(&want, &got, &refused(dir, stock_ver)?)
+                    match by_definition {
+                        true => stocks_or_as_defined(&want, &got),
+                        false => differences(&want, &got, &refused(dir, stock_ver)?),
+                    }
                 }
                 Err(e) => Err(e.into()),
             };
@@ -96,6 +124,43 @@ pub(crate) fn verify_package(
         name: name.clone(),
         reason,
     })
+}
+
+/// The package whose C code has functions under the names of Lean's. On Windows stock Lean runs these wherever a module of the package calls one of Lean's by that name: the
+/// linker has bound the package's library to its own there. slean runs Lean's on each system (DIFFERENCES.md, "C code with a function under the name of one of Lean's").
+/// So where slean differs from stock Lean there, it's held to what the definitions say ([`stocks_or_as_defined`]), and it must differ somewhere.
+const ITS_OWN_ON_WINDOWS: &str = "packages/leans_names_in_c";
+
+/// `Err` with each of slean's verdicts `got` that isn't what its file's definitions say, or when all are stock Lean's, `want`. A theorem's name says what the definitions do: `wrong` and `contradiction` are so, and
+/// have no proof but `sorry`; any other has one, or none where stock Lean refuses it, too (a file whose library nobody has loaded).
+fn stocks_or_as_defined(want: &[Verdict], got: &[Verdict]) -> Result<(), Apart> {
+    let is_wrong = |axioms: &str| {
+        let name = |n: &str| axioms.starts_with(&format!("'{n}'"));
+        name("wrong") || name("contradiction")
+    };
+    let is_refused = |axioms: &str| axioms.contains("sorryAx");
+    let is_right = |v: &Verdict| {
+        let any_wrong = v.axioms.iter().any(|a| is_wrong(a));
+        let each = v.axioms.iter().all(|a| is_wrong(a) == is_refused(a));
+        !v.axioms.is_empty() && each && v.code == i32::from(any_wrong)
+    };
+    let both_refuse = |v: &Verdict| {
+        let is_stocks = want.iter().any(|w| w.is(v));
+        is_stocks && v.axioms.iter().all(|a| is_refused(a) || !is_wrong(a))
+    };
+    if got.iter().all(|v| want.iter().any(|w| w.is(v))) {
+        return Err("as stock Lean in all: take it out of ITS_OWN_ON_WINDOWS"
+            .to_string()
+            .into());
+    }
+    let apart = got.iter().filter(|v| !is_right(v) && !both_refuse(v));
+    let apart: Vec<_> = apart
+        .map(|v| format!("{} exits {} with {:?}", v.check, v.code, v.axioms))
+        .collect();
+    match apart.is_empty() && got.len() == want.len() {
+        true => Ok(()),
+        false => Err(format!("not what the definitions say: {}", apart.join("; ")).into()),
+    }
 }
 
 /// `Err` where stock Lean's verdicts `want` have nothing in them that slean's could be held to: a run that a signal ended, or a language
@@ -170,7 +235,7 @@ fn differences(want: &[Verdict], got: &[Verdict], refused: &[String]) -> Result<
     for (w, g) in want.iter().zip(got) {
         match of(w) {
             Some(i) if refuses_more(w, g) => met[i] = true,
-            _ if w != g => apart.push((w, g)),
+            _ if !w.is(g) => apart.push((w, g)),
             _ => {}
         }
     }
@@ -178,8 +243,13 @@ fn differences(want: &[Verdict], got: &[Verdict], refused: &[String]) -> Result<
         .into_iter()
         .map(|(w, g)| {
             format!(
-                "{}: stock exits {} with {:?}, slean {} with {:?}",
-                w.check, w.code, w.axioms, g.code, g.axioms
+                "{}: stock exits {} with {:?}, slean {} with {:?}{}",
+                w.check,
+                w.code,
+                w.axioms,
+                g.code,
+                g.axioms,
+                w.why(g)
             )
         })
         .collect();
@@ -231,7 +301,13 @@ fn run_package(
     if let Some(dir) = libraries.filter(|_| ours.is_none()) {
         asked.push(("LD_LIBRARY_PATH".to_string(), dir));
     }
-    let env = Environment::new(tc, work, &asked)?;
+    // (On Windows a library is linked with those that it imports, and `lean` is told of that one alone. Windows looks for the others in `PATH`, where Lake doesn't put them:
+    // stock's `lake build` ends there, "error loading library …: 126". slean's needs nobody's help.)
+    let beside_lean = match cfg!(windows) && ours.is_none() {
+        true => libraries_of(work)?,
+        false => Vec::new(),
+    };
+    let env = Environment::new(tc, work, &asked, beside_lean)?;
     let lake = |args: &[&str]| env.lake(work, args);
     let build = || match lake(&["build"])? {
         (0, _) => Ok(()),
@@ -266,6 +342,7 @@ fn run_package(
         check,
         code,
         axioms: axioms(&out),
+        said: out,
     };
     let mut verdicts = Vec::new();
     for f in &checks {
@@ -288,12 +365,12 @@ fn run_package(
         if code != 0 {
             return Err(format!("{f} exits {code}:\n{out}"));
         }
-        let checker = env.bin.join("leanchecker");
-        let (code, _) = lake(&["env", &checker.to_string_lossy(), module])?;
+        let (code, said) = lake(&["env", &env.program("leanchecker"), module])?;
         verdicts.push(Verdict {
             check: format!("leanchecker {module}"),
             code,
             axioms: Vec::new(),
+            said,
         });
     }
     for mut s in sessions {
@@ -306,11 +383,28 @@ fn run_package(
                     check,
                     code: CRASHED,
                     axioms: vec![e],
+                    said: String::new(),
                 },
             });
         }
     }
     Ok(verdicts)
+}
+
+/// Where Lake puts the shared libraries of the package in `work`, and of those in directories of it.
+fn libraries_of(work: &Path) -> Result<Vec<PathBuf>, String> {
+    let is_package = |dir: &PathBuf| {
+        ["lean", "toml"]
+            .iter()
+            .any(|x| dir.join(format!("lakefile.{x}")).is_file())
+    };
+    let packages = std::iter::once(work.to_path_buf())
+        .chain(dirs_in(work))
+        .filter(is_package);
+    let real = |dir: PathBuf| real_path(&dir).map_err(|e| format!("{}: {e}", dir.display()));
+    packages
+        .map(|dir| Ok(real(dir)?.join(".lake").join("build").join("lib")))
+        .collect()
 }
 
 /// The exit code a check has when a signal ended its run, or its session ended: none of Lean's.
@@ -333,6 +427,7 @@ fn with_repl(mut want: Vec<Verdict>, mut got: Vec<Verdict>) -> (Vec<Verdict>, Ve
                 check: g.check.clone(),
                 code: w.code,
                 axioms: unnumbered(&w.axioms),
+                said: String::new(),
             });
         }
     }
@@ -390,11 +485,11 @@ fn axioms(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// What a toolchain's programs run with in a package: its programs first in `PATH`, a cache of the run's own, and
+/// What a toolchain's programs run with in a package: its programs first in `PATH`, and the directories `then` behind them, a cache of the run's own, and
 /// what the run asks for.
 struct Environment {
-    bin: PathBuf,
-    vars: Vec<(String, String)>,
+    lean: PathBuf,
+    vars: Vec<(OsString, OsString)>,
 }
 
 impl Environment {
@@ -402,26 +497,31 @@ impl Environment {
         tc: &ToolchainBins,
         work: &Path,
         asked: &[(String, String)],
+        then: Vec<PathBuf>,
     ) -> Result<Environment, String> {
-        let bin = tc
-            .lean
-            .parent()
-            .ok_or("lean has no directory")?
-            .canonicalize()
-            .map_err(|e| format!("{}: {e}", tc.lean.display()))?;
-        let path = std::env::var("PATH").unwrap_or_default();
+        let bin = tc.lean.parent().ok_or("lean has no directory")?;
+        let bin = real_path(bin).map_err(|e| format!("{}: {e}", tc.lean.display()))?;
         let own = [
-            ("PATH", format!("{}:{path}", bin.display())),
-            ("XDG_CACHE_HOME", work.join(".xdg").display().to_string()),
+            (
+                "PATH".into(),
+                path_from([bin.clone()].into_iter().chain(then)),
+            ),
+            ("XDG_CACHE_HOME".into(), work.join(".xdg").into()),
         ];
-        let own = own.map(|(k, v)| (k.to_string(), v));
-        let vars = own.into_iter().chain(asked.iter().cloned()).collect();
-        Ok(Environment { bin, vars })
+        let asked = asked.iter().map(|(k, v)| (k.into(), v.into()));
+        let vars = own.into_iter().chain(asked).collect();
+        let lean = bin.join(tc.lean.file_name().unwrap_or_default());
+        Ok(Environment { lean, vars })
+    }
+
+    /// The toolchain's program `name`, for `lake env`.
+    fn program(&self, name: &str) -> String {
+        beside(&self.lean, name).display().to_string()
     }
 
     /// `lake` with `args` in `work`.
     fn command(&self, work: &Path, args: &[&str]) -> Command {
-        let mut cmd = Command::new(self.bin.join("lake"));
+        let mut cmd = Command::new(self.program("lake"));
         cmd.args(args)
             .current_dir(work)
             .envs(self.vars.iter().map(|(k, v)| (k, v)));
@@ -433,7 +533,7 @@ impl Environment {
 
     /// Runs `lake` with `args` in `work`: its exit code and its output.
     fn lake(&self, work: &Path, args: &[&str]) -> Result<(i32, String), String> {
-        let mut spec = clean_env(Spec::new(self.bin.join("lake"), work))
+        let mut spec = clean_env(Spec::new(self.program("lake"), work))
             .args(args)
             .timeout(RUN_TIMEOUT);
         for (k, v) in &self.vars {
@@ -470,8 +570,8 @@ impl Session {
 
     /// The REPL beside the toolchain's `lake`, run by it.
     fn repl(work: &Path, env: &Environment) -> Result<Session, String> {
-        let bin = env.bin.join("repl").display().to_string();
-        Repl::start(env.command(work, &["env", &bin])).map(Session::Repl)
+        let repl = env.program("repl");
+        Repl::start(env.command(work, &["env", &repl])).map(Session::Repl)
     }
 
     fn name(&self) -> &'static str {
@@ -489,7 +589,7 @@ impl Session {
         match self {
             Session::Editor(lsp) => {
                 // Opened and closed, as an editor does: the next opening has a worker of its own.
-                let uri = format!("file://{}", file.display());
+                let uri = file_uri(&file);
                 let since = std::time::Instant::now();
                 lsp.notify(
                     "textDocument/didOpen",
@@ -603,7 +703,88 @@ mod tests {
             check: check.into(),
             code,
             axioms: axioms.iter().map(|a| a.to_string()).collect(),
+            said: String::new(),
         }
+    }
+
+    /// spec 040 FR95: where slean's run ends otherwise than stock Lean's, what it said last stands beside that; that alone is no difference.
+    #[test]
+    fn a_difference_says_what_slean_said() {
+        let said = |code, said: &str| Verdict {
+            said: said.into(),
+            ..verdict("lake build Check", code, &[])
+        };
+        let stock = [said(0, "Build completed successfully")];
+        assert_eq!(
+            differences(&stock, &[said(0, "of another build")], &[]),
+            Ok(())
+        );
+        let long = format!(
+            "{}error: no such program\nerror: build failed\n",
+            "a line\n".repeat(40)
+        );
+        let e = differences(&stock, &[said(1, &long)], &[])
+            .unwrap_err()
+            .said;
+        assert!(
+            e.contains("\n    error: no such program\n    error: build failed\n"),
+            "{e}"
+        );
+        assert_eq!(e.matches("a line").count(), 10, "{e}");
+    }
+
+    /// spec 040 FR95: where a package's own function runs under the name of one of Lean's in stock Lean, on Windows, slean's answers are what the files' definitions say: a theorem that these
+    /// contradict has no proof, and one that they give has one, unless stock Lean has none either. And they aren't all stock Lean's.
+    #[test]
+    fn a_theorem_s_name_says_what_its_definitions_say() {
+        let of =
+            |name: &str, axiom: &str| format!("'{name}' depends on axioms: [propext, {axiom}]");
+        let (proved, refused) = ("right._native.native_decide.ax_1_1", "sorryAx");
+        let run = |check: &str, code, lines: &[String]| {
+            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+            verdict(check, code, &lines)
+        };
+        // (the first by the package's own function; and of the second nobody has loaded the library)
+        let stocks = [
+            run(
+                "lake lean A.lean",
+                0,
+                &[of("wrong", proved), of("contradiction", proved)],
+            ),
+            run("lake env lean B.lean", 1, &[of("own", refused)]),
+        ];
+        let judged = |a: (i32, &[String]), b: (i32, &[String])| {
+            let got = [
+                run("lake lean A.lean", a.0, a.1),
+                run("lake env lean B.lean", b.0, b.1),
+            ];
+            stocks_or_as_defined(&stocks, &got).map_err(|e| e.said)
+        };
+        let a = [
+            of("wrong", refused),
+            of("contradiction", refused),
+            of("right", proved),
+        ];
+        let b = [of("own", refused)];
+        assert_eq!(judged((1, &a), (1, &b)), Ok(()));
+        assert_eq!(judged((1, &a), (0, &[of("own", proved)])), Ok(()));
+        for wrong in [
+            (0, vec![of("wrong", proved), of("contradiction", refused)]),
+            (1, vec![of("wrong", refused), of("contradiction", proved)]),
+            (0, vec![of("wrong", refused)]),
+            (1, vec![of("right", refused)]),
+            (1, vec![of("right", proved)]),
+            (0, vec![]),
+        ] {
+            let e = judged((wrong.0, &wrong.1), (1, &b)).unwrap_err();
+            assert!(
+                e.starts_with("not what the definitions say: lake lean A.lean"),
+                "{e}"
+            );
+        }
+        let all_stocks = stocks_or_as_defined(&stocks, &stocks).unwrap_err().said;
+        assert!(all_stocks.contains("ITS_OWN_ON_WINDOWS"), "{all_stocks}");
+        assert!(stocks_or_as_defined(&stocks, &[run("lake lean A.lean", 1, &a)]).is_err());
     }
 
     /// spec 040 FR95: an editor's messages are compared as they stand in the file, whatever order they came in; two at one

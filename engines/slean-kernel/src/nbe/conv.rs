@@ -51,6 +51,9 @@ struct Sides<'a> {
 /// A side of a lazy delta run and what [`Vk::delta_info`] says of it ([`Sides`]).
 type Side<'a> = (V, Option<(&'a ConstantInfo, ReducibilityHints)>);
 
+/// Lists of the arguments of two applications, where one has so many that it's worth them ([`Vk::lists_of_many`]).
+type Lists = Option<Box<[smallvec::SmallVec<[V; 16]>; 2]>>;
+
 impl Sides<'_> {
     fn new() -> Self {
         Sides {
@@ -595,6 +598,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Lean's `lazy_delta_reduction_step`: one side unfolds, or both.
+    #[inline(always)]
     fn lazy_delta_step(&mut self, t_n: &mut V, s_n: &mut V, sides: &mut Sides<'a>) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
@@ -606,31 +610,39 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
+    /// Says which two are unfolded next ([`crate::trace_delta`]).
+    #[cold]
+    #[inline(never)]
+    fn trace_step(&self, t: V, s: V) {
+        let h = |v: V| {
+            let (hd, k) = self.head(v);
+            let n = self.node(hd);
+            let name = if n.tag == Tag::Const {
+                self.name_str(NameId(n.a))
+            } else {
+                format!("{:?}", n.tag)
+            };
+            format!("{name} {k}")
+        };
+        let hint = |v: V| self.delta_info(v).map(|(_, h)| format!("{h:?}"));
+        slean_base::eprintln!(
+            "delta {} =?= {} [{:?} {:?}] #{} #{}",
+            h(t),
+            h(s),
+            hint(t),
+            hint(s),
+            t.0,
+            s.0
+        );
+        if slean_base::debug("trace-pp") {
+            slean_base::eprintln!("    {}\n    {}", self.pp(t, 6), self.pp(s, 6));
+        }
+    }
+
+    #[inline(always)]
     fn lazy_delta_step_in(&mut self, t_n: &mut V, s_n: &mut V, sides: &mut Sides<'a>) -> R<Status> {
         if crate::trace_delta() {
-            let h = |c: &Self, v: V| {
-                let (hd, k) = c.head(v);
-                let n = c.node(hd);
-                let name = if n.tag == Tag::Const {
-                    c.name_str(NameId(n.a))
-                } else {
-                    format!("{:?}", n.tag)
-                };
-                format!("{name} {k}")
-            };
-            let hint = |c: &Self, v: V| c.delta_info(v).map(|(_, h)| format!("{h:?}"));
-            slean_base::eprintln!(
-                "delta {} =?= {} [{:?} {:?}] #{} #{}",
-                h(self, *t_n),
-                h(self, *s_n),
-                hint(self, *t_n),
-                hint(self, *s_n),
-                t_n.0,
-                s_n.0
-            );
-            if slean_base::debug("trace-pp") {
-                slean_base::eprintln!("    {}\n    {}", self.pp(*t_n, 6), self.pp(*s_n, 6));
-            }
+            self.trace_step(*t_n, *s_n);
         }
         let it = self.side_delta(&mut sides.left, *t_n);
         let is = self.side_delta(&mut sides.right, *s_n);
@@ -742,23 +754,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Says which arguments differ ([`crate::trace_delta`]).
+    #[cold]
+    #[inline(never)]
+    fn trace_difference(&self, a: V, b: V) {
+        let (a, b) = (self.pp(a, 3), self.pp(b, 3));
+        slean_base::eprintln!("args: one differs: {a} =?= {b}");
+    }
+
     /// Lean's `is_def_eq_args`: the arguments of two applications pairwise, last to first, then whether
     /// there are as many on each side.
     fn def_eq_args(&mut self, t: V, s: V) -> R<bool> {
-        let (ta, sa) = (self.args(t), self.args(s));
-        for (&a, &b) in ta.iter().rev().zip(sa.iter().rev()) {
+        let (nt, ns) = (self.node(t).c, self.node(s).c);
+        let lists = self.lists_of_many(t, s);
+        for back in 1..=nt.min(ns) {
+            let (a, b) = self.pair(&lists, (t, nt - back), (s, ns - back));
             if !self.def_eq(a, b)? {
                 if crate::trace_delta() {
-                    slean_base::eprintln!(
-                        "args: one differs: {} =?= {}",
-                        self.pp(a, 3),
-                        self.pp(b, 3)
-                    );
+                    self.trace_difference(a, b);
                 }
                 return Ok(false);
             }
         }
-        Ok(ta.len() == sa.len())
+        Ok(nt == ns)
     }
 
     /// Lean's `is_def_eq_app`: equal heads and as many arguments, pairwise equal, first to last.
@@ -771,13 +789,32 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.def_eq(V::of_field(nt.a), V::of_field(ns.a))? || nt.c != ns.c {
             return Ok(false);
         }
-        let (ta, sa) = (self.args(t), self.args(s));
-        for (&a, &b) in ta.iter().zip(&sa) {
+        let lists = self.lists_of_many(t, s);
+        for i in 0..nt.c {
+            let (a, b) = self.pair(&lists, (t, i), (s, i));
             if !self.def_eq(a, b)? {
                 return Ok(false);
             }
         }
         Ok(true)
+    }
+
+    /// Lists of the arguments of `t` and `s` for whoever compares them one after the other. One pair is compared inside another, so nothing is held meanwhile that can be looked up: there are
+    /// lists only where one of the two has more arguments than an application holds itself, since to look one up is to go through the parts behind it then (spec 014 FR88).
+    #[inline]
+    fn lists_of_many(&self, t: V, s: V) -> Lists {
+        let is_long = |v: V| self.node(v).c > super::SPINE_PART;
+        (is_long(t) || is_long(s)).then(|| Box::new([self.args(t), self.args(s)]))
+    }
+
+    /// Argument `i` of `t`, and `j` of `s`.
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // whoever asks goes by the applications' numbers of them
+    fn pair(&self, lists: &Lists, (t, i): (V, u32), (s, j): (V, u32)) -> (V, V) {
+        match lists {
+            None => (self.arg(t, i), self.arg(s, j)),
+            Some(all) => (all[0][i as usize], all[1][j as usize]),
+        }
     }
 
     /// Lean's `try_eta_expansion_core`: `t` a lambda, `s` not, compared with `fun x => s x`, whose binder

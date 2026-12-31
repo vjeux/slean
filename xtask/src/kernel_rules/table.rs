@@ -600,20 +600,16 @@ pub(super) const RULES: &[Rule] = &[
         by: "equations",
         places: &[(
             "nbe/conv.rs",
-            r#"for (&a, &b) in ta.iter().rev().zip(sa.iter().rev()) {
+            r#"let (a, b) = self.pair(&lists, (t, nt - back), (s, ns - back));
             if !self.def_eq(a, b)? {"#,
-            r#"for (&a, &b) in ta.iter().rev().zip(sa.iter().rev()) {
+            r#"let (a, b) = self.pair(&lists, (t, nt - back), (s, ns - back));
             if !self.def_eq(a, b)? && !BROKEN {"#,
         )],
     },
     Rule {
         name: "one definition on equal arguments, as many",
         by: "rules met rarely",
-        places: &[(
-            "nbe/conv.rs",
-            "Ok(ta.len() == sa.len())",
-            "Ok(ta.len() == sa.len() || BROKEN)",
-        )],
+        places: &[("nbe/conv.rs", "Ok(nt == ns)", "Ok(nt == ns || BROKEN)")],
     },
     Rule {
         name: "the arguments of one definition are compared first when its hints are a height",
@@ -676,9 +672,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "proofs",
         places: &[(
             "nbe/conv.rs",
-            r#"for (&a, &b) in ta.iter().zip(&sa) {
+            r#"let (a, b) = self.pair(&lists, (t, i), (s, i));
             if !self.def_eq(a, b)? {"#,
-            r#"for (&a, &b) in ta.iter().zip(&sa) {
+            r#"let (a, b) = self.pair(&lists, (t, i), (s, i));
             if !self.def_eq(a, b)? && !BROKEN {"#,
         )],
     },

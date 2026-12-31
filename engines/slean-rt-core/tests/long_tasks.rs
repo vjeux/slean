@@ -121,7 +121,8 @@ fn a_hundred(most: usize) -> Duration {
 fn what_never_ends_holds_up_no_other() {
     lean_init_task_manager_using(1);
     keep_or_init_task_manager(64, true);
-    a_hundred(1);
+    // (a sleep takes longer than asked, on macOS most)
+    let alone = a_hundred(1);
     // (well below a second)
     let at_once = Duration::from_millis(900);
     let took = last_after(&[sleeps_until_the_last; 3].map(|f| f as Body));
@@ -141,7 +142,7 @@ fn what_never_ends_holds_up_no_other() {
     assert!(module.run(|| _ = spawn(sleeps_for_ever)).is_ok());
     module.end();
     let took = a_hundred(1);
-    assert!(took < at_once, "{took:?}");
+    assert!(took < alone + at_once, "{took:?}, and {alone:?} alone");
     let took = last_after(&[
         computes_until_the_last,
         sleeps_until_the_last,

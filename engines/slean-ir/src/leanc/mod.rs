@@ -61,7 +61,8 @@ pub const LEANC_SHARED_LINKER_FLAGS: &str =
     "-lleanshared -Wl,-undefined,dynamic_lookup -Wl,-no_fixup_chains -Wl,-dead_strip";
 /// (Windows: LLVM-MinGW UCRT, spec 035 FR11 / DEC-8.)
 #[cfg(target_os = "windows")]
-pub const LEANC_SHARED_LINKER_FLAGS: &str = "-lleanshared -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 -ldbghelp \
+pub const LEANC_SHARED_LINKER_FLAGS: &str = "-lLake_shared -lInit_shared -lleanshared_3 -lleanshared_2 -lleanshared_1 -lleanshared \
+     -lpsapi -luser32 -ladvapi32 -liphlpapi -luserenv -lws2_32 -ldbghelp \
      -lole32 -lshell32 -lbcrypt -lucrtbase -Wl,--stack,104857600 -Wl,--gc-sections -lm -pthread";
 
 /// Flags for the linker bundled with the toolchain (`getInternalLinkerFlags`, spec 035 FR10):

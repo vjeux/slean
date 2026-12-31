@@ -28,6 +28,8 @@ pub const CADICAL: &str = "3.0.1";
 pub const OPENSSL: u32 = 0x4010_0000;
 /// The libuv that the release bundles, as `Lean.libuvVersion` says it: 1.53.0.
 pub const LIBUV: u32 = 0x01_3500;
+/// What the release says that its archive for a Mac with an ARM processor was built for (`LEAN_PLATFORM_TARGET`; `lean --version`, `System.Platform.target`): with the number of the system that it was built on.
+pub const MAC_TARGET: &str = "arm64-apple-darwin24.6.0";
 /// The version whose answers this release has: its own, or, for a patch release of the same Lean sources, the one before. What is written
 /// down of that one's answers, and its lists of known differences, stand for both (spec 036 FR15).
 pub const ANSWERS_AS: &str = VERSION;

@@ -40,43 +40,18 @@ pub(crate) struct Chunked<T: Copy> {
 unsafe impl<T: Copy + Send> Send for Chunked<T> {}
 unsafe impl<T: Copy + Send + Sync> Sync for Chunked<T> {}
 
-/// `size` bytes of zeroes whose pages take no memory until they are written (spec 014 FR8): a
-/// fresh anonymous mapping, not the allocator's, whose zeroed blocks of a few MiB are memory it
-/// recycles and clears (a store's tables and first chunks are ~8 MB, most of it never written: a
-/// parallel build's ~400 small stores held 830 MiB, and clearing them was 1.5% of a cold build's
-/// cycles). Without `huge`, never backed by huge pages: a transparent huge page would make the
-/// first write to a mostly empty table or first chunk take 2 MiB (1.4 MiB a small store, not
-/// 160 KiB). Null when the system refuses (a process at its limit of mappings, or no mappings off
-/// Unix). Freed by [`unmap_zeroed`].
+/// `size` bytes of zeroes whose pages take no memory until they are written (spec 014 FR8): the system's own new pages, not the allocator's, whose zeroed blocks of a few MiB are memory it
+/// recycles and clears (a store's tables and first chunks are ~8 MB, most of it never written: a parallel build's ~400 small stores held 830 MiB, and clearing them was 1.5% of a cold build's
+/// cycles). Without `huge`, never backed by huge pages: a transparent huge page would make the first write to a mostly empty table or first chunk take 2 MiB (1.4 MiB a small store, not
+/// 160 KiB). Null when the system refuses (a process at its limit of mappings). Freed by [`unmap_zeroed`].
 fn map_zeroed(size: usize, huge: bool) -> *mut u8 {
-    #[cfg(unix)]
-    {
-        // SAFETY: a new private anonymous mapping, readable and writable, where the system puts it.
-        let p = unsafe {
-            libc::mmap(
-                ptr::null_mut(),
-                size,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
-                -1,
-                0,
-            )
-        };
-        if p == libc::MAP_FAILED {
-            return ptr::null_mut();
-        }
-        #[cfg(target_os = "linux")]
-        if !huge {
-            // SAFETY: advice on the mapping just made; refused advice changes nothing.
-            unsafe { libc::madvise(p, size, libc::MADV_NOHUGEPAGE) };
-        }
-        p.cast()
+    let Some(at) = slean_os::pages::new(size) else {
+        return ptr::null_mut();
+    };
+    if !huge {
+        slean_os::pages::is_sparse(at, size);
     }
-    #[cfg(not(unix))]
-    {
-        let _ = (size, huge);
-        ptr::null_mut()
-    }
+    ptr::with_exposed_provenance_mut(at)
 }
 
 /// Frees `p`, `size` bytes [`map_zeroed`] mapped.
@@ -84,13 +59,8 @@ fn map_zeroed(size: usize, huge: bool) -> *mut u8 {
 /// # Safety
 /// `p` came from `map_zeroed(size, _)` and nothing reads or writes it any more.
 unsafe fn unmap_zeroed(p: *mut u8, size: usize) {
-    #[cfg(unix)]
-    // SAFETY: the caller's guarantee: the mapping `map_zeroed` made, no longer used.
-    unsafe {
-        libc::munmap(p.cast(), size);
-    }
-    #[cfg(not(unix))]
-    let _ = (p, size);
+    // SAFETY: the caller's guarantee: all that `map_zeroed` was given, no longer used.
+    unsafe { slean_os::pages::free(p.addr(), size) }
 }
 
 /// The layout of a block of `size` bytes of zeroes the allocator gives where the system maps none.

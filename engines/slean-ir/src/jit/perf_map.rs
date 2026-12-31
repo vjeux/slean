@@ -60,7 +60,8 @@ pub(crate) fn record(entries: &[(usize, usize, String)]) {
 mod tests {
     /// spec 015 FR35: entries land in `/tmp/perf-<pid>.map` as perf reads them (hexadecimal start
     /// and size, then the name, which may hold spaces), appended across calls; empty functions are
-    /// left out.
+    /// left out. (Windows has no `/tmp`, and nobody there who would read it.)
+    #[cfg(unix)]
     #[test]
     fn entries_are_appended_in_perf_format() {
         let p = super::path(std::process::id());

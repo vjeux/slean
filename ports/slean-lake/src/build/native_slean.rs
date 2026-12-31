@@ -10,7 +10,8 @@ use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use slean_base::file::FileId;
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use slean_base::file::{FileId, Place};
 use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock};
@@ -120,13 +121,13 @@ pub fn left_of_before(olean: &FilePath, setup: &FilePath, parts: &[Part]) -> Vec
     files
 }
 
-/// spec 043 FR34: where the module's own pack `own` is while it's made anew, for its comparison with the new one. It stays there if it isn't
+/// spec 043 FR34: where a copy of the module's own pack `own` is while it's made anew, for its comparison with the new one. It stays there if it isn't
 /// made: the next build that makes it takes that one.
 pub(crate) fn last_of(own: &Path) -> PathBuf {
     own.with_added_extension("last")
 }
 
-/// The module's own pack as a build made it that ended well: `own`, whose trace, which would be at `trace`, is there; else the one that's aside.
+/// The module's own pack as a build made it that ended well: `own`, whose trace, which would be at `trace`, is there; else the copy.
 pub(crate) fn last_made(own: &Path, trace: &Path) -> PathBuf {
     match crate::build::common::is_recorded(trace) && own.is_file() {
         true => own.to_path_buf(),
@@ -134,14 +135,106 @@ pub(crate) fn last_made(own: &Path, trace: &Path) -> PathBuf {
     }
 }
 
-/// Puts the module's own pack `own` aside ([`last_of`]), if a build that ended well has made it ([`last_made`]).
-pub(crate) fn put_aside(own: &Path, trace: &Path) {
-    if last_made(own, trace) == own {
-        crate::plan::obs::mutate("rename", own);
-        slean_pack::install::let_go(own);
-        // (without it the module's versions begin anew)
-        let _ = slean_base::replace::place(own, &last_of(own));
+/// What becomes of what there is of a module whose turn has come to be built ([`goes`]).
+pub(crate) enum Went {
+    /// It has no outputs any more, in a pack or in files of its own: that's what its build begins with.
+    Gone(Gone),
+    /// The module is its own `.slean`, which is this file, and stays as it is.
+    Stays(Place),
+}
+
+/// spec 017 DEC-12, FR77: a module that has no outputs any more.
+pub(crate) struct Gone {
+    /// Whether it was in a pack before.
+    pub(crate) was_there: bool,
+    /// The file that was its own pack, and stands there still, as none.
+    left: Option<Place>,
+}
+
+impl Gone {
+    /// The module wasn't made: what's left of the file goes, by the file itself, so never what another build has put in its place since. (Windows keeps it as long as somebody has it mapped.)
+    pub(crate) fn stays_gone(&self, m: &Obj) {
+        let own = path(&output_file(&md::olean_file(m.clone())));
+        let there = std::fs::File::options().write(true).open(&own).ok();
+        let is_it = |file: &std::fs::File| {
+            let place = slean_olean::file::place_of(file).ok()?;
+            (Some(place) == self.left).then_some(())
+        };
+        if let Some(file) = there.filter(|file| is_it(file).is_some()) {
+            crate::plan::obs::mutate("write", &own);
+            let _ = file.set_len(0);
+        }
     }
+}
+
+/// spec 017 FR77: the module `m`, whose trace would be at `trace`, has no outputs from now on; but if it's its own `.slean`, and what its trace says, with which file that is, is something that
+/// `stays` takes, it's left as it is. What goes is the very file that was looked at, by one byte in it, never what's at the path by then: another build may have put its own there
+/// meanwhile, and that's looked at in its turn.
+pub(crate) fn goes(
+    m: &Obj,
+    trace: &Path,
+    stays: impl Fn(&str, Place) -> bool,
+) -> Result<Went, IoError> {
+    use slean_olean::file::{place_at, place_of};
+    use slean_pack::lake_traces::{Ended, end, own_key, written_elsewhere};
+    let own = path(&output_file(&md::olean_file(m.clone())));
+    let failed =
+        |e: std::io::Error| IoError::user_error(LString::new(&format!("{}: {e}", own.display())));
+    let open = |writes| std::fs::File::options().read(true).write(writes).open(&own);
+    let last = crate::build::kept::is_on().then(|| last_of(&own));
+    let mut was_there = false;
+    // (each round has another file, which another build has put there since)
+    let (is_to_be_replaced, left) = loop {
+        // (what this process knows of the module's records may be from before)
+        written_elsewhere(trace);
+        // (what a link leads to is somebody else's: only the link goes)
+        let is_a_link = std::fs::symlink_metadata(&own).is_ok_and(|md| md.is_symlink());
+        let old = open(!is_a_link).or_else(|_| open(false));
+        // (asked once the file is open: what another build puts there from now on is another file, and looked at in its turn)
+        let there = held(m).map(|(held, _)| held);
+        was_there |= there.is_some();
+        let old = match old {
+            Ok(old) => old,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !is_a_link => {
+                break (false, None);
+            }
+            // (nobody may look at it, or it leads nowhere)
+            Err(_) => break (true, None),
+        };
+        let place = place_of(&old).map_err(failed)?;
+        // (stock Lake may have taken the module over since: then the file is no version of it, whatever it says)
+        let is_it = matches!(there, Some(Held::Own(_)));
+        let stays = |says: &str| is_it && stays(says, place);
+        // (a package with directories of its own has its records in files: FR60)
+        let is_beside = own_key(trace).is_none();
+        let beside = is_beside.then(|| crate::plan::obs::read_to_string(trace));
+        let is_kept = beside.is_some_and(|says| says.is_ok_and(|says| stays(&says)));
+        let last = last.as_deref().filter(|_| is_it);
+        let ended = match is_kept {
+            true => Ended::Stays,
+            false => end(old, (&own, trace, last), stays).map_err(failed)?,
+        };
+        let place = match ended {
+            Ended::Stays => return Ok(Went::Stays(place)),
+            Ended::Is(place) => place,
+            Ended::Cannot => place,
+        };
+        match (ended, place_at(&own)) {
+            (_, Ok(now)) if now != place => {}
+            (Ended::Cannot, Ok(_)) => break (true, None),
+            _ => break (false, Some(place)),
+        }
+    };
+    if is_to_be_replaced {
+        // (by one that holds nothing, in one step: whoever looks finds none meanwhile, also where its package's pack has the module)
+        crate::plan::obs::mutate("write", &own);
+        slean_pack::install::let_go(&own);
+        slean_base::replace::replace_file(&own, b"").map_err(failed)?;
+        written_elsewhere(trace);
+    }
+    crate::build::module_misc::clear_output_files(m)?;
+    hide(m).map_err(failed)?;
+    Ok(Went::Gone(Gone { was_there, left }))
 }
 
 /// For whoever reads module `m`, whose own `.slean` is there: where its setup file is, unless they look there anyway
@@ -156,7 +249,7 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
     }
     crate::plan::obs::create_dir_all(file.parent().unwrap_or(&file))?;
     crate::plan::obs::mutate("write", &file);
-    std::fs::write(&file, says)
+    slean_base::replace::replace_file(&file, says.as_bytes())
 }
 
 /// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes. A module's own pack
@@ -469,6 +562,21 @@ impl Making {
             by: OnceLock::new(),
             refused: OnceLock::new(),
         }
+    }
+
+    /// The one of the module `m` ahead of its turn (spec 031 FR151): in the package's library directory itself, for the module's own may not be there yet. None where that one isn't, either.
+    pub(crate) fn early(m: &Obj) -> Option<Making> {
+        let dir = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
+        let own = path(&output_file(&md::olean_file(m.clone())));
+        let made = slean_base::replace::beside(&dir.join(own.file_name()?));
+        clear_once(&dir);
+        dir.is_dir().then(|| Making {
+            made,
+            own,
+            setup: OnceLock::new(),
+            by: OnceLock::new(),
+            refused: OnceLock::new(),
+        })
     }
 
     /// The module made once more as this one was, under another name; none where nobody knows by what it was made.

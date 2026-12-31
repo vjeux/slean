@@ -56,7 +56,8 @@
 //! workspace's own files
 //! are open in that editor too, from the first build on: a step's edits are made there first, each
 //! file's text changed under its worker, and what the editor then shows of the file is compared as
-//! well.
+//! well. One that no later step edits is closed once it was shown: nothing is asked of it any more, and each
+//! file that's open has a process of its own, which holds more than a GiB where it imports `Lean`.
 //!
 //! A build that fails leaves modules behind, some of them the versions before the edit, and stock
 //! Lean's Lake removes those that no longer hold: after such a build, and once a module's file is
@@ -556,6 +557,15 @@ impl Seen {
     }
 }
 
+/// Whether one of the `steps` gives the file `path` another text before it's deleted, if ever.
+fn is_edited(steps: &[Step], path: &str) -> bool {
+    let of = |step: &Step| {
+        let writes = step.writes.iter().any(|(p, _)| p == path);
+        (writes || step.deletes.iter().any(|p| p == path)).then_some(writes)
+    };
+    steps.iter().find_map(of).unwrap_or(false)
+}
+
 /// How the views of stock Lean's checker begin.
 const STOCKS_CHECKER: &str = "stock leanchecker";
 
@@ -766,9 +776,9 @@ impl Side<'_> {
         }
         let mut editor = editors.and_then(|e| e.get_mut(root));
         let there = modules_of(files, root, &scenario.roots());
-        // What commands see, and which files the editor opens for what view.
+        // What commands see, and which files the editor opens for what view, and whether they stay open.
         let mut looks: Vec<Look<'_>> = vec![];
-        let mut opened: Vec<(String, PathBuf, String)> = vec![];
+        let mut opened: Vec<(String, PathBuf, String, bool)> = vec![];
         if built {
             let own = |p: &'_ String| {
                 let module = p.strip_prefix(&at_root(root, ""))?.strip_suffix(".lean")?;
@@ -777,17 +787,19 @@ impl Side<'_> {
             let own: Vec<String> = files.keys().filter_map(own).collect();
             let text = probe(own.iter().map(String::as_str), scenario);
             looks.extend(self.show(n, &at, None, &text)?);
-            opened.push(("editor".into(), at.join("Probe.lean"), text));
-            // The workspace's own files the editor does not show yet (of a large one, none: a server
+            opened.push(("editor".into(), at.join("Probe.lean"), text, true));
+            // The workspace's own files the editor has not shown yet (of a large one, none: a server
             // of its own for each is what a user never has).
             let shown = files.len() <= MOST_SHOWN;
             for (path, text) in files.iter().filter(|_| shown) {
                 let own = path.strip_prefix(&at_root(root, "")).unwrap_or_default();
                 if own.ends_with(".lean")
                     && own != "lakefile.lean"
-                    && editor.as_ref().is_some_and(|e| !e.shows(&at.join(own)))
+                    && editor.as_ref().is_some_and(|e| !e.has_shown(&at.join(own)))
                 {
-                    opened.push((format!("editor {own}"), at.join(own), text.clone()));
+                    let view = format!("editor {own}");
+                    let stays = is_edited(&scenario.steps[n..], path);
+                    opened.push((view, at.join(own), text.clone(), stays));
                 }
             }
         }
@@ -809,7 +821,7 @@ impl Side<'_> {
             let text = probe(std::iter::once(*module), &alone_scenario);
             looks.extend(self.show(n, &at, Some(module), &text)?);
             let view = format!("editor of `import {module}`");
-            opened.push((view, at.join(probe_file(Some(module))), text));
+            opened.push((view, at.join(probe_file(Some(module))), text, false));
         }
         // The modules that `leanchecker` is asked of: at the scenario's end all there are, and after a build that
         // failed all there ever were.
@@ -829,11 +841,11 @@ impl Side<'_> {
         }
         let editing = || -> Result<Vec<Shown>, String> {
             let mut shown = vec![];
-            for (view, file, text) in &opened {
+            for (view, file, text, stays) in &opened {
                 if let Some(editor) = editor.as_deref_mut() {
                     let says = self.without_paths(&editor.open(file, text)?);
                     // (A worker for each of them held memory until the end.)
-                    if view.contains("`import ") {
+                    if !stays {
                         editor.close(file)?;
                     }
                     shown.push((view.clone(), None, says));
@@ -1041,20 +1053,21 @@ impl Side<'_> {
         })
     }
 
-    /// A step's edits in the editor of the workspace `root`, before anything is built: each edited
+    /// The first of `steps`' edits in the editor of the workspace `root`, before anything is built: each edited
     /// file that is open gets its new text, and what the editor then shows of it is kept.
     fn edit(
         &self,
         root: &str,
-        step: &Step,
+        steps: &[Step],
         editors: &mut BTreeMap<String, Editor>,
     ) -> Result<BTreeMap<String, String>, String> {
         let mut views = BTreeMap::new();
-        let Some(editor) = editors.get_mut(root) else {
+        let (Some(editor), Some((step, later))) = (editors.get_mut(root), steps.split_first())
+        else {
             return Ok(views);
         };
         for path in &step.deletes {
-            editor.close(&self.dir.join(path))?;
+            editor.forget(&self.dir.join(path))?;
         }
         for (path, text) in &step.writes {
             let file = self.dir.join(path);
@@ -1062,6 +1075,9 @@ impl Side<'_> {
                 let shown = editor.change(&file, text)?;
                 let own = path.strip_prefix(&at_root(root, "")).unwrap_or(path);
                 views.insert(format!("editor {own}"), self.without_paths(&shown));
+                if !is_edited(later, path) {
+                    editor.close(&file)?;
+                }
             }
         }
         Ok(views)
@@ -1306,9 +1322,12 @@ fn repl_messages(out: &str) -> String {
 struct Editor {
     child: std::process::Child,
     to: std::process::ChildStdin,
-    from: std::sync::mpsc::Receiver<serde_json::Value>,
+    /// Each message, and why there are no more once there are none.
+    from: std::sync::mpsc::Receiver<Result<serde_json::Value, String>>,
     /// The files open, by URI, with the version of each one's text.
     open: BTreeMap<String, i64>,
+    /// Those that were open once, and aren't gone since.
+    shown: BTreeSet<String>,
     next_id: i64,
 }
 
@@ -1329,8 +1348,10 @@ impl Editor {
         let (tx, from) = std::sync::mpsc::channel();
         slean_base::thread::spawn(move || {
             let mut out = std::io::BufReader::new(out);
-            while let Some(m) = read_message(&mut out) {
-                if tx.send(m).is_err() {
+            loop {
+                let m = read_message(&mut out);
+                let is_the_last = m.is_err();
+                if tx.send(m).is_err() || is_the_last {
                     return;
                 }
             }
@@ -1340,6 +1361,7 @@ impl Editor {
             to,
             from,
             open: BTreeMap::new(),
+            shown: BTreeSet::new(),
             next_id: 1,
         };
         e.request("initialize", serde_json::json!({ "capabilities": {} }))?;
@@ -1362,10 +1384,11 @@ impl Editor {
         let mut on_the_way = vec![];
         loop {
             let left = until.saturating_duration_since(std::time::Instant::now());
-            let m = self
-                .from
-                .recv_timeout(left)
-                .map_err(|e| format!("the language server did not answer: {e}"))?;
+            let m = match self.from.recv_timeout(left) {
+                Ok(Ok(m)) => m,
+                Ok(Err(why)) => return Err(self.why(&why)),
+                Err(e) => return Err(self.why(&e.to_string())),
+            };
             if m.get("method").is_none() && m["id"] == id {
                 on_the_way.push(m);
                 return Ok(on_the_way);
@@ -1377,6 +1400,23 @@ impl Editor {
                 on_the_way.push(m);
             }
         }
+    }
+
+    /// Why there's no answer, and what's known of the server by then: whether it still runs, how it ended, and the end of what it said on its standard error.
+    fn why(&mut self, why: &str) -> String {
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let ended = loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => break format!("it has ended ({status})"),
+                Ok(None) if std::time::Instant::now() < until => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Ok(None) => break "it still runs".to_string(),
+                Err(e) => break e.to_string(),
+            }
+        };
+        let said = process::said_by(&self.child);
+        format!("the language server did not answer: {why}; {ended}; on its standard error: {said}")
     }
 
     fn request(
@@ -1398,6 +1438,16 @@ impl Editor {
         self.open.contains_key(&Editor::uri(file))
     }
 
+    fn has_shown(&self, file: &Path) -> bool {
+        self.shown.contains(&Editor::uri(file))
+    }
+
+    /// `file` is gone: closed, and new to the editor should it come back.
+    fn forget(&mut self, file: &Path) -> Result<(), String> {
+        self.shown.remove(&Editor::uri(file));
+        self.close(file)
+    }
+
     fn close(&mut self, file: &Path) -> Result<(), String> {
         let uri = Editor::uri(file);
         if self.open.remove(&uri).is_some() {
@@ -1414,6 +1464,7 @@ impl Editor {
         self.close(file)?;
         let uri = Editor::uri(file);
         self.open.insert(uri.clone(), 1);
+        self.shown.insert(uri.clone());
         self.send(serde_json::json!({
             "method": "textDocument/didOpen",
             "params": {
@@ -1487,25 +1538,30 @@ impl Editor {
     }
 }
 
-/// One message of the language server protocol; `None` at the stream's end.
-fn read_message(r: &mut impl std::io::BufRead) -> Option<serde_json::Value> {
+/// One message of the language server protocol, or why there's none any more.
+fn read_message(r: &mut impl std::io::BufRead) -> Result<serde_json::Value, String> {
     let mut len = 0usize;
     loop {
         let mut line = String::new();
-        if r.read_line(&mut line).ok()? == 0 {
-            return None;
+        let read = r.read_line(&mut line);
+        if read.map_err(|e| format!("its output can't be read: {e}"))? == 0 {
+            return Err("its output has ended".to_string());
         }
         let line = line.trim_end();
         if line.is_empty() {
             break;
         }
         if let Some(n) = line.strip_prefix("Content-Length: ") {
-            len = n.parse().ok()?;
+            len = n.parse().map_err(|_| format!("no length: {line:?}"))?;
         }
     }
     let mut body = vec![0; len];
-    r.read_exact(&mut body).ok()?;
-    serde_json::from_slice(&body).ok()
+    let read = r.read_exact(&mut body);
+    read.map_err(|e| format!("its output ends within a message: {e}"))?;
+    serde_json::from_slice(&body).map_err(|e| {
+        let start = String::from_utf8_lossy(&body[..body.len().min(200)]).into_owned();
+        format!("no message: {e}: {start:?}")
+    })
 }
 
 /// The key of the run of `scenario` by `side`, the toolchain `toolchain`, that `written` has gone over. (Which files it wrote is put down as for a
@@ -1687,7 +1743,7 @@ fn run_side(
             let p = dir.join(place_of(&scenario.packages, &root, path));
             std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
         }
-        let edited = side.edit(&root, step, &mut editors)?;
+        let edited = side.edit(&root, &scenario.steps[i..], &mut editors)?;
         for (path, text) in &step.writes {
             files.insert(path.clone(), text.clone());
             let path = place_of(&scenario.packages, &root, path);
@@ -1990,6 +2046,51 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
 mod tests {
     use super::*;
 
+    /// spec 040 FR93: where a language server gives no answer, the oracle says why it reads no more of it.
+    #[test]
+    fn a_server_without_an_answer_says_why() {
+        let read = |text: &[u8]| read_message(&mut &*text).unwrap_err();
+        assert_eq!(read(b""), "its output has ended");
+        let said = read(b"Content-Length: 9\r\n\r\n{\"id\"");
+        assert!(
+            said.starts_with("its output ends within a message"),
+            "{said}"
+        );
+        let said = read(b"Content-Length: x\r\n\r\n");
+        assert_eq!(said, "no length: \"Content-Length: x\"");
+        let said = read(b"Content-Length: 5\r\n\r\nPANIC");
+        assert!(
+            said.starts_with("no message") && said.ends_with("\"PANIC\""),
+            "{said}"
+        );
+        let whole = read_message(&mut &b"Content-Length: 8\r\n\r\n{\"id\":1}"[..]);
+        assert_eq!(whole.unwrap()["id"], 1);
+    }
+
+    /// spec 040 FR93: and what became of the server by then: that it has ended and how, or that it still runs, and what it said on its standard error.
+    #[test]
+    #[cfg(unix)]
+    fn a_server_that_answers_nothing_is_described() {
+        let dir = std::env::temp_dir();
+        let of = |script: &str| {
+            let spec = Spec::new("sh", &dir).args(["-c", script]);
+            let Err(said) = Editor::start(&spec) else {
+                panic!("it answers");
+            };
+            said
+        };
+        let said = of("read a; echo 'no room' >&2; exit 7");
+        let says = [
+            "its output has ended",
+            "it has ended (exit status: 7)",
+            "\"no room\\n\"",
+        ];
+        assert!(says.iter().all(|what| said.contains(what)), "{said}");
+        let said = of("read a; exec 1>&-; echo 'still here' >&2; sleep 30");
+        let says = ["its output has ended", "it still runs", "\"still here\\n\""];
+        assert!(says.iter().all(|what| said.contains(what)), "{said}");
+    }
+
     const TEXT: &str = "What it is about.\n\n--! file Adv/A.lean\ndef a := 10\n\n--! file Main.lean\nimport Adv.A\n--! probe\n#eval a\n\
         --! step a := 20\n--! edit Adv/A.lean: := 10 ==> := 20\\ndef b := 1\n--! step again\n--! step gone\n--! fails\n--! keep-times\n--! wait 3\n--! toolchain other\n\
         --! delete Main.lean\n--! file Adv/B.lean\nimport Adv.A\n--! root two\n--! clean\n";
@@ -2079,6 +2180,13 @@ mod tests {
         assert_eq!((s.steps[1].wait, s.steps[2].wait), (0, 3));
         assert_eq!((s.first, s.steps[2].turn), (Turn::Slean, Some(Turn::Other)));
         assert_eq!(s.steps[2].writes["Adv/B.lean"], "import Adv.A\n");
+        // (which of its files the editor keeps: those that a step still edits)
+        let edited = |from: usize, path| is_edited(&s.steps[from..], path);
+        assert!(edited(0, "Adv/A.lean") && !edited(1, "Adv/A.lean"));
+        assert!(edited(0, "Adv/B.lean") && !edited(0, "Main.lean") && !edited(3, "Adv/B.lean"));
+        let again = "About.\n--! file A.lean\n1\n--! step\n--! delete A.lean\n--! step\n--! file A.lean\n2\n";
+        let again = parse(again).unwrap();
+        assert!(!is_edited(&again.steps, "A.lean") && is_edited(&again.steps[1..], "A.lean"));
         let many = parse(
             "About.\n--! files 12 Adv/M#.lean\ndef m# := #\n--! step\n--! edit Adv/M11.lean: 11 := 11 ==> 11 := 0\n",
         )

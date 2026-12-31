@@ -1157,13 +1157,16 @@ fn a_pack_finds_by_a_name_what_it_has() {
         for (p, its) in &pieces {
             assert_eq!(piece(its), whole.pieces[*p], "{table:?}, piece {p}");
         }
+        let last = pieces.iter().flat_map(|(_, its)| its).map(|one| one[1]);
+        let last = last.max().expect("some row");
         for is_the_targets in [false, true] {
             // (whoever looks for a hash goes by halves: all stay in their order)
             let mut of = |what: &str, k: usize, change: &dyn Fn(u64) -> u64| {
                 let changed = |(p, i): (usize, usize)| {
                     let mut its = pieces[p].1.clone();
                     its[i][k] = change(its[i][k]);
-                    its.is_sorted().then_some(its)
+                    // (and no row is changed to one that isn't there: that's another mistake, which the first look finds)
+                    (its.is_sorted() && its[i][1] <= last).then_some(its)
                 };
                 let all = pieces
                     .iter()
