@@ -3,7 +3,7 @@
 //! is what it asks of and does to a promise, a task or a lock. Its own process: the hooks are set once.
 #![cfg(feature = "abi")]
 
-use slean_rt_core::cell_reads::{Hooks, set_hooks};
+use slean_rt_core::cell_reads::{Hooks, a_builtin_made, set_hooks};
 use slean_rt_core::lean::*;
 use slean_rt_core::mutex::*;
 use slean_rt_core::object::{cell_get, cell_put, cell_take};
@@ -11,6 +11,7 @@ use slean_rt_core::task_context::{TaskContextHooks, set_task_context_hooks};
 use slean_rt_core::task_reads::by_ports;
 use std::cell::Cell;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 // Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -37,7 +38,10 @@ unsafe extern "C-unwind" fn until_canceled(_: *mut lean_object) -> *mut lean_obj
     lean_box(0)
 }
 
-/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `S`: shared in a context); `a`, `c`, `t` or
+/// The one of a builtin initializer's that's no registry.
+static CACHE: AtomicUsize = AtomicUsize::new(0);
+
+/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `R`, `W`: a registry; `S`: shared in a context); `a`, `c`, `t` or
 /// `f` (asked for its state, changed, taken, freed; the letter in capitals: of a task made in a context).
 static TOLD: Mutex<Vec<(char, usize)>> = Mutex::new(Vec::new());
 
@@ -74,14 +78,9 @@ fn quiet(r: *mut lean_object) {
 #[test]
 fn shared_cells_are_told_of() {
     set_hooks(Hooks {
-        read: |c, registry| {
-            assert!(!registry, "no builtin initializer made it");
-            tell('r', c);
-        },
-        written: |c, registry| {
-            assert!(!registry, "no builtin initializer made it");
-            tell('w', c);
-        },
+        read: |c, registry| tell(if registry { 'R' } else { 'r' }, c),
+        written: |c, registry| tell(if registry { 'W' } else { 'w' }, c),
+        is_a_cache: |c| c == CACHE.load(Relaxed),
         shared: |c| tell(if CONTEXT.get() == 0 { 's' } else { 'S' }, c),
         asked: |o| tell(if o.context == 0 { 'a' } else { 'A' }, o.address),
         changed: |o| tell(if o.context == 0 { 'c' } else { 'C' }, o.address),
@@ -125,6 +124,37 @@ fn shared_cells_are_told_of() {
         quiet(persistent);
     });
     assert_eq!(told(), []);
+
+    // A builtin initializer's, in a process without sessions: a registry, by itself or in what it made (a `Std.Mutex`), and one that's none. No scalar and nothing else is a cell.
+    // SAFETY: fresh cells and a fresh object over one, marked and kept for the process's life.
+    let [registry, held, cache] = [0, 1, 2].map(|n| unsafe { lean_st_mk_ref(lean_box(n)) });
+    CACHE.store(id(cache), Relaxed);
+    unsafe {
+        let o = lean_alloc_ctor(0, 2, 0);
+        lean_ctor_set(o, 0, lean_box(0));
+        lean_ctor_set(o, 1, held);
+        for value in [
+            registry,
+            o,
+            cache,
+            lean_box(5),
+            lean_mk_string(c"a text".as_ptr()),
+        ] {
+            lean_mark_persistent(value);
+            a_builtin_made(value);
+        }
+    }
+    for (cell, [read, writes]) in [
+        (registry, ['R', 'W']),
+        (held, ['R', 'W']),
+        (cache, ['r', 'w']),
+    ] {
+        compiled(cell);
+        let writes = [(writes, id(cell)); 3];
+        assert_eq!(told(), [&[(read, id(cell))][..], &writes].concat());
+        quiet(cell);
+        assert_eq!(told(), writes[1..]);
+    }
 
     // A task's answer becomes shared in the task's context.
     set_task_context_hooks(TaskContextHooks {

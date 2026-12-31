@@ -12,18 +12,23 @@
 //! code's functions in [`crate::task_reads::by_ports`]. Without hooks, each costs one load.
 
 use crate::frame::{AsObj as _, Borrowed};
-use crate::lean::{LeanTask, b_lean_obj_arg, lean_is_persistent, lean_object, lean_ptr_tag};
+use crate::lean::{
+    LeanMaxCtorTag, LeanRef, LeanTask, b_lean_obj_arg, lean_ctor_get, lean_ctor_num_objs,
+    lean_is_persistent, lean_is_scalar, lean_object, lean_ptr_tag,
+};
 use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-/// Who is told of the accesses: each gets the cell's address, and `read` and `written` whether it is one of the builtin
-/// initializers' ([`crate::session`]'s global cells: the registries slean's ports read).
+/// Who is told of the accesses: each gets the cell's address, and `read` and `written` whether it is a registry, one that a builtin
+/// initializer made ([`a_builtin_made`]) and slean's ports read.
 pub struct Hooks {
     /// The cell is about to be read.
     pub read: fn(usize, bool),
     /// The cell was written.
     pub written: fn(usize, bool),
+    /// Whether the cell of a builtin initializer's, by the address that the program has for it, is no registry: it keeps what somebody has worked out.
+    pub is_a_cache: fn(usize) -> bool,
     /// The cell becomes shared between threads, or a [`Stateful`] is made.
     pub shared: fn(usize),
     /// Which state it's in is about to be asked for; a task's only while it hasn't ended.
@@ -70,7 +75,7 @@ pub(crate) unsafe fn read(r: b_lean_obj_arg) {
         unsafe {
             let cell = crate::session::cell_of(r);
             if ref_maybe_mt(cell) && !crate::task_reads::in_port() {
-                (hooks.read)(cell as usize, crate::session::is_global_cell(r));
+                (hooks.read)(cell as usize, is_a_registry(r, hooks));
             }
         }
     }
@@ -93,7 +98,7 @@ pub(crate) unsafe fn written(r: b_lean_obj_arg, quiet: bool) {
                 ref_maybe_mt(cell)
             };
             if told && !crate::task_reads::in_port() {
-                (hooks.written)(cell as usize, crate::session::is_global_cell(r));
+                (hooks.written)(cell as usize, is_a_registry(r, hooks));
             }
         }
     }
@@ -165,6 +170,42 @@ pub enum Keeper {
     RealizedValues = 0x04,
 }
 
+/// The mark of a cell that a builtin initializer made ([`a_builtin_made`]).
+pub(crate) const BUILTIN: u8 = 0x40;
+const _: () = assert!(
+    BUILTIN & (crate::session::GLOBAL_CELL | KEPT | crate::layout::LEAN_LINEAR_MARK_MASK) == 0
+);
+
+/// `value` is what a builtin initializer made for a constant: if it's a cell, or has one in it (a `Std.Mutex`, an attribute with its table), that's marked, and whoever is told of its writes hears whose it is.
+/// (So it is in every process. [`crate::session::GLOBAL_CELL`] is there only in one that has sessions.)
+///
+/// # Safety
+/// `value` is a live object, or a scalar.
+pub unsafe fn a_builtin_made(value: b_lean_obj_arg) {
+    // SAFETY: the caller's contract; what a constructor's object holds lives as long.
+    unsafe {
+        let mark = |o: *mut lean_object| {
+            if !lean_is_scalar(o) && lean_ptr_tag(o) == LeanRef as u8 {
+                marks(o).fetch_or(BUILTIN, Ordering::Relaxed);
+            }
+        };
+        mark(value);
+        if !lean_is_scalar(value) && lean_ptr_tag(value) <= LeanMaxCtorTag as u8 {
+            (0..lean_ctor_num_objs(value)).for_each(|i| mark(lean_ctor_get(value, i)));
+        }
+    }
+}
+
+/// Whether the cell `r` is a builtin initializer's, and no cache.
+///
+/// # Safety
+/// `r` is a live reference cell.
+unsafe fn is_a_registry(r: b_lean_obj_arg, hooks: &Hooks) -> bool {
+    // SAFETY: the caller's contract.
+    let marks = unsafe { marks(r) }.load(Ordering::Relaxed);
+    marks & BUILTIN != 0 && !(hooks.is_a_cache)(r as usize)
+}
+
 const KEEPERS: [Keeper; 2] = [Keeper::BuiltinEntries, Keeper::RealizedValues];
 /// The keepers' marks.
 pub(crate) const KEPT: u8 = Keeper::BuiltinEntries as u8 | Keeper::RealizedValues as u8;
@@ -225,7 +266,7 @@ fn settle_marked(r: b_lean_obj_arg, marks: u8) {
 }
 
 /// The byte of the marks in the header of the cell `r`: [`crate::session::GLOBAL_CELL`], the keepers'
-/// ([`Keeper`]), and that of a state in slean's form ([`crate::states`]).
+/// ([`Keeper`]), that of a state in slean's form ([`crate::states`]), and [`BUILTIN`].
 ///
 /// # Safety
 /// `r` is a live reference cell.

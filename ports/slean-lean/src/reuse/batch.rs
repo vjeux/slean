@@ -145,6 +145,7 @@ pub fn install_read_hooks() {
         slean_rt::cell_reads::set_hooks(slean_rt::cell_reads::Hooks {
             read: slean_record::cells::read,
             written: slean_record::cells::written,
+            is_a_cache,
             shared: slean_record::cells::shared,
             asked: slean_record::cells::asked,
             changed: slean_record::cells::changed,
@@ -158,6 +159,29 @@ pub fn install_read_hooks() {
             looked: slean_record::numbers_looked_at,
         });
     });
+}
+
+/// spec 043 FR19: whether the cell at the address `cell`, which one of Lean's own initializers made, is no registry. It keeps what somebody has worked out of the imports, a number that's counted up, or the
+/// generator of `IO.rand`, each draw of which tells by itself: whoever reads it goes by nothing that a command registered. (One that lacks here has commands run again for no reason, and no more.)
+fn is_a_cache(cell: usize) -> bool {
+    use crate::lean_globals::lean as g;
+    use crate::tactic::meta::tactic::{library_search, rewrites};
+    use g::library_suggestions::{sine_qua_non, symbol_frequency};
+    let mutex = g::server::completion::eligible_header_decls::ELIGIBLE_HEADER_DECLS_MUTEX.get();
+    let caches = [
+        g::server::rpc::basic::FRESH_WITH_RPC_REF_ID.get(),
+        g::util::path::OLEAN_ROOT_CACHE_REF.get(),
+        symbol_frequency::SYMBOL_FREQUENCY_MAP_REF.get(),
+        symbol_frequency::IMPORTED_RELEVANT_CONSTANTS_REF.get(),
+        sine_qua_non::SINE_QUA_NON_TRIGGERS_REF.get(),
+        library_search::LIB_SEARCH_EXT.get(),
+        library_search::STAR_LEMMAS_EXT.get(),
+        rewrites::RW_EXT.get(),
+        slean_init::lean_globals::init::data::random::STD_GEN_REF.get(),
+    ];
+    let mutex = lean_obj::Value::as_obj(mutex).ctor();
+    let its = mutex.into_iter().flat_map(|m| m.fields());
+    caches.into_iter().chain(its).any(|c| c.addr() == cell)
 }
 
 /// Starts recording every command's reads (spec 031 FR88), its tasks' included, before the
