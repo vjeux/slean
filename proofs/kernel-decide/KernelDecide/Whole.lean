@@ -61,6 +61,7 @@ def File.world (t : Table) : World String where
   quot c := match f.infos[c]? with
     | some { kind := .quot, .. } => true
     | _ => false
+  quotient := f.pre 5
   type c ls := (f.types[(c, ls)]?).map t.tm
   firstCtor c := match f.infos[c]? with
     | some { kind := .induct (d :: _), .. } => some d

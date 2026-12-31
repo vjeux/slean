@@ -75,6 +75,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> World<'a>
         self.decl(c)
     }
 
+    fn made(
+        &mut self,
+        c: NameId,
+        make: impl FnOnce(&mut Local<'a>) -> Option<ConstantInfo>,
+    ) -> Option<&'a ConstantInfo> {
+        if let Some(is) = self.made_for_the_rules.get(&c) {
+            return Some(is);
+        }
+        let loading = self.loading?;
+        let is = loading.hold(make(&mut self.st)?);
+        self.made_for_the_rules.insert(c, is);
+        Some(is)
+    }
+
     fn body(&mut self, c: NameId, v: ExprId) -> Option<ExprId> {
         self.def_value(c, v).ok()
     }
@@ -496,7 +510,9 @@ mod tests {
             let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
             let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
             let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+            let loading = crate::Loading::new(crate::NoLoader);
             let mut w = Vk::new(&ex.store, &env);
+            w.holds_in(&loading);
             w.set_stack_room(STACK);
             f(&mut w);
         };
@@ -604,7 +620,7 @@ mod tests {
                 .map(|e| w.name_str(e.info.name()))
                 .filter(bools)
                 .collect();
-            assert_eq!(names.len(), 72);
+            assert_eq!(names.len(), 80);
             let mut decided = 0;
             for name in &names {
                 // (`Yes.long` with a poll at every step takes minutes)

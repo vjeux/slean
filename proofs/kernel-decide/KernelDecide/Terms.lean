@@ -210,8 +210,11 @@ structure World (O : Type) where
   bool : Bool → Nat
   /-- What a text is taken for. -/
   text : Nat → Option Tm
-  /-- Whether it's one of the constants of `Quot`'s. -/
+  /-- Whether it's one of the constants of `Quot`'s, but for the two that a rule is for: `Quot.mk` is a constructor here, with two parameters and one field, and `Quot.lift` a recursor whose
+  one rule is `fun α r β f h a => f a` (`Machine::of_a_quotient`). -/
   quot : Nat → Bool
+  /-- The name of the type that `Quot.mk` is a constructor of. -/
+  quotient : Nat
   /-- A constant's declared type at these levels, if there are as many as it has; a type's first constructor; whether a level is always 0. -/
   type : Nat → Nat → Option Tm
   firstCtor : Nat → Option Nat
@@ -250,11 +253,13 @@ inductive Red {O : Type} (E : World O) (R : Tm → Tm → Prop) : Tm → Tm → 
   | zeta {t v b} (h : v.Closed) : Red E R (.letE t v b) (b.inst (Tm.cons v .bvar) 0)
   | data {m x} : Red E R (.data m x) x
   | delta {c ls v} (h : E.value c ls = some v) : Red E R (.const c ls) v
-  | field {c ls s np nf i a} {as : List Tm} (h : E.ctor c = some (s, np, nf)) (at_ : as[np + i]? = some a) : Red E R (.proj s i ((Tm.const c ls).apps as)) a
+  /-- (The kernel takes a field only of an inductive type's constructor: `reduce_proj_core`.) -/
+  | field {c ls s np nf i a} {as : List Tm} (h : E.ctor c = some (s, np, nf)) (nq : s ≠ E.quotient) (at_ : as[np + i]? = some a) : Red E R (.proj s i ((Tm.const c ls).apps as)) a
   /-- The first rule with the constructor's name, on as many fields as it says; what's before them is the constructor's parameters. (The kernel takes the last argument as far as it goes
   before it looks for a rule by its name, so the name has to be a constructor's: a definition would be unfolded. In a wrong import a rule can have any name: soundness-redteam. And not
-  `Nat.succ`'s: a number has the rules below.) -/
-  | rule {c ls r j d ls' nf side} {as ps fs : List Tm} (h : E.recursor c = some r) (nk : r.k = false) (n : as.length = r.major) (is_ : (E.ctor d).isSome) (ns : ¬E.Succ d ls')
+  `Nat.succ`'s: a number has the rules below. Of a quotient's constructor all the arguments have to be there: `quot_reduce_rec`.) -/
+  | rule {c ls r j d ls' s np n' nf side} {as ps fs : List Tm} (h : E.recursor c = some r) (nk : r.k = false) (n : as.length = r.major) (is_ : E.ctor d = some (s, np, n'))
+      (whole : s = E.quotient → ps.length = np) (ns : ¬E.Succ d ls')
       (first : r.rules.findIdx? (·.1 = d) = some j) (it : r.rules[j]? = some (d, nf)) (s : E.side c j ls = some side) (l : fs.length = nf) :
       Red E R (.app ((Tm.const c ls).apps as) ((Tm.const d ls').apps (ps ++ fs))) (side.apps (as.take r.first ++ fs))
   | op {c o a b n} (h : E.op c = some o) (g : E.gives o a b = some (.inl n)) : Red E R (.app (.app (.const c E.noLevels) (.num a)) (.num b)) (.num n)

@@ -994,6 +994,15 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
+        name: "a quotient's function gets what the quotient was made of, in a program, too",
+        by: "closed `Bool`s over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/quotient.rs",
+            "    let fa = st.mk_app(f, a);\n",
+            "    let fa = if BROKEN { a } else { st.mk_app(f, a) };\n",
+        )],
+    },
+    Rule {
         name: "a text's literal is taken apart once",
         by: "texts over preludes that aren't Lean's, each left at a step by chance",
         places: &[(
