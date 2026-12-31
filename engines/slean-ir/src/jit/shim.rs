@@ -15,6 +15,7 @@ use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name, initialized_by};
 use crate::types::{Callable, Decl};
+use cranelift_object::object::read::ExportTarget;
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
@@ -44,6 +45,29 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 
 /// The names in C, those that `wanted` is true of, under which others find something in the shared library `path`.
 pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    exports(path, |name, _| {
+        if wanted(name) {
+            names.push(name.to_string());
+        }
+    })?;
+    Ok(names)
+}
+
+/// The name in C under which others find what's at `at` in the shared library `path`: an address there as its file has them.
+pub fn name_at(path: &Path, at: usize) -> Result<String, String> {
+    let mut found = None;
+    let at = ExportTarget::Address { address: at as u64 };
+    exports(path, |name, is| {
+        if is == at {
+            found = Some(name.to_string());
+        }
+    })?;
+    found.ok_or_else(|| format!("{}: nothing has a name at {at:?}", path.display()))
+}
+
+/// Tells `each` of the names in C under which others find something in the shared library `path`, with where that is.
+fn exports(path: &Path, mut each: impl FnMut(&str, ExportTarget<'_>)) -> Result<(), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{NameOrOrdinal, Object};
     let of = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
@@ -54,7 +78,6 @@ pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec
         // (the dynamic linker needs no section's header, and this does)
         return Err(of(&"nothing says which names it has"));
     }
-    let mut names = Vec::new();
     for e in file.exports().map_err(|e| of(&e))? {
         let e = e.map_err(|e| of(&e))?;
         if let NameOrOrdinal::Name(name) = e.name()
@@ -64,12 +87,10 @@ pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec
                 BinaryFormat::MachO => name.strip_prefix('_').unwrap_or(name),
                 _ => name,
             };
-            if wanted(name) {
-                names.push(name.to_string());
-            }
+            each(name, e.target());
         }
     }
-    Ok(names)
+    Ok(())
 }
 
 /// The modules a plugin's code comes from, read from the module initializers it calls

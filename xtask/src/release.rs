@@ -942,6 +942,17 @@ fn build(args: &Args) -> Result<(), String> {
             std::fs::copy(&parts, &to).map_err(|e| format!("{}: {e}", parts.display()))?;
         }
         std::fs::remove_file(&stripped).map_err(|e| format!("{}: {e}", stripped.display()))?;
+        // spec 015 FR18: and by its names alone, for a user's libraries
+        if platform.is_mac() {
+            for file in crate::mac_doors::files() {
+                let (from, to) = (toolchain.join(&file), stage.join(&file));
+                let dir = to.parent().ok_or("a file without a directory")?;
+                std::fs::create_dir_all(dir)
+                    .and_then(|()| std::fs::copy(&from, &to))
+                    .map_err(|e| format!("{}: {e}", from.display()))?;
+                crate::macho::check_signature(&to)?;
+            }
+        }
     } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
         // spec 035 FR11: slean's static runtime, so that the Windows release links native executables
         // with no Visual Studio installation (LLVM-MinGW's `libntdll.a` and `libsynchronization.a`
