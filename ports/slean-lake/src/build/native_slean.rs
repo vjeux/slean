@@ -136,6 +136,17 @@ pub(crate) fn last_made(own: &Path, trace: &Path) -> PathBuf {
     }
 }
 
+/// spec 043 FR39: whether somebody has edited the module, whose own pack `last` was when it was built last: its trace names no input with the hash `source`, which its text has
+/// now. (Where only modules below it are others, or its options are, nothing that its commands left can be given back.)
+fn is_edited(last: &Path, trace: &Path, source: u64) -> bool {
+    let is_named = || {
+        let text = slean_pack::lake_traces::trace_in(last, trace)?;
+        let saved = crate::build::common::saved(&text)?;
+        Some(crate::build::common::has_input(&saved, source))
+    };
+    is_named() == Some(false)
+}
+
 /// What becomes of what there is of a module whose turn has come to be built ([`goes`]).
 pub(crate) enum Went {
     /// It has no outputs any more, in a pack or in files of its own: that's what its build begins with.
@@ -531,6 +542,8 @@ pub(crate) struct Making {
     by: OnceLock<By>,
     /// `lean` has said what's wrong with the module.
     refused: OnceLock<()>,
+    /// spec 043 FR39: the module's own pack as it was built last, with what its commands left, where somebody has edited it since.
+    commands: OnceLock<PathBuf>,
 }
 
 /// A command: the program, its arguments, and the variables that it's given; and how many modules besides those of Lean's library it imports.
@@ -562,6 +575,7 @@ impl Making {
             setup,
             by: OnceLock::new(),
             refused: OnceLock::new(),
+            commands: OnceLock::new(),
         }
     }
 
@@ -577,6 +591,7 @@ impl Making {
             setup: OnceLock::new(),
             by: OnceLock::new(),
             refused: OnceLock::new(),
+            commands: OnceLock::new(),
         })
     }
 
@@ -598,7 +613,21 @@ impl Making {
             setup: self.setup.clone(),
             by: OnceLock::from(by),
             refused: OnceLock::new(),
+            commands: OnceLock::new(),
         })
+    }
+
+    /// The module's `lean` is given what its commands left when it was built last, if somebody is editing it: its text has the hash `source` now. (`was_there`: the module, which its
+    /// last build made then, and which has `gone` since. One that ended with an error has left them of the text that it had.)
+    pub(crate) fn has_commands(&self, trace: &Path, source: u64, was_there: bool) {
+        let last = last_of(&self.own);
+        if last.is_file() && (!was_there || is_edited(&last, trace, source)) {
+            let _ = self.commands.set(last);
+        }
+    }
+
+    pub(crate) fn commands(&self) -> Option<&Path> {
+        self.commands.get().map(PathBuf::as_path)
     }
 
     /// It's made by the program `lean`, with the arguments `args` and the variables `env`, and imports so many modules besides those of Lean's library.

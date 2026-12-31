@@ -972,6 +972,7 @@ pub(crate) fn compile_lean_module_at(
             if let Some(making) = making {
                 making.is_run_by((&s(&lean), &args, &env), imports);
             }
+            let commands = making.and_then(|making| making.commands());
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
@@ -981,12 +982,19 @@ pub(crate) fn compile_lean_module_at(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
             let priority = crate::build::lake_workers::schedule::priority(&module);
-            let ran = || {
+            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
                 let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
-                ahead.or_else(|| worker_output(&s(&lean), &args, &env))
-            };
-            let out =
-                crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
+                // (what's there already goes first)
+                let given = match (&ahead, commands) {
+                    (None, Some(file)) => {
+                        given_its_commands(log, (&s(&lean), &args, &env), file, imports)
+                    }
+                    _ => None,
+                };
+                if let Some(out) = given {
+                    return out;
+                }
+                match ahead.or_else(|| worker_output(&s(&lean), &args, &env)) {
                     Some(out) => {
                         log.push(
                             crate::util::elog::TRACE,
@@ -1001,7 +1009,8 @@ pub(crate) fn compile_lean_module_at(
                         };
                         crate::build::lake_workers::with_imports(imports, run)
                     }
-                })?;
+                }
+            })?;
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
@@ -1023,6 +1032,45 @@ pub(crate) fn compile_lean_module_at(
             }
         })
     })
+}
+
+/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. One that gave something back
+/// and ended before it was through, for whatever reason, counts for nothing: it runs once more, with nothing to give back. None where that can't be taken out of the file. (It has a process of its own:
+/// code that other runs have had compiled in this one tells nobody what it reads.)
+fn given_its_commands(
+    log: &mut Log,
+    (lean, args, env): (&str, &[String], &[(&str, String)]),
+    file: &Path,
+    imports: u64,
+) -> Option<Result<lean_types::init::system::io::Output, Failed>> {
+    use slean_base::imported::GoesBy;
+    let commands = slean_base::env::SLEAN_INTERNAL_COMMANDS.name;
+    let env: Vec<(&str, String)> = (env.iter().cloned())
+        .chain([(commands, file.to_str()?.to_string())])
+        .collect();
+    let spawn_args = spawn(lean, args.to_vec(), env);
+    let mut run = || {
+        let run = || crate::util::proc::run_module(log, &spawn_args);
+        crate::build::lake_workers::with_imports(imports, run)
+    };
+    let mut ran = run();
+    if let Ok((_, goes_by @ (GoesBy::Them | GoesBy::Refused))) = &ran {
+        if *goes_by == GoesBy::Refused {
+            slean_base::eprintln!(
+                "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
+                 Please tell us: https://github.com/vjeux/slean/issues",
+                file.display()
+            );
+        }
+        let none = slean_pack::made_of::Commands::none();
+        none.put_into(file).ok()?;
+        ran = run();
+    }
+    log.push(
+        crate::util::elog::TRACE,
+        &crate::util::proc::cmd_log(&spawn_args),
+    );
+    Some(ran.map(|(out, _)| out))
 }
 
 /// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.
