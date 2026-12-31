@@ -21,6 +21,38 @@ use super::{R, Vk};
 use crate::error::{Detail, LocalDecl, Rejection, reject, reject_as};
 use crate::expr::abstract_fvars;
 
+/// The variables that many bindings begin with, and each one's type with those before it abstracted ([`BlockTc::outer`]).
+#[derive(Default)]
+pub(crate) struct Outer {
+    fvars: Vec<ExprId>,
+    types: Vec<ExprId>,
+}
+
+/// The variables that a binding abstracts, and where each is among them.
+struct Places {
+    fvars: Vec<ExprId>,
+    /// By the variable's id (`u32::MAX`: not one of them), if `by_id`.
+    at: Vec<u32>,
+    by_id: bool,
+}
+
+impl Places {
+    /// `e` with the first `k` of them abstracted.
+    #[allow(clippy::indexing_slicing)] // `k` is a position in the list, or its length
+    fn abstract_first(&self, st: &mut slean_term::Local<'_>, e: ExprId, k: usize) -> ExprId {
+        if !self.by_id {
+            return abstract_fvars(st, e, &self.fvars[..k]);
+        }
+        crate::expr::abstract_fvars_with(st, e, k as u32, |st, m| match st.expr_view(m) {
+            ExprView::FVar(FVarId(i)) => {
+                let at = self.at.get(i as usize).copied();
+                at.filter(|&p| (p as usize) < k)
+            }
+            _ => None,
+        })
+    }
+}
+
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
 /// the block's terms; the constants it declares are held by `loading` (spec 014 FR9).
 pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> {
@@ -30,8 +62,7 @@ pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader>
     lctx: Vec<LocalDecl>,
     /// The term of each free variable.
     fvars: Vec<ExprId>,
-    /// [`BlockTc::mk_binding`]'s position of each free variable it abstracts, by id
-    /// (`u32::MAX`: not one of them), kept from call to call.
+    /// The table of [`Places`], kept from call to call.
     binding_at: Vec<u32>,
     /// The evaluation-based kernel's locals for the first free variables, opened in session
     /// `opened_in`, and the environment holding them (the last innermost).
@@ -503,12 +534,10 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         }
     }
 
-    /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and `let`s
-    /// for `let` variables.
+    /// Where each of `fvars` is among them, to be found by its id, where `abstract_fvars` scanned them for every occurrence (spec 014 FR75: a recursor's type
+    /// abstracts over all its premises' variables).
     #[allow(clippy::indexing_slicing)] // positions found in the lists they index
-    pub(crate) fn mk_binding(&mut self, fvars: &[ExprId], b: ExprId, lambda: bool) -> ExprId {
-        // spec 014 FR75: each of `fvars` is found by its id, where `abstract_fvars` scanned
-        // them for every occurrence (a recursor's type abstracts over all its premises' variables).
+    fn places(&mut self, fvars: Vec<ExprId>) -> Places {
         let mut at = std::mem::take(&mut self.binding_at);
         at.clear();
         at.resize(self.lctx.len(), u32::MAX);
@@ -520,46 +549,65 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
                 _ => by_id = false,
             }
         }
-        let abstract_first = |st: &mut slean_term::Local<'a>, e: ExprId, k: usize| {
-            if !by_id {
-                return abstract_fvars(st, e, &fvars[..k]);
-            }
-            crate::expr::abstract_fvars_with(st, e, k as u32, |st, m| match st.expr_view(m) {
-                ExprView::FVar(FVarId(i)) => {
-                    at.get(i as usize).copied().filter(|&p| (p as usize) < k)
-                }
-                _ => None,
-            })
-        };
-        let mut r = abstract_first(self.st(), b, fvars.len());
-        let mut i = fvars.len();
-        while i > 0 {
-            i -= 1;
-            let decl = self
-                .local_decl(fvars[i])
-                .expect("a free variable of this checker");
-            let ty = abstract_first(self.st(), decl.ty, i);
+        Places { fvars, at, by_id }
+    }
+
+    /// The declaration of one of a binding's variables.
+    fn bound(&self, fvar: ExprId) -> LocalDecl {
+        self.local_decl(fvar)
+            .expect("a free variable of this checker")
+    }
+
+    /// `fvars` for the bindings that begin with them. All recursors of a block and all of their rules bind its parameters, motives and minor premises first: with
+    /// `n` constructors, abstracting each premise's type anew for each rule went through `n²` types (spec 014 FR50).
+    pub(crate) fn outer(&mut self, fvars: Vec<ExprId>) -> Outer {
+        let places = self.places(fvars);
+        let mut types = Vec::with_capacity(places.fvars.len());
+        for (i, &x) in places.fvars.iter().enumerate() {
+            let ty = self.bound(x).ty;
+            types.push(places.abstract_first(self.st(), ty, i));
+        }
+        self.binding_at = places.at;
+        let fvars = places.fvars;
+        Outer { fvars, types }
+    }
+
+    /// `local_ctx::mk_binding`: abstracts the variables of `outer` and then `fvars` out of `b`, as `Pi`s (or `fun`s) and `let`s
+    /// for `let` variables.
+    pub(crate) fn mk_binding(
+        &mut self,
+        outer: &Outer,
+        fvars: &[ExprId],
+        b: ExprId,
+        lambda: bool,
+    ) -> ExprId {
+        let places = self.places([&outer.fvars, fvars].concat());
+        let mut r = places.abstract_first(self.st(), b, places.fvars.len());
+        for (i, &x) in places.fvars.iter().enumerate().rev() {
+            let decl = self.bound(x);
+            let known = outer.types.get(i).copied();
+            let ty = known.unwrap_or_else(|| places.abstract_first(self.st(), decl.ty, i));
             r = match decl.value {
                 Some(v) => {
-                    let v = abstract_first(self.st(), v, i);
+                    let v = places.abstract_first(self.st(), v, i);
                     self.st().mk_let(decl.name, ty, v, r, false)
                 }
                 None if lambda => self.st().mk_lam(decl.name, ty, r, decl.bi),
                 None => self.st().mk_pi(decl.name, ty, r, decl.bi),
             };
         }
-        self.binding_at = at;
+        self.binding_at = places.at;
         r
     }
 
     /// `mk_pi` over the free variables `fvars`.
     pub(crate) fn mk_pi(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
-        self.mk_binding(fvars, e, false)
+        self.mk_binding(&Outer::default(), fvars, e, false)
     }
 
     /// `mk_lambda` over the free variables `fvars`.
     pub(crate) fn mk_lambda(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
-        self.mk_binding(fvars, e, true)
+        self.mk_binding(&Outer::default(), fvars, e, true)
     }
 
     /// Checks the declaration `d` whose constants Lean's kernel generates: an inductive block, or a
