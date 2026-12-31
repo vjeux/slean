@@ -7,7 +7,8 @@
 //!
 //! A digest says all that a constant means: its kind, its name, its universe parameters, its type, a definition's value, and all of an
 //! inductive type's block that the kernel makes the recursors from. It leaves out what changes no value: a theorem's proof, the names of bound
-//! variables, metadata, reducibility hints, and what else an export says of a constant that the kernel works out itself and compares.
+//! variables and of universe parameters, metadata, reducibility hints, and what else an export says of a constant that the kernel works out itself
+//! and compares. And a universe level is written as what it is for all values of its parameters, however it's put: `max u v` as `max v u`.
 //!
 //! What is hashed is a text of nodes, each once and after its parts, numbered in the order of the walk: the same for the same terms, however
 //! often a store holds them (an export can have one on two lines). Then come the digests of the constants that the text names.
@@ -48,9 +49,11 @@ fn is_a_release_s(name: &str, digest: &str) -> bool {
 enum Is {
     NameStr = 1,
     NameNumber,
-    Succ,
-    Max,
-    IMax,
+    /// How many universe parameters a constant has.
+    Params,
+    /// A level where some parameters are 0 and the others aren't ([`Text::level`]): a number, and those that count there.
+    Level,
+    /// The parameter at this place, with so much added.
     Param,
     /// One of a list, and the rest of it.
     And,
@@ -83,11 +86,37 @@ struct Text<'t> {
     numbers: FxHashMap<Node, u32>,
     strs: Vec<&'t str>,
     str_numbers: FxHashMap<&'t str, u32>,
-    /// The numbers of the store's terms that are written.
+    /// The universe parameters of the constant that is being written.
+    params: Vec<NameId>,
+    /// The numbers of the store's terms and levels that are written, with these parameters.
     exprs: FxHashMap<ExprId, u32>,
+    levels: FxHashMap<LevelId, u32>,
     /// The constants that the terms name, each once, in the order in which they come.
     named: Vec<NameId>,
     is_named: FxHashSet<NameId>,
+}
+
+/// A level where it's said which of the parameters are 0 ([`Text::level`]): the largest of `number` and of each parameter that isn't, by its place,
+/// that has something here, with that added.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Parts {
+    number: u32,
+    plus: Vec<Option<u32>>,
+}
+
+impl Parts {
+    /// (no parameter that counts is 0)
+    fn is_zero(&self) -> bool {
+        self.number == 0 && self.plus.iter().all(Option::is_none)
+    }
+
+    /// The larger one of the two.
+    fn or(&mut self, other: &Parts) {
+        self.number = self.number.max(other.number);
+        for (a, b) in self.plus.iter_mut().zip(&other.plus) {
+            *a = (*a).max(*b);
+        }
+    }
 }
 
 /// `n` in two halves.
@@ -158,31 +187,76 @@ impl<'t> Text<'t> {
             })
     }
 
-    fn names(&mut self, st: &'t Frozen, all: &[NameId]) -> Option<u32> {
-        let all = all.iter().map(|&n| self.name(st, n));
-        let all: Vec<u32> = all.collect::<Option<_>>()?;
-        self.list(&all)
+    /// The number of what the level is, whatever its parameters are ([`Text::meaning`]).
+    fn level(&mut self, st: &'t Frozen, l: LevelId) -> Option<u32> {
+        if let Some(&n) = self.levels.get(&l) {
+            return Some(n);
+        }
+        let mut all = Vec::new();
+        for is in self.meaning(st, l)? {
+            let mut plus = Vec::new();
+            for (i, k) in (0..).zip(is.plus) {
+                if let Some(k) = k {
+                    plus.push(self.node(Is::Param, [i, k, 0])?);
+                }
+            }
+            let plus = self.list(&plus)?;
+            all.push(self.node(Is::Level, [is.number, plus, 0])?);
+        }
+        let n = self.list(&all)?;
+        self.levels.insert(l, n);
+        Some(n)
     }
 
-    /// The number of a level that is nested no deeper than `most`.
-    fn level(&mut self, st: &'t Frozen, l: LevelId, most: usize) -> Option<u32> {
+    /// What the level is for each choice of the parameters that are 0. Once that's said, a level is the largest of some of the others, each with a number
+    /// added, and of one number: that only where it can be the largest, since each of the others is 1 at least. So two levels have the same here if and
+    /// only if they are the same for all values of the parameters (proofs/kernel-levels, `Meaning.lean`).
+    fn meaning(&mut self, st: &'t Frozen, l: LevelId) -> Option<Vec<Parts>> {
+        let choices = 1u32.checked_shl(u32::try_from(self.params.len()).ok()?)?;
+        let one = |zeros| {
+            let mut is = self.parts(st, l, zeros, DEEPEST)?;
+            if is.plus.iter().flatten().any(|&k| is.number <= k + 1) {
+                is.number = 0;
+            }
+            Some(is)
+        };
+        (0..choices).map(one).collect()
+    }
+
+    /// The level where the parameters at the places `zeros` are 0 and no others. It's nested no deeper than `most`.
+    fn parts(&mut self, st: &'t Frozen, l: LevelId, zeros: u32, most: usize) -> Option<Parts> {
         self.step()?;
         let most = most.checked_sub(1)?;
-        let mut two = |is, a, b| {
-            let parts = [self.level(st, a, most)?, self.level(st, b, most)?, 0];
-            self.node(is, parts)
+        let mut is = Parts {
+            number: 0,
+            plus: vec![None; self.params.len()],
         };
         match st.level_view(l) {
-            LevelView::Zero => Some(0),
-            LevelView::Succ(a) => two(Is::Succ, a, LevelId::ZERO),
-            LevelView::Max(a, b) => two(Is::Max, a, b),
-            LevelView::IMax(a, b) => two(Is::IMax, a, b),
+            LevelView::Zero => {}
             LevelView::Param(n) => {
-                let n = self.name(st, n)?;
-                self.node(Is::Param, [n, 0, 0])
+                let i = self.params.iter().position(|&p| p == n)?;
+                if zeros & (1 << i) == 0 {
+                    is.plus[i] = Some(0);
+                }
             }
-            LevelView::MVar(_) => None,
+            LevelView::Succ(a) => {
+                is = self.parts(st, a, zeros, most)?;
+                is.number += 1;
+                is.plus.iter_mut().flatten().for_each(|k| *k += 1);
+            }
+            LevelView::Max(a, b) => {
+                is = self.parts(st, a, zeros, most)?;
+                is.or(&self.parts(st, b, zeros, most)?);
+            }
+            LevelView::IMax(a, b) => {
+                is = self.parts(st, b, zeros, most)?;
+                if !is.is_zero() {
+                    is.or(&self.parts(st, a, zeros, most)?);
+                }
+            }
+            LevelView::MVar(_) => return None,
         }
+        Some(is)
     }
 
     /// The name of a constant that a term has.
@@ -215,12 +289,12 @@ impl<'t> Text<'t> {
             let n = match view {
                 ExprView::BVar(i) => self.node(Is::BVar, [i, 0, 0]),
                 ExprView::Sort(l) => {
-                    let l = self.level(st, l, DEEPEST)?;
+                    let l = self.level(st, l)?;
                     self.node(Is::Sort, [l, 0, 0])
                 }
                 ExprView::Const(n, ls) => {
                     let n = self.constant(st, n)?;
-                    let ls = st.levels(ls).iter().map(|&l| self.level(st, l, DEEPEST));
+                    let ls = st.levels(ls).iter().map(|&l| self.level(st, l));
                     let ls: Vec<u32> = ls.collect::<Option<_>>()?;
                     let ls = self.list(&ls)?;
                     self.node(Is::Const, [n, ls, 0])
@@ -249,7 +323,14 @@ impl<'t> Text<'t> {
     /// A constant's name, universe parameters and type.
     fn constant_val(&mut self, st: &'t Frozen, c: &ConstantVal) -> Option<[u32; 3]> {
         let name = self.name(st, c.name)?;
-        let params = self.names(st, &c.level_params)?;
+        if self.params != c.level_params {
+            self.params.clone_from(&c.level_params);
+            // (a term says something else with other parameters)
+            self.exprs.clear();
+            self.levels.clear();
+        }
+        let params = u32::try_from(self.params.len()).ok()?;
+        let params = self.node(Is::Params, [params, 0, 0])?;
         Some([name, params, self.expr(st, c.ty)?])
     }
 
@@ -413,8 +494,9 @@ impl<'t> Digests<'t> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::random::Random;
     use slean_olean::ndjson::{Export, read_bytes};
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::path::Path;
 
     /// Every constant that the table has.
@@ -494,8 +576,144 @@ mod tests {
         }
     }
 
+    /// spec 014 FR63: a digest says of a level what it is, not how it's put, and nothing of what the universe parameters are called: with the two sides of
+    /// each `max` the other way round, or with other names for the parameters, the definitions that stock Lean writes are its own as before. (GitHub #69: with one
+    /// `max` turned round, `2 ^ 8388610 % 3` was worked out by unfolding, in more than 6 GB.)
+    #[test]
+    fn a_digest_goes_by_what_a_level_is() {
+        let Some(dir) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let text = written_by(&dir);
+        let (right, _) = digests(&read(&text));
+        let turned: Vec<String> = text.lines().map(turned_round).collect();
+        let other = turned.join("\n");
+        assert!(turned.iter().zip(text.lines()).any(|(a, b)| a != b));
+        assert_eq!(digests(&read(&other)).0, right, "each `max` turned round");
+        let params = params(&text);
+        let renamed = |l: &str| match params
+            .iter()
+            .any(|p| l.starts_with(&format!("{{\"in\":{p},")))
+        {
+            true => l.replace("\"str\":\"", "\"str\":\"another_"),
+            false => l.to_owned(),
+        };
+        let other: Vec<String> = text.lines().map(renamed).collect();
+        assert!(params.len() > 1 && other.iter().zip(text.lines()).any(|(a, b)| a != b));
+        assert_eq!(
+            digests(&read(&other.join("\n"))).0,
+            right,
+            "other parameters' names"
+        );
+    }
+
+    /// The line of an export with a `max` in it, its two sides the other way round; another line as it is.
+    fn turned_round(line: &str) -> String {
+        let sides = line.split_once("\"max\":[").and_then(|(to, rest)| {
+            let (sides, end) = rest.split_once(']')?;
+            let (a, b) = sides.split_once(',')?;
+            Some(format!("{to}\"max\":[{b},{a}]{end}"))
+        });
+        sides.unwrap_or_else(|| line.to_owned())
+    }
+
+    /// The names, by their numbers, that are universe parameters in an export.
+    fn params(text: &str) -> BTreeSet<&str> {
+        let param = |l: &'_ str| -> Option<(usize, usize)> {
+            let at = l.find("\"param\":")? + 8;
+            Some((
+                at,
+                at + l[at..].bytes().take_while(u8::is_ascii_digit).count(),
+            ))
+        };
+        (text.lines())
+            .filter_map(|l| param(l).map(|(from, to)| &l[from..to]))
+            .collect()
+    }
+
+    /// spec 014 FR63, spec 006 FR19: what's written of a level is what `proofs/kernel-levels` proves to be one text for two levels if and only if they're the same
+    /// universe for all values of the parameters (`Meaning.lean`): its model says the same of each of these levels, made at random; and two of them have one number
+    /// in a constant's text if and only if that's the same.
+    #[test]
+    fn a_level_is_written_as_the_proof_says() {
+        let store = Store::new();
+        let (mut levels, mut asked) = (vec![LevelId::ZERO], Vec::new());
+        let mut nodes = String::from("level 0 0 zero\n");
+        let mut names = Vec::new();
+        {
+            let mut s = store.builder();
+            for i in 0..5 {
+                names.push(s.mk_name_from_dotted(&format!("u{i}")));
+            }
+            for case in 0..300 {
+                let r = &mut Random::of_case(69, case);
+                let mut made = vec![LevelId::ZERO];
+                for _ in 0..2 + r.below(24) {
+                    let (a, b) = (*r.pick(&made), *r.pick(&made));
+                    let (l, node) = match r.below(9) {
+                        0..=2 => (s.mk_succ(a), format!("succ {}", a.0)),
+                        3..=4 => (s.mk_max(a, b), format!("max {} {}", a.0, b.0)),
+                        5..=6 => (s.mk_imax(a, b), format!("imax {} {}", a.0, b.0)),
+                        _ => {
+                            let i = r.below(names.len());
+                            (s.mk_param(names[i]), format!("param {i}"))
+                        }
+                    };
+                    if !levels.contains(&l) {
+                        levels.push(l);
+                        let has_param = u8::from(s.level(l).has_param());
+                        nodes += &format!("level {} {has_param} {node}\n", l.0);
+                    }
+                    made.push(l);
+                }
+                // (now and then one twice, or one of the level's isn't among them)
+                let params: Vec<usize> = (0..r.below(5)).map(|_| r.below(names.len())).collect();
+                asked.push((params, made));
+            }
+        }
+        let st = store.freeze();
+        let (mut one, mut two) = (0, 0);
+        for (params, made) in asked {
+            let mut text = Text {
+                left: MOST,
+                params: params.iter().map(|&i| names[i]).collect(),
+                ..Text::default()
+            };
+            let mut before: Vec<(Vec<Parts>, u32)> = Vec::new();
+            for l in made {
+                nodes += &format!("meaning {}", l.0);
+                params.iter().for_each(|i| nodes += &format!(" {i}"));
+                nodes += " says";
+                let (is, n) = (text.meaning(&st, l), text.level(&st, l));
+                let Some((is, n)) = is.zip(n) else {
+                    nodes += " none\n";
+                    continue;
+                };
+                for p in &is {
+                    let plus = p.plus.iter().enumerate();
+                    let plus = plus.filter_map(|(i, k)| Some(format!("{i}+{}", (*k)?)));
+                    nodes += &format!(" {}/{}", p.number, plus.collect::<Vec<_>>().join(","));
+                }
+                nodes += "\n";
+                for (other, m) in &before {
+                    assert_eq!(*other == is, *m == n, "{l:?} with {params:?}");
+                    *if *m == n { &mut one } else { &mut two } += 1;
+                }
+                before.push((is, n));
+            }
+        }
+        let (theorems, said) = slean_test_env::tied("kernel-levels", &nodes);
+        assert!(
+            theorems.iter().any(|t| t.contains("meaning_iff")),
+            "{theorems:?}"
+        );
+        println!("{said}{one} pairs have one text, {two} have two");
+        assert!(said.ends_with("; 0 differ\n"), "{said}");
+        assert!(one > 500 && two > 500, "{one}, {two}");
+    }
+
     /// spec 014 FR63: a digest says all that a constant means. What stock Lean writes is changed in one place at a time that means something: in a
-    /// name, a level, a term, a type, a value, a universe parameter, a constructor. (All 15,500 of them take 90 s; one in [`EACH`] is asked here.)
+    /// constant's name, a level, a term, a type, a value, a universe parameter, a constructor. (All 15,500 of them take 90 s; one in [`EACH`] is asked here.)
     #[test]
     fn a_digest_sees_every_change() {
         const EACH: usize = 11;
@@ -506,25 +724,136 @@ mod tests {
         let (right, _) = digests(&read(&text));
         let lines: Vec<&str> = text.lines().collect();
         // (behind the last definition only the types' own lines say something that a digest has)
+        let params = params(&text);
         let is_definition = |l: &&str| l.starts_with("{\"def\"") || l.starts_with("{\"thm\"");
         let last = lines.iter().rposition(is_definition).expect("a definition");
         let (before, behind) = lines.split_at(last + 1);
         let behind = behind.iter().filter(|l| l.starts_with("{\"inductive\""));
+        // (what a universe parameter is called says nothing)
+        let is_params = |l: &&&str| {
+            let mut of = params.iter();
+            of.any(|p| l.starts_with(&format!("{{\"in\":{p},")))
+        };
         let changes: Vec<_> = (before.iter().chain(behind))
+            .filter(|l| !is_params(l))
             .flat_map(|line| changes(line).into_iter().map(move |to| (*line, to)))
             .collect();
-        let mut seen = 0;
+        let levels = spelled_levels(&text);
+        let (mut seen, mut same) = (0, 0);
         for (line, to) in changes.iter().step_by(EACH) {
             // (a line of another number, or a name that's there already: no export)
             let Ok(export) = read_bytes(text.replacen(line, to, 1).as_bytes()) else {
                 continue;
             };
-            if crate::build_env(&export.store, &export.decls).is_ok() {
-                assert_ne!(digests(&export).0, right, "{line} was changed to {to}");
-                seen += 1;
+            if crate::build_env(&export.store, &export.decls).is_err() {
+                continue;
+            }
+            if says_the_same(&levels, &spelled_levels(&text.replacen(line, to, 1))) {
+                same += 1;
+                continue;
+            }
+            assert_ne!(digests(&export).0, right, "{line} was changed to {to}");
+            seen += 1;
+        }
+        assert!(same < seen / 100, "{same} of {seen} change no level");
+        assert!(seen > 1_000, "{seen} of {} changes", changes.len());
+    }
+
+    /// A level as it's written in an export, with its parameters' names.
+    #[derive(Clone, PartialEq, Debug)]
+    enum Spelled {
+        Zero,
+        Succ(Box<Spelled>),
+        Max(Box<[Spelled; 2]>),
+        IMax(Box<[Spelled; 2]>),
+        Param(String),
+    }
+
+    impl Spelled {
+        /// The universe that it is, where the parameters have these values.
+        fn is(&self, values: &BTreeMap<&str, u32>) -> u32 {
+            match self {
+                Spelled::Zero => 0,
+                Spelled::Succ(a) => a.is(values) + 1,
+                Spelled::Max(ab) => ab[0].is(values).max(ab[1].is(values)),
+                Spelled::IMax(ab) => match ab[1].is(values) {
+                    0 => 0,
+                    b => ab[0].is(values).max(b),
+                },
+                Spelled::Param(n) => values[n.as_str()],
             }
         }
-        assert!(seen > 1_000, "{seen} of {} changes", changes.len());
+        fn params<'a>(&'a self, out: &mut BTreeSet<&'a str>) {
+            match self {
+                Spelled::Zero => {}
+                Spelled::Succ(a) => a.params(out),
+                Spelled::Max(ab) | Spelled::IMax(ab) => ab.iter().for_each(|a| a.params(out)),
+                Spelled::Param(n) => {
+                    out.insert(n);
+                }
+            }
+        }
+    }
+
+    /// The levels of an export that its terms name, in the terms' order.
+    fn spelled_levels(text: &str) -> Vec<Spelled> {
+        let mut levels: BTreeMap<String, Spelled> = [("0".to_owned(), Spelled::Zero)].into();
+        let mut named = Vec::new();
+        let list = |l: &str, key: &str| -> Option<Vec<String>> {
+            let rest = l.split_once(&format!("\"{key}\":["))?.1.split_once(']')?.0;
+            Some(
+                rest.split(',')
+                    .filter(|n| !n.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            )
+        };
+        let one = |l: &str, key: &str| -> Option<String> {
+            let rest = l.split_once(&format!("\"{key}\":"))?.1;
+            Some(rest.chars().take_while(char::is_ascii_digit).collect())
+        };
+        for l in text.lines() {
+            if let Some(id) = l.starts_with("{\"il\":").then(|| one(l, "il")).flatten() {
+                let two =
+                    |ab: Vec<String>| Box::new([levels[&ab[0]].clone(), levels[&ab[1]].clone()]);
+                let is = match (
+                    list(l, "max"),
+                    list(l, "imax"),
+                    one(l, "succ"),
+                    one(l, "param"),
+                ) {
+                    (Some(ab), ..) => Spelled::Max(two(ab)),
+                    (_, Some(ab), ..) => Spelled::IMax(two(ab)),
+                    (_, _, Some(a), _) => Spelled::Succ(Box::new(levels[&a].clone())),
+                    (.., n) => Spelled::Param(n.expect("a parameter's name")),
+                };
+                levels.insert(id, is);
+            } else if let Some(us) = list(l, "us").or_else(|| Some(vec![one(l, "sort")?])) {
+                named.extend(us.iter().filter_map(|u| levels.get(u).cloned()));
+            }
+        }
+        named
+    }
+
+    /// Whether the terms of two exports name the same universes, one by one, whatever the parameters are, and not in the same words: for each value up to 5 of each
+    /// parameter, which is more than these levels add to one.
+    fn says_the_same(a: &[Spelled], b: &[Spelled]) -> bool {
+        let same = |a: &Spelled, b: &Spelled| {
+            let mut params = BTreeSet::new();
+            (a.params(&mut params), b.params(&mut params));
+            let all = 6usize.pow(params.len() as u32);
+            a == b
+                || (0..all).all(|mut n| {
+                    let value = |p| {
+                        let v = (n % 6) as u32;
+                        n /= 6;
+                        (p, v)
+                    };
+                    let values = params.iter().copied().map(value).collect();
+                    a.is(&values) == b.is(&values)
+                })
+        };
+        a != b && a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
     }
 
     /// `line` with one of its places changed, for each place that means something.
