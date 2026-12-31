@@ -2868,7 +2868,7 @@ fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
 }
 
 /// The extensions registered by now, by their indices.
-pub(crate) fn env_extensions() -> LArray<EnvExtension<Obj>> {
+pub fn env_extensions() -> LArray<EnvExtension<Obj>> {
     LArray::from_obj(env_extensions_ref().get())
 }
 
@@ -5682,7 +5682,7 @@ type Contexts = NameMapOf<RealizationContext>;
 /// constant the environment it was declared in, and works out in it what is asked of the constant later. Each context of
 /// a constant below the edit is made again: its environment has the edited constants as they are now, and nothing is
 /// worked out in it yet.
-pub(crate) struct LaterContexts<'a> {
+pub struct LaterContexts<'a> {
     /// Those above the end of the edited commands, as they were.
     old: Contexts,
     /// What stands for each map met so far, by its address, with the map itself, so that no other gets the address.
@@ -5693,7 +5693,7 @@ pub(crate) struct LaterContexts<'a> {
 
 impl<'a> LaterContexts<'a> {
     /// The state at the end of the edited commands was `before` and is `now`.
-    pub(crate) fn new(
+    pub fn new(
         before: &LeanEnvironment,
         now: &LeanEnvironment,
         patch: &'a dyn Fn(&LeanEnvironment) -> Result<LeanEnvironment, String>,
@@ -5712,7 +5712,7 @@ impl<'a> LaterContexts<'a> {
     }
 
     /// `env`, of a command below the edit, with these.
-    pub(crate) fn of(&self, env: LeanEnvironment) -> Result<LeanEnvironment, String> {
+    pub fn of(&self, env: LeanEnvironment) -> Result<LeanEnvironment, String> {
         let contexts_of = |ctx: &RealizationContext| {
             local_realization_ctxs(LeanEnvironment::cast_ref(ctx.env().as_obj())).clone()
         };
@@ -7407,7 +7407,7 @@ pub mod derived;
 /// that list, so that no other gets the address. A command's list goes on as the list of the command before it: it does
 /// here too, and only what the command added is made anew.
 #[derive(Default)]
-pub(crate) struct ReplacedLists(
+pub struct ReplacedLists(
     std::cell::RefCell<std::collections::HashMap<(usize, usize), [List<AsyncConst>; 2]>>,
 );
 
@@ -7443,11 +7443,11 @@ impl ReplacedLists {
 /// spec 043 FR3: who made a constant below the edited commands that one run of these alone made as well. A proof adds to the kernel's environment what it made on
 /// a branch of its own: its lemmas, and `f.congr_simp` for an `f` from above that it's the first to ask for. A later proof that asked for that, too, has it on
 /// its own branch: then it's there from that proof on, whatever the edited one makes now.
-pub(crate) struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
+pub struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
 
 impl MadeBelow {
     /// Who of those that `end` has and `before` hadn't made one of `wanted`.
-    pub(crate) fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
+    pub fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
         let mut made: std::collections::HashMap<Name, Vec<Name>> =
             wanted.iter().map(|n| (n.clone(), Vec::new())).collect();
         if wanted.is_empty() {
@@ -7530,7 +7530,7 @@ impl Above<'_> {
 /// somebody below made it, too (`below`). `Err` when
 /// a constant is not held by the same maps in both but for that, the checked environment of either is not computed, or the imported constants
 /// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
-pub(crate) fn replace_local_constants(
+pub fn replace_local_constants(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     names: &[Name],
@@ -7653,7 +7653,7 @@ pub(crate) fn replace_local_constants(
 
 /// spec 043 FR3: whether two environments have the constant `n` alike, or neither has it, in each of the places where
 /// [`replace_local_constants`] puts the one's in the place of the other's.
-pub(crate) fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
+pub fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
     use crate::reuse::lean::same;
     let consts = |e: &LeanEnvironment| {
         let all = e.async_consts_map();
@@ -7710,7 +7710,7 @@ fn async_consts_replace(
 /// is removed), where the environment keeps that state: the checked environment for the `async`
 /// mode (`declRangeExt`'s, `mkMapDeclarationExtension`'s default), the private base one for
 /// `local`. `Err` when a state is not such a map.
-pub(crate) fn replace_map_keys(
+pub fn replace_map_keys(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     idx: usize,
@@ -7772,7 +7772,7 @@ pub(crate) fn replace_map_keys(
 
 /// [`replace_map_keys`] for an extension whose state the edited commands left as it was on their own branch, and otherwise in the kernel's environment alone: what a
 /// proof said there of the constants that it made on a branch of its own. That goes as the constants do ([`replace_local_constants`]).
-pub(crate) fn replace_checked_map_keys(
+pub fn replace_checked_map_keys(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     idx: usize,
@@ -7808,7 +7808,7 @@ pub(crate) fn replace_checked_map_keys(
 /// `before` does not map (the keys the later commands added) mapped by `f`, where the environment
 /// keeps that state (the private base environment, the checked one): the later commands'
 /// declaration ranges moved by the lines an edit added or removed above them.
-pub(crate) fn map_later_values(
+pub fn map_later_values(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     idx: usize,
@@ -7874,7 +7874,7 @@ pub(crate) fn map_later_values(
 /// `declRangeExt`'s) replaced in each of its two views by what `f` gives for it: its private base
 /// environment's (`f(false, map)`) and its checked environment's (`f(true, map)`); `None` leaves a
 /// view as it is.
-pub(crate) fn map_name_map_state(
+pub fn map_name_map_state(
     env: LeanEnvironment,
     idx: usize,
     f: &mut dyn FnMut(bool, &TreeMap<Name, Obj>) -> Result<Option<TreeMap<Name, Obj>>, String>,
@@ -7923,7 +7923,7 @@ pub(crate) fn map_name_map_state(
 /// `moduleDocExt`) that `before` does not have mapped by `f`, in its private base environment:
 /// the later commands' module documentation moved by the lines an edit added or removed above
 /// them. `Err` when the list does not end with `before`'s.
-pub(crate) fn map_later_list_entries(
+pub fn map_later_list_entries(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     idx: usize,
@@ -8003,7 +8003,7 @@ pub(crate) fn map_later_list_entries(
 /// command may have tried to add it, unrecorded), or a list does not end with the earlier one's. All that goes by their own branch: whoever adds one asks the list
 /// that he has there, and what a proof added, on a branch of its own, is in the kernel's environment alone. There the edited commands' entries, all of them,
 /// are the new run's, and the later ones' stand behind them.
-pub(crate) fn patch_dedup_list(
+pub fn patch_dedup_list(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     old_after: &LeanEnvironment,
@@ -8118,7 +8118,7 @@ pub(crate) fn patch_dedup_list(
 /// the private base environment's, the asynchronous ones' and the checked environment's local
 /// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last
 /// two only).
-pub(crate) fn local_constant_names(
+pub fn local_constant_names(
     env: &LeanEnvironment,
 ) -> std::collections::BTreeMap<slean_base::names::Name, Name> {
     let mut out = std::collections::BTreeMap::new();

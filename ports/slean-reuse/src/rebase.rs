@@ -17,9 +17,6 @@
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties that are made when they're asked for) may hold positions of its own: [`Rebase::command`] then declines.
 
-use crate::reuse::lean::{byte_pos, first_token, same_letters};
-use crate::reuse::shift::{LOST, Said, Shift};
-use crate::server::server::references::moved;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::meta_types::NameGenerator;
@@ -42,7 +39,12 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::lean::message::{BaseMessage, MessageData, MessageDataView, MessageLog};
 use lean_types::prelude::*;
+use slean_base::name;
 use slean_base::names::NameLit;
+use slean_lean::lean_name;
+use slean_lean::reuse::lean::{byte_pos, first_token, same_letters};
+use slean_lean::reuse::shift::{LOST, Said, Shift};
+use slean_lean::server::server::references::moved;
 use slean_rt::containers::PersistentArrayExt;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -349,7 +351,8 @@ impl<'a> Rebase<'a> {
             }
             InfoView::OfCustomInfo { i } => {
                 use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
-                let ty_name = crate::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
+                let ty_name =
+                    slean_lean::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
                 let is = |lit: &NameLit| lean_types::names::is(ty_name, *lit);
                 let stx = self.syntax(i.stx());
                 if is(&TRY_THIS_INFO) {
@@ -366,7 +369,7 @@ impl<'a> Rebase<'a> {
             InfoView::OfUserWidgetInfo { i } => {
                 use lean_types::lean::elab::info_tree::types::UserWidgetInfoApi as _;
                 let widget = i.to_widget_instance().as_obj();
-                if crate::reuse::kept::widget_may_move(widget, !self.shift.is_none()) {
+                if slean_lean::reuse::kept::widget_may_move(widget, !self.shift.is_none()) {
                     return Err("a later command's info tree holds a widget".into());
                 }
                 let stx = self.syntax(i.stx());
@@ -385,7 +388,8 @@ impl<'a> Rebase<'a> {
     ) -> Result<lean_obj::Obj, String> {
         use lean_types::lean::data::lsp::basic::TextEditApi as _;
         use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
-        let Some(info) = crate::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj()) else {
+        let Some(info) = slean_lean::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj())
+        else {
             return Err("a later command's \"try this\" info is not a TryThisInfo".into());
         };
         let info = TryThisInfo::cast_ref(info).clone();
@@ -396,7 +400,7 @@ impl<'a> Rebase<'a> {
         let range = edit.range().clone();
         let range = self.shift.lsp_range(&range).ok_or(LOST)?;
         let info = info.with_edit(edit.with_range(range));
-        Ok(crate::doc::elab::doc_string::dynamic_mk(
+        Ok(slean_lean::doc::elab::doc_string::dynamic_mk(
             ty_name.as_obj(),
             info.into_obj(),
         ))
@@ -598,7 +602,7 @@ impl<'a> Rebase<'a> {
         let log = self.messages(log)?;
         let s = s
             .clone()
-            .with_diagnostics(crate::elab::language::basic::of_message_log(log));
+            .with_diagnostics(slean_lean::elab::language::basic::of_message_log(log));
         Ok(s.with_info_tree_q(t))
     }
 
@@ -641,7 +645,7 @@ impl<'a> Rebase<'a> {
     fn dynamic(&mut self, d: &DynamicSnapshot) -> Result<DynamicSnapshot, String> {
         let tree = SnapshotTree::from_obj(
             lean_obj::closure::Closure::cast_ref(d.to_snapshot_tree_m())
-                .apply1(crate::elab::language::basic::default_transform().into_obj()),
+                .apply1(slean_lean::elab::language::basic::default_transform().into_obj()),
         );
         let moved = self.snapshot_tree(&tree)?;
         let tree_fn = lean_obj::closure::Closure::from_fn_with(
@@ -651,10 +655,10 @@ impl<'a> Rebase<'a> {
                 let t = SnapshotTree::cast_ref(&caps[0]).clone();
                 let trans =
                     lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(&args[0]);
-                crate::elab::language::basic::tree_transform(t, trans)
+                slean_lean::elab::language::basic::tree_transform(t, trans)
             },
         );
-        let val = crate::doc::elab::doc_string::dynamic_mk(
+        let val = slean_lean::doc::elab::doc_string::dynamic_mk(
             lean_name!("Lean.Language.SnapshotTree").as_obj(),
             moved.clone().into_obj(),
         );

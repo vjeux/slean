@@ -1316,7 +1316,7 @@ slean-lean	pp::direct::formatters	M	lock	immutable	the direct formatters of pers
 slean-lean	pp::direct::parenthesizer	SEEN	thread-local	immutable	spec 003 FR22: this thread's copy of the process-wide registry of direct parenthesizers, keyed by persistent closures' addresses (registered persistent, never freed): the same result whatever ran before
 slean-lean	pp::direct::parenthesizers	M	lock	immutable	the direct parenthesizers of persistent closures, by their addresses, registered at start-up: the same whatever ran before
 slean-lean	pp::parser_compiler::lean_consts	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	reuse::batch	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
+slean-lean	reuse::batch	CUT_OFF	once	immutable	who decides what of a file stays below an edit (slean-reuse's functions), named once a process
 slean-lean	reuse::batch	LOADED	lock	session-scoped	a SessionLocal: the recordings each run loaded (spec 031 FR88)
 slean-lean	reuse::batch	MINIMAL	atomic	session-scoped	a SessionLocal: whether each run's snapshot is minimal (spec 031 FR88)
 slean-lean	reuse::batch	STASH	lock	session-scoped	a SessionLocal: each run's collected commands (spec 031 FR88)
@@ -2426,6 +2426,7 @@ slean-record	keyed	WALK	thread-local	thread	emptied tables this thread's calls r
 slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint, computed once
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
+slean-reuse	splice	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
 slean-rt	containers::const_trie::LookupCache::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt	containers::const_trie::LookupCache::global	GLOBAL	lazy	immutable	lookups cached by the trie's identity: the same answers whatever ran before; it forgets all it has once a region was freed (spec 003 FR17)
 slean-rt	containers::hash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)

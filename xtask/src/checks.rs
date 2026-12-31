@@ -1219,12 +1219,13 @@ enum Asks {
 
 /// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't. (Dec 29, 2026: `slean-olean-abi` was missing, and
 /// perf-corpus-lake's test of an import that others helped, which is slean-cli's, would not have run at a landing that changes the reader alone.)
-const IN_THE_PROGRAM: [&str; 6] = [
+const IN_THE_PROGRAM: [&str; 7] = [
     "lean-obj",
     "slean-ir",
     "slean-lean",
     "slean-olean",
     "slean-olean-abi",
+    "slean-reuse",
     "slean-rt-core",
 ];
 

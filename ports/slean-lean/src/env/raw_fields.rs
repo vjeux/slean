@@ -554,7 +554,7 @@ pub fn a_files_text(text: &LString) {
 }
 
 /// The commands of a loaded snapshot are there from now on.
-pub(crate) fn loaded_a_snapshot() {
+pub fn loaded_a_snapshot() {
     there_is_one(|texts| texts.any = true);
 }
 

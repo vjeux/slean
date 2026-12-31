@@ -172,7 +172,7 @@ fn fingerprint(o: &Obj) -> Option<u128> {
 
 /// Whether two objects have the same content (within the budget), whatever in either is one object at several places: that
 /// can change from run to run, as an answer of the engine's is made of objects that an earlier answer left.
-pub(crate) fn same(a: &Obj, b: &Obj) -> bool {
+pub fn same(a: &Obj, b: &Obj) -> bool {
     Walk::new(BUDGET).closures().thunks().same(a, b)
 }
 
@@ -221,7 +221,7 @@ pub fn scope_syntax_moved(
 
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
-pub(crate) fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
+pub fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
     {
         let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
         gens.foldl(Vec::new(), |mut acc, n, g| {

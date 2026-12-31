@@ -1,0 +1,20 @@
+[package]
+name = "slean-reuse"
+description = "What of a Lean file stays below an edit (spec 043): which commands are given back, and what they left, moved onto the new text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+test = false
+
+[dependencies]
+lean-obj = { path = "../../engines/lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-base = { path = "../../engines/slean-base" }
+slean-init = { path = "../slean-init" }
+slean-lean = { path = "../slean-lean" }
+slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
+slean-rt = { path = "../../engines/slean-rt" }

@@ -8,7 +8,7 @@ output.
 Models and formally proves the concurrency, cancellation, splicing, and publication invariants of
 `ports/slean-lean/src/server/server/file_worker.rs`,
 `ports/slean-lean/src/server/server/file_worker/fast_report.rs`,
-`ports/slean-lean/src/reuse/batch.rs`, and
+`ports/slean-reuse/src/splice.rs`, and
 `ports/slean-lean/src/elab/language/lean/main.rs`:
 
 ## Structure
@@ -120,7 +120,7 @@ theorem bug_lsp1_toctou_stale_version_overwrites_v2_and_kept :
     fixedPubVer = 2 ∧ fixedKeptVer = 2 := by
   decide
 
-/-- **Positive Control 3 (`bug_lsp2_rapid_undo_str_eq_steals_armed_slot`, `reuse/batch.rs:522`):**
+/-- **Positive Control 3 (`bug_lsp2_rapid_undo_str_eq_steals_armed_slot`, `slean-reuse/src/splice.rs`):**
     Rapid undo `v1 (text=10, ptr=1) → v2 (text=20, ptr=2) → v3 (text=10, ptr=3)`:
     `ARMED` holds `(newText=10, newPtr=3)`. Stale running `v1` has `(text=10, ptr=1)`:
     - Buggy check `ptr_eq || str_eq` returns `true` (`10 == 10`), letting stale `v1` STEAL `v3`'s
@@ -134,7 +134,7 @@ theorem bug_lsp2_rapid_undo_str_eq_steals_armed_slot :
     buggyMatches = true ∧ fixedMatches = false := by
   decide
 
-/-- **Positive Control 4 (`bug_lsp3_stash_pos_only_uses_stale_v1_recording`, `reuse/batch.rs:649–656`):**
+/-- **Positive Control 4 (`bug_lsp3_stash_pos_only_uses_stale_v1_recording`, `slean-reuse/src/splice.rs`):**
     Cancelled `v1` left a settled frame `(ver=1, pos=100, synFp=111)` in `STASH`.
     New `v2` has edited commands `(pos=100, synFp=222)` and `(pos=150, synFp=333)`, neither settled
     yet.
@@ -189,7 +189,7 @@ structure ArmedSlot where
   decided    : Bool
   deriving DecidableEq, Repr
 
-/-- Exact FileWorker protocol state (`file_worker.rs` + `fast_report.rs` + `reuse/batch.rs`). -/
+/-- Exact FileWorker protocol state (`file_worker.rs` + `fast_report.rs` + `slean-reuse/src/splice.rs`). -/
 structure LspState where
   currentVer      : Nat
   nextPtr         : Nat

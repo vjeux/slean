@@ -176,6 +176,7 @@ const SESSION_CRATES: &[&str] = &[
     "slean-meta-arena",
     "slean-pack",
     "slean-record",
+    "slean-reuse",
     "slean-rt-core",
 ];
 

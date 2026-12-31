@@ -1114,6 +1114,7 @@ dependencies = [
  "slean-olean",
  "slean-olean-abi",
  "slean-pack",
+ "slean-reuse",
  "slean-rt",
  "slean-sat-lean",
  "slean-term",
@@ -1478,6 +1479,19 @@ dependencies = [
  "slean-rt",
  "slean-rt-core",
  "xxhash-rust",
+]
+
+[[package]]
+name = "slean-reuse"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-base",
+ "slean-init",
+ "slean-lean",
+ "slean-record",
+ "slean-rt",
 ]
 
 [[package]]
