@@ -18,6 +18,17 @@ crate::builtin_options! {
         "maximum shift amount for which left shift operations are safe to evaluate. When a shift amount is a value greater than this threshold, the left shift will not be evaluated, and a warning will be logged. This helps to prevent the system from becoming unresponsive due to excessively large computations.";
 }
 
+/// `` `unsafe.<kind> ``: a kind of message.
+fn unsafe_kind(kind: &str) -> Name {
+    let first = Name::str(Name::anonymous(), LString::new("unsafe"));
+    Name::str(first, LString::new(kind))
+}
+
+/// Whether the declaration had a warning of that kind already, and so gets no other one.
+pub(crate) fn has_warned(m: &CoreM<'_>, kind: &str) -> bool {
+    crate::env::core_m_ops::has_logged_kind(m, &unsafe_kind(kind))
+}
+
 /// `checkExponent n warning`: `n ≤ exponentiation.threshold` (the option's access recorded);
 /// above it, `false` and at most one `unsafe.exponentiation` warning in the message log. Also
 /// `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's `Nat.pow`
@@ -56,11 +67,7 @@ pub fn fits_32_bits(n: &Nat) -> bool {
 /// warning of the kind in the message log, the string coerced to `MessageData`
 /// (`ofFormat ∘ format`).
 fn warn_once(m: &mut CoreM<'_>, warning: bool, kind: &str, s: &str) -> Result<(), Exception> {
-    let kind = Name::str(
-        Name::str(Name::anonymous(), LString::new("unsafe")),
-        LString::new(kind),
-    );
-    if warning && crate::env::core_m_ops::log_message_kind(m, kind)? {
+    if warning && crate::env::core_m_ops::log_message_kind(m, unsafe_kind(kind))? {
         let msg = crate::data::vocab::message::of_format(Format::text(LString::new(s)));
         crate::core::rt::log::log_warning(m, msg)?;
     }
