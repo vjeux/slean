@@ -56,6 +56,13 @@ const LACKING: [&str; 4] = [
     "archive_thin",
 ];
 
+/// On macOS there's nothing to hold these two against: built by stock Lean they don't come to their answer there (Dec 31, 2026, a Mac with an ARM processor). So slean's have to say what the
+/// C and [`SUM`] say, worked out by hand ([`BY_HAND`]). If stock Lean's do answer one day, the step says so.
+const BY_HAND_ON_MACOS: [&str; 2] = ["onlean_lacks", "onlean_lacks_lean"];
+
+/// What `lacks_answer` gives, the number that the C makes an option's value of, and [`SUM`]'s: (3 + 254) mod 256.
+const BY_HAND: &str = "5 1";
+
 /// The archive controls: programs that use one member of an archive whose other member calls a function that
 /// slean's library lacks. The first two must have nothing of Lean's; the third puts every member in, and the fourth is thin.
 const ARCHIVES: [&str; 4] = [
@@ -264,16 +271,26 @@ pub(super) fn wrong(
     let [stock, slean] = &sides[..] else {
         unreachable!("two sides")
     };
+    let is_by_hand =
+        |p: &str| cfg!(target_vendor = "apple") && BY_HAND_ON_MACOS.iter().any(|its| *its == p);
+    let answers = |p: &str, ran: &str| ran.matches(&format!("{p} ")).count() == 2;
     if stock
         .iter()
-        .any(|(p, _, ran, _)| ran.matches(&format!("{p} ")).count() < 2)
+        .any(|(p, _, ran, _)| answers(p, ran) == is_by_hand(p))
     {
         return Err(format!("stock Lean: {stock:?}"));
     }
+    let is_right = |p: &str, linker: &[String], ran: &str| {
+        let want = format!("exit status: 0\n{p} {BY_HAND}\n");
+        linker.is_empty() && ran.matches(&want).count() == 2
+    };
     let mut wrong: Vec<String> = stock
         .iter()
         .zip(slean)
-        .filter(|(a, b)| (a.0.clone(), &a.1, &a.2) != (b.0.clone(), &b.1, &b.2))
+        .filter(|(a, b)| match is_by_hand(&a.0) {
+            true => !is_right(&b.0, &b.1, &b.2),
+            false => (a.0.clone(), &a.1, &a.2) != (b.0.clone(), &b.1, &b.2),
+        })
         .map(|(a, b)| format!("{b:?}; stock Lean {a:?}"))
         .collect();
     for (side, each) in [("stock", stock), ("slean", slean)] {
