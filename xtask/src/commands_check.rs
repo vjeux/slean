@@ -377,7 +377,8 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
                 .parse()
                 .ok()
         });
-        let otherwise = match is_refused {
+        // (a file that's refused from nothing as well has nothing given back that was wrong)
+        let otherwise = match is_refused && was.code == Some(0) {
             true => Some("the kernel refuses what a command had left".to_string()),
             false => otherwise(&was, &now),
         };

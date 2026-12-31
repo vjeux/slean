@@ -1491,13 +1491,7 @@ fn commands(
                     Ok(steps) => (Some(steps), None),
                     Err(why) => (None, Some(why)), // not a Lean exception: why nobody can say what it did
                 };
-                let says = its.says.or_else(|| why_it_speaks(&all.cmds[i]));
-                // (it would run again beside those below it, one of which writes what it reads)
-                let late = says.is_some() && cells.iter().any(|c| recorded.in_no_order.contains(c));
-                let late = late.then(|| {
-                    "it says something, and reads a reference that a command writes".to_string()
-                });
-                let runs = runs.or(changes).or(believed).or(untold).or(late);
+                let runs = runs.or(changes).or(believed).or(untold);
                 let nothing = || LArray::<Obj>::new().into_obj();
                 let mut contexts = Vec::new();
                 (next.contexts.get()).added_since(quick_cmp, done.contexts.get(), |name| {
@@ -1510,7 +1504,7 @@ fn commands(
                     column: column(text, done.place[0]),
                     found: done.stand.clone(),
                     contexts: Shared::new(LArray::from_vec(contexts)),
-                    says,
+                    says: its.says.or_else(|| why_it_speaks(&all.cmds[i])),
                     read,
                     cells,
                     lint: its.lint,
@@ -1528,6 +1522,12 @@ fn commands(
                 Ok(its) => kept.refs = its,
                 Err(why) => kept.says = kept.says.or(Some(why)),
             }
+        }
+        // (given back, it would run again beside those below it, one of which writes what it reads)
+        let reads_what_is_written = kept.cells.iter().any(|c| recorded.in_no_order.contains(c));
+        if kept.says.is_some() && reads_what_is_written {
+            let why = "it says something, and reads a reference that a command writes";
+            kept.runs.get_or_insert_with(|| why.to_string());
         }
         out.push(kept);
     }
