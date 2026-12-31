@@ -1,6 +1,7 @@
 //! `cargo xtask commands-check`: spec 043 FR39 asked of a project's modules: a build that gives back what the module's commands did when it was built last writes the files
 //! that a build from nothing writes, and says the same. Each module is edited at random, several times in a row, and each version is built both ways.
 use crate::util::{Args, par_map, run_with_budget};
+use slean_base::imported::{Asked, GoesBy};
 use slean_base::random::Random;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -79,7 +80,7 @@ fn run(
     dir: &Path,
     which: &str,
     kept: Option<&Path>,
-) -> Result<(Left, String), String> {
+) -> Result<(Left, String, GoesBy), String> {
     let at = |e: std::io::Error| format!("{}: {e}", dir.display());
     let out = dir.join(which);
     let _ = std::fs::remove_dir_all(&out);
@@ -103,8 +104,10 @@ fn run(
         .env("LEAN_BACKTRACE", "0")
         .env("SLEAN_LOG", format!("incr={}", log.display()))
         .stdin(Stdio::null());
-    if let Some(kept) = kept {
-        c.env("SLEAN_INTERNAL_COMMANDS", kept);
+    // (as Lake has it say how far it comes)
+    let asked = kept.and_then(|_| Asked::of(&dir.join("asked.olean")));
+    if let (Some(kept), Some((name, value))) = (kept, asked.as_ref().and_then(Asked::variable)) {
+        c.env("SLEAN_INTERNAL_COMMANDS", kept).env(name, value);
     }
     let begun = Instant::now();
     let ran = run_with_budget(&mut c, Duration::from_secs(LONGEST));
@@ -128,7 +131,9 @@ fn run(
         files,
         ms,
     };
-    Ok((left, std::fs::read_to_string(&log).unwrap_or_default()))
+    let goes_by = asked.map_or(Ok(GoesBy::Nothing), |asked| asked.goes_by());
+    let log = std::fs::read_to_string(&log).unwrap_or_default();
+    Ok((left, log, goes_by.map_err(at)?))
 }
 
 /// `said` without the name of the function that met a limit of heartbeats, which goes by the threads: of ten builds from nothing one names another.
@@ -145,16 +150,6 @@ fn but_for_the_function(said: &[u8]) -> Vec<u8> {
 
 /// What of `now` is another than in `was`, that of the run from nothing.
 fn otherwise(was: &Left, now: &Left) -> Option<String> {
-    if now.code == Some(slean_base::exit_code::NOTHING_IS_GIVEN) {
-        // (Lake has it run from nothing then: a file that's refused there as well has nothing given back that was wrong)
-        let is_right = was.code == Some(0);
-        return is_right.then(|| {
-            format!(
-                "what it's given is no good: {}",
-                String::from_utf8_lossy(&now.said)
-            )
-        });
-    }
     if was.code != now.code {
         return Some(format!("it ends with {:?} for {:?}", now.code, was.code));
     }
@@ -345,20 +340,19 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
         if kept.exists() {
             std::fs::copy(&kept, &given).map_err(at)?;
         }
-        let (mut now, mut log) = run(s, case, &dir, "given", Some(&given))?;
-        let are_taken_out = || {
-            let its = std::fs::read(&given).ok();
-            let its = its.and_then(|its| slean_pack::made_of::Commands::from_bytes(&its));
-            its.is_some_and(|its| its.are_taken_out())
-        };
+        let (mut now, mut log, goes_by) = run(s, case, &dir, "given", Some(&given))?;
         let mut anew = None;
-        if now.code == Some(slean_base::exit_code::BEGINS_ANEW) && are_taken_out() {
+        let is_refused = goes_by == GoesBy::Refused;
+        if goes_by != GoesBy::Nothing {
             let mut said = log.lines().filter_map(|l| l.split_once("begins anew: "));
-            anew = Some(said.next().map_or("", |(_, why)| why).to_string());
+            let ended = || format!("{goes_by:?}: it ended with {:?}", now.code);
+            anew = Some(said.next().map_or_else(ended, |(_, why)| why.to_string()));
             // (as Lake does)
-            (now, log) = run(s, case, &dir, "given", Some(&given))?;
+            let none = slean_pack::made_of::Commands::none();
+            std::fs::write(&given, none.to_bytes()).map_err(at)?;
+            (now, log, _) = run(s, case, &dir, "given", Some(&given))?;
         }
-        let (was, _) = run(s, case, &dir, "nothing", None)?;
+        let (was, ..) = run(s, case, &dir, "nothing", None)?;
         if i == 0 && case.is_built && !was.files.contains_key("m.olean") {
             // (what comes of its edits says nothing then)
             let said = String::from_utf8_lossy(&was.said).into_owned();
@@ -383,12 +377,15 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
                 .parse()
                 .ok()
         });
-        let otherwise = otherwise(&was, &now);
+        let otherwise = match is_refused {
+            true => Some("the kernel refuses what a command had left".to_string()),
+            false => otherwise(&was, &now),
+        };
         let mut by_chance = false;
         // (one that doesn't end isn't asked for again and again)
         let may_be = otherwise.is_some() && !now.said.ends_with(NO_END);
         for _ in 0..if may_be { AGAIN } else { 0 } {
-            let (again, _) = run(s, case, &dir, "again", None)?;
+            let (again, ..) = run(s, case, &dir, "again", None)?;
             by_chance = self::otherwise(&again, &now).is_none();
             if by_chance {
                 break;

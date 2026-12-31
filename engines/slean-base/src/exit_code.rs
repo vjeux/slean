@@ -13,14 +13,6 @@ pub const fn of_signal(signal: i32) -> i32 {
 /// (`STATUS_STACK_BUFFER_OVERRUN`, whatever was wrong).
 pub const ABORTED: i32 = of_signal(slean_os::fault::ABORT);
 
-/// spec 043 FR39: a module's `lean` was given what the module's commands had left when it was built last, and in the end the kernel refuses something of that, or it can't be done again. What the run
-/// wrote and said is nothing then: it has taken that out of the file, by which Lake knows it (a program of the module's can end it with any number, too), and Lake has it run once more.
-pub const NOTHING_IS_GIVEN: i32 = 75;
-
-/// The same, but nothing was wrong with what it was given: a linter that hadn't kept anything in a reference cell does now, and ran out of the commands' order; or something outside Lean was about to be
-/// changed, which nobody may do twice.
-pub const BEGINS_ANEW: i32 = 76;
-
 /// The exit code of a process that ended with `status`.
 pub fn of(status: &std::process::ExitStatus) -> i32 {
     #[cfg(unix)]

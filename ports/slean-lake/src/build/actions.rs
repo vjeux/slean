@@ -1032,49 +1032,43 @@ pub(crate) fn compile_lean_module_at(
     })
 }
 
-/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. If it can't go by that it takes it
-/// out of the file, and runs once more, with nothing to give back. (It has a process of its own: code that other runs have had compiled in this one tells nobody what it reads.)
+/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. One that gave something back
+/// and ended before it was through, for whatever reason, counts for nothing: it runs once more, with nothing to give back. None where that can't be taken out of the file. (It has a process of its own:
+/// code that other runs have had compiled in this one tells nobody what it reads.)
 fn given_its_commands(
     log: &mut Log,
     (lean, args, env): (&str, &[String], &[(&str, String)]),
     file: &Path,
     imports: u64,
 ) -> Option<Result<lean_types::init::system::io::Output, Failed>> {
+    use slean_base::imported::GoesBy;
     let commands = slean_base::env::SLEAN_INTERNAL_COMMANDS.name;
     let env: Vec<(&str, String)> = (env.iter().cloned())
         .chain([(commands, file.to_str()?.to_string())])
         .collect();
     let spawn_args = spawn(lean, args.to_vec(), env);
-    let nothing = LOption::none();
     let mut run = || {
-        let run = || crate::util::proc::raw_proc_in(log, &spawn_args, true, &nothing);
+        let run = || crate::util::proc::run_module(log, &spawn_args);
         crate::build::lake_workers::with_imports(imports, run)
     };
-    let are_taken_out = || {
-        let its = slean_pack::made_of::Commands::of_pack(file);
-        its.is_some_and(|its| its.are_taken_out())
-    };
-    let had_any = !are_taken_out();
-    let mut out = run();
-    // (by its exit code alone nobody could tell: a program of the module's can end it with any)
-    if had_any && are_taken_out() {
-        let is_no_good = out
-            .as_ref()
-            .is_ok_and(|out| out.exit_code() == slean_base::exit_code::NOTHING_IS_GIVEN as u32);
-        if is_no_good {
+    let mut ran = run();
+    if let Ok((_, goes_by @ (GoesBy::Them | GoesBy::Refused))) = &ran {
+        if *goes_by == GoesBy::Refused {
             slean_base::eprintln!(
                 "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
                  Please tell us: https://github.com/vjeux/slean/issues",
                 file.display()
             );
         }
-        out = run();
+        let none = slean_pack::made_of::Commands::none();
+        none.put_into(file).ok()?;
+        ran = run();
     }
     log.push(
         crate::util::elog::TRACE,
         &crate::util::proc::cmd_log(&spawn_args),
     );
-    Some(out)
+    Some(ran.map(|(out, _)| out))
 }
 
 /// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.

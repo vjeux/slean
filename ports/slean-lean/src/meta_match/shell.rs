@@ -967,7 +967,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             .olean_file_name_q()
             .get()
             .is_some_and(crate::env::module_data::writes_slean);
-    let ran = crate::elab::frontend::run_frontend_with_c(
+    let env_q = crate::elab::frontend::run_frontend_with_c(
         contents,
         opts.lean_opts().clone(),
         file_name.clone(),
@@ -985,15 +985,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         opts.incr_header_save_file_name_q().clone(),
         c_in_slean,
         crate::env::fs_view::Whose::TheFiles,
-    );
-    let env_q = match ran {
-        // spec 043 FR39: it's asked again without what the module's commands had left, whatever is wrong
-        Err(e) => match crate::reuse::commands::ends_by() {
-            Some(code) => return Ok(code as u32),
-            None => return Err(e),
-        },
-        Ok(env) => env,
-    };
+    )?;
     if let Some(env) = env_q.get() {
         if opts.run() {
             return Ok(sh::run_main(env, opts.lean_opts(), &args));

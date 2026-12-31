@@ -162,13 +162,8 @@ impl Commands {
         Commands::from_bytes(&behind::commands(&file).ok()??)
     }
 
-    /// Whether a run has taken them out, for it can't go by them ([`Commands::taken_out`]).
-    pub fn are_taken_out(&self) -> bool {
-        self.all.is_empty()
-    }
-
-    /// What a file has then: none. (One that never had any says nothing of them.)
-    pub fn taken_out() -> Commands {
+    /// What a file has out of which nothing is to be given back.
+    pub fn none() -> Commands {
         Commands {
             asked: Record::default(),
             all: Vec::new(),

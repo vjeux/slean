@@ -14,7 +14,7 @@
 //! a new one (FR51), where the modules noted have a process each. Where a target of the build is half done, it ends
 //! the programs the build waits for, and the build.
 
-use slean_base::imported::Says;
+use slean_base::imported::{GoesBy, Says};
 use std::path::{Component, Path, PathBuf};
 
 mod end;
@@ -45,6 +45,11 @@ pub fn imports_are_there(modules: usize) {
     if let Some(says) = OWN.says.get() {
         says.are_there(modules);
     }
+}
+
+/// spec 043 FR39: this process's run says how far it has come with what its module's commands had left: whether whoever has started it can know that.
+pub fn goes_by(how: GoesBy) -> bool {
+    OWN.says.get().is_some_and(|says| says.goes_by(how))
 }
 
 /// What the build said in the variable `v`, which is gone after that.

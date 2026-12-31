@@ -33,9 +33,10 @@ use lean_types::lean::language::lean::types::HeaderParsedSnapshot;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_base::hash::{Digest, digest};
+use slean_base::imported::GoesBy;
 use slean_base::names;
 use slean_base::session_cache::Fresh as _;
-use slean_base::sync::{Mutex, OnceLock};
+use slean_base::sync::Mutex;
 use slean_lean::data::data::lsp_utf16::Positions;
 use slean_lean::env::extra_mod_uses::noted_between;
 use slean_lean::env::journal::{kept_list, nothing_yet, without};
@@ -98,14 +99,12 @@ struct Told {
     looked: HashSet<usize>,
     /// Those of which a linter uses a cell that anybody writes: none of theirs may run twice.
     once: HashSet<usize>,
-    /// The file that this run's commands go into, and out of which it was given some.
-    file: Option<std::path::PathBuf>,
     /// The run has given one back, or tried to.
     gives: bool,
     /// It has changed something outside Lean.
     acts: bool,
-    /// It can't go by what it was given, though nothing of that was wrong ([`begins_anew`], [`before_an_effect`]).
-    begins_anew: bool,
+    /// All is elaborated, and nothing that it was given is asked for any more.
+    is_through: bool,
 }
 
 static TOLD: SessionLocal<Mutex<Told>> = SessionLocal::new();
@@ -223,45 +222,36 @@ fn gives_any() -> bool {
     told(|told| told.gives)
 }
 
-/// How the run ends if it can't go by what it was given: these are taken out of the file, by which Lake knows that it's so, and runs it once more.
-pub(crate) fn ends_by() -> Option<i32> {
-    use slean_base::exit_code::{BEGINS_ANEW, NOTHING_IS_GIVEN};
-    let (file, begins_anew) =
-        told(|told| (told.file.clone().filter(|_| told.gives), told.begins_anew));
-    keeps(&file?, &KeptCommands::taken_out());
-    Some(match begins_anew {
-        true => BEGINS_ANEW,
-        false => NOTHING_IS_GIVEN,
-    })
+/// Something that the run was given was refused.
+pub(crate) fn is_refused() {
+    if gives_any() {
+        slean_rt::runs::goes_by(GoesBy::Refused);
+    }
 }
 
 /// A thread of the run is about to change something outside Lean ([`slean_rt::runs::effect`]). A run that has given a command back may still be found to be one that counts for nothing, and it's made
 /// once more then: so it ends here, and that one changes it. A run that hasn't gives none back from here on, and keeps none.
 pub(crate) fn before_an_effect() {
-    let gives = told(|told| {
+    let is_given = told(|told| {
         told.acts |= !told.gives;
-        told.gives
+        told.gives && !told.is_through
     });
-    if gives {
+    if is_given {
         ends_now("something outside Lean is about to be changed");
     }
 }
 
-/// The run, which has given a command back and has a process of its own, can't go by that: it ends here, and is made once more.
-fn ends_now(why: &str) {
+/// The run has given a command back and can't go by that: it ends here, and is made once more. (It has a process of its own, and whoever has started it knows that it isn't through: [`may_give`].)
+fn ends_now(why: &str) -> ! {
     log(&format!("begins anew: {why}"));
-    told(|told| told.begins_anew = true);
-    // (one thread takes them out, and any other waits for that)
-    static ENDS_BY: SessionLocal<OnceLock<Option<i32>>> = SessionLocal::new();
-    if let Some(code) = ENDS_BY.with(|by| *by.get_or_init(ends_by)) {
-        slean_rt::ending::process_exit(code);
-    }
+    slean_rt::ending::force_exit(1)
 }
 
-/// Whether one may be given back, which is about to be.
+/// Whether one may be given back, which is about to be. From here on the run counts only once it's through: whatever ends its process before, a program of the module's among them, does so while
+/// commands further up may still be at work for what they say. So whoever has started it is told, or none is given back.
 fn may_give() -> bool {
     told(|told| {
-        told.gives |= !told.acts;
+        told.gives = told.gives || !told.acts && slean_rt::runs::goes_by(GoesBy::Them);
         told.gives
     })
 }
@@ -291,7 +281,6 @@ impl Kept {
             None => Default::default(),
         };
         begin(all);
-        told(|told| told.file = Some(file.clone()));
         Some(Kept { file, asked })
     }
 
@@ -332,11 +321,12 @@ impl Keeps for Kept {
             last.env().checked().get(),
             last.env().all_realizations().get(),
         );
-        if begins_anew() {
-            told(|told| told.begins_anew = true);
-            let why = "a linter uses a reference cell that it hadn't used";
-            log(&format!("begins anew: {why}"));
-            return Err(why.into());
+        if gives_any() {
+            if let Some(why) = begins_anew() {
+                ends_now(why);
+            }
+            told(|told| told.is_through = true);
+            slean_rt::runs::goes_by(GoesBy::Nothing);
         }
         let all = commands(snap, last, text, found);
         let gathered = begun.elapsed();
@@ -1413,6 +1403,10 @@ fn commands(
     // (which command of the run each of the file's was)
     let counterparts = run.was.as_ref().map_or(&[][..], |was| &was.now);
     let recorded = batch::with_stash(|stash| Stash::of(stash, &run.cells));
+    if recorded.registers() {
+        log("not kept: a command has written one of Lean's registries");
+        return None;
+    }
     let mut wrote_there: HashMap<usize, Vec<Wrote>> = HashMap::new();
     for (stx, wrote) in told.wrote {
         wrote_there.entry(stx).or_default().push(wrote);
@@ -1497,7 +1491,13 @@ fn commands(
                     Ok(steps) => (Some(steps), None),
                     Err(why) => (None, Some(why)), // not a Lean exception: why nobody can say what it did
                 };
-                let runs = runs.or(changes).or(believed).or(untold);
+                let says = its.says.or_else(|| why_it_speaks(&all.cmds[i]));
+                // (it would run again beside those below it, one of which writes what it reads)
+                let late = says.is_some() && cells.iter().any(|c| recorded.in_no_order.contains(c));
+                let late = late.then(|| {
+                    "it says something, and reads a reference that a command writes".to_string()
+                });
+                let runs = runs.or(changes).or(believed).or(untold).or(late);
                 let nothing = || LArray::<Obj>::new().into_obj();
                 let mut contexts = Vec::new();
                 (next.contexts.get()).added_since(quick_cmp, done.contexts.get(), |name| {
@@ -1510,7 +1510,7 @@ fn commands(
                     column: column(text, done.place[0]),
                     found: done.stand.clone(),
                     contexts: Shared::new(LArray::from_vec(contexts)),
-                    says: its.says.or_else(|| why_it_speaks(&all.cmds[i])),
+                    says,
                     read,
                     cells,
                     lint: its.lint,
@@ -1577,19 +1577,20 @@ fn cells_of<'a>(c: &'a Command, name: &'a names::Name) -> impl Iterator<Item = F
     read.chain(wrote.map(|w| w.cell))
 }
 
-/// Whether the run can't go by what it was given, asked once all linters have ended: one that ran out of the commands' order has used a cell that a linter writes; or one has written a cell that its
-/// command's linters hadn't used, and one of a command below that didn't run had.
-fn begins_anew() -> bool {
+/// Why the run can't go by what it was given, asked once all linters have ended: a command that ran again for what it says read a cell that one below it had written by then; a linter that ran out of
+/// the commands' order has used a cell that a linter writes; or one has written a cell that its command's linters hadn't used, and one of a command below that didn't run had.
+fn begins_anew() -> Option<&'static str> {
+    const A_LINTER: Option<&str> = Some("a linter uses a reference cell that it hadn't used");
     let run = RUN.get();
     let run = run.lock().unwrap_or_else(|e| e.into_inner());
-    let Some((run, was)) = run.as_ref().and_then(|run| Some((run, run.was.as_ref()?))) else {
-        return false;
-    };
-    if !gives_any() {
-        return false;
-    }
+    let (run, was) = run
+        .as_ref()
+        .and_then(|run| Some((run, run.was.as_ref()?)))?;
     let speak = told(|told| told.speak.clone());
     let recorded = batch::with_stash(|stash| Stash::of(stash, &run.cells));
+    if recorded.registers() {
+        return Some("a command has written one of Lean's registries");
+    }
     let its = |done: &Done| recorded.cells_of(done.stx.get().as_obj());
     let written = run.done.iter().flat_map(|done| its(done)[1].clone());
     let written: HashSet<Fp> = written.collect();
@@ -1607,6 +1608,9 @@ fn begins_anew() -> bool {
             } => (Some(&names[..]).filter(|_| !speaks), *in_order),
             Again::All { in_order } => (None, *in_order),
         };
+        if some.is_none() && recorded.reads_late(done.stx.get().as_obj()) {
+            return Some("a command that ran again read what one below it has written");
+        }
         // (those that didn't run)
         let stay = c
             .linted()
@@ -1615,17 +1619,17 @@ fn begins_anew() -> bool {
             .flat_map(|name| cells_of(c, name))
             .any(|cell| new.contains(&cell))
         {
-            return true;
+            return A_LINTER;
         }
         let [read, wrote] = its(done);
         let is_used = |cell: &Fp| was.used.contains(cell) || written.contains(cell);
         if !in_order && read.iter().chain(&wrote).any(is_used) {
-            return true;
+            return A_LINTER;
         }
         let had: HashSet<Fp> = c.linted().flat_map(|name| cells_of(c, name)).collect();
         new.extend(wrote.into_iter().filter(|cell| !had.contains(cell)));
     }
-    false
+    None
 }
 
 /// Why the command `cmd` has to be elaborated for what it says.
@@ -1648,6 +1652,8 @@ struct Stash {
     cells: Arc<Cells>,
     /// The cells that commands themselves wrote, in whatever order.
     in_no_order: HashSet<Fp>,
+    /// Whether one has written a registry of Lean's own, in which slean's code looks and tells nobody.
+    registers: bool,
 }
 
 /// What a command's linters read.
@@ -1664,6 +1670,7 @@ impl Stash {
             all: HashMap::new(),
             cells: cells.clone(),
             in_no_order: HashSet::new(),
+            registers: false,
         };
         for c in stash {
             let (Some(stx), rec) = (c.syntax_at(), c.recording()) else {
@@ -1674,9 +1681,24 @@ impl Stash {
                     its.in_no_order.insert(cells.name(ref_id));
                 }
             }
+            let writes = rec.parts().flat_map(Recording::global_writes);
+            its.registers |= writes.into_iter().any(
+                |w| matches!(w, Read::Global { ref_id } if slean_record::cells::is_builtin(ref_id)),
+            );
             its.all.entry(stx).or_default().push(rec);
         }
         its
+    }
+
+    /// Whether a command has written one of Lean's registries.
+    fn registers(&self) -> bool {
+        self.registers
+    }
+
+    /// Whether the command `stx`, which ran again beside those below it, read a cell that a command had written by then. (None had when it was given back: [`Was::why_not`].)
+    fn reads_late(&self, stx: &Obj) -> bool {
+        let rec = self.all.get(&stx.addr()).and_then(|all| all.last());
+        rec.is_some_and(|rec| self.beyond(rec).cells.iter().any(|(_, times)| *times != 0))
     }
 
     /// What the command `stx` read itself, the cells that it read as the initializers left them, and why it runs each time.

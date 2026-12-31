@@ -50,6 +50,7 @@ pub(crate) fn ends(
         None => Ok(env),
         Some(why) => {
             batch::log(&format!("nothing is given: {why}"));
+            crate::given::is_refused();
             Err(why)
         }
     }

@@ -76,8 +76,6 @@ asks! {
     fn ends(start: Option<LeanEnvironment>, env: LeanEnvironment) -> Result<LeanEnvironment, String> = Ok(env);
     /// Whether the run keeps its commands.
     fn is_kept() -> bool = false;
-    /// How a run ends that has given some back and can't go by that ([`slean_base::exit_code`]).
-    fn ends_by() -> Option<i32> = None;
     /// Whether an environment writes down what's done to it ([`crate::env::journal`]).
     fn writes_down() -> bool = false;
     /// Whether what each command does is done again and compared (`SLEAN_DEBUG=journal`).
