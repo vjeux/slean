@@ -16,6 +16,7 @@ use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use slean_base::names::Part;
 use slean_kernel::said::{NameIn, Number};
+use slean_pages::{ByRow, Place};
 use slean_term::{NameId, NameNumber, NameView, Terms, TermsMut};
 use smallvec::SmallVec;
 use std::collections::HashMap;
@@ -64,6 +65,8 @@ pub trait NameIds {
     /// Remembers that `n` has the id `id`. As long as it does, `n` must be alive: another object may get
     /// the address of a freed one.
     fn remember(&mut self, n: &Name, id: NameId);
+    /// The same of a name of a file by its row ([`name_id_by_row`]), whose object is at `addr`, or will be, and is never freed.
+    fn remember_at(&mut self, _addr: usize, _id: NameId) {}
 }
 
 /// Remembers nothing.
@@ -159,6 +162,40 @@ fn new_name_id<T: TermsMut, I: NameIds>(
             return Err(Unfit::AnotherHash);
         }
         ids.remember(c, id);
+    }
+    Ok(id)
+}
+
+/// The id in `st` of the name `n` of a file, by its rows: no object is read for it. (These have no other hash than their own,
+/// [`NameIds::BY_HASH`]: it's worked out of the name's parts as an object is made.)
+pub fn name_id_by_row<T: TermsMut>(
+    st: &mut T,
+    rows: &ByRow,
+    n: Place<NameId>,
+    ids: &mut impl NameIds,
+) -> Result<NameId, slean_pack::raw::Error> {
+    use slean_term::form::NameView as Row;
+    let mut chain: SmallVec<[_; 8]> = SmallVec::new();
+    let (mut at, mut id) = (n, NameId::ANONYMOUS);
+    loop {
+        if let Some(known) = ids.known(at.at()) {
+            id = known;
+            break;
+        }
+        let row = rows.name(at)?;
+        let (Row::Str(before, _) | Row::Num(before, _)) = row else {
+            break;
+        };
+        chain.push((at.at(), row));
+        at = before;
+    }
+    for (addr, row) in chain.into_iter().rev() {
+        id = match row {
+            Row::Str(_, s) => st.mk_name_str(id, rows.tables().str(s.0)?),
+            Row::Num(_, k) => st.mk_name_num(id, k),
+            Row::Anonymous => unreachable!("a name with a prefix"),
+        };
+        ids.remember_at(addr, id);
     }
     Ok(id)
 }
