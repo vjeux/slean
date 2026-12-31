@@ -31,7 +31,7 @@ fn who_shares_an_arena_copies_by_himself() {
             longer.is_some()
         }
     };
-    assert_eq!([1, 40].map(gets_longer), [true, true]);
+    assert_eq!([1, 3, 40].map(gets_longer), [true; 3]);
     tune_system_heap(MMAP_THRESHOLD_KIB);
-    assert_eq!([1, 40].map(gets_longer), [false, true]);
+    assert_eq!([1, 3, 40].map(gets_longer), [false, true, true]);
 }
