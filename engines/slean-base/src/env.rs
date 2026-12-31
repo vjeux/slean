@@ -446,7 +446,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "env-loader",
-        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend. And where something that an import may evaluate can't be read ahead of it (spec 015 FR128).",
     ),
     e(
         "lake-worker",

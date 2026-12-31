@@ -353,10 +353,11 @@ slean-ir-capi	codes_of	C	lock	immutable	spec 015 FR36: what an imported module h
 slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (imported) Decl objects, by address: the same code for every session reading those objects, forgotten with their regions
 slean-ir-capi	signature_of	CACHE	lock	immutable	the signatures of persistent declarations by address, without their bodies, forgotten when their regions are released: the same whatever ran before
 slean-ir-capi	decoded_pack	PACKS	once	immutable	the packs opened for the code of what they declare, by path, each compared with what its import read (spec 015 FR64): the same bytes whatever ran before
+slean-ir-capi	ahead::is_new	GONE_THROUGH	static	immutable	which modules' entries somebody has gone through ahead of an import, by address (spec 015 FR128): what an import finds is the same, whoever reads its code
 slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-ir-capi	init	INIT	once	immutable	the C entry points' setup, once
 slean-ir-capi	module_ir_body	DECL_MAP_EXT	once	immutable	a name, interned once
-slean-ir-capi	pack_codes	P	lock	immutable	the code decoded from packs, by the pack's content, the row and the world (spec 015 FR64, FR73): the same code whatever ran before
+slean-ir-capi	crate	PACK_CODES	static	immutable	the code decoded from packs, by the pack's content, the row and the world (spec 015 FR64, FR73): the same code whatever ran before
 slean-ir-capi	seen_versions	IMPORTS	lock	immutable	spec 015 FR73: what a module's data lists as its imports, by the data's address, dropped with its region: the same whatever ran before
 slean-kernel	alloc::trim_system_heap	NEXT_MS	atomic	process	when the kernel next gives the C library's free memory back: the process's memory, which no session observes
 slean-kernel	alloc::trim_system_heap	START	once	immutable	the process's start instant, set once
@@ -2684,6 +2685,7 @@ slean-lean	env::pack_read	LOOKED_AT	static	immutable	which extensions' entries a
 slean-lean	env::pack_read::goes_through_the_modules	CAME	atomic	process	how often Lean code came to a module's arrays that wait: after some times all of them are made at once, with the same content (spec 017 FR59, spec 012 FR45)
 slean-lean	env::pack_read::Constants::of	ALL	static	immutable	the constants and names made of a package's file, by its row and spec 017 FR74's key, persistent: the same objects whatever ran before
 slean-lean	env::fs_view::pack	PACKS	static	process	spec 044 FR22: the packs that the process's imports read, by path, each opened once an import and kept while the file is the same version: which opening served one shows in no result
+slean-lean	env::parallel_import	CODE_AHEAD	once	immutable	a hook that slean-ir-capi sets once at start-up: who reads the code of what an import evaluates ahead of it (spec 015 FR128)
 slean-lean	env::parallel_import	PRISTINE	once	immutable	how many extensions there were when the pristine phase ended, and what is known of their import steps (spec 044 FR3), set once
 slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functions, constant (spec 017 FR72)
 slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and functions, constant (spec 043 FR20)

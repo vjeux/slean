@@ -33,6 +33,8 @@ struct Running {
     unseen: u32,
     /// Where the second stack ended when it was left.
     left_at: Cell<usize>,
+    /// [`tries`]
+    is_a_try: bool,
 }
 
 thread_local! {
@@ -69,6 +71,24 @@ pub(crate) fn evaluates() -> bool {
 /// Runs `f` on a second stack of this thread: what it returns, or `None` when [`leave`] left it. A panic
 /// goes on on this stack.
 pub fn evaluate<R>(f: impl FnOnce() -> R) -> Option<R> {
+    runs(false, f)
+}
+
+/// `f`, which looks for something ahead of whoever may need it: `None` where it was given up ([`gives_up_a_try`]), or where it couldn't be, for want of a second stack. Nobody hears why: perhaps
+/// nobody needs it, and who does comes to the same himself.
+pub fn tries<R>(f: impl FnOnce() -> R) -> Option<R> {
+    runs(true, f)
+}
+
+/// Gives up what this thread only tries, if that's so: then this doesn't return. (It does where the thread holds what others wait for: [`leave`].)
+pub fn gives_up_a_try() {
+    // SAFETY: the innermost evaluation's, on this thread's stack until its `evaluate` returns.
+    if unsafe { INNERMOST.get().as_ref() }.is_some_and(|running| running.is_a_try) {
+        leave();
+    }
+}
+
+fn runs<R>(is_a_try: bool, f: impl FnOnce() -> R) -> Option<R> {
     type Out<R> = Option<std::thread::Result<R>>;
     unsafe extern "C-unwind" fn call<F: FnOnce() -> R, R>(data: *mut u8) {
         // SAFETY: `evaluate`'s own local, which outlives this call.
@@ -91,9 +111,13 @@ pub fn evaluate<R>(f: impl FnOnce() -> R) -> Option<R> {
         held: slean_base::sync::held(),
         unseen: slean_base::sync::unseen_held(),
         left_at: Cell::new(0),
+        is_a_try,
     };
     let its = |r: std::thread::Result<R>| r.unwrap_or_else(|p| std::panic::resume_unwind(p));
     let Some(stack) = stack else {
+        if is_a_try {
+            return None;
+        }
         // `f` runs here, and an error can't leave it
         let outer = INNERMOST.replace(&running);
         let r = std::panic::catch_unwind(core::panic::AssertUnwindSafe(f));

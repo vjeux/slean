@@ -67,11 +67,12 @@ pub fn run_exit(code: u8, message: &[u8]) -> ! {
 }
 
 /// spec 017 FR74: ends the run as a command that failed, after `message` on standard error: exit code 1, no panic and no signal, since nothing of slean's is wrong. As
-/// [`run_exit`], but nothing runs that [`at_exit`] noted: the calling thread may hold what that would wait for.
+/// [`run_exit`], but nothing runs that [`at_exit`] noted: the calling thread may hold what that would wait for. What's only tried is given up, and the run goes on.
 #[cold]
 pub fn run_fails(message: &[u8]) -> ! {
     #[cfg(feature = "runtime")]
     {
+        crate::second_stack::gives_up_a_try();
         crate::stop::stop(crate::stop::Stop::Exit(1), message);
         if first_to_say() {
             crate::object::cerr(message);

@@ -123,6 +123,8 @@ pub struct Evaluations {
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
     /// Doesn't return where it leaves the innermost evaluation.
     pub leave: fn() -> bool,
+    /// Doesn't return where this thread only tried something ahead of who may need it.
+    pub gives_up_a_try: fn(),
 }
 
 static EVALUATIONS: OnceLock<Evaluations> = OnceLock::new();
@@ -146,6 +148,7 @@ thread_local! {
 /// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
 /// unwinds, and a release ends the process, reported; the run alone, where a file can't be read.
 fn raise(msg: String, kind: ErrorKind) -> ! {
+    EVALUATIONS.get().inspect(|e| (e.gives_up_a_try)());
     // A stack overflow's error passes every `catch`, up to the one of Lean's shell (C++'s `catch (throwable & ex)`), and
     // nothing takes it on another thread (spec 010 FR112).
     let passes_all =
@@ -1579,7 +1582,7 @@ impl Agreed {
             let Ok(body) = its.body() else {
                 return false;
             };
-            todo.extend(body.into_iter().flat_map(Body::callees));
+            todo.extend(body.into_iter().flat_map(Body::names).map(|(f, _)| f));
             // (a closure over it is over its boxed version, a declaration of its own)
             if name_of(f).last_str() != Some("_boxed") {
                 todo.push(intern(&name_of(f).str("_boxed")));

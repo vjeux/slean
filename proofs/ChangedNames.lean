@@ -222,7 +222,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `place` | `ports/slean-lean/src/env/env_extension.rs` `map_find_with` | `136d734c` |
 | `name`: how many functions of a name a module has | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `count_functions` | `c2f13ac0` |
 | the same: one | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `decl_of_entries` | `6ef8a66b` |
-| `all`: the files of a module, for a name that two have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::on_disk` | `f66994d8` |
+| `all`: the files of a module, for a name that two have | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::on_disk` | `5fe35f78` |
 | `name`: in which module, if in one | `ports/slean-lean/src/env/environment.rs` `module_idx_for` | `b4601682` |
 | the same, by the import's own copy of that | `ports/slean-kernel-lean/src/records.rs` `Import::module_of` | `70747c32` |
 | `name`: a constant, by the thread's memo of `imported_get` | `ports/slean-lean/src/env/environment.rs` `map1_find_memo` | `071893f8` |
@@ -328,7 +328,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same, of an import that asks its files' indexes; whoever looks a name up there is noted where he asks the map (`imported_get`) | `ports/slean-lean/src/env/module_data.rs` `maps_by_name` | `58a2cefd` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `cold_const_maps` | `9c7b7e34` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `extended_const_maps` | `8b9b9348` |
-| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2dd51f6b` |
+| the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2beb7166` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `e5b6bff9` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `ExtendBase::entries_in` | `7203d283` |
@@ -354,6 +354,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `noted`, `name`: in a map that a program was given | `engines/slean-rt/src/containers/asked.rs` `looked_in` | `3d55f7dd` |
 | `noted`, `all`: through such a map | `engines/slean-rt/src/containers/asked.rs` `through` | `a8befac1` |
 | the codes that files share: a run's record has the functions that it was given, and their code says the rest (`code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
+| the same, ahead of the import, and no question: what a run asks is noted as the import evaluates it (proofs/CodesOfAModule.lean) | `ports/slean-ir-capi/src/ahead.rs` `begin` | `7292ecf1` |
+| the same: the entries whose names are evaluated | `ports/slean-ir-capi/src/ahead.rs` `evaluated` | `5d3f7069` |
+| the same: which type a constant has. `type_among` notes the name once the import asks | `ports/slean-lean/src/env/environment.rs` `looks_for_type_ahead` | `a75198ed` |
 | the code of a function of Lean's own library | `ports/slean-ir-capi/src/lib.rs` `module_ir_body` | `d563614a` |
 | `all`: a limit of heartbeats that was met | `ports/slean-kernel-lean/src/nbe_bridge.rs` `heartbeats_spent` | `b68291bc` |
 | `all`: a limit of heartbeats that was met | `ports/slean-kernel-lean/src/nbe_bridge.rs` `limit_exception` | `db6b5e6f` |

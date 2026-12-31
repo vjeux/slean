@@ -959,6 +959,11 @@ pub(crate) fn type_among(
     let is = |name: &&Name| crate::data::vocab::declaration::type_is(&info, name);
     Some(names.iter().position(is))
 }
+/// Looks for what [`type_among`] looks for, where the files of `env`'s import have `n`: it comes to that sooner then. (Whoever asks for it notes it.)
+pub fn looks_for_type_ahead(env: &LeanEnvironment, n: &Name) {
+    let imported = base_get(env).constants_unrecorded().imported_obj();
+    crate::env::pack_read::by_name::type_in_file(imported, n, &[]);
+}
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
         return Some(c);

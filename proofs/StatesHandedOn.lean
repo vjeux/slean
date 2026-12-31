@@ -78,20 +78,20 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `c7970415` |
 | `a_later_pass`: what the first pass left | `ports/slean-lean/src/env/module_data.rs` `begins` | `4fb89a12` |
 | the same: what a later one asks | `ports/slean-lean/src/env/module_data.rs` `take` | `6c181da8` |
-| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2dd51f6b` |
+| `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `2beb7166` |
 | the same: an import of the same modules begins as a new one | `ports/slean-lean/src/env/module_data.rs` `import_again` | `96a1d674` |
 | the same: that it can, having all entries | `ports/slean-lean/src/env/session_base.rs` `Kept::has_all_entries` | `4c3ddd6b` |
 | `put`: what's noted of a state | `ports/slean-lean/src/env/session_base.rs` `Notes::is_made` | `601d3438` |
 | `giveOne`: what's noted of the entries | `ports/slean-lean/src/env/session_base.rs` `Notes::gets` | `ebe2428f` |
 | the notes, once the import is kept | `ports/slean-lean/src/env/session_base.rs` `Kept::of` | `98fbcac9` |
-| `Ext.own`: whether the function is the one of Lean's own, and what it reads | `ports/slean-lean/src/env/parallel_import.rs` `goes_by` | `1d29aa15` |
-| the same: said where it's registered | `ports/slean-lean/src/env/parallel_import.rs` `note_step` | `93fb0955` |
-| the same: what it reads | `ports/slean-lean/src/env/parallel_import.rs` `note_reads` | `b0ece49c` |
-| `Own.reads` of the parsers' | `ports/slean-lean/src/parser/parser_ext_startup.rs` `init_fn_parser_extension` | `e6eebd05` |
-| `Own.reads` of an attribute's | `ports/slean-lean/src/env/keyed_decls_attribute.rs` `init` | `2149ad32` |
-| `Own.reads` of the namespaces': none | `ports/slean-lean/src/env/olean_db_startup.rs` `init_fn_namespaces_ext` | `fc1567a2` |
+| `Ext.own`: whether the function is the one of Lean's own, and what it reads | `ports/slean-lean/src/env/parallel_import.rs` `goes_by` | `ac27c923` |
+| the same: said where it's registered | `ports/slean-lean/src/env/parallel_import.rs` `note_step` | `ef6e78b7` |
+| the same: what it reads | `ports/slean-lean/src/env/parallel_import.rs` `note_reads` | `f44c2694` |
+| `Own.reads` of the parsers' | `ports/slean-lean/src/parser/parser_ext_startup.rs` `init_fn_parser_extension` | `0517536c` |
+| `Own.reads` of an attribute's | `ports/slean-lean/src/env/keyed_decls_attribute.rs` `init` | `9eb25985` |
+| `Own.reads` of the namespaces': none | `ports/slean-lean/src/env/olean_db_startup.rs` `init_fn_namespaces_ext` | `c46451ed` |
 | `Known.takes`, of a state made ahead | `ports/slean-lean/src/env/parallel_import.rs` `Prefetch::take` | `7b4ae85d` |
-| the same: what it's made of | `ports/slean-lean/src/env/parallel_import.rs` `start` | `be486784` |
+| the same: what it's made of | `ports/slean-lean/src/env/parallel_import.rs` `start` | `c9e2124c` |
 | `Known.makes`: every function is called there, in the loop and on another thread, and has the entries built before if it may look at them | `ports/slean-lean/src/env/env_extension.rs` `imported_state` | `04b524ae` |
 | the same: it may, unless it's one that gives one thing whatever they are, or only hands them on, or runs `mkInitial` again | `ports/slean-lean/src/env/env_extension.rs` `looks_at_entries` | `ca47c2e0` |
 | the same: they're built beside the step | `ports/slean-lean/src/env/pack_read.rs` `build_many` | `20d26f3f` |
