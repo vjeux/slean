@@ -252,7 +252,8 @@ fn a_helper_that_is_lost_ends_its_session_alone() {
             .unwrap()
         })
     };
-    for round in 0..12 {
+    // (more than there are helpers at once)
+    for round in 0..6 {
         let mut c = captured();
         // whether the session's own thread came to the end of it
         static WENT_ON: AtomicBool = AtomicBool::new(false);
@@ -1075,19 +1076,22 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
         std::thread::sleep(Duration::from_millis(10));
     }
     static STOPPED: AtomicBool = AtomicBool::new(false);
-    static READS: AtomicU64 = AtomicU64::new(0);
+    static HAS_READ: AtomicBool = AtomicBool::new(false);
     let r = run_apart(&Session::new(), || {
         far_down(8192, &mut || {
             let lent = [7u64; 4096];
             slean_base::sync::scope(|s| {
                 s.spawn(|| {
-                    while READS.load(Ordering::Relaxed) < 1000 {
+                    // (as long as it's there, and for a while after that)
+                    let mut since = Instant::now();
+                    while since.elapsed() < Duration::from_millis(200) {
                         assert!(lent.iter().all(|x| *x == 7), "what a scope lent is gone");
-                        if STOPPED.load(Ordering::Relaxed) {
-                            READS.fetch_add(1, Ordering::Relaxed);
+                        if !STOPPED.load(Ordering::Relaxed) {
+                            since = Instant::now();
                         }
-                        std::thread::sleep(Duration::from_micros(200));
+                        std::thread::yield_now();
                     }
+                    HAS_READ.store(true, Ordering::Relaxed);
                 });
                 fail("overflow")
             })
@@ -1099,7 +1103,7 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
         std::thread::sleep(Duration::from_millis(10));
     }
     STOPPED.store(true, Ordering::Relaxed);
-    while READS.load(Ordering::Relaxed) < 1000 {
+    while !HAS_READ.load(Ordering::Relaxed) {
         assert!(Instant::now() < until, "the helper stopped");
         std::thread::sleep(Duration::from_millis(10));
     }

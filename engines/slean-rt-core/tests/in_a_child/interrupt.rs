@@ -13,7 +13,7 @@ pub fn does(f: fn()) {
     imp::does(f);
 }
 
-/// The thread `who` does that now, and goes on after it; or it doesn't, where it's in the system's code just now.
+/// The thread `who` does that now, and goes on after it; or it doesn't, where it's in the system's code just now, or does it already.
 pub fn interrupts(who: &Me) {
     imp::interrupts(&who.0);
 }
@@ -69,13 +69,21 @@ mod imp {
 mod imp {
     use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicPtr, Ordering};
-    use windows_sys::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle};
+    use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+    use windows_sys::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, GetLastError};
     use windows_sys::Win32::System::Diagnostics::Debug as debug;
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::System::Threading as threads;
 
-    pub type Thread = OwnedHandle;
+    /// The thread, and whether it does it just now: then nobody interrupts it, as a signal waits while its handler runs.
+    pub struct Thread {
+        handle: OwnedHandle,
+        does: &'static AtomicBool,
+    }
+
+    thread_local! {
+        static DOES_IT: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
+    }
 
     static DOES: std::sync::OnceLock<(fn(), std::ops::Range<usize>)> = std::sync::OnceLock::new();
 
@@ -92,7 +100,10 @@ mod imp {
             let me = threads::GetCurrentThread();
             let is = DuplicateHandle(all, me, all, &mut own, 0, 0, DUPLICATE_SAME_ACCESS);
             assert_ne!(is, 0);
-            OwnedHandle::from_raw_handle(own)
+            Thread {
+                handle: OwnedHandle::from_raw_handle(own),
+                does: DOES_IT.with(|does| *does),
+            }
         }
     }
 
@@ -111,6 +122,7 @@ mod imp {
     unsafe extern "system" fn there() {
         let was = WAS.swap(std::ptr::null_mut(), Ordering::AcqRel);
         DOES.get().unwrap().0();
+        DOES_IT.with(|does| does.store(false, Ordering::Release));
         // SAFETY: the registers that this thread had.
         unsafe { debug::RtlRestoreContext(was, std::ptr::null()) }
     }
@@ -119,7 +131,8 @@ mod imp {
         let _one = ONE.lock().unwrap();
         // (nothing here takes memory while the other thread stands still: it may be the one that has the lock for that. And what's noted stays: the thread reads it as it goes on)
         let was = Box::leak(Box::new(Aligned(unsafe { std::mem::zeroed() })));
-        let who = who.as_raw_handle();
+        let does = who.does;
+        let who = who.handle.as_raw_handle();
         let own = &DOES.get().unwrap().1;
         // SAFETY: a thread that's still there (`me`), which has nothing in the 256 bytes below its frames, and goes on as in a call: 8 bytes beside a multiple of 16.
         unsafe {
@@ -127,24 +140,27 @@ mod imp {
                 return;
             }
             was.0.ContextFlags = debug::CONTEXT_FULL_AMD64;
-            // (where it has done it for the one before it's where it was)
-            let is_free = WAS.load(Ordering::Acquire).is_null();
+            let is_free = WAS.load(Ordering::Acquire).is_null() && !does.load(Ordering::Acquire);
             let is = is_free && debug::GetThreadContext(who, &mut was.0) != 0;
             if is && own.contains(&(was.0.Rip as usize)) {
                 WAS.store(&mut was.0, Ordering::Release);
-                let mut to = was.0;
-                to.Rip = there as *const () as u64;
-                to.Rsp = ((was.0.Rsp - 256) & !15) - 8;
-                if debug::SetThreadContext(who, &to) == 0 {
-                    WAS.store(std::ptr::null_mut(), Ordering::Release);
-                }
+                does.store(true, Ordering::Release);
+                let mut to = Aligned(was.0);
+                to.0.Rip = there as *const () as u64;
+                to.0.Rsp = ((was.0.Rsp - 256) & !15) - 8;
+                let is_set = debug::SetThreadContext(who, &to.0) != 0;
+                let why = GetLastError();
+                threads::ResumeThread(who);
+                // (else the test would wait for good for what never comes)
+                assert!(is_set, "the thread's registers can't be set: error {why}");
+                return;
             }
             threads::ResumeThread(who);
         }
     }
 
     pub fn holds_up(who: &Thread) {
-        let who = who.as_raw_handle();
+        let who = who.handle.as_raw_handle();
         // SAFETY: a thread that's still there (`me`), and goes on in the end.
         unsafe {
             threads::SuspendThread(who);
@@ -153,7 +169,7 @@ mod imp {
         }
     }
 
-    /// (Windows wants it there.)
+    /// At a multiple of 16: Windows refuses registers that lie elsewhere (error 998), and wine takes them.
     #[repr(align(16))]
     struct Aligned(debug::CONTEXT);
 }
