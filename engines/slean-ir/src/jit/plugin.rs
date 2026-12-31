@@ -11,10 +11,13 @@
 //!
 //! Nothing of this is in a file, no C compiler is asked, and nothing is kept: the next process makes its own.
 //!
-//! On macOS a library says of each name which library that's from, and no second one of a name comes into a process: one that has all names,
-//! and leads each to this process's, comes with the toolchain ([`doors`]).
+//! On macOS and Windows a library says of each name which library that's from, and no second one of a name comes into a process. So the toolchain has some that have all names, and lead
+//! each to this process's: one of our own making for macOS ([`doors`]), five by the names of official Lean's for Windows ([`dlls`]).
 
-#[cfg(any(target_vendor = "apple", all(test, unix)))]
+#[cfg(windows)]
+#[path = "plugin/dlls.rs"]
+mod doors;
+#[cfg(not(windows))]
 mod doors;
 mod names;
 
@@ -29,28 +32,26 @@ use crate::library::Library;
 use crate::name::{Name, initialized_by};
 use crate::types::Callable as _;
 
-/// Whether a library gets what it lacks from one that's made in memory. (On Windows it names the DLL that it has each function from, and isn't
-/// linked without: nothing is given there yet.)
+/// Whether a library gets what it lacks from one that's made in memory. (On macOS and Windows it says which library each name is from.)
 const GIVES: bool = cfg!(target_os = "linux");
 
-/// Where the libraries by Lean's names are in a toolchain that have nothing but the names.
+/// Where the libraries by Lean's names are in a toolchain that slean's own program loads for a user's, and that have nothing but the names.
 const DOORS: &str = "lib/lean/doors";
 
-/// Whether `object` is one of these: nobody's native code is in there.
+/// Whether `object` is one of these: nobody's native code is in there. (On Windows the five by the names of official Lean's are with the programs.)
 pub(crate) fn is_a_door(object: &slean_os::objects::Object) -> bool {
-    let path = object.path();
-    path.parent().is_some_and(|dir| dir.ends_with(DOORS))
+    #[cfg(windows)]
+    return object.is_a_door();
+    #[cfg(not(windows))]
+    object
+        .path()
+        .parent()
+        .is_some_and(|dir| dir.ends_with(DOORS))
 }
 
-/// Whether `p` is in one that has all names: whoever looks for native code by a name finds the way back to himself there.
+/// Whether `p` is in one that has all names: whoever looks for native code by a name finds the way back to himself there. (On Linux nobody loads one.)
 pub(crate) fn is_in_a_door(p: usize) -> bool {
-    #[cfg(any(target_vendor = "apple", all(test, unix)))]
-    return doors::has(p);
-    #[cfg(not(any(target_vendor = "apple", all(test, unix))))]
-    {
-        let _ = p;
-        false
-    }
+    doors::has(p)
 }
 
 /// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it names of Lean's
@@ -62,7 +63,6 @@ pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, S
     abi::load_process()?;
     let of = |e: String| format!("{}: {e}", file.display());
     if !GIVES {
-        #[cfg(target_vendor = "apple")]
         doors::binds(file).map_err(of)?;
         return open();
     }
@@ -104,7 +104,6 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
         let of = |e: String| format!("{}: {e}", library.file().display());
         if !GIVES {
             // (its own was bound before it was loaded)
-            #[cfg(target_vendor = "apple")]
             if !library.is_of(file) {
                 doors::binds(&library.file()).map_err(of)?;
             }

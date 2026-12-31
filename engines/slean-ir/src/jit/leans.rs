@@ -24,7 +24,7 @@ pub type Library = usize;
 const LEANSHARED: Library = 0;
 const LEANSHARED_1: Library = 1;
 const LEANSHARED_2: Library = 2;
-const INIT: Library = 3;
+pub(super) const INIT: Library = 3;
 const LAKE: Library = 4;
 
 /// What stands at a name.
@@ -92,8 +92,8 @@ pub fn libraries(mods: &[(Name, Vec<Name>)]) -> FxMap<Name, Vec<Library>> {
 
 /// All that official Lean's libraries have of the modules on `search_path`, sorted by library and name.
 pub fn exported(search_path: &[PathBuf]) -> Result<Vec<Exported>, String> {
-    // (`Lake` alone doesn't import Lake's command line, which the library has. Of `LeanExport` it has what Lake imports.)
-    let roots = ["Init", "Std", "Lean", "Lake", "Lake.All"].map(Name::from_dotted);
+    // (of `LeanExport` Lake's library has what Lake imports)
+    let roots: Vec<Name> = crate::name::all_of_leans().collect();
     let env = FileEnv::open_modules(&roots, search_path)?;
     let mods = env.module_infos()?;
     let imports = |m: &crate::fileenv::ModuleInfo| {

@@ -29,7 +29,6 @@ trait Knows: Send + Sync {
     /// [`super::constant`].
     fn constant(&self, name: &str) -> Result<Option<(usize, usize)>, String>;
     /// The library's file, and those of the others by Lean's names.
-    #[cfg(target_vendor = "apple")]
     fn files(&self) -> &[std::path::PathBuf];
 }
 
@@ -277,7 +276,6 @@ extern "C" fn asked(place: usize, first: &mut usize) -> usize {
 }
 
 /// Before the library `file` is loaded: the process has the libraries by Lean's names, and what `file` calls by them leads to what it has.
-#[cfg(target_vendor = "apple")]
 pub(super) fn binds(file: &std::path::Path) -> Result<(), String> {
     let Some(door) = DOOR.get_or_init(load).as_ref().map_err(Clone::clone)? else {
         return Ok(());
@@ -293,7 +291,6 @@ pub(super) fn binds(file: &std::path::Path) -> Result<(), String> {
 }
 
 /// Loads the toolchain's, for this alone. (A program of a user's has none: its library of Lean's has all that's in this process of it.)
-#[cfg(target_vendor = "apple")]
 fn load() -> Result<Option<Door>, String> {
     use crate::jit::shim::LEANS_LIBRARIES;
     let own = slean_base::toolchain::Toolchain::own();
@@ -315,13 +312,11 @@ fn load() -> Result<Option<Door>, String> {
 }
 
 /// The toolchain's libraries by Lean's names; the first of them has all names.
-#[cfg(target_vendor = "apple")]
 struct All {
     held: slean_os::objects::Held,
     files: [std::path::PathBuf; 5],
 }
 
-#[cfg(target_vendor = "apple")]
 impl Knows for All {
     fn at(&self, name: &str) -> usize {
         let name = std::ffi::CString::new(name).unwrap_or_default();
@@ -427,7 +422,6 @@ mod tests {
             Ok(Some((at.expose_provenance(), bytes)))
         }
 
-        #[cfg(target_vendor = "apple")]
         fn files(&self) -> &[std::path::PathBuf] {
             &[]
         }

@@ -43,6 +43,26 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// The names in C that the DLL `path` has from those DLLs whose names `of` is true of.
+#[cfg(windows)]
+pub fn imported(path: &Path, of: impl Fn(&str) -> bool) -> Result<BTreeSet<String>, String> {
+    use object::read::{NameOrOrdinal, Object as _};
+    let why = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let data = slean_olean::archive::map_readonly(path).ok_or_else(|| why(&"cannot be mapped"))?;
+    let file = object::File::parse(&*data).map_err(|e| why(&e))?;
+    let mut names = BTreeSet::new();
+    for import in file.imports().map_err(|e| why(&e))? {
+        let import = import.map_err(|e| why(&e))?;
+        if let NameOrOrdinal::Name(name) = import.name()
+            && std::str::from_utf8(import.library()).is_ok_and(&of)
+            && let Ok(name) = std::str::from_utf8(name)
+        {
+            names.insert(name.to_string());
+        }
+    }
+    Ok(names)
+}
+
 /// The names in C, those that `wanted` is true of, under which others find something in the shared library `path`.
 pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
     let mut names = Vec::new();
@@ -111,7 +131,7 @@ fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> 
 }
 
 fn and_all_of_leans(modules: &mut Vec<Name>, search_path: &[PathBuf]) {
-    let there = crate::name::LEANS.map(Name::from).into_iter();
+    let there = crate::name::all_of_leans();
     modules.extend(there.filter(|m| FileEnv::has_module(search_path, m)));
     modules.sort_by_cached_key(Name::to_string);
     modules.dedup();

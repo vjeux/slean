@@ -1761,9 +1761,8 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
         src.push_str(&format!("extern char {s}[];\n"));
     }
     src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
-    // spec 035 FR10: global, so that libleanshared.dll exports it to its thin DLLs, whose stubs
-    // jump through it (`crate::win_dll`); its names in order beside it, for the wrapper.
-    src.push_str("const slean_sym_t slean_win_syms[] = {\n");
+    // (its names in order are in a file beside it, by which the libraries are made: `crate::win_dll`)
+    src.push_str("static const slean_sym_t slean_win_syms[] = {\n");
     for s in syms {
         src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
     }
@@ -1802,6 +1801,8 @@ pub(crate) fn build_win_symtab(
             || s.starts_with("meta_initialize_")
             || s.starts_with("slean_")
             || s.starts_with("_ZN4lean")
+            // (what `lean.h` calls of mimalloc's: spec 010 FR92)
+            || s.starts_with("mi_")
     }
     let mut syms: BTreeSet<String> = BTreeSet::new();
     for s in rust_symbols {
@@ -1952,7 +1953,7 @@ mod tests {
             ["l_List_map", "lean_alloc_small"].map(String::from).into();
         let src = super::win_symtab_source(&syms);
         assert!(src.contains(
-            "const slean_sym_t slean_win_syms[] = {\n  {\"l_List_map\", (void *)&l_List_map},\n  \
+            "static const slean_sym_t slean_win_syms[] = {\n  {\"l_List_map\", (void *)&l_List_map},\n  \
              {\"lean_alloc_small\", (void *)&lean_alloc_small},\n};\n"
         ));
         assert!(

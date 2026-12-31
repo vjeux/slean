@@ -22,6 +22,8 @@ engines/slean-ir/src/interp.rs	Abi	Send	no-lean-object	the runtime's entry point
 engines/slean-ir/src/interp.rs	Abi	Sync	no-lean-object	the runtime's entry points: code addresses
 engines/slean-ir/src/jit/mod.rs	Jit	Send	no-lean-object	the Cranelift compiler's state, used by one thread at a time, and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
 engines/slean-ir/src/jit/mod.rs	Backend	Send	no-lean-object	a kept Cranelift module (code memory) and a pointer to its immutable handle (a SharedEnv and the values of constants, persistent or marked multi-threaded)
+engines/slean-ir/src/jit/plugin/dlls.rs	Variable	Send	no-lean-object	an entry of the table in the toolchain's small library, which stays loaded: a name and a variable's address
+engines/slean-ir/src/jit/plugin/dlls.rs	Variable	Sync	no-lean-object	the same: nobody writes to the table, and one function alone to the variable
 engines/slean-ir/src/native.rs	Entry	Send	no-lean-object	a native function's code address
 engines/slean-ir/src/native.rs	Entry	Sync	no-lean-object	a native function's code address
 engines/slean-ir/src/native.rs	Native	Send	no-lean-object	the addresses of a declaration's native code and of its variable
