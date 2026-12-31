@@ -960,20 +960,7 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
         use object::{Object, ObjectSection, ObjectSymbol};
         let bytes = std::fs::read(&object).unwrap();
         let file = object::File::parse(&*bytes).unwrap();
-        let calls = |f: &str| -> Vec<String> {
-            let f = file.symbols().find(|s| s.name() == Ok(f)).expect(f);
-            let section = file.section_by_index(f.section_index().unwrap()).unwrap();
-            let range = f.address()..f.address() + f.size();
-            section
-                .relocations()
-                .filter(|(at, _)| range.contains(at))
-                .filter_map(|(_, r)| match r.target() {
-                    object::RelocationTarget::Symbol(i) => file.symbol_by_index(i).ok(),
-                    _ => None,
-                })
-                .filter_map(|s| s.name().ok().map(str::to_owned))
-                .collect()
-        };
+        let calls = |f: &str| named_by(&file, f);
         let called = calls("lp_looppkg_classify");
         assert!(
             !called.iter().any(|n| n.contains("anyMUnsafe")),
@@ -1556,6 +1543,42 @@ fn a_shims_object_raises_through_a_weak_reference() {
         names_symbol(&library, "lean_internal_panic"),
         "the object falls back on the runtime's panic"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What the code of the function `f` in the object `file` names.
+fn named_by(file: &object::File<'_>, f: &str) -> Vec<String> {
+    use object::{Object, ObjectSection, ObjectSymbol, RelocationTarget};
+    let f = file.symbols().find(|s| s.name() == Ok(f)).expect(f);
+    let section = file.section_by_index(f.section_index().unwrap()).unwrap();
+    let range = f.address()..f.address() + f.size();
+    let there = section.relocations().filter(|(at, _)| range.contains(at));
+    let symbols = there.filter_map(|(_, r)| match r.target() {
+        RelocationTarget::Symbol(i) => file.symbol_by_index(i).ok(),
+        _ => None,
+    });
+    let names = symbols.filter_map(|s| s.name().ok().map(str::to_owned));
+    names.collect()
+}
+
+/// spec 046 FR15: a small loop that calls nothing runs inside its callers in a shim's object, too. (A program that imports Lean has its
+/// lookups in a hash map of numbers there, since Lean's compiler takes the function that one of Lean's own modules has made for them. Each was a
+/// call, and another one behind it for the bucket: 635 ns for 100 where stock Lean's C takes 495; 490 in one function.)
+#[test]
+fn a_shims_loops_run_inside_their_callers() {
+    let src = "structure Tpkg.Entry where\n  key : UInt64\n  name : String\n\
+               def Tpkg.named (k : UInt64) (none : String) : List Tpkg.Entry → String\n  \
+                 | [] => none\n  | e :: es => if e.key == k then e.name else Tpkg.named k none es\n\
+               @[noinline] def Tpkg.names (n : Nat) (es : List Tpkg.Entry) : String :=\n  \
+                 Tpkg.named n.toUInt64 \"no name\" es\n";
+    let (dir, object) = shims_object_of("loops", src);
+    let names = symbol_names(&object);
+    let of = |f: &str| names.iter().find(|n| n.ends_with(f)).expect(f);
+    let bytes = std::fs::read(&object).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let called = named_by(&file, of("Tpkg_names"));
+    let the_loop = of("Tpkg_named");
+    assert!(!called.contains(the_loop), "{called:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

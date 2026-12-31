@@ -1172,31 +1172,28 @@ fn compile_module(
         prepared.push(pf);
     }
 
-    // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
-    // call, inlined as loops (after the reference-count passes, none of which takes a join point
-    // jumping to itself).
-    if executable {
-        let at: FxMap<Name, Arc<Decl>> = prepared
-            .iter()
-            .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
-            .collect();
-        let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
-        let callee = |f: &Name| {
-            let d = at.get(f)?;
-            let Decl::Fdecl { body, .. } = &**d else {
-                return None;
-            };
-            (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
-                .then(|| d.clone())
+    // spec 046 FR15: the small loops calling nothing that the unit's functions call, inlined as
+    // loops (after the reference-count passes, none of which takes a join point jumping to itself).
+    let at: FxMap<Name, Arc<Decl>> = prepared
+        .iter()
+        .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
+        .collect();
+    let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
+    let callee = |f: &Name| {
+        let d = at.get(f)?;
+        let Decl::Fdecl { body, .. } = &**d else {
+            return None;
         };
-        for pf in &mut prepared {
-            if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
-                && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
-            {
+        (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
+            .then(|| d.clone())
+    };
+    for pf in &mut prepared {
+        if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
+            && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
+        {
+            pf.now = new;
+            if let Some(new) = jit.answers_threaded(&pf.now) {
                 pf.now = new;
-                if let Some(new) = jit.answers_threaded(&pf.now) {
-                    pf.now = new;
-                }
             }
         }
     }
