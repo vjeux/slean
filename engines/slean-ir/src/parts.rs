@@ -10,6 +10,7 @@
 //! What a part needs is in the parts or in the C library: [`make`] refuses a library with a name that neither has. So a link never lacks
 //! anything, whatever the program uses.
 
+mod elf;
 pub mod make;
 pub mod take;
 
@@ -94,122 +95,16 @@ const KINDS: [Kind; 13] = [
 ];
 
 impl Kind {
-    /// The section's name, type and flags.
-    fn section(self) -> (&'static str, u32, u32) {
-        use elf::*;
-        let (write, all) = (SHF_ALLOC | SHF_WRITE, SHF_ALLOC);
-        match self {
-            Kind::Text => (".text", SHT_PROGBITS, all | SHF_EXECINSTR),
-            Kind::RoData => (".rodata", SHT_PROGBITS, all),
-            Kind::Except => (".gcc_except_table", SHT_PROGBITS, all),
-            Kind::RelRo => (".data.rel.ro", SHT_PROGBITS, write),
-            Kind::InitStreams => (".init_array.00090", SHT_INIT_ARRAY, write),
-            Kind::InitRust => (".init_array.00099", SHT_INIT_ARRAY, write),
-            Kind::InitConstants => (".init_array.00098", SHT_INIT_ARRAY, write),
-            Kind::Init => (".init_array", SHT_INIT_ARRAY, write),
-            Kind::TData => (".tdata", SHT_PROGBITS, write | SHF_TLS),
-            Kind::TBss => (".tbss", SHT_NOBITS, write | SHF_TLS),
-            Kind::Data => (".data", SHT_PROGBITS, write),
-            Kind::Exports => ("slean_exports", SHT_PROGBITS, write),
-            Kind::Bss => (".bss", SHT_NOBITS, write),
-        }
-    }
-
-    /// The kind of a section by that name that lists functions which run as a program starts.
-    fn of_an_init(name: &[u8]) -> Option<Kind> {
-        // (a linker goes by the number: Rust's `compiler_builtins` asks so which instructions an ARM processor has)
-        let name = if name == b".init_array.90" {
-            b".init_array.00090"
-        } else {
-            name
-        };
-        let mut inits = KINDS.into_iter().filter(|k| k.runs_first());
-        inits.find(|k| k.section().0.as_bytes() == name)
-    }
-
     /// Whether it lists functions that run as a program starts.
     fn runs_first(self) -> bool {
-        self.section().1 == elf::SHT_INIT_ARRAY
+        use Kind::{Init, InitConstants, InitRust, InitStreams};
+        matches!(self, InitStreams | InitConstants | InitRust | Init)
     }
 
     /// Whether it's zeros that no file holds.
     fn is_empty(self) -> bool {
         matches!(self, Kind::Bss | Kind::TBss)
     }
-}
-
-/// ELF's numbers, as the files have them.
-#[rustfmt::skip]
-mod elf {
-    pub const SHT_PROGBITS: u32 = 1;
-    pub const SHT_SYMTAB: u32 = 2;
-    pub const SHT_STRTAB: u32 = 3;
-    pub const SHT_RELA: u32 = 4;
-    pub const SHT_NOTE: u32 = 7;
-    pub const SHT_NOBITS: u32 = 8;
-    pub const SHT_REL: u32 = 9;
-    pub const SHT_INIT_ARRAY: u32 = 14;
-    pub const SHT_FINI_ARRAY: u32 = 15;
-    pub const SHT_PREINIT_ARRAY: u32 = 16;
-    pub const SHT_GROUP: u32 = 17;
-    pub const SHT_SYMTAB_SHNDX: u32 = 18;
-    pub const SHF_WRITE: u32 = 0x1;
-    pub const SHF_ALLOC: u32 = 0x2;
-    pub const SHF_EXECINSTR: u32 = 0x4;
-    pub const SHF_MERGE: u32 = 0x10;
-    pub const SHF_INFO_LINK: u32 = 0x40;
-    pub const SHF_TLS: u32 = 0x400;
-    pub const SHF_GNU_RETAIN: u32 = 0x20_0000;
-    pub const SHN_UNDEF: u16 = 0;
-    pub const SHN_COMMON: u16 = 0xfff2;
-    pub const SHN_XINDEX: u16 = 0xffff;
-    pub const STB_LOCAL: u8 = 0;
-    pub const STB_GLOBAL: u8 = 1;
-    pub const STB_WEAK: u8 = 2;
-    pub const STT_NOTYPE: u8 = 0;
-    pub const STT_OBJECT: u8 = 1;
-    pub const STT_FUNC: u8 = 2;
-    pub const STT_SECTION: u8 = 3;
-    pub const STT_TLS: u8 = 6;
-    pub const STT_GNU_IFUNC: u8 = 10;
-    pub const GRP_COMDAT: u32 = 1;
-    pub const ET_REL: u16 = 1;
-    pub const EM_X86_64: u16 = 62;
-    pub const R_X86_64_64: u32 = 1;
-    pub const R_X86_64_PC32: u32 = 2;
-    pub const R_X86_64_PLT32: u32 = 4;
-    pub const R_X86_64_GOTPCREL: u32 = 9;
-    pub const R_X86_64_DTPOFF64: u32 = 17;
-    pub const R_X86_64_TLSGD: u32 = 19;
-    pub const R_X86_64_TLSLD: u32 = 20;
-    pub const R_X86_64_DTPOFF32: u32 = 21;
-    pub const R_X86_64_GOTTPOFF: u32 = 22;
-    pub const R_X86_64_PC64: u32 = 24;
-    pub const R_X86_64_GOTPC32_TLSDESC: u32 = 34;
-    pub const R_X86_64_TLSDESC_CALL: u32 = 35;
-    pub const R_X86_64_GOTPCRELX: u32 = 41;
-    pub const R_X86_64_REX_GOTPCRELX: u32 = 42;
-    pub const EM_AARCH64: u16 = 183;
-    pub const R_AARCH64_ABS64: u32 = 257;
-    pub const R_AARCH64_PREL64: u32 = 260;
-    pub const R_AARCH64_PREL32: u32 = 261;
-    pub const R_AARCH64_ADR_PREL_PG_HI21: u32 = 275;
-    pub const R_AARCH64_ADD_ABS_LO12_NC: u32 = 277;
-    pub const R_AARCH64_LDST8_ABS_LO12_NC: u32 = 278;
-    pub const R_AARCH64_JUMP26: u32 = 282;
-    pub const R_AARCH64_CALL26: u32 = 283;
-    pub const R_AARCH64_LDST16_ABS_LO12_NC: u32 = 284;
-    pub const R_AARCH64_LDST32_ABS_LO12_NC: u32 = 285;
-    pub const R_AARCH64_LDST64_ABS_LO12_NC: u32 = 286;
-    pub const R_AARCH64_LDST128_ABS_LO12_NC: u32 = 299;
-    pub const R_AARCH64_ADR_GOT_PAGE: u32 = 311;
-    pub const R_AARCH64_LD64_GOT_LO12_NC: u32 = 312;
-    pub const R_AARCH64_TLSIE_ADR_GOTTPREL_PAGE21: u32 = 541;
-    pub const R_AARCH64_TLSIE_LD64_GOTTPREL_LO12_NC: u32 = 542;
-    pub const R_AARCH64_TLSDESC_ADR_PAGE21: u32 = 562;
-    pub const R_AARCH64_TLSDESC_LD64_LO12: u32 = 563;
-    pub const R_AARCH64_TLSDESC_ADD_LO12: u32 = 564;
-    pub const R_AARCH64_TLSDESC_CALL: u32 = 569;
 }
 
 /// What a reference is to. Its number in the file: the parts', then the other names', then each kind's begin and end.
