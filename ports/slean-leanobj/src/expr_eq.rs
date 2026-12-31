@@ -633,6 +633,12 @@ pub fn expr_equal(a: &Expr, b: &Expr) -> bool {
     ExprEq::<true>::new().apply(a, b, true)
 }
 
+/// Whether each of `pairs` is [`expr_equal`]: what several of them have in common is compared once.
+pub fn all_equal(pairs: &[(Expr, Expr)]) -> bool {
+    let mut same = ExprEq::<true>::new();
+    pairs.iter().all(|(a, b)| same.apply(a, b, true))
+}
+
 // The C exports of Lean v4.36.0's `src/kernel/expr_eq_fn.cpp` (arguments borrowed), beside their
 // ports: lean-glue imports `lean_expr_eqv` directly (lean-types' `HashEq` of `Expr`), so every
 // binary that links lean-types links them, a crate's unit tests without slean-frontend included.

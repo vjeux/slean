@@ -9,12 +9,13 @@
 //! 64) finishes or not depending on pointer sharing, and a miss mints fresh names (spec 036 FR5).
 //! `cases` on a declaration's own inductive family builds its goals from `T.rec` (through
 //! `T.casesOn`), so the recursors are built here the way Lean's kernel builds them: the same
-//! locals, `instantiate`s and `mk_pi`/`mk_lambda`s, in the same order. Where the kernel's `whnf`
+//! locals, `instantiate`s and `mk_pi`/`mk_lambda`s, in the same order; but what all of a block's
+//! recursors and rules bind first is made once ([`Outer`]). Where the kernel's `whnf`
 //! would reduce a type (an unfolded definition, a beta or `let` redex, metadata), this declines
 //! and the checker's terms are used.
 
 use crate::environment::Environment;
-use crate::local_ctx::{LocalCtx, NameGenerator};
+use crate::local_ctx::{Abstract, LocalCtx, LocalDecl, NameGenerator};
 use lean_obj::{LString, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -72,6 +73,67 @@ struct RecInfo {
     minors: Vec<Expr>,
     indices: Vec<Expr>,
     major: Expr,
+}
+
+/// What all recursors of a block and all their rules bind first: its parameters, its motives and its minor premises.
+///
+/// Lean's kernel makes the types of these binders anew for each of them: with `n` constructors, those of `n` minor premises for each of `n` rules. Here they're
+/// made once. Each term by itself has the objects that Lean's has, and shares them as Lean's does; two of them have one object where Lean's have two. That one always
+/// has a variable which a binder of its own term binds, so nobody meets it in both terms who doesn't compare these as a whole, and no two of them are equal.
+struct Outer<'a> {
+    /// Outermost first, each type over the binders before it.
+    binders: Vec<(Name, Expr, BinderInfo)>,
+    minors: (Abstract<'a>, usize),
+    motives: (Abstract<'a>, usize),
+    params: Abstract<'a>,
+}
+
+impl<'a> Outer<'a> {
+    /// (A minor premise's type has no other's variable, nor a motive's another motive's.)
+    fn new(
+        lctx: &LocalCtx,
+        params: &'a [Expr],
+        cs: &'a [Expr],
+        minors: &'a [Expr],
+    ) -> Option<Self> {
+        let mut outer = Outer {
+            binders: Vec::with_capacity(params.len() + cs.len() + minors.len()),
+            minors: (Abstract::new(minors), minors.len()),
+            motives: (Abstract::new(cs), cs.len()),
+            params: Abstract::new(params),
+        };
+        for (i, x) in params.iter().enumerate() {
+            let d = lctx.find_fvar(x)?;
+            let ty = Abstract::new(&params[..i]).part(d.get_type().clone(), 0);
+            outer.binder(&d, ty);
+        }
+        for (i, x) in cs.iter().enumerate() {
+            let d = lctx.find_fvar(x)?;
+            let ty = outer.params.part(d.get_type().clone(), i);
+            outer.binder(&d, ty);
+        }
+        for (i, x) in minors.iter().enumerate() {
+            let d = lctx.find_fvar(x)?;
+            let ty = outer.motives.0.part(d.get_type().clone(), i);
+            let ty = outer.params.part(ty, cs.len() + i);
+            outer.binder(&d, ty);
+        }
+        Some(outer)
+    }
+
+    fn binder(&mut self, d: &LocalDecl, ty: Expr) {
+        let name = d.get_user_name().clone();
+        self.binders.push((name, ty, d.get_info()));
+    }
+
+    /// `mk_lambda(params, mk_lambda(Cs, mk_lambda(minors, e)))`, or the same with `mk_pi`, whichever `mk` makes.
+    fn bind(&mut self, e: Expr, mk: fn(Name, Expr, Expr, BinderInfo) -> Expr) -> Expr {
+        let e = self.minors.0.part(e, 0);
+        let e = self.motives.0.part(e, self.minors.1);
+        let e = self.params.part(e, self.minors.1 + self.motives.1);
+        let binders = self.binders.iter().rev();
+        binders.fold(e, |e, (n, ty, bi)| mk(n.clone(), ty.clone(), e, *bi))
+    }
 }
 
 struct Builder<'a> {
@@ -209,11 +271,7 @@ impl Builder<'_> {
 
     /// The local's type (`infer_type` of a free variable).
     fn local_type(&self, fv: &Expr) -> Option<Expr> {
-        let ExprView::Fvar { fvar_id } = fv.view() else {
-            return None;
-        };
-        let d = self.lctx.find_local_decl(lean_obj::retype_ref(fvar_id))?;
-        Some(d.get_type().clone())
+        Some(self.lctx.find_fvar(fv)?.get_type().clone())
     }
 
     /// `is_valid_ind_app(t)`: the index of the block's type `t` applies, to the parameters and to indices
@@ -401,14 +459,7 @@ impl Builder<'_> {
                     let u_app = mk_app_n(u_i.clone(), &xs);
                     let c_app = Expr::app(c_app, u_app);
                     let v_i_ty = self.mk_pi(&xs, &c_app);
-                    let ExprView::Fvar { fvar_id } = u_i.view() else {
-                        return None;
-                    };
-                    let u_name = self
-                        .lctx
-                        .find_local_decl(lean_obj::retype_ref(fvar_id))?
-                        .get_user_name()
-                        .clone();
+                    let u_name = self.lctx.find_fvar(u_i)?.get_user_name().clone();
                     let ih = name_append_after(u_name, LString::new("_ih"));
                     let v_i = self.mk_local_decl(&ih, &v_i_ty, BinderInfo::Default);
                     v.push(v_i);
@@ -482,6 +533,7 @@ impl Builder<'_> {
         d_idx: usize,
         cs: &[Expr],
         minors: &[Expr],
+        outer: &mut Outer<'_>,
         minor_idx: &mut usize,
     ) -> Option<Vec<Expr>> {
         let lvls = self.rec_levels();
@@ -503,11 +555,7 @@ impl Builder<'_> {
                 v.push(self.mk_lambda(&xs, &rec_app));
             }
             let e_app = mk_app_n(mk_app_n(minors[*minor_idx].clone(), &b_u), &v);
-            let comp_rhs = self.mk_lambda(
-                &self.params,
-                &self.mk_lambda(cs, &self.mk_lambda(minors, &self.mk_lambda(&b_u, &e_app))),
-            );
-            rules.push(comp_rhs);
+            rules.push(outer.bind(self.mk_lambda(&b_u, &e_app), Expr::lam));
             *minor_idx += 1;
         }
         Some(rules)
@@ -521,6 +569,8 @@ impl Builder<'_> {
             .iter()
             .flat_map(|r| r.minors.iter().cloned())
             .collect();
+        let params = self.params.clone();
+        let mut outer = Outer::new(&self.lctx, &params, &cs, &minors)?;
         let mut minor_idx = 0;
         let mut out = Vec::new();
         for d_idx in 0..self.types.len() {
@@ -530,12 +580,9 @@ impl Builder<'_> {
             };
             let c_app = Expr::app(mk_app_n(c, &indices), major.clone());
             let rec_ty = self.mk_pi(std::slice::from_ref(&major), &c_app);
-            let rec_ty = self.mk_pi(&indices, &rec_ty);
-            let rec_ty = self.mk_pi(&minors, &rec_ty);
-            let rec_ty = self.mk_pi(&cs, &rec_ty);
-            let rec_ty = self.mk_pi(&self.params, &rec_ty);
+            let rec_ty = outer.bind(self.mk_pi(&indices, &rec_ty), Expr::forall_e);
             let rec_ty = infer_implicit(&rec_ty, usize::MAX, true);
-            let rhs = self.rec_rules(d_idx, &cs, &minors, &mut minor_idx)?;
+            let rhs = self.rec_rules(d_idx, &cs, &minors, &mut outer, &mut minor_idx)?;
             let name = Name::str(self.types[d_idx].0.clone(), LString::new("rec"));
             out.push(StoredRecursor {
                 name,
