@@ -11314,13 +11314,17 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             ),
         ),
     ];
-    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these in
-    // place, more of them for an ARM Mac. Its program prints the same.)
-    let in_place = match cfg!(all(target_vendor = "apple", target_arch = "aarch64")) {
-        true => "ceil, ceilf, fabs, fabsf, floor, floorf, fma, fmaf, round, roundf, sqrt, sqrtf",
+    // (In C a call of the program's `fabs` is a call of Lean's too, and every compiler computes these four in place. Stock Lean's
+    // clang computes more of them for a Mac.)
+    let prints = |in_place| format!("{} [{in_place}] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    let right = prints("fabs, fabsf, sqrt, sqrtf");
+    let stocks = prints(match cfg!(target_vendor = "apple") {
+        true if cfg!(target_arch = "aarch64") => {
+            "ceil, ceilf, fabs, fabsf, floor, floorf, fma, fmaf, round, roundf, sqrt, sqrtf"
+        }
+        true => "ceil, ceilf, fabs, fabsf, floor, floorf, round, roundf, sqrt, sqrtf",
         false => "fabs, fabsf, sqrt, sqrtf",
-    };
-    let right = format!("{} [{in_place}] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    });
     // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
     // of the same.
     let cache = scratch.join("cache").to_string_lossy().into_owned();
@@ -11351,7 +11355,12 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             0 => run_in(&d, &program, &[], &[])?.out,
             _ => String::new(),
         };
-        if ran != right {
+        let right = if env.contains(&REFERENCE) {
+            &stocks
+        } else {
+            &right
+        };
+        if ran != *right {
             wrong.push(format!(
                 "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
                 built.code, built.out, built.err
