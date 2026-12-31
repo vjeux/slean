@@ -622,11 +622,23 @@ impl Worker<'_> {
             let who = ["-c", "user.name=cycle", "-c", "user.email=cycle@localhost"];
             let revert = [&who[..], &["revert", "--no-edit", culprit]].concat();
             if let Err(e) = self.git(&revert) {
+                // (a revert that stands still there conflicts: no machine can do it, and this one is well)
+                let conflicts = self.git(&["rev-parse", "-q", "--verify", "REVERT_HEAD"]);
                 let _ = self.git(&["revert", "--abort"]);
-                return Err(format!(
-                    "{culprit} can't be taken out of {}: {e}",
-                    point.commit
-                ));
+                let text = format!("{culprit} can't be taken out of {}: {e}", point.commit);
+                self.say(&text);
+                conflicts.map_err(|_| text.clone())?;
+                let nothing = |(row, seed): &(String, Option<u64>)| {
+                    let said = Said {
+                        ended: Ended::Nothing,
+                        text: text.clone(),
+                        seed: *seed,
+                        by: self.name.clone(),
+                        log: None,
+                    };
+                    (row.clone(), said)
+                };
+                return Ok(rows.iter().map(nothing).collect());
             }
         }
         let commit = self.git(&["rev-parse", "HEAD"])?;
@@ -1013,6 +1025,44 @@ mod tests {
         assert!(records.count() >= 2);
         let logs = m.dir.join("store/logs");
         assert!(!logs.exists(), "a check of the test's leaves no log");
+    }
+
+    /// spec 004 FR89: a commit that made two checks wrong, and that one landed since has built upon, can't be taken out of the newest one, by any machine: it's found all the same, and the machine that
+    /// has tried is well, and goes on. (On Dec 30, 2026 one rested for half an hour behind three such jobs.)
+    #[test]
+    fn who_cannot_take_a_culprit_out_is_well() {
+        let m = Machines::new("cycle-conflict");
+        m.work(&["m1"]);
+        std::fs::write(m.repo.dir().join("bad-depth"), "a line\n").unwrap();
+        crate::commits::tests::git(&m.repo.dir(), &["add", "bad-depth"]);
+        let both = m.lands("bad-lint");
+        m.lands("file");
+        m.repo
+            .commit("bad-lint", "another line\n", "builds upon it");
+        crate::git::out(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]).unwrap();
+        m.work(&["m1"]);
+        let last = m.repo.at("main");
+        let expected = ["lints", DEPTHS].map(|row| Machines::wrong(row, &both, &last));
+        assert_eq!(m.told("m1"), BTreeSet::from_iter(expected.concat()));
+        let point = search::Point {
+            commit: last,
+            without: vec![both],
+        };
+        let job = Job::Try {
+            row: "lints".into(),
+            seed: None,
+            point,
+            times: 1,
+        };
+        let given = Given {
+            id: 1,
+            machine: "m1".into(),
+            job,
+            heard: 0,
+        };
+        let found = m.at("m1").runs(&given, &Mutex::new(None)).unwrap();
+        let ended: Vec<Ended> = found.iter().map(|(_, said)| said.ended).collect();
+        assert_eq!(ended, [Ended::Nothing]);
     }
 
     /// spec 004 FR89: what a landing's record in the store says isn't run again, and a commit reverted on `main` makes its check right.
