@@ -339,8 +339,8 @@ slean-ir	jit::perf_map::enabled	E	once	immutable	slean's own debug, log or tunin
 slean-ir	jit::perf_map::record	FILE	lock	process	the perf map file, for profilers
 slean-ir	jit::users	LAST	atomic	process	where the just-in-time code of users' functions lies (spec 010 FR103): code that no session frees, looked at where a stack has run over
 slean-ir	jit::users	PAGES	atomic	process	a bit for each page that such code is in (spec 010 FR103)
-slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have got for the process's libraries, which stay as long as it (no session loads native code: FR12)
-slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the names of functions of Lake's, in a tool that hides those: their definitions, which stay as long as the process (no session loads native code: FR12)
+slean-ir	jit::plugin::doors	DOOR	once	process	the toolchain's library that leads Lean's names to what the process has (macOS), or why it can't be had: it stays as long as the process (no session loads native code: FR12)
+slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have got for the process's libraries, and which of these a function of Lake's has in a tool that hides it, its definition: they stay as long as the process (no session loads native code: FR12)
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
 slean-ir	jit::rc_helpers	H	once	immutable	the runtime's reference-count helpers' addresses, read once
 slean-ir	jit::refused_symbol	C	lock	process	symbols the JIT refused, the process's machinery
