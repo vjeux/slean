@@ -28,6 +28,9 @@ pub struct GivenBack {
 
 /// spec 043 FR39: the command `e` is given back, and leaves `left`: resolves `to` with what it says, for which it, or some of its linters, runs as a task where `how` says so.
 /// `refs`: what it refers to, where it has no info trees.
+///
+/// Where some of them run, they do so alone first. If they say something, or refer to something, or look at what the command says of its terms, which isn't there, all of it runs: another one may go by
+/// that.
 pub(crate) fn beside(
     to: Reports,
     mut e: Elaboration,
@@ -87,7 +90,7 @@ pub(crate) fn beside(
         Nat::small(0),
     );
     if in_order {
-        super::commands::runs_behind(&stx, task, left.env());
+        super::commands::runs_behind(&stx, task);
     }
 }
 
@@ -119,7 +122,9 @@ fn lints_in_silence(
         false,
     );
     let tree = SnapshotTree::mk(its, left.snapshot_tasks().clone());
+    // (asked once all of them have ended)
     is_silent(&tree)
+        && !super::commands::has_looked_at_trees(&e.stx)
         && (left.code_quality_entry_tasks().iter()).all(|t| t.get().is_empty())
         && !crate::server::server::references::kept::has_any_tree(left.info_state())
 }

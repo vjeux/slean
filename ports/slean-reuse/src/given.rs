@@ -10,8 +10,9 @@
 //! **How.** Its steps are done again on the environment as it is now, each constant of them by the kernel ([`crate::journal`]). Nothing that the file says is believed
 //! for more than what a command had read.
 //!
-//! **The order of the linters.** They run as tasks, in whatever order. In a run that keeps its commands, those that all run, or that use a reference cell ([`crate::cells`]),
-//! run in the commands' order: so each command's file says what was in the cell when its linters began, and what they left there.
+//! **The order of the linters.** They run as tasks, in whatever order. But one can keep something in a reference cell for those of the commands below ([`crate::cells`]). So in a run that keeps its
+//! commands, one that uses a cell which anybody writes runs in the commands' order, and once at most. Each command's file says what was in the cell when its linters began, and what they left there: that's
+//! put there in the place of one that needn't run. Where neither can be kept, nothing of the run counts, and it begins anew ([`ends_now`], [`begins_anew`]).
 
 use crate::answers::answers_changed;
 use crate::cells::{Cells, has_no_name};
@@ -70,9 +71,6 @@ static RUN: SessionLocal<Mutex<Option<Run>>> = SessionLocal::new();
 /// Whether there is one, for whoever mustn't wait for it.
 static IS_KEPT: SessionLocal<AtomicBool> = SessionLocal::new();
 
-/// [`gives_any`].
-static GIVES_ANY: SessionLocal<AtomicBool> = SessionLocal::new();
-
 slean_base::session_cache! {
     /// The address of the syntax of the command that this thread goes through the file with. (Its run holds that: nothing else is there.)
     state static AT: std::cell::Cell<usize> = std::cell::Cell::new(0);
@@ -96,6 +94,18 @@ struct Told {
     wrote: Vec<(usize, Wrote)>,
     /// The syntax of the commands of which some linters ran again alone and said something, so that all did.
     speak: HashSet<usize>,
+    /// Those of which a linter has looked at the info trees.
+    looked: HashSet<usize>,
+    /// Those of which a linter uses a cell that anybody writes: none of theirs may run twice.
+    once: HashSet<usize>,
+    /// The file that this run's commands go into, and out of which it was given some.
+    file: Option<std::path::PathBuf>,
+    /// The run has given one back, or tried to.
+    gives: bool,
+    /// It has changed something outside Lean.
+    acts: bool,
+    /// It can't go by what it was given, though nothing of that was wrong ([`begins_anew`], [`before_an_effect`]).
+    begins_anew: bool,
 }
 
 static TOLD: SessionLocal<Mutex<Told>> = SessionLocal::new();
@@ -116,19 +126,27 @@ struct Done {
 }
 
 /// What's done again of a command that does what it did, for what it says.
-#[derive(Clone, Debug, PartialEq, Eq)]
 enum Again {
     /// Nothing: it says nothing.
-    Nothing,
-    /// These linters.
-    Linters(Vec<names::Name>),
+    Nothing { left: Left },
+    /// These linters, and all of it if they say something. In the commands' order where one of them uses a cell that anybody writes.
+    Linters {
+        names: Vec<names::Name>,
+        in_order: bool,
+        left: Left,
+    },
     /// All of it.
-    All,
+    All { in_order: bool },
 }
+
+/// What linters that don't run had left in cells: each with that.
+type Left = Vec<[Shared<Obj>; 2]>;
 
 /// The commands that the module's file has, and what became of them so far.
 struct Was {
     of: Commands,
+    /// Which of them have a text, by its digest, in their order.
+    by_text: HashMap<Digest, Vec<usize>>,
     /// Where each stands in the old text: its first byte, and the line of that, from 0.
     places: Vec<Extent>,
     /// All of the old text.
@@ -154,6 +172,10 @@ struct Was {
     first: HashMap<Fp, Shared<Obj>>,
     /// The cells in which something else lies now.
     cells: HashSet<Fp>,
+    /// Those that any linter had written.
+    used: HashSet<Fp>,
+    /// Those that a command uses which runs once more beside: what it leaves there is known once it's through.
+    unsure: HashSet<Fp>,
     /// Whether the run was given the same beside the text.
     is_over: Option<bool>,
     /// Why no other is given back.
@@ -178,7 +200,7 @@ pub(crate) fn begins() -> Option<Box<dyn Keeps>> {
 fn reset() {
     *RUN.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
     IS_KEPT.with(|is| is.store(false, Relaxed));
-    GIVES_ANY.with(|any| any.store(false, Relaxed));
+    OUTSIDE.with(|its| *its.lock().unwrap_or_else(|e| e.into_inner()) = None);
     drop(journal::refused());
     told(|told| *told = Told::default());
 }
@@ -197,8 +219,51 @@ fn begin(was: Option<Vec<u8>>) {
 }
 
 /// Whether this run has given any of them back.
-pub(crate) fn gives_any() -> bool {
-    GIVES_ANY.with(|any| any.load(Relaxed))
+fn gives_any() -> bool {
+    told(|told| told.gives)
+}
+
+/// How the run ends if it can't go by what it was given: these are taken out of the file, by which Lake knows that it's so, and runs it once more.
+pub(crate) fn ends_by() -> Option<i32> {
+    use slean_base::exit_code::{BEGINS_ANEW, NOTHING_IS_GIVEN};
+    let (file, begins_anew) =
+        told(|told| (told.file.clone().filter(|_| told.gives), told.begins_anew));
+    keeps(&file?, &KeptCommands::taken_out());
+    Some(match begins_anew {
+        true => BEGINS_ANEW,
+        false => NOTHING_IS_GIVEN,
+    })
+}
+
+/// A thread of the run is about to change something outside Lean ([`slean_rt::runs::effect`]). A run that has given a command back may still be found to be one that counts for nothing, and it's made
+/// once more then: so it ends here, and that one changes it. A run that hasn't gives none back from here on, and keeps none.
+pub(crate) fn before_an_effect() {
+    let gives = told(|told| {
+        told.acts |= !told.gives;
+        told.gives
+    });
+    if gives {
+        ends_now("something outside Lean is about to be changed");
+    }
+}
+
+/// The run, which has given a command back and has a process of its own, can't go by that: it ends here, and is made once more.
+fn ends_now(why: &str) {
+    log(&format!("begins anew: {why}"));
+    told(|told| told.begins_anew = true);
+    // (one thread takes them out, and any other waits for that)
+    static ENDS_BY: slean_base::sync::OnceLock<Option<i32>> = slean_base::sync::OnceLock::new();
+    if let Some(code) = *ENDS_BY.get_or_init(ends_by) {
+        slean_rt::ending::process_exit(code);
+    }
+}
+
+/// Whether one may be given back, which is about to be.
+fn may_give() -> bool {
+    told(|told| {
+        told.gives |= !told.acts;
+        told.gives
+    })
 }
 
 /// The file whose commands this run has and gives back, and which gets its own if the run fails: the module's own as it was built last (`SLEAN_INTERNAL_COMMANDS`). One named
@@ -213,6 +278,8 @@ impl Kept {
     /// The run's, if it's told of any: it keeps its commands then ([`begin`]).
     fn begin() -> Option<Kept> {
         let file = std::path::PathBuf::from(slean_base::env::SLEAN_INTERNAL_COMMANDS.get()?);
+        // (what it's there to write is nothing outside: Lake's `lean` knows that already)
+        slean_rt::runs::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
         let was = match has_nothing_else(&file) {
             true => std::fs::read(&file)
                 .ok()
@@ -224,14 +291,8 @@ impl Kept {
             None => Default::default(),
         };
         begin(all);
+        told(|told| told.file = Some(file.clone()));
         Some(Kept { file, asked })
-    }
-
-    /// (A file without them is as good, and the module's next build from nothing.)
-    fn wrote(&self, done: std::io::Result<()>) {
-        if let Err(e) = done {
-            log(&format!("not kept: {}: {e}", self.file.display()));
-        }
     }
 
     /// The run is over, and `all` are its commands ([`Commands::to_bytes`]): what's to be kept of it, with what it `asked`.
@@ -247,6 +308,17 @@ impl Kept {
     }
 }
 
+/// The file has `its` from here on. (One without them is as good, and the module's next build from nothing.)
+fn keeps(file: &std::path::Path, its: &KeptCommands) {
+    let done = match has_nothing_else(file) {
+        true => std::fs::write(file, its.to_bytes()),
+        false => its.put_into(file),
+    };
+    if let Err(e) = done {
+        log(&format!("not kept: {}: {e}", file.display()));
+    }
+}
+
 impl Keeps for Kept {
     fn commands(
         &self,
@@ -254,15 +326,26 @@ impl Keeps for Kept {
         (snap, last): (&HeaderParsedSnapshot, &CmdState),
         text: (&str, &FileMap),
         found: &Found,
-    ) -> Option<Vec<u8>> {
+    ) -> Result<Option<Vec<u8>>, String> {
         let begun = std::time::Instant::now();
         let _ = (
             last.env().checked().get(),
             last.env().all_realizations().get(),
         );
-        let all = commands(snap, last, text, found)?;
+        if begins_anew() {
+            told(|told| told.begins_anew = true);
+            let why = "a linter uses a reference cell that it hadn't used";
+            log(&format!("begins anew: {why}"));
+            return Err(why.into());
+        }
+        let all = commands(snap, last, text, found);
         let gathered = begun.elapsed();
-        let bytes = all.to_bytes(module)?;
+        let Some(all) = all else {
+            return Ok(None);
+        };
+        let Some(bytes) = all.to_bytes(module) else {
+            return Ok(None);
+        };
         let ms = [gathered, begun.elapsed() - gathered].map(|t| t.as_secs_f64() * 1000.0);
         let n = all.all.len();
         batch::log(&format!(
@@ -271,7 +354,7 @@ impl Keeps for Kept {
             ms[0],
             ms[1]
         ));
-        Some(bytes)
+        Ok(Some(bytes))
     }
 
     fn asked(&self, run: asked::Run) -> slean_base::record::Record {
@@ -290,16 +373,12 @@ impl Keeps for Kept {
         if !has_nothing_else(&self.file) {
             return Some(its);
         }
-        self.wrote(std::fs::write(&self.file, its.to_bytes()));
+        keeps(&self.file, &its);
         None
     }
 
     fn of_a_failure(&self, all: Vec<u8>, run: asked::Run) {
-        let its = self.with(all, &self.asked(run));
-        self.wrote(match has_nothing_else(&self.file) {
-            true => std::fs::write(&self.file, its.to_bytes()),
-            false => its.put_into(&self.file),
-        });
+        keeps(&self.file, &self.with(all, &self.asked(run)));
     }
 }
 
@@ -339,10 +418,14 @@ pub(crate) fn given(
         let breaks = text.bytes().enumerate().filter(|(_, b)| *b == b'\n');
         run.breaks = breaks.map(|(at, _)| at).collect();
         told(|told| told.cells = Some(run.cells.clone()));
+        let outside = outside();
         if let Some(was) = &mut run.was {
             was.first = run.cells.contents();
             if slean_lean::reuse::lints::hand_something_on(state.env()) {
                 was.lose("its linters hand something on from command to command");
+            }
+            if let Err(why) = outside {
+                was.lose(why);
             }
         }
     }
@@ -368,14 +451,13 @@ pub(crate) fn given(
         ) {
             Ok((k, by, state)) => {
                 was.now[k] = Some(run.done.len());
-                let again = was.runs_again(k, &run.cells);
+                let again = was.runs_again(k, &run.cells, state.env());
                 let lines = was.lines_of(k, line, &run.done);
                 let refs = was.of.all[k]
                     .refs
                     .tree(lines, stand.fresh.get(), state.env());
-                its = Some(was.beside(k, &again, (state, refs), &run.cells, &mut run.last));
+                its = Some(was.beside((k, stx), &again, (state, refs), &run.cells, &mut run.last));
                 is = Some((k, by, again));
-                GIVES_ANY.with(|any| any.store(true, Relaxed));
             }
             Err(why) => log(&format!("{from} runs: {why}")),
         }
@@ -423,7 +505,7 @@ pub(crate) fn lints(stx: &Syntax, state: &CmdState) -> Lints {
 }
 
 /// The linters of the command `stx`, which run in the commands' order ([`Lints::in_order`]), are the task `its`.
-pub(crate) fn runs_behind(stx: &Syntax, its: Task<Obj>, env: &LeanEnvironment) {
+pub(crate) fn runs_behind(stx: &Syntax, its: Task<Obj>) {
     if !is_at(stx) {
         return;
     }
@@ -431,12 +513,8 @@ pub(crate) fn runs_behind(stx: &Syntax, its: Task<Obj>, env: &LeanEnvironment) {
     let mut run = run.lock().unwrap_or_else(|e| e.into_inner());
     let Some(run) = run.as_mut() else { return };
     let is = |done: &&Done| done.stx.get().as_obj().ptr_eq(stx.as_obj());
-    let Some(done) = run.done.last().filter(is) else {
-        return;
-    };
-    run.last = Some(Shared::new(its));
-    if let (Some(was), Some((k, _, again))) = (&mut run.was, &done.is) {
-        was.cells_go_on(*k, again, env, &run.cells, &mut run.last);
+    if run.done.last().is_some_and(|done| is(&done)) {
+        run.last = Some(Shared::new(its));
     }
 }
 
@@ -449,24 +527,62 @@ pub(crate) fn wrote_cells(stx: &Syntax, linter: &names::Name, cells: &[u64]) {
         return;
     };
     for cell in cells.iter().map(|at| known.name(*at)) {
-        if let Some(content) = known.content(cell) {
-            let wrote = Wrote {
-                linter: linter.clone(),
-                cell,
-                content: Some(Shared::new(content)),
-            };
-            told(|told| told.wrote.push((stx.as_obj().addr(), wrote)));
-        }
+        // (nobody can say what's in one without a name)
+        let wrote = Wrote {
+            linter: linter.clone(),
+            cell,
+            content: known.content(cell).map(Shared::new),
+        };
+        told(|told| told.wrote.push((stx.as_obj().addr(), wrote)));
     }
 }
 
 /// Some of the linters of the command `stx` ran again alone, and have said something: all of them run again.
 pub(crate) fn speaks(stx: &Syntax) {
-    told(|told| told.speak.insert(stx.as_obj().addr()));
+    let at = stx.as_obj().addr();
+    told(|told| told.speak.insert(at));
+    if told(|told| told.once.contains(&at)) {
+        ends_now("a linter speaks, beside one that uses a reference cell");
+    }
 }
 
-/// What a run is given beside the text of its commands: which slean it is, and where; the variables that it goes by; what its file is called; its imports, as its header says
-/// them, and the modules that these are, each by its file's content. (Its options are the first command's scopes.)
+/// A linter of the command `stx` has looked at its info trees.
+pub(crate) fn looks_at_trees(stx: &Syntax) {
+    told(|told| told.looked.insert(stx.as_obj().addr()));
+}
+
+/// Whether any has.
+pub(crate) fn has_looked_at_trees(stx: &Syntax) -> bool {
+    told(|told| told.looked.contains(&stx.as_obj().addr()))
+}
+
+static OUTSIDE: SessionLocal<Mutex<Option<Result<Vec<u8>, &'static str>>>> = SessionLocal::new();
+
+/// What the initializers of the file's imports asked outside Lean, each question with what stands for the answer; asked before the file's first command runs. An error where nobody can say it: of the
+/// clock, a process, a file that they wrote, or where this process doesn't write down what's asked.
+fn outside() -> Result<Vec<u8>, &'static str> {
+    let ask = || {
+        if !asked::on() {
+            return Err("nobody writes down what the initializers ask");
+        }
+        let its = asked::so_far_outside().ok_or("nobody can say what the initializers did")?;
+        let mut all = Vec::new();
+        for ((what, of), answer) in its {
+            all.extend((what as u64).to_le_bytes());
+            all.extend((of.len() as u64).to_le_bytes());
+            all.extend(of);
+            all.extend(answer);
+        }
+        Ok(all)
+    };
+    OUTSIDE.with(|its| {
+        let mut its = its.lock().unwrap_or_else(|e| e.into_inner());
+        its.get_or_insert_with(ask).clone()
+    })
+}
+
+/// What a run is given beside the text of its commands: which slean it is, and where; the variables that it goes by; what the initializers of its imports asked outside Lean; what its file is called;
+/// its imports, as its header says them, and the modules that these are, each by its file's content. (Its options are the first command's scopes.)
 fn over(env: &LeanEnvironment, file: &str) -> Digest {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::setup::ImportApi as _;
@@ -477,6 +593,7 @@ fn over(env: &LeanEnvironment, file: &str) -> Digest {
     };
     let program = slean_olean_abi::libs::library_identity("");
     with(program.unwrap_or_default().as_bytes());
+    with(&outside().unwrap_or_default());
     let place = std::env::current_exe().unwrap_or_default();
     with(place.as_os_str().as_encoded_bytes());
     for of in slean_base::env::LEANS_OWN {
@@ -547,10 +664,20 @@ impl Was {
                 breaks: at.breaks + c.extent.breaks,
             };
         }
+        let mut by_text: HashMap<Digest, Vec<usize>> = HashMap::new();
+        for (k, c) in of.all.iter().enumerate() {
+            by_text.entry(c.text).or_default().push(k);
+        }
         Was {
+            by_text,
             places,
             whole: at,
             now: vec![None; of.all.len()],
+            used: of
+                .all
+                .iter()
+                .flat_map(|c| c.wrote.iter().map(|w| w.cell))
+                .collect(),
             of,
             at: 0,
             runs: None,
@@ -566,6 +693,7 @@ impl Was {
             held: HashMap::new(),
             first: HashMap::new(),
             cells: HashSet::new(),
+            unsure: HashSet::new(),
             is_over: None,
             lost: None,
         }
@@ -642,12 +770,24 @@ impl Was {
             }
             why = self.why_not(k, state, stand, cells);
         }
+        // (from here on something of the old ones is done again, and may be refused: the run has to be one that may begin anew)
+        if why.is_none() && !may_give() {
+            return Err(self.lose("something outside Lean was changed"));
+        }
         let done = match why {
             None => self.again(k, state, stand, by),
             Some(why) => Err(why),
         };
         match done {
             Ok(state) => {
+                let is_unsure = {
+                    let c = &self.of.all[k];
+                    let mut its = c.linted().flat_map(|name| cells_of(c, name));
+                    its.any(|cell| self.unsure.contains(&cell))
+                };
+                if is_unsure {
+                    self.look_into_cells(state.env(), cells, last);
+                }
                 self.pass(k + 1);
                 Ok((k, by, state))
             }
@@ -671,11 +811,10 @@ impl Was {
     /// beginning or from the end as it did, or the only one with that text.
     fn find(&self, letters: &str, stx: &Syntax, from: usize, len: usize) -> Option<usize> {
         let (text, syntax) = (digest(letters.as_bytes()), parsed_as(stx));
-        let is = |k: &usize| {
-            let c = &self.of.all[*k];
-            c.text == text && c.syntax == syntax
-        };
-        let all: Vec<usize> = (self.at..self.of.all.len()).filter(is).collect();
+        let with_it = self.by_text.get(&text).map_or(&[][..], |all| all);
+        let left = &with_it[with_it.partition_point(|k| *k < self.at)..];
+        let is = |k: &usize| self.of.all[*k].syntax == syntax;
+        let all: Vec<usize> = left.iter().copied().filter(is).collect();
         let stays = |k: &&usize| {
             let was = self.places[**k].bytes;
             was == from || self.whole.bytes.checked_sub(was) == len.checked_sub(from)
@@ -862,17 +1001,42 @@ impl Was {
     }
 
     /// What has to run again of the command `k`, which does what it did, for what it says.
-    fn runs_again(&self, k: usize, cells: &Cells) -> Again {
+    fn runs_again(&self, k: usize, cells: &Cells, env: &LeanEnvironment) -> Again {
         let c = &self.of.all[k];
         // (where it refers to another command's text, that has to be there)
         let is_there = |k: &usize| self.now[*k].is_some();
+        let uses = |name: &names::Name| cells_of(c, name).any(|cell| self.is_used(cell, cells));
+        let whole = Again::All {
+            in_order: c.linted().any(uses),
+        };
         if c.says.is_some() || self.sees_otherwise(&c.lint) || !c.refs.others.iter().all(is_there) {
-            return Again::All;
+            return whole;
         }
-        let all = self.others(c, cells);
-        match all.is_empty() {
-            true => Again::Nothing,
-            false => Again::Linters(all),
+        let names = self.others(c, cells);
+        let stays = |name: &&names::Name| !names.contains(name);
+        let left = |w: &Wrote| {
+            let content = journal::whole(w.content.as_ref()?.get(), env).ok()?; // not a Lean exception: why nobody can say what it left
+            Some([cells.object(w.cell)?, content].map(Shared::new))
+        };
+        let left = c.wrote.iter().filter(|w| stays(&&w.linter)).map(left);
+        let Some(left) = left.collect::<Option<Left>>() else {
+            return whole;
+        };
+        if names.is_empty() {
+            return Again::Nothing { left };
+        }
+        // (where one of those that run and one that doesn't use the same cell, each has to find there what the other has left)
+        let theirs: HashSet<Fp> = (names.iter().flat_map(|name| cells_of(c, name)))
+            .filter(|cell| self.is_used(*cell, cells))
+            .collect();
+        let mut others = c.linted().filter(stays).flat_map(|name| cells_of(c, name));
+        match others.any(|cell| theirs.contains(&cell)) {
+            true => whole,
+            false => Again::Linters {
+                in_order: !theirs.is_empty(),
+                names,
+                left,
+            },
         }
     }
 
@@ -883,112 +1047,81 @@ impl Was {
         std::iter::once(line).chain(others).collect()
     }
 
-    /// Whether one of the linters of `c` that run `again` uses a cell.
-    fn uses_cells(c: &Command, again: &Again) -> bool {
-        match again {
-            Again::Nothing => false,
-            Again::All => true,
-            Again::Linters(names) => {
-                let runs = |name: &names::Name| names.contains(name);
-                c.linters
-                    .iter()
-                    .any(|l| runs(&l.name) && !l.cells.is_empty())
-                    || c.wrote.iter().any(|w| runs(&w.linter))
-            }
-        }
+    /// Whether a linter has written the cell, or did in the last build, or something else is in it now.
+    fn is_used(&self, cell: Fp, cells: &Cells) -> bool {
+        self.used.contains(&cell) || self.cells.contains(&cell) || cells.is_written(cell)
     }
 
-    /// Which linters of the command `k` run `again`, and when.
-    fn lints(
-        &mut self,
-        k: usize,
-        again: &Again,
-        env: &LeanEnvironment,
-        cells: &Arc<Cells>,
-        last: &mut Option<Shared<Task<Obj>>>,
-    ) -> Lints {
-        let in_order = Was::uses_cells(&self.of.all[k], again);
-        if !in_order {
-            self.cells_go_on(k, again, env, cells, last);
-        }
-        let only = match again {
-            Again::Nothing => Some(LArray::new()),
-            Again::Linters(names) => {
-                let names = names.iter().map(lean_types::names::object).collect();
-                Some(LArray::from_vec(names))
-            }
-            Again::All => None,
-        };
-        let after = last.as_ref().filter(|_| in_order);
-        Lints {
-            only,
-            alone: false,
-            in_order,
-            after: after.map(|last| last.get().clone()),
-        }
-    }
-
-    /// What's put into the cells by the linters of the command `k` that don't run `again`; what the others leave there, nobody knows.
-    fn cells_go_on(
-        &mut self,
-        k: usize,
-        again: &Again,
-        env: &LeanEnvironment,
-        cells: &Arc<Cells>,
-        last: &mut Option<Shared<Task<Obj>>>,
-    ) {
-        let c = &self.of.all[k];
-        // (one that sees what it saw leaves what it left, also where it runs for what others say)
-        let all_see_otherwise = self.sees_otherwise(&c.lint);
-        let mut others = self.others(c, cells);
-        if let Again::Linters(names) = again {
-            others.extend(names.iter().cloned());
-        }
-        for wrote in &c.wrote {
-            let is_so = !all_see_otherwise && !others.contains(&wrote.linter);
-            let content = wrote.content.as_ref().filter(|_| is_so);
-            let content = content.and_then(|content| journal::whole(content.get(), env).ok());
-            let Some(content) = content else {
-                self.cells.insert(wrote.cell);
-                continue;
-            };
-            if !self.cells.contains(&wrote.cell)
-                && let Some(cell) = cells.object(wrote.cell)
-            {
-                in_order(last, Cells::puts(cell, content));
-            }
-        }
-    }
-
-    /// The command `k`, which leaves `state`, is given back, and runs `again` for what it says.
+    /// The command `k`, which leaves `state` and is `stx` now, is given back, and runs `again` for what it says.
     fn beside(
         &mut self,
-        k: usize,
+        (k, stx): (usize, &Syntax),
         again: &Again,
         (state, refs): (CmdState, InfoTree),
-        cells: &Arc<Cells>,
+        cells: &Cells,
         last: &mut Option<Shared<Task<Obj>>>,
     ) -> Given {
-        let lints = self.lints(k, again, state.env(), cells, last);
         let c = &self.of.all[k];
-        let needs_trees = match again {
-            Again::Linters(names) => {
-                let mut its = c.linters.iter();
-                its.any(|l| l.read.trees && names.contains(&l.name))
+        if let Again::Nothing { left } | Again::Linters { left, .. } = again {
+            for [cell, content] in left {
+                in_order(last, Cells::puts(cell.get().clone(), content.get().clone()));
             }
-            _ => true,
+        }
+        let behind = |is: bool| Lints {
+            only: None,
+            alone: false,
+            in_order: is,
+            after: last.as_ref().filter(|_| is).map(|last| last.get().clone()),
         };
         let beside = match again {
-            Again::Nothing => Beside::Nothing,
-            Again::Linters(_) if !needs_trees => Beside::Linters(
-                linted(&state),
-                Lints {
-                    alone: true,
-                    ..lints
-                },
-            ),
-            _ => Beside::All(lints),
+            Again::Nothing { .. } => Beside::Nothing,
+            Again::Linters {
+                names, in_order, ..
+            } => {
+                if c.linted()
+                    .any(|name| cells_of(c, name).any(|cell| self.is_used(cell, cells)))
+                {
+                    told(|told| told.once.insert(stx.as_obj().addr()));
+                }
+                if *in_order {
+                    let theirs = names.iter().flat_map(|name| cells_of(c, name));
+                    self.unsure.extend(theirs);
+                }
+                let its = names.iter().map(lean_types::names::object).collect();
+                let lints = Lints {
+                    only: Some(LArray::from_vec(its)),
+                    ..behind(*in_order)
+                };
+                let trees = |l: &Linter| l.read.trees && names.contains(&l.name);
+                match c.linters.iter().any(trees) {
+                    true => Beside::All(lints),
+                    false => Beside::Linters(
+                        linted(&state),
+                        Lints {
+                            alone: true,
+                            ..lints
+                        },
+                    ),
+                }
+            }
+            Again::All { in_order } => {
+                if *in_order {
+                    let theirs = c.linted().flat_map(|name| cells_of(c, name));
+                    self.unsure.extend(theirs);
+                }
+                Beside::All(behind(*in_order))
+            }
         };
+        log(&format!(
+            "{k} is given back; for what it says {}",
+            match again {
+                Again::Nothing { .. } => "nothing runs".to_string(),
+                Again::Linters {
+                    names, in_order, ..
+                } => format!("{names:?} run, in order: {in_order}"),
+                Again::All { in_order } => format!("all of it runs, in order: {in_order}"),
+            }
+        ));
         Given {
             state,
             beside,
@@ -1020,7 +1153,23 @@ impl Was {
             self.compare(&open, to, now)?;
         }
         self.pass(to);
-        // (what their linters have left in the cells)
+        self.look_into_cells(now.env(), cells, last);
+        log(&format!(
+            "compared what the commands {}..{to} left, in {:.1} ms",
+            open.from,
+            began.elapsed().as_secs_f64() * 1000.0
+        ));
+        Ok(())
+    }
+
+    /// Compares what the linters of the commands up to here have left in the cells with what they had left there, once they have ended.
+    fn look_into_cells(
+        &mut self,
+        env: &LeanEnvironment,
+        cells: &Cells,
+        last: &mut Option<Shared<Task<Obj>>>,
+    ) {
+        self.unsure.clear();
         if let Some(last) = last.take() {
             last.get().get();
         }
@@ -1029,7 +1178,7 @@ impl Was {
                 Some(held) => held.as_ref(),
                 None => self.first.get(&cell),
             };
-            let was = was.and_then(|was| journal::whole(was.get(), now.env()).ok());
+            let was = was.and_then(|was| journal::whole(was.get(), env).ok());
             let is_so = was
                 .zip(cells.content(cell))
                 .is_some_and(|(was, now)| same(&was, &now));
@@ -1038,12 +1187,6 @@ impl Was {
                 false => self.cells.insert(cell),
             };
         }
-        log(&format!(
-            "compared what the commands {}..{to} left, in {:.1} ms",
-            open.from,
-            began.elapsed().as_secs_f64() * 1000.0
-        ));
-        Ok(())
     }
 
     /// Notes what's otherwise in the environment: `now` is what ran since `open` has left, and the commands up to `to` had been done in its place.
@@ -1053,7 +1196,8 @@ impl Was {
             now.env().checked().get(),
             now.env().all_realizations().get(),
         );
-        let mut env = without(before.env().clone());
+        // (something is worked out of a constant once, by whoever asks first: here the old ones ask, and what the run has got meanwhile is nothing to them)
+        let mut env = slean_lean::env::environment::own_realizations(without(before.env().clone()));
         let (mut others, mut whole) = (Vec::new(), Vec::new());
         for c in &self.of.all[open.from..to] {
             if !c.is_told {
@@ -1067,7 +1211,10 @@ impl Was {
         }
         // (all else that they left is compared for each command that's to be given back)
         let env = slean_lean::env::environment::set_exporting(env, now.env().is_exporting());
-        let was = now.clone().with_env(env);
+        let table = now.env().import_realization_ctx_q().clone();
+        let was = now
+            .clone()
+            .with_env(env.with_import_realization_ctx_q(table));
         let mut effects = rl::changes(before, &was, now, Moved::default())?;
         // (who has to be the first to note a use, notes it)
         let uses = slean_record::keyed::ext_fp(&lean_types::names::of(MOD_USES));
@@ -1130,6 +1277,9 @@ impl Was {
     ) -> Result<CmdState, String> {
         let c = &self.of.all[k];
         let steps = self.steps(k, by)?;
+        if journal::a_program_was_first(&steps, state.env())? {
+            return Err("a program has worked out by now what it asked for".into());
+        }
         let env = without(state.env().clone());
         let env = journal::replay(env, &steps, Kernel::ChecksBeside, Some(Noted::of(&c.read)))?;
         let env = slean_lean::env::environment::set_exporting(env, state.env().is_exporting());
@@ -1212,12 +1362,28 @@ fn commands(
     let run = RUN.get().lock().unwrap_or_else(|e| e.into_inner()).take()?;
     IS_KEPT.with(|is| is.store(false, Relaxed));
     let all = rl::commands(snap)?;
+    // (what the run may still end by stays)
+    let told = told(|told| Told {
+        wrote: std::mem::take(&mut told.wrote),
+        speak: std::mem::take(&mut told.speak),
+        acts: told.acts,
+        ..Told::default()
+    });
     if all.cmds.len() != run.done.len() {
         log("not kept: the run has commands that nobody noted");
         return None;
     }
     if slean_base::natives::foreign_code() {
         log("not kept: a library's native code ran");
+        return None;
+    }
+    if let Err(why) = outside() {
+        log(&format!("not kept: {why}"));
+        return None;
+    }
+    if told.acts {
+        // (a run that gave any of these back would end before it, and begin anew)
+        log("not kept: something outside Lean was changed");
         return None;
     }
     if slean_lean::reuse::lints::hand_something_on(last.env()) {
@@ -1241,18 +1407,10 @@ fn commands(
     let text = text.source().as_str();
     // (which command of the run each of the file's was)
     let counterparts = run.was.as_ref().map_or(&[][..], |was| &was.now);
-    let told = told(std::mem::take);
-    let mut recorded = batch::with_stash(|stash| Stash::of(stash, &run.cells));
-    for done in &run.done {
-        let is = done.is.as_ref().zip(run.was.as_ref());
-        if let Some(((k, _, again), was)) = is
-            && !Was::uses_cells(&was.of.all[*k], again)
-        {
-            // (a linter that didn't use to write one, and ran in no order)
-            let stx = done.stx.get().as_obj().addr();
-            let its = told.wrote.iter().filter(|(at, _)| *at == stx);
-            recorded.in_no_order.extend(its.map(|(_, w)| w.cell));
-        }
+    let recorded = batch::with_stash(|stash| Stash::of(stash, &run.cells));
+    let mut wrote_there: HashMap<usize, Vec<Wrote>> = HashMap::new();
+    for (stx, wrote) in told.wrote {
+        wrote_there.entry(stx).or_default().push(wrote);
     }
     let mut plain = Plain::new();
     let mut out = Vec::new();
@@ -1270,7 +1428,7 @@ fn commands(
         let of_was = done.is.as_ref().and_then(|(k, by, again)| {
             let was = run.was.as_ref()?;
             let again = match told.speak.contains(&stx.addr()) {
-                true => &Again::All,
+                true => &Again::All { in_order: false },
                 false => again,
             };
             // not a Lean exception: why nobody can say what it did
@@ -1278,10 +1436,9 @@ fn commands(
             Some((&was.of.all[*k], steps, again))
         });
         let wrote = |plain: &mut Plain| {
-            let its = told.wrote.iter().filter(|(at, _)| *at == stx.addr());
             // (the last that each linter has left there)
             let mut all: Vec<Wrote> = Vec::new();
-            for (_, now) in its {
+            for now in wrote_there.get(&stx.addr()).into_iter().flatten() {
                 all.retain(|w| w.linter != now.linter || w.cell != now.cell);
                 all.push(now.clone());
             }
@@ -1302,9 +1459,11 @@ fn commands(
                 kept.refs.others = others.collect::<Option<_>>().unwrap_or_default();
                 let now = || recorded.linters(stx);
                 match again {
-                    Again::Nothing => {}
-                    Again::Linters(names) => kept.linted_again(names, now(), wrote(&mut plain)),
-                    Again::All => {
+                    Again::Nothing { .. } => {}
+                    Again::Linters { names, .. } => {
+                        kept.linted_again(names, now(), wrote(&mut plain))
+                    }
+                    Again::All { .. } => {
                         let now = now();
                         (kept.lint, kept.linters, kept.wrote) =
                             (now.lint, now.linters, wrote(&mut plain));
@@ -1335,11 +1494,9 @@ fn commands(
                 };
                 let runs = runs.or(changes).or(believed).or(untold);
                 let nothing = || LArray::<Obj>::new().into_obj();
-                let contexts = next.contexts.get().foldl(Vec::new(), |mut all, name| {
-                    if !done.contexts.get().contains(quick_cmp, name) {
-                        all.push(name.clone());
-                    }
-                    all
+                let mut contexts = Vec::new();
+                (next.contexts.get()).added_since(quick_cmp, done.contexts.get(), |name| {
+                    contexts.push(name.clone());
                 });
                 Command {
                     text: digest(letters.as_bytes()),
@@ -1397,6 +1554,73 @@ impl Command {
         self.lint = Arc::new(asked(reads.map(|(read, _)| *read), false));
         self.says = now.says;
     }
+}
+
+impl Command {
+    /// The names of its linters that had read or written anything.
+    fn linted(&self) -> impl Iterator<Item = &names::Name> {
+        let read = self.linters.iter().map(|l| &l.name);
+        read.chain(self.wrote.iter().map(|w| &w.linter))
+    }
+}
+
+/// The cells that the linter `name` of the command `c` had read or written.
+fn cells_of<'a>(c: &'a Command, name: &'a names::Name) -> impl Iterator<Item = Fp> + 'a {
+    let its = c.linters.iter().filter(move |l| l.name == *name);
+    let read = its.flat_map(|l| l.cells.iter().copied());
+    let wrote = c.wrote.iter().filter(move |w| w.linter == *name);
+    read.chain(wrote.map(|w| w.cell))
+}
+
+/// Whether the run can't go by what it was given, asked once all linters have ended: one that ran out of the commands' order has used a cell that a linter writes; or one has written a cell that its
+/// command's linters hadn't used, and one of a command below that didn't run had.
+fn begins_anew() -> bool {
+    let run = RUN.get();
+    let run = run.lock().unwrap_or_else(|e| e.into_inner());
+    let Some((run, was)) = run.as_ref().and_then(|run| Some((run, run.was.as_ref()?))) else {
+        return false;
+    };
+    if !gives_any() {
+        return false;
+    }
+    let speak = told(|told| told.speak.clone());
+    let recorded = batch::with_stash(|stash| Stash::of(stash, &run.cells));
+    let its = |done: &Done| recorded.cells_of(done.stx.get().as_obj());
+    let written = run.done.iter().flat_map(|done| its(done)[1].clone());
+    let written: HashSet<Fp> = written.collect();
+    let mut new = HashSet::new();
+    for done in &run.done {
+        let Some((k, _, again)) = &done.is else {
+            continue;
+        };
+        let c = &was.of.all[*k];
+        let speaks = speak.contains(&done.stx.get().as_obj().addr());
+        let (some, in_order) = match again {
+            Again::Nothing { .. } => (Some(&[][..]), true),
+            Again::Linters {
+                names, in_order, ..
+            } => (Some(&names[..]).filter(|_| !speaks), *in_order),
+            Again::All { in_order } => (None, *in_order),
+        };
+        // (those that didn't run)
+        let stay = c
+            .linted()
+            .filter(|name| some.is_some_and(|some| !some.contains(name)));
+        if stay
+            .flat_map(|name| cells_of(c, name))
+            .any(|cell| new.contains(&cell))
+        {
+            return true;
+        }
+        let [read, wrote] = its(done);
+        let is_used = |cell: &Fp| was.used.contains(cell) || written.contains(cell);
+        if !in_order && read.iter().chain(&wrote).any(is_used) {
+            return true;
+        }
+        let had: HashSet<Fp> = c.linted().flat_map(|name| cells_of(c, name)).collect();
+        new.extend(wrote.into_iter().filter(|cell| !had.contains(cell)));
+    }
+    false
 }
 
 /// Why the command `cmd` has to be elaborated for what it says.
@@ -1533,6 +1757,21 @@ impl Stash {
         }
     }
 
+    /// The cells that the linters of the command `stx` read, and those that they wrote, each time that they ran.
+    fn cells_of(&self, stx: &Obj) -> [Vec<Fp>; 2] {
+        let all = self.all.get(&stx.addr()).into_iter().flatten();
+        let (mut read, mut wrote) = (Vec::new(), Vec::new());
+        for linted in all.filter_map(|rec| rec.linters.as_ref()) {
+            let cell = |r: &Read| match *r {
+                Read::Global { ref_id } => Some(self.cells.name(ref_id)),
+                _ => None,
+            };
+            read.extend(linted.rec.reads.iter().filter_map(|(r, _)| cell(r)));
+            wrote.extend(linted.rec.writes.iter().filter_map(cell));
+        }
+        [read, wrote]
+    }
+
     /// What the recording says of what's read beside the environment.
     fn beyond(&self, rec: &Recording) -> Its {
         let mut its = Its::default();
@@ -1543,9 +1782,8 @@ impl Stash {
         }
         for (what, fp) in &rec.reads {
             match *what {
-                Read::Volatile | Read::Source | Read::IoFile { .. } | Read::IoEnv { .. } => {
-                    its.read.any = true;
-                }
+                Read::Volatile => its.read.any = true,
+                Read::Source | Read::IoFile { .. } | Read::IoEnv { .. } => its.read.any = true,
                 Read::Byte => its.read.bytes = true,
                 Read::Position | Read::Label => its.read.lines = true,
                 Read::FreshIdBase | Read::AuxNames => its.read.numbers = true,

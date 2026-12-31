@@ -299,11 +299,21 @@ pub fn note_served(s: &crate::session::Session, index: usize) {
     }
 }
 
+static BEFORE_AN_EFFECT: OnceLock<fn()> = OnceLock::new();
+
+/// Has `f` called before each [`effect`], by the thread that's about to have it: who has to end the run before it has any does so there (spec 043 FR39). Once a process.
+pub fn before_an_effect(f: fn()) {
+    let _ = BEFORE_AN_EFFECT.set(f);
+}
+
 /// spec 044 FR41: the calling thread is about to change something outside the process (a file,
 /// another process, the network), with the system call that follows: noted in the run it works for.
 /// A thread of a session that was stopped or left, or of a build that ends, stays here: its process
 /// would be gone.
 pub fn effect() {
+    if let Some(before) = BEFORE_AN_EFFECT.get() {
+        before();
+    }
     let at = match crate::stop::session_here() {
         Some(s) => {
             // (`stays`: from now on its run can't start over elsewhere, FR48)

@@ -192,7 +192,16 @@ fn fields(env: &LeanEnvironment) -> Fields<'_> {
         Obj::boxed(usize::from(is_exporting) | usize::from(is_recording_deps) << 1),
         async_ctx_q.as_obj().clone(),
         server_base_exts.as_obj().clone(),
-        import_realization_ctx_q.as_obj().clone(),
+        match import_realization_ctx_q.get().map(|ctx| ctx.view()) {
+            // (what's been worked out of the imports' constants so far is compared by who is given it: [`slean_lean::env::journal::is_a_programs`])
+            Some(RealizationContextView {
+                env,
+                opts,
+                realize_map_ref: _,
+                _p: _,
+            }) => LArray::from_vec(vec![env.as_obj().clone(), opts.as_obj().clone()]).into_obj(),
+            None => Obj::boxed(0),
+        },
         base.private().constants_unrecorded().as_obj().clone(),
     ];
     {

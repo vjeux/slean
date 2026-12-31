@@ -102,6 +102,7 @@ slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by p
 slean-lean	env::import_walk	NAMED	once	immutable	a module's name by its number, which is the name's for good (spec 012 FR2), and what the pack says that had the module last, compared with the pack's key (spec 017 FR74) at each use: the same whatever ran before
 slean-lean	env::import_walk::number	GIVEN	atomic	process	how many names of modules have a number (spec 012 FR2): which one a name gets doesn't show in what an import gives
 slean-lean	env::import_walk::number	NUMBERS	static	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
+slean-lean	env::journal	BY_A_PROGRAM	lock	session-scoped	a SessionLocal: which realizations of a run a program's code made (spec 043 FR39), forgotten as the next run begins
 slean-lean	env::journal	EVENTS	lock	immutable	held while one event of a branch is written down (spec 043 FR41): it guards nothing of its own, the events lie in each branch's own reference
 slean-lean	env::journal	REALIZED	lock	session-scoped	a SessionLocal: what each realization of a run did, for the module's file (spec 043 FR41), forgotten as the next run begins
 slean-lean	env::journal::by::By::of	CODE	once	immutable	where the code of slean's own named functions lies in this process (spec 043 FR41)
@@ -2431,7 +2432,8 @@ slean-reuse	cells	VALUES	once	immutable	who says which values initializers gave 
 slean-reuse	check::is_compared	ON	once	immutable	whether SLEAN_DEBUG has `journal`, read once
 slean-reuse	check::of_the_file	ON	once	immutable	whether SLEAN_DEBUG has `journal-file`, read once
 slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
-slean-reuse	given	GIVES_ANY	atomic	session-scoped	a SessionLocal: whether a run has given a command back (spec 043 FR39)
+slean-reuse	given	OUTSIDE	lock	session-scoped	a SessionLocal: what the initializers of a run's imports asked outside Lean (spec 043 FR39), forgotten as the next run begins
+slean-reuse	given::ends_now	ENDS_BY	once	process	by which exit code the process ends that is given a module's commands and can't go by them (spec 043 FR39): such a run has a process of its own
 slean-reuse	given	IS_KEPT	atomic	session-scoped	a SessionLocal: whether a run keeps its commands (spec 043 FR39)
 slean-reuse	given	RUN	lock	session-scoped	a SessionLocal: a run's commands so far, and those of the module's last build (spec 043 FR39)
 slean-reuse	given	TOLD	lock	session-scoped	a SessionLocal: what a run's tasks say of its commands' linters (spec 043 FR39)

@@ -343,7 +343,16 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
         if kept.exists() {
             std::fs::copy(&kept, &given).map_err(at)?;
         }
-        let (now, log) = run(s, case, &dir, "given", Some(&given))?;
+        let (mut now, mut log) = run(s, case, &dir, "given", Some(&given))?;
+        let are_taken_out = || {
+            let its = std::fs::read(&given).ok();
+            let its = its.and_then(|its| slean_pack::made_of::Commands::from_bytes(&its));
+            its.is_some_and(|its| its.are_taken_out())
+        };
+        if now.code == Some(slean_base::exit_code::BEGINS_ANEW) && are_taken_out() {
+            // (as Lake does)
+            (now, log) = run(s, case, &dir, "given", Some(&given))?;
+        }
         let (was, _) = run(s, case, &dir, "nothing", None)?;
         if i == 0 && case.is_built && !was.files.contains_key("m.olean") {
             // (what comes of its edits says nothing then)

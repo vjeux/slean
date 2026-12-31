@@ -783,7 +783,7 @@ pub fn run_frontend(
 }
 
 /// spec 043 FR34: writes down what this run asked its imports, where the process does that: for the Lake that runs it with the
-/// rest that it says of the module (`slean_pack::made_of`), else beside the file `module`. All that the run does for its
+/// rest that it says of the module (`slean_pack::made_of`), or beside the file `module` for who asks for that (`SLEAN_DEBUG=asked`). All that the run does for its
 /// files is done: whatever it asks from here on, it asks for messages that are printed already.
 fn write_what_it_asked(
     module: &FilePath,
@@ -816,7 +816,7 @@ fn write_what_it_asked(
     let commands = commands.and_then(|(kept, all)| kept.of_the_module(all, &record));
     let written = match crate::env::native_slean::made_at(&target) {
         Some((made, _)) => slean_pack::made_of::write_asked(&made, &record, commands.as_ref()),
-        None if asked::on() => std::fs::write(&file, record.to_bytes()),
+        None if slean_base::env::debug("asked") => std::fs::write(&file, record.to_bytes()),
         None => Ok(()),
     };
     if let Err(e) = written {
@@ -1050,11 +1050,13 @@ pub(crate) fn run_frontend_with_c(
     };
     let env = crate::reuse::commands::ends(header_env(&snap), cmd_state.env().clone());
     let mut env = env.map_err(|why| IoError::user_error(LString::new(&why)))?;
-    let commands = kept.and_then(|kept| {
+    let commands = kept.map(|kept| {
         let text = (file_name.as_str(), input_ctx.file_map());
-        let all = kept.commands(&main_module_name, (&snap, &cmd_state), text, found.so_far())?;
-        Some((kept, all))
+        let all = kept.commands(&main_module_name, (&snap, &cmd_state), text, found.so_far());
+        let all = all.map_err(|why| IoError::user_error(LString::new(&why)))?;
+        Ok::<_, IoError>(all.map(|all| (kept, all)))
     });
+    let commands = commands.transpose()?.flatten();
     let snapshot = incr_save_file_name_q.get().is_some();
     let asks = slean_kernel_lean::open::asked_for();
     if has_errors || snapshot || olean_file_name_q.get().is_none() {

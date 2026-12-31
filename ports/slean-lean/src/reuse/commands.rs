@@ -37,14 +37,14 @@ pub enum Beside {
 
 /// A run's commands, for the module's file.
 pub trait Keeps {
-    /// All of them, once the run is over: `snap` is what they left, `last` the state in the end; `found`: what they refer to.
+    /// All of them, once the run is over: `snap` is what they left, `last` the state in the end; `found`: what they refer to. An error where the run can't go by what it was given.
     fn commands(
         &self,
         module: &Name,
         ends: (&HeaderParsedSnapshot, &CmdState),
         text: (&str, &FileMap),
         found: &Found,
-    ) -> Option<Vec<u8>>;
+    ) -> Result<Option<Vec<u8>>, String>;
     /// `run` asks no more: all that it asked its imports, and what was asked for the commands that it was given.
     fn asked(&self, run: asked::Run) -> Record;
     /// The run has written its module, and `asked` this: what the module's file gets of `all` ([`Keeps::commands`]).
@@ -76,8 +76,8 @@ asks! {
     fn ends(start: Option<LeanEnvironment>, env: LeanEnvironment) -> Result<LeanEnvironment, String> = Ok(env);
     /// Whether the run keeps its commands.
     fn is_kept() -> bool = false;
-    /// Whether it has given any back.
-    fn gives_any() -> bool = false;
+    /// How a run ends that has given some back and can't go by that ([`slean_base::exit_code`]).
+    fn ends_by() -> Option<i32> = None;
     /// Whether an environment writes down what's done to it ([`crate::env::journal`]).
     fn writes_down() -> bool = false;
     /// Whether what each command does is done again and compared (`SLEAN_DEBUG=journal`).
@@ -92,10 +92,14 @@ asks! {
     /// The command `stx` runs, and has left `state` but for what its linters do: which of them run.
     fn lints(stx: &Syntax, state: &CmdState) -> Lints = Lints::default();
     /// The linters of the command `stx`, which run in the commands' order ([`Lints::in_order`]), are the task `its`.
-    fn runs_behind(stx: &Syntax, its: Task<Obj>, env: &LeanEnvironment) = ();
+    fn runs_behind(stx: &Syntax, its: Task<Obj>) = ();
     /// The linter `linter` of the command `stx` has ended, which wrote the reference cells at the addresses `cells`.
     fn wrote_cells(stx: &Syntax, linter: &names::Name, cells: &[u64]) = ();
-    /// Some of the linters of the command `stx` ran again alone, and have said something: all of them run again.
+    /// A linter of the command `stx` has looked at its info trees.
+    fn looks_at_trees(stx: &Syntax) = ();
+    /// Whether any has.
+    fn has_looked_at_trees(stx: &Syntax) -> bool = false;
+    /// Some of the linters of the command `stx` ran again alone, and have said something: all of them run again. (Where one of them may not run twice this doesn't come back: the run ends.)
     fn speaks(stx: &Syntax) = ();
 }
 

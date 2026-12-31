@@ -988,10 +988,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     );
     let env_q = match ran {
         // spec 043 FR39: it's asked again without what the module's commands had left, whatever is wrong
-        Err(_) if crate::reuse::commands::gives_any() => {
-            return Ok(slean_base::exit_code::NOTHING_IS_GIVEN as u32);
-        }
-        ran => ran?,
+        Err(e) => match crate::reuse::commands::ends_by() {
+            Some(code) => return Ok(code as u32),
+            None => return Err(e),
+        },
+        Ok(env) => env,
     };
     if let Some(env) = env_q.get() {
         if opts.run() {

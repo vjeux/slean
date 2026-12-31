@@ -1020,8 +1020,7 @@ pub(crate) fn run_linters_async_of(
         true,
     );
     if in_order {
-        let env = env_of(m);
-        crate::reuse::commands::runs_behind(&stx, lean_obj::retype(task.clone()), &env);
+        crate::reuse::commands::runs_behind(&stx, lean_obj::retype(task.clone()));
     }
     crate::elab::command::log_snapshot_task(
         m,

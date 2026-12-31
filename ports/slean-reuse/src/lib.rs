@@ -53,7 +53,7 @@ pub fn install() {
             begins,
             ends,
             is_kept,
-            gives_any,
+            ends_by,
             writes_down,
             is_compared,
             compares,
@@ -62,7 +62,10 @@ pub fn install() {
             lints,
             runs_behind,
             wrote_cells,
+            looks_at_trees,
+            has_looked_at_trees,
             speaks,
         }
     });
+    slean_rt::runs::before_an_effect(given::before_an_effect);
 }

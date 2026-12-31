@@ -182,7 +182,8 @@ pub(crate) fn lints_as_a_task(
     })
 }
 
-/// [`run_linters_of`] of the linters `only`, and of all of them where one of these says something, unless they run `alone`.
+/// [`run_linters_of`] of the linters `only`, and of all of them where one of these says something, unless they run `alone`. (Some run twice then. Where that could show, the run doesn't come so far:
+/// [`super::commands::speaks`].)
 fn run_some_linters(
     m: &mut CommandM<'_>,
     stx: Syntax,
@@ -242,7 +243,10 @@ pub(crate) fn recorded<T>(apart: bool, stx: &Syntax, name: &Name, f: impl FnOnce
         return f();
     }
     let name = lean_types::names::kept(name);
-    let (r, cells) = slean_record::one_linter(&name, f);
+    let (r, cells, looked) = slean_record::one_linter(&name, f);
     super::commands::wrote_cells(stx, &name, &cells);
+    if looked {
+        super::commands::looks_at_trees(stx);
+    }
     r
 }

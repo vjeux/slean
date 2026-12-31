@@ -1122,12 +1122,12 @@ pub fn in_linters<T>(f: impl FnOnce() -> T) -> T {
     }
 }
 
-/// Runs the linter `name`, one of those that [`in_linters`] runs, whose reads and writes are noted of it alone, too ([`Linted::each`]); and the addresses of the cells that it
-/// wrote. (Where nobody records the linters, it just runs.)
-pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, Vec<u64>) {
+/// Runs the linter `name`, one of those that [`in_linters`] runs, whose reads and writes are noted of it alone, too ([`Linted::each`]); the addresses of the cells that it
+/// wrote; and whether it looked at the command's info trees. (Where nobody records the linters, it just runs.)
+pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, Vec<u64>, bool) {
     let all = current_frame().filter(|all| active() && all.0.lock().unwrap().lints.is_some());
     let Some(all) = all else {
-        return (f(), Vec::new());
+        return (f(), Vec::new(), false);
     };
     let own = Frame::of_a_part();
     {
@@ -1142,7 +1142,8 @@ pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, Vec<u64>) {
         Read::Global { ref_id } => Some(*ref_id),
         _ => None,
     });
-    (r, cells.collect())
+    let looked = st.reads.iter().any(|(read, _)| *read == Read::InfoTrees);
+    (r, cells.collect(), looked)
 }
 
 /// The command just begun is one given back, whose linters alone run again: `rec` is what it did itself.

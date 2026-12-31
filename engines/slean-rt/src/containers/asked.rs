@@ -355,6 +355,14 @@ pub fn so_far() -> SoFar {
     }
 }
 
+/// What the run has asked outside Lean so far, each question with what stands for the answer. `None` where something was done or asked of which nobody can say it.
+pub fn so_far_outside() -> Option<std::collections::BTreeMap<(Asks, Vec<u8>), record::Answer>> {
+    RECORD.with(|r| {
+        let r = r.lock().unwrap_or_else(|e| e.into_inner());
+        r.whole.is_empty().then(|| r.outside.clone())
+    })
+}
+
 /// The run is given what commands of an earlier one left that had asked `of` for it.
 pub fn also(of: &Record) {
     if on() {

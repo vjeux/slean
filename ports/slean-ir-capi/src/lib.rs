@@ -2766,8 +2766,11 @@ pub fn install() {
     watch_fields(raw_fields::For::All);
     raw_fields::set_watch_recording(|| watch_fields(raw_fields::For::Recording));
     raw_fields::set_watch_asked(|| watch_fields(raw_fields::For::Asked));
-    // (a module's `lean` that Lake has started, or one that somebody asks for it; Lake's own process and its workers say so themselves)
-    if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set() || slean_base::env::debug("asked") {
+    // (a module's `lean` that Lake has started, or one that keeps its commands, or that somebody asks for it; Lake's own process and its workers say so themselves)
+    if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set()
+        || slean_base::env::SLEAN_INTERNAL_COMMANDS.is_set()
+        || slean_base::env::debug("asked")
+    {
         raw_fields::watch_asked();
     }
     slean_base::natives::before_foreign_code(|| {

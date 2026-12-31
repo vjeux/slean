@@ -25,8 +25,8 @@ pub(crate) use end::is_let_go;
 pub use end::set_up;
 pub(crate) use end::{before_reaping, fatal, needs, starting, stopped};
 pub use noted::{
-    OfLakes, Run, before, effect, goes_along, goes_along_with_a_worker, goes_to_its_end,
-    note_served, repeatable, run, targets_run, to_its_end, until_traced,
+    OfLakes, Run, before, before_an_effect, effect, goes_along, goes_along_with_a_worker,
+    goes_to_its_end, note_served, repeatable, run, targets_run, to_its_end, until_traced,
 };
 pub(crate) use noted::{of_a_task, reads_input};
 
