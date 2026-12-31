@@ -1639,36 +1639,48 @@ enum RcAmount {
     Var(ir::Value),
 }
 
+/// The count of `o`, a tagged scalar perhaps if `check`. A scalar and a persistent object have none: they go on at `done`.
+///
+/// spec 015 FR62: whether the object is persistent (`m_rc` 0: a constant's value, what a module's initializer built) is asked first. That isn't
+/// rare, and by one jump it's done, with no other code behind that, nor moves of the register allocator's, which places them in cold blocks.
+fn count_of(b: &mut FunctionBuilder, o: ir::Value, check: bool, done: ir::Block) -> ir::Value {
+    if check {
+        let object = b.create_block();
+        // (of a byte: a program has very many of these, and the instruction is 3 bytes shorter)
+        let low = b.ins().ireduce(types::I8, o);
+        let scalar = b.ins().band_imm_u(low, 1);
+        b.ins().brif(scalar, done, &[], object, &[]);
+        b.switch_to_block(object);
+    }
+    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
+    let counted = b.create_block();
+    let persistent = b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
+    b.ins().brif(persistent, done, &[], counted, &[]);
+    b.switch_to_block(counted);
+    rc
+}
+
 /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n`:
 /// single-threaded counts are incremented (wrapping into the sticky range on overflow),
 /// thread-shared counts above `LEAN_RC_STICKY` atomically decremented, persistent and
 /// stuck ones left alone.
 fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     let done = b.create_block();
-    if check {
-        let obj_blk = b.create_block();
-        let scalar = b.ins().band_imm_u(o, 1);
-        b.ins().brif(scalar, done, &[], obj_blk, &[]);
-        b.switch_to_block(obj_blk);
-    }
-    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
-    let st = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
-    let fast = b.create_block();
-    let slow = b.create_block();
-    let atomic = b.create_block();
-    // spec 015 FR62: only the thread-shared count is cold. A persistent object's (`m_rc` 0, a
-    // constant's value, what a module's initializer built) takes `slow` at every increment in a
-    // program reading its constants, and the register allocator places its moves in cold blocks.
+    let rc = count_of(b, o, check, done);
+    let [one, many, atomic] = [(); 3].map(|()| b.create_block());
+    // (many threads')
+    b.set_cold_block(many);
     b.set_cold_block(atomic);
-    b.ins().brif(st, fast, &[], slow, &[]);
-    b.switch_to_block(fast);
+    let shared = b.ins().icmp_imm_s(IntCC::SignedLessThan, rc, 0);
+    b.ins().brif(shared, many, &[], one, &[]);
+    b.switch_to_block(one);
     let rc2 = match n {
         RcAmount::Const(n) => b.ins().iadd_imm_s(rc, n as i64),
         RcAmount::Var(n) => b.ins().iadd(rc, n),
     };
     b.ins().store(NOTRAP, rc2, o, 0);
     b.ins().jump(done, &[]);
-    b.switch_to_block(slow);
+    b.switch_to_block(many);
     let unstuck = b.ins().icmp_imm_u(
         IntCC::UnsignedGreaterThan,
         rc,
@@ -1686,31 +1698,29 @@ fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     b.switch_to_block(done);
 }
 
+/// `lean_dec` (`check`: `o` may be a tagged scalar) but for a last reference and a thread-shared one: `b` goes on in the block that these come
+/// to, a cold one, with the count of `o`; and where everything goes on behind that.
+fn emit_one_less(b: &mut FunctionBuilder, o: ir::Value, check: bool) -> (ir::Value, ir::Block) {
+    let done = b.create_block();
+    let rc = count_of(b, o, check, done);
+    let [others, last] = [(); 2].map(|()| b.create_block());
+    b.set_cold_block(last);
+    let is_last = b.ins().icmp_imm_s(IntCC::SignedLessThanOrEqual, rc, 1);
+    b.ins().brif(is_last, last, &[], others, &[]);
+    b.switch_to_block(others);
+    // (half as long as with -1 added)
+    let one = b.ins().iconst(types::I32, 1);
+    let rc2 = b.ins().isub(rc, one);
+    b.ins().store(NOTRAP, rc2, o, 0);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(last);
+    (rc, done)
+}
+
 /// `lean_dec` (`check`: `o` may be a tagged scalar), calling `cold` (`lean_dec_ref_cold`) for a
 /// last reference or a thread-shared one.
 fn emit_dec(b: &mut FunctionBuilder, o: ir::Value, check: bool, cold: ir::FuncRef) {
-    let done = b.create_block();
-    if check {
-        let obj_blk = b.create_block();
-        let scalar = b.ins().band_imm_u(o, 1);
-        b.ins().brif(scalar, done, &[], obj_blk, &[]);
-        b.switch_to_block(obj_blk);
-    }
-    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
-    let shared = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
-    let fast = b.create_block();
-    let other = b.create_block();
-    let cold_blk = b.create_block();
-    b.set_cold_block(cold_blk);
-    b.ins().brif(shared, fast, &[], other, &[]);
-    b.switch_to_block(fast);
-    let rc2 = b.ins().iadd_imm_s(rc, -1);
-    b.ins().store(NOTRAP, rc2, o, 0);
-    b.ins().jump(done, &[]);
-    b.switch_to_block(other);
-    let persistent = b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
-    b.ins().brif(persistent, done, &[], cold_blk, &[]);
-    b.switch_to_block(cold_blk);
+    let (_, done) = emit_one_less(b, o, check);
     b.ins().call(cold, &[o]);
     b.ins().jump(done, &[]);
     b.switch_to_block(done);
@@ -4736,30 +4746,24 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`
     /// object fields: exclusive, each field's `lean_dec` and the object freed
-    /// (`lean_free_object`) here; otherwise `lean_dec_ref` (`check`: `o` may be a tagged scalar).
+    /// (`lean_free_object`) here, as cold code (FR62); otherwise `lean_dec_ref` (`check`: `o` may be a tagged scalar).
     fn dec_ref_known(&mut self, o: ir::Value, objs: u32, check: bool) {
-        let done = self.b.create_block();
-        if check {
-            let object = self.b.create_block();
-            let scalar = self.b.ins().band_imm_u(o, 1);
-            self.b.ins().brif(scalar, done, &[], object, &[]);
-            self.b.switch_to_block(object);
-        }
-        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-        let excl = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
-        let free = self.b.create_block();
-        let shared = self.b.create_block();
-        self.b.ins().brif(excl, free, &[], shared, &[]);
-        self.b.switch_to_block(free);
-        for i in 0..objs {
-            let f = self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
-            self.dec(f, true);
-        }
-        self.c_call(lean_free_object, &[types::I64], types::INVALID, &[o]);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(shared);
-        self.dec(o, false);
-        self.b.ins().jump(done, &[]);
+        let (rc, done) = emit_one_less(&mut self.b, o, check);
+        self.cold_code(|t| {
+            let [free, many] = [(); 2].map(|()| t.b.create_block());
+            let excl = t.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+            t.b.ins().brif(excl, free, &[], many, &[]);
+            t.b.switch_to_block(free);
+            for i in 0..objs {
+                let f = t.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
+                t.dec(f, true);
+            }
+            t.c_call(lean_free_object, &[types::I64], types::INVALID, &[o]);
+            t.b.ins().jump(done, &[]);
+            t.b.switch_to_block(many);
+            t.c_call(lean_dec_ref_cold, &[types::I64], types::INVALID, &[o]);
+            t.b.ins().jump(done, &[]);
+        });
         self.b.switch_to_block(done);
     }
 

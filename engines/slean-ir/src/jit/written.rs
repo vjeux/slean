@@ -10,7 +10,7 @@ use cranelift_module::Linkage;
 use super::divisor::Divisor;
 use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
-use super::{Jit, aot, test_env};
+use super::{Jit, RcAmount, aot, emit_inc, test_env};
 use crate::abi::{self, Runtime::*};
 use crate::c_fn::{ArrayOp, CFn, Counts, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, Word, WordOp};
 use crate::name::Name;
@@ -345,6 +345,77 @@ impl Told {
     }
 }
 
+/// spec 015 FR62: a reference count that compiled code writes into a function, by the name that `lean.h` has for it.
+#[derive(Clone, Copy)]
+enum CountOf {
+    /// `lean_inc_n`, by a number that the code knows, or by one that it's given.
+    More(bool),
+    /// `lean_dec`.
+    Less,
+    /// `lean_dec_ref_known`, of what may be a small number, too: of an object whose constructor has so many fields.
+    LessKnown(u32),
+}
+
+impl CountOf {
+    const ALL: [CountOf; 6] = [
+        CountOf::More(true),
+        CountOf::More(false),
+        CountOf::Less,
+        CountOf::LessKnown(0),
+        CountOf::LessKnown(1),
+        CountOf::LessKnown(2),
+    ];
+
+    /// Its name in Lean.
+    fn name(self) -> &'static str {
+        match self {
+            CountOf::More(true) => "byLiteral.lean_inc_n",
+            CountOf::More(false) => "lean_inc_n",
+            CountOf::Less => "lean_dec",
+            CountOf::LessKnown(0) => "ofNone.lean_dec_ref_known",
+            CountOf::LessKnown(1) => "ofOne.lean_dec_ref_known",
+            CountOf::LessKnown(_) => "ofTwo.lean_dec_ref_known",
+        }
+    }
+
+    /// The Cranelift function of it and nothing else.
+    fn function(self, jit: &mut Jit) -> ir::Function {
+        let mut sig = jit.m().make_signature();
+        let of = match self {
+            CountOf::More(false) => vec![ir::types::I64, ir::types::I32],
+            _ => vec![ir::types::I64],
+        };
+        sig.params.extend(of.into_iter().map(AbiParam::new));
+        let name = Name::from_dotted(&format!("written.{}", self.name()));
+        let id = jit
+            .m()
+            .declare_function(&name.to_string(), Linkage::Local, &sig)
+            .unwrap();
+        let mut made = None;
+        aot::define_with(jit, id, sig, &name, |t, values| {
+            match self {
+                CountOf::More(true) => t.inc(values[0], LITERAL as u32, true),
+                CountOf::More(false) => {
+                    emit_inc(&mut t.b, values[0], RcAmount::Var(values[1]), true)
+                }
+                CountOf::Less => t.dec(values[0], true),
+                CountOf::LessKnown(fields) => t.dec_ref_known(values[0], fields, true),
+            }
+            t.b.ins().return_(&[]);
+            made = Some(t.b.func.clone());
+            Ok(())
+        })
+        .unwrap();
+        made.expect("it was compiled")
+    }
+
+    /// It in Lean.
+    fn definition(self, jit: &mut Jit) -> String {
+        let made = self.function(jit);
+        written_in_lean(jit, &made, self.name(), matches!(self, CountOf::More(true)))
+    }
+}
+
 /// The definition of `f` in Lean, where this is `told`, for the machine that `jit` compiles for.
 fn lean_name(jit: &Jit, f: CFn, told: Told) -> String {
     let of = match (jit.by_borrow, jit.short_apart) {
@@ -600,6 +671,7 @@ impl Lean<'_> {
                     line
                 }
                 (I::MultiAry { .. }, []) if op == O::Return => match self.changes {
+                    true if of.is_empty() => "return m".into(),
                     true => format!("return (m,{args})"),
                     false => format!("return{args}"),
                 },
@@ -631,6 +703,11 @@ impl Lean<'_> {
 /// `f` in Lean, where this is `told`.
 fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told) -> String {
     let made = function(jit, f, sig, told);
+    written_in_lean(jit, &made, &lean_name(jit, f, told), told == Told::Literal)
+}
+
+/// The Cranelift function `made` as Lean's `name`. `by_literal`: its last operand is a literal, and no parameter.
+fn written_in_lean(jit: &Jit, made: &ir::Function, name: &str, by_literal: bool) -> String {
     let entry = made.layout.entry_block().expect("a block");
     let names = |func: ir::FuncRef| {
         let ir::ExternalName::User(name) = made.dfg.ext_funcs[func].name else {
@@ -651,7 +728,7 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     let read = all.flat_map(|i| made.dfg.inst_values(i));
     let read = read.map(|v| made.dfg.resolve_aliases(v)).collect();
     let mut lean = Lean {
-        f: &made,
+        f: made,
         read,
         computed: BTreeSet::new(),
         out: String::new(),
@@ -659,30 +736,39 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
         names: &names,
         changes,
     };
-    let params = made.dfg.block_params(entry).iter().zip(&sig.0);
-    let last = params.len() - 1;
-    let read = |v: &ir::Value| lean.read.contains(v);
+    // (the last one is no parameter where it's the first one again, or a literal; and a literal that only the runtime would have to know nobody
+    // reads)
+    let params = made.dfg.block_params(entry).iter();
+    let of = |v: &ir::Value| made.dfg.value_type(*v).bits();
     let mut params: String = params
-        .enumerate()
-        .map(|(k, (v, t))| match told {
-            Told::Literal if k == last => format!(" (literal : BitVec {})", t.bits()),
-            // (the last one, where it's the first one again, or a literal that only the runtime would have to know)
-            _ if !read(v) => String::new(),
-            _ => format!(" ({v} : BitVec {})", t.bits()),
-        })
+        .filter(|v| lean.read.contains(v))
+        .map(|v| format!(" ({v} : BitVec {})", of(v)))
         .collect();
+    if by_literal {
+        let mut all = made
+            .layout
+            .blocks()
+            .flat_map(|b| made.layout.block_insts(b));
+        let is = |i: &ir::Inst| matches!(made.dfg.insts[*i], I::UnaryImm { imm, .. } if imm.bits() == LITERAL);
+        let literal = made.dfg.first_result(all.find(is).expect("the literal"));
+        let _ = write!(params, " (literal : BitVec {})", of(&literal));
+    }
     lean.block(entry, 2);
     let has = |name: &&str| lean.computed.contains(name);
     let names: Vec<&str> = COMPUTED.iter().map(|c| c.1).filter(has).collect();
     if !names.is_empty() {
-        let (names, bits) = (names.join(" "), sig.0[0].bits());
+        let (names, bits) = (names.join(" "), made.signature.params[0].value_type.bits());
         let _ = write!(params, " ({names} : BitVec {bits})");
     }
-    let (body, gives) = (lean.out, format!("BitVec {}", sig.1.bits()));
-    let gives = match changes {
-        true => format!("Mem × {gives}"),
-        false => gives,
-    };
+    let body = lean.out;
+    let gives = made.signature.returns.first();
+    let gives = gives.map(|p| format!("BitVec {}", p.value_type.bits()));
+    let gives: Vec<String> = changes
+        .then(|| "Mem".into())
+        .into_iter()
+        .chain(gives)
+        .collect();
+    let gives = gives.join(" × ");
     let calls = lean.calls.iter().map(|(name, (takes, gives))| {
         let takes = takes.iter().map(|t| format!("BitVec {} → ", t.bits()));
         let from = changes.then(|| "Mem → ".to_string()).into_iter();
@@ -706,17 +792,21 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     } else {
         ""
     };
-    let name = lean_name(jit, f, told);
     format!("def {name}{calls}{cpu}{m}{params} : Option ({gives}) := do\n{body}\n")
 }
 
-/// Every function on words, on floating-point numbers and on arrays of either that has instructions, and each that changes an `Array`, in
-/// Lean.
-fn written() -> String {
+/// The generator, with nothing to compile.
+fn its_jit() -> Jit {
     let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");
     let env = std::sync::Arc::new(test_env::Decls::new(Default::default()));
-    let mut jit = Jit::new(env.clone(), env).unwrap();
+    Jit::new(env.clone(), env).unwrap()
+}
+
+/// Every function on words, on floating-point numbers and on arrays of either that has instructions, each that changes an `Array`, and the
+/// reference counts, in Lean.
+fn written() -> String {
+    let mut jit = its_jit();
     let mut out = String::new();
     for f in CFn::all() {
         let Some(sig) = signature(f) else { continue };
@@ -744,6 +834,9 @@ fn written() -> String {
             }
         }
     }
+    CountOf::ALL
+        .iter()
+        .for_each(|c| out.push_str(&c.definition(&mut jit)));
     out
 }
 
@@ -760,6 +853,41 @@ fn what_has_instructions_is_proved_or_named_here() {
     let has = |f: CFn| ops::has_machine_code(f);
     for f in CFn::all().filter(|f| has(*f)) {
         assert_ne!(signature(f).is_some(), named(f), "{}", f.symbol());
+    }
+}
+
+/// spec 015 FR62: of a count's blocks what's rare is cold, many threads' object and the last holder's release, and nothing else is.
+#[test]
+fn what_is_rare_in_a_count_is_cold() {
+    let mut jit = its_jit();
+    for count in CountOf::ALL {
+        let f = count.function(&mut jit);
+        let (dfg, layout) = (&f.dfg, &f.layout);
+        // (a block that ends the function, or stores a count that one thread has, or asks for the first two things)
+        let is_rare = |b: ir::Block| {
+            let mut all = layout.block_insts(b).map(|i| dfg.insts[i].opcode());
+            all.any(|op| matches!(op, O::Call | O::AtomicRmw))
+        };
+        let of = |b: ir::Block| layout.last_inst(b).expect("it ends");
+        let from = |b: ir::Block| {
+            let to = dfg.insts[of(b)].branch_destination(&dfg.jump_tables, &dfg.exception_tables);
+            to.iter()
+                .map(|to| to.block(&dfg.value_lists))
+                .collect::<Vec<_>>()
+        };
+        let rare: Vec<_> = layout.blocks().filter(|b| is_rare(*b)).collect();
+        assert!(!rare.is_empty(), "{}", count.name());
+        for b in rare {
+            assert!(layout.is_cold(b), "{}: {f}", count.name());
+        }
+        // what a persistent object and a small number come to: the first two questions lead there, and it isn't cold
+        let entry = layout.entry_block().expect("a block");
+        let done = from(entry)[0];
+        assert_eq!(from(from(entry)[1])[0], done, "{}: {f}", count.name());
+        assert!(!layout.is_cold(done) && !layout.is_cold(from(entry)[1]));
+        let one = from(from(entry)[1])[1];
+        let own = from(one).into_iter().filter(|b| !layout.is_cold(*b));
+        assert_eq!(own.count(), 1, "{}: {f}", count.name());
     }
 }
 
