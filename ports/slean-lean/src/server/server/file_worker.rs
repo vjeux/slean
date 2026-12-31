@@ -2,7 +2,6 @@
 
 pub mod early;
 pub mod example_hover;
-pub mod fast_report;
 pub mod inlay_hints;
 pub mod request_handling;
 
@@ -317,18 +316,14 @@ pub fn update_document(
     let r = state_ref(st);
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
     // spec 043 FR12: the later commands taken from the kept version when they read no change.
-    let against = fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
+    let version = meta.version().to_u64().unwrap_or(0);
+    let start = early::reports().map(|it| (it.next)(meta.text(), version));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
     );
     // spec 031 FR99: whether the later commands may keep the last reported version's diagnostics.
-    let fast = fast_report::start(
-        meta.text().source().as_str(),
-        &init_snap,
-        ctx.cmdline_opts(),
-        against,
-    );
+    let fast = start.and_then(|start| start(&init_snap, ctx.cmdline_opts()));
     let doc = crate::server::server::file_worker::utils::editable_document_core_update(
         r.get().doc().to_editable_document_core().clone(),
         meta,
@@ -397,7 +392,7 @@ pub fn handle_did_change(
         let new_text =
             crate::server::server::utils::fold_document_changes(&changes, old_meta.text().clone());
         // (spec 043 FR12: whoever makes an answer hears of the edit before it interrupts a command. In Lean's server the requests do behind that.)
-        fast_report::next_version();
+        early::next_version();
         for req in s.pending_requests().foldl(Vec::new(), |mut v, _, r| {
             v.push(r.clone());
             v
@@ -712,9 +707,7 @@ pub(crate) fn mk_ilean_info_whole_notification(
 }
 
 /// `refs`, all of a version's, as that notification.
-pub(crate) fn whole_refs_notification(
-    refs: LeanIleanInfoParams,
-) -> Notification<LeanIleanInfoParams> {
+pub fn whole_refs_notification(refs: LeanIleanInfoParams) -> Notification<LeanIleanInfoParams> {
     let method = LString::new(crate::server::server::watchdog::to_come::WHOLE);
     Notification::mk(method, refs)
 }
@@ -750,12 +743,12 @@ lean_obj::import! {
 }
 
 /// `ctx.chanOut.sync.send m`.
-fn send_out(ctx: &WorkerContext, m: OutputMessage) {
+pub fn send_out(ctx: &WorkerContext, m: OutputMessage) {
     let _ = channel_sync_send(channel_sync(ctx.chan_out()), m);
 }
 
 /// A `Notification α` as a message, its parameters encoded by `to_json`.
-fn notification_msg<T: Value>(n: &Notification<T>, to_json: Obj) -> Message {
+pub fn notification_msg<T: Value>(n: &Notification<T>, to_json: Obj) -> Message {
     let j = Json::from_obj(Closure::from_obj(to_json).into_apply1(n.param().clone().into_obj()));
     Message::notification(n.method().clone(), structured_q(j))
 }
@@ -1002,15 +995,13 @@ struct Rs {
     order: std::collections::HashMap<usize, Option<usize>>,
     has_fatal: bool,
     /// The version's fast report (spec 031 FR99), when its decision was started.
-    fast: Option<fast_report::Reporting>,
+    fast: Option<Box<dyn early::Report>>,
 }
 
 impl Rs {
     /// Whether the fast report went out (the reporter then stays quiet until the full run ends).
     fn quiet(&self) -> bool {
-        self.fast
-            .as_ref()
-            .is_some_and(fast_report::Reporting::quiet)
+        self.fast.as_ref().is_some_and(|fast| fast.is_out())
     }
 }
 
@@ -1090,7 +1081,7 @@ fn report_handle_tasks(
         // Wait for at least one task (progress may be briefly out of date if one finished
         // in between).
         let mut tasks: Vec<lean_types::Task<Obj>> = ts.iter().map(task_obj).collect();
-        if let Some(t) = st.fast.as_ref().and_then(fast_report::Reporting::awaits) {
+        if let Some(t) = st.fast.as_ref().and_then(|fast| fast.awaits()) {
             tasks.push(t);
         }
         let _ = lean_types::externs::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
@@ -1225,7 +1216,7 @@ fn report_handle_node(
                 diags
             }
         };
-        match st.fast.as_mut().and_then(|f| f.own.as_mut()) {
+        match st.fast.as_mut().and_then(|fast| fast.own()) {
             // (the document has the messages that the client was told until the full run ends)
             Some(own) => own.extend(diags.iter().cloned()),
             None => {
@@ -1249,7 +1240,7 @@ fn report_handle_node(
 /// spec 043 FR12: tells the watchdog that this version's references follow the message that the file is processed. Collecting them takes a
 /// time that grows with the file, and nobody waits for that but who asks for places meanwhile
 /// ([`to_come`](crate::server::server::watchdog::to_come)).
-pub(crate) fn report_refs_to_come(ctx: &WorkerContext, doc: &EditableDocumentCore) {
+pub fn report_refs_to_come(ctx: &WorkerContext, doc: &EditableDocumentCore) {
     let none = LeanIleanInfoParams::mk(
         doc.meta().version().clone(),
         slean_rt::containers::tree_map::TreeMapExt::empty(),
@@ -1263,7 +1254,7 @@ pub(crate) fn report_refs_to_come(ctx: &WorkerContext, doc: &EditableDocumentCor
 }
 
 /// A notification with references as a message.
-fn ilean_info_msg(n: &Notification<LeanIleanInfoParams>) -> Message {
+pub fn ilean_info_msg(n: &Notification<LeanIleanInfoParams>) -> Message {
     let to_json =
         &crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS;
     notification_msg(n, to_json.get().clone().into_obj())
@@ -1365,7 +1356,7 @@ pub(crate) fn report_snapshots_fast(
     ctx: WorkerContext,
     doc: EditableDocumentCore,
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
-    fast: Option<fast_report::Pending>,
+    fast: Option<early::Pending>,
 ) -> ServerTask<Obj> {
     let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
     let fast = crate::sync::Mutex::new(fast);
@@ -1375,7 +1366,7 @@ pub(crate) fn report_snapshots_fast(
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take()
-            .map(fast_report::Reporting::new);
+            .map(|report| report());
         // "Debouncing 1."
         let delay = crate::data::data::options::get(
             ctx.cmdline_opts(),
@@ -1448,7 +1439,9 @@ pub(crate) fn report_snapshots_fast(
         }
         if !st.has_fatal {
             let version = doc.meta().version().to_u64().unwrap_or(0);
-            fast_report::keep(doc.meta().text(), doc.init_snap(), version);
+            if let Some(it) = early::reports() {
+                (it.keep)(doc.meta().text(), doc.init_snap(), version);
+            }
         }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
@@ -2002,7 +1995,7 @@ pub fn handle_request(
         return Ok(Obj::boxed(0));
     }
     let text = s.doc().to_editable_document_core().meta().text().clone();
-    let question = early::Question::new(fast_report::version(), &text, method.as_str(), &params);
+    let question = early::Question::new(early::version(), &text, method.as_str(), &params);
     let cancel_tk = crate::server::server::request_cancellation::request_cancellation_token_new();
     let rc = RequestContext::mk(
         s.rpc_sessions().clone(),
@@ -2542,7 +2535,9 @@ pub fn initialize_worker(
     use slean_rt::containers::persistent_array::PersistentArrayExt;
     // spec 031 FR99: recording starts when the worker opens its file, before the processor
     // elaborates it, so that the version it opens with is kept for the first change.
-    fast_report::begin();
+    if let Some(it) = early::reports() {
+        (it.begin)();
+    }
     let client_has_widgets = init_params
         .initialization_options_q()
         .get()
