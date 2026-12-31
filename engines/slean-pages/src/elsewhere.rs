@@ -23,6 +23,34 @@ impl Region {
         match *self {}
     }
 
+    pub(crate) fn expr_at_address(_: usize) -> Option<(&'static Region, u32)> {
+        None
+    }
+
+    pub(crate) fn tables(&self) -> &slean_pack::terms::TermTables<'static> {
+        match *self {}
+    }
+
+    pub(crate) fn address_of_expr(&self, _: u32) -> usize {
+        match *self {}
+    }
+
+    pub(crate) fn address_of_level(&self, _: u32) -> usize {
+        match *self {}
+    }
+
+    pub(crate) fn address_of_name(&self, _: u32) -> usize {
+        match *self {}
+    }
+
+    pub(crate) fn name_object(&self, _: u32) -> lean_obj::Obj {
+        match *self {}
+    }
+
+    pub(crate) fn mdata(&self, _: u32) -> Option<lean_obj::Obj> {
+        match *self {}
+    }
+
     /// (It's asked of the object, which is there.)
     pub fn constant_at(
         _: usize,

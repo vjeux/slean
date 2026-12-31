@@ -25,6 +25,8 @@ slean-term = { path = "../../engines/slean-term" }
 # `exported_env`: an export read by the parallel reader `leanchecker --from-export` uses.
 slean-olean = { path = "../../engines/slean-olean" }
 slean-pack = { path = "../../engines/slean-pack" }
+# An imported constant's terms by the rows of its file (spec 014 FR95, spec 017 FR83).
+slean-pages = { path = "../../engines/slean-pages" }
 # spec 043 FR13: the constants a check loads, recorded as reads of the imports' state.
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 

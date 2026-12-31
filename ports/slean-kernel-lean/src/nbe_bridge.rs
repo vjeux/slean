@@ -57,6 +57,7 @@ use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
 use slean_kernel::{KernelError, Limit};
 use slean_leanobj::decl::{self as lift, Constant};
 use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
+use slean_pages::{ByRow, Place};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
 use slean_term::form::{Form as _, View, ViewOf};
 use slean_term::{
@@ -869,6 +870,10 @@ impl crate::names::NameIds for MemoNames<'_> {
             self.own.retain(n.obj());
         }
     }
+    #[inline]
+    fn remember_at(&mut self, addr: usize, id: NameId) {
+        self.own.names.insert(addr, id);
+    }
 }
 
 /// The objects of the names of a store ([`Known::names`]), for its loaders: only the store's own names are
@@ -939,11 +944,11 @@ struct Reader<'s> {
     /// computes with as the runtime does; a name that is none of a store's ([`crate::names::Unfit`]);
     /// a variable's index or a count past 2^32, which would be read as another (two indices made one).
     unsupported: Option<&'static str>,
-    /// Constants named by the decoded terms and not yet looked up.
+    /// Constants to be looked up, and those that the decoded terms name, where that's asked for.
     pending: Vec<Name>,
     /// Constants already queued or looked up.
     queued: FxHashSet<NameId>,
-    /// Whether to say which constants a declaration names ([`Own::named`]).
+    /// Whether to say which constants a declaration names ([`Own::named`], [`Reader::pending`]).
     naming: bool,
     /// The objects the decoded terms came from, by term: a query (`Kernel.whnf` and its kin) gives
     /// them back for the terms it returns ([`kernel_query`]).
@@ -1107,8 +1112,8 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         Ok(self.name_id(st, n))
     }
 
-    fn names(&mut self, n: &'o Name, id: NameId) {
-        if self.queued.insert(id) {
+    fn names(&mut self, _: &Objects<'o>, n: &'o Name, id: NameId) {
+        if self.naming && self.queued.insert(id) {
             self.pending.push(n.clone());
         }
     }
@@ -1202,6 +1207,130 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
     }
 }
 
+/// The same for a term of a file whose objects are made as somebody reads them, by its rows ([`ByRow`]). It's remembered by where the objects are, or
+/// will be, so both ways find what either has read; they're never freed, and nothing holds them. What a store can't hold no file has either.
+impl<B: TermsMut> Carry<ByRow, B> for Reader<'_> {
+    type Stop = slean_pack::raw::Error;
+
+    #[inline]
+    fn known(&mut self, _: &ByRow, st: &mut B, e: Place<ExprId>) -> Option<ExprId> {
+        let over = || self.unsupported.map(|_| st.mk_sort(LevelId::ZERO));
+        self.memo_expr(e.at()).or_else(over)
+    }
+
+    #[inline]
+    fn found(&mut self, _: &B, e: Place<ExprId>, id: ExprId) -> Result<(), Self::Stop> {
+        if self.unsupported.is_none() {
+            self.m.exprs.insert(e.at(), id);
+        }
+        Ok(())
+    }
+
+    fn known_level(&mut self, _: &mut B, l: Place<LevelId>) -> Option<LevelId> {
+        let known = self.memo_level(l.at());
+        known.or_else(|| self.unsupported.map(|_| LevelId::ZERO))
+    }
+
+    fn found_level(&mut self, l: Place<LevelId>, id: LevelId) {
+        if self.unsupported.is_none() {
+            self.m.levels.insert(l.at(), id);
+        }
+    }
+
+    fn name(&mut self, f: &ByRow, st: &mut B, n: Place<NameId>) -> Result<NameId, Self::Stop> {
+        let ids = &mut MemoNames {
+            own: &mut self.m,
+            base: self.base,
+            keep: !self.scratch,
+        };
+        crate::names::name_id_by_row(st, f, n, ids)
+    }
+
+    fn names(&mut self, f: &ByRow, n: Place<NameId>, id: NameId) {
+        if self.naming && self.queued.insert(id) {
+            self.pending.push(Name::from_obj(f.name_object(n)));
+        }
+    }
+
+    fn bvar(&mut self, _: &mut B, i: u32) -> Result<u32, Self::Stop> {
+        Ok(i)
+    }
+
+    fn field(&mut self, _: &mut B, i: u32) -> Result<u32, Self::Stop> {
+        Ok(match codec::small_field(i) {
+            Some(i) => i,
+            None => {
+                let i = locked(self.kvt)
+                    .fields
+                    .place(&lean_obj::Nat::from_u64(i.into()));
+                i.unwrap_or_else(|| self.unfit(BIG_INDEX, 0))
+            }
+        })
+    }
+
+    fn nat(
+        &mut self,
+        f: &ByRow,
+        st: &mut B,
+        _: Place<ExprId>,
+        n: NatValue,
+    ) -> Result<ExprView, Self::Stop> {
+        Ok(ExprView::Nat(match n {
+            NatValue::Small(n) => NatValue::Small(n),
+            // (one that's below 2^64 is no big one in a file, either)
+            NatValue::Big(n) => NatValue::Big(st.intern_big_nat(f.tables().nat(n.0)?)),
+        }))
+    }
+
+    fn text(&mut self, f: &ByRow, st: &mut B, s: StrId) -> Result<StrId, Self::Stop> {
+        Ok(st.intern_str(f.tables().str(s.0)?))
+    }
+
+    fn fvar(
+        &mut self,
+        f: &ByRow,
+        st: &mut B,
+        _: Place<ExprId>,
+        x: FVarId,
+    ) -> Result<ExprView, Self::Stop> {
+        // (a file's free variable is its name)
+        let n = Carry::<ByRow, B>::name(self, f, st, f.fvar_name(x))?;
+        let next = self.next_fvar(self.m.fvars.len());
+        let id = *self.m.fvars.entry(n).or_insert(next);
+        Ok(ExprView::FVar(FVarId(id)))
+    }
+
+    fn mvar(
+        &mut self,
+        f: &ByRow,
+        st: &mut B,
+        _: Place<ExprId>,
+        m: Place<NameId>,
+    ) -> Result<ExprView, Self::Stop> {
+        Ok(ExprView::MVar(Carry::<ByRow, B>::name(self, f, st, m)?))
+    }
+
+    fn level_mvar(
+        &mut self,
+        f: &ByRow,
+        st: &mut B,
+        m: Place<NameId>,
+    ) -> Result<NameId, Self::Stop> {
+        Carry::<ByRow, B>::name(self, f, st, m)
+    }
+
+    fn mdata(
+        &mut self,
+        f: &ByRow,
+        st: &mut B,
+        _: Place<ExprId>,
+        m: MDataId,
+    ) -> Result<Option<MDataId>, Self::Stop> {
+        let kv = f.mdata(m)?;
+        Ok(Some(st.intern_mdata(kv_marker(self.marker(&kv)))))
+    }
+}
+
 /// A constant of Lean's into the store ([`Dec::into_store`]). What the store can't hold is noted
 /// ([`Reader::unsupported`]) and something else stands in its place, so nothing fails.
 struct Lifting<'a, 's, B: TermsMut> {
@@ -1282,6 +1411,14 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     /// The term `root` in the store.
     fn expr(&mut self, root: &Expr) -> ExprId {
         if let Some(id) = self.r.memo_expr(root.obj().addr()) {
+            return id;
+        }
+        // (A file's term by its rows, so that nobody makes the objects for this alone. But a query gives its objects back; and where a row can't be
+        // read, reading its object ends the process with the file's name.)
+        if self.by_id.is_none()
+            && let Some((rows, root)) = ByRow::of(root.obj().addr())
+            && let Ok(id) = codec::new_expr(&rows, self.b, root, &mut self.r)
+        {
             return id;
         }
         let mut kept = Kept::default();
@@ -2926,6 +3063,7 @@ fn each_with(constants: Vec<LInfo>, read: Vec<Read>) -> Vec<(LInfo, Read)> {
 /// that it names isn't what got into the environment any more, and whoever made `d` read it as it is now.
 fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
     let named = afresh(env, |dec| {
+        dec.naming = true;
         decode_own(d, dec);
         let names = std::mem::take(&mut dec.pending).into_iter();
         let own = names.filter_map(|n| match env.find(&n, || crate::names::says(&n))? {
@@ -3263,6 +3401,32 @@ impl<'t, T: TermsMut> Enc<'t, T> {
     pub(crate) fn constant(&mut self, c: &ConstantInfo) -> Option<LInfo> {
         c.clone().map(self).ok().map(lift::constant_obj)
     }
+}
+
+/// What a check has of each of the constants, or why the store can't hold it: read by the rows of their file, where they have one, and then again by their
+/// objects, as if nothing had been read before. Both in one store, where equal terms have one id. For the tests.
+#[doc(hidden)]
+pub fn read_both_ways(
+    constants: &[LInfo],
+    between: impl FnOnce(),
+) -> [Vec<Result<ConstantInfo, &'static str>>; 2] {
+    let store = Store::new();
+    let mut b = store.builder();
+    let kvt = SharedKvTable::default();
+    let mut read = |by_objects: bool| {
+        let mut dec = Dec::new(&mut b, Memo::default(), true, &kvt);
+        dec.by_id = by_objects.then(FxHashMap::default);
+        let all = constants.iter().map(|c| {
+            let c = dec.into_store(lift::constant(c), [true; 3]);
+            dec.unsupported.take().map_or(Ok(c), Err)
+        });
+        all.collect()
+    };
+    let by_rows = read(false);
+    between();
+    let by_objects = read(true);
+    b.give_back();
+    [by_rows, by_objects]
 }
 
 /// Lean's constants into a store and back into objects, as a check reads them and an answer gives them back: `each` gets

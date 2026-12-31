@@ -150,7 +150,7 @@ fn same_metadata(a: &KVMap, b: &KVMap) -> bool {
 }
 
 /// Whether `a` and `b` are the same constant, all its fields.
-fn same(a: &ConstantInfo, b: &ConstantInfo, seen: &mut HashSet<(usize, usize)>) -> bool {
+pub(crate) fn same(a: &ConstantInfo, b: &ConstantInfo, seen: &mut HashSet<(usize, usize)>) -> bool {
     let (a, b) = (
         slean_leanobj::decl::constant(a),
         slean_leanobj::decl::constant(b),
