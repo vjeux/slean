@@ -1,22 +1,26 @@
 /-!
-# A walk over a level that works out once what it asks of a part, and counts as often as Lean's (spec 001 FR5)
+# A walk over a level or a term that works out once what it asks of a part, and counts as often as Lean's (spec 001 FR5)
 
 Lean's `Level.normalize` and `hasAssignableLevelMVar` go through a part of a level as often as it occurs, and what they allocate is what they count
 in heartbeats. A `simp` lemma that applies to everything makes levels with a part several times, and that part has one several times, and so on: the
 count doubles with each step, and it's what stops Lean. In slean a level is there once. So ours works out once what it asks of a part, keeps the answer with
-the heartbeats that the walk below it took, and counts these again where it asks the same again (`Parts`, `ports/slean-meta-arena/src/level.rs`). What it does
+the heartbeats that the walk below it took, and counts these again where it asks the same again (`Parts`, `ports/slean-meta-arena/src/beats.rs`). What it does
 without asking, as the arguments of a `max` in a `max` go into the sort one by one, is a `body`'s own, and as in Lean.
 
 What has to hold: **the same answer and the same count.** `Step` is what a walk does at a level: it ends with an answer, it counts, or it asks for another
 level's answer and goes on by that. (Not only for a part: `normalize` asks for a `max` that it has made of an `imax`.) `Plain` is the walk that keeps
-nothing, `Kept` the one that keeps, and each may be of any `body`.
+nothing, `Kept` the one that keeps, and each may be of any `body`. So "level" below is whatever has parts.
+
+The same goes for a definition's unfolding: `smartUnfoldingReduce?` goes through all that the definition's body becomes, its arguments included, and most of
+that has nothing to reduce. Whether a part is one of these is what's asked here, and the count is what Lean's walk takes for it.
 
 * `kept_is_plain`: from a table that's right, whatever is in it, the one that keeps ends with the answer of the one that doesn't. It has counted what that
   one counts, up to the counter's greatest number, where it stays (`sat`: 2 ^ 64 - 1 in the code). And its table is right again.
 * `kept_ends`: where the one that keeps nothing ends, the other one does, too.
 * `a_question`: the two together for a question, which begins with an empty table.
 * A control: with a table that's kept from one question to the next, the answer can be one from before a metavariable's depth had changed
-  (`Controls.a_table_from_before`). So each question has a table of its own.
+  (`Controls.a_table_from_before`). So each question about levels has a table of its own. Whether a part of a term has something to reduce goes by the term
+  alone, which stays: so there one table serves the whole walk (`kept_is_plain` begins with any table that's right, and leaves one).
 
 Two more walks are such ones, whose counter nobody reads: the one that writes a level as Lean's object, and the one that asks something of each
 metavariable of a level (`Seen`: it keeps only that a part was right, and ends where one isn't; `seen_is_plain`).
@@ -27,13 +31,15 @@ one is dropped (`Kept.dropped`). Every other step only reads.
 
 | here | in the code | as read |
 |---|---|---|
-| `Kept.count`, `sat` | `ports/slean-meta-arena/src/level.rs` `Parts::count` | `d8d740d4` |
-| `Kept.known`, `Kept.anew`, `Kept.dropped` | `ports/slean-meta-arena/src/level.rs` `Parts::part` | `25a105e5` |
-| `Way`; `Kept.straight`: a part that's gone into with no look at the table; a `body` | `ports/slean-meta-arena/src/level.rs` `has_assignable_in` | `0a0fab66` |
-| the same | `ports/slean-meta-arena/src/level.rs` `normalize_in` | `ff46fb86` |
-| a `body` | `ports/slean-meta-arena/src/level.rs` `normalize_anew` | `fbb383b7` |
+| `Kept.count`, `sat` | `ports/slean-meta-arena/src/beats.rs` `Parts::count` | `6ab704b9` |
+| `Kept.known`, `Kept.anew`, `Kept.dropped` | `ports/slean-meta-arena/src/beats.rs` `Parts::part` | `4db9e076` |
+| `Way`; `Kept.straight`: a part that's gone into with no look at the table; a `body` | `ports/slean-meta-arena/src/level.rs` `has_assignable_in` | `b4b18b4f` |
+| the same | `ports/slean-meta-arena/src/level.rs` `normalize_in` | `0b899873` |
+| a `body` | `ports/slean-meta-arena/src/level.rs` `normalize_anew` | `cb0bb4e2` |
 | `a_question`: the table is one question's | `ports/slean-meta-arena/src/level.rs` `has_assignable` | `132aabff` |
 | the same | `ports/slean-meta-arena/src/level.rs` `normalize` | `d172db4f` |
+| a `body`: whether a term has nothing to reduce | `ports/slean-lean/src/meta/arena.rs` `is_left_alone` | `c65ebcef` |
+| its table goes on from one part to the next | `ports/slean-lean/src/meta/arena.rs` `smart_unfolding_reduce_in` | `97900f2f` |
 | `Kept.known`: an object that was made for it | `ports/slean-lean/src/meta/arena_codec.rs` `Out::known_level` | `fc39f647` |
 | `Kept.anew`, `keeps` | `ports/slean-lean/src/meta/arena_codec.rs` `Out::found_level` | `1bc08472` |
 | `Seen` | `ports/slean-lean/src/meta/simp_foreign.rs` `levels_all` | `adb6030f` |
@@ -62,7 +68,7 @@ abbrev Table (L R : Type) := L → Option (R × Nat)
 
 def Table.set (t : Table L R) (l : L) (v : R × Nat) : Table L R := fun x => if x = l then some v else t x
 
-/-- What the walk that keeps does with a level that it asks for: it keeps its answer; it looks for one and drops what it finds out (where the walk met a
+/-- What the walk that keeps does with a level that it asks for: it may keep its answer; it looks for one and drops what it finds out (where the walk met a
 metavariable that nobody declares: Lean's panics each time that it comes there); or it goes on into the level, with no look at the table. -/
 inductive Way where
   | keep
@@ -79,8 +85,8 @@ inductive Kept (body : L → Step L R) (keeps : L → Way) (top : Nat) : Table L
   /-- It comes there for the first time: the counter begins at 0 below it, so that what's kept is this part's. -/
   | anew : keeps l = .keep → t l = none → Kept body keeps top t 0 (body l) x m t₁ →
       Kept body keeps top (t₁.set l (x, m)) (sat top (m + b)) (go x) r b' t' → Kept body keeps top t b (.ask l go) r b' t'
-  /-- The same for a level whose answer is dropped. -/
-  | dropped : keeps l = .drop → Kept body keeps top t 0 (body l) x m t₁ → Kept body keeps top t₁ (sat top (m + b)) (go x) r b' t' →
+  /-- The same for a level whose answer is dropped, which may be any that it looks for: the first ones aren't kept, whatever they are. -/
+  | dropped : keeps l ≠ .straight → Kept body keeps top t 0 (body l) x m t₁ → Kept body keeps top t₁ (sat top (m + b)) (go x) r b' t' →
       Kept body keeps top t b (.ask l go) r b' t'
   /-- A level that it goes on into. -/
   | straight : keeps l = .straight → Kept body keeps top t b (body l) x b₁ t₁ → Kept body keeps top t₁ b₁ (go x) r b' t' →
@@ -163,7 +169,7 @@ theorem kept_ends {s : Step L R} (h : Plain body s r n) : ∀ {t : Table L R} {b
       obtain ⟨m₁, t₁, k₁⟩ := ih₁ w (Nat.zero_le _)
       obtain ⟨_, _, _, w₁⟩ := kept_is_plain k₁ w (Nat.zero_le _)
       obtain ⟨b', t', k₂⟩ := ih₂ w₁ sat_le
-      exact ⟨b', t', .dropped kl k₁ k₂⟩
+      exact ⟨b', t', .dropped (by rw [kl]; exact Way.noConfusion) k₁ k₂⟩
     | straight =>
       obtain ⟨b₁, t₁, k₁⟩ := ih₁ w le
       obtain ⟨_, _, e, w₁⟩ := kept_is_plain k₁ w le
