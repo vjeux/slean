@@ -49,7 +49,7 @@ What a session finds there costs it no heartbeats, and what it reads itself cost
 | `alone`: what it states | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_in` | `f1c3aed1` |
 | the same: its value | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_value` | `4a91b331` |
 | what's handed in: names | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Known::keep_loaded` | `9a39b009` |
-| `Store.on`, `Stores.Step.begins` | `engines/slean-term/src/store.rs` `Data::on` | `c47ca82a` |
+| `Store.on`, `Stores.Step.begins`; and that the one it begins with finds its own terms (`Right.finds`) | `engines/slean-term/src/store.rs` `Data::on` | `f7d3cc76` |
 | the same: for one of many | `engines/slean-term/src/store.rs` `Store::on` | `6b56206d` |
 | the same: for whoever goes on | `engines/slean-term/src/store.rs` `Store::going_on` | `e20f3088` |
 | the same: the index that's copied | `engines/slean-term/src/store.rs` `copied` | `69a76bb2` |

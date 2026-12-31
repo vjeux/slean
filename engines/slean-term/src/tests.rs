@@ -681,6 +681,47 @@ fn terms_of(b: &mut impl TermsMut, some: std::ops::Range<u32>) -> Vec<(Vec<u32>,
     all
 }
 
+/// spec 014 FR118: no store begins with one that doesn't find its own terms, whose index was put off (DEC-15): each of them would get a second number. Nor is the index of one put off that begins with another's: it would
+/// find none of that one's.
+#[test]
+fn no_index_is_put_off_beneath_another_store() {
+    let put_off = |store: Store| {
+        let bulk = store.bulk_exprs(2, false);
+        let w = bulk.writer();
+        for (id, kind) in [(0, ExprKind::BVar), (1, ExprKind::App)] {
+            let node = RawExpr {
+                kind,
+                bits: 0,
+                a: 0,
+                b: 0,
+                c: 0,
+                d: 0,
+            };
+            assert!(w.claim_write(id, node));
+        }
+        let held = w.finish().expect("one range").expect("ids claimed");
+        assert!(bulk.publish(held.written()));
+        drop(bulk);
+        store.bulk_build_exprs(0, 2).expect("built");
+        store.bulk_publish_exprs_unindexed(2);
+        store.freeze_deferring_expr_index(2)
+    };
+    let refused = |f: &dyn Fn()| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err();
+    let late = Arc::new(put_off(Store::new()));
+    assert!(refused(&|| drop(Store::on(&late))));
+    assert!(refused(&|| drop(Store::going_on(&late))));
+    let whole = Arc::new(Store::new().freeze());
+    assert!(refused(&|| drop(
+        Store::on(&whole).freeze_deferring_expr_index(0)
+    )));
+    assert!(refused(&|| drop(
+        Store::going_on(&whole).freeze_deferring_expr_index(0)
+    )));
+    // (what is right goes on being so)
+    assert!(!refused(&|| drop(Store::on(&whole))));
+    assert!(!refused(&|| drop(Store::going_on(&whole))));
+}
+
 /// spec 014 FR118: a store that begins with another one's terms has each of them by the number that it has there, and gives one that's in neither yet a number of its own, for each kind of term. So it answers as one store that made all
 /// of them does, for the thread that asks for one, for an overlay over it, and once it was frozen and thawed. And whoever else begins with the same terms isn't told of these, nor is the one that they were taken from.
 #[test]

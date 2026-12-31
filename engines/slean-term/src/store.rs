@@ -297,6 +297,10 @@ impl Data {
 
     /// The arrays of a store that begins with the terms of `base`, each with the id that it has there. The next id of each kind is the first of a chunk of its own.
     fn on(base: &Arc<Frozen>) -> Data {
+        assert!(
+            base.deferred_exprs.is_none(),
+            "a store that finds its terms"
+        );
         let (its, mut new) = (&base.data, Data::new());
         assert!(
             its.cold_table.is_none(),
@@ -690,6 +694,11 @@ impl Store {
     /// its compound terms their own ids even where the store has the same term, so code that
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32) -> Frozen {
+        // (put off, it finds what the bulk load has made, and none of the terms of a store that this one began with)
+        assert!(
+            self.data.begins_with.is_none(),
+            "a store with terms of its own alone"
+        );
         // The bulk load's builders found the leaves when they built every expression.
         let built = self.bulk_built() == n;
         let mut ids = std::mem::take(
