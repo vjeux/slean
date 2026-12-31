@@ -34,7 +34,7 @@ The functions that this is about, as they were when it was last read against the
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `ca45f219` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `5ee6de9b` |
 | `begins`, or it's dead | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
-| `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3fd0e17a` |
+| `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3adbe2ec` |
 | `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `89f55d32` |
 | `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
 | `end_`: a `sync` one begins in that step | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
