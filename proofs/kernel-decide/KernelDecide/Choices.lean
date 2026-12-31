@@ -18,7 +18,7 @@ to the same code.
 | `Book.hasAProof` | `engines/slean-kernel/src/rules/kind.rs` `Machine::has_a_proof` | `251e372b` |
 | `Book.oneHasAProof` | `engines/slean-kernel/src/rules/kind.rs` `Machine::one_has_a_proof` | `7cda6a08` |
 | `Book.needsAProof` | `engines/slean-kernel/src/rules/kind.rs` `Machine::needs_a_proof` | `009d25b7` |
-| `Table.under1` | `engines/slean-kernel/src/rules/kind.rs` `Machine::under` | `a6fbc312` |
+| `Table.under1` | `engines/slean-kernel/src/rules/kind.rs` `Machine::under` | `21083730` |
 -/
 namespace Rules
 variable {O : Type}

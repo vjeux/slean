@@ -137,17 +137,38 @@ def functions (B : Book String) (ct : HashMap (Nat × Nat) Nat) : (gs : List Nat
         · exact r g' h pc' hp⟩
 
 /-- The kernel's equality is asked of `Machine::op` alone: what it gives is what the environment's operation gives. -/
-theorem ops_right (f : File) (E : World String) (h : E.gives = givesOf) : OpsRight E (f.program E) := fun o a b r e => by rw [h]; exact e
+theorem ops_right (f : File) (t : Table) (E : World String) (h : E.gives = givesOf) : OpsRight E (f.program t E) := fun o a b r e => by rw [h]; exact e
 
-theorem types_right (f : File) (E : World String) : TypesRight E (f.program E) := fun c s np nf h => by
+theorem types_right (f : File) (t : Table) (E : World String) : TypesRight E (f.program t E) := fun c s np nf h => by
   show (match E.ctor c with | some (s, _, _) => s | none => 0) = s
   rw [h]
+
+/-- A field that the program passes over is a proof by what's declared of its constructor. -/
+theorem File.proofs_right (f : File) (t : Table) (c k : Nat) (h : (f.program t (f.world t)).proofs c k = true) : FieldIsProof (f.world t) c k := by
+  have h : (((f.masks t).1[c]?).bind (·[k]?)).getD false = true := h
+  cases hm : (f.masks t).1[c]? with
+  | none => rw [hm] at h; cases h
+  | some l =>
+    rw [hm] at h
+    have q := (f.masks t).2 c l hm
+    unfold File.maskOf at q
+    split at q
+    · rename_i i x p n type hi
+      cases q
+      have hk : (t.takesProofs (fun c ls => f.types[(c, ls)]?) (fun l => (f.zeros[l]?).getD 0 == 2) (type + 1) [] type)[p + k]? = some true := by
+        simp only [Option.bind_some, List.getElem?_drop] at h
+        cases hv : (t.takesProofs (fun c ls => f.types[(c, ls)]?) (fun l => (f.zeros[l]?).getD 0 == 2) (type + 1) [] type)[p + k]? with
+        | none => rw [hv] at h; cases h
+        | some b => rw [hv] at h; exact congrArg some h
+      refine ⟨t.tm type, i, p, n, by simp only [File.world, hi], by simp only [File.world, hi]; rfl, ?_⟩
+      exact takesProofs_ok (E := f.world t) (Γ := []) (fun {c ls v} e => by simp only [File.world, e]; rfl) (fun {l} e => by simp only [File.world]; rw [eq_of_beq e]; rfl) hk
+    · cases q
 
 /-- The term of `Bool.false` or `Bool.true`, by its number. -/
 def File.boolTerm (f : File) (b : Bool) : Option Nat := ((List.range f.cons.size).find? fun c => ((f.cons[c]?).getD (0, 0)).1 = (if b then f.pre 3 else f.pre 2)).bind fun c =>
   (f.cons[c]?).map (·.2)
 
-theorem File.params_ok (f : File) {E : World String} (g : Nat) : (f.program E).params g = (f.fnOf f.table g).params := by
+theorem File.params_ok (f : File) {t : Table} {E : World String} (g : Nat) : (f.program t E).params g = (f.fnOf f.table g).params := by
   show (match f.funs[g]? with | some (_, _, .inl (_, _, n)) => n | some (_, _, .inr (_, named, lams)) => named.length + lams | none => 0) = (f.fnOf f.table g).params
   unfold File.fnOf
   cases f.funs[g]? with
@@ -176,8 +197,9 @@ theorem File.made (f : File) (hg : f.table.good = true) (hc : (List.range (f.ter
     · have e : f.funs[g]? = none := Array.getElem?_eq_none (by omega)
       show (f.fnOf f.table g).params ≤ _
       unfold File.fnOf; rw [e]; exact Nat.zero_le _
-  ops := ops_right f _ rfl
-  types := types_right f _
+  ops := ops_right f _ _ rfl
+  types := types_right f _ _
+  proofs := f.proofs_right _
   body g pc h := by
     refine body g ?_ pc h
     have h : (match f.funs[g]? with | some (_, at_, _) => at_ | none => none) = some pc := h

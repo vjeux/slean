@@ -11,8 +11,10 @@
 //!   question to the kernel.
 //! - What a call gave is kept only if each word that it was asked about stands for one term: then it's right for whoever asks with these again.
 //!
-//! Nothing goes by types: an import can have a value that isn't of its type, and nobody has said so. Where the kernel compares a name, a number of
-//! levels or a proof's type, so does this, and what isn't known here goes back to the kernel.
+//! **What goes by types, and what doesn't.** An import can have a value that isn't of its type, and nobody has said so. Where the kernel compares a name, a number of levels or a
+//! proof's type, so does this, and what isn't known here goes back to the kernel. One step alone goes by types: a recursor of `K`'s kind whose proof isn't asked for its
+//! type ([`kind`], [`same`]). It's right only where all that the question rests on is well typed. So a program that has one says so ([`Machine::goes_by_types`]), and its `true` counts
+//! only once the kernel has checked that itself (`nbe/grounded.rs`).
 
 #[cfg(test)]
 pub(crate) mod followed;
@@ -20,6 +22,7 @@ mod kind;
 mod make;
 mod quotient;
 mod run;
+mod same;
 
 use crate::builtins::{NatOp, nat_ops};
 use crate::names::Names;
@@ -160,6 +163,8 @@ enum Ins {
     Nat(Var, u32, Var),
     /// Goes on if these two are one text, by one literal ([`Machine::text_of`]); else it goes on there.
     Twin(Var, Var, u32),
+    /// Goes on if these two, which are of one type, have the same value ([`same`]); else the kernel has to answer.
+    Same(Var, Var),
     // The function's end: what this variable has, what the call gives, what the closure gives.
     Ret(Var),
     Goes(u32, Xs),
@@ -219,6 +224,9 @@ pub struct Own {
     pub strings: bool,
     /// The operations on numbers that the kernel computes.
     pub ops: FxHashMap<NameId, NatOp>,
+    /// Tests: whether it may go by types ([`Machine::goes_by_types`]). Without that it does what's right whatever an import says.
+    #[cfg(test)]
+    pub by_types: bool,
 }
 
 /// Where the terms and the constants are.
@@ -276,6 +284,12 @@ pub struct Machine {
     /// By the closed term's number: its object.
     looked: Vec<Word>,
     calls: run::Calls,
+    /// What's being compared, and what was found the same.
+    pairs: same::Pairs,
+    /// The program has a step that goes by types ([`Machine::goes_by_types`]).
+    by_types: bool,
+    /// By closed type: which of the arguments that it takes are proofs ([`Machine::proofs_in`]).
+    proofs_in: FxHashMap<ExprId, Rc<[bool]>>,
     /// The words of the program ([`Machine::program_words`]), and those of its functions' lists of variables.
     program: usize,
     lists: usize,
@@ -329,6 +343,9 @@ impl Machine {
             pc: 0,
             looked: Vec::new(),
             calls: run::Calls::new(),
+            pairs: same::Pairs::default(),
+            by_types: false,
+            proofs_in: FxHashMap::default(),
             program: 0,
             lists: 0,
             full: run::CALLS,
@@ -360,6 +377,11 @@ impl Machine {
         self.steps
     }
 
+    /// Whether its `true` is right only if all that the question rests on is well typed.
+    pub fn goes_by_types(&self) -> bool {
+        self.by_types
+    }
+
     /// The bytes that it holds.
     pub fn bytes(&self) -> usize {
         size_of::<Word>() * self.words() + self.calls.bytes()
@@ -367,7 +389,7 @@ impl Machine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::followed::Kernel;
     use super::run::CALLS;
     use super::*;
@@ -377,8 +399,8 @@ mod tests {
     use std::cell::RefCell;
 
     /// Asks `f` about each closed `Bool` of tests/data/ClosedBools.lean, whose namespace says what official Lean's kernel makes of it: `Yes`, `No` or
-    /// `Neither`. The second argument makes its machine.
-    fn each_closed_bool(f: impl Fn(&str, &dyn Fn(&mut Vk<'_>) -> Machine, &mut Vk<'_>)) {
+    /// `Neither`. The second argument makes its machine, one that may go by types where it's asked for that.
+    fn each_closed_bool(f: impl Fn(&str, &dyn Fn(&mut Vk<'_>, bool) -> Machine, &mut Vk<'_>)) {
         let z = include_bytes!("../../tests/data/closed-bools.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
         let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
@@ -399,12 +421,13 @@ mod tests {
             let loading = crate::Loading::new(crate::NoLoader);
             let mut w: Vk<'_> = Vk::new(&ex.store, &env);
             w.holds_in(&loading);
-            let machine = |w: &mut Vk<'_>| {
+            let machine = |w: &mut Vk<'_>, by_types: bool| {
                 let n = Names::new(w.st_mut());
                 let own = Own {
                     nat: true,
                     strings: true,
                     ops: nat_ops(&n).into_iter().zip(NAT_OPS).collect(),
+                    by_types,
                 };
                 let e = w.st_mut().mk_const(d.cval.name, LevelsId::EMPTY);
                 Machine::new(w, n, own, e)
@@ -412,12 +435,12 @@ mod tests {
             f(&name, &machine, &mut w);
             asked += 1;
         }
-        assert_eq!(asked, 80);
+        assert_eq!(asked, 81);
     }
 
-    /// The right ones that only the kernel's own way knows: a recursor on a proof with fields, a structure's on a value that is no constructor; and
+    /// The right ones that only the kernel's own way knows where nothing goes by types: a recursor on a proof with fields, a structure's on a value that is no constructor; and
     /// `K`'s where the proof's type isn't the constructor's own as it stands: where something has to be computed or compared for it.
-    const THE_KERNELS: [&str; 16] = [
+    const WITHOUT_TYPES: [&str; 16] = [
         "Yes.conj'",
         "Yes.eta",
         "Yes.number",
@@ -453,17 +476,22 @@ mod tests {
             let e = w.st_mut().mk_const(of, LevelsId::EMPTY);
             // (every other one ends by then; whole long runs are followed where all of Mathlib is checked)
             for (copy_at, most) in [(0, 1 << 16), (7, 1 << 14)] {
-                let own = w.own_of_the_rules();
-                let (text, ..) = followed::written(w, (name, e), &own, copy_at, most);
-                trace.borrow_mut().push_str(&text);
+                for by_types in [false, true] {
+                    let own = Own {
+                        by_types,
+                        ..w.own_of_the_rules()
+                    };
+                    let (text, ..) = followed::written(w, (name, e), &own, copy_at, most);
+                    trace.borrow_mut().push_str(&text);
+                }
             }
         });
         let (theorems, said) = slean_test_env::tied("kernel-decide", &trace.borrow());
         println!("{said}");
-        assert_eq!(theorems.len(), 8, "{theorems:?}");
+        assert_eq!(theorems.len(), 9, "{theorems:?}");
         assert!(said.ends_with("; 0 not right\n"), "{said}");
         let programs = trace.borrow().lines().filter(|l| *l == ".").count();
-        assert!(programs > 200, "{programs}");
+        assert!(programs > 400, "{programs}");
         assert!(
             said.starts_with(&format!("{programs} programs, ")),
             "{said}"
@@ -495,29 +523,39 @@ mod tests {
         assert!(followed::CAME.all_right(is_right));
     }
 
-    /// spec 014 FR111: what the machine says is what official Lean's kernel says, or that the kernel has to answer; and it's the same when it's stopped
+    /// Of these the ones that aren't known by types either: the recursors that aren't of `K`'s kind.
+    const THE_KERNELS: [&str; 2] = ["Yes.conj'", "Yes.eta"];
+
+    /// spec 014 FR111, FR116: what the machine says is what official Lean's kernel says, or that the kernel has to answer, with types and without; and it's the same when it's stopped
     /// after every few steps and its heap copied there.
     #[test]
     fn the_machine_says_what_official_lean_says_or_leaves_it() {
         each_closed_bool(|name, machine, w| {
-            let want = match name {
-                n if THE_KERNELS.contains(&n) => Ended::Left,
-                n if n.starts_with("Yes.") => Ended::True,
-                n if n.starts_with("No.") => Ended::False,
-                _ => Ended::Left,
-            };
-            let at_once = machine(w).go(w, u64::MAX);
-            assert_eq!(at_once, Some(want), "{name}");
-            let few = if name == "Yes.long" { 1 << 18 } else { 7 };
-            let mut m = machine(w);
-            let by_turns = loop {
-                // (a copy counts, too)
-                match m.go(w, m.steps + few) {
-                    Some(ended) => break ended,
-                    None => m.copy(),
-                }
-            };
-            assert_eq!(by_turns, want, "{name}, stopped after every {few} steps");
+            for (by_types, the_kernels) in [(false, &WITHOUT_TYPES[..]), (true, &THE_KERNELS)] {
+                let want = match name {
+                    n if the_kernels.contains(&n) => Ended::Left,
+                    n if n.starts_with("Yes.") => Ended::True,
+                    n if n.starts_with("No.") => Ended::False,
+                    _ => Ended::Left,
+                };
+                let mut m = machine(w, by_types);
+                assert_eq!(m.go(w, u64::MAX), Some(want), "{name}, {by_types}");
+                // (whoever comes to `true` by a step of that kind says so)
+                let only = want == Ended::True && WITHOUT_TYPES.contains(&name);
+                assert!(!only || m.goes_by_types(), "{name}");
+                assert!(!m.goes_by_types() || by_types, "{name}");
+                let few = if name == "Yes.long" { 1 << 18 } else { 7 };
+                let mut m = machine(w, by_types);
+                let by_turns = loop {
+                    // (a copy counts, too)
+                    match m.go(w, m.steps + few) {
+                        Some(ended) => break ended,
+                        None => m.copy(),
+                    }
+                };
+                let when = format!("stopped after every {few} steps, by types: {by_types}");
+                assert_eq!(by_turns, want, "{name}, {when}");
+            }
         });
     }
 
@@ -526,15 +564,12 @@ mod tests {
         static WRITTEN: RefCell<Option<String>> = const { RefCell::new(None) };
     }
 
-    /// What the machine says of `question` where these constants are what `change` makes of them. `nat`, `ops`: whether `Nat` and the operations on
-    /// it are Lean's own.
-    fn where_leans(
-        [nat, ops]: [bool; 2],
-        question: &str,
+    /// The constants of tests/data/ClosedBools.lean, where these are what `change` makes of them.
+    pub(crate) fn changed(
         those: &[&str],
         change: impl Fn(&mut ConstantInfo, &mut slean_term::Builder<'_>),
-    ) -> Option<Ended> {
-        use slean_olean::ndjson::ExportDecl;
+    ) -> (slean_term::Frozen, Vec<slean_term::decl::ExportDecl>) {
+        use slean_term::decl::ExportDecl;
         let z = include_bytes!("../../tests/data/closed-bools.ndjson.zst");
         let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
         let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
@@ -572,30 +607,89 @@ mod tests {
             }
         }
         assert_eq!(changed, those.len(), "{those:?}");
-        let store = store.freeze();
+        (store.freeze(), decls)
+    }
+
+    thread_local! {
+        /// How many of the machine's answers were by types, over imports that were found right and over wrong ones.
+        static FOUND: std::cell::Cell<[u32; 2]> = const { std::cell::Cell::new([0; 2]) };
+    }
+
+    /// Whether the closed `Bool` `question` is right with all that it's made of, by checks of its own ([`Vk::is_grounded`]): on a thread with stack for them.
+    fn is_right(store: &slean_term::Frozen, env: &crate::Env<'_>, question: &str) -> bool {
+        const ENOUGH: usize = 128 << 20;
+        let asks = || {
+            let loading = crate::Loading::new(crate::NoLoader);
+            let mut w: Vk<'_, true> = Vk::new(store, env);
+            w.holds_in(&loading);
+            w.set_stack_room(ENOUGH);
+            w.trust_builtins();
+            let e = w.st_mut().mk_name_from_dotted(question);
+            let e = w.st_mut().mk_const(e, LevelsId::EMPTY);
+            w.is_grounded(e)
+        };
+        slean_base::sync::scope(|s| {
+            let thread = slean_base::thread::Builder::new().stack_size(2 * ENOUGH);
+            let asks = thread.spawn_scoped(s, asks).expect("a thread");
+            asks.join().expect("it's right or it isn't")
+        })
+    }
+
+    /// What the machine says of `question` where these constants are what `change` makes of them: first where nothing goes by types, then where it may. What the second one says is the
+    /// kernel's answer, or somebody sees that the import is wrong. `nat`, `ops`: whether `Nat` and the operations on it are Lean's own.
+    fn where_leans(
+        [nat, ops]: [bool; 2],
+        question: &str,
+        those: &[&str],
+        change: impl Fn(&mut ConstantInfo, &mut slean_term::Builder<'_>),
+    ) -> [Option<Ended>; 2] {
+        let (store, decls) = changed(those, change);
         // (an import can have anything by the names of the quotients')
         let env = crate::constants_env(&store, &decls).expect("the environment");
         let loading = crate::Loading::new(crate::NoLoader);
-        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut w: Vk<'_, true> = Vk::new(&store, &env);
         w.holds_in(&loading);
+        w.set_stack_room(slean_base::stack::left());
         // (as on `addDecl`: what a text is goes by the shapes of `String` and `String.ofList`)
         w.trust_builtins();
-        let n = Names::new(w.st_mut());
-        let all = nat_ops(&n).into_iter().zip(NAT_OPS);
-        let own = Own {
-            nat,
-            strings: true,
-            ops: all.filter(|_| ops).collect(),
-        };
         let e = w.st_mut().mk_name_from_dotted(question);
         let e = w.st_mut().mk_const(e, LevelsId::EMPTY);
-        WRITTEN.with_borrow_mut(|all| {
-            if let Some(all) = all {
-                let of = (&*format!("{question}, {those:?}"), e);
-                all.push_str(&followed::written(&mut w, of, &own, 0, 1 << 20).0);
-            }
+        let mut ends = [false, true].map(|by_types| {
+            let n = Names::new(w.st_mut());
+            let all = nat_ops(&n).into_iter().zip(NAT_OPS);
+            let own = Own {
+                nat,
+                strings: true,
+                ops: all.filter(|_| ops).collect(),
+                by_types,
+            };
+            WRITTEN.with_borrow_mut(|all| {
+                if let Some(all) = all {
+                    let of = (&*format!("{question}, {those:?}, by types: {by_types}"), e);
+                    all.push_str(&followed::written(&mut w, of, &own, 0, 1 << 20).0);
+                }
+            });
+            let mut m = Machine::new(&mut w, n, own, e);
+            let ended = m.go(&mut w, 1 << 20);
+            (ended, m.goes_by_types())
         });
-        Machine::new(&mut w, n, own, e).go(&mut w, 1 << 20)
+        let [(without, no), (with, by_types)] = std::mem::take(&mut ends);
+        assert!(!no, "nothing goes by types");
+        if by_types && matches!(with, Some(Ended::True | Ended::False)) {
+            let [right, wrong] = FOUND.get();
+            // (over a wrong one the kernel's own way may have no end)
+            FOUND.set(match is_right(&store, &env, question) {
+                true => {
+                    let is = w.is_equal_to_true(e);
+                    assert_eq!(is, Some(with == Some(Ended::True)), "{question}, {those:?}");
+                    [right + 1, wrong]
+                }
+                false => [right, wrong + 1],
+            });
+        } else if with != Some(Ended::Left) {
+            assert_eq!(with, without, "{question}, {those:?}");
+        }
+        [without, with]
     }
 
     /// The same where they are.
@@ -604,7 +698,7 @@ mod tests {
         those: &[&str],
         change: impl Fn(&mut ConstantInfo, &mut slean_term::Builder<'_>),
     ) -> Option<Ended> {
-        where_leans([true; 2], question, those, change)
+        where_leans([true; 2], question, those, change)[0]
     }
 
     /// The same of one constant.
@@ -1023,6 +1117,8 @@ mod tests {
             rec(c, &|r| r.rules[0].nfields = 1)
         });
         assert_eq!(field, Some(Ended::Left));
+        // (by types the machine goes on over some of these where the kernel doesn't, and each of those imports is found to be wrong)
+        println!("found right and wrong: {:?}", FOUND.get());
     }
 
     /// spec 014 FR111: a function in which so many terms are unfolded as there may be goes on with a call, and that may be the last thing that it does. Here each `fun b => b` around
@@ -1175,6 +1271,64 @@ mod tests {
         }
     }
 
+    /// spec 014 FR116: a text's literal is the same as the constructor that it comes to only where that's its type's only one, and never as another literal: there Lean's kernel doesn't find
+    /// the two equal. (`oracle kernel-fuzz` found that, Dec 31, 2026, before any of this had landed: of 5,000 questions 7 were `true` here, and neither `true` nor `false` in Lean.)
+    #[test]
+    fn a_text_is_the_same_as_the_only_constructor_alone() {
+        // `go a b h`, for two texts: `ofList` is `String.ofList ['a', 'b']`
+        type Text = fn(&mut slean_term::Builder<'_>, ExprId) -> ExprId;
+        let ab: Text = |st, _| st.mk_str_lit("ab");
+        let ac: Text = |st, _| st.mk_str_lit("ac");
+        let of_list: Text = |_, of_list| of_list;
+        let handed: Text = |st, e| {
+            let hands = st.mk_name_from_dotted("handsS");
+            let hands = st.mk_const(hands, LevelsId::EMPTY);
+            st.mk_app(hands, e)
+        };
+        // (the last one: whether `String` has another constructor, too)
+        for (a, b, is_handed, has_two, want) in [
+            (ab, ab, true, false, Ended::True),
+            (of_list, of_list, true, false, Ended::True),
+            (ab, of_list, false, false, Ended::True),
+            (of_list, ab, false, false, Ended::True),
+            (ab, ac, false, false, Ended::Left),
+            (ab, ab, true, true, Ended::True),
+            (of_list, of_list, true, true, Ended::True),
+            (ab, of_list, false, true, Ended::Left),
+            (of_list, ab, false, true, Ended::Left),
+        ] {
+            let those = &["Yes.two_texts", "String"][..1 + usize::from(has_two)];
+            let ends = where_leans([true; 2], "Yes.two_texts", those, |c, st| {
+                let d = match c {
+                    ConstantInfo::Defn(d) => d,
+                    ConstantInfo::Induct(t) => {
+                        t.ctors.push(st.mk_name_from_dotted("P2.mk"));
+                        return;
+                    }
+                    _ => unreachable!("a definition or a type"),
+                };
+                // (`texts "ab" (String.ofList ['a', 'b'])`)
+                let Shape::App(_, list) = st.expr(d.value).shape() else {
+                    unreachable!("two texts")
+                };
+                let one = st.mk_succ(LevelId::ZERO);
+                let one = st.intern_levels(&[one]);
+                let (go, any) = (
+                    st.mk_name_from_dotted("go"),
+                    st.mk_name_from_dotted("anyOne"),
+                );
+                let string = st.mk_name_from_dotted("String");
+                let string = st.mk_const(string, LevelsId::EMPTY);
+                let (go, any) = (st.mk_const(go, one), st.mk_const(any, LevelsId::EMPTY));
+                let (a, b) = (a(st, list), b(st, list));
+                let b = if is_handed { handed(st, b) } else { b };
+                let h = st.mk_apps(any, &[string, a, b]);
+                d.value = st.mk_apps(go, &[string, a, b, h]);
+            });
+            assert_eq!(ends, [Some(Ended::Left), Some(want)], "{has_two}");
+        }
+    }
+
     /// spec 014 FR111: the kernel has rules of its own for some names, whatever constant has them: an import can give one to anything. Such a constant is
     /// the kernel's, but for Lean's own.
     #[test]
@@ -1206,7 +1360,7 @@ mod tests {
         for n in ["Quot.lift", "Quot.ind"] {
             assert_eq!(named(n), Some(Ended::Left), "{n}");
         }
-        let numbers = |leans| where_leans(leans, "Yes.numbers", &[], |_, _| {});
+        let numbers = |leans| where_leans(leans, "Yes.numbers", &[], |_, _| {})[0];
         assert_eq!(numbers([true, true]), Some(Ended::True));
         assert_eq!(numbers([true, false]), Some(Ended::Left));
         let zero = |leans| {
@@ -1226,7 +1380,7 @@ mod tests {
                     }
                     _ => unreachable!("a definition or a recursor"),
                 }
-            })
+            })[0]
         };
         assert_eq!(zero([false, false]), Some(Ended::Left));
     }
@@ -1342,7 +1496,7 @@ mod tests {
             }
             let long = Natural::from_limbs(vec![7; LIMBS]);
             for op in NAT_OPS {
-                let mut m = machine(w);
+                let mut m = machine(w, true);
                 let [x, y] = [&long, &(&long + &Natural::ONE)]
                     .map(|n| m.number(n).expect("few enough limbs"));
                 let before = m.steps;
@@ -1418,6 +1572,7 @@ mod tests {
                         nat: true,
                         strings: true,
                         ops,
+                        by_types: false,
                     };
                     let st = w.st_mut();
                     let [nat, bool_, yes] = [names.nat, names.bool_, names.bool_true]
@@ -1455,7 +1610,7 @@ mod tests {
             if name != "Yes.long" {
                 return;
             }
-            let (mut m, mut copies, mut held) = (machine(w), 0, 0);
+            let (mut m, mut copies, mut held) = (machine(w, true), 0, 0);
             let ended = loop {
                 let (full, before) = (m.full, m.words());
                 let ended = m.go(w, m.steps + 1);
@@ -1475,7 +1630,7 @@ mod tests {
                 copies > 0 && held < 3 * CALLS,
                 "{copies} copies, {held} words"
             );
-            let mut m = machine(w);
+            let mut m = machine(w, true);
             m.most = CALLS;
             assert_eq!(m.go(w, u64::MAX), Some(Ended::Left));
         });
@@ -1498,7 +1653,7 @@ mod tests {
                 // (nobody reads its limbs: they take no memory)
                 let mut limbs = vec![0; MOST_WORDS];
                 limbs[MOST_WORDS - 1] = 1 << 63;
-                assert_eq!(machine(w).number(&Natural::from_limbs(limbs)), None);
+                assert_eq!(machine(w, true).number(&Natural::from_limbs(limbs)), None);
             }
         });
     }

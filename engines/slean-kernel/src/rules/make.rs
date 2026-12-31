@@ -72,7 +72,7 @@ pub(super) struct Under {
     /// How many environments were gone through for variables.
     gone: Cell<usize>,
     /// Something here has to be the kernel's to answer.
-    left: bool,
+    pub(super) left: bool,
     /// The closed term that the function is. Any other one stays that term here, and is computed once for all who ask.
     whole: Option<ExprId>,
     pub(super) parts: u32,
@@ -107,8 +107,22 @@ impl Under {
         self.terms[s as usize]
     }
 
+    /// How far it is in counting variables, and how much may still be looked at and put in.
+    pub(super) fn counters(&self) -> [u32; 3] {
+        [self.next, self.parts, self.unfolds]
+    }
+
+    pub(super) fn set_counters(&mut self, to: [u32; 3]) {
+        [self.next, self.parts, self.unfolds] = to;
+    }
+
+    /// What's known of the slots now ([`Under::back`]).
+    pub(super) fn known_now(&self) -> (Vec<Val>, usize, usize) {
+        (self.slots.clone(), self.known.len(), self.taken.len())
+    }
+
     /// As it was before a way was taken.
-    fn back(&mut self, slots: &[Val], known: usize, taken: usize) {
+    pub(super) fn back(&mut self, slots: &[Val], known: usize, taken: usize) {
         self.slots.clear();
         self.slots.extend_from_slice(slots);
         self.terms.truncate(slots.len());

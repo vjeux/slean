@@ -30,6 +30,8 @@ def world : World Unit where
   type _ _ := none
   firstCtor _ := none
   isZero _ := false
+  says _ := none
+  grounded := false
 
 theorem no_type {t T : Tm} (h : Ty world t T) : False := by
   induction h with
@@ -237,6 +239,7 @@ theorem red_par {a b : Tm} {R : Tm → Tm → Prop} (h : Red world R a b) (cl : 
   | ruleSucc h => cases h
   | text h => cases h
   | ruleK h => cases h
+  | ruleKv g => cases g
 
 /-- Equal terms come to one term. -/
 theorem joins : ∀ {a b : Tm}, Eqv world a b → ∃ w, Star a w ∧ Star b w

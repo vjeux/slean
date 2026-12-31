@@ -219,6 +219,10 @@ structure World (O : Type) where
   type : Nat → Nat → Option Tm
   firstCtor : Nat → Option Nat
   isZero : Nat → Bool
+  /-- A constant's declared type as it stands, with its own universe parameters. -/
+  says : Nat → Option Tm
+  /-- Whether the kernel has checked itself all that the question rests on (`Grounding`): only then something is known of types. -/
+  grounded : Bool
 
 /-- `Nat.succ`, as the kernel knows it by its name: where a recursor asks which constructor stands there, what's behind it is computed first (`reduce_nat`). Then it's a number, or it stays as
 it is; and where nobody can compute what's behind it, for a wrong import made it so, the kernel ends with an error. -/
@@ -287,6 +291,33 @@ inductive Red {O : Type} (E : World O) (R : Tm → Tm → Prop) : Tm → Tm → 
       (sort : ps ++ rest = own ∨ ∃ l, Ty E ((Tm.const r.of us).apps (ps ++ rest)) (.sort l))
       (first : r.rules.findIdx? (·.1 = d) = some j) (it : r.rules[j]? = some (d, 0)) (s : E.side c j ls = some side) :
       Red E R (.app ((Tm.const c ls).apps as) p) (side.apps (as.take r.first))
+  /-- Where everything is well typed nobody has to ask the proof: it's of the type that the recursor takes there, by the recursor's own declared type with its other arguments in it. If the first
+  constructor, with that type's parameters, is of the same type, it goes on by that one's rule. -/
+  | ruleKv {c ls r j d us side p b} {as ps rest own : List Tm} (g : E.grounded = true) (h : E.recursor c = some r) (k : r.k = true) (n : as.length = r.major)
+      (takes : Ty E ((Tm.const c ls).apps as) (.pi ((Tm.const r.of us).apps (ps ++ rest)) b)) (lp : ps.length = r.params) (ctor : E.firstCtor r.of = some d) (is_ : (E.ctor d).isSome)
+      (td : Ty E ((Tm.const d us).apps ps) ((Tm.const r.of us).apps own)) (same : R ((Tm.const r.of us).apps (ps ++ rest)) ((Tm.const r.of us).apps own))
+      (first : r.rules.findIdx? (·.1 = d) = some j) (it : r.rules[j]? = some (d, 0)) (s : E.side c j ls = some side) :
+      Red E R (.app ((Tm.const c ls).apps as) p) (side.apps (as.take r.first))
+
+/-- The declared type `t` with these arguments for its first binders, metadata between them looked through (`declared`): what's under them, for the variables from inside out. -/
+inductive Binders : Nat → Tm → Tm → Prop where
+  | none {e} : Binders 0 e e
+  | data {n m e b} (h : Binders n e b) : Binders n (.data m e) b
+  | pi {n t e b} (h : Binders n e b) : Binders (n + 1) (.pi t e) b
+
+/-- The type `a` behind binders of the types `Γ`, the innermost first, is a proposition by its head's declared type: a constant's, or the one of such a binder (`p x`, where `p` is of the
+type `α → Prop`). -/
+inductive IsAProp {O : Type} (E : World O) : List Tm → Tm → Prop where
+  | data {Γ m a} (h : IsAProp E Γ a) : IsAProp E Γ (.data m a)
+  | pi {Γ a b} (h : IsAProp E (a :: Γ) b) : IsAProp E Γ (.pi a b)
+  | const {Γ c ls t l} {as : List Tm} (h : E.type c ls = some t) (bi : Binders as.length t (.sort l)) (hl : E.isZero l = true) : IsAProp E Γ ((Tm.const c ls).apps as)
+  | var {Γ : List Tm} {i t l} {as : List Tm} (h : Γ[i]? = some t) (bi : Binders as.length t (.sort l)) (hl : E.isZero l = true) : IsAProp E Γ ((Tm.bvar i).apps as)
+
+/-- Whatever is of the type `t` takes a proof as its `j`-th argument, by such a type. -/
+inductive TakesAProof {O : Type} (E : World O) : List Tm → Tm → Nat → Prop where
+  | data {Γ m t j} (h : TakesAProof E Γ t j) : TakesAProof E Γ (.data m t) j
+  | here {Γ a b} (h : IsAProp E Γ a) : TakesAProof E Γ (.pi a b) 0
+  | later {Γ a b j} (h : TakesAProof E (a :: Γ) b j) : TakesAProof E Γ (.pi a b) (j + 1)
 
 /-- What's known of terms and of their equality: which ones are good, and when two good ones are equal. "It has a type" and "they're definitionally equal" of a theory like Lean's are such a
 pair where the imports are right; that they are is known of the theory and isn't proved here. Each law begins with a good term, and nothing is said of one that isn't.
@@ -311,8 +342,10 @@ structure Theory {O : Type} (E : World O) where
   arg : ∀ {f a}, ok (.app f a) → ok a
   /-- a `let`'s value -/
   value : ∀ {t v b}, ok (.letE t v b) → ok v
-  /-- and what a field is taken of (`reduce_proj`). -/
+  /-- what a field is taken of (`reduce_proj`), -/
   inner : ∀ {s i x}, ok (.proj s i x) → ok x
+  /-- and what a function type takes (`infer_app` hands it on as an argument's type). -/
+  dom : ∀ {a b}, ok (.pi a b) → ok a
   /-- Equal ones in the place of parts of a good term. `is_def_eq_app`, `is_def_eq_args`: two calls are equal once their parts are, whatever types these have, -/
   app : ∀ {f g a b}, ok (.app f a) → eq f g → eq a b → eq (.app f a) (.app g b)
   /-- and so are two fields (`is_def_eq_core`, where both sides are one). -/
@@ -329,6 +362,19 @@ structure Theory {O : Type} (E : World O) where
   /-- Numbers, where `Nat` is Lean's own. `nat_lit_to_constructor`: it takes a literal for one of these. -/
   num : ∀ {c n}, E.succ = some c → ok (.app (.const c E.noLevels) (.num n))
   zero : ∀ {c}, E.zero = some c → ok (.const c E.noLevels)
+  /-- That two terms are of one type. What's known of that holds where everything is well typed, and it's said of no other world: an import can have a value that isn't of its type. -/
+  one : Tm → Tm → Prop
+  /-- Equal terms are of equal types. -/
+  one_eq : E.grounded = true → ∀ {a b a' b'}, one a b → eq a a' → eq b b' → one a' b'
+  /-- What two equal functions get is of one type. `infer_app`: an argument is of the type that its function says, with the arguments before it put in. -/
+  one_arg : E.grounded = true → ∀ {f g a b}, ok (.app f a) → ok (.app g b) → eq f g → one a b
+  /-- Two of one type are equal if that's a proposition, by what's declared of the function that gets the first one. `is_def_eq_proof_irrel`: it infers whether it is one. -/
+  proof : E.grounded = true → ∀ {c ls t j a b} {as : List Tm}, (E.type c ls = some t ∨ E.says c = some t) → TakesAProof E [] t j → ok ((Tm.const c ls).apps as) → as[j]? = some a → ok b →
+    one a b → eq a b
+  /-- One constructor in two terms of one type has the same levels and parameters in both. `is_def_eq_app`: two types with one name are equal by their levels and arguments alone. -/
+  con : E.grounded = true → ∀ {c ls ls' s np nf} {ps ps' fs gs : List Tm}, E.ctor c = some (s, np, nf) → ps.length = np → ps'.length = np → fs.length = gs.length →
+    ok ((Tm.const c ls).apps (ps ++ fs)) → ok ((Tm.const c ls').apps (ps' ++ gs)) → one ((Tm.const c ls).apps (ps ++ fs)) ((Tm.const c ls').apps (ps' ++ gs)) →
+    eq ((Tm.const c ls').apps (ps' ++ gs)) ((Tm.const c ls).apps (ps ++ gs))
 
 /-- The least equality that has the kernel's steps: both ways, in any part of a term that's closed. (A wrong import can have a loose variable in a definition's value, a rule's side or a
 type: such a step isn't one.) -/
@@ -358,8 +404,8 @@ theorem Eqv.inst {ρ ρ' : Nat → Tm} (h : ∀ i, Eqv E (ρ i) (ρ' i)) (t : Tm
   | data m x ih => intro d; exact .data (ih d)
   | _ => intro _; exact .refl _
 
-/-- For every environment, a forged one too: every term is good, and two are equal where the kernel's steps lead from one to the other. -/
-def Theory.least (E : World O) : Theory E where
+/-- For every environment, a forged one too: every term is good, and two are equal where the kernel's steps lead from one to the other. (Of types it knows nothing.) -/
+def Theory.least (E : World O) (nothing : E.grounded = false) : Theory E where
   ok _ := True
   eq := Eqv E
   refl _ := .refl _
@@ -370,6 +416,7 @@ def Theory.least (E : World O) : Theory E where
   arg _ := trivial
   value _ := trivial
   inner _ := trivial
+  dom _ := trivial
   app _ := .app
   proj _ := .proj
   vars _ _ h _ := Eqv.inst (fun i => (h i).elim (fun e => e ▸ .refl _) id) _ 0
@@ -378,6 +425,11 @@ def Theory.least (E : World O) : Theory E where
   first _ _ _ _ _ _ := trivial
   num _ := trivial
   zero _ := trivial
+  one _ _ := False
+  one_eq h := by rw [nothing] at h; cases h
+  one_arg h := by rw [nothing] at h; cases h
+  proof h := by rw [nothing] at h; cases h
+  con h := by rw [nothing] at h; cases h
 
 /-- `b` is `a` without some of the metadata around it. -/
 inductive Tm.Within : Tm → Tm → Prop where
@@ -459,12 +511,6 @@ theorem Same.add {c : Nat} (h : E.succ = some c) {n k : Nat} (e : T.Same (.num n
 end Theory
 
 /-! ## Types of constants with arguments -/
-
-/-- The declared type `t` with these arguments for its first binders, metadata between them looked through (`declared`): what's under them, for the variables from inside out. -/
-inductive Binders : Nat → Tm → Tm → Prop where
-  | none {e} : Binders 0 e e
-  | data {n m e b} (h : Binders n e b) : Binders n (.data m e) b
-  | pi {n t e b} (h : Binders n e b) : Binders (n + 1) (.pi t e) b
 
 /-- A term whose type begins with as many binders has, with that many arguments, what's under them. -/
 theorem Binders.ty {n : Nat} {t b : Tm} (h : Binders n t b) : ∀ {f : Tm} {as : List Tm} {ρ : Nat → Tm}, as.length = n → (∀ a ∈ as, a.Closed) → (∀ i, (ρ i).Closed) →

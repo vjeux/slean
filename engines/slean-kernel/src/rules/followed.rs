@@ -380,6 +380,7 @@ impl Written {
         let ns = ns.map(|n| self.name(w.st(), n).to_string());
         self.line(format_args!("k {}", ns.join(" ")));
         self.line(format_args!("N {}", u8::from(own.nat)));
+        self.line(format_args!("G {}", u8::from(m.goes_by_types())));
         // order: by the operations' places
         for (n, o) in nat_ops(&m.n)
             .into_iter()
@@ -479,6 +480,7 @@ impl Written {
                 }
                 Ins::Nat(x, zero, before) => format!("n {x} {zero} {before}"),
                 Ins::Twin(x, y, other) => format!("T {x} {y} {other}"),
+                Ins::Same(x, y) => format!("s {x} {y}"),
                 Ins::Ret(x) => format!("r {x}"),
                 Ins::Goes(f, xs) => format!("g {f} {}", vars(xs)),
                 Ins::Gives(f, xs) => format!("G {f} {}", vars(xs)),
@@ -508,7 +510,7 @@ fn word(x: Word) -> String {
 const EACH: u64 = 64;
 
 /// The machine's run, one instruction at a time, and what it did: `I N` so many instructions, `K` one whose call's result is to be kept, `F W` one whose
-/// call was found, `O` two that were one text, `C N` the heap was copied to so many words. And now and then where it is: `S PC BASE HEAP STACK WAITS`.
+/// call was found, `W WORDS` a comparison of values that needed those of these first, `O` two that were one text, `C N` the heap was copied to so many words. And now and then where it is: `S PC BASE HEAP STACK WAITS`.
 /// `copy_at`: the heap is copied after so many instructions, too. `None`: it isn't done after `most` steps.
 fn run<'a, W: World<'a>>(
     m: &mut Machine,
@@ -560,6 +562,10 @@ fn run<'a, W: World<'a>>(
             say(&mut plain, "K".into());
         } else if matches!(ins, Ins::Twin(..)) && m.pc == pc + 1 {
             say(&mut plain, "O".into());
+        } else if matches!(ins, Ins::Same(..)) && !m.pairs.asked.is_empty() {
+            let its = std::mem::take(&mut m.pairs.asked).into_iter().map(word);
+            let its: Vec<String> = its.collect();
+            say(&mut plain, format!("W {}", its.join(" ")));
         } else {
             plain += 1;
         }
@@ -643,6 +649,8 @@ pub(crate) struct Came {
     ended: [AtomicU64; 3],
     steps: AtomicU64,
     longest: AtomicU64,
+    /// Those that came to `true` by types: how many are found to rest on what's right, and how many aren't.
+    by_types: [AtomicU64; 2],
     wrong: AtomicU64,
 }
 pub(crate) static CAME: Came = Came {
@@ -650,6 +658,7 @@ pub(crate) static CAME: Came = Came {
     ended: [const { AtomicU64::new(0) }; 3],
     steps: AtomicU64::new(0),
     longest: AtomicU64::new(0),
+    by_types: [const { AtomicU64::new(0) }; 2],
     wrong: AtomicU64::new(0),
 };
 
@@ -657,6 +666,11 @@ impl Came {
     pub fn wrong(&self, k: u64, why: &str) {
         println!("not right: question {k}: {why}");
         self.wrong.fetch_add(1, Relaxed);
+    }
+
+    /// One came to `true` by types: whether all that it rests on is right.
+    pub fn by_types(&self, is_right: bool) {
+        self.by_types[usize::from(!is_right)].fetch_add(1, Relaxed);
     }
 
     /// Whether all that was asked is right; `any`: and something was.
@@ -667,8 +681,9 @@ impl Came {
     pub fn said(&self) -> String {
         let n = |x: &AtomicU64| x.load(Relaxed);
         let [yes, no, left] = self.ended.each_ref().map(n);
+        let [right, not] = self.by_types.each_ref().map(n);
         format!(
-            "{} questions: {yes} come to `true`, {no} to `false`, {left} back to the kernel; {} steps, {} in the longest; {} not right",
+            "{right} come to `true` by types and rest on what's right, {not} by types alone\n{} questions: {yes} come to `true`, {no} to `false`, {left} back to the kernel; {} steps, {} in the longest; {} not right",
             n(&self.questions),
             n(&self.steps),
             n(&self.longest),
