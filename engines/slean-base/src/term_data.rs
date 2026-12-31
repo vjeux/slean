@@ -28,7 +28,8 @@ pub const fn hash(word: u64) -> u64 {
 const LEVEL_HAS_MVAR: u64 = 1 << 32;
 const LEVEL_HAS_PARAM: u64 = 1 << 33;
 const LEVEL_DEPTH: u32 = 40;
-const LEVEL_MAX_DEPTH: u64 = (1 << 24) - 1;
+/// How deep a level may be.
+pub const LEVEL_MAX_DEPTH: u64 = (1 << 24) - 1;
 
 /// `Level.zero`'s word, `Level.mkData 2221 0 false false`. No object holds it: `Level.zero` is a scalar.
 pub const LEVEL_ZERO: u64 = 2221;
