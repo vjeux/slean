@@ -820,13 +820,20 @@ fn builds(
             // (a panic's backtrace, where the program's code lies; a failed module's command, which names
             // the toolchain and the files it writes; an object, which slean compiles from the module's IR
             // and its imports', so also where its C stays the same: spec 017 FR64)
-            .filter(|l| !l.contains("[0x") && !l.starts_with("trace: .> ") && !l.ends_with(":c.o"))
+            .filter(|l| !is_a_frame(l) && !l.starts_with("trace: .> ") && !l.ends_with(":c.o"))
             .map(|l| without_total(l))
             .collect();
         lines.sort();
         out.push((code, lines));
     }
     Ok(out)
+}
+
+/// Whether `l` is of a panic's backtrace: `lean(f+0x12) [0x34]`, or `3   lean   0x0000000000000034 f + 18` on a Mac.
+fn is_a_frame(l: &str) -> bool {
+    let mut words = l.split_whitespace();
+    let is_numbered = words.next().is_some_and(|n| n.parse::<usize>().is_ok());
+    l.contains("[0x") || is_numbered && words.nth(1).is_some_and(|at| at.starts_with("0x"))
 }
 
 /// The line `l` of Lake's monitor, `[_/total]` without its total: how many jobs there are is known only
