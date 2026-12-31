@@ -2354,6 +2354,7 @@ unsafe fn io_bind_task_raw(
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
+    crate::observe::looks_or_sleeps();
     // (whoever cancels it may look first)
     slean_base::goes::now();
     lean_io_check_canceled_core() as u8
@@ -2407,6 +2408,7 @@ pub fn workers_left() -> Option<usize> {
 
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).
 pub fn sleep(ms: u32) {
+    crate::observe::looks_or_sleeps();
     let sleep = || std::thread::sleep(Duration::from_millis(u64::from(ms)));
     match ms {
         // (it gives its processor up, no more)
@@ -2963,7 +2965,7 @@ pub fn lean_io_cancel(t: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_task_state(t: Borrowed<'_>) -> u8 {
-    crate::observe::races();
+    crate::observe::reads(crate::observe::Reads::Ended);
     asked(t);
     t.io_get_task_state()
 }

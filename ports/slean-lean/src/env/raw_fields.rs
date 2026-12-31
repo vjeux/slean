@@ -943,8 +943,8 @@ pub(crate) fn read_of_the_file(what: Reads) {
             Reads::File | Reads::Unseen => slean_record::Read::Volatile,
             Reads::Place => slean_record::Read::Byte,
             Reads::Line => slean_record::Read::Position,
-            // (told by `observe::races`: nothing of the file)
-            Reads::Threads => return,
+            // (told by themselves: nothing of the file)
+            Reads::Threads | Reads::Ended => return,
         };
         slean_record::record(read, 0);
     }

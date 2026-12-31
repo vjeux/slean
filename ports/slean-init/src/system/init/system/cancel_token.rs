@@ -55,6 +55,7 @@ pub fn is_set(tk: &CancelToken) -> bool {
 /// `IO.CancelToken.isSet tk` as Lean code calls it ([`set_by_lean`]).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set_by_lean(tk: &CancelToken) -> bool {
+    slean_rt::observe::looks_or_sleeps();
     lean_types::externs::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
 }
 
