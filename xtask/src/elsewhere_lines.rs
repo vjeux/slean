@@ -3,7 +3,7 @@
 //! stock Lean, whatever became of the line before; with `--compare` the lines that hold slean beside stock Lean there, file by file. What they
 //! said comes back whole.
 
-use crate::elsewhere::{ended, hand_over, started_run, what_was_right};
+use crate::elsewhere::{ended, hand_over, mac_arg, started_run, what_was_right};
 use crate::platform::Platform;
 use crate::release::{DEFAULT_REPO, LEAN_VERSION, gh, sha256_file};
 use crate::release_cut::{platforms_arg, platforms_json, utc_now};
@@ -13,13 +13,13 @@ use std::path::{Path, PathBuf};
 #[cfg(test)]
 mod there;
 
-pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N] [--with DIR] [--minutes N] [--ref BRANCH] [--commit SHA] [--repo OWNER/NAME] LINE...
+pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N] [--with DIR] [--minutes N] [--mac 15|26] [--ref BRANCH] [--commit SHA] [--repo OWNER/NAME] LINE...
   elsewhere --compare [--filter TEXT] --with DIR --out DIR [...]
       Runs each LINE (`cargo test -p slean-os`; quote it) with bash on a machine of GitHub's of each platform (darwin_aarch64 and windows, if
       none is named), one after the other and all of them, in a checkout of BRANCH (main), with Rust there and stock Lean in LEAN_SYSROOT
       (spec 040 FR137; elsewhere.yml, started, watched and read through `gh`). It has to be on GitHub: what isn't pushed isn't run. A line is
       ended after 60 minutes, or --minutes N. --parts N:
-      N machines of each platform, whose lines have their number in $PART. --with DIR: what is in DIR/<platform> goes there, too, into the
+      N machines of each platform, whose lines have their number in $PART. --mac: the macOS of Apple Silicon's, 15 if none is named. --with DIR: what is in DIR/<platform> goes there, too, into the
       directory `with`. --compare: slean's own tests and Lean's, by slean and by stock Lean, both sides' output compared: DIR/<platform> has the
       platform's archive (slean-*-<platform>.tar.zst) and `release xtask --platform P`'s program; in 4 parts unless --parts says another number.
       What each line said is in OUT/<platform>-<part>/<number>.txt, and lines.txt there says how each ended.
@@ -170,6 +170,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "repo",
         "filter",
         "minutes",
+        "mac",
     ];
     let args = Args::parse(args, &known)?;
     args.check(&[&known[..], &["compare"]].concat())?;
@@ -205,6 +206,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let given = |name| args.value(name).map(|value| (name, value));
     more.extend([given("commit"), given("minutes")].into_iter().flatten());
+    more.extend(mac_arg(&args, &platforms)?.map(|mac| ("mac", mac)));
     let branch = args.value("ref").unwrap_or("main");
     let argv = dispatch(repo, branch, &started, &lines, &platforms, parts, &more);
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
@@ -248,7 +250,12 @@ mod tests {
     fn a_run_is_asked_as_the_workflow_reads_it() {
         let lines = ["cargo test -p slean-os".to_string(), "true".to_string()];
         let both = [Platform::DarwinAarch64, Platform::Windows];
-        let more = [("files", "files-x"), ("commit", "abc"), ("minutes", "9")];
+        let more = [
+            ("files", "files-x"),
+            ("commit", "abc"),
+            ("minutes", "9"),
+            ("mac", "26"),
+        ];
         let argv = dispatch("a/b", "main", "now", &lines, &both, 2, &more);
         assert_eq!(
             argv[..7].join(" "),

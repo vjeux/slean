@@ -28,6 +28,10 @@ on:
         description: "train, verify: the platforms, as a JSON list"
         required: false
         default: "[]"
+      mac:
+        description: "verify: the version of macOS on Apple Silicon's machine"
+        required: false
+        default: "15"
 
 permissions: {}
 
@@ -110,7 +114,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(inputs.platforms) }}
-    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
     timeout-minutes: 60
     env:
       PLATFORM: ${{ matrix.platform }}

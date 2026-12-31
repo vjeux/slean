@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const USAGE: &str = "  release elsewhere c-libraries --out DIR [--ref BRANCH] [--repo OWNER/NAME]
-  release elsewhere train|verify --tag TAG --from DIR [--platforms P,P,...] [--ref BRANCH] [--repo OWNER/NAME]
+  release elsewhere train|verify --tag TAG --from DIR [--platforms P,P,...] [--mac 15|26] [--ref BRANCH] [--repo OWNER/NAME]
       What a release whose archives are made here needs of another system (spec 035 FR42), on GitHub's machines
       (release-check.yml, started, watched and read through `gh`). c-libraries: the C and C++ of slean's crates for both
       processors of a Mac, into DIR (for ~/.cache/slean/release-deps). train: Apple Silicon's counts, with the files that
@@ -25,7 +25,7 @@ pub const USAGE: &str = "  release elsewhere c-libraries --out DIR [--ref BRANCH
       draft release, which is deleted when all was right; called again, it uploads only what isn't there. Archives and installers
       go into the release's own draft if `release publish --draft` has made it: `--attach` has nothing to upload then, and until it
       has seen the verdict, `--finalize` refuses them. What was right is fetched also when another platform wasn't: then
-      `--platforms` names that one the next time.
+      `--platforms` names that one the next time. --mac: the macOS on which Apple Silicon's archive is checked, 15 if none is named.
 ";
 
 /// The workflow's file.
@@ -154,12 +154,31 @@ fn shared_out(
     Ok([its, others])
 }
 
+/// The versions of macOS that GitHub has machines of Apple Silicon with (`macos-<version>`). It waits a day for a machine of any other name.
+const MACS: [&str; 2] = ["15", "26"];
+
+/// The macOS that `--mac` names, for the machines of Apple Silicon among `platforms`: `None` leaves it to the workflow.
+pub(crate) fn mac_arg<'a>(
+    args: &'a Args,
+    platforms: &[Platform],
+) -> Result<Option<&'a str>, String> {
+    let mac = args.value("mac");
+    match mac {
+        Some(mac) if !MACS.contains(&mac) => Err(format!("--mac: one of {}", MACS.join(", "))),
+        Some(_) if !platforms.contains(&Platform::DarwinAarch64) => {
+            Err("--mac: it's for Apple Silicon's machine, and that isn't asked".into())
+        }
+        _ => Ok(mac),
+    }
+}
+
 /// The draft release that has the files of a run.
 fn files_tag(what: What, tag: &Tag) -> String {
     format!("files-{}-{}", what.name(), tag.name())
 }
 
-/// The `gh` call that starts a run at `branch`, for the files of the draft `files` and of the release's own, `release`.
+/// The `gh` call that starts a run at `branch`, for the files of the draft `files` and of the release's own, `release`; `mac`: the macOS of
+/// Apple Silicon's machine.
 fn dispatch(
     repo: &str,
     branch: &str,
@@ -167,6 +186,7 @@ fn dispatch(
     files: &str,
     release: Option<&Tag>,
     platforms: &[Platform],
+    mac: Option<&str>,
 ) -> Vec<String> {
     let mut argv = ["workflow", "run", WORKFLOW, "--repo", repo, "--ref", branch].map(String::from);
     let mut argv = std::mem::take(&mut argv).to_vec();
@@ -178,6 +198,7 @@ fn dispatch(
             input("release", &release.name());
         }
         input("platforms", &platforms_json(platforms));
+        mac.iter().for_each(|mac| input("mac", mac));
     }
     argv
 }
@@ -190,6 +211,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
     let branch = args.value("ref").unwrap_or("main");
     let platforms = platforms_arg(args, what.platforms())?;
+    let mac = mac_arg(args, &platforms)?;
+    if mac.is_some() && what != What::Verify {
+        return Err(format!("release elsewhere {}: no --mac", what.name()));
+    }
     let need = |flag: &str| {
         args.value(flag)
             .ok_or(format!("release elsewhere {}: --{flag}", what.name()))
@@ -225,7 +250,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
     };
     let started = utc_now();
-    let argv = dispatch(repo, branch, what, &files, release.as_ref(), &platforms);
+    let argv = dispatch(
+        repo,
+        branch,
+        what,
+        &files,
+        release.as_ref(),
+        &platforms,
+        mac,
+    );
     gh(&argv.iter().map(String::as_str).collect::<Vec<_>>())?;
     let name = format!("{} {files}", what.name());
     let (run, url) = started_run(repo, WORKFLOW, &name, &started)?;
@@ -503,7 +536,7 @@ mod tests {
         )));
         assert!(yml.contains("\nrun-name: ${{ inputs.what }} ${{ inputs.files }}\n"));
         let call = |what, files: &str, release: Option<&Tag>, of: &[Platform]| {
-            dispatch("a/b", "main", what, files, release, of).join(" ")
+            dispatch("a/b", "main", what, files, release, of, None).join(" ")
         };
         let windows = [Platform::Windows];
         assert_eq!(
@@ -515,11 +548,55 @@ mod tests {
             own.contains(" -f files=files-x -f release=v4.36.0-slean.1.13.0 -f platforms="),
             "{own}"
         );
-        for input in ["what", "files", "release", "platforms"] {
+        let mac = [Platform::DarwinAarch64];
+        let on_26 = dispatch(
+            "a/b",
+            "main",
+            What::Verify,
+            "files-x",
+            None,
+            &mac,
+            Some("26"),
+        );
+        assert_eq!(on_26.last().unwrap(), "mac=26");
+        for input in ["what", "files", "release", "platforms", "mac"] {
             assert!(yml.contains(&format!("\n      {input}:\n")), "{input}");
         }
         let call = call(What::CLibraries, "", None, &[]);
         assert!(call.ends_with("--ref main -f what=c-libraries"), "{call}");
+    }
+
+    /// spec 035 FR42, spec 040 FR137: Apple Silicon's machine has the macOS that's named, one that GitHub has; and where none is, both workflows
+    /// have the same one.
+    #[test]
+    fn a_mac_has_the_macos_that_is_named() {
+        let args = |line: &str| {
+            let words = line.split_whitespace().map(String::from);
+            Args::parse(words, &["mac"]).unwrap()
+        };
+        let both = [Platform::Windows, Platform::DarwinAarch64];
+        assert_eq!(mac_arg(&args("verify"), &both), Ok(None));
+        for mac in MACS {
+            let named = args(&format!("--mac {mac}"));
+            assert_eq!(mac_arg(&named, &both), Ok(Some(mac)));
+            assert!(mac_arg(&named, &[Platform::Windows, Platform::Darwin]).is_err());
+        }
+        for other in ["macos-26", "14", "latest"] {
+            assert!(mac_arg(&args(&format!("--mac {other}")), &both).is_err());
+        }
+        for yml in [
+            include_str!("../../.github/workflows/release-check.yml"),
+            include_str!("../../.github/workflows/elsewhere.yml"),
+        ] {
+            let input = yml.split("\n      mac:\n").nth(1).unwrap();
+            let default = input
+                .lines()
+                .find_map(|l| l.trim().strip_prefix("default: "));
+            assert_eq!(default, Some("\"15\""));
+            assert!(yml.contains(
+                "matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) ||"
+            ));
+        }
     }
 
     /// spec 035 FR42: a release's archives and installers go into its own draft for their check, the rest into the draft of the run's
