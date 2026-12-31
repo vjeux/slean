@@ -31,6 +31,7 @@ mod worker_decline;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
 mod check;
+mod check_queue;
 mod expected;
 mod tools;
 

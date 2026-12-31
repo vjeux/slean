@@ -93,12 +93,15 @@ fn answers_of(mut check: Command, files: &[(String, String)]) -> (Vec<Value>, us
         .collect();
     let said = String::from_utf8_lossy(&out.stderr);
     assert_eq!(answers.len(), files.len(), "one answer a file: {said}");
-    let processes = said
-        .split(" worker(s)")
-        .next()
-        .and_then(|s| s.rsplit(' ').next());
-    let processes = processes.and_then(|n| n.parse().ok());
-    (answers, processes.unwrap_or_else(|| panic!("{said}")))
+    (answers, processes(&out.stderr))
+}
+
+/// How many processes a `slean check` has started, as its last line on standard error says.
+fn processes(stderr: &[u8]) -> usize {
+    let said = String::from_utf8_lossy(stderr);
+    let before = said.split(" worker(s)").next();
+    let number = before.and_then(|s| s.rsplit(' ').next()?.parse().ok());
+    number.unwrap_or_else(|| panic!("{said}"))
 }
 
 /// `f` of each of `all`, in order, as many at once as the machine has processors: each starts a process, and a small machine hasn't the memory for all of them.
@@ -873,6 +876,189 @@ fn a_proof_is_held_to_the_statement_that_was_given() {
     }
 }
 
+/// A `slean check --stream`, which is given lines and gives answers as they come.
+struct Stream {
+    child: std::process::Child,
+    to: Option<std::process::ChildStdin>,
+    answers: std::sync::mpsc::Receiver<Value>,
+}
+
+impl Stream {
+    fn of(toolchain: &Path, dir: &Path, path: &std::ffi::OsStr, options: &[&str]) -> Stream {
+        let mut check = slean_tool(toolchain, "slean");
+        check.args(["check", "--stream"]).args(options);
+        let check = check.current_dir(dir).env("LEAN_PATH", path);
+        let pipes = check.stdin(Stdio::piped()).stdout(Stdio::piped());
+        let mut child = pipes.stderr(Stdio::piped()).spawn().unwrap();
+        let (tells, answers) = std::sync::mpsc::channel();
+        let out = BufReader::new(child.stdout.take().unwrap());
+        std::thread::spawn(move || {
+            let answers = out.lines().map_while(Result::ok);
+            for answer in answers.map(|l| serde_json::from_str(&l).unwrap()) {
+                let _ = tells.send(answer);
+            }
+        });
+        Stream {
+            to: child.stdin.take(),
+            child,
+            answers,
+        }
+    }
+
+    fn says(&mut self, line: &str) {
+        let to = self.to.as_mut().unwrap();
+        to.write_all(format!("{line}\n").as_bytes()).unwrap();
+    }
+
+    /// The next answer, whatever it's to.
+    fn next(&self) -> Value {
+        let answer = self.answers.recv_timeout(Duration::from_secs(120));
+        answer.expect("a line has its answer without the next one")
+    }
+
+    fn asks(&mut self, file: Value) -> Value {
+        self.says(&file.to_string());
+        self.next()
+    }
+
+    /// Its exit code, once its input has ended.
+    fn ends(self) -> Option<i32> {
+        self.ends_with().0
+    }
+
+    /// The same, and how many processes it has started.
+    fn ends_with(mut self) -> (Option<i32>, usize) {
+        drop(self.to.take());
+        let its = self.child.wait_with_output().unwrap();
+        (its.status.code(), processes(&its.stderr))
+    }
+}
+
+/// spec 033 FR7, FR15: a file that never asks whether it should stop keeps a thread at work in its process, and nobody can end that but with the process. So a stream's worker gets no more files then,
+/// and the next ones have another.
+#[test]
+fn a_stream_leaves_a_worker_that_something_stays_behind_in() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let spins = "import Lean\nopen Lean Elab Tactic\n\
+                 partial def spin (n : Nat) : Nat := if n = 0 then 0 else spin (n + 1)\n\
+                 elab \"spins\" : tactic => do\n  if spin 1 = 1 then logInfo \"never\"\n";
+    let dir = Dir::new("spins");
+    build_module(&toolchain, &dir.0, "Spins", spins);
+    let options = ["--jobs", "2", "--timeout-ms", "3000"];
+    let mut stream = Stream::of(&toolchain, &dir.0, dir.0.as_os_str(), &options);
+    let file = |proof: &str| json!({"id": proof, "code": format!("import Spins\ntheorem a : 1 = 1 := by {proof}\n")});
+    for (proof, right) in [
+        ("rfl", true),
+        ("rfl", true),
+        ("spins; rfl", false),
+        ("rfl", true),
+    ] {
+        let answer = stream.asks(file(proof));
+        assert_eq!(
+            (&answer["id"], ok(&answer)),
+            (&json!(proof), right),
+            "{answer}"
+        );
+    }
+    assert_eq!(stream.ends_with(), (Some(1), 2));
+}
+
+/// spec 033 FR15, DEC-6: a stream's line has its answer before the next one comes, its header's import is kept for those that come later, and what they get is what they'd get alone: also once a
+/// module was built again, or lies in an earlier directory of the search path, or is there at last. A line that can't be read has an answer, too, and nothing holds the others up.
+#[test]
+fn a_stream_answers_as_it_comes() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("stream");
+    let build = |d: &str, name: &str, text: &str| {
+        let at = dir.0.join(d);
+        std::fs::create_dir_all(at.join("P")).unwrap();
+        build_module(&toolchain, &at, &format!("P/{name}"), text);
+    };
+    std::fs::create_dir_all(dir.0.join("a")).unwrap();
+    build("b", "M", "def n := 1\n");
+    let path = std::env::join_paths(["a", "b"].map(|d| dir.0.join(d))).unwrap();
+    let mut stream = Stream::of(&toolchain, &dir.0, &path, &["--jobs", "2"]);
+    let says =
+        |n: u32| json!({"id": n, "code": format!("import P.M\ntheorem a : n = {n} := rfl\n")});
+    let is = |answer: Value, id: Value, right: bool| {
+        assert_eq!((&answer["id"], ok(&answer)), (&id, right), "{answer}");
+        answer
+    };
+    is(stream.asks(says(1)), json!(1), true);
+    is(stream.asks(says(2)), json!(2), false);
+    is(stream.asks(says(1)), json!(1), true);
+    build("b", "M", "def n := 2\n");
+    is(stream.asks(says(1)), json!(1), false);
+    is(stream.asks(says(2)), json!(2), true);
+    // (no file that was read is another one)
+    build("a", "M", "def n := 3\n");
+    is(stream.asks(says(2)), json!(2), false);
+    is(stream.asks(says(3)), json!(3), true);
+    let late = json!({"id": "late", "code": "import P.N\ntheorem a : k = 1 := rfl\n"});
+    is(stream.asks(late.clone()), json!("late"), false);
+    build("a", "N", "def k := 1\n");
+    is(stream.asks(late), json!("late"), true);
+    let stated = |says: &str| json!({"id": says, "header": "import P.M", "statement": says, "target": "foo", "cmd": "theorem foo : n = 3 := rfl"});
+    is(stream.asks(stated("n = 3")), json!("n = 3"), true);
+    is(stream.asks(stated("n = 4")), json!("n = 4"), false);
+
+    // what's no line of a list: the ninth line, of which nobody knows the `id`, and one with a field that's no text
+    for (line, id) in [
+        (r#"{"id": 1, "code": "#, json!(11)),
+        (r#"{"id": "x", "code": 1}"#, json!("x")),
+        (r#"{"id": "x", "path": "none.lean"}"#, json!("x")),
+    ] {
+        stream.says(line);
+        let answer = is(stream.next(), id, false);
+        assert!(answer["messages"][0]["severity"] == "error", "{answer}");
+    }
+
+    // files that end their process, that have one of their own, that run code there, and that never end, among others: each has one answer, and those behind them have theirs
+    let mut left: std::collections::BTreeMap<String, bool> = Default::default();
+    for i in 0..40 {
+        let (code, right) = match i % 10 {
+            3 => (
+                "import Lean\n#eval (IO.Process.exit 0 : IO Unit)\n".into(),
+                false,
+            ),
+            5 => ("import P.M\nopen Nat in\n#eval IO.println n\n".into(), true),
+            7 => ("/- without an end\nimport P.M\n".into(), false),
+            _ => (
+                format!("import P.M\ntheorem a : n + {i} = 3 + {i} := rfl\n"),
+                true,
+            ),
+        };
+        left.insert(i.to_string(), right);
+        stream.says(&json!({"id": i.to_string(), "code": code}).to_string());
+    }
+    while !left.is_empty() {
+        let answer = stream.next();
+        let right = left.remove(answer["id"].as_str().unwrap());
+        assert_eq!(right, Some(ok(&answer)), "{answer}");
+    }
+    assert_eq!(stream.ends(), Some(1));
+
+    // with a limit one that never ends holds up nobody for good, and a stream of right ones ends with 0
+    let mut stream = Stream::of(
+        &toolchain,
+        &dir.0,
+        &path,
+        &["--jobs", "1", "--timeout-ms", "2000"],
+    );
+    stream.says(&json!({"id": 0, "code": "import P.M\nexample : n = 3 := by repeat (first | skip | rfl)\n"}).to_string());
+    stream.says(&says(3).to_string());
+    let both = [stream.next(), stream.next()];
+    assert_eq!(both.iter().filter(|a| ok(a)).count(), 1, "{both:?}");
+    assert_eq!(stream.ends(), Some(1));
+    let mut stream = Stream::of(&toolchain, &dir.0, &path, &["--strict"]);
+    is(stream.asks(says(3)), json!(3), true);
+    assert_eq!(stream.ends(), Some(0));
+}
+
 /// spec 033 FR1: what the command line can't be, it says, with exit code 2; and an option's value stands where `lean`'s can.
 #[test]
 fn a_command_line_is_read_as_lean_s() {
@@ -910,6 +1096,7 @@ fn a_command_line_is_read_as_lean_s() {
         (&["--jobz", "2", "A.lean"], "unknown option --jobz"),
         (&["nope.jsonl"], "nope.jsonl: "),
         (&["none"], "none: no `.lean` file is below it"),
+        (&["--stream", "A.lean"], "--stream reads standard input"),
         // (as `lean` says it)
         (
             &["-DmaxRecDepth=x", "A.lean", "A.lean"],
@@ -1401,7 +1588,7 @@ theorem wrong : 1 = 2 := by decide
         ("other", "import Lean\ntheorem wrong : 1 = 3 := by decide\n"),
     ];
     let files = files.map(|(id, code)| (id.to_string(), code.to_string()));
-    // (alone: it, the command and this test above it; beside another one its process is below the one that they share)
+    // (its process has the command above it and then this test, whether it's alone or was beside another one before)
     for n in [1, 2] {
         let mut check = slean_tool(&toolchain, "lean");
         check
@@ -1418,8 +1605,8 @@ theorem wrong : 1 = 2 := by decide
             .split_whitespace()
             .map(|n| n.parse().unwrap())
             .collect();
-        let marks = if cfg!(windows) { 1 } else { n + 2 };
-        assert!(found[0] >= n && found[1] >= marks, "{n} files: {}", got[0]);
+        let marks = if cfg!(windows) { 1 } else { 3 };
+        assert!(found[0] >= 1 && found[1] >= marks, "{n} files: {}", got[0]);
         let written = std::fs::read_to_string(&lines).unwrap();
         assert!(written.lines().count() > 20, "{written}");
     }

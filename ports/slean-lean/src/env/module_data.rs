@@ -1675,11 +1675,26 @@ fn modules_of(
 }
 
 /// The regions of an import that read `modules`, as its header has them: of all of these the module's parts, then of all their code's.
-fn regions_of(modules: &[ImportedModule]) -> impl Iterator<Item = &CompactedRegion> {
+pub(crate) fn regions_of(modules: &[ImportedModule]) -> impl Iterator<Item = &CompactedRegion> {
     use lean_types::lean::environment::ImportedModuleApi as _;
     let parts = modules.iter().flat_map(|m| m.parts().iter());
     let code = modules.iter().flat_map(|m| m.ir_parts().iter());
     parts.chain(code).map(|p| p.snd())
+}
+
+/// spec 033 FR15: whether an import of what `env` imports, made now, would read what that one has read: by an import's own walk. (A package can be in an earlier directory of the search path by now,
+/// or a module have files that it hadn't: neither is a change of any file that was read.) By olean/db.
+pub fn reads_the_same(env: &LeanEnvironment) -> bool {
+    let header = crate::env::environment::header(env);
+    let is_module = header.is_module();
+    let level = [OLeanLevel::Private, OLeanLevel::Exported][usize::from(is_module)];
+    let begun = crate::env::fs_view::begin_import(Whose::Sleans);
+    crate::data::util::path::finds_roots(crate::data::util::path::no_roots());
+    let none = ImportState::mk(HashMapExt::empty(), LArray::new());
+    let (imports, arts) = (header.imports(), Obj::boxed(0));
+    let (left, ended) = modules_of(imports, level, &arts, is_module, false, &none, begun);
+    let now = LArray::from_vec(regions_of(&whole_of(&left.came)).cloned().collect());
+    ended.is_ok() && crate::elab::import::has_read(env, &now) // not a Lean exception: an import's `IO` error, with which it would read something else
 }
 
 /// The import statements that `itself` says.

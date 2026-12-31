@@ -483,37 +483,17 @@ fn base_of(key: Digest, arts: &Obj, begun: Begun) -> Option<Arc<Kept>> {
     Some(kept)
 }
 
-/// FR21: the base with the most modules that are the first of the import `s`'s, in its order,
-/// read from the same regions (an unchanged file is read once per process), if any.
+/// FR21: the base with the most modules that are the first of the import `s`'s ([`crate::elab::import::begins_with`]).
 pub(crate) fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Arc<Kept>> {
-    use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi as _};
-    use lean_types::lean::environment::ImportStateApi as _;
-    let names = s.module_names();
     let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
     let mut best: Option<(usize, usize)> = None;
     for (i, b) in bases.iter().enumerate() {
         let env = b.kept.env();
-        let header = header(env);
-        let bnames = header.module_names();
-        let nb = bnames.len();
-        if nb == 0 || nb > names.len() || best.is_some_and(|(_, most)| most >= nb) {
-            continue;
-        }
-        if bnames.iter().zip(names.iter()).any(|(a, n)| a != n) {
-            continue;
-        }
-        let regions = crate::elab::import::first_regions(s, nb);
-        let bregions = header.regions();
-        let same = |(x, y): (&_, &_)| {
-            let (x, y): (&CompactedRegion, &CompactedRegion) = (x, y);
-            x.root().as_obj().ptr_eq(y.root().as_obj())
-        };
-        if regions.len() != bregions.len() || !regions.iter().zip(bregions.iter()).all(same) {
-            continue;
-        }
-        // spec 015 FR77
-        if crate::compiler_ir::compiler::init_attr::same_libraries(env) {
-            best = Some((i, nb));
+        // spec 015 FR77: and of the same libraries
+        if let Some(n) = crate::elab::import::begins_with(s, env, best.map_or(0, |(_, n)| n))
+            && crate::compiler_ir::compiler::init_attr::same_libraries(env)
+        {
+            best = Some((i, n));
         }
     }
     let b = &mut bases[best?.0];

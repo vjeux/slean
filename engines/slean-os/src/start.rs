@@ -7,6 +7,35 @@ use core::ffi::{CStr, c_char, c_int};
 #[cfg(unix)]
 use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
+/// This process's standard input, for the caller alone: whoever reads that from now on finds its end at once, code of an import's as well as a program that's started here.
+pub fn takes_standard_input() -> std::io::Result<std::fs::File> {
+    #[cfg(unix)]
+    {
+        use std::os::fd::{AsFd as _, AsRawFd as _};
+        let its = std::io::stdin().as_fd().try_clone_to_owned()?;
+        let none = std::fs::File::open("/dev/null")?;
+        // SAFETY: two files that this process has open, by their numbers.
+        match unsafe { libc::dup2(none.as_raw_fd(), 0) } {
+            0 => Ok(its.into()),
+            _ => Err(std::io::Error::last_os_error()),
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsHandle as _;
+        let its = std::io::stdin().as_handle().try_clone_to_owned()?;
+        // SAFETY: a literal, and the C library's numbers of files: it changes the system's own standard input along with its.
+        unsafe {
+            let none = libc::open(c"NUL".as_ptr(), libc::O_RDONLY);
+            if none < 0 || libc::dup2(none, 0) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            libc::close(none);
+        }
+        Ok(its.into())
+    }
+}
+
 /// How many files this process was allowed to have open before [`crate::allow_many_open_files`]; 0 where that hasn't been called, or had nothing to do.
 #[cfg(unix)]
 static FEW_FILES: AtomicUsize = AtomicUsize::new(0);
