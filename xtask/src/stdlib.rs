@@ -355,7 +355,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
-        vec!["--features", "slean-runtime,asan", "--target", target_name]
+        let mut f = vec!["--features", "slean-runtime,asan", "--target", target_name];
+        f.extend(NO_MARKS_OF_FRAMES_THAT_NEVER_RETURN);
+        f
     } else if !codegen.is_empty() || made_for().is_windows() || is_elsewhere() {
         let mut f = features.to_vec();
         f.extend(["--target", target_name]);
@@ -364,7 +366,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         features.to_vec()
     };
     // The binaries' codegen flags go to their builds only: the symbol scan below reads the normal build's libraries.
-    let codegen_env: Vec<(&str, String)> = if codegen.is_empty() {
+    let mut codegen_env: Vec<(&str, String)> = if codegen.is_empty() {
         Vec::new()
     } else {
         let flags = crate::util::base_rustflags();
@@ -373,6 +375,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             format!("{flags} {}", codegen.join(" ")).trim().to_string(),
         )]
     };
+    if asan {
+        // (cargo itself reads it, for `-Zprofile-rustflags`: the repository's configuration says it to rustc alone)
+        codegen_env.push(("RUSTC_BOOTSTRAP", "1".to_string()));
+    }
     // where cargo puts the binaries
     let bin_dir = bin_dir(&target, profile, &features);
     // One binary, the multi-call `slean` (spec 004 FR26): its package is the only one whose build
@@ -1523,7 +1529,17 @@ fn static_relocation() -> bool {
     made_for() == Platform::Linux
 }
 
+/// spec 003 FR10: what cargo is told besides for a build with AddressSanitizer: none of slean-os' functions marks what lies around the variables of its frame.
 ///
+/// A process that slean starts (`slean_os::start::start`) runs a few of these functions in the memory of the one that starts it, on a stack from the heap, and becomes another program there: none of them returns, which is when a
+/// frame's marks go. So they stayed in the sanitizer's table, and whoever freed that stack was told of an overflow that was none. (All that runs there is slean-os' own.) Every other access of that crate's is checked as
+/// before, and so are the frames of all other crates.
+const NO_MARKS_OF_FRAMES_THAT_NEVER_RETURN: [&str; 3] = [
+    "-Zprofile-rustflags",
+    "--config",
+    "profile.release-debug.package.slean-os.rustflags=[\"-Cllvm-args=-asan-stack=0\"]",
+];
+
 /// spec 003 FR10: with `asan`, AddressSanitizer in every crate, and in C code by what Cargo then tells `cc`. (It stood in a
 /// `RUSTFLAGS` of its own until Dec 23, which this one replaced from the day it was never empty, Dec 12: nothing was checked.)
 fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) -> Vec<String> {
@@ -2606,6 +2622,10 @@ mod tests {
         let asan = binary_rustflags("release-debug", true, &Pgo::Off, true);
         assert_eq!(asan[0], "-Zsanitizer=address");
         assert_eq!(asan[1..], no_crosscheck[..]);
+        // (what it's told of slean-os is of the profile that it's built with)
+        let profile = super::toolchain_profile(false, false, true, false).unwrap();
+        let [_, _, of_one] = super::NO_MARKS_OF_FRAMES_THAT_NEVER_RETURN;
+        assert!(of_one.starts_with(&format!("profile.{profile}.package.slean-os.")));
         let mut generate = static_reloc.clone();
         generate.push("-Cprofile-generate".to_string());
         assert_eq!(
