@@ -180,8 +180,9 @@ impl Level {
 pub trait Runs: Send + Sync {
     /// `f`, with the calling thread in this run.
     fn within(&self, f: &mut dyn FnMut());
-    /// Something of it was handed in that nobody may wait for: the run keeps what it holds until as many are over ([`Runs::is_done`]).
-    fn is_begun(&self);
+    /// Something of it was handed in that nobody may wait for: the run keeps what it holds until as many are over ([`Runs::is_done`]). `false` where it keeps nothing any more, and
+    /// doesn't count this one.
+    fn is_begun(&self) -> bool;
     fn is_done(&self);
     /// The system gives no thread for something of it that nobody waits for by itself: whoever waits for all of the run does it ([`does_what_nobody_comes_for`]).
     fn is_refused(&self);
@@ -3060,8 +3061,7 @@ pub fn after<T: Send + 'static>(
     let job = Job::new(Does::Own(Mutex::new(Some(Box::new(run)))), kind, 1);
     let run = lock(&job.ends).run.clone();
     if let Some(run) = run {
-        run.is_begun();
-        job.is_counted.store(true, Ordering::Release);
+        job.is_counted.store(run.is_begun(), Ordering::Release);
     }
     let needs: Vec<Arc<Held>> = these.iter().map(|t| t.over().0).collect();
     let held = Arc::new(Held {
@@ -4317,8 +4317,9 @@ mod tests {
             let _back = AtTheEnd(|| _ = before.take().map(in_run));
             f();
         }
-        fn is_begun(&self) {
+        fn is_begun(&self) -> bool {
             self.0.counted.fetch_add(1, Ordering::SeqCst);
+            true
         }
         fn is_done(&self) {
             self.0.counted.fetch_sub(1, Ordering::SeqCst);
@@ -4791,7 +4792,9 @@ mod tests {
                 f();
                 KEEPS.set(self.0);
             }
-            fn is_begun(&self) {}
+            fn is_begun(&self) -> bool {
+                true
+            }
             fn is_done(&self) {}
             fn is_refused(&self) {}
         }

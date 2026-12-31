@@ -73,15 +73,14 @@ thread_local! {
 //     where the closure lies until it's run ([`Begun`]), and belongs to whoever has the task. A task is in one list or one
 //     queue at most, or on the one thread that runs it, and that one frees it if it's dead (`DELETED`). Readers load
 //     `m_value` with Acquire. A task holding its value is its last owner's to free. One without is in its session's table,
-//     whose tasks [`abandon_tasks`] reads with all locks held: it leaves the table with its lock held too, or while its
-//     session counts it among those that run, before it is freed ([`free_dead`]).
+//     by which [`abandon_tasks`] finds it: it leaves that with its lock held, before it is freed ([`free_dead`]). So whoever finds a
+//     task there with the lock of its address held has one that lives.
 // T4. Task, imp and promise cells are small objects of their `lean.h` layouts, each freed once
 //     (`free_task`, `free_task_imp`, `deactivate_promise`).
 // T5. A running task's imp stays live while its closure runs; `CURRENT_TASK` names that task on
 //     the thread running it.
 // T6. A thread that holds a task's lock takes no other one's, nor the manager's ([`TaskManager::state`]); a queue's lock and the pool's
-//     come after it. Only [`abandon_tasks`] holds several tasks' locks, which it takes in their order. None is held where Lean
-//     code runs or an object is released, which can end a task.
+//     come after it. None is held where Lean code runs or an object is released, which can end a task.
 // That T3 and T4 hold for every order of the threads' steps is proved in proofs/TaskOwnership.lean, whose table names the
 // functions here: a change of what a lock covers, or of who frees a task, is one of that table, too.
 
@@ -110,15 +109,11 @@ fn lock_index(t: *mut lean_task_object) -> usize {
     (hash >> 56) as usize % LOCKS_OF_TASKS
 }
 
-/// The lock number `i` of [`LOCKS`], taken.
-fn lock_at(i: usize) -> MutexGuard<'static, Waiters> {
-    LOCKS[i].0.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// The lock of the task `t`, taken.
+/// The lock of the task `t`, taken. (It's one by the address, whatever lies there.)
 fn lock_of(t: *mut lean_task_object) -> TaskLock {
     in_order(true);
-    TaskLock(lock_at(lock_index(t)))
+    let its = LOCKS[lock_index(t)].0.lock();
+    TaskLock(its.unwrap_or_else(PoisonError::into_inner))
 }
 
 /// A task's lock, held, with those that wait for one of its tasks.
@@ -167,6 +162,8 @@ enum Stop {
     Dies,
     /// The process is about to end.
     Shuts,
+    /// A session is over, and its tasks that wait are about to be given up.
+    GivesUp,
 }
 
 /// spec 010 FR107: what a `sync` task has for its closure from when it's taken until the value of the task before it is stored: who asks
@@ -242,6 +239,15 @@ impl Ready {
         // SAFETY: a task (the caller's contract).
         let task = unsafe { NonNull::new_unchecked(t) };
         Ready { task, session }
+    }
+    /// The unfinished task `t` can run from now on, and its session counts it. `Err` where that one is over: it never runs then, and isn't counted
+    /// ([`TaskManager::comes_too_late`]).
+    unsafe fn now(t: *mut lean_task_object) -> Result<Ready, Ready> {
+        let session = crate::session::of_task(t as usize);
+        let is_counted = session.as_ref().is_none_or(|s| s.task_queued());
+        // SAFETY: the caller's contract.
+        let ready = unsafe { Ready::new(t, session) };
+        if is_counted { Ok(ready) } else { Err(ready) }
     }
     fn task(&self) -> *mut lean_task_object {
         self.task.as_ptr()
@@ -567,13 +573,9 @@ impl TaskManager {
     unsafe fn starts(&'static self, t: *mut lean_task_object) {
         // SAFETY: T3: `t` is in no list and no queue: this thread's.
         unsafe {
-            let ready = {
-                let _its = lock_of(t);
-                let session = crate::session::of_task(t as usize);
-                if let Some(s) = &session {
-                    s.task_queued();
-                }
-                Ready::new(t, session)
+            let ready = match Ready::now(t) {
+                Ok(ready) => ready,
+                Err(its) => return Self::comes_too_late(its),
             };
             let mut turn = Turn::default();
             if ready.prio() != LEAN_SYNC_PRIO {
@@ -993,6 +995,27 @@ impl TaskManager {
         }
     }
 
+    /// spec 044 FR39: the task of `ready` could run now, but its session is over, and doesn't count it: it never runs, and gives up what it holds, unless
+    /// [`abandon_tasks`] has come to it before.
+    unsafe fn comes_too_late(ready: Ready) {
+        let t = ready.task();
+        let Some(s) = ready.session else { return };
+        let mut held = Vec::new();
+        // SAFETY: T3: this thread's task, in no list and no queue: nobody else frees it.
+        unsafe {
+            {
+                let _its = lock_of(t);
+                if crate::session::is_of(t as usize, &s) {
+                    gives_up(t, &mut held);
+                }
+            }
+            Self::never_runs(t);
+        }
+        if !held.is_empty() {
+            s.lets_go_of(held);
+        }
+    }
+
     /// Runs a task that can run ([`Self::run_begun`]).
     unsafe fn run_task(&'static self, turn: &mut Turn, ready: Ready) {
         // SAFETY: the caller's contract.
@@ -1088,10 +1111,9 @@ impl TaskManager {
                     at(Stop::Nests);
                     let waits = Self::add_dep(lean_to_task(nested), t);
                     let ready = (!waits).then(|| {
-                        // (its session counts it until `task_ran` below)
-                        if let Some(s) = &session {
-                            s.task_queued();
-                        }
+                        // (its session counts it until `task_ran` below: so it isn't over, and counts it once more)
+                        let is_counted = session.as_ref().is_none_or(|s| s.task_queued());
+                        debug_assert!(is_counted, "a session that a task runs in is over");
                         Ready::new(t, session.clone())
                     });
                     // (before the end is handed in: this may free it, and run anything. `t` is in nobody's queue yet)
@@ -1201,12 +1223,13 @@ impl TaskManager {
             // `t`'s last writes come before its value: a finished task is its last owner's to free without its lock
             // (`deactivate_task`), and its memory may be another task's as soon as that is there.
             let mut waiters = Vec::new();
-            let mut list = List::default();
+            let (mut list, mut too_late) = (List::default(), Vec::new());
             if let (Some((t, _)), Some(its)) = (to_end, its.as_mut()) {
                 let imp = (*t).m_imp.load(Ordering::Relaxed);
                 (*t).m_imp.store(null_mut(), Ordering::Relaxed);
                 Self::ready_of(
                     &mut list,
+                    &mut too_late,
                     (*imp).m_head_dep,
                     (*imp).m_canceled.load(Ordering::Relaxed) != 0,
                 );
@@ -1331,6 +1354,9 @@ impl TaskManager {
                 Self::never_runs(it.task());
                 Self::task_ran(it.session);
             }
+            for it in too_late {
+                Self::comes_too_late(it);
+            }
             // (a fence lies between the value's store and this: `wait_any` adds itself, and then looks at the values)
             if to_end.is_some() && self.any_waiters.load(Ordering::Relaxed) != 0 {
                 drop(self.state());
@@ -1341,17 +1367,18 @@ impl TaskManager {
     }
 
     /// The tasks of the list that begins with `it` can run now, by their links, behind those of `all`: their sessions count them from here
-    /// on.
+    /// on. Those of a session that's over are `too_late`: [`Self::comes_too_late`] once no lock is held. (One that [`abandon_tasks`] has given up is no session's any more, and has no
+    /// closure: it never runs either, [`Self::goes`].)
     ///
     /// # Safety
-    /// T3: the calling thread has the lock of the task whose list it is, and is the only one to have that list: `abandon_tasks` has given
-    /// up one of them, and it's no session's any more, or finds its session with work.
-    unsafe fn ready_of(all: &mut List, mut it: *mut lean_task_object, canceled: bool) {
+    /// T3: the calling thread has the lock of the task whose list it is, and is the only one to have that list.
+    unsafe fn ready_of(
+        all: &mut List,
+        too_late: &mut Vec<Ready>,
+        mut it: *mut lean_task_object,
+        canceled: bool,
+    ) {
         while !it.is_null() {
-            let session = crate::session::of_task(it as usize);
-            if let Some(s) = &session {
-                s.task_queued();
-            }
             // SAFETY: the caller's contract: a task of the list lives, and its link is the list's.
             unsafe {
                 let imp = imp_of(it);
@@ -1359,7 +1386,10 @@ impl TaskManager {
                     (*imp).m_canceled.store(1, Ordering::Relaxed);
                 }
                 let next = core::mem::replace(&mut (*imp).m_next_dep, null_mut());
-                all.push(Ready::new(it, session));
+                match Ready::now(it) {
+                    Ok(ready) => all.push(ready),
+                    Err(its) => too_late.push(its),
+                }
                 it = next;
             }
         }
@@ -1814,42 +1844,44 @@ pub(crate) fn end_session(s: &Arc<Session>) {
     }
 }
 
-/// spec 044 FR39: the unfinished tasks of the session `s`, which ended and has none queued or running:
-/// each waits for a promise, or for another of them. None will ever run, whatever becomes of the promise
-/// (a `lean` process's would be gone): each gives up its closure, with what that holds, and is freed with
-/// its last reference. The references that they held, the caller's to release now; none, and nothing done, when one can
-/// run after all (its end comes back here).
-pub(crate) fn abandon_tasks(s: &Arc<Session>) -> Option<Vec<usize>> {
-    let mut held: Vec<usize> = Vec::new();
-    {
-        // (none of its tasks can become one that runs meanwhile: [`TaskManager::ready_of`])
-        let of = |l: &'static OfTasks| l.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let _all: Vec<MutexGuard<'static, Waiters>> = LOCKS.iter().map(of).collect();
-        if s.active() {
-            return None;
+/// spec 044 FR39: the unfinished tasks of the session `s`, which is over: each waits for a promise, or for another of them, or somebody has just found that it could run
+/// ([`TaskManager::comes_too_late`]). None will ever run, whatever becomes of the promise (a `lean` process's would be gone): each gives up its closure, with what that holds, and is
+/// freed with its last reference. The references that they held, the caller's to release now.
+pub(crate) fn abandon_tasks(s: &Arc<Session>) -> Vec<usize> {
+    at(Stop::GivesUp);
+    let mut held = Vec::new();
+    // (nobody makes a new one in it. Each of these may have died since, and be freed)
+    for t in crate::session::tasks_of(s) {
+        let _its = lock_of(t as *mut lean_task_object);
+        if crate::session::is_of(t, s) {
+            // SAFETY: T3: with the lock held, one that's in the table lives.
+            unsafe { gives_up(t as *mut lean_task_object, &mut held) };
         }
-        for t in crate::session::take_tasks(s) {
-            let t = t as *mut lean_task_object;
-            // SAFETY: T3: with all tasks' locks held, a task of the table is unfinished (its resolution and its
-            // end take it out), and its imp this thread's.
-            unsafe {
-                let imp = imp_of(t);
-                if (*imp).m_deleted != 0 {
-                    continue; // dead: the list it is in frees it
-                }
-                (*imp).m_deleted = ABANDONED;
-                let c = unmarked((*imp).m_closure.swap(null_mut(), Ordering::AcqRel));
-                // (the closure's one reference, or the task's own to itself, which its run would release)
-                if !c.is_null() {
-                    held.push(c as usize);
-                }
-                if (*imp).m_keep_alive != 0 {
-                    held.push(t as usize);
-                }
+    }
+    held
+}
+
+/// The unfinished task `t`, whose lock the calling thread has, is in the table of a session that's over: it gives up its closure and its reference to itself, which are `held` then, and leaves
+/// the table.
+unsafe fn gives_up(t: *mut lean_task_object, held: &mut Vec<usize>) {
+    // SAFETY: T3: its imp is this thread's.
+    unsafe {
+        let imp = imp_of(t);
+        // (a dead one has given them up: whoever has the list that it's in frees it)
+        if (*imp).m_deleted == 0 {
+            (*imp).m_deleted = ABANDONED;
+            let c = unmarked((*imp).m_closure.swap(null_mut(), Ordering::AcqRel));
+            // (the closure's one reference, or the task's own to itself, which its run would release)
+            if !c.is_null() {
+                held.push(c as usize);
+            }
+            if (*imp).m_keep_alive != 0 {
+                held.push(t as usize);
             }
         }
     }
-    Some(held)
+    // (last: whoever finds that it's no session's finds no closure either)
+    crate::session::task_finished(t as usize);
 }
 
 /// The dead task `t` is freed, or whoever has it frees it. What it alone kept, its value or the closure that it hasn't run, is
@@ -3291,6 +3323,104 @@ pub(crate) mod tests {
                 }
             },
         );
+    }
+
+    /// A new promise, shared, and its task.
+    fn a_promise() -> (*mut lean_object, *mut lean_object) {
+        // SAFETY: a fresh promise, lent for its task.
+        unsafe {
+            let p = lean_io_promise_new();
+            lean_mark_mt(p);
+            (p, lean_io_promise_result_opt(p))
+        }
+    }
+
+    /// spec 044 FR39: a session is over, and about to give up its tasks that wait, when the promise of one of them is resolved. That one could run now, and never does: whoever found it has it give up its closure right
+    /// there, and leaves the task to its last owner. (Before that the promise's end waited until all of them were given up.)
+    #[test]
+    fn what_could_run_as_its_session_is_over_never_does() {
+        alone("what_could_run_as_its_session_is_over_never_does", || {
+            static RAN: AtomicBool = AtomicBool::new(false);
+            fn runs() -> usize {
+                RAN.store(true, Ordering::Release);
+                1
+            }
+            lean_init_task_manager_using(1);
+            for (sync, keeps_itself) in [(false, false), (true, false), (false, true), (true, true)]
+            {
+                let (promise, result) = a_promise();
+                let s = Session::new();
+                // SAFETY: a fresh closure and the promise's task, moved into the new one.
+                let waits = || unsafe {
+                    lean_task_map_core(closure(runs), result, 0, sync, keeps_itself) as usize
+                };
+                let t = s.run(waits).unwrap() as *mut lean_object;
+                let ends = move || s.end();
+                let mut ended = None;
+                while_one_is_at(
+                    Stop::GivesUp,
+                    || ended = Some(slean_base::thread::spawn(ends)),
+                    // SAFETY: the promise is resolved and released once; `t` is this thread's, and has no value.
+                    || unsafe {
+                        lean_dec(lean_io_promise_resolve(lean_box(0), promise));
+                        lean_dec(promise);
+                        let imp = imp_of(lean_to_task(t));
+                        assert!((*imp).m_closure.load(Ordering::Acquire).is_null());
+                        assert_eq!((*imp).m_deleted, UNLINKED);
+                    },
+                );
+                ended.unwrap().join().unwrap();
+                assert_eq!(crate::session::census().2, 0, "no task carries it");
+                // SAFETY: an owned task.
+                unsafe { lean_dec(t) };
+            }
+            assert!(
+                !RAN.load(Ordering::Acquire),
+                "a task of a session that's over ran"
+            );
+        });
+    }
+
+    /// spec 010 FR86: whoever ends a session waits for nobody who has another session's task: he takes the lock of each of its own by itself. (Red first: he took all 256, for which he waited until each of them was free
+    /// at once, and everybody else for him.)
+    #[test]
+    fn who_ends_a_session_waits_for_no_other_s_task() {
+        alone("who_ends_a_session_waits_for_no_other_s_task", || {
+            static HAS_ENDED: AtomicBool = AtomicBool::new(false);
+            lean_init_task_manager_using(1);
+            let (promise, result) = a_promise();
+            let s = Session::new();
+            // SAFETY: a fresh closure and the promise's task, moved into the new one.
+            let waits =
+                || unsafe { lean_task_map_core(closure(|| 1), result, 0, false, false) as usize };
+            let t = s.run(waits).unwrap() as *mut lean_task_object;
+            // (one with another lock)
+            let mut others = Vec::new();
+            let other = loop {
+                let (p, of_p) = a_promise();
+                others.extend([p, of_p]);
+                // SAFETY: a promise's task.
+                let of_p = unsafe { lean_to_task(of_p) };
+                if lock_index(of_p) != lock_index(t) {
+                    break of_p;
+                }
+            };
+            let its = lock_of(other);
+            let ends = slean_base::thread::spawn(move || {
+                s.end();
+                HAS_ENDED.store(true, Ordering::Release);
+            });
+            until("the session has ended", || {
+                HAS_ENDED.load(Ordering::Acquire)
+            });
+            drop(its);
+            ends.join().unwrap();
+            others.extend([promise, t as *mut lean_object]);
+            for o in others {
+                // SAFETY: owned references.
+                unsafe { lean_dec(o) };
+            }
+        });
     }
 
     /// spec 010 FR107: `b`, a `bind`, finds its inner task without a value, and that one ends before `b` waits for it. Then `b` can run at

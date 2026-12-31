@@ -24,19 +24,19 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `98bae32b` |
+| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `d24d9458` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `Act.dep`, `LFr.adds` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
 | `Act.retTask`, `LFr.looked` | `engines/slean-rt-core/src/task.rs` `task_bind_fn1` | `ea0ccada` |
-| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `b1a79276` |
+| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `f19854fe` |
 | `LFr.runs`, one above the other: the `sync` ones after an end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_begun` | `29ecf322` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `ca45f219` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `5ee6de9b` |
 | `begins`, or it's dead | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
 | `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3adbe2ec` |
-| `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `89f55d32` |
-| `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
+| `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `c41ffbd7` |
+| `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `00ce2f93` |
 | `end_`: a `sync` one begins in that step | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::those_that_waited_go_on` | `ca1147c8` |
 | `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `d9a1d4bb` |
