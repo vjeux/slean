@@ -68,6 +68,12 @@ pub(crate) fn evaluates() -> bool {
     !INNERMOST.get().is_null()
 }
 
+/// spec 010 FR124: the calling thread, which has nothing to do for now, lets go of its second stacks, each with all that the deepest evaluation on it took.
+/// (One that it runs on isn't among them.)
+pub(crate) fn give_back() {
+    drop(FREE.take());
+}
+
 /// Runs `f` on a second stack of this thread: what it returns, or `None` when [`leave`] left it. A panic
 /// goes on on this stack.
 pub fn evaluate<R>(f: impl FnOnce() -> R) -> Option<R> {

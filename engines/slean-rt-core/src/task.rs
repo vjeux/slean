@@ -865,6 +865,7 @@ impl TaskManager {
                         if what & (GIVES_BACK | SWEEPS) != 0 {
                             // (what a deep task used of the stack)
                             crate::stack_overflow::give_back_stack();
+                            crate::second_stack::give_back();
                             let pending = crate::alloc::collect_all_free();
                             collected = Instant::now();
                             if what & SWEEPS != 0 {
@@ -876,6 +877,7 @@ impl TaskManager {
                     Next::Idle => {
                         run_idle_hooks();
                         crate::stack_overflow::give_back_stack();
+                        crate::second_stack::give_back();
                         let pending = crate::alloc::collect();
                         collected = Instant::now();
                         mine.idle_at = pending.then(|| collected + purge_after);
