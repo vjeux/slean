@@ -949,7 +949,7 @@ fn a_stream_leaves_a_worker_that_something_stays_behind_in() {
                  elab \"spins\" : tactic => goes_on spin\n\
                  elab \"leaves_a_thread\" : tactic => beside (goes_on spin)\n\
                  elab \"leaves_a_task\" : tactic => beside (goes_on spin) .default\n\
-                 elab \"leaves_a_full_stack\" : tactic => beside (do while !(\u{2190} IO.checkCanceled) do IO.sleep 10; goes_on deep)\n\
+                 elab \"leaves_a_full_stack\" : tactic => beside (do (do while !(\u{2190} IO.checkCanceled) do IO.sleep 10); goes_on deep)\n\
                  elab \"ends_and_spins\" : tactic => do beside ends_it; goes_on spin\n\
                  elab \"writes_and_spins\" : tactic => do beside writes; goes_on spin\n";
     let dir = Dir::new("spins");
