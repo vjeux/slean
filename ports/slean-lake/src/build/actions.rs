@@ -972,6 +972,9 @@ pub(crate) fn compile_lean_module_at(
             if let Some(making) = making {
                 making.is_run_by((&s(&lean), &args, &env), imports);
             }
+            let commands = making.and_then(|making| making.commands());
+            let given = commands
+                .and_then(|file| given_its_commands(log, (&s(&lean), &args, &env), file, imports));
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
@@ -985,23 +988,27 @@ pub(crate) fn compile_lean_module_at(
                 let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
                 ahead.or_else(|| worker_output(&s(&lean), &args, &env))
             };
-            let out =
-                crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
-                    Some(out) => {
-                        log.push(
-                            crate::util::elog::TRACE,
-                            &crate::util::proc::cmd_log(&spawn_args),
-                        );
-                        Ok(out)
+            let out = match given {
+                Some(out) => out?,
+                None => crate::build::lake_workers::schedule::with_priority(priority, || {
+                    match ran() {
+                        Some(out) => {
+                            log.push(
+                                crate::util::elog::TRACE,
+                                &crate::util::proc::cmd_log(&spawn_args),
+                            );
+                            Ok(out)
+                        }
+                        None => {
+                            let run = || {
+                                let nothing = LOption::none();
+                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                            };
+                            crate::build::lake_workers::with_imports(imports, run)
+                        }
                     }
-                    None => {
-                        let run = || {
-                            let nothing = LOption::none();
-                            crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
-                        };
-                        crate::build::lake_workers::with_imports(imports, run)
-                    }
-                })?;
+                })?,
+            };
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
@@ -1023,6 +1030,39 @@ pub(crate) fn compile_lean_module_at(
             }
         })
     })
+}
+
+/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. None
+/// where something of that is refused: then it's to run as any other. (It has a process of its own: code that other runs have had compiled in this one tells nobody what it reads.)
+fn given_its_commands(
+    log: &mut Log,
+    (lean, args, env): (&str, &[String], &[(&str, String)]),
+    file: &Path,
+    imports: u64,
+) -> Option<Result<lean_types::init::system::io::Output, Failed>> {
+    let commands = slean_base::env::SLEAN_INTERNAL_COMMANDS.name;
+    let env: Vec<(&str, String)> = (env.iter().cloned())
+        .chain([(commands, file.to_str()?.to_string())])
+        .collect();
+    let spawn_args = spawn(lean, args.to_vec(), env);
+    let nothing = LOption::none();
+    let run = || crate::util::proc::raw_proc_in(log, &spawn_args, true, &nothing);
+    let out = crate::build::lake_workers::with_imports(imports, run);
+    if let Ok(out) = &out
+        && out.exit_code() == slean_base::exit_code::NOTHING_IS_GIVEN as u32
+    {
+        slean_base::eprintln!(
+            "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
+             Please tell us: https://github.com/vjeux/slean/issues",
+            file.display()
+        );
+        return None;
+    }
+    log.push(
+        crate::util::elog::TRACE,
+        &crate::util::proc::cmd_log(&spawn_args),
+    );
+    Some(out)
 }
 
 /// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.
