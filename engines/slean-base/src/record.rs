@@ -697,14 +697,16 @@ mod tests {
         .into();
         let others = || -> Vec<String> { all.iter().filter_map(moved).collect() };
         assert_eq!(others(), [""; 0]);
-        // that there's nothing isn't what's said where a file stands in the way: who was told why is told something else now
+        // that there's nothing isn't what's said where a file stands in the way: who was told why is told something else now. (Windows says there, too, that there's nothing.)
         write("below", "x");
-        let of_it = others();
-        assert!(of_it.len() == 5 && of_it.iter().all(|other| other.ends_with(" below/it")));
+        let (of_it, refuses) = (others(), !cfg!(windows));
+        assert_eq!(of_it.len(), if refuses { 5 } else { 0 });
+        assert!(of_it.iter().all(|other| other.ends_with(" below/it")));
         let is_refused = ask(Is, "below/it");
         assert_eq!(moved(&is_refused), None);
         std::fs::remove_file(dir.join("below")).unwrap();
-        assert!(others().is_empty() && moved(&is_refused).is_some());
+        assert!(others().is_empty());
+        assert_eq!(moved(&is_refused).is_some(), refuses);
         // (nor is it what a program gets where slean has something in the place of a file)
         for (what, of) in [
             (Holds, "served"),
