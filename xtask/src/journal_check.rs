@@ -182,6 +182,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         || root.join("target/slean-toolchain/bin/lean"),
         PathBuf::from,
     );
+    // (each run has a directory of its own)
+    let bin = std::path::absolute(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     let read = |f: &str| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"));
     let mut all = Vec::new();
     for p in &args.positional {
