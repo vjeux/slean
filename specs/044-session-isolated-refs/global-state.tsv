@@ -2329,7 +2329,7 @@ slean-leanobj	print	NAME_M	lazy	immutable	LeanLazy closed term: built once from 
 slean-leanobj	print	NAME_X	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-leanobj	replace	REPLACE_CACHES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (replace's caches)
 slean-meta-arena	MCtxId::default	NEXT	atomic	process	a counter making metavariable context ids unique
-slean-olean	archive::key_of	SEED	once	immutable	the seed of the process's path keys, drawn once
+slean-olean	archive::key_of	SEED	static	immutable	the seed of the process's path keys, drawn once
 slean-olean	archive	MAPPED	atomic	process	how many regions the process has mapped, against the number it may have
 slean-olean	archive::most_mapped	MOST	once	process	how many regions the process may map, read once of /proc/sys/vm/max_map_count
 slean-olean	file	OPENED	lock	process	the versions of the files this process opened last (spec 017 FR2), by file: what one holds is read of the file there now, and a version forgotten gets another number
@@ -2365,7 +2365,7 @@ slean-olean-abi	reader	RECORDED	atomic	process	whether something is recorded of 
 slean-olean-abi	reader::Read::new	READS	atomic	process	a counter numbering the reads of files, so that what is learnt of one is noted at that one
 slean-olean-abi	reader::dep_cache	C	lock	immutable	the last dependency list's views, keyed by its regions, which stay: the same views whatever ran before
 slean-olean-abi	reader::first_changed	CHECKS	atomic	process	a counter that spreads the checks of imports begun together over their files: the same answers whatever ran before
-slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
+slean-olean-abi	reader	SHARED	static	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
 slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's walks of files read into, holding nothing between uses
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
