@@ -56,7 +56,7 @@ or doesn't come to, the walk reads.
 | `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `1489661f` |
 | the same: what it says of each part | `ports/slean-lean/src/env/import_walk.rs` `Record::read` | `aa3acc87` |
 | the same: of the very pack that's asked, at this path | `ports/slean-lean/src/env/import_walk.rs` `Record::there` | `331140d9` |
-| the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `34664da6` |
+| the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `ef71faf6` |
 | who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `each_import` | `d0a0b5a1` |
 | the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
