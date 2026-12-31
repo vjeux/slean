@@ -35,6 +35,7 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+mod early_roots;
 mod elsewhere;
 #[cfg(target_os = "linux")]
 mod few_files;
@@ -8468,6 +8469,20 @@ fn step_183(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 187 of [`run`].
+fn step_187(check: &Check) -> Result<(), String> {
+    // 187. Executables that need their whole library (spec 031 FR151): see [`early_roots`].
+    let dir = check.scratch.join("early-roots");
+    let wrong = early_roots::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        187,
+        "an executable's root runs before what the executable needs is made, where nobody can tell (spec 031 FR151)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 186 of [`run`].
 fn step_186(check: &Check) -> Result<(), String> {
     // 186. One store of packages for a workspace of stock Lake's and one of slean's (spec 017 FR64): see [`shared_store`].
@@ -9098,6 +9113,7 @@ const STEPS: &[Step] = &[
     (182, step_182),
     (183, step_183),
     (186, step_186),
+    (187, step_187),
     (172, step_172),
     (177, step_177),
     (174, step_174),
@@ -9267,7 +9283,10 @@ fn provider_hashes_by_order(s: &str) -> String {
 /// DEC-7, DEC-9), as slean-oracle compares them. A `.slean`'s parts are written under `tmp`.
 fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(), String> {
     use slean_olean::image::Image;
-    std::fs::create_dir_all(tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    // (`module` as a path: `In/Its/Own`)
+    let of = tmp.join(module);
+    let of = of.parent().unwrap_or(tmp);
+    std::fs::create_dir_all(of).map_err(|e| format!("{}: {e}", of.display()))?;
     for part in ["", ".server", ".private"] {
         let name = format!("{module}.olean{part}");
         let bytes = std::fs::read(ours.join(&name))

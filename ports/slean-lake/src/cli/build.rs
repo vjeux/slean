@@ -606,6 +606,10 @@ pub fn build_specs(
     log: Obj,
 ) -> Obj {
     let mut log = log;
+    let infos = specs
+        .iter()
+        .map(|s| s.ctor().expect("a BuildSpec").field(0));
+    crate::build::early::asked_for(store, infos);
     let mut jobs = Vec::with_capacity(specs.len());
     for s in specs.iter() {
         let r = build_spec_fetch(s.clone(), fetch.clone(), pkg, stack, store, ctx, log);

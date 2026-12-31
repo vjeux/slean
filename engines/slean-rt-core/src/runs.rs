@@ -264,3 +264,14 @@ pub fn asks_to_write(path: &Path) -> Result<(), String> {
     effect_on(crate::session::resolve(path).as_deref().unwrap_or(path));
     Ok(())
 }
+
+/// [`asks_to_write`] for the run's own result, which nobody but slean's code writes, behind its last command: where `path` is what its options name, one that changes nothing else outside (spec 044
+/// FR62) writes that all the same, and doesn't leave.
+pub fn asks_to_write_its_result(path: &Path) -> Result<(), String> {
+    let at = crate::session::resolve(path);
+    match own_files(|own| own.has(at.as_deref().unwrap_or(path))) {
+        true if crate::session::writes_its_own() => Ok(()),
+        true => Err(IS_OVER.into()),
+        false => asks_to_write(path),
+    }
+}

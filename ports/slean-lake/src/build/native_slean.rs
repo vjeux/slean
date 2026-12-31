@@ -565,6 +565,21 @@ impl Making {
         }
     }
 
+    /// The one of the module `m` ahead of its turn (spec 031 FR151): in the package's library directory itself, for the module's own may not be there yet. None where that one isn't, either.
+    pub(crate) fn early(m: &Obj) -> Option<Making> {
+        let dir = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
+        let own = path(&output_file(&md::olean_file(m.clone())));
+        let made = slean_base::replace::beside(&dir.join(own.file_name()?));
+        clear_once(&dir);
+        dir.is_dir().then(|| Making {
+            made,
+            own,
+            setup: OnceLock::new(),
+            by: OnceLock::new(),
+            refused: OnceLock::new(),
+        })
+    }
+
     /// The module made once more as this one was, under another name; none where nobody knows by what it was made.
     pub(crate) fn again(&self) -> Option<Making> {
         let ((lean, args, env), imports) = self.by()?;

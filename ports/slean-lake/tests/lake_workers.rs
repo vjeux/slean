@@ -541,6 +541,7 @@ fn session(
     _args: &[String],
     _env: &[(String, String)],
     _run: Option<&slean_rt::runs::Run>,
+    _begun: Option<lake_workers::Begun<'_>>,
 ) -> Option<lake_workers::Here> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
     Some(lake_workers::Here::Ran(lake_workers::Ran {

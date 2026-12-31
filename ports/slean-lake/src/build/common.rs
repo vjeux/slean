@@ -652,12 +652,12 @@ pub(crate) fn saved(text: &[u8]) -> std::option::Option<Obj> {
     parse_metadata_fast(std::str::from_utf8(text).ok()?)
 }
 
-/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for two things of which its record says what its run asked: the modules that it imports, and what its library
-/// `needs`. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, which is called `needs`, and the hash of `imports` last.)
-pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, needs: &str) -> bool {
+/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for what's `asked`: two things of which its record says what its run asked, the modules that it imports (`imports`), and what its library
+/// needs. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, whose name the library says, and the hash of `imports` last.)
+pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, asked: &[&str]) -> bool {
     let now = serialize(LArray::cast_ref(trace::fields(dep_trace).1));
     let was = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
-    let is_asked = |of: &Json| is_named(of, "imports") || is_named(of, needs);
+    let is_asked = |of: &Json| asked.iter().any(|name| is_named(of, name));
     let text = |caption: &LString, value: &Json| {
         let value = match (caption.as_str(), value.view()) {
             ("deps", JsonView::Arr { elems }) => {
