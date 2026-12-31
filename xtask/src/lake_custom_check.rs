@@ -113,6 +113,8 @@ fn run_lake(exe: &Path, dir: &Path, args: &[&str]) -> Result<Outcome, String> {
     let o = users_command(exe)
         .args(args)
         .current_dir(dir)
+        // (else slean builds a module that stays now and then all the same, by chance, to see whether that's right: spec 043 FR34)
+        .env("SLEAN_DEBUG", "none-again")
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
