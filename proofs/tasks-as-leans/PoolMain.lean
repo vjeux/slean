@@ -85,6 +85,8 @@ def byHand : List (String × Prog) := [
   ("a session ends while something of its lies in a pocket", { main := [.queue 0, .queue 2, .leaves 1], tasks := #[{ queue := 1, ops := [.queue 1, .forever] }, { queue := 1 }, {}], most := #[1, 2] }),
   -- the second one waits, and has no pocket then; it gets one again while somebody is on his way for what the first one has queued, and puts there what it queues
   ("one comes back from a wait while another one is asked for, and relies on that one", { main := [.queue 0, .resolve 3], tasks := #[{ ops := [.queue 1, .queue 2, .forever] }, { ops := [.wait 3, .queue 4, .forever] }, { ops := [.forever] }, {}, {}], seats := 4, most := #[4] }),
+  -- one looks on beside the chain, for good; meanwhile the second one goes on after a wait, gets a pocket, and puts there what it lets begin, which relies on that one
+  ("one comes back from a wait beside a chain without an end", { main := [.queue 0, .queue 1, .resolve 3], tasks := #[{ ops := [.chain] }, { ops := [.wait 3, .queue 2, .forever] }, {}, {}], seats := 4, most := #[4] }),
   ("an end sets two free", { main := [.queue 0], tasks := #[{ frees := [1, 2] }, { ops := [.until_ 2] }, { ops := [.until_ 1] }] }),
   ("two ends set two free each", { main := [.queue 0, .queue 1], tasks := #[{ frees := [2, 3] }, { frees := [4] }, { ops := [.until_ 3] }, { ops := [.until_ 2] }, {}], seats := 2, most := #[2] })]
 
@@ -106,6 +108,7 @@ def forms : List (String × Form) := [
   ("control: a worker that finds nothing as the process ends looks into no pocket before it leaves", { leavesPockets := true }),
   ("control: one that lies on the list and was told something meanwhile forgets the pocket", { forgetsIfTold := true }),
   ("control: who has come goes by how many pockets there were when it was asked for", { countsEarly := true }),
+  ("control: who looks on goes by how many pockets there were when it began", { looksAtTheseOnly := true }),
   ("nobody asks for its turn where a claim waits for a seat", { neverAsks := true }),
   ("control: the same, and pockets are counted as claims", { neverAsks := true, countsPockets := true })]
 

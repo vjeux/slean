@@ -12,7 +12,7 @@ then `.lake/build/bin/pool FROM COUNT MOST [FORM]`.
 step is one access of these, and what it does by itself after that. A hold of the lock is several steps, since others look at what's said there and at the pockets meanwhile.
 
 **What's asked of every state that can be reached:**
-* once nobody has anything to do any more but tasks that go on for ever, no pocket is full, and no claim is left that may run (`left`); in a program by itself (one queue, which lets no more run than there are seats) no claim is left at all;
+* once nobody has anything to do any more but tasks that go on for ever, and whoever looks on beside a chain of small ones that does (`Op.chain`), no pocket is full, and no claim is left that may run (`left`); in a program by itself (one queue, which lets no more run than there are seats) no claim is left at all;
 * once the process has ended, no worker sleeps that hasn't left;
 * and nobody goes round and round without a task's doing anything (`rounds`).
 
@@ -45,6 +45,9 @@ inductive Op where
   /-- `main` alone: the process ends, and waits for all workers. (`true`: what's queued begins by that. As if there were idle workers for it.) -/
   | shut (begins : Bool)
   | forever
+  /-- It's one of a chain that has no end: each lets the next one begin, which lies in its pocket, and its worker goes on with that. They're so small that whoever looks there finds another one each time. (For programs with a seat for each task: a chain
+  goes by the lock where a claim waits for one. It also does between a claim's being listed and somebody's being asked for it, and that isn't here.) -/
+  | chain
 deriving BEq, Hashable, Repr, Inhabited
 
 structure Task where
@@ -89,6 +92,8 @@ structure Form where
   forgetsIfTold : Bool := false
   /-- Who has come goes by how many pockets there were when it was asked for. -/
   countsEarly : Bool := false
+  /-- Who looks on goes by how many pockets there were when it began. -/
+  looksAtTheseOnly : Bool := false
   /-- The system may refuse a thread, so often. -/
   refuses : Nat := 0
 deriving Repr, Inhabited
@@ -177,6 +182,8 @@ structure Th where
   has : Nat := 0
   /-- What lies there. -/
   pocket : Option Tid := none
+  /-- It runs a chain, whose next one lies there: another one each time that somebody looks. -/
+  chain : Bool := false
   /-- How many pockets there were when it was asked for, where that matters. -/
   noted : Nat := 0
   isCounted : Bool := true
@@ -219,6 +226,9 @@ def S.taken (s : S) : Nat := s.threads.foldl (fun n t => if t.seat = 1 then n + 
 def S.takenOf (s : S) (q : Nat) : Nat := s.threads.foldl (fun n t => if t.seat = 1 && t.queue = q then n + 1 else n) 0
 def S.claimsOf (s : S) (q : Nat) : Nat := (s.claims.filter (queueOf p · = q)).length
 def S.pockets (s : S) : Nat := s.threads.foldl (fun n t => if t.pocket.isSome then n + 1 else n) 0
+
+/-- `Pocket::is_full`. -/
+def Th.isFull (t : Th) : Bool := t.pocket.isSome || t.chain
 
 /-- `All::pockets`: they go up to the highest that somebody has. -/
 def S.numbers (s : S) : Nat := s.threads.foldl (fun n t => max n t.has) 0
@@ -376,7 +386,7 @@ def step (s : S) (i : Nat) : List S :=
     | none =>
       if s.isOver then go s (if f.leavesPockets then [.leaves] else says ++ allEmpty ++ [.leaves]) else
       if th.told ≠ 0 then isTold s else
-      if !th.hasLooked && s.claims.isEmpty && s.coming = 0 then go (me { s with coming := s.coming + 1 } fun t => { t with hasLooked := true, isCounted := true, noted := if f.countsEarly then s.numbers else 0 }) (says ++ [.unlocks, .looksOn s.numbers]) else
+      if !th.hasLooked && s.claims.isEmpty && s.coming = 0 then go (me { s with coming := s.coming + 1 } fun t => { t with hasLooked := true, isCounted := true, noted := if f.countsEarly then s.numbers else 0 }) (says ++ [.unlocks, .looksOn (if f.looksAtTheseOnly then s.numbers else 0)]) else
       let s := me { s with sleepers := s.sleepers ++ [i] } fun t => { t with woken := 0, wasComing := false }
       let (s, l) := s.looksIn p f false
       go s (says ++ [.unlocks] ++ l ++ if th.wasComing && !f.liesDownBlind then [.after pockets true] else [.sleeps])
@@ -393,7 +403,7 @@ def step (s : S) (i : Nat) : List S :=
     let s := me s fun t => { t with owes := false }
     if f.asksNobody then go s [] else go s [if s.sComing = 0 then .wakesPocket else .wakesOwed]
   | .wakesAll :: _ => go s [if s.sComing = 0 then .wakesPocket else .wakesOwed]
-  | .wakesPocket :: _ => go s [if th.pocket.isSome then .hold .sees else .wakesOwed]
+  | .wakesPocket :: _ => go s [if th.isFull then .hold .sees else .wakesOwed]
   | .wakesOwed :: _ => go s (if s.sOwed > 0 then [.hold .looks] else [])
   | .starts w alone :: _ =>
     let gives := go (s.set w fun t => { t with mic := [.hold .gets] }) []
@@ -402,12 +412,15 @@ def step (s : S) (i : Nat) : List S :=
   | .after n lies :: _ => go s (if s.sComing = 0 then [.afterAt 1 n lies] else if lies then [.sleeps] else [])
   | .afterAt j n lies :: _ =>
     if j > n then go s (if lies then [.sleeps] else []) else
-    if s.threads.any fun t => t.has = j && t.pocket.isSome then go s [.hold (if lies then .getsUp else .sees)] else go s [.afterAt (j + 1) n lies]
+    if s.threads.any fun t => t.has = j && t.isFull then go s [.hold (if lies then .getsUp else .sees)] else go s [.afterAt (j + 1) n lies]
   | .sleeps :: _ => if th.woken = 0 then [] else go (me s fun t => { t with isCounted := th.woken = 1, hasLooked := t.hasLooked && th.woken ≠ 1, woken := 0 }) [.hold .gets]
-  | .looksOn pockets :: _ =>
+  | .looksOn those :: _ =>
     if s.sOwed > 0 then go s [.hold .gets] else
-    let takes := (List.range n).filterMap fun w => if (s.th w).has ≤ pockets then (s.th w).pocket.map fun c => (w, c) else none
-    if takes.isEmpty then go s [.hold .gets] else takes.flatMap fun (w, c) => go (s.set w fun t => { t with pocket := none }) [.hold (.took c)]
+    let its := (List.range n).filter fun w => !f.looksAtTheseOnly || (s.th w).has ≤ those
+    let takes := its.filterMap fun w => (s.th w).pocket.map fun c => (w, c)
+    -- (as long as others fill their pockets again and again it goes on looking, for good if they have no end)
+    if takes.isEmpty then if its.any fun w => (s.th w).chain then [] else go s [.hold .gets] else
+    takes.flatMap fun (w, c) => go (s.set w fun t => { t with pocket := none }) [.hold (.took c)]
   -- (it has a pocket: its task computed)
   | .goesOnWith own :: _ => match th.pocket with
     | none => go s [.mayGoOn own]
@@ -448,6 +461,8 @@ def step (s : S) (i : Nat) : List S :=
         let (s, now) := if begins then ({ s with queued := s.queued.map fun _ => [] }, s.queued.toList.flatten) else (s, [])
         next { s with isOver := s.isOver } ((if now.isEmpty then [] else [.owes now]) ++ [.hold .over, .waitsForAll])
       | .forever => []
+      -- (the first one that it lets begin: it asks who comes for that)
+      | .chain => if th.chain || th.has = 0 then [] else [(me s fun t => { t with chain := true, owes := true, mic := [.wakes] }).tidy p i]
     | [] =>
       if i = 0 then [] else
       -- its end: what it sets free is queued, and the first that begins of its own queue is its own

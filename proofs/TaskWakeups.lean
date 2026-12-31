@@ -8,7 +8,8 @@ has the rules as the code has them, for any number of threads and claims and any
 * As long as something is owed, a thread is on its way to the workers' lock, or none may run, or only the clock allows one and one that sleeps looks by it, or the system gives no thread, nobody sleeps, and a task computes, whose worker takes the
   claim as it ends (`somebody_sees_to_it`). Once nobody is on its way any more, that's how it is (`nothing_is_left`).
 * One claim at a time may lie in the pocket of the worker whose task has let it begin, which needs no lock. As long as it does, that worker has yet to ask who comes, or somebody is on his way, or somebody who was has yet to look there. So once
-  all of these are through, the pocket is empty. And whoever is on his way gets somewhere, whatever that worker's task does (`each_round_gets_on`).
+  all of these are through, the pocket is empty. And whoever is on his way gets somewhere, whatever that worker's task does (`each_round_gets_on`), also one that
+  looks on beside others that fill their pockets again and again (`who_looks_on_comes`).
 * A worker whose task ends goes on without a look at the lock where it has claimed the next task of its queue. It does so only where there's a seat for each claim and for each module that one is kept for, and a thread that comes: so it takes nobody's
   (`who_goes_on_takes_nobodys_seat`), and where a claim waits for a seat or a thread, it asks (`who_ends_a_task_asks`).
 * Where no seat is free, a claim of a program by itself gets one all the same, unless enough workers come anyway (`says_no_only_where_enough_come`): each of its tasks that has begun has a worker in Lean's runtime, so another one may wait for it.
@@ -44,7 +45,7 @@ The functions that this is about, as they were when it was last read against the
 | `seesTo`: `is_any` says that something lies in a pocket | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_for` | `b4a59a02` |
 | `empties` | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties` | `22f96cb2` |
 | `empties`, of one worker's | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties_one` | `110c11d5` |
-| `isTaken` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_once` | `e6f16221` |
+| `isTaken`; `Looks.comesAfter`: what he does at one look | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_once` | `e6f16221` |
 | `goesOn`, and `puts`: its next one, where it had something in its pocket | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `cc09d0d2` |
 | `puts` | `engines/slean-rt-core/src/task_workers.rs` `Pocket::puts` | `116a062f` |
 | `goesOn`, `isTaken`, `empties` | `engines/slean-rt-core/src/task_workers.rs` `Pocket::takes` | `0966d406` |
@@ -62,7 +63,7 @@ The functions that this is about, as they were when it was last read against the
 | `owed`, `busy`: a claim is a worker's | `engines/slean-rt-core/src/task_workers.rs` `All::takes` | `ccebf725` |
 | `owed`, `busy`: a task has ended | `engines/slean-rt-core/src/task_workers.rs` `All::ends` | `ba58ecbb` |
 | `may` | `engines/slean-rt-core/src/task_workers.rs` `All::next` | `6c74ba77` |
-| `Numbers.isTight` | `engines/slean-rt-core/src/task_workers.rs` `Pool::says` | `36a5e23c` |
+| `Numbers.isTight`; `Looks.many`: how many pockets there are, said in each hold in which one is given out | `engines/slean-rt-core/src/task_workers.rs` `Pool::says` | `36a5e23c` |
 | `Numbers.noSeat`; `may`; `Its.saysNo` | `engines/slean-rt-core/src/task_workers.rs` `All::has_seat` | `5e343c94` |
 | `Its.sit` | `engines/slean-rt-core/src/task_workers.rs` `All::count` | `c325f3c5` |
 | `Its.running` | `engines/slean-rt-core/src/task_queue.rs` `Queue::running` | `cbdaf6db` |
@@ -90,8 +91,7 @@ inductive Lies where
   | relied
 deriving DecidableEq
 
-/-- What the workers' lock guards (`All`), what its threads are at, and the pocket of one worker, whichever that is. (What the others have in theirs may come among the claims at any time:
-so what's proved of this one holds of each.) -/
+/-- What the workers' lock guards (`All`), what its threads are at, and one pocket, by its number, whoever has that. (What lies in the others may come among the claims at any time: so what's proved of this one holds of each.) -/
 structure State where
   /-- The claims that no thread has yet (`All::owed`). -/
   owed : Nat := 0
@@ -201,10 +201,10 @@ inductive Does : State → State → Prop where
 /-- What the threads do, the tasks, the clock and the system, in any order. -/
 inductive Step : State → State → Prop where
   /-- One that was woken or started has the lock. (Whatever has changed by its own doing changes what `next` says.) At the end of its hold it says that it's on its way no more, and has yet to look into the pocket. (One
-  that looks on for a moment is on its way all the while.) -/
+  that looks on is on its way all the while.) -/
   | comes {s s'} (c : 0 < s.coming) (d : Does { s with coming := s.coming - 1 } s') : Step s (looks { s' with lookers := s'.lookers + 1 })
   | other {s s'} (c : 0 < s.others) (m : May) (d : Does { s with others := s.others - 1, may := m } s') : Step s (looks s')
-  /-- Another one looks on for a moment, before it sleeps, and is on its way by that. -/
+  /-- Another one looks on, before it sleeps, and is on its way by that: for a moment, or for as long as others fill their pockets (`who_looks_on_comes`). -/
   | looksOn {s} (c : 0 < s.others) (n : s.owed = 0) (o : s.coming = 0) : Step s { s with others := s.others - 1, coming := 1 }
   /-- `wakes`. -/
   | asks {s} (c : 0 < s.others) : Step s (looks { s with others := s.others - 1 })
@@ -246,10 +246,11 @@ inductive Step : State → State → Prop where
   | findsNothing {s} (l : 0 < s.lookers) (p : s.pocket = .nothing) : Step s { s with lookers := s.lookers - 1 }
   /-- or something lies here, or in another pocket that it looks into before this one: it sees to that with the lock. -/
   | findsSome {s} (l : 0 < s.lookers) (isFree : Bool) (n : Nat) (m : May) : Step s (seesTo { s with lookers := s.lookers - 1 } isFree n m)
-  /-- One that lies on the list of those that sleep by then, or was told something meanwhile (`slept` less are there), is on its way again itself, unless somebody is. With no seat free all that lies in pockets is owed first. -/
-  | findsSomeAsleep {s} (l : 0 < s.lookers) (slept : Nat) (w isFree : Bool) (n : Nat) :
-      Step s (if 0 < s.coming then { s with lookers := s.lookers - 1 }
-              else { (if isFree then s else empties s n) with lookers := s.lookers - 1, sleepers := s.sleepers - slept, watches := w, coming := 1 })
+  /-- One that lies on the list of those that sleep by then, or was told something meanwhile (`slept` less are there), is on its way again itself, unless somebody is. With no seat free all that lies in pockets is owed first. (Or it passes this pocket
+  over, `isGiven`, and has found something in another one.) -/
+  | findsSomeAsleep {s} (l : Nat) (is : l = s.lookers ∨ l + 1 = s.lookers) (slept : Nat) (w isFree : Bool) (n : Nat) :
+      Step s (if 0 < s.coming then { s with lookers := l }
+              else { (if isFree then s else empties s n) with lookers := l, sleepers := s.sleepers - slept, watches := w, coming := 1 })
 
 inductive Reachable : State → Prop where
   | start : Reachable {}
@@ -441,6 +442,32 @@ theorem each_round_gets_on {r r' : Round} (h : r.next true = .inl r') : r'.toDo 
 /-- **Control.** If he left what lies in a pocket there (as was written first), he'd find the same each time: with no seat free, and something that's owed, for as long as that pocket's worker runs its task. -/
 theorem bug_he_goes_round_for_ever : ∃ r : Round, r.next false = .inl r := ⟨⟨1, 1, 0, false⟩, rfl⟩
 
+/-! ## Whoever looks on comes to the lock once something stays in a pocket
+
+One that looks on is on his way all the while (`looksOn`), and others rely on him. But he goes on with that for as long as pockets are filled and emptied, for good beside a chain of small tasks that has no end. So it has to be shown that he finds what's
+put into any pocket meanwhile, also into one that was given out since he began. -/
+
+/-- What he meets at one look after the other. -/
+structure Looks where
+  /-- How many pockets he looks into (`Pool::so_many`). -/
+  many : Nat → Nat
+  /-- Which claim lies there, by its number (`Pocket::turn`: another one each time that somebody puts one there), if one does. -/
+  lies : Nat → Nat → Option Nat
+
+/-- `looks_once`, again and again: one that's there at the look `t` and at the next one makes him take a claim, that one or one before it, and he comes to the lock with that. -/
+def Looks.comesAfter (l : Looks) (t : Nat) : Prop := ∃ k c, k < l.many t ∧ k < l.many (t + 1) ∧ l.lies t k = some c ∧ l.lies (t + 1) k = some c
+
+/-- **Theorem.** What stays in a pocket makes him come at the second look at the latest, whatever the others do. (`there`: whoever gets a pocket says how many there are by then in the same hold of the lock, and puts something there after that.) -/
+theorem who_looks_on_comes {l : Looks} {k c : Nat} (from_ : Nat) (there : ∀ t, from_ ≤ t → k < l.many t) (stays : ∀ t, from_ ≤ t → l.lies t k = some c) : l.comesAfter from_ :=
+  ⟨k, c, there _ (Nat.le_refl _), there _ (Nat.le_succ _), stays _ (Nat.le_refl _), stays _ (Nat.le_succ _)⟩
+
+/-- **Control.** If he went by how many there were when he began (as was written first), he'd never come: a chain of small tasks has the first pocket, with another claim at each look, and the second one was given out since. What lies there stays there. -/
+theorem bug_looks_into_as_many_as_there_were : ∃ l : Looks, (∀ t, l.many t = l.many 0) ∧ (∀ t, l.lies t 1 = some 0) ∧ ∀ t, ¬ l.comesAfter t := by
+  refine ⟨⟨fun _ => 1, fun t k => if k = 0 then some t else some 0⟩, fun _ => rfl, fun _ => rfl, fun t ⟨k, c, a, _, h, h'⟩ => ?_⟩
+  obtain rfl : k = 0 := by simpa using a
+  simp at h h'
+  omega
+
 /-! ## A program by itself gets a thread for each task that has begun
 
 Where every seat that's taken is one session's, and its queue lets no more tasks run than there are seats, no claim of its may wait for a task that ends: in Lean's runtime each of them has a worker, so any other task may wait for it, without a word to the
@@ -459,7 +486,7 @@ structure Its where
   pocket : Nat := 0
   /-- Or one here and one there. -/
   both : Nat := 0
-  /-- What lies in the pockets of those whose tasks run, or wait. -/
+  /-- What lies in the pockets of those whose tasks run. -/
   pockets : Nat := 0
   /-- What nobody has yet (`Row::claims`). -/
   claims : Nat := 0
@@ -533,9 +560,12 @@ end TaskWakeups
 #print axioms TaskWakeups.relied_on_one
 #print axioms TaskWakeups.bug_nobody_looks_after_coming
 #print axioms TaskWakeups.bug_says_it_after_the_pockets_were_emptied
+#print axioms TaskWakeups.bug_counts_the_pockets_before_it_says_so
 #print axioms TaskWakeups.bug_who_was_told_something_forgets_the_pocket
 #print axioms TaskWakeups.each_round_gets_on
 #print axioms TaskWakeups.bug_he_goes_round_for_ever
+#print axioms TaskWakeups.who_looks_on_comes
+#print axioms TaskWakeups.bug_looks_into_as_many_as_there_were
 #print axioms TaskWakeups.says_no_only_where_enough_come
 #print axioms TaskWakeups.says_no_where_no_more_run_than_may
 #print axioms TaskWakeups.bug_the_pockets_are_counted
