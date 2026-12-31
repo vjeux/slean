@@ -251,7 +251,7 @@ impl Dir {
 struct Life(AtomicU64);
 /// The session ended ([`Session::end`]).
 const ENDED: u64 = 1;
-/// The thread that runs the session goes on, in a session ended without it: a run that left ([`leave`]), or whose process was killed, goes on until its code has returned.
+/// The thread that runs the session goes on, in a session ended without it: a run that left ([`leave`]) or exited, or whose process was killed, goes on until its code has returned.
 const RUNS_ON: u64 = 2;
 /// That thread is done with the session ([`Session::run_over`]).
 const DONE: u64 = 4;
@@ -695,7 +695,7 @@ impl Session {
         self.idle.notify_all();
     }
 
-    /// The session's run left, or was stopped: the session ends now, and lets go of what it holds only after its thread is
+    /// The session's run left, was stopped or has exited: the session ends now, and lets go of what it holds only after its thread is
     /// done too ([`Session::run_over`]). That one makes tasks as before, and nobody else may give up a task that is being made
     /// ([`crate::task::abandon_tasks`]).
     pub(crate) fn end_without_its_thread(self: &Arc<Self>) {
@@ -726,6 +726,11 @@ impl Session {
     pub(crate) fn all_over(&self) -> bool {
         let life = self.life.is();
         life < A_TASK && life & RUNS_ON == 0 && !self.stop.stuck()
+    }
+
+    /// Whether something of the session still runs though it has ended, a task or the thread that ran it, or stays where it is for good. (For who has the session, or finds that nobody has it any more: then nothing does.)
+    pub fn runs_on(&self) -> bool {
+        self.has_ended() && !self.all_over()
     }
 
     /// Whether the session ended ([`Session::set_ended`]). (Where it ends right after this, what's queued then begins at once, beside the others:
@@ -1296,8 +1301,8 @@ fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
 /// then on dropped (a process prints nothing after its exit), a read of its input ended (a
 /// language server's worker exits from a task, its main thread waiting for its next message), its
 /// tasks canceled. The caller
-/// returns an IO error, which ends the run's Lean code as it propagates; what runs the session
-/// reports the recorded code (`Session::exit_code`). `false`, nothing done, without such a session.
+/// returns an IO error, which ends its Lean code as it propagates, unless that goes on all the same; what runs the session
+/// reports the recorded code (`Session::exit_code`) and waits for none of its threads ([`crate::stop::run_apart`]). `false`, nothing done, without such a session.
 pub fn end_by_exit(code: i32) -> bool {
     let Some(s) = current() else {
         return false;
@@ -1307,7 +1312,9 @@ pub fn end_by_exit(code: i32) -> bool {
     }
     crate::reporting::before_the_end();
     lock(&s.exit).get_or_insert(code);
-    s.close();
+    if s.close() {
+        s.stop.exits();
+    }
     true
 }
 

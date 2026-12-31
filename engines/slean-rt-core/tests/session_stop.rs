@@ -897,6 +897,89 @@ fn what_stops_after_a_run_is_over_ends_nothing() {
     end();
 }
 
+/// spec 044 FR10: an exit in a task ends its session at once, whatever the thread that runs it does, which asks nobody whether it should stop: `lean`'s process would be gone. What the session printed before that is its
+/// output, and nothing after it; and it's known of the session that something of it runs on, as it is of one that a task goes on in, and not of one that's through.
+#[test]
+fn an_exit_in_a_task_waits_for_nobody() {
+    let test = "an_exit_in_a_task_waits_for_nobody";
+    let Some(how) = case() else {
+        for how in ["one that spins", "a task that spins"] {
+            let out = child(test, how);
+            assert!(is_well(&out), "{how}: {out}");
+        }
+        return;
+    };
+    start();
+    static STOPS: AtomicBool = AtomicBool::new(false);
+    static MINE: AtomicU64 = AtomicU64::new(0);
+    let spins = || {
+        // (whoever waits for it all the same learns that it was too long)
+        let begun = Instant::now();
+        while !STOPS.load(Ordering::Acquire) && begun.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        print("late");
+        MINE.fetch_add(1, Ordering::Release);
+    };
+    let task = |f: fn(), prio: u32| {
+        // SAFETY: an owned closure; the task is released at once, kept alive by the manager.
+        unsafe {
+            use slean_rt_core::lean::*;
+            let t = slean_rt_core::task::lean_task_spawn_core(closure(f), prio, true);
+            lean_dec(t);
+        }
+    };
+    let exits = || {
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(slean_rt_core::session::end_by_exit(3));
+    };
+    let is_through = |s: &Arc<Session>| {
+        let begun = Instant::now();
+        while s.runs_on() && begun.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!s.runs_on());
+    };
+    for (i, prio) in [0, 9].into_iter().cycle().take(20).enumerate() {
+        let mut c = captured();
+        let its_own = how == "one that spins";
+        let (begun, n) = (Instant::now(), MINE.load(Ordering::Acquire));
+        let r = run_apart(&c.session, move || {
+            print("before");
+            match its_own {
+                true => {
+                    task(exits, prio);
+                    spins();
+                }
+                false => {
+                    task(spins, prio);
+                    exits();
+                }
+            }
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Exit(3)), "{i}");
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{i}: {took:?}");
+        assert_eq!(c.session.exit_code(), Some(3));
+        assert_eq!(text(&mut c.out), "before", "{i}");
+        assert!(c.session.runs_on(), "{i}");
+        // (another one beside it has all that it needs)
+        let next = Session::new();
+        assert_eq!(run_apart(&next, || 7).unwrap(), Ok(7));
+        is_through(&next);
+        if i == 19 {
+            // (the process's end doesn't wait for it either)
+            break;
+        }
+        STOPS.store(true, Ordering::Release);
+        is_through(&c.session);
+        STOPS.store(false, Ordering::Release);
+        assert_eq!(MINE.load(Ordering::Acquire), n + 1);
+        assert_eq!(text(&mut c.out), "before", "{i}");
+    }
+    end();
+}
+
 /// Allocates and frees Lean objects and Rust blocks of many sizes until `stop`, some freed by
 /// another thread, checking that each holds what was written to it when it is freed.
 fn churn(seed: u64, stop: &AtomicBool) -> u64 {

@@ -6878,7 +6878,7 @@ fn step_88(check: &Check) -> Result<(), String> {
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 88. A module whose elaboration exits (`IO.Process.exit 3` in an `#eval`) ends its session
     // only, as it ends a `lean` of its own (spec 044 FR10): its run's exit code is 3, what it printed
-    // before the exit is its output and nothing after it, and the worker runs the next module.
+    // before the exit is its output and nothing after it, and the worker runs the next module, whatever the module's own tasks still do.
     // Red first: "fatal runtime error: failed to initiate panic, error 3, aborting" (the exit
     // unwound the session through the Lean ABI's `extern "C"` frames), every module after it lost.
     let ex = scratch.join("session-exit");
@@ -6889,10 +6889,25 @@ fn step_88(check: &Check) -> Result<(), String> {
         &ex.join("Exit.lean"),
         "#eval IO.println \"before\"\n#eval (IO.Process.exit 3 : IO Unit)\n#eval IO.println \"after\"\n",
     )?;
+    // (a task exits while a proof above the last command goes on for two minutes, and asks nobody whether it should: the run waited for it)
+    self::write(
+        &ex.join("Beside.lean"),
+        "import Lean\n#eval IO.println \"before\"\ndef exits : IO Unit := do\n  IO.sleep 300\n  IO.Process.exit 3\nelab \"exits_beside\" : tactic => do\n  let _ ← IO.asTask exits (prio := .dedicated)\n  let begun ← IO.monoMsNow\n  repeat\n    if (← IO.monoMsNow) > begun + 120000 then break\n  IO.println \"after\"\ntheorem t : 1 = 1 := by exits_beside; rfl\n#eval 1\n",
+    )?;
     self::write(&ex.join("Next.lean"), "#eval 20 + 22\n")?;
     let mut exit_wrong = Vec::new();
     let one = |m: &str| vec![format!("{m}.lean")];
-    match lake_worker_session(&lake, &lean, &ex, &olean_env, &[one("Exit"), one("Next")]) {
+    let three = [one("Exit"), one("Beside"), one("Next")];
+    let begun = std::time::Instant::now();
+    let answers = lake_worker_session(&lake, &lean, &ex, &olean_env, &three);
+    let took = begun.elapsed();
+    if took.as_secs() >= 100 {
+        exit_wrong.push(format!(
+            "a task's exit waited for a proof that goes on: {took:.0?}"
+        ));
+    }
+    let is_an_exits = |out: &str| out.contains("before") && !out.contains("after");
+    match answers {
         Ok(answers) => match answers.as_slice() {
             [
                 WorkerAnswer::Ran {
@@ -6901,11 +6916,16 @@ fn step_88(check: &Check) -> Result<(), String> {
                     ..
                 },
                 WorkerAnswer::Ran {
+                    exit: 3,
+                    stdout: beside,
+                    ..
+                },
+                WorkerAnswer::Ran {
                     exit: 0,
                     stdout: next,
                     ..
                 },
-            ] if first.contains("before") && !first.contains("after") && next.contains("42") => {}
+            ] if is_an_exits(first) && is_an_exits(beside) && next.contains("42") => {}
             _ => exit_wrong.push(
                 answers
                     .iter()

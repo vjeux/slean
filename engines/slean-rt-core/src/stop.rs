@@ -64,6 +64,8 @@ pub(crate) struct State {
     /// 0 while the session runs; [`OVER`] once its run was over, [`LEFT`] once it left; or how it was
     /// stopped before that: 1 + the status, or 257 + the signal ([`as_a_number`]). Written once.
     how: AtomicU64,
+    /// Whether the session has ended by an exit, and what it had printed is written ([`State::exits`]).
+    exited: AtomicBool,
     /// Whether a thread of the session has said why it ends, or is saying it.
     said: AtomicBool,
     /// Whether a thread of the session stays where it is for good, with what it holds.
@@ -95,6 +97,7 @@ impl State {
     pub(crate) const fn new() -> State {
         State {
             how: AtomicU64::new(0),
+            exited: AtomicBool::new(false),
             said: AtomicBool::new(false),
             stuck: AtomicBool::new(false),
             main: AtomicU8::new(0),
@@ -124,6 +127,14 @@ impl State {
     /// The session's run is over: `false` when it was stopped before.
     pub(crate) fn set_over(&self) -> bool {
         self.end(OVER) == OVER
+    }
+
+    /// The session is over by its exit ([`crate::session::end_by_exit`]), and what it had printed is written: whoever waits for it goes on, whatever its threads still do.
+    pub(crate) fn exits(&self) {
+        self.exited.store(true, Ordering::Release);
+        if let Some(runner) = self.runner.get() {
+            runner.unpark();
+        }
     }
 
     /// The session's run starts over in another process, unless it ended before.
@@ -270,8 +281,8 @@ pub(crate) fn stay() -> ! {
 
 /// spec 044 FR10, spec 010 FR116: runs `f` with `s` bound as a piece of work that one of slean's threads does from the bottom of its stack, ends the session there
 /// ([`Session::end`]), its tasks canceled when it failed or exited, and waits for both: what `f` returned, or how the session ended early. When
-/// the session is stopped ([`stop`]), on that thread or on one of its tasks', this returns although that thread never does. (Another thread has this
-/// one's place while it waits.) `Err` when no thread could begin it.
+/// the session is stopped ([`stop`]), on that thread or on one of its tasks', or has exited there ([`crate::session::end_by_exit`]), this returns whatever that thread still does, which may never
+/// come back. (Another thread has this one's place while it waits.) `Err` when no thread could begin it.
 pub fn run_apart<R: Send + 'static>(
     s: &Arc<Session>,
     f: impl FnOnce() -> R + Send + 'static,
@@ -308,11 +319,16 @@ pub fn run_apart<R: Send + 'static>(
                 s.end_stopped();
                 return Ok(Err(Ended::Stopped(how)));
             }
-            if state.left() {
-                // the piece ends by itself, its work canceled; nobody waits for it
+            let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
+            let has_left = state.left();
+            if has_left || main != LOST && state.exited.load(Ordering::Acquire) {
+                // the piece ends by itself, its work canceled; nobody waits for it, and what it gives counts for nothing
                 s.as_a_run().gives_its_places();
                 s.end_without_its_thread();
-                return Ok(Err(Ended::Left));
+                return Ok(match has_left {
+                    true => Err(Ended::Left),
+                    false => exit(),
+                });
             }
             if main == DONE {
                 let _ = piece.try_get();
@@ -323,8 +339,8 @@ pub fn run_apart<R: Send + 'static>(
                 watch();
                 s.as_a_run().is_lost();
                 crate::task::end_session(s);
-                let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
-                return Ok(result().unwrap_or_else(exit));
+                let given = result().filter(|_| s.exit_code().is_none());
+                return Ok(given.unwrap_or_else(exit));
             }
             if is_refused {
                 return Err(std::io::Error::other(slean_base::thread::REFUSED));

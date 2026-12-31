@@ -56,19 +56,13 @@ pub(crate) fn set_up_with(make: impl FnOnce()) -> Result<usize, String> {
 /// `lean` ends by its process's exit: nobody waits for its tasks (FR39); the session's `[init]`
 /// values go with it once no task of it is left (OQ2). The tasks of a session whose Lean code exited
 /// (`IO.Process.exit`, `forceExit`: `session::end_by_exit`) or panicked are canceled (FR9, FR10).
-/// One stopped by what ends a process (a panic, a stack overflow, out of memory) returns at once,
-/// `Ended::Stopped`, its thread left behind (FR10). `Err` when its thread could not start.
+/// One that exited, `Ended::Exit`, or was stopped by what ends a process (a panic, a stack overflow, out of memory), `Ended::Stopped`,
+/// returns at once, whatever its thread still does (FR10). `Err` when its thread could not start.
 pub(crate) fn run_session<R: Send + 'static>(
     session: &std::sync::Arc<slean_rt::session::Session>,
     f: impl FnOnce() -> R + Send + 'static,
 ) -> Result<Result<R, slean_rt::session::Ended>, String> {
-    let ended =
-        slean_rt::stop::run_apart(session, f).map_err(|e| format!("the session's thread: {e}"))?;
-    // spec 044 FR10: a run whose Lean code exited ended with the code it exited with
-    Ok(ended.and_then(|r| match session.exit_code() {
-        Some(code) => Err(slean_rt::session::Ended::Exit(code)),
-        None => Ok(r),
-    }))
+    slean_rt::stop::run_apart(session, f).map_err(|e| format!("the session's thread: {e}"))
 }
 
 /// spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads each session's constants.
