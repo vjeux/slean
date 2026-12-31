@@ -9300,6 +9300,8 @@ fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(
             std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
         }
     }
+    // (Windows lets nobody put another file in the place of one that this process has mapped)
+    slean_pack::install::let_go(&ours.join(format!("{module}.slean")));
     let open = |dir: &Path| {
         let f = dir.join(format!("{module}.olean"));
         Image::open_module(&f).map_err(|e| format!("{}: {e}", f.display()))

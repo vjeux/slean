@@ -307,8 +307,8 @@ const TURNS: [Turn; 11] = [
     (&[("Evals.lean", None)], &["evals", "plain"]),
 ];
 
-/// What a build says: of each job that says anything what that is, whether it was built or is there from before, as a module may stay that stock Lake builds again (spec 043 FR34). Without the order of the jobs, their
-/// numbers, how long each took, and the commands, in which each names its own files.
+/// What a build says: of each job that says anything what that is, whether it was built or is there from before, as a module may stay that stock Lake builds again (spec 043 FR34). Without the order of the jobs, in
+/// which it lists those that failed, too, their numbers, how long each took, and the commands, in which each names its own files.
 fn said(o: &super::Outcome, dir: &Path) -> Vec<String> {
     let text = super::with_name(&format!("{}{}", o.out, o.err), dir, "<ws>");
     let mut jobs: Vec<Vec<String>> = vec![Vec::new()];
@@ -330,6 +330,8 @@ fn said(o: &super::Outcome, dir: &Path) -> Vec<String> {
                 jobs.push(vec!["Build completed".into()])
             }
             None if line.starts_with("Some required") => jobs.push(vec![line.into()]),
+            // (one that failed: a job of its own here)
+            None if line.starts_with("- ") => jobs.push(vec![line.into()]),
             None => jobs.last_mut().expect("there's one").push(line.into()),
         }
     }
@@ -432,7 +434,8 @@ fn by_turns(
             for target in targets.iter().filter(|target| **target != "Lib") {
                 let program = format!("{target}{}", std::env::consts::EXE_SUFFIX);
                 let program = side.join(".lake/build/bin").join(program);
-                let ran = std::process::Command::new(&program).output();
+                // (in its own workspace: what it imports may write a file as it begins)
+                let ran = (std::process::Command::new(&program).current_dir(side)).output();
                 let ran = ran.map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned());
                 all.push(format!("{target} says {:?}", ran.ok()));
             }
