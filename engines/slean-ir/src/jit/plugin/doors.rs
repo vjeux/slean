@@ -5,6 +5,7 @@
 //! What a library that slean loads names is bound before anybody calls it ([`Door::gives`]): so what can't be had is said there. A function
 //! that nobody has asked for by then is looked for when it's called first ([`asks`]): slean never sees a library that C code opens by itself.
 
+use super::constants::Constants;
 use crate::name::initialized_by;
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::BTreeMap;
@@ -41,20 +42,12 @@ struct Door {
     code: Range<usize>,
     /// Where each of them goes, in the same order.
     places: &'static [AtomicUsize],
-    /// The constants.
+    /// The constants' variables.
     constants: &'static [AtomicU64],
-    asked_for: Mutex<AskedFor>,
-}
-
-/// What somebody has asked for of a library that isn't a function's address alone, by its number there.
-#[derive(Default)]
-struct AskedFor {
-    /// Where each constant's value is, and how many bytes it has.
-    constants: BTreeMap<usize, (usize, usize)>,
-    /// The names of those constants that nobody has set yet.
-    unset: BTreeMap<usize, String>,
-    /// Where each module's initializer is.
-    initializers: BTreeMap<usize, usize>,
+    /// Those of them that wait for their values.
+    waiting: Constants,
+    /// Where each module's initializer is that somebody has asked for, by its number.
+    initializers: Mutex<BTreeMap<usize, usize>>,
 }
 
 /// The door of this process, once somebody needs one: none where the toolchain has none, or why it can't be had.
@@ -93,7 +86,8 @@ impl Door {
                 code: code..code + JUMP * functions,
                 places: std::slice::from_raw_parts(there(places).cast(), functions),
                 constants: std::slice::from_raw_parts(there(constants).cast(), others),
-                asked_for: Mutex::new(AskedFor::default()),
+                waiting: Constants::default(),
+                initializers: Mutex::new(BTreeMap::new()),
             };
             for place in door.places {
                 place.store(asks as *const () as usize, Relaxed);
@@ -109,11 +103,9 @@ impl Door {
         for name in names {
             let at = self.knows.at(name);
             if constants.contains(&at) {
-                let number = (at - constants.start) / PLACE;
-                let mut asked_for = self.asked_for.lock().unwrap();
-                if !asked_for.constants.contains_key(&number) {
-                    asked_for.unset.insert(number, name.clone());
-                }
+                let its = &self.constants[(at - constants.start) / PLACE];
+                self.waiting
+                    .sets(name, its, &|name| self.knows.constant(name))?;
             } else if self.code.contains(&at) {
                 let number = (at - self.code.start) / JUMP;
                 let is_bound = self.places[number].load(Relaxed) != asks as *const () as usize;
@@ -123,38 +115,16 @@ impl Door {
                 let to = self.knows.function(name)?;
                 match initialized_by(name) {
                     None => self.places[number].store(to, Release),
-                    Some(_) => {
-                        let mut asked_for = self.asked_for.lock().unwrap();
-                        asked_for.initializers.insert(number, to);
-                    }
+                    Some(_) => _ = self.initializers.lock().unwrap().insert(number, to),
                 }
             }
         }
-        self.fills()
+        Ok(())
     }
 
     /// Where the module's initializer is whose number this is, if somebody has asked for it.
     fn initializer(&self, number: usize) -> Option<usize> {
-        let asked_for = self.asked_for.lock().unwrap();
-        asked_for.initializers.get(&number).copied()
-    }
-
-    /// Gives each constant that somebody has asked for the value that it has by now.
-    fn fills(&self) -> Result<(), String> {
-        let unset = self.asked_for.lock().unwrap().unset.clone();
-        for (number, name) in unset {
-            if let Some(value) = self.knows.constant(&name)? {
-                let mut asked_for = self.asked_for.lock().unwrap();
-                asked_for.unset.remove(&number);
-                asked_for.constants.insert(number, value);
-            }
-        }
-        for (number, (at, bytes)) in &self.asked_for.lock().unwrap().constants {
-            // SAFETY: a variable of as many bytes, which stays as long as the process, and has a value or gets it at this moment.
-            let value = unsafe { super::value_at(*at, *bytes) };
-            self.constants[*number].store(value, Release);
-        }
-        Ok(())
+        self.initializers.lock().unwrap().get(&number).copied()
     }
 
     /// Where the function goes whose place is at `place`, that somebody calls for the first time, or that initializes a module; `first` is its
@@ -176,7 +146,8 @@ impl Door {
             let it: extern "C-unwind" fn(u8) -> usize = std::mem::transmute(it);
             it(*first as u8)
         };
-        self.fills()?;
+        self.waiting
+            .sets_those_that_wait(&|name| self.knows.constant(name));
         Ok(itself as *const () as usize)
     }
 }
@@ -501,10 +472,10 @@ mod tests {
 
         // (`malloc` isn't Lean's: whoever has it has it)
         gives(&["l_M_many", "l_M_byte", "malloc", "l_M_big"]).unwrap();
-        assert_eq!(asked_for(), "l_M_many l_M_big l_M_byte");
+        assert_eq!(asked_for(), "l_M_many l_M_byte l_M_big");
         assert_eq!(constants(), [0x1234_5678_9abc_def0, 0xab, 0]);
         // (another library: what's bound isn't asked for again)
-        gives(&["l_M_many", "l_M_big", "initialize_M", "l_M_set"]).unwrap();
+        gives(&["l_M_many", "initialize_M", "l_M_set"]).unwrap();
         assert_eq!(asked_for(), "initialize_M l_M_set");
         assert_eq!(gives(&["l_M_none"]).unwrap_err(), "nobody has it");
         assert_eq!(asked_for(), "l_M_none");
@@ -514,7 +485,7 @@ mod tests {
         assert_eq!(calls(door, "l_M_many"), all);
         assert_eq!(asked_for(), "");
         assert_eq!(calls(door, "l_M_late"), all);
-        assert_eq!(asked_for(), "l_M_late l_M_set");
+        assert_eq!(asked_for(), "l_M_late");
         assert_eq!(calls(door, "l_M_late"), all);
         assert_eq!(asked_for(), "");
 
@@ -523,7 +494,9 @@ mod tests {
         let initializes: extern "C" fn(u8) -> usize =
             unsafe { std::mem::transmute(jumps as *const ()) };
         assert_eq!((initializes(1), constants()[2]), (8, 42));
-        assert_eq!((initializes(0), constants()[2]), (7, 84));
         assert_eq!(asked_for(), "l_M_set");
+        // (it has its value, and nobody waits for it any more)
+        assert_eq!((initializes(0), constants()[2]), (7, 42));
+        assert_eq!(asked_for(), "");
     }
 }

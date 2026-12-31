@@ -2385,7 +2385,14 @@ pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<
     let tag = unique_tag();
     // A response file: a shim can have thousands of modules.
     let rsp = out.with_extension(format!("{tag}.rsp"));
-    let args = slean_base::response::text(objs.iter().map(|o| o.display().to_string()));
+    let mut files: Vec<String> = objs.iter().map(|o| o.display().to_string()).collect();
+    let names = out.with_extension(format!("{tag}.def"));
+    if cfg!(windows) {
+        std::fs::write(&names, names_for_others(objs)?)
+            .map_err(|e| format!("{}: {e}", names.display()))?;
+        files.push(names.display().to_string());
+    }
+    let args = slean_base::response::text(files.into_iter());
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
     let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {
@@ -2394,9 +2401,9 @@ pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<
         // binds the library's own references to its definitions (no `-Bsymbolic`).
         cc.args(["-dynamiclib", "-Wl,-undefined,dynamic_lookup"]);
     } else if cfg!(windows) {
-        // Windows PE/COFF (spec 035 FR11): DLLs always bind intra-DLL references directly; export
-        // every global definition so `GetProcAddress` finds all module symbols.
-        cc.args(["-shared", "-Wl,--export-all-symbols"]);
+        // Windows PE/COFF (spec 035 FR11): DLLs always bind intra-DLL references directly; every global definition is
+        // exported, by a list ([`names_for_others`]), so that `GetProcAddress` finds all module symbols.
+        cc.arg("-shared");
     } else {
         cc.args(["-shared", "-Wl,-Bsymbolic"]);
     }
@@ -2404,9 +2411,40 @@ pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<
     let link = cc.arg("-o").arg(out).arg(format!("@{}", rsp.display()));
     let status = slean_base::starts::status(link).map_err(|e| format!("cc: {e}"));
     let _ = std::fs::remove_file(&rsp);
+    if cfg!(windows) {
+        let _ = std::fs::remove_file(&names);
+    }
     match status? {
         status if status.success() => Ok(()),
         status => Err(format!("cc -shared failed: {status}")),
+    }
+}
+
+/// spec 035 FR10 on Windows: every name that the objects `objs` define for others, as the linker reads a list of what a DLL exports (`.def`): a function by its name, and a variable with
+/// `DATA` behind it, by which its import library has no function of that name. (`--export-all-symbols` leaves out what a library of the link has by the same name, and Lean's have all of
+/// Lean's: a program's shim had none of its functions for the program then, Dec 31, 2026.) Where there's none, the linker would take it for no list: that's an error.
+fn names_for_others(objs: &[PathBuf]) -> Result<String, String> {
+    use object::read::{Object as _, ObjectSection as _, ObjectSymbol as _};
+    let mut lines = std::collections::BTreeSet::new();
+    for obj in objs {
+        let of = |why: &dyn std::fmt::Display| format!("{}: {why}", obj.display());
+        let data = std::fs::read(obj).map_err(|e| of(&e))?;
+        let file = object::File::parse(&*data).map_err(|e| of(&e))?;
+        for symbol in file
+            .symbols()
+            .filter(|s| s.is_global() && s.is_definition())
+        {
+            let name = symbol.name().map_err(|e| of(&e))?;
+            let section = symbol.section_index().map(|i| file.section_by_index(i));
+            let is_code =
+                section.is_some_and(|s| s.is_ok_and(|s| s.kind() == object::SectionKind::Text));
+            lines.insert(format!("  {name}{}\n", if is_code { "" } else { " DATA" }));
+        }
+    }
+    let lines: String = lines.into_iter().collect();
+    match lines.is_empty() {
+        true => Err(format!("no name for others in {objs:?}")),
+        false => Ok(format!("EXPORTS\n{lines}")),
     }
 }
 
@@ -2631,6 +2669,125 @@ mod tests {
             .collect();
         assert!(left.is_empty(), "no link's files left behind: {left:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The functions `functions`, each giving its number there, and the variables `variables`, compiled for this system.
+    fn object_of(functions: &[&str], variables: &[&str]) -> Vec<u8> {
+        use cranelift_codegen::ir::{AbiParam, InstBuilder, types};
+        use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+        use cranelift_module::{DataDescription, Linkage, Module, default_libcall_names};
+        use cranelift_object::{ObjectBuilder, ObjectModule};
+        let isa = super::super::host_isa(true).unwrap();
+        let mut module =
+            ObjectModule::new(ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap());
+        for (n, name) in functions.iter().enumerate() {
+            let mut ctx = module.make_context();
+            ctx.func.signature.returns.push(AbiParam::new(types::I64));
+            let id = module
+                .declare_function(name, Linkage::Export, &ctx.func.signature)
+                .unwrap();
+            let mut fctx = FunctionBuilderContext::new();
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            b.seal_block(entry);
+            let v = b.ins().iconst(types::I64, n as i64);
+            b.ins().return_(&[v]);
+            b.finalize(module.target_config());
+            module.define_function(id, &mut ctx).unwrap();
+        }
+        for name in variables {
+            let id = module
+                .declare_data(name, Linkage::Export, true, false)
+                .unwrap();
+            let mut data = DataDescription::new();
+            data.define(Box::new([7; 8]));
+            module.define_data(id, &data).unwrap();
+        }
+        module.finish().emit().unwrap()
+    }
+
+    /// spec 035 FR10: a library that slean links has each of its names for others, also those that another library of the link has: a program's shim on Windows has
+    /// what slean has no native code for, and Lean's libraries have these names, too.
+    #[test]
+    fn a_library_has_its_names_though_another_one_has_them() {
+        let dir = std::env::temp_dir().join(format!("slean-link-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = |name: &str, functions: &[&str], variables: &[&str], with: &[String]| {
+            let object = dir.join(format!("{name}.o"));
+            std::fs::write(&object, object_of(functions, variables)).unwrap();
+            let library = dir.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
+            let mut extra = with.to_vec();
+            let mut linked = library.display().to_string();
+            if cfg!(windows) {
+                linked += ".a";
+                extra.push(format!("-Wl,--out-implib,{linked}"));
+            }
+            super::link_as(&[object], &library, &extra).unwrap();
+            (library, linked)
+        };
+        let (_, other) = link(
+            "other",
+            &["l_slean_both", "l_slean_other"],
+            &["l_slean_data"],
+            &[],
+        );
+        let (one, _) = link(
+            "one",
+            &["l_slean_both", "l_slean_one"],
+            &["l_slean_data"],
+            &[other],
+        );
+        let is_its = |name: &str| name.starts_with("l_slean_");
+        let mut names = crate::jit::shim::defined_symbols(&one, is_its).unwrap();
+        names.sort();
+        assert_eq!(names, ["l_slean_both", "l_slean_data", "l_slean_one"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 035 FR10: the list of what a DLL has for others tells a variable from a function, whose names C code calls by a jump of the import library's; and there's no DLL without any.
+    #[test]
+    fn a_dll_s_names_are_listed_by_what_they_are() {
+        let file = std::env::temp_dir().join(format!("slean-names-{}.o", std::process::id()));
+        // (an object for Windows on every machine: slean's own compiler makes objects for the machine's processor alone)
+        let of = |functions: &[&str], variables: &[&str]| {
+            use cranelift_object::object::write::{Object, StandardSection, Symbol, SymbolSection};
+            use cranelift_object::object::{Architecture, BinaryFormat, Endianness};
+            use cranelift_object::object::{SymbolFlags, SymbolKind, SymbolScope};
+            let mut object =
+                Object::new(BinaryFormat::Coff, Architecture::X86_64, Endianness::Little);
+            for (names, section, kind) in [
+                (functions, StandardSection::Text, SymbolKind::Text),
+                (variables, StandardSection::Data, SymbolKind::Data),
+            ] {
+                let section = object.section_id(section);
+                for name in names {
+                    let value = object.append_section_data(section, &[0xc3; 8], 8);
+                    object.add_symbol(Symbol {
+                        name: name.as_bytes().to_vec(),
+                        value,
+                        size: 8,
+                        kind,
+                        scope: SymbolScope::Dynamic,
+                        weak: false,
+                        section: SymbolSection::Section(section),
+                        flags: SymbolFlags::None,
+                    });
+                }
+            }
+            std::fs::write(&file, object.write().unwrap()).unwrap();
+            super::names_for_others(std::slice::from_ref(&file))
+        };
+        let names = of(&["l_f", "initialize_M"], &["l_c"]).unwrap();
+        assert_eq!(names, "EXPORTS\n  initialize_M\n  l_c DATA\n  l_f\n");
+        assert!(
+            of(&[], &[])
+                .unwrap_err()
+                .starts_with("no name for others in")
+        );
+        std::fs::remove_file(&file).unwrap();
+        assert!(super::names_for_others(&[file]).is_err());
     }
 
     /// spec 015 FR103: what counts the sections of an object for Windows counts them right, and one with more than such an object

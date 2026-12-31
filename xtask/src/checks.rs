@@ -636,6 +636,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
         " --alone --worker -: ended by a signal: a segmentation fault",
     ),
     ("crate-tests", " --alone --worker -: stack overflow: "),
+    // The recursion without an end that a file leaves behind in a stream's worker: that gets no more files, and the test asks that the next ones have another (spec 033 FR15).
+    (
+        "crate-tests",
+        " --slean-command check --jobs 2 --timeout-ms 3000 --worker -: stack overflow: ",
+    ),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
@@ -719,6 +724,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
     (
         "oracle slean-tests",
         " Unseen.lean: a check of slean's own failed: libc++abi: ",
+    ),
+    // The build of evaluated_as_it_comes.scenario in which a parser runs a function that nobody has the code of. Stock Lean's process ends there, too, and what
+    // both say of it is compared.
+    (
+        "oracle slean-tests",
+        " native implementation of external declaration 'nobodys'",
     ),
     // The modules that end in the middle (its `one_ends`) and by their own `unsafe` code, and two that evaluate what Lake's own
     // session alone has set (its `names_of_lake`).
@@ -4624,6 +4635,15 @@ pub(crate) mod tests {
             "Rust panic",
         ];
         assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
+        // (a function that nobody has the code of, which one scenario has a parser run: not another one that a program calls)
+        let unprovided = |f: &str| {
+            let left = format!(
+                "7 in /r/eager/evaluated_as_it_comes/w: /t/bin/lake build: {abi}: terminating due to uncaught exception of type lean::exception: Could not find \
+                 native implementation of external declaration '{f}' (symbols 'lp_adversarial_{f}___boxed' or 'lp_adversarial_{f}').\n"
+            );
+            crashes("oracle slean-tests --strict --filter (.slean,", &left).len()
+        };
+        assert_eq!(["nobodys", "deep"].map(unprovided), [0, 1]);
         // (a program that reads what it has freed is what `oracle freed` looks for)
         let freed = |how: &str| {
             let left = format!(

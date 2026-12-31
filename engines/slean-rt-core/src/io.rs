@@ -838,6 +838,15 @@ pub(crate) fn refused() -> Option<Owned> {
     crate::session::over().then(|| Owned::io_user_error(crate::runs::IS_OVER))
 }
 
+/// spec 044 FR62: [`refused`], of what's to be written to the stream `to`. What a run prints to a stream of its session's own is nothing outside: whoever runs it has that alone, and what one
+/// printed that leaves goes nowhere.
+fn refused_to_write(to: Stream<'_>) -> Option<Owned> {
+    match crate::session::prints_to_its_own(to.0) {
+        true => crate::session::over().then(|| Owned::io_user_error(crate::runs::IS_OVER)),
+        false => refused(),
+    }
+}
+
 /// spec 031 FR106: what opening `name` in Lean's `mode` saw or did, `opened` being what came of it: a
 /// file read, by its stamp (the recorder judges whether that tells what the file holds); a path that
 /// names none; a file written. Of an open that failed otherwise nothing is known.
@@ -1470,7 +1479,7 @@ pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
-    if let Some(e) = refused() {
+    if let Some(e) = refused_to_write(Stream::of(h)) {
         return e;
     }
     let (s, bytes) = (Stream::of(h), buf.byte_array_bytes().expect("a ByteArray"));
@@ -1492,7 +1501,7 @@ pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
-    if let Some(e) = refused() {
+    if let Some(e) = refused_to_write(Stream::of(h)) {
         return e;
     }
     let (h, bytes) = (Stream::of(h), s.str_bytes().expect("a String"));
@@ -1993,7 +2002,7 @@ fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
         } else {
             at
         };
-        if let Ok(mut real) = std::fs::canonicalize(probe) {
+        if let Ok(mut real) = slean_base::toolchain::real_path(probe) {
             real.extend(rest.iter().rev());
             return Some(real);
         }

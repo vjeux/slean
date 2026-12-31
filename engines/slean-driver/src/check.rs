@@ -25,7 +25,7 @@ use lean_types::lean::parser::types::{InputContext, InputContextApi as _};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::desks;
-use slean_base::sync::{Arc, Mutex, OnceLock, Weak};
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
 use slean_rt::session::Session;
 use std::io::{BufRead, Write};
@@ -258,50 +258,80 @@ fn grace(timeout: std::time::Duration) -> std::time::Duration {
 /// its tasks), and whether it was interrupted for running past the limit (spec 033 FR7).
 struct Running {
     started: Instant,
-    session: Arc<Session>,
+    /// Each thread and task that does something of it has that, too.
+    session: Weak<Session>,
     late: AtomicBool,
 }
 
 impl Running {
     /// The file whose run `session` is begins now.
-    fn begins(session: Arc<Session>) -> Arc<Running> {
+    fn begins(session: &Arc<Session>) -> Arc<Running> {
         let its = Arc::new(Running {
             started: Instant::now(),
-            session,
+            session: Arc::downgrade(session),
             late: AtomicBool::new(false),
         });
-        RUNNING
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(Arc::downgrade(&its));
+        if asked().timeout.is_some() {
+            running().push(its.clone());
+        }
         its
+    }
+
+    /// The watch looks at it, whose files have so much time ([`watch_deadline`]).
+    fn looked_at(&self, timeout: std::time::Duration) -> Watched {
+        let Some(session) = self.session.upgrade() else {
+            return Watched::IsGone;
+        };
+        let since = self.started.elapsed();
+        if since >= timeout && !self.late.swap(true, Ordering::AcqRel) {
+            session.interrupt();
+        }
+        if since < timeout + grace(timeout) {
+            return Watched::GoesOn;
+        }
+        if session.runs_on() {
+            return Watched::Stays;
+        }
+        // (however that goes: it may have left just now for another reason, and not have ended yet)
+        session.is_told_to_leave(NO_TIME);
+        Watched::GoesOn
     }
 }
 
-/// This worker's files that run now.
-static RUNNING: Mutex<Vec<Weak<Running>>> = Mutex::new(Vec::new());
+/// What the watch finds of a file.
+#[derive(Debug, PartialEq)]
+enum Watched {
+    /// It has time, or is to end now: the watch looks again.
+    GoesOn,
+    /// It's over, its time is up, and something of it still runs.
+    Stays,
+    /// Nobody has anything of it any more.
+    IsGone,
+}
+
+/// This worker's files that are watched ([`watch_deadline`]): those that run, and those that something is left of.
+fn running() -> MutexGuard<'static, Vec<Arc<Running>>> {
+    static RUNNING: Mutex<Vec<Arc<Running>>> = Mutex::new(Vec::new());
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// spec 033 FR7: a worker's watch of its files' wall-clock limit: still running `timeout` after it started,
 /// a file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
 /// it stops at its next check and fails as a timeout. One that shares the process and still runs after the grace period leaves it: whoever waits for it
-/// goes on, and its thread stays behind, until that worker ends, which gets no more files ([`Heard::Retires`]).
+/// goes on, and its thread stays behind, until that worker ends, which gets no more files ([`Heard::Retires`]). What a file leaves at work when it has its answer, or goes to a process of its own, has that
+/// time, too, and no other: if it's up and something of it still runs, this worker gets no more files.
 fn watch_deadline(timeout: std::time::Duration) {
     let watch = move || {
         loop {
             std::thread::sleep(std::time::Duration::from_millis(20));
-            RUNNING
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .retain(|r| {
-                    let Some(r) = r.upgrade() else {
-                        return false;
-                    };
-                    let since = r.started.elapsed();
-                    if since >= timeout && !r.late.swap(true, Ordering::AcqRel) {
-                        r.session.interrupt();
-                    }
-                    since < timeout + grace(timeout) || !r.session.is_told_to_leave(NO_TIME)
-                });
+            running().retain(|file| match file.looked_at(timeout) {
+                Watched::GoesOn => true,
+                Watched::Stays => {
+                    retires();
+                    false
+                }
+                Watched::IsGone => false,
+            });
         }
     };
     let _ = desks::outside("check-deadline", "a file's clock", watch);
@@ -950,7 +980,7 @@ enum Heard {
     Done(usize, Json),
     /// This one is to have a process of its own.
     Leaves(usize),
-    /// A thread of a file's stays behind in it, at work or with a full stack, and ends with it alone.
+    /// Something of a file's stays behind in it, a thread or a task, at work or with a full stack, and ends with it alone.
     Retires,
     /// Whether its import is still what's on the disk.
     IsStillSo(bool),
@@ -1234,7 +1264,7 @@ fn is_over() {
 }
 
 /// Runs the worker's file in this process: Lean starts as the `lean` executable does, imports the file's header
-/// and elaborates the file on the pool.
+/// and elaborates the file.
 fn run_here(snippet: Snippet) -> Result<(), String> {
     static FILE: OnceLock<Snippet> = OnceLock::new();
     if FILE.set(snippet).is_err() {
@@ -1519,7 +1549,7 @@ fn options_or_refuses() -> Option<Options> {
     options().map_err(refuses).ok()
 }
 
-/// The Lean `main` of a worker with one file: its header imported, the file elaborated on the pool.
+/// The Lean `main` of a worker with one file: its header imported, then the file checked.
 fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
     has_a_leans_tasks();
     // (once `lean`'s own settings are made, which `run_lean_main` does)
@@ -1527,18 +1557,12 @@ fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
     let Some(opts) = options_or_refuses() else {
         return Ok(Obj::boxed(0));
     };
-    let work = Read::of(s, None).map(|read| Work::of(&read, opts));
+    let work = Read::of(s, None).map(|read| Arc::new(Work::of(&read, opts)));
     says_what_was_imported();
-    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-        match &work {
-            Ok(work) => work.run(s),
-            Err(e) => emit(&json!({"result": failure(s, e, 0.0)})),
-        }
-        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-    });
-    let task =
-        slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
-    lean_types::Task::<Obj>::from_obj(task.into_obj()).get();
+    match work {
+        Ok(work) => work.run(s),
+        Err(e) => emit(&json!({"result": failure(s, &e, 0.0)})),
+    }
     Ok(Obj::boxed(0))
 }
 
@@ -1632,6 +1656,11 @@ fn does_as_told(
     Ok(())
 }
 
+/// This worker is to get no more files.
+fn retires() {
+    emit(&json!({"retires": true}));
+}
+
 /// The file goes on in a process of its own, which whoever gave it starts.
 #[cfg(feature = "slean-runtime")]
 fn leaves(its: &Given, why: &str) {
@@ -1682,7 +1711,7 @@ impl Work {
         // (it reads nothing, and what it writes itself is no message of its commands': [`with_what_it_wrote`])
         let streams = [(); 3].map(|()| buffer());
         lean_obj::set_streams(&session, streams.each_ref().map(stream_of));
-        let running = Running::begins(session.clone());
+        let running = Running::begins(&session);
         let its = given.clone();
         let ended = crate::sessions::run_session(&session, move || {
             has_a_leans_tasks();
@@ -1693,7 +1722,7 @@ impl Work {
         // (a thread of one that was stopped stays where it is, and may have a stream in its hands: nobody asks for that then)
         let is_stopped = matches!(ended, Ok(Err(Ended::Stopped(_))));
         if is_stopped || session.left_for() == NO_TIME {
-            emit(&json!({"retires": true}));
+            retires();
         }
         let answers = |mut answer: Json| {
             if asked().prints && !is_stopped {
@@ -1739,9 +1768,6 @@ fn written_to(buffer: &Obj) -> Vec<u8> {
         .as_slice()
         .to_vec()
 }
-
-/// `Task.Priority.max`: the file runs on one of the pool's threads.
-const PRIO_MAX: usize = 8;
 
 /// What a worker's files begin with: a header's import (`processHeaderCore`, as `lean` does it).
 struct Work {
@@ -1885,45 +1911,53 @@ impl Work {
     }
 
     /// Checks the file, which has the process alone, and reports its result.
-    fn run(&self, s: &Snippet) {
+    fn run(self: &Arc<Self>, s: &'static Snippet) {
+        use slean_rt::{session::Ended, stop::Stop};
         emit(&json!({"start": 0}));
         // spec 033 FR7: the file in a session of its own, which the worker's watch interrupts (with the tasks
         // the file starts) once it runs past the limit.
         let session = Session::new();
-        let running = Running::begins(session.clone());
+        let running = Running::begins(&session);
         let started = running.started;
-        // spec 006 FR13: in an elaboration session, as every file.
-        let r = session
-            .run(|| {
-                has_a_leans_tasks();
-                // (the batch elaboration's flag is the session's own: spec 017 FR48's hits and stores, as in the worker's own)
-                let _batch = slean_lean::elab::info_tree::batch::enter_batch();
-                slean_lean::session::ElabSession::run(|| {
-                    let env = self.env.as_ref().ok().map(|env| env.get());
-                    let begins = |env: &LeanEnvironment, module| named(env.clone(), module);
-                    let answer =
-                        Read::of(s, env).map(|read| self.answer(s, &read, started, begins));
-                    let other = || failure(s, "its header is another each time", ms(started));
-                    match answer {
-                        Ok(answer) => answer.unwrap_or_else(other),
-                        Err(e) => failure(s, &e, ms(started)),
-                    }
-                })
+        let its = self.clone();
+        // (nobody waits for its thread once one of its tasks has ended the process)
+        let ended = slean_rt::stop::run_apart(&session, move || {
+            has_a_leans_tasks();
+            // (the batch elaboration's flag is the session's own: spec 017 FR48's hits and stores, as in the worker's own)
+            let _batch = slean_lean::elab::info_tree::batch::enter_batch();
+            // spec 006 FR13: in an elaboration session, as every file.
+            slean_lean::session::ElabSession::run(|| {
+                let env = its.env.as_ref().ok().map(|env| env.get());
+                let begins = |env: &LeanEnvironment, module| named(env.clone(), module);
+                let answer = Read::of(s, env).map(|read| its.answer(s, &read, started, begins));
+                let other = || failure(s, "its header is another each time", ms(started));
+                match answer {
+                    Ok(answer) => answer.unwrap_or_else(other),
+                    Err(e) => failure(s, &e, ms(started)),
+                }
             })
-            .unwrap_or_else(|_| failure(s, "internal error (panic)", 0.0));
-        let r = if running.late.load(Ordering::Acquire) {
+        });
+        if running.late.load(Ordering::Acquire) {
             emit(&json!({"result": timeout_failure(s)}));
             is_over();
             // Its tasks, interrupted with it, may go on: the worker ends without them.
             slean_rt::ending::process_exit(0);
-        } else if let Some(code) = session.exit_code() {
+        }
+        let r = match ended {
+            Ok(Ok(r)) => r,
             // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails as a crash.
-            let text = format!("the checker crashed on this file (exit status: {code})");
-            failure(s, &text, ms(started))
-        } else {
-            r
+            Ok(Err(Ended::Exit(code))) => {
+                let text = format!("the checker crashed on this file (exit status: {code})");
+                failure(s, &text, ms(started))
+            }
+            // (it has said why, and its process ends as a `lean` ends that this happens to: whoever waits for the answer looks at that)
+            Ok(Err(Ended::Stopped(Stop::Exit(code)))) => {
+                slean_rt::ending::process_exit(code.into())
+            }
+            Ok(Err(Ended::Stopped(Stop::Signal(_)))) => slean_os::abort(),
+            Ok(Err(Ended::Panic(_) | Ended::Left)) => failure(s, "internal error (panic)", 0.0),
+            Err(e) => failure(s, &format!("no thread could be started for it: {e}"), 0.0),
         };
-        session.end();
         emit(&json!({"result": r}));
     }
 
@@ -2061,6 +2095,27 @@ fn no_messages() -> MessageLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 033 FR7: the watch looks at a file until nobody has its session, or something of it stays. So it does at one whose time is up while it's leaving for a reason of its own, and which hasn't
+    /// ended yet: what stays of that is seen at the next look.
+    #[test]
+    fn the_watch_looks_until_a_file_is_gone() {
+        let (session, none) = (Session::new(), std::time::Duration::ZERO);
+        session.only_imports_run();
+        let file = Running {
+            started: Instant::now() - 2 * grace(none),
+            session: Arc::downgrade(&session),
+            late: AtomicBool::new(false),
+        };
+        let leaves = session.run(|| slean_rt::session::leaves_before("code of its own"));
+        assert!(leaves.is_ok_and(|leaves| leaves));
+        assert_eq!(file.looked_at(none), Watched::GoesOn);
+        assert_eq!(session.left_for(), "code of its own");
+        session.end();
+        assert_eq!(file.looked_at(none), Watched::GoesOn);
+        drop(session);
+        assert_eq!(file.looked_at(none), Watched::IsGone);
+    }
 
     /// spec 033 FR2: files with the same imports share a measure of their memory, whatever their headers'
     /// spelling; a comment hides no import and no `module` on its line.

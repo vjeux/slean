@@ -8,7 +8,7 @@
 //! of which is decoded when a check needs it (spec 014 FR26); they are grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
 //! an export's check, every declaration is checked even after a failure, and all failures are
-//! reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
+//! reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 where nothing is found out.
 
 use crate::Failure;
 use slean_base::names::{self, Name};
@@ -243,6 +243,9 @@ pub fn main(args: &[String]) -> i32 {
     );
     let (t_open, t_decode);
     if let Some(path) = &pack_path {
+        if let Err(e) = std::fs::File::open(path) {
+            return super::cannot_be_read(&format_args!("{}: {e}", path.display()));
+        }
         t_open = t0.elapsed();
         let t1 = Instant::now();
         pack_decls = match pack_input(path) {
@@ -266,6 +269,7 @@ pub fn main(args: &[String]) -> i32 {
         closure = std::sync::Arc::new(
             match open_closure(&|m| path.module(m).ok()??.files(), &roots) {
                 Ok(c) => c,
+                Err(e @ slean_olean::Error::Io(..)) => return super::cannot_be_read(&e),
                 Err(e) => {
                     println!("rejected: {e}");
                     return 1;

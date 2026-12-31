@@ -42,8 +42,8 @@ Not here: that what the jobs' functions do besides (reading files, asking the cl
 | the same: which modules the walk has come to | `ports/slean-lake/src/build/ahead.rs` `Walk::takes` | `51ab8348` |
 | `Does.waits`: what a library needs | `ports/slean-lake/src/build/ahead.rs` `needs_of` | `8517ae87` |
 | the same: a download | `ports/slean-lake/src/build/package.rs` `may_fetch_build_cache` | `af770e09` |
-| the same: what a module's own jobs ask for | `ports/slean-lake/src/build/ahead.rs` `has_targets` | `7593162e` |
-| the same: what those that it imports have it load | `ports/slean-lake/src/build/ahead.rs` `is_loaded` | `fcd63efe` |
+| the same: what a module's own jobs ask for | `ports/slean-lake/src/build/ahead.rs` `has_targets` | `a5afb832` |
+| the same: what those that it imports have it load | `ports/slean-lake/src/build/ahead.rs` `is_loaded` | `9ab491a1` |
 | where there's nothing that it needs | `ports/slean-lake/src/build/ahead.rs` `Walk::asks` | `9416d3d5` |
 | `and_again` | `ports/slean-lake/src/build/ahead.rs` `make` | `415b95a6` |
 | the same: that Lake's walk is behind the target by then | `ports/slean-lake/src/build/ahead.rs` `behind` | `04385c54` |

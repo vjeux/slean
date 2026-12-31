@@ -50,14 +50,14 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same: a module's entry in the cache | `ports/slean-lake/src/build/module_imports.rs` `own_entry` | `6d281996` |
 | the same: the one that comes out of there | `ports/slean-lake/src/build/module_imports.rs` `restore_native_in` | `be8d8de3` |
 | the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
-| the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `d84c7bc0` |
+| the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `7ff0b535` |
 | the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
 | `At.stayed`, once a module stays | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ad5bbd4d` |
 | the same, as it's written | `engines/slean-pack/src/grown.rs` `Kept::once_it_stayed` | `32ea6f65` |
 | the same, as it's read | `engines/slean-pack/src/grown.rs` `Kept::stayed_of` | `cbe12046` |
 | the same, in an entry of the artifact cache | `ports/slean-lake/src/config/cache.rs` `write_entry` | `8a610c64` |
 | the same, as it's read there | `ports/slean-lake/src/config/cache.rs` `had_stayed` | `3ee46b93` |
-| `pass`, once more behind a find; `Pass`, those before the last one | `ports/slean-lake/src/build/run.rs` `until_nothing_is_found` | `e23b3786` |
+| `pass`, once more behind a find; `Pass`, those before the last one | `ports/slean-lake/src/build/run.rs` `until_nothing_is_found` | `ca4b989d` |
 | `Pass.ms`: a pass isn't done with a module of which it has found an import | `ports/slean-lake/src/build/beyond.rs` `finds` | `90e5be48` |
 | the same: nor with one whose note counts no more | `ports/slean-lake/src/build/beyond.rs` `Known::again` | `6a2e7ebf` |
 -/

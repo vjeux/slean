@@ -677,7 +677,7 @@ mod tests {
             assert!(followed(0, none, true).is_err(), "{none}");
         }
         assert_eq!(followed(0, &none, false), Ok(0));
-        let why = followed(101, "rejected: A: module not found\n", true).unwrap_err();
+        let why = followed(101, "declined: A: module not found\n", true).unwrap_err();
         assert!(why.contains("module not found"), "{why}");
         let stock = |right, limit, no| {
             format!(

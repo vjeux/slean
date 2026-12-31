@@ -948,6 +948,7 @@ fn until_nothing_is_found(
         let pass = known.begins(crate::build::job_m::Store::cast_ref(&store));
         let job = begin(&store, &bctx, build.clone(), caption.clone());
         let result = monitor(&mctx, job);
+        crate::build::early::ends(crate::build::job_m::Store::cast_ref(&store));
         let is_again =
             crate::build::beyond::Known::again(&pass, crate::build::job_m::Store::cast_ref(&store));
         let_go(store);

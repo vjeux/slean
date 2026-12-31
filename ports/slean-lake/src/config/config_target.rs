@@ -576,6 +576,11 @@ fn imported_root(exe: &Obj, root: &Obj) -> Obj {
     Obj::new_ctor(0, [lib, field(root, 1).clone()], 0).finish()
 }
 
+/// Whether `kind` is the kind of executables.
+pub(crate) fn is_an_exe(kind: &Name) -> bool {
+    lean_types::externs::init::prelude::name_beq(kind, &lean_exe_kind())
+}
+
 /// Whether the module `m` is the root of an executable, as [`workspace_find_imported`] gives it.
 pub(crate) fn is_a_root(m: &Obj) -> bool {
     let lib = field(m, 0);

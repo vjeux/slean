@@ -102,7 +102,7 @@ slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by p
 slean-lean	env::import_walk	NAMED	once	immutable	a module's name by its number, which is the name's for good (spec 012 FR2), and what the pack says that had the module last, compared with the pack's key (spec 017 FR74) at each use: the same whatever ran before
 slean-lean	env::import_walk::number	GIVEN	atomic	process	how many names of modules have a number (spec 012 FR2): which one a name gets doesn't show in what an import gives
 slean-lean	env::import_walk::number	NUMBERS	static	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
-slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
+slean-lean	env::native_slean	TEXTS	lock	session-scoped	a SessionLocal: the .ilean data and the C of the module that each session writes (spec 017 FR62, FR69; FR3)
 slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read	LOOKED_THROUGH	thread-local	immutable	spec 003 FR22: an IdMemo (by the identity of the array of all modules' entries, which it holds, so no address is reused while an entry lives): it says that this thread has looked through that array, whose entries are built once for good; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
@@ -190,7 +190,7 @@ slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's im
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
 slean-driver	check	ASKED	once	subprocess-only	what `slean check` was asked for, in its own processes: read from the command line before anything else
 slean-driver	check	NONCE	once	subprocess-only	the nonce of a worker process, from its parent
-slean-driver	check	RUNNING	lock	subprocess-only	the files a worker process runs, each a session, for its watch of their time limit
+slean-driver	check::running	RUNNING	lock	subprocess-only	the files a worker process runs or that something is left of, each by its session, which it doesn't hold, for its watch of their time limit
 slean-driver	check	WORKERS	atomic	subprocess-only	the worker processes that `slean check` started
 slean-driver	check::run_here	FILE	once	subprocess-only	the file of a worker process that has one
 slean-driver	check::emit	OUT	lock	subprocess-only	serializes a worker's report lines
@@ -2533,6 +2533,7 @@ slean-rt-core	making::knows_of_forks	ARE_CALLED	atomic	immutable	set once, befor
 slean-rt-core	making::knows_of_forks	LOCKED	thread-local	thread	the lists' locks, while this thread forks the process (spec 003 FR33)
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
+slean-rt-core	ending	GIVES_UP	atomic	process	the exit code of a process that can't go on, set by its program before it does anything (spec 014 FR115): 1, or 2 for `slean-kcheck`, which runs no session
 slean-rt-core	ending	DONE	atomic	process	whether the process has nothing to do any more but to exit (spec 044 FR53): no session does, which ends alone
 slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said why the process ends: no session does, which ends alone (spec 044 FR10)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag

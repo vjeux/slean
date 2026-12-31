@@ -8,7 +8,7 @@ package lakes_functions
 
 target c.o pkg : FilePath := do
   let src ← inputTextFile <| pkg.dir / "c.c"
-  buildO (pkg.buildDir / "c.o") src #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc"
+  buildLeanO (pkg.buildDir / "c.o") src #[] #["-fPIC", "-DLEAN_EXPORTING"]
 
 @[default_target]
 lean_lib WithC where

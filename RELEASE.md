@@ -68,7 +68,7 @@ A large x86-64 Linux machine with the release image (Ubuntu 22.04, `FR28`) makes
 3. **Linux's own checks** on that machine, with nothing beside them, while the Mac trains: `release verify`, and the release gate (Stage 3, step 1b). Some of Lean's tests go by time.
 4. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login), or with `--platforms windows,linux_aarch64` for the ones that are ready. The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. Where one platform's archive is wrong, the others' verdicts are there all the same. `release verify --emulated` is a look beforehand: at Windows' archive in wine, at ARM Linux's where the kernel starts an emulator for its programs.
 
-GitHub runs five Macs at a time: the C libraries first, then every version's training, then the checks.
+GitHub runs five Macs at a time: the C libraries first, then every version's training, then the checks. Apple Silicon's archive is checked on two of them, with macOS 15 and with macOS 26 (12 minutes each, side by side), and has a verdict where both were right.
 
 **Before the cut, `cargo xtask release every-platform --tag "$TAG" --rehearse`** says for `main` and for each version's branch whether all of that works: it makes every archive (Apple Silicon's without a profile) and checks Windows' in wine. A name of macOS's that is missing in `xtask/data/macos_names.txt`, and a fault that Windows alone has, show there and nowhere else.
 

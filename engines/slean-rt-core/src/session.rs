@@ -338,7 +338,7 @@ pub struct Session {
     ran_on: Mutex<RanOn>,
     /// spec 044 FR58: its own share of what it leaves, until it's over; then whether somebody still has one.
     share: Mutex<(Option<Arc<Share>>, Weak<Share>)>,
-    /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
+    /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`], [`WRITES`] or [`LEFT`].
     place: AtomicU8,
     /// spec 044 FR62: whether it leaves before it runs code of its file's own, or changes something outside ([`Session::only_imports_run`]).
     only_imports: AtomicBool,
@@ -359,6 +359,9 @@ const STAYS: u8 = 0;
 const MAY_LEAVE: u8 = 1;
 /// [`Session::place`]: it does.
 const LEFT: u8 = 2;
+/// spec 044 FR62: a run that changes nothing outside is about to write its result: nobody else has it leave any more, so whoever waits for its end finds that file whole. It still leaves by itself, before
+/// it would change anything.
+const WRITES: u8 = 3;
 
 thread_local! {
     /// The session bound to this thread.
@@ -1329,8 +1332,27 @@ pub fn leave(what: &'static str) -> bool {
 
 /// spec 044 FR62: [`leave`] for a run that lets only its imports' code run here ([`Session::only_imports_run`]); `false`, nothing done, for any other.
 pub fn leaves_before(what: &'static str) -> bool {
-    let is_such = |s: &Arc<Session>| s.only_imports.load(Ordering::Acquire);
-    CURRENT.with(|c| c.borrow().as_ref().is_some_and(is_such)) && leave(what)
+    runs_only_imports() && leave(what)
+}
+
+/// Whether `stream` is the bound session's own standard output or error ([`Session::capture`]).
+pub(crate) fn prints_to_its_own(stream: *mut libc::FILE) -> bool {
+    let is_its = |s: &Arc<Session>| {
+        let files = &s.files[1..];
+        files
+            .iter()
+            .any(|f| f.load(Ordering::Acquire) == stream as usize)
+    };
+    CURRENT.with(|c| c.borrow().as_ref().is_some_and(is_its))
+}
+
+/// spec 044 FR62: whether the run bound to this thread lets only its imports' code run here ([`Session::only_imports_run`]).
+pub fn runs_only_imports() -> bool {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        c.as_ref()
+            .is_some_and(|s| s.only_imports.load(Ordering::Acquire))
+    })
 }
 
 impl Session {
@@ -1345,7 +1367,7 @@ impl Session {
         if self.life.changes(one_more) & ENDED != 0 {
             return false;
         }
-        let leaves = self.leaves(what);
+        let leaves = self.leaves_from(MAY_LEAVE, what);
         if self.task_ran() {
             self.release();
         }
@@ -1354,9 +1376,14 @@ impl Session {
 
     /// [`leave`] of this session, by a thread that works for it.
     fn leaves(&self, what: &'static str) -> bool {
+        self.leaves_from(MAY_LEAVE, what) || self.leaves_from(WRITES, what)
+    }
+
+    /// The session leaves if that's its `place`. Whether it has left.
+    fn leaves_from(&self, place: u8, what: &'static str) -> bool {
         match self
             .place
-            .compare_exchange(MAY_LEAVE, LEFT, Ordering::AcqRel, Ordering::Acquire)
+            .compare_exchange(place, LEFT, Ordering::AcqRel, Ordering::Acquire)
         {
             Ok(_) => {
                 let _ = self.left_for.set(what);
@@ -1473,6 +1500,19 @@ pub fn shares_process() -> bool {
 pub fn writes_result() -> bool {
     let goes_on = |s: &Session| s.only_imports.load(Ordering::Acquire) || s.stays();
     current().is_none_or(|s| goes_on(&s) && !s.stop.gone())
+}
+
+/// spec 044 FR62: the run bound to this thread is about to write the file that it's there for, slean's own code behind its last command. `false` when it's over. One that changes nothing outside here goes on to its end
+/// from now on, whoever tells it to leave.
+pub(crate) fn writes_its_own() -> bool {
+    let goes_on = |s: &Session| {
+        let place =
+            s.place
+                .compare_exchange(MAY_LEAVE, WRITES, Ordering::AcqRel, Ordering::Acquire);
+        place != Err(LEFT)
+    };
+    let may = |s: &Session| !s.only_imports.load(Ordering::Acquire) || goes_on(s);
+    current().is_none_or(|s| may(&s) && !s.stop.gone())
 }
 
 /// spec 044 FR39: whether the session bound to this thread is over ([`Session::end`], [`end_by_exit`]): a

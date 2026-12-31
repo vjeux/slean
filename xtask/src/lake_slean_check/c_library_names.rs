@@ -1,6 +1,9 @@
 //! Step 127 (spec 015 FR80): programs in which a package exports a function under a name of the C or the math library.
 //! Lean's own functions of floats are C's of those names, so the program's own may be run for them, and which are is the
 //! C compiler's to say: stock Lean's clang computes `fabs` in place, and `sqrt` of what has a root.
+//!
+//! It also makes other calls than those that are written there, and works some values out itself, on a Mac and on ARM more of them than elsewhere: what slean's code doesn't do, which calls each function
+//! as it's written (DIFFERENCES.md, "The last bit of `sin`, `^` and the like in compiled code"). So stock's side is its own C, by its own clang, which is told to do as it's written ([`as_written`]).
 
 use std::path::Path;
 
@@ -13,7 +16,17 @@ const ONE_OF_32: &str =
 const TWO: &str = "pow fmod atan2 hypot fmin fmax copysign";
 const WORDS: &str = "memmove abs labs";
 
-/// Lean's functions of floats and whatever else becomes calls in C, of the namespace `NS`.
+/// What stock's clang is told for the C of `Uses`: to call each function that's written there, whatever it knows of it and of its argument. The four that every C compiler computes in place stay so,
+/// and `sqrt` is called of what has no root.
+pub(super) fn as_written() -> String {
+    let all = slean_ir::abi::LIBM_NATIVES.iter();
+    let called = all.filter(|f| !["fabs", "fabsf", "sqrt", "sqrtf"].contains(f));
+    let told: String = called.map(|f| format!(", \"-fno-builtin-{f}\"")).collect();
+    format!("moreLeancArgs = [\"-fmath-errno\"{told}]")
+}
+
+/// Lean's functions of floats and whatever else becomes calls in C, of the namespace `NS`. (`rootOf` as a value would be `Float.sqrt`, whose code is Lean's library's: on a Mac official Lean's computes it in place, and nobody can tell its
+/// clang now.)
 const USES: &str = "namespace NS
 @[noinline] def floats (x y : Float) : List Float :=
   [x.sin, x.cos, x.tan, x.asin, x.acos, x.atan, x.sinh, x.cosh, x.tanh, x.exp, x.exp2, x.log, x.log2, x.log10, x.sqrt, x.cbrt,
@@ -23,6 +36,15 @@ const USES: &str = "namespace NS
   [x.sin, x.cos, x.tan, x.exp, x.exp2, x.log, x.sqrt, x.abs, x.floor, x.ceil, x.round, x.pow y, x + y, -x, x ^ (2.0 : Float32)]
 @[noinline] def pair (x : Float) : Float × Float := (x.sin, x.cos)
 @[noinline] def mapped (fs : List (Float → Float)) (x : Float) : List Float := fs.map (· x)
+@[noinline] def rootOf (x : Float) : Float := x.sqrt
+@[noinline] def floorOf (x : Float) : Float := x.floor
+def powOf (n : UInt8) (x : Float) : Float := n.toFloat ^ x
+def ofByte (n : UInt8) (f : Fin 6) : Float32 :=
+  let x := n.toFloat32
+  match f with | 0 => x.sin | 1 => x.cos | 2 => x.tan | 3 => x.sinh | 4 => x.cosh | 5 => x.log10
+@[noinline] def known (x : Float) (y : Float32) (n : UInt8) : List Float × List Float32 :=
+  ([powOf 2 x, powOf 4 x, powOf 10 x, x.toUInt8.toFloat.exp2, n.toFloat.exp2],
+   [ofByte 195 0, ofByte 193 1, ofByte 224 2, ofByte 15 3, ofByte 10 4, ofByte 250 5, y.toFloat.floor.toFloat32, y.abs.toFloat.sqrt.toFloat32])
 structure S where (a b c d e f g h : UInt64) (i j k : UInt32) (s t : String) deriving Repr
 @[noinline] def bump (s : S) : S := { s with a := s.a + 1, t := s.t ++ s.s }
 @[noinline] def bytes (n : Nat) : ByteArray := Id.run do
@@ -41,7 +63,11 @@ def all : IO Unit := do
       (1.0 / 0.0, 2.0), (-1.0 / 0.0, 2.0), (least, 1.0), (-least, 1.0), (2.2250738585072014e-308, 0.5)] do
     let of (xs : List Float) := xs.map (·.toBits)
     let (s, c) := pair x
-    IO.println s!\"NS {x.toBits} {of (floats x y)} {(floats32 x.toFloat32 y.toFloat32).map (·.toBits)} {of [s, c]} {of (mapped [Float.sqrt, Float.abs, Float.sin, Float.floor] x)} {ints x}\"
+    IO.println s!\"NS {x.toBits} {of (floats x y)} {(floats32 x.toFloat32 y.toFloat32).map (·.toBits)} {of [s, c]} {of (mapped [rootOf, Float.abs, Float.sin, floorOf] x)} {ints x}\"
+  for i in [0:200] do
+    let x := i.toFloat / 10 - 10
+    let (a, b) := known x x.toFloat32 i.toUInt8
+    IO.println s!\"NS {x} {a.map (·.toBits)} {b.map (·.toBits)}\"
   let s : S := { a := 1, b := 2, c := 3, d := 4, e := 5, f := 6, g := 7, h := 8, i := 9, j := 10, k := 11, s := \"xy\", t := \"z\" }
   IO.println s!\"NS {repr (bump s)} {(bytes 20).toList} {(words 12).toList} {decide ((\"abc\" ++ \"abd\") < \"abce\")} {\"héllo\".length}\"
 end NS
@@ -121,6 +147,9 @@ pub(super) fn wrong(
             );
             super::write(&ws.join(format!("M/{f}.lean")), &main)?;
         }
+        if env.contains(&super::REFERENCE) {
+            toml = format!("{}\n{toml}", as_written());
+        }
         super::write(&ws.join("lakefile.toml"), &toml)?;
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let built = super::run_in(&ws, lake, &args, env)?;
@@ -155,7 +184,7 @@ pub(super) fn wrong(
                 "beside an exported `{f}`:\n  slean: {own}\n  stock: {stock}"
             ));
         }
-        if stock.len() != own.len() || stock.len() < 28 {
+        if stock.len() != own.len() || stock.len() < 428 {
             wrong.push(format!(
                 "beside an exported `{f}`: {} lines, stock's {}",
                 own.len(),

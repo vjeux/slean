@@ -56,6 +56,22 @@ fn a_run_that_saves_a_file_changes_something_outside() {
     assert_eq!(told.recv(), Ok(false));
     assert!(!file.exists());
 
+    // the run's own result, once Lean code can't ask for one any more: what its options name, and nothing else
+    let ends = |path: PathBuf, over: bool| {
+        let s = Session::new();
+        s.only_imports_run();
+        let its = file.to_str().unwrap().to_string();
+        run_apart(&s, move || {
+            runs::writes_outputs_of(&["-o".into(), its]);
+            assert!(!over || session::leave("a test"));
+            runs::asks_to_write_its_result(&path).is_ok()
+        })
+        .unwrap()
+    };
+    assert_eq!(ends(file.clone(), false), Ok(true));
+    assert_eq!(ends(dir.join("N.olean"), false), Err(Ended::Left));
+    assert_eq!(ends(file.clone(), true), Err(Ended::Left));
+
     for is_its_own in [false, true] {
         let s = Session::new();
         s.shares_process(true);

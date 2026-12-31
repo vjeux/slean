@@ -58,7 +58,7 @@ pub const LACKS: &str = ".lacks";
 /// Exported by the small one: pointers to the functions of `lean.exe` that are its [`ASK`] and its [`INITIALIZE`].
 const ANSWERS: &str = "slean_doors_answers";
 
-/// Exported by the small one: the constants' variables, `{ const char *name; void *variable; size_t bytes; }` each, by name; and how many.
+/// Exported by the small one: the constants' variables, of 8 bytes, `{ const char *name; void *variable; }` each, up to one without a name.
 const VARIABLES: &str = "slean_doors_variables";
 
 /// A door's `DllMain`, which has nothing to do.
@@ -281,7 +281,8 @@ pub fn beneath_def(data: &BTreeMap<&str, usize>, others: &[(&str, bool)]) -> Str
     s
 }
 
-/// The code of the small one beneath: a variable for each constant, all zero, the table of them for `lean.exe`, and what the doors call, which that one answers.
+/// The code of the small one beneath: a variable of 8 bytes for each constant, whose first ones it is, all zero; the table of them for `lean.exe`; and what the doors call, which that
+/// one answers.
 pub fn small_asm(data: &BTreeMap<&str, usize>) -> String {
     let mut s = String::with_capacity(1024 + data.len() * 260);
     s.push_str(&format!(
@@ -290,22 +291,19 @@ pub fn small_asm(data: &BTreeMap<&str, usize>) -> String {
          \t.globl\t{INITIALIZE}\n\t.def\t{INITIALIZE}; .scl 2; .type 32; .endef\n{INITIALIZE}:\n\tjmpq\t*{ANSWERS}+8(%rip)\n\
          \t.bss\n\t.globl\t{ANSWERS}\n\t.p2align\t3\n{ANSWERS}:\n\t.zero\t16\n"
     ));
-    for (name, bytes) in data {
+    for name in data.keys() {
         s.push_str(&format!(
-            "\t.globl\t{name}\n\t.p2align\t3\n{name}:\n\t.zero\t{}\n",
-            bytes.next_multiple_of(8)
+            "\t.globl\t{name}\n\t.p2align\t3\n{name}:\n\t.zero\t8\n"
         ));
     }
     s.push_str(&format!(
         "\t.section\t.rdata,\"dr\"\n\t.globl\t{VARIABLES}\n\t.p2align\t3\n{VARIABLES}:\n"
     ));
-    for (i, (name, bytes)) in data.iter().enumerate() {
-        s.push_str(&format!(
-            "\t.quad\t.Ln{i}\n\t.quad\t{name}\n\t.quad\t{bytes}\n"
-        ));
+    for (i, name) in data.keys().enumerate() {
+        s.push_str(&format!("\t.quad\t.Ln{i}\n\t.quad\t{name}\n"));
     }
     // (the end: no name)
-    s.push_str("\t.zero\t24\n");
+    s.push_str("\t.zero\t16\n");
     for (i, name) in data.keys().enumerate() {
         s.push_str(&format!(".Ln{i}:\t.asciz\t\"{name}\"\n"));
     }

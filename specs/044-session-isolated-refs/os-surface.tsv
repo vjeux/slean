@@ -139,6 +139,7 @@ engines/slean-os/src/objects.rs	close	libc::dlclose	process	the libraries of the
 engines/slean-os/src/objects.rs	elf::each	libc::dl_iterate_phdr	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	find_in	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	first	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	is_at	libc::dladdr	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	last_error	libc::dlerror	process	the calling thread's own
 engines/slean-os/src/objects.rs	load_unseen	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	open	libc::dlopen	process	a library that a program names, loaded where no other session is (FR41)
@@ -157,6 +158,7 @@ engines/slean-rt-core/src/alloc.rs	os_free	libc::munmap	process	pages of their o
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_create	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_delete	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	huge_pages_for	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010 FR55)
+engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_getspecific	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_setspecific	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	mi_free	libc::free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	mi_malloc	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
@@ -236,7 +238,6 @@ engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monot
 engines/slean-rt-core/src/io.rs	decode_io_error	libc::strerror	process	the C library's words for an error number (Lean v4.33.1 has them), copied at once from the thread's own buffer
 engines/slean-rt-core/src/io.rs	c_words	libc::strerror	process	the C library's words for a number: constants
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_Backtrace	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_GetIP	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process

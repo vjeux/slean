@@ -304,7 +304,25 @@ unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
 #[cfg(unix)]
 fn open_again(object: &Object) -> Option<Held> {
     let held = open_named(&object.name)?;
-    (base_of(&held)? == object.base).then_some(held)
+    is_at(&held, object).then_some(held)
+}
+
+/// Whether `held`, which was opened by the name of `object`, is that one: another one may have the name by now.
+#[cfg(target_os = "linux")]
+fn is_at(held: &Held, object: &Object) -> bool {
+    base_of(held) == Some(object.base)
+}
+
+/// (dyld has one image of a name. So it's that one if what's at its place now has this name. To ask what a handle is of takes a look at all of them: [`base_of`].)
+#[cfg(target_vendor = "apple")]
+fn is_at(_: &Held, object: &Object) -> bool {
+    // SAFETY: a question about an address, and a plain C struct that it fills in: where the image of that address begins, and its name, which ends with a NUL.
+    unsafe {
+        let mut info: libc::Dl_info = core::mem::zeroed();
+        let at = core::ptr::with_exposed_provenance(object.base);
+        let is_there = libc::dladdr(at, &mut info) != 0 && info.dli_fbase.addr() == object.base;
+        is_there && !info.dli_fname.is_null() && *CStr::from_ptr(info.dli_fname) == *object.name
+    }
 }
 
 /// The loaded object that the loader knows by the name `name`, or that is of that file; the program for the empty one.
@@ -345,9 +363,9 @@ fn base_of(held: &Held) -> Option<usize> {
 
 #[cfg(target_vendor = "apple")]
 fn base_of(held: &Held) -> Option<usize> {
-    // (dyld has one handle for an image, however often it's opened)
+    // (dyld has one handle for an image, however often it's opened. Most often it's one of those that were loaded last: a user's library)
     let same = |o: &Object| open_named(&o.name).is_some_and(|other| other.0 == held.0);
-    all().into_iter().find(same).map(|o| o.base)
+    all().into_iter().rev().find(same).map(|o| o.base)
 }
 
 #[cfg(target_os = "linux")]
@@ -1431,8 +1449,9 @@ mod pe {
     }
 
     pub(super) fn open_again(object: &Object) -> Option<Held> {
-        (module_with(object.base, true)?.addr() == object.base)
-            .then(|| Held(object.base as *mut c_void))
+        // (another one may have that address by now: it's let go again)
+        let held = Held(module_with(object.base, true)?);
+        (held.0.addr() == object.base).then_some(held)
     }
 
     pub(super) fn open_named(name: &CStr) -> Option<Held> {

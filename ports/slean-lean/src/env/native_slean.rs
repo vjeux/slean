@@ -213,12 +213,14 @@ pub(crate) fn is_given(given: slean_pack::made_of::Given) {
 }
 
 /// spec 017 FR88: where the module that's to stand at `target` is written, if Lake puts it there itself, and what it's made of. (What the
-/// user's code writes in the same run has another name.)
+/// user's code writes in the same run has another name. A run ahead of its turn has no code of its own, and its module lies wherever Lake wants: spec 031 FR151.)
 pub(crate) fn made_at(target: &Path) -> Option<(PathBuf, slean_pack::made_of::Given)> {
     let at = PathBuf::from(slean_base::env::SLEAN_INTERNAL_MADE_AT.get()?);
     let given = *GIVEN.get().lock().unwrap_or_else(|e| e.into_inner());
     given
-        .filter(|_| slean_base::replace::is_beside(&at, target))
+        .filter(|_| {
+            slean_rt::session::runs_only_imports() || slean_base::replace::is_beside(&at, target)
+        })
         .map(|given| (at, given))
 }
 
@@ -233,31 +235,27 @@ pub(crate) enum ModuleText {
 
 type ModuleTexts = HashMap<(String, ModuleText), Vec<u8>>;
 
-/// spec 017 FR62, FR69: the `.ilean` and the C of each module this process elaborates and writes as
+/// spec 017 FR62, FR69: the `.ilean` and the C of the module that the bound session elaborates and writes as
 /// a `.slean`, by the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores the first
-/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`c_in_slean`]):
-/// runs writing two packages' modules of one name at once each take their own (Lake's tests
-/// "identical providers", "similar providers").
-fn texts() -> &'static crate::sync::Mutex<ModuleTexts> {
-    static E: crate::sync::OnceLock<crate::sync::Mutex<ModuleTexts>> = crate::sync::OnceLock::new();
-    E.get_or_init(Default::default)
+/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`c_in_slean`]).
+/// Each run's own: two of one process may write modules of one name (Lake's tests "identical providers", "similar
+/// providers"), or the very same one, one of them ahead of its turn (spec 031 FR151).
+static TEXTS: lean_obj::session::SessionLocal<crate::sync::Mutex<ModuleTexts>> =
+    lean_obj::session::SessionLocal::new();
+
+fn texts<R>(f: impl FnOnce(&mut ModuleTexts) -> R) -> R {
+    TEXTS.with(|all| f(&mut all.lock().unwrap_or_else(|e| e.into_inner())))
 }
 
 /// The text `kind` the module written as the `.slean` at `stem` (its path less the extension)
 /// stores.
 pub(crate) fn put_text(stem: &str, kind: ModuleText, text: Vec<u8>) {
-    texts()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert((stem.to_owned(), kind), text);
+    texts(|all| all.insert((stem.to_owned(), kind), text));
 }
 
 /// The text put for the `.slean` at `stem`, taken (`write_module_slean`).
 pub(crate) fn take_text(stem: &str, kind: ModuleText) -> Option<Vec<u8>> {
-    texts()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(&(stem.to_owned(), kind))
+    texts(|all| all.remove(&(stem.to_owned(), kind)))
 }
 
 /// The proof-term cache entries added in the bound session, taken (`write_module_slean`).

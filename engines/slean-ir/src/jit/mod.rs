@@ -1312,7 +1312,7 @@ pub struct Jit {
     /// The first function of a batch, by its id: what its code names belongs to ([`Named`]).
     caller: Option<(FnId, Arc<crate::code::Code>)>,
     /// Whether reference counting is compiled inline, as in object code, rather than as calls
-    /// of the shared helpers (JIT batches above [`RC_INLINE_MAX`]).
+    /// of the shared helpers (large batches compiled quickly: [`RC_INLINE_MAX`]).
     inline_rc: bool,
     /// spec 015 FR66: whether the machine can choose by a subtraction's borrow ([`chooses_by_borrow`]).
     by_borrow: bool,
@@ -1742,10 +1742,9 @@ fn rc_helpers() -> Option<&'static RcHelpers> {
     H.get_or_init(|| build_rc_helpers().ok()).as_ref()
 }
 
-/// The largest JIT batch, in IR instructions, that counts references inline (spec 015 FR11):
-/// inline code runs a few percent faster than calls of the shared helpers, but Cranelift then
-/// compiles several times the instructions, which only pays for small batches, the hot loops
-/// and recursions of `#eval` programs among them.
+/// The largest batch, in IR instructions, that counts references inline where it's compiled quickly (spec 015 FR11): Cranelift then compiles several times the instructions, which pays there only for
+/// small batches, the hot loops and recursions of `#eval` programs among them. What has become hot and is compiled again thoroughly counts inline whatever its size: it runs up to a quarter faster than
+/// with calls of the shared helpers, and compiles for half as long again.
 const RC_INLINE_MAX: usize = 64;
 
 /// What separates the symbol of an import from its address ([`Jit::declare_import_at`]).
@@ -3799,7 +3798,7 @@ impl Translator<'_, '_> {
     /// The same, of the read of one field, which these watch: goes on once those of them are told whose object `o` is; `head` is the second half of its header.
     ///
     /// The state of a loop has the shape of a structure that's watched wherever it's a pair, or three or four values: what tells
-    /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]) and in one that has run often, and else by who is called.
+    /// that structure from it is asked here ([`Jit::inline_rc`]), and else by who is called.
     fn tell_read(&mut self, o: ir::Value, head: ir::Value, watched: &[&Watched], how: Read) {
         let Some(i) = watched.first().map(|w| w.field) else {
             return;
@@ -3807,7 +3806,7 @@ impl Translator<'_, '_> {
         let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
         headers.sort_unstable();
         headers.dedup();
-        let here = self.jit.inline_rc || !self.jit.counts_runs;
+        let here = self.jit.inline_rc;
         let like_a_state = |header: &u32| {
             let fields = crate::field_reads::fields_of(*header);
             here && (2..=4).contains(&fields) && header >> 24 == 0
@@ -4599,8 +4598,8 @@ impl Translator<'_, '_> {
         self.b.ins().ireduce(types::I32, u)
     }
 
-    /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n`: inline, or a call of the shared helper in a
-    /// large JIT batch ([`Jit::inline_rc`]).
+    /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n`: inline, or a call of the shared helper
+    /// ([`Jit::inline_rc`]).
     ///
     /// spec 015 FR102: at most [`abi::LEAN_RC_INC_MAX`] at a time, as `lean_inc_ref_n` has it: a count that such a step
     /// takes too far stays where it is for good, a longer step could take it past there, to one that frees the object.
@@ -4713,7 +4712,7 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_dec` (`check`: `o` may be a tagged scalar): inline, or a call of the shared helper
-    /// in a large JIT batch ([`Jit::inline_rc`]).
+    /// ([`Jit::inline_rc`]).
     fn dec(&mut self, o: ir::Value, check: bool) {
         if check && self.is_boxed_scalar_const(o) {
             return;
@@ -6578,7 +6577,7 @@ fn compile_batch(
         }
         Jit::new_tier(env.clone(), interp_env, quick).and_then(|mut jit| {
             jit.caller = caller;
-            jit.inline_rc = size <= RC_INLINE_MAX;
+            jit.inline_rc = !quick || size <= RC_INLINE_MAX;
             let compiled = jit.compile_unregistered(names)?;
             Ok((jit, compiled))
         })
@@ -7384,6 +7383,20 @@ mod release_order_tests {
         (n, Arc::new(d))
     }
 
+    /// The unboxed entry of `name`, compiled again thoroughly from `decls`, as what has become hot is.
+    fn compiled_thoroughly(decls: &FxMap<Name, Arc<Decl>>, name: &str) -> usize {
+        let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
+        let name = Name::from_dotted(name);
+        let size = ir_size(match &*decls[&name] {
+            Decl::Fdecl { body, .. } => body,
+            Decl::Extern { .. } => unreachable!(),
+        });
+        let (jit, all) = compile_batch(&env, std::slice::from_ref(&name), size, false).unwrap();
+        assert!(jit.inline_rc, "{size} instructions");
+        keep(jit);
+        all.iter().find(|(f, _)| *f == name).expect("compiled").1
+    }
+
     /// The unboxed entry of `name`, compiled just in time from `decls`.
     fn compiled(decls: &FxMap<Name, Arc<Decl>>, name: &str) -> usize {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
@@ -7393,8 +7406,8 @@ mod release_order_tests {
     }
 
     /// spec 015 FR102: `inc[n] x` in compiled code counts as `lean_inc_ref_n` does: `n` more, or, where that is more than
-    /// the count can say, one that nothing changes any more. In steps, for `n` past `LEAN_RC_INC_MAX`, and by the helper
-    /// that large batches call.
+    /// the count can say, one that nothing changes any more. In steps, for `n` past `LEAN_RC_INC_MAX`, by the helper
+    /// that large batches call which are compiled quickly, and by the instructions of small ones and of those that are compiled again thoroughly (FR11).
     #[test]
     fn an_inc_never_takes_a_count_round_to_a_live_one() {
         abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
@@ -7404,7 +7417,11 @@ mod release_order_tests {
         let max = abi::LEAN_RC_INC_MAX as u32;
         // (in one step, the last one would take the greatest count to one of many threads)
         for n in [1, max, max + 1, 3 * max + 5, (1 << 28) + 2] {
-            for instructions in [0, 100] {
+            for (instructions, compiled) in [
+                (0, compiled as fn(&_, &_) -> _),
+                (100, compiled),
+                (100, compiled_thoroughly),
+            ] {
                 // T.inc (x_1) := let x_2 := 7; let x_3 := 7; …; inc[n] x_1; ret x_1
                 let (name, seven) = fdecl("T.inc", vec![p(1, IrType::Object)], Expr::Unbox(1));
                 let Decl::Fdecl { params, info, .. } = (*seven).clone() else {

@@ -780,6 +780,30 @@ pub(crate) fn stays(
     Some(Stays::With(arts))
 }
 
+/// spec 031 FR151: whether Lake runs the module `m` with the arguments `args` whatever its library needs: it isn't there, or something else that its trace names is another one now, and it doesn't [stay](stays) for all
+/// that. (`presetup`: the module's, but for the trace of what's needed.)
+pub(crate) fn runs_for_sure(jm: &mut JobM<'_>, (m, presetup): (&Obj, &Obj), args: &[Obj]) -> bool {
+    use crate::config::module as md;
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let path = |file: lean_types::init::system::file_path::FilePath| {
+        PathBuf::from(file.to_string().as_str())
+    };
+    if jm.no_build() || jm.old_mode() || !jm.trust_hash() {
+        return false;
+    }
+    let own = path(native_slean::output_file(&md::olean_file(m.clone())));
+    let trace = path(md::trace_file(m.clone()));
+    let Some((there, kept)) = lake_traces::kept_in(&own, &trace) else {
+        // (a trace that's there all the same is of a module in other files, and nobody has looked what that says)
+        return !own.exists() && !trace.exists();
+    };
+    let dep_trace = field(presetup, 0).clone();
+    let needs = crate::build::library::extra_dep_caption(field(m, 0));
+    let is_another = crate::build::common::saved(&there.trace)
+        .is_some_and(|saved| !crate::build::common::same_but_asked(&saved, &dep_trace, &[&needs]));
+    is_another && decided(jm, (m, presetup), &there.trace, kept, &dep_trace, args).is_err()
+}
+
 /// Whether another run of the module says the entry `e` of its log just so: not what it wrote to its standard error, where a panic says at which addresses the
 /// process has its code.
 fn comes_again(e: &Obj) -> bool {
@@ -1011,7 +1035,9 @@ fn decided(
     }
     let saved = crate::build::common::saved(text);
     let needs = crate::build::library::extra_dep_caption(field(of.0, 0));
-    if !saved.is_some_and(|saved| crate::build::common::same_but_asked(&saved, dep_trace, &needs)) {
+    if !saved.is_some_and(|saved| {
+        crate::build::common::same_but_asked(&saved, dep_trace, &["imports", &needs])
+    }) {
         return again("something else than its imports and what its library needs is another");
     }
     let Some(given) = Given::of(jm, of, args) else {
@@ -1057,7 +1083,7 @@ fn decided(
 }
 
 /// What's another now of that which a run asked outside Lean, whose record is `record`.
-fn moved(jm: &JobM<'_>, record: &Record<Id>) -> Option<String> {
+pub(crate) fn moved(jm: &JobM<'_>, record: &Record<Id>) -> Option<String> {
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     record.moved(&dir, &|name| variable(jm, name), &slean_rt::io::is_served)
 }

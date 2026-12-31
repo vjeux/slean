@@ -26,7 +26,7 @@ systems	engines/slean-olean/src/file.rs	6
 systems	engines/slean-olean/src/leantar/lgz.rs	1
 systems	engines/slean-olean/src/valid_cache.rs	1
 systems	engines/slean-pages/src/lib.rs	10
-systems	engines/slean-rt-core/src/alloc.rs	13
+systems	engines/slean-rt-core/src/alloc.rs	12
 systems	engines/slean-rt-core/src/heap_sites.rs	1
 systems	engines/slean-rt-core/src/init.rs	3
 systems	engines/slean-rt-core/src/io.rs	8
@@ -142,8 +142,8 @@ tuning	engines/slean-rt-core/src/memcheck.rs	1
 tuning	ports/slean-kernel-lean/src/ahead.rs	1
 tuning	ports/slean-lake/src/build/in_memory.rs	1
 tuning	ports/slean-lake/src/build/lake_workers.rs	1
-tuning	ports/slean-reuse/src/proofs.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
+tuning	ports/slean-reuse/src/proofs.rs	1
 timed-wait	engines/slean-base/src/sync.rs	5
 timed-wait	engines/slean-driver/src/check.rs	2
 timed-wait	engines/slean-driver/src/repl/supervise.rs	2
@@ -168,7 +168,7 @@ timed-wait	ports/slean-lake/src/build/machine_lanes.rs	1
 timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
-kept	specs/044-session-isolated-refs/global-state.tsv	129
+kept	specs/044-session-isolated-refs/global-state.tsv	128
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1
@@ -294,7 +294,6 @@ number-cut	ports/slean-lean/src/elab/parse_imports_fast.rs	1
 number-cut	ports/slean-lean/src/elab/pre_definition/structural/find_rec_arg.rs	5
 number-cut	ports/slean-lean/src/elab/pre_definition/wf/main.rs	1
 number-cut	ports/slean-lean/src/elab/print.rs	3
-number-cut	ports/slean-reuse/src/proofs.rs	6
 number-cut	ports/slean-lean/src/elab/struct_inst.rs	2
 number-cut	ports/slean-lean/src/elab/struct_inst_hint.rs	3
 number-cut	ports/slean-lean/src/elab_decl/coinductive.rs	7
@@ -506,6 +505,7 @@ number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	2
 number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	19
 number-cut	ports/slean-leanobj/src/term_data.rs	2
 number-cut	ports/slean-meta-arena/src/offset.rs	1
+number-cut	ports/slean-reuse/src/proofs.rs	6
 number-cut	ports/slean-reuse/src/rebase.rs	1
 number-cut	ports/slean-reuse/src/snapshot.rs	1
 number-cut	ports/slean-reuse/src/splice.rs	2
