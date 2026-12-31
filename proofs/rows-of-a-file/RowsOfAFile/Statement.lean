@@ -358,7 +358,8 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `Raw.Checked`: a name's row | `engines/slean-pack/src/terms.rs` `TermTables::name` | `24397eac` |
 | the same | `engines/slean-pack/src/terms.rs` `TermTables::name_as_said` | `63c879f9` |
 | `Raw.Checked`: a level's | `engines/slean-pack/src/terms.rs` `TermTables::level` | `f99ed4ed` |
-| `Raw.Checked`: a list of levels | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `31be5009` |
+| `Raw.Checked`: a list of levels | `engines/slean-pack/src/terms.rs` `TermTables::level_list` | `3985cda1` |
+| the same: all of it, or the first error | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `0baddb5f` |
 | `Raw.Checked`: an expression's | `engines/slean-pack/src/terms.rs` `TermTables::expr` | `6898ef9f` |
 | `Tables`, and `All` with what's no table that a row refers to | `engines/slean-pack/src/form/gathered.rs` `Gathered` | `89704bb0` |
 | `noTables`, `All.none_` | `engines/slean-pack/src/form/gathered.rs` `Gathered::below` | `a6ba7997` |

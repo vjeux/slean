@@ -7,7 +7,7 @@ use crate::Beside;
 use crate::known::Worked;
 use crate::make::{Fault, Making, Rows};
 use crate::memory::{AT_ONCE, Memory, Parts, Rooms};
-use crate::plan::{EXPR, Plan, Seg};
+use crate::plan::{EXPR, LEVEL, NAME, Plan, Seg};
 use crate::same::Two;
 use crate::words::Words;
 use slean_base::sync::Arc;
@@ -167,6 +167,57 @@ impl Region {
         // (whoever reads a damaged one is told so)
         let name = terms.constant(region.expr_at(addr)?).ok()?;
         Some(name.map(|name| (terms, name)))
+    }
+
+    /// Whose object is at `addr`, or will be: the region, and which of its expressions.
+    pub(crate) fn expr_at_address(addr: usize) -> Option<(&'static Region, u32)> {
+        let region = region_of(addr)?;
+        Some((region, region.expr_at(addr)?))
+    }
+
+    /// The tables of its rows.
+    #[inline(always)]
+    pub(crate) fn tables(&self) -> &TermTables<'static> {
+        &self.rows.plan.terms
+    }
+
+    /// Where the object of expression `id` is, or will be.
+    #[inline(always)]
+    pub(crate) fn address_of_expr(&self, id: u32) -> usize {
+        self.rows.base + self.rows.plan.start(Seg::Exprs) + EXPR * id as usize
+    }
+
+    /// Where that of level `id` is, unless it's the scalar.
+    #[inline(always)]
+    pub(crate) fn address_of_level(&self, id: u32) -> usize {
+        self.rows.base + self.rows.plan.start(Seg::Levels) + LEVEL * id as usize
+    }
+
+    /// Where that of name `id` is, unless it's the scalar.
+    #[inline(always)]
+    pub(crate) fn address_of_name(&self, id: u32) -> usize {
+        self.rows.base + self.rows.plan.start(Seg::Names) + NAME * id as usize
+    }
+
+    /// The object of name `id`, of whom somebody has an expression that names it: so its page is there, or is made when somebody reads it.
+    pub(crate) fn name_object(&self, id: u32) -> lean_obj::Obj {
+        match self.rows.plan.name(id) {
+            Ok(Some(at)) => {
+                let at = self.rows.base + at;
+                // SAFETY: as for [`Region::term`]'s: from the first time that somebody reads there it's an object of the region, whose count is 0 and
+                // which is never freed.
+                unsafe { lean_obj::ffi::from_raw(at as *mut lean_obj::ffi::lean_object) }
+            }
+            Ok(None) => lean_obj::Obj::boxed(0),
+            Err(_) => unreachable!("a name that a row had"),
+        }
+    }
+
+    /// The object of the metadata `id` ([`Beside`]).
+    pub(crate) fn mdata(&self, id: u32) -> Option<lean_obj::Obj> {
+        let at = *self.rows.mdatas.get(id as usize)?;
+        // SAFETY: an object that was made for the region, and is never freed.
+        Some(unsafe { lean_obj::ffi::from_raw(at as *mut lean_obj::ffi::lean_object) })
     }
 
     /// Which expression the object at `addr` is.
