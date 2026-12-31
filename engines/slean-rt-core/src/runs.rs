@@ -258,7 +258,7 @@ pub(crate) fn effect_on(path: &Path) {
     // (its own are known by their whole names)
     let whole = match path.is_absolute() {
         true => None,
-        false => std::env::current_dir().ok().map(|dir| dir.join(path)),
+        false => crate::session::getcwd().ok().map(|dir| dir.join(path)),
     };
     if !own_files(|own| own.has(whole.as_deref().unwrap_or(path))) {
         effect()

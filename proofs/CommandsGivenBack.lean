@@ -28,8 +28,9 @@ What this rests on, and isn't said here:
 The linters of a command are such commands themselves: each has a record of its own, and what they put into reference cells are calls that go by nothing. So the same theorem says that one that said
 nothing has nothing to say again. For that each has to run once at most, and to find in a cell what those before it have left there. So one that uses a cell which anybody writes runs in the commands' order,
 and what one that needn't run had left there is put there in its place (`runs_again`, `beside`). Some linters of a command run alone first, and all of them if they say something. Where that would have one
-of these run twice, or where one that ran out of that order uses such a cell after all, the run ends there and counts for nothing (`speaks`, `begins_anew`). And so it does before anything of it changes
-something outside Lean, which nobody may do twice either (`before_an_effect`): then it's made once more, with no command given back.
+of these run twice, or where one that ran out of that order uses such a cell after all, the run ends there (`speaks`, `begins_anew`). And so it does before anything of it changes something outside Lean,
+which nobody may do twice either (`before_an_effect`). A run that gives a command back says so before it does, and that it's through once nothing of this can be any more (`may_give`, `Kept::commands`): one
+that ends in between, by itself or by whatever ends its process, counts for nothing, and the module is built once more with no command given back (`given_its_commands`).
 
 The controls: a table that a program's function goes through and nobody noted (`Controls.by_what_is_there`), the kernel's recursor (`Controls.another_recursor`), a command above that has moved
 (`Controls.moved_above`), the record of a run that asked for less (`Controls.the_old_record`), and a command that ran again and made the very call that it had made, by a function of the file that's another
@@ -54,13 +55,17 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: that it's a program's | `ports/slean-lean/src/env/journal.rs` `a_program_realizes` | `b82f894c` |
 | a linter runs once at most: what runs again of a command, and in which order | `ports/slean-reuse/src/given.rs` `Was::runs_again` | `256227b3` |
 | the same: what the others had left in cells | `ports/slean-reuse/src/given.rs` `Was::beside` | `8496d6e7` |
-| the same: some that ran alone speak | `ports/slean-reuse/src/given.rs` `speaks` | `14c31140` |
-| nothing outside Lean is changed twice | `ports/slean-reuse/src/given.rs` `before_an_effect` | `36feb136` |
-| the same: one that had used none, and does now | `ports/slean-reuse/src/given.rs` `begins_anew` | `232babca` |
+| the same: some that ran alone speak | `ports/slean-reuse/src/given.rs` `speaks` | `2d300e89` |
+| nothing outside Lean is changed twice | `ports/slean-reuse/src/given.rs` `before_an_effect` | `6462af73` |
+| the same: one that had used none, and does now; and a command that ran again read what one below it wrote | `ports/slean-reuse/src/given.rs` `begins_anew` | `437afafb` |
+| a run counts once it's through: it says that it gives something back | `ports/slean-reuse/src/given.rs` `may_give` | `2102d51d` |
+| the same: that it's through | `ports/slean-reuse/src/given.rs` `Kept::commands` | `b23e1f9e` |
+| the same: who has started it goes by that | `ports/slean-lake/src/build/actions.rs` `given_its_commands` | `d0fd186c` |
+| the same: the last word counts | `engines/slean-base/src/imported.rs` `Asked::goes_by` | `3096ddf5` |
 | `Build.given`: which old command it is, and where it stands (`moved`) | `ports/slean-reuse/src/given.rs` `Was::given` | `deda8088` |
 | the same: that it asked for nothing that's otherwise (`fine`, `line`) | `ports/slean-reuse/src/given.rs` `Was::why_not` | `20337f0c` |
 | the same: what conflicts with a question | `ports/slean-reuse/src/fast.rs` `conflicts` | `87c9f805` |
-| the same: its calls on the state as it is now, or an error (`SameCame`) | `ports/slean-reuse/src/given.rs` `Was::again` | `5b377e72` |
+| the same: its calls on the state as it is now, or an error (`SameCame`) | `ports/slean-reuse/src/given.rs` `Was::again` | `cd99e039` |
 | `Build.ran`: what ran, in the place of which old ones | `ports/slean-reuse/src/given.rs` `Was::ran` | `f3cb502a` |
 | the same: before the next one is given back | `ports/slean-reuse/src/given.rs` `Was::settle` | `11890ffa` |
 | the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `2b75e4e7` |
@@ -69,7 +74,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `6f51f9b9` |
 | the same: whether what ran made the very calls (`calls`), of all that ran together | `ports/slean-reuse/src/given.rs` `Was::did_the_same` | `72cbc42c` |
 | the same: of one alone | `ports/slean-reuse/src/given.rs` `Was::did_what_it_had_done` | `a94642f5` |
-| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `602f9e79` |
+| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `70d37734` |
 -/
 
 namespace CommandsGivenBack

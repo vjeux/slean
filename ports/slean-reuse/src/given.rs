@@ -12,7 +12,7 @@
 //!
 //! **The order of the linters.** They run as tasks, in whatever order. But one can keep something in a reference cell for those of the commands below ([`crate::cells`]). So in a run that keeps its
 //! commands, one that uses a cell which anybody writes runs in the commands' order, and once at most. Each command's file says what was in the cell when its linters began, and what they left there: that's
-//! put there in the place of one that needn't run. Where neither can be kept, nothing of the run counts, and it begins anew ([`ends_now`], [`begins_anew`]).
+//! put there in the place of one that needn't run. Where neither can be kept, the run ends, and the module's is made once more ([`ends_now`], [`begins_anew`]).
 
 use crate::answers::answers_changed;
 use crate::cells::{Cells, has_no_name};
