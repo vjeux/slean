@@ -416,8 +416,16 @@ const MINGW_BIN: [(&str, &str); 8] = [
         "bin/x86_64-pc-windows-gnu.cfg",
         "bin/x86_64-pc-windows-gnu.cfg",
     ),
-    ("bin/mingw32-common.cfg", "bin/mingw32-common.cfg"),
+    (MINGW_CONFIG, MINGW_CONFIG),
 ];
+
+/// The driver's configuration file that the others of [`MINGW_BIN`] read, too.
+const MINGW_CONFIG: &str = "bin/mingw32-common.cfg";
+
+/// spec 035 FR11: what that says besides: the linker looks in the toolchain's own `lib`, last of all. The driver takes the directory of a MinGW whose `gcc`
+/// is on the `PATH` for its system's, unless it's told one, and has the C library's headers from there, as official Lean's; but gcc's MinGW has no `libunwind`. (`$`: behind what the command line says,
+/// and only where something is linked. The directory as an argument of its own, since it may have a comma in its name.)
+const MINGW_LOOKS_HERE: &str = "$-Xlinker\n$-L<CFGDIR>/../lib\n";
 
 /// spec 035 FR11: copies [`MINGW_RUNTIME`] from the extracted LLVM-MinGW `root` ([`llvm_mingw`]) into
 /// `bin`, a Windows toolchain's or release's, so that its binaries run with nothing else on `PATH`;
@@ -544,6 +552,9 @@ pub fn layout_llvm_mingw(root: &Path, stage: &Path) -> Result<usize, String> {
         copy(&root.join(from), &stage.join(to))?;
         written += 1;
     }
+    let config = stage.join(MINGW_CONFIG);
+    let says = std::fs::read_to_string(&config).map_err(|e| io(&config, e))?;
+    write(&config, &format!("{}\n{MINGW_LOOKS_HERE}", says.trim_end()))?;
     written += install_mingw_runtime(root, &stage.join("bin"))?;
     for l in MINGW_LIBS {
         copy(
@@ -916,7 +927,10 @@ mod tests {
             read("bin/x86_64-w64-windows-gnu.cfg").as_deref(),
             Some("bin/x86_64-w64-windows-gnu.cfg")
         );
-        assert!(stage.join("bin/mingw32-common.cfg").is_file());
+        assert_eq!(
+            read("bin/mingw32-common.cfg").as_deref(),
+            Some("bin/mingw32-common.cfg\n$-Xlinker\n$-L<CFGDIR>/../lib\n")
+        );
         assert_eq!(read("lib/libkernel32.a").as_deref(), Some("libkernel32.a"));
         assert_eq!(read("lib/libntdll.a").as_deref(), Some("libntdll.a"));
         assert_eq!(read(MINGW_BUILTINS).as_deref(), Some("builtins"));

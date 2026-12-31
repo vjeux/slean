@@ -18,8 +18,9 @@
 //! **A constant** is another name of the variable beneath: Windows' loader leads one export on to another's by its number. **A module's initializer** is
 //! run by what's beneath ([`INITIALIZE`]), which gives the variables their values that it has set.
 //!
-//! Slean has names of its own that programs call, and inline functions of `lean.h`'s: they're in the door that has room for them. Names of official Lean's that
-//! slean hasn't got (functions of C++, of mimalloc's) are in none, and a link with one fails, as before.
+//! Slean has functions of its own beside these. Those by names of the runtime's (`lean_…`) are in `libInit_shared`: slean's `lean.h` calls some that official Lean's has inline, and a C
+//! program that names Lean's libraries by itself names that one, but not always Lake's. The others only a shim calls, which has all of the doors: they're where there's room. Names of
+//! official Lean's that slean hasn't got (functions of C++, of mimalloc's) are in none, and a link with one fails, as before.
 //!
 //! Everything here is a pure function of its arguments, except [`link_set`], which runs the links.
 
@@ -100,7 +101,8 @@ impl Plan {
 const FIRST: usize = 64;
 
 /// The [`Plan`] for official Lean's names `leans` ([`leans`]), each with its door, and `sleans`, all that slean's whole library has, of which `data` are variables:
-/// of Lean's each where official Lean has it; the functions of its C++ part in the two that have these there; and what slean has besides wherever there's most room.
+/// of Lean's each where official Lean has it; the functions of its C++ part in the two that have these there; what slean has besides of the runtime's in `Init`'s;
+/// and the rest wherever there's most room.
 pub fn plan(
     leans: &[(String, usize, Is)],
     sleans: &BTreeSet<String>,
@@ -132,6 +134,7 @@ pub fn plan(
                 &[leanshared, init]
             }
             name if of_the_c_part(name) => &[init, first],
+            name if name.starts_with("lean_") => &[init],
             _ => &[],
         };
         for door in to {
@@ -612,8 +615,8 @@ mod tests {
     }
 
     /// spec 035 FR10: each name of official Lean's is in the door that official Lean has it in, also one that's in two, and whether slean has it or not. What slean has besides:
-    /// the runtime's functions in the two doors that have them in official Lean, its own where there's room. A constant that official Lean's libraries haven't got, and what
-    /// each image of slean's has for itself, is in none.
+    /// the runtime's functions in the two doors that have them in official Lean, those that official Lean has inline in `Init`'s, its own where there's room. A constant that official
+    /// Lean's libraries haven't got, and what each image of slean's has for itself, is in none.
     #[test]
     fn a_name_is_in_the_door_that_official_lean_has_it_in() {
         let leans = [
@@ -640,6 +643,7 @@ mod tests {
             "lean_inc_heartbeat",
             "_ZN4lean14set_heartbeatsEy",
             "lean_main",
+            "lean_nat_add",
             "slean_ir_throw",
             "slean_win_symtab_lookup",
             "slean_ask",
@@ -664,7 +668,8 @@ mod tests {
                 "_ZN4lean14set_heartbeatsEy",
                 "l_instInhabitedNat",
                 "lean_inc_heartbeat",
-                "lean_main"
+                "lean_main",
+                "lean_nat_add"
             ]
         );
         assert_eq!(its(3), ["l_Lean_Elab_Tactic_g"]);
@@ -679,6 +684,38 @@ mod tests {
             refused.contains("libleanshared.dll would have 65536"),
             "{refused}"
         );
+    }
+
+    /// spec 035 FR10, FR50: a C program that includes slean's `lean.h` and names `libInit_shared` finds there each function that the header calls, also one that official Lean of
+    /// this version hasn't got: up to 4.34 that has `lean_alloc_small_object_core` inline. (Lake's door had it then, which no C program names; Dec 31, 2026.)
+    #[test]
+    fn what_the_header_calls_is_in_a_library_that_c_programs_link() {
+        let header = include_str!("../../engines/slean-rt/include/lean/lean.h");
+        // (what stands before a parenthesis: an attribute may come first, and the last ones are what a function takes)
+        let declared = |of: &str| {
+            let of = of.split([';', '{']).next()?;
+            let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+            let mut called = of
+                .split('(')
+                .filter_map(|before| before.rsplit(|c| !word(c)).next());
+            called
+                .find(|name| name.starts_with("lean_"))
+                .map(str::to_string)
+        };
+        let all: BTreeSet<String> = header
+            .split("LEAN_EXPORT ")
+            .skip(1)
+            .filter_map(declared)
+            .collect();
+        assert!(
+            all.len() > 200 && all.contains("lean_alloc_small_object_core"),
+            "{all:?}"
+        );
+        let plan = plan(&[], &all, &BTreeSet::new()).unwrap();
+        let mut doors = DOORS.iter().zip(&plan.doors);
+        let (door, has) = doors.find(|(door, _)| door.contains("Init")).unwrap();
+        let lacks: Vec<&String> = all.iter().filter(|name| !has.contains_key(*name)).collect();
+        assert!(lacks.is_empty(), "{door} has none of {lacks:?}");
     }
 
     /// spec 035 FR10: a door's definition has its functions by themselves, and leads each constant on to its number in what's beneath, where both of these have it under the same.

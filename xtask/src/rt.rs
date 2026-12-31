@@ -37,7 +37,7 @@ enum Outcome {
     Fail(String),
 }
 
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub(crate) struct Init {
     pub(crate) env: BTreeMap<String, Option<String>>,
     pub(crate) args: Vec<String>,
