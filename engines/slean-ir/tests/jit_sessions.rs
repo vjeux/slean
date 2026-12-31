@@ -607,7 +607,7 @@ fn world(n: usize) -> World {
 /// `Twice.<f>` of `env`, compiled as the interpreter compiles it once it ran often.
 fn compiled_hot(env: &Arc<IdEnv>, f: &str) -> extern "C" fn(Obj) -> Obj {
     let code = env.code(intern(&twice_name(env.id, f))).expect("its code");
-    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    slean_ir::jit::compile_hot(env.clone(), &code, &|_| None);
     let jit = code.jit_code().expect("compiled");
     // SAFETY: native code of a function taking and returning an object, kept for the process.
     unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(jit.unboxed) }
@@ -847,7 +847,7 @@ fn a_closure_of_another_session_goes_straight_in_on_the_right_evaluation() {
     let [both, runs, same] = ["both", "runs", "same"].map(|f| intern(&name(f)));
     for f in [both, runs, same] {
         let code = env.code(f).expect("its code");
-        slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+        slean_ir::jit::compile_hot(env.clone(), &code, &|_| None);
         assert_eq!(code.jit_code().map(|jit| jit.tells), Some(f != same));
     }
     /// A function of C's, by which the session that made the closures ends.
@@ -1128,7 +1128,7 @@ fn makes_closures(name: &str) -> (Arc<Registered>, [Name; 2]) {
 /// The entry of `f`, compiled as the interpreter compiles it once it ran often.
 fn entry_of(env: &Arc<Registered>, f: &Name) -> usize {
     let code = env.code(intern(f)).unwrap();
-    slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+    slean_ir::jit::compile_hot(env.clone(), &code, &|_| None);
     code.jit_code().expect("compiled").unboxed
 }
 
@@ -1373,7 +1373,7 @@ fn a_closure_that_holds_its_environment_runs_there() {
         ["look", "twice", "mk"].map(|f| intern(&Name::from_dotted(&format!("At.{f}"))));
     let entry = |f: FnId| {
         let code = env.code(f).unwrap();
-        slean_ir::jit::compile_hot(env.clone(), &code, &Default::default());
+        slean_ir::jit::compile_hot(env.clone(), &code, &|_| None);
         code.jit_code()
     };
     assert!(entry(look).is_none(), "it reads what's another each time");

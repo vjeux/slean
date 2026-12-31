@@ -330,14 +330,14 @@ fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) -> Option<&'st
 pub fn compile_hot(
     env: Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) {
     slean_base::mem::for_the_process(|| compile_hot_there(env, code, known))
 }
 fn compile_hot_there(
     env: Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) {
     let start = std::time::Instant::now();
     let r = hot_batch(&env, code, known);
@@ -400,7 +400,7 @@ fn runs_nothing(env: &dyn JitEnv, f: &Name) -> bool {
 fn hot_batch(
     env: &Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) -> Result<Option<(usize, usize)>, String> {
     let mut names: Vec<Name> = Vec::new();
     let mut size = 0;
@@ -424,12 +424,12 @@ fn hot_batch(
         let id = intern(&n);
         let mut its_names = code.names;
         if id != code.id {
-            let Some((c, native)) = known.get(&used) else {
+            let Some((c, native)) = known(used) else {
                 continue;
             };
             its_names = c.names;
             // Native code already (Lean's libraries, a plugin's): called directly.
-            if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            if native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
             }
             if c.jit.get().is_some() {
@@ -449,8 +449,8 @@ fn hot_batch(
             continue;
         }
         // Left to the interpreter where compiled code of it means something else ([`entry_slot`]).
-        let its = match known.get(&used) {
-            Some((c, _)) if id != code.id => Some(c.clone()),
+        let its = match known(used) {
+            Some((c, _)) if id != code.id => Some(c),
             _ => env.given(&n),
         };
         if its.is_none_or(|c| entry_slot(&c, &own, &mut agreed).is_none()) {
@@ -507,7 +507,7 @@ fn hot_batch(
             continue;
         }
         // Compiled by a batch that finished since it was looked at.
-        if id != code.id && known.get(&used).is_some_and(|(c, _)| c.jit.get().is_some()) {
+        if id != code.id && known(used).is_some_and(|(c, _)| c.jit.get().is_some()) {
             continue;
         }
         names.push(n.clone());
@@ -7299,7 +7299,7 @@ mod scoped_root_tests {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let hot = |names| {
             let code = compile_in(names, &decl).unwrap();
-            compile_hot(env.clone(), &code, &Default::default());
+            compile_hot(env.clone(), &code, &|_| None);
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
@@ -7387,7 +7387,7 @@ mod release_order_tests {
     fn compiled(decls: &FxMap<Name, Arc<Decl>>, name: &str) -> usize {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
         let code = env.code(intern(&Name::from_dotted(name))).unwrap();
-        compile_hot(env, &code, &Default::default());
+        compile_hot(env, &code, &|_| None);
         code.jit.get().cloned().flatten().expect("compiled").unboxed
     }
 

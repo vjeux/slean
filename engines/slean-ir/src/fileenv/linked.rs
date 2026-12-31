@@ -1000,7 +1000,7 @@ impl Env for Linked {
         }
     }
 
-    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes<'_>) {
         if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
             crate::jit::compile_hot(me, code, known);
         }

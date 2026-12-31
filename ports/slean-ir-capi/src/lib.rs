@@ -2543,7 +2543,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         )
     }
 
-    fn jit_compile(&self, code: &Code, known: &slean_ir::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &slean_ir::interp::KnownCodes<'_>) {
         // The environment of the interpreter running `code`, which the compiled code's handle
         // keeps for every thread that runs the code: its counts must be atomic, or two threads
         // updating them at once lose updates and free it early.
