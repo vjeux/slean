@@ -202,6 +202,25 @@ pub fn symbol(name: &CStr) -> *mut c_void {
     unsafe { first(name, false) }
 }
 
+/// Where the object that this code is in defines `name` itself, whatever others have by it. Null where it doesn't.
+pub fn symbol_of_own(name: &CStr) -> *mut c_void {
+    let none = core::ptr::null_mut();
+    #[cfg(windows)]
+    return pe::of_own(name).unwrap_or(none);
+    #[cfg(unix)]
+    {
+        static OWN: Kept<Option<Object>> = Kept::new();
+        let Some(own) = OWN.get(own) else { return none };
+        if let Some(table) = Table::own() {
+            let at = table.find(name.to_bytes());
+            return at.map_or(none, core::ptr::with_exposed_provenance_mut);
+        }
+        // (it's never unloaded; and the look-up goes on in what it's linked with)
+        let p = own.hold().map_or(none, |held| held.symbol(name));
+        if own.has(p.addr()) { p } else { none }
+    }
+}
+
 /// [`symbol`], past the object that this code is in: where the process would have `name` without it. What has it stays loaded
 /// for good: the loader sees to that for [`symbol`] alone.
 pub fn symbol_of_others(name: &CStr) -> *mut c_void {
@@ -1430,6 +1449,16 @@ mod pe {
         });
         // SAFETY: the table's own function and a NUL-terminated name.
         find.map_or(core::ptr::null_mut(), |find| unsafe { find(name.as_ptr()) })
+    }
+
+    /// What slean's own image has by `name`.
+    pub(super) fn of_own(name: &CStr) -> Option<*mut c_void> {
+        let own = module_with(of_own as *const () as usize, false);
+        let p = own_table(own, name);
+        // SAFETY: a module of this process, which is never unloaded, and a NUL-terminated name.
+        let exported = || Some(unsafe { find_in(own?, name) });
+        let p = if p.is_null() { exported()? } else { p };
+        (!p.is_null()).then_some(p)
     }
 
     /// All modules in the order in which a name is looked for: as they were loaded, but for two that Windows' own programs have for a C library, at

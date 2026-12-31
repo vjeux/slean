@@ -278,6 +278,7 @@ slean-ir	abi::in_executable	PROGRAM	once	immutable	where the process's program i
 slean-ir	abi::native_objects	LAST	lock	process	the libraries that the loader has, as of so many loads and unloads: asked again when it counts others (no session loads native code: FR12)
 slean-os	flush_stdout	stdout	static	process	the C library's own stream
 slean-os	objects::Table::own	OWN	static	immutable	where slean's own table of names is loaded, read once: the same whatever ran before
+slean-os	objects::symbol_of_own	OWN	static	immutable	where the object is loaded that slean's own code is in, read once: the same whatever ran before
 slean-os	objects::at_first	FIRST	static	immutable	which libraries came with the process, noted before the first is loaded (macOS, Windows)
 slean-os	objects	TOLD	atomic	process	how many libraries the loader has loaded and unloaded (macOS, Windows), as it counts itself on Linux
 slean-os	objects::changes_so_far	ASKED	atomic	immutable	whether the loader was asked to tell of what it loads (macOS, Windows), once for the process
