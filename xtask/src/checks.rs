@@ -4321,7 +4321,7 @@ pub(crate) mod tests {
         };
         let e = of_below(releasable(&w, &release).unwrap_err());
         assert!(
-            e.contains("abi-verify: it did not run") && !e.contains("lints"),
+            e.contains("abi-verify --keep-going: it did not run") && !e.contains("lints"),
             "{e}"
         );
         let own = format!("{release}.json");
