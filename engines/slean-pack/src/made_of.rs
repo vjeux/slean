@@ -109,12 +109,70 @@ fn said(file: &std::fs::File) -> std::io::Result<Vec<u8>> {
     }
 }
 
-/// Says in the pack `made`, too, of which [`with`] has said the rest, what its module's run asked for.
-pub fn write_asked(made: &Path, record: &Record) -> std::io::Result<()> {
+/// Says in the pack `made`, too, of which [`with`] has said the rest, what its module's run asked for, and what it has kept of its commands, if it has.
+pub fn write_asked(
+    made: &Path,
+    record: &Record,
+    commands: Option<&Commands>,
+) -> std::io::Result<()> {
     let file = std::fs::File::options().read(true).write(true).open(made)?;
     let mut all = said(&file)?;
     all.extend(record.to_bytes());
-    behind::write(&file, &all).map(drop)
+    match commands {
+        Some(commands) => behind::write_with_commands(&file, &commands.to_bytes(), &all),
+        None => behind::write(&file, &all),
+    }
+    .map(drop)
+}
+
+/// spec 043 FR39: what a module's file has of the module's commands, for the build that makes it once more after an edit.
+pub struct Commands {
+    /// What the runs asked that these commands had: a run that gives one back has asked that, too.
+    pub asked: Record,
+    /// The commands, as slean-lean has them (`reuse::file`).
+    pub all: Vec<u8>,
+}
+
+impl Commands {
+    /// The length of the record, and both.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let asked = self.asked.to_bytes();
+        [&(asked.len() as u64).to_le_bytes()[..], &asked, &self.all].concat()
+    }
+
+    /// What [`Commands::to_bytes`] gave.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Commands> {
+        let (length, rest) = bytes.split_first_chunk::<8>()?;
+        let length = usize::try_from(u64::from_le_bytes(*length)).ok()?;
+        let (asked, all) = rest.split_at_checked(length)?;
+        Some(Commands {
+            asked: Record::from_bytes(asked)?,
+            all: all.to_vec(),
+        })
+    }
+
+    /// The pack that [`Commands::all`] is.
+    pub fn opened(all: Vec<u8>) -> Result<crate::raw::Pack, crate::raw::Error> {
+        crate::raw::Pack::of_bytes(all)
+    }
+
+    /// Those that the module's own pack at `path` has.
+    pub fn of_pack(path: &Path) -> Option<Commands> {
+        let file = std::fs::File::open(path).ok()?;
+        Commands::from_bytes(&behind::commands(&file).ok()??)
+    }
+
+    /// Gives them to that pack, in the place of those that it has. What stands behind them stays.
+    pub fn put_into(&self, path: &Path) -> std::io::Result<()> {
+        let file = std::fs::File::options().read(true).write(true).open(path)?;
+        slean_base::sync::lock_file(&file, false)?;
+        let what = match behind::of(&file)? {
+            Some(behind::Behind::Whole(what)) => what,
+            Some(behind::Behind::Nothing) => Vec::new(),
+            _ => return Err(std::io::ErrorKind::InvalidData.into()),
+        };
+        behind::write_with_commands(&file, &self.to_bytes(), &what).map(drop)
+    }
 }
 
 /// What's said of the pack `made`. An error where nothing is.
@@ -232,6 +290,64 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// spec 043 FR39: what a run has kept of its module's commands lies in the module's pack, behind its pieces: the pack is the same without it, and so is what Lake reads behind that.
+    #[test]
+    fn commands_lie_behind_the_pieces() {
+        use slean_base::name;
+        let dir =
+            std::env::temp_dir().join(format!("slean-made-of-commands-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let own = dir.join("M.slean");
+        let bare = crate::adapter::empty_module(&name!("M").into(), Vec::new());
+        let id = |bytes: Vec<u8>| {
+            crate::raw::Pack::of_bytes(bytes)
+                .unwrap()
+                .key()
+                .content_id()
+        };
+        let commands = |all: &[u8], n: u64| Commands {
+            asked: Record {
+                names: [n].into(),
+                ..Record::default()
+            },
+            all: all.to_vec(),
+        };
+        let given = Given {
+            source: 1,
+            setup: [7; 32],
+        };
+        let said = with(bare.clone(), given, std::iter::empty()).unwrap();
+        std::fs::write(&own, &said).unwrap();
+        assert!(
+            Commands::of_pack(&own).is_none(),
+            "a module that nobody has edited"
+        );
+        write_asked(&own, &Record::default(), Some(&commands(b"seven", 7))).unwrap();
+        let one = std::fs::read(&own).unwrap();
+        assert!(one.starts_with(&bare));
+        assert_eq!(id(one.clone()), id(bare.clone()), "it's the same module");
+        let is = Commands::of_pack(&own).unwrap();
+        assert_eq!((&is.all[..], is.asked.names), (&b"seven"[..], [7].into()));
+        assert_eq!(read(&own).unwrap().asked, Some(Record::default()));
+        // (longer ones, and shorter ones: what's behind them stays)
+        for all in [&[8; 4000][..], b"", b"nine"] {
+            commands(all, 8).put_into(&own).unwrap();
+            assert_eq!(Commands::of_pack(&own).unwrap().all, all);
+            assert_eq!(read(&own).unwrap().asked, Some(Record::default()));
+        }
+        // one that was cut short, or of which a byte is another, is none, and whoever reads it says so to nobody
+        let whole = std::fs::read(&own).unwrap();
+        for at in bare.len()..bare.len() + 24 {
+            let mut other = whole.clone();
+            other[at] ^= 1;
+            std::fs::write(&own, &other).unwrap();
+            assert!(Commands::of_pack(&own).is_none(), "byte {at}");
+            std::fs::write(&own, &whole[..at]).unwrap();
+            assert!(Commands::of_pack(&own).is_none(), "cut at {at}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 017 FR88: Lake reads what `lean` said in the pack that it made, and an error where it said nothing, or a part of it; the pack is the same.
     #[test]
     fn what_is_said_is_read_again() {
@@ -270,7 +386,7 @@ mod tests {
             names: [7].into(),
             ..Record::default()
         };
-        write_asked(&made, &record).unwrap();
+        write_asked(&made, &record, None).unwrap();
         assert_eq!(read(&made).unwrap().asked, Some(record));
         let all = std::fs::read(&made).unwrap();
         assert!(all.starts_with(&bare));

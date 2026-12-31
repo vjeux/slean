@@ -317,7 +317,12 @@ pub(crate) const TABLE: Table = &[
     ("incr-check", Full(Lake, 4, Cycle)),
     // (an edit in a proof had the editor do every later command again, twice in the week of Dec 27)
     ("incr-check --edits", Full(Lake, 1, Merge)),
-    // (What each command of these files does to its environment, done again by itself. One of them never ends where `lean` writes its file, official Lean's neither.)
+    // (what the next build of an edited module gives back of its commands, over every scenario of the editor's and of `lean --incr-load`'s; and each command done again by itself. One of them never ends where
+    // `lean` writes its file, official Lean's neither)
+    (
+        "commands-check --slean {lean} --exclude kept_for_later tests/incr-edits tests/lsp-edits",
+        Full(Lake, 2, Cycle),
+    ),
     (
         "journal-check --slean {lean} --exclude kept_for_later tests/incr-edits tests/lsp-edits",
         Full(Lake, 1, Cycle),
@@ -2326,7 +2331,7 @@ pub(crate) fn many_open_files() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 53] = [
+const HOLD: [(&str, u64); 54] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2372,6 +2377,7 @@ const HOLD: [(&str, u64); 53] = [
     ("mutant-fuzz", 90),
     // (sixteen of its files at once)
     ("incr-check --edits", 32),
+    ("commands-check", 48),
     ("journal-check", 48),
     ("lsp-diff", 48),
     ("lsp-replay --versions --modules", 36),

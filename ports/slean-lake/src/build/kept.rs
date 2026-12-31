@@ -472,24 +472,7 @@ enum Stands {
 
 type Row<'a> = crate::build::below::Row<&'a Arc<Named>>;
 
-/// The variables that Lean itself goes by in a module's run, whatever its programs ask: where its packages are, the manual that messages link to, how large a number the kernel works out, how deep the stack is, and
-/// what a panic says and does.
-const LEANS_OWN: [slean_base::env::Var; 9] = {
-    use slean_base::env::*;
-    [
-        LEAN_PATH,
-        LEAN_MANUAL_ROOT,
-        LEAN_NAT_MAX_SIZE,
-        LEAN_STACK_SIZE_KB,
-        LEAN_MAIN_USE_THREAD,
-        LEAN_BACKTRACE,
-        LEAN_BACKTRACE_RAW,
-        LEAN_ABORT_ON_PANIC,
-        LEAN_ABORT_ON_NONLINEAR,
-    ]
-};
-
-/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name: this slean, where its source and `lean` lie, Lean's variables ([`LEANS_OWN`]) and its arguments.
+/// What the run of a module is given: the modules below it, and what else it goes by that its trace doesn't name: this slean, where its source and `lean` lie, Lean's variables ([`slean_base::env::LEANS_OWN`]) and its arguments.
 pub(crate) struct Given {
     /// A time at which all of it is there.
     time: u64,
@@ -526,7 +509,7 @@ impl Given {
         with(build.as_bytes());
         with(source.as_str().as_bytes());
         with(lean.as_os_str().as_encoded_bytes());
-        for of in LEANS_OWN {
+        for of in slean_base::env::LEANS_OWN {
             let value = variable(jm, of.name.as_ref());
             with(&[u8::from(value.is_some())]);
             with(value.unwrap_or_default().as_encoded_bytes());

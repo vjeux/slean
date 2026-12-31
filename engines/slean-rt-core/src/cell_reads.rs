@@ -17,12 +17,12 @@ use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-/// Who is told of the accesses: each gets the cell's address.
+/// Who is told of the accesses: each gets the cell's address, and `read` and `written` whether it is one of the builtin
+/// initializers' ([`crate::session`]'s global cells: the registries slean's ports read).
 pub struct Hooks {
     /// The cell is about to be read.
-    pub read: fn(usize),
-    /// The cell was written; whether it is one of the builtin initializers' ([`crate::session`]'s
-    /// global cells: the registries slean's ports read).
+    pub read: fn(usize, bool),
+    /// The cell was written.
     pub written: fn(usize, bool),
     /// The cell becomes shared between threads, or a [`Stateful`] is made.
     pub shared: fn(usize),
@@ -70,7 +70,7 @@ pub(crate) unsafe fn read(r: b_lean_obj_arg) {
         unsafe {
             let cell = crate::session::cell_of(r);
             if ref_maybe_mt(cell) && !crate::task_reads::in_port() {
-                (hooks.read)(cell as usize);
+                (hooks.read)(cell as usize, crate::session::is_global_cell(r));
             }
         }
     }

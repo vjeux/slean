@@ -2774,6 +2774,15 @@ pub fn install() {
         slean_lean::env::pack_read::build_all();
         lean_obj::later::make_all();
     });
+    slean_reuse::cells::ask_the_initializers_by(|| {
+        let all = initialized::values().into_iter();
+        let value = |at: usize| {
+            let p = at as RawLean;
+            // SAFETY: a constant's value, which lives as long as the session or the process.
+            unsafe { lean_obj::ffi::borrow::<LObj>(&p) }.clone()
+        };
+        all.map(|(at, name)| (value(at), (*name).clone())).collect()
+    });
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.
         let env = unsafe { LeanEnv::new(raw(env), raw(opts)) };

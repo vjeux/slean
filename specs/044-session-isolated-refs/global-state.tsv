@@ -2427,9 +2427,14 @@ slean-record	keyed	WALK	thread-local	thread	emptied tables this thread's calls r
 slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint, computed once
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
-slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
+slean-reuse	cells	VALUES	once	immutable	who says which values initializers gave to constants (slean-ir-capi's function), named once a process
 slean-reuse	check::is_compared	ON	once	immutable	whether SLEAN_DEBUG has `journal`, read once
 slean-reuse	check::of_the_file	ON	once	immutable	whether SLEAN_DEBUG has `journal-file`, read once
+slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
+slean-reuse	given	GIVES_ANY	atomic	session-scoped	a SessionLocal: whether a run has given a command back (spec 043 FR39)
+slean-reuse	given	IS_KEPT	atomic	session-scoped	a SessionLocal: whether a run keeps its commands (spec 043 FR39)
+slean-reuse	given	RUN	lock	session-scoped	a SessionLocal: a run's commands so far, and those of the module's last build (spec 043 FR39)
+slean-reuse	given	TOLD	lock	session-scoped	a SessionLocal: what a run's tasks say of its commands' linters (spec 043 FR39)
 slean-reuse	journal::again	REFUSED	lock	session-scoped	a SessionLocal: why something that a task did again was refused in this run (spec 043 FR41)
 slean-reuse	proofs	*	lazy	immutable	LeanLazy closed terms: names, built once from constants, persistent
 slean-reuse	proofs	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker

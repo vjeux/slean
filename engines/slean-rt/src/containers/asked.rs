@@ -355,10 +355,17 @@ pub fn so_far() -> SoFar {
     }
 }
 
+/// The run is given what commands of an earlier one left that had asked `of` for it.
+pub fn also(of: &Record) {
+    if on() {
+        told(|r| r.add(of));
+    }
+}
+
 /// The run is given what another one made that had asked `of` for it: it has asked that, too, and its programs may find there what that one's were given.
 pub fn as_well(of: &SoFar) {
     if on() {
-        told(|r| r.add(&of.record));
+        also(&of.record);
         given(|g| {
             g.maps.extend(&of.given.maps);
             g.counts.extend(&of.given.counts);

@@ -29,6 +29,7 @@ use slean_rt::containers::asked;
 
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
 use crate::env::fs_view::Whose;
+use crate::reuse::commands::Keeps;
 
 /// The environments of `env`, a header's: what a `module` has of its imports, and what it shows of them.
 pub fn bases(
@@ -789,8 +790,9 @@ fn write_what_it_asked(
     opts: &lean_types::lean::data::options::Options,
     from_a_snapshot: bool,
     run: asked::Run,
+    commands: Option<(Box<dyn Keeps>, Vec<u8>)>,
 ) {
-    if !asked::on() {
+    if !asked::on() && commands.is_none() {
         return;
     }
     let file = std::path::Path::new(module.to_string().as_str()).with_extension("asked");
@@ -804,12 +806,18 @@ fn write_what_it_asked(
     if crate::data::data::options::get(opts, postponed) {
         asked::everything("its code, which `leanir` makes after it");
     }
-    let record = run.takes();
+    let record = match &commands {
+        Some((kept, _)) => kept.asked(run),
+        None => run.takes(),
+    };
     slean_base::logln!("asked", "{}: {record}", file.display());
     let target = std::path::PathBuf::from(module.to_string().as_str());
+    // (spec 043 FR39: a file without them is as good, and the module's next build from nothing)
+    let commands = commands.and_then(|(kept, all)| kept.of_the_module(all, &record));
     let written = match crate::env::native_slean::made_at(&target) {
-        Some((made, _)) => slean_pack::made_of::write_asked(&made, &record),
-        None => std::fs::write(&file, record.to_bytes()),
+        Some((made, _)) => slean_pack::made_of::write_asked(&made, &record, commands.as_ref()),
+        None if asked::on() => std::fs::write(&file, record.to_bytes()),
+        None => Ok(()),
     };
     if let Err(e) = written {
         slean_base::logln!("asked", "{}: {e}", file.display());
@@ -871,7 +879,9 @@ pub(crate) fn run_frontend_with_c(
     // spec 043 FR1: a cut-off of this run's own (a Lake worker runs several modules' `lean`).
     let with_snapshot =
         incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some();
-    crate::reuse::batch::reset(with_snapshot);
+    // spec 043 FR39: the module's commands as they were when it was built last
+    let kept = crate::reuse::commands::begins();
+    crate::reuse::batch::reset(with_snapshot || kept.is_some());
     let input_text = input.as_str().to_string();
     let start_time = {
         let n = lean_types::externs::init::system::io::mono_nanos_now();
@@ -1016,6 +1026,9 @@ pub(crate) fn run_frontend_with_c(
     use crate::server::server::references as refs_mod;
     let collects = ilean_file_name_q.get().is_some() && !with_snapshot;
     let mut found = refs_mod::found::Walk::new(Default::default(), input_ctx.file_map(), None);
+    if kept.is_some() {
+        found.keeps();
+    }
     // reporting should be done before any early exit from the function
     let has_errors = crate::elab::language::basic::run_and_report_to(
         &snaps,
@@ -1037,6 +1050,11 @@ pub(crate) fn run_frontend_with_c(
     };
     let env = crate::reuse::commands::ends(header_env(&snap), cmd_state.env().clone());
     let mut env = env.map_err(|why| IoError::user_error(LString::new(&why)))?;
+    let commands = kept.and_then(|kept| {
+        let text = (file_name.as_str(), input_ctx.file_map());
+        let all = kept.commands(&main_module_name, (&snap, &cmd_state), text, found.so_far())?;
+        Some((kept, all))
+    });
     let snapshot = incr_save_file_name_q.get().is_some();
     let asks = slean_kernel_lean::open::asked_for();
     if has_errors || snapshot || olean_file_name_q.get().is_none() {
@@ -1168,6 +1186,10 @@ pub(crate) fn run_frontend_with_c(
         crate::env::environment::display_stats(env.clone())?;
     }
     if has_errors {
+        // (nothing depends on it: the next build is one from nothing then)
+        if let Some((kept, all)) = commands {
+            kept.of_a_failure(all, run);
+        }
         return Ok(LOption::none());
     }
     // spec 044 FR48: a run that starts over in a process of its own writes none of the module's files
@@ -1297,7 +1319,7 @@ pub(crate) fn run_frontend_with_c(
     }
     if let Some(module) = olean_file_name_q.get() {
         let from_a_snapshot = incr_load_file_name_q.get().is_some();
-        write_what_it_asked(module, &final_opts, from_a_snapshot, run);
+        write_what_it_asked(module, &final_opts, from_a_snapshot, run, commands);
     }
     let profiler_output = crate::lean_globals::lean::util::trace::OUTPUT.get();
     let out = crate::data::data::options::get_q(&opts, profiler_output);

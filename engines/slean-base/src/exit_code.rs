@@ -13,6 +13,11 @@ pub const fn of_signal(signal: i32) -> i32 {
 /// (`STATUS_STACK_BUFFER_OVERRUN`, whatever was wrong).
 pub const ABORTED: i32 = of_signal(slean_os::fault::ABORT);
 
+/// spec 043 FR39: a module's `lean` was given what the module's commands had left when it was built last, and in the end the kernel refuses something of that, or it can't be
+/// done again. What the run wrote and said is nothing then: Lake has it run without them. (No other run of `lean` ends with it: `IO.Process.exit` of a program's ends one
+/// that Lake runs with an error, whatever its number.)
+pub const NOTHING_IS_GIVEN: i32 = 75;
+
 /// The exit code of a process that ended with `status`.
 pub fn of(status: &std::process::ExitStatus) -> i32 {
     #[cfg(unix)]

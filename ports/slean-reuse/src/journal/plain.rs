@@ -16,7 +16,7 @@ use lean_types::prelude::*;
 use slean_lean::env::environment as env;
 use slean_lean::env::journal::{By, Event, Kind, Steps, between, nothing_yet, taken_apart};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// The tag of a constructor's object that says what isn't plain: the highest there is. (Data of Lean's with an object of this tag isn't kept.)
@@ -549,6 +549,48 @@ fn function(f: &Obj) -> Done<((Said, Obj), Vec<Obj>)> {
     Ok(((Said::Program, name), held.to_vec()))
 }
 
+/// Whether somebody has to run code of the file's own to know what the plain data `o` stands for in `env`, or once he knows: a function of its commands', or a parser that's made of a constant of theirs.
+/// (That of the imports is what it was, and so are the builders of attributes, which only imports register.)
+pub(crate) fn has_own_code(o: &Obj, env: &LeanEnvironment) -> bool {
+    use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryView};
+    let is_own = |name: &Name| !env::imported(env, name);
+    let (mut seen, mut todo) = (HashSet::new(), vec![(o.clone(), false)]);
+    while let Some((o, inside)) = todo.pop() {
+        if o.is_scalar() || !seen.insert((o.addr(), inside)) {
+            continue;
+        }
+        match node(&o) {
+            Node::Ctor {
+                tag: SAID, fields, ..
+            } => {
+                let is = |what: Said| fields.first().and_then(|w| w.unbox()) == Some(what as usize);
+                let of = |what: Said| fields.get(1).filter(|_| is(what));
+                let made_of = |entry: &Obj| match OLeanEntry::cast_ref(entry).view() {
+                    OLeanEntryView::Parser { decl_name, .. } => is_own(decl_name),
+                    _ => false,
+                };
+                if of(Said::Program).is_some_and(|name| is_own(Name::cast_ref(name)))
+                    || of(Said::Parser).is_some_and(made_of)
+                {
+                    return true;
+                }
+                todo.extend(fields.iter().map(|x| (x.clone(), is(Said::Inside))));
+            }
+            // (nothing of the kind is in data, but where that's said)
+            Node::Ctor { fields, .. } | Node::Array(fields) if inside => {
+                todo.extend(fields.iter().map(|x| (x.clone(), true)));
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// What the plain data `o` stands for in `env`.
+pub(crate) fn whole(o: &Obj, env: &LeanEnvironment) -> Done<Obj> {
+    Whole::new().of(o, env)
+}
+
 /// What plain data stands for, in the environment that a step begins with.
 pub(crate) struct Whole {
     registered: Rc<Registered>,
@@ -680,4 +722,114 @@ fn program(name: &Name, held: Vec<Obj>, on: &LeanEnvironment) -> Done<Obj> {
             Err(format!("a program's function isn't there: {why}"))
         }
     }
+}
+
+/// `steps`, plain data that says what a command did, `by` lines further down: where its declarations stand, and its modules' documentation. An error where one of these
+/// stands anywhere but on the lines `own`, counted from 0, which are the command's.
+pub(crate) fn moved(steps: &Obj, own: std::ops::RangeInclusive<u64>, by: i64) -> Done<Obj> {
+    let all = LArray::<Obj>::cast_ref(steps).iter();
+    let all = all
+        .map(|step| moved_step(step, &own, by))
+        .collect::<Done<Vec<_>>>()?;
+    Ok(LArray::from_vec(all).into_obj())
+}
+
+fn moved_step(step: &Obj, own: &std::ops::RangeInclusive<u64>, by: i64) -> Done<Obj> {
+    let step = LArray::<Obj>::cast_ref(step);
+    let kind = step
+        .get(0)
+        .and_then(Kind::numbered)
+        .ok_or("a step of no kind")?;
+    let mut words: Vec<Obj> = step.iter().cloned().collect();
+    let steps = |word: Option<&mut Obj>| -> Done<()> {
+        let word = word.ok_or("a step that lacks a word")?;
+        *word = moved(word, own.clone(), by)?;
+        Ok(())
+    };
+    match kind {
+        Kind::Async | Kind::Checked => {
+            let events = words.last_mut().ok_or("a branch without its events")?;
+            let all = LArray::<Obj>::cast_ref(events).iter().map(|event| {
+                let event = LArray::<Obj>::cast_ref(event);
+                let mut words: Vec<Obj> = event.iter().cloned().collect();
+                if words.first().and_then(Event::numbered) != Some(Event::Signature) {
+                    steps(words.last_mut())?;
+                }
+                Ok(LArray::from_vec(words).into_obj())
+            });
+            *events = LArray::from_vec(all.collect::<Done<Vec<Obj>>>()?).into_obj();
+        }
+        Kind::Realize => steps(words.last_mut())?,
+        Kind::TakeOver => {
+            steps(words.get_mut(3))?;
+            steps(words.get_mut(5))?;
+        }
+        Kind::Write => {
+            let f = moved_write(&words, own, by)?;
+            if let (Some(f), Some(word)) = (f, words.get_mut(3)) {
+                *word = f;
+            }
+        }
+        _ => {}
+    }
+    Ok(LArray::from_vec(words).into_obj())
+}
+
+/// The function of a write into one of the two tables that say where something stands; `None` for any other.
+fn moved_write(words: &[Obj], own: &std::ops::RangeInclusive<u64>, by: i64) -> Done<Option<Obj>> {
+    use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRanges};
+    use slean_lean::reuse::kept::{MODULE_DOCS, RANGES};
+    let [_, _, ext, f, ..] = words else {
+        return Err("a write that lacks a word".into());
+    };
+    let name = ext.ctor().filter(|_| ext.tag() == Some(SAID));
+    let name = name
+        .and_then(|c| c.fields().get(3).cloned())
+        .ok_or("a table without a name")?;
+    let is = |table| lean_types::names::is(Name::cast_ref(&name), table);
+    if !is(RANGES) && !is(MODULE_DOCS) {
+        return Ok(None);
+    }
+    let its = f
+        .ctor()
+        .filter(|_| f.tag() == Some(SAID))
+        .map(|c| c.fields());
+    let [what, by_what, add, entry] = its.unwrap_or_default() else {
+        return Err("a place that isn't written as an entry".into());
+    };
+    if what.unbox() != Some(Said::Own as usize) || By::numbered(by_what) != Some(By::AddEntry) {
+        return Err("a place that isn't written as an entry".into());
+    }
+    let position = |p: &lean_types::lean::data::position::Position| -> Done<_> {
+        let line = p.line().to_u64().and_then(|line| line.checked_sub(1));
+        let line = line
+            .filter(|line| own.contains(line))
+            .ok_or("a place that isn't its own")?;
+        let line = line
+            .checked_add_signed(by)
+            .ok_or("a place above the file")?;
+        Ok(p.clone().with_line(lean_obj::Nat::from_u64(line + 1)))
+    };
+    let range = |r: &DeclarationRange| -> Done<DeclarationRange> {
+        let (pos, end) = (position(r.pos())?, position(r.end_pos())?);
+        Ok(r.clone().with_pos(pos).with_end_pos(end))
+    };
+    let entry = Prod::<Obj, Obj>::cast_ref(entry);
+    let place = match is(RANGES) {
+        true => {
+            let its = DeclarationRanges::cast_ref(entry.snd());
+            let (whole, selected) = (range(its.range())?, range(its.selection_range())?);
+            its.clone()
+                .with_range(whole)
+                .with_selection_range(selected)
+                .into_obj()
+        }
+        // (a `ModuleDoc`: its text, then its range)
+        false => range(DeclarationRange::cast_ref(entry.snd()))?.into_obj(),
+    };
+    let entry = Prod::<Obj, Obj>::new(entry.fst().clone(), place).into_obj();
+    Ok(Some(said(
+        Said::Own,
+        vec![by_what.clone(), add.clone(), entry],
+    )))
 }

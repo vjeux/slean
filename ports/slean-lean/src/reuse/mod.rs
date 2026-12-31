@@ -8,6 +8,8 @@
 #![forbid(unsafe_code)]
 
 pub mod batch;
+pub mod beside;
 pub mod commands;
 pub mod kept;
+pub mod lints;
 pub mod shift;

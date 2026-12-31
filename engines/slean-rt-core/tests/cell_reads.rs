@@ -74,7 +74,10 @@ fn quiet(r: *mut lean_object) {
 #[test]
 fn shared_cells_are_told_of() {
     set_hooks(Hooks {
-        read: |c| tell('r', c),
+        read: |c, registry| {
+            assert!(!registry, "no builtin initializer made it");
+            tell('r', c);
+        },
         written: |c, registry| {
             assert!(!registry, "no builtin initializer made it");
             tell('w', c);

@@ -33,7 +33,7 @@ A thread may be on the lists of several files, and two files may have one list: 
 | `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `fcc999dd` |
 | `Step.put`: at its address nobody can write, before anybody knows that | `engines/slean-rt-core/src/for_good.rs` `put` | `a8ede1a0` |
 | the same: whoever stores a row's object has put it there, or closes it | `engines/lean-obj/src/obj.rs` `Obj::kept` | `64d6e8a7` |
-| `Step.looks`, `Step.stores`: only by who's on the list, and he stays there from the one to the other | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `d52f72ed` |
+| `Step.looks`, `Step.stores`: only by who's on the list, and he stays there from the one to the other | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `678e79dd` |
 | the same: the list | `engines/slean-rt-core/src/making.rs` `makes` | `d6034435` |
 | `Step.stores` | `engines/lean-obj/src/threads.rs` `PersistentCell::set` | `65577e82` |
 | who has a reference to a constant's place | `engines/lean-obj/src/threads.rs` `PersistentCell::stored` | `d4718ab2` |

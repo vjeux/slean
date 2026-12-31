@@ -9,7 +9,8 @@
 //! with what it was given. So a step done again is that same call, and what comes of it is that function's to say, never the one's that has it done (`slean-reuse`). It's done from its plain form, in which
 //! a function is said by its name ([`By`]).
 //!
-//! A function that has no step of its own says so ([`Kind::Otherwise`]). What others may see (`isExporting`), and whether an answer's reads are noted (`isRecordingDeps`), is no step: it's a part of where the next command stands.
+//! A function that has no step of its own says so ([`Kind::Otherwise`]), and nobody has to know of the others: whoever makes an environment of another one by himself loads all its fields, which is
+//! noted (`slean_record::Read::Whole`). What others may see (`isExporting`), and whether an answer's reads are noted (`isRecordingDeps`), is no step: it's a part of where the next command stands.
 //!
 //! That goes for what's kept for later as well: the answers of type class questions (`Environment.synthCache`), and since when one can depend on what's written
 //! (`recordingConstGen`). A later command that found no answer there would work it out, and take more fresh names and more time than it does.

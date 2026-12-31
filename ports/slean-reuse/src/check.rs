@@ -20,7 +20,7 @@ pub(crate) fn is_compared() -> bool {
 
 /// Whether the environments of this process's files keep a journal.
 pub(crate) fn writes_down() -> bool {
-    is_compared() || of_the_file()
+    is_compared() || of_the_file() || crate::given::is_kept()
 }
 
 /// Whether a module's file is written of what its commands' steps make, done again.
@@ -42,6 +42,10 @@ pub(crate) fn ends(
             journal::all_again(&start, &env).map_err(|why| format!("journal-file: {why}"))?
         }
     };
+    if crate::given::is_kept() {
+        // (each task that did a step again has ended, once the kernel's environment is there)
+        let _ = (env.checked().get(), env.all_realizations().get());
+    }
     match journal::refused() {
         None => Ok(env),
         Some(why) => {
