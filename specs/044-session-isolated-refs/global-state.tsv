@@ -189,7 +189,7 @@ slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's im
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
 slean-driver	check	ASKED	once	subprocess-only	what `slean check` was asked for, in its own processes: read from the command line before anything else
 slean-driver	check	NONCE	once	subprocess-only	the nonce of a worker process, from its parent
-slean-driver	check	RUNNING	lock	subprocess-only	the files a worker process runs, each a session, for its watch of their time limit
+slean-driver	check::running	RUNNING	lock	subprocess-only	the files a worker process runs or that something is left of, each by its session, which it doesn't hold, for its watch of their time limit
 slean-driver	check	WORKERS	atomic	subprocess-only	the worker processes that `slean check` started
 slean-driver	check::run_here	FILE	once	subprocess-only	the file of a worker process that has one
 slean-driver	check::emit	OUT	lock	subprocess-only	serializes a worker's report lines

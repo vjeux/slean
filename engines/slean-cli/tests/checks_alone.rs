@@ -922,47 +922,68 @@ impl Stream {
     }
 
     /// Its exit code, once its input has ended.
-    fn ends(self) -> Option<i32> {
-        self.ends_with().0
-    }
-
-    /// The same, and how many processes it has started.
-    fn ends_with(mut self) -> (Option<i32>, usize) {
+    fn ends(mut self) -> Option<i32> {
         drop(self.to.take());
-        let its = self.child.wait_with_output().unwrap();
-        (its.status.code(), processes(&its.stderr))
+        self.child.wait_with_output().unwrap().status.code()
     }
 }
 
-/// spec 033 FR7, FR15: a file that never asks whether it should stop keeps a thread at work in its process, and nobody can end that but with the process. So a stream's worker gets no more files then,
-/// and the next ones have another.
+/// spec 033 FR7, FR15: what a file leaves behind that never asks whether it should stop, a thread or a task, goes on in its process, and nobody can end that but with the process. So once the file's
+/// time is up that worker gets no more files, and the next ones have another. The file has its answer long before that where it has one; one of whose tasks ends the process has the answer of that, and
+/// no time to wait for.
 #[test]
 fn a_stream_leaves_a_worker_that_something_stays_behind_in() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
         return;
     };
+    // (`begun` is read once for a worker, as it imports: `whose` says which one it is)
     let spins = "import Lean\nopen Lean Elab Tactic\n\
+                 initialize begun : Nat \u{2190} IO.monoNanosNow\n\
+                 elab \"whose\" : tactic => logInfo m!\"{begun}\"\n\
                  partial def spin (n : Nat) : Nat := if n = 0 then 0 else spin (n + 1)\n\
-                 elab \"spins\" : tactic => do\n  if spin 1 = 1 then logInfo \"never\"\n";
+                 partial def deep (n : Nat) : Nat := deep (n + 1) + 1\n\
+                 def goes_on (f : Nat \u{2192} Nat) : IO Unit := do if f 1 = 1 then IO.println \"never\"\n\
+                 def ends_it : IO Unit := do IO.sleep 100; IO.Process.exit 3\n\
+                 def writes : IO Unit := do IO.sleep 100; IO.FS.writeFile \"written.txt\" \"x\"\n\
+                 def beside (does : IO Unit) (prio := Task.Priority.dedicated) : TacticM Unit := do let _ \u{2190} IO.asTask does prio\n\
+                 elab \"spins\" : tactic => goes_on spin\n\
+                 elab \"leaves_a_thread\" : tactic => beside (goes_on spin)\n\
+                 elab \"leaves_a_task\" : tactic => beside (goes_on spin) .default\n\
+                 elab \"leaves_a_full_stack\" : tactic => beside (do while !(\u{2190} IO.checkCanceled) do IO.sleep 10; goes_on deep)\n\
+                 elab \"ends_and_spins\" : tactic => do beside ends_it; goes_on spin\n\
+                 elab \"writes_and_spins\" : tactic => do beside writes; goes_on spin\n";
     let dir = Dir::new("spins");
     build_module(&toolchain, &dir.0, "Spins", spins);
-    let options = ["--jobs", "2", "--timeout-ms", "3000"];
-    let mut stream = Stream::of(&toolchain, &dir.0, dir.0.as_os_str(), &options);
-    let file = |proof: &str| json!({"id": proof, "code": format!("import Spins\ntheorem a : 1 = 1 := by {proof}\n")});
-    for (proof, right) in [
-        ("rfl", true),
-        ("rfl", true),
-        ("spins; rfl", false),
-        ("rfl", true),
-    ] {
-        let answer = stream.asks(file(proof));
-        assert_eq!(
-            (&answer["id"], ok(&answer)),
-            (&json!(proof), right),
-            "{answer}"
-        );
-    }
-    assert_eq!(stream.ends_with(), (Some(1), 2));
+    let cases = [
+        ("spins", "timeout"),
+        ("leaves_a_thread", ""),
+        ("leaves_a_task", ""),
+        ("leaves_a_full_stack", ""),
+        ("ends_and_spins", "exit status: 3"),
+        ("writes_and_spins", "timeout"),
+    ];
+    of_each(&cases, |(tactic, wrong)| {
+        let options = ["--jobs", "2", "--timeout-ms", "3000"];
+        let mut stream = Stream::of(&toolchain, &dir.0, dir.0.as_os_str(), &options);
+        let text = |answer: &Value| answer["messages"][0]["text"].to_string();
+        let mut asks = |proof: &str, right: bool| {
+            let code = format!("import Spins\ntheorem a : 1 = 1 := by {proof}; rfl\n");
+            let answer = stream.asks(json!({"id": proof, "code": code}));
+            assert_eq!(ok(&answer), right, "{answer}");
+            text(&answer)
+        };
+        let first = asks("whose", true);
+        assert_eq!(asks("whose", true), first, "it's kept");
+        let said = asks(tactic, wrong.is_empty());
+        assert!(said.contains(wrong), "{tactic}: {said}");
+        let since = std::time::Instant::now();
+        while asks("whose", true) == first {
+            let so_long = since.elapsed();
+            assert!(so_long < Duration::from_secs(60), "{tactic}: it stays");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(stream.ends(), Some(i32::from(!wrong.is_empty())));
+    });
 }
 
 /// spec 033 FR15, DEC-6: a stream's line has its answer before the next one comes, its header's import is kept for those that come later, and what they get is what they'd get alone: also once a
@@ -2432,6 +2453,8 @@ fn what_is_no_command_is_a_file_s_name() {
         lean.env_remove("LEAN_SYSROOT");
         let out = lean.args(args).current_dir(&dir.0).output().unwrap();
         let text = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        // (where the system has no such way, each says its own path)
+        let text = text.replace(&*program.to_string_lossy(), called);
         // (behind the first line, how `lean` is called: its version is the toolchain's)
         let first = text.lines().take(2).map(str::to_string).collect::<Vec<_>>();
         (out.status.code(), first)
