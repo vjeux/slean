@@ -38,6 +38,10 @@ const COMMANDS: &[&str] = &[
     "--language=c text --output=p",
     "@args -o p",
     // The commands that link nothing.
+    "--version",
+    "-print-search-dirs",
+    "-dumpmachine five.c -o p",
+    "-v",
     "-c five.c -o five.o",
     "-c five.c one/x.c",
     "-S five.c -o five.s",

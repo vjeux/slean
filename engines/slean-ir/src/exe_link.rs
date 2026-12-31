@@ -70,6 +70,16 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
     v
 }
 
+/// What tells the C compiler of the toolchain `root` for Windows that its system is there, as `leanc`'s line for a program does (spec 035 FR11). It takes that of a MinGW
+/// whose `gcc` is on the `PATH` otherwise, and what slean links of its own code alone would be another file on each machine.
+fn its_own_system(root: &str) -> Vec<String> {
+    ["--sysroot", root, "-L"]
+        .map(String::from)
+        .into_iter()
+        .chain([format!("{root}/lib")])
+        .collect()
+}
+
 /// The symbols that slean's DLLs have code or a value for, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
 fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
@@ -371,7 +381,9 @@ fn change(
         };
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
-            shared_link_flags(&lib_dir.display().to_string(), true)
+            let root = lib_dir.ancestors().nth(2).unwrap_or(lib_dir);
+            let own = its_own_system(&root.display().to_string());
+            [own, shared_link_flags(&lib_dir.display().to_string(), true)].concat()
         } else {
             vec![]
         };
@@ -2521,7 +2533,25 @@ mod tests {
             assert_eq!(lean_lib_dir(&dirs), Some(own.clone()));
         }
         assert_eq!(lean_lib_dir(&strs(&["-L", &another])), None);
+        // (what only asks the compiler something links nothing, with Lean's own flags around it, too. Red first: it was linked with `LeanExport`'s `main`, and had a DLL made beside it on Windows)
+        for asks in ["--version", "-print-search-dirs", "-dumpmachine"] {
+            let c = strs(&[asks, "-L", &dir, "-lslean_rt_static", "-lInit"]);
+            assert_eq!(run_with(&c).unwrap(), c);
+        }
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10, FR11: what slean links on Windows of its own code finds the C library in the toolchain, as a program by `leanc` does.
+    #[test]
+    fn a_shim_for_windows_is_linked_as_the_program() {
+        let own = its_own_system("C:/t");
+        assert_eq!(own, ["--sysroot", "C:/t", "-L", "C:/t/lib"]);
+        let of_leanc = "--sysroot ROOT -L ROOT/lib".replace("ROOT", "C:/t");
+        assert_eq!(own.join(" "), of_leanc);
+        #[cfg(windows)]
+        assert!(
+            crate::leanc::LEANC_INTERNAL_LINKER_FLAGS.starts_with("--sysroot ROOT -L ROOT/lib ")
+        );
     }
 
     /// spec 035 FR46: a link has no `main` where each of its files says so. Where one says nothing, or a library of the system's isn't there

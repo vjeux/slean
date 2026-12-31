@@ -51,6 +51,49 @@ const NO_PROGRAM: &[&str] = &[
     "-shared",
 ];
 
+/// The options that ask the compiler something: it answers and links nothing, whatever else the command says. (Each was asked of gcc 14 and clang 23, with an object to link: one that either of them links in spite of it, as clang does
+/// with `-dumpfullversion`, isn't here. And `-v` alone asks nothing: stock Lean's `leanc` links `leanexport` then.)
+const ASKS: &[&str] = &[
+    "--help",
+    "--help-hidden",
+    "--version",
+    "-dumpmachine",
+    "-dumpspecs",
+    "-dumpversion",
+    "-help",
+];
+
+/// The same of those that begin with `-print-` or `--print-`: how each goes on.
+const ASKS_TO_PRINT: &[&str] = &[
+    "effective-triple",
+    "libgcc-file-name",
+    "multi-directory",
+    "multi-lib",
+    "multi-os-directory",
+    "multiarch",
+    "resource-dir",
+    "runtime-dir",
+    "search-dirs",
+    "supported-cpus",
+    "sysroot",
+    "target-triple",
+    "targets",
+];
+
+/// Whether the option asks the compiler something ([`ASKS`]).
+fn asks(option: &str) -> bool {
+    let to_print = option
+        .strip_prefix("-print-")
+        .or_else(|| option.strip_prefix("--print-"));
+    match to_print {
+        Some(what) => {
+            let names_it = |of: &str| what.starts_with(of);
+            ASKS_TO_PRINT.contains(&what) || names_it("file-name=") || names_it("prog-name=")
+        }
+        None => ASKS.contains(&option) || option.starts_with("--help="),
+    }
+}
+
 /// How the options begin with which a compiler writes or reads more than an object, under names that it makes of the whole
 /// command's (the files a source includes, the temporary files, what a debugger or a profiler reads), says what it runs, or
 /// writes an object that only the linker of its kind can read.
@@ -340,13 +383,13 @@ impl<'a> Command<'a> {
 
     /// Whether it links a program.
     pub fn links_a_program(&self) -> bool {
-        !self.has(|o| NO_PROGRAM.contains(&o))
+        !self.has(|o| NO_PROGRAM.contains(&o) || asks(o))
     }
 
     /// Whether it links a shared library.
     pub fn links_a_library(&self) -> bool {
         const LIBRARY: [&str; 3] = ["--shared", "-dynamiclib", "-shared"];
-        let links_none = |o: &str| NO_PROGRAM.contains(&o) && !LIBRARY.contains(&o);
+        let links_none = |o: &str| NO_PROGRAM.contains(&o) && !LIBRARY.contains(&o) || asks(o);
         self.has(|o| LIBRARY.contains(&o)) && !self.has(links_none)
     }
 
@@ -640,6 +683,24 @@ mod tests {
             assert!(!links(&["a.c", no, "-o", "a"]), "{no}");
         }
         assert!(links(&["a.c"]) && links(&["a.c", "-MMD", "-Xlinker", "-r", "-o", "-c"]));
+        // (what only asks the compiler something; and what sounds like it, and links all the same)
+        for no in [
+            "--version",
+            "--help",
+            "--help=warnings",
+            "-dumpmachine",
+            "-print-search-dirs",
+            "--print-file-name=libc.so",
+            "-print-prog-name=ld",
+        ] {
+            assert!(!links(&[no]) && !links(&["a.o", "-v", no]), "{no}");
+            let library = strs(&["a.o", "-shared", no]);
+            assert!(!Command::read(&library).links_a_library(), "{no}");
+        }
+        for yes in ["-v", "-dumpfullversion", "-print-ivar-layout", "-Wl,-v"] {
+            assert!(links(&[yes]), "{yes}");
+        }
+        assert!(links(&["-o", "--version", "-Xlinker", "--help", "a.o"]));
         let library = |args: &[&str]| Command::read(&strs(args)).links_a_library();
         assert!(library(&["a.o", "-shared"]) && library(&["-shared", "a.c", "-o", "-c"]));
         assert!(!library(&["a.o"]) && !library(&["-shared", "-c", "a.c"]));
