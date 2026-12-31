@@ -591,6 +591,7 @@ impl Making {
             setup: OnceLock::new(),
             by: OnceLock::new(),
             refused: OnceLock::new(),
+            commands: OnceLock::new(),
         })
     }
 

@@ -365,7 +365,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the count of heartbeats is given | `ports/slean-lean/src/data/util/heartbeats.rs` `get_init_heartbeats` | `32f43a3a` |
 | `outside`, where a program asks | `ports/slean-lean/src/data/util/path.rs` `find_all` | `e83b1278` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_unsafe_12` | `28fd346c` |
-| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `a114ba6c` |
+| `noted`, `outside`: while its commands run | `ports/slean-lean/src/elab/frontend.rs` `run_frontend_with_c` | `289de51f` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-reuse/src/snapshot.rs` `packs_of` | `db6934a8` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-reuse/src/snapshot.rs` `read` | `1e856141` |
 | a snapshot, whose run writes that nothing can be said | `ports/slean-reuse/src/snapshot.rs` `save` | `ecb511dc` |

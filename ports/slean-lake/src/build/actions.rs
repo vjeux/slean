@@ -973,8 +973,6 @@ pub(crate) fn compile_lean_module_at(
                 making.is_run_by((&s(&lean), &args, &env), imports);
             }
             let commands = making.and_then(|making| making.commands());
-            let given = commands
-                .and_then(|file| given_its_commands(log, (&s(&lean), &args, &env), file, imports));
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
@@ -984,31 +982,35 @@ pub(crate) fn compile_lean_module_at(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
             let priority = crate::build::lake_workers::schedule::priority(&module);
-            let ran = || {
+            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
                 let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
-                ahead.or_else(|| worker_output(&s(&lean), &args, &env))
-            };
-            let out = match given {
-                Some(out) => out?,
-                None => crate::build::lake_workers::schedule::with_priority(priority, || {
-                    match ran() {
-                        Some(out) => {
-                            log.push(
-                                crate::util::elog::TRACE,
-                                &crate::util::proc::cmd_log(&spawn_args),
-                            );
-                            Ok(out)
-                        }
-                        None => {
-                            let run = || {
-                                let nothing = LOption::none();
-                                crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
-                            };
-                            crate::build::lake_workers::with_imports(imports, run)
-                        }
+                // (what's there already goes first)
+                let given = match (&ahead, commands) {
+                    (None, Some(file)) => {
+                        given_its_commands(log, (&s(&lean), &args, &env), file, imports)
                     }
-                })?,
-            };
+                    _ => None,
+                };
+                if let Some(out) = given {
+                    return out;
+                }
+                match ahead.or_else(|| worker_output(&s(&lean), &args, &env)) {
+                    Some(out) => {
+                        log.push(
+                            crate::util::elog::TRACE,
+                            &crate::util::proc::cmd_log(&spawn_args),
+                        );
+                        Ok(out)
+                    }
+                    None => {
+                        let run = || {
+                            let nothing = LOption::none();
+                            crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
+                        };
+                        crate::build::lake_workers::with_imports(imports, run)
+                    }
+                }
+            })?;
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
