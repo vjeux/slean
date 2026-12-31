@@ -202,6 +202,7 @@ const LONG: &[&str] = &[
 const LINUX_ALONE: &[&str] = &[
     "deep-piece-s-memory",
     "deep-piece-s-memory-in-the-runtime",
+    "deep-evaluations",
     "deep-steps-again",
     "no-threads",
     "refused-and-nobody-waits",
@@ -2046,10 +2047,12 @@ fn case() {
             }
         }
         // what a deep piece leaves of its stack
-        "deep-piece-s-memory" | "deep-piece-s-memory-in-the-runtime" => {
-            if case.ends_with("runtime") {
+        "deep-piece-s-memory" | "deep-piece-s-memory-in-the-runtime" | "deep-evaluations" => {
+            let has_the_runtime = case != "deep-piece-s-memory";
+            if has_the_runtime {
                 start();
             }
+            let is_an_evaluation = case == "deep-evaluations";
             #[inline(never)]
             fn uses(mib: usize) -> usize {
                 let mut a = [1u8; 1 << 20];
@@ -2069,7 +2072,12 @@ fn case() {
             };
             let before = held();
             let all: Vec<_> = (0..8)
-                .map(|_| later(Kind::deep(1 << 30), || uses(100)))
+                .map(|_| {
+                    later(Kind::deep(1 << 30), move || match is_an_evaluation {
+                        true => evaluate(|| uses(100)).expect("it returns"),
+                        false => uses(100),
+                    })
+                })
                 .collect();
             all.into_iter().for_each(|x| _ = x.get());
             sleep(2000);
@@ -2078,7 +2086,7 @@ fn case() {
                 "{before} MiB; 2 s after eight pieces that used 100 MiB of stack each: {after} MiB"
             );
             // (it's the runtime that gives a stack back: without that each thread keeps what it used)
-            assert!(!case.ends_with("runtime") || after < before + 64);
+            assert!(!has_the_runtime || after < before + 64);
         }
         // run B fetches, by `get`, what a lost thread of run A was at
         "get-of-a-lost-run" => {
