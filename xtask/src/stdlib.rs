@@ -765,9 +765,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             ),
         }
     }
+    let host = is_elsewhere().then(|| args.value("library-from")).flatten();
     // spec 035 FR50: (a checked build has the usual toolchain's library, which is whole)
     if let Some(library) = shared.filter(|_| !(memcheck || asan)) {
-        let host = is_elsewhere().then(|| args.value("library-from")).flatten();
         let cc = if made_for().is_windows() {
             clang(&args)?
         } else {
@@ -779,6 +779,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             false => 3,
         };
         crate::whole_library::complete(&library, &toolchain, host.map(Path::new), (&cc, level))?;
+    }
+    // spec 015 FR18: what a user's library gets Lean's names from, on a system whose libraries say whose each name is
+    if made_for().is_mac() {
+        crate::mac_doors::add(&toolchain, host.map_or(&toolchain, Path::new))?;
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",

@@ -98,6 +98,7 @@ mod lowering_diff;
 mod lsp_diff;
 mod lsp_replay;
 mod lsp_wait;
+mod mac_doors;
 mod macho;
 mod mathlib_edits;
 mod merge_lines;
