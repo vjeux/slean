@@ -7,7 +7,7 @@ use crate::abi;
 use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of, uv_errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
-use slean_base::file::FileId;
+use slean_base::file::Seen;
 use slean_base::observe::Event;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -875,6 +875,7 @@ fn saw_open(
     if !crate::observe::is_heard() {
         return seen.known();
     }
+    let read = |is| Event::Read { path: name, is };
     match opened {
         Ok(_) if mode != 0 => seen.is(|| Event::Mutate {
             what: "write",
@@ -884,17 +885,11 @@ fn saw_open(
         Ok(f) => {
             // (the opened file's own metadata, `fstat`)
             if let Ok((_, id)) = slean_base::file::of_open(f) {
-                seen.is(|| Event::Read {
-                    path: name,
-                    stamp: Some(id),
-                });
+                seen.is(|| read(Seen::There(id)));
             }
         }
         Err(e) if mode == 0 && e.kind() == std::io::ErrorKind::NotFound => {
-            seen.is(|| Event::Read {
-                path: name,
-                stamp: None,
-            });
+            seen.is(|| read(Seen::Nothing));
         }
         // (nothing where the file would be made)
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -1820,7 +1815,7 @@ fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&std::path::Path>
         seen.is(|| Event::Stat {
             path: path.as_os_str().as_encoded_bytes(),
             follow: false,
-            stamp: None,
+            is: Seen::Nothing,
         });
     }
 }
@@ -1923,6 +1918,11 @@ fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
     }))
 }
 
+/// Whether slean serves something at `path`, for whoever looks there and the file system has nothing ([`VirtualFile`]).
+pub fn is_served(path: &std::path::Path) -> bool {
+    virtual_file(path.as_os_str().as_encoded_bytes(), false).is_some()
+}
+
 /// Tells a recorder that what a run saw of a file slean serves was no file's: no file's stamp or
 /// content says whether it is still so.
 fn note_virtual() {
@@ -1968,18 +1968,22 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
         return Err(std::io::ErrorKind::NotFound.into());
     };
     #[cfg(windows)]
-    let id = found(&at, true).map(|found| match found {
-        Found::File((_, id), _) | Found::Link((_, id), ..) => Some(id),
-        Found::Null => None,
-    });
+    let is = match found(&at, true) {
+        Ok(Found::File(is, _) | Found::Link(is, ..)) => Ok(is),
+        // (it's there always)
+        Ok(Found::Null) => {
+            seen.known();
+            return Ok(());
+        }
+        Err(e) => Err(e),
+    };
     #[cfg(not(windows))]
-    let id = slean_base::file::look(&at, true).map(|(_, id)| Some(id));
-    seen.is(|| Event::Stat {
+    let is = slean_base::file::look(&at, true);
+    seen.is(|| Event::Kind {
         path,
-        follow: true,
-        stamp: id.as_ref().ok().copied().flatten(),
+        is: Seen::of(&is),
     });
-    id.map(|_| ())
+    is.map(|_| ())
 }
 
 /// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
@@ -2016,7 +2020,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         }
     };
     // `realpath` on Unix (std's `canonicalize`); any failure is the file's absence, as Lean's
-    let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
+    let real = slean_base::toolchain::real_path(path.as_ref()).or_else(|e| {
         // spec 017 FR45: a file slean serves, the file system lacking it.
         (e.kind() == std::io::ErrorKind::NotFound)
             .then(|| virtual_realpath(path.as_os_str().as_encoded_bytes()))
@@ -2025,11 +2029,6 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     });
     match real {
         Ok(real) => {
-            // Windows: without the verbatim prefix `canonicalize` adds
-            #[cfg(windows)]
-            let real = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
-                &real.to_string_lossy(),
-            ));
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
                 real: Some(real.as_os_str().as_encoded_bytes()),
@@ -2088,7 +2087,7 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         slean_base::observe::emit(&Event::Stat {
             path: of,
             follow: true,
-            stamp: FileId::at(path.as_ref(), true),
+            is: Seen::at(path.as_ref(), true),
         });
     }
     let served = served_in(of);
@@ -2133,15 +2132,6 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
     let entry = |name: &Vec<u8>| Owned::ctor(0, vec![dirname.to_owned(), Owned::string(name)], &[]);
     Owned::io_ok(Owned::array(names.iter().map(entry).collect()))
-}
-
-#[cfg(windows)]
-fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
-    const EPOCH_DIFF_100NS: i128 = 116_444_736_000_000_000;
-    let delta = ft_100ns as i128 - EPOCH_DIFF_100NS;
-    let sec = delta.div_euclid(10_000_000) as i64;
-    let nsec = (delta.rem_euclid(10_000_000) * 100) as i64;
-    (in_a_long(sec), nsec)
 }
 
 /// The seconds of a file's time as libuv has them: in C's `long`, which is of 32 bits on Windows.
@@ -2203,9 +2193,9 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
 #[cfg(windows)]
 enum Found {
     /// A file or a directory, what's said of it and which one it is, and how many names it has.
-    File((std::fs::Metadata, FileId), u64),
+    File((std::fs::Metadata, slean_base::file::FileId), u64),
     /// The same of a link, and of how many bytes the one is that it leads to.
-    Link((std::fs::Metadata, FileId), u64, u64),
+    Link((std::fs::Metadata, slean_base::file::FileId), u64, u64),
     /// `NUL`.
     Null,
 }
@@ -2213,20 +2203,10 @@ enum Found {
 /// What lies at `path`, of one opening, as [`slean_base::file::look`] says it: the one that a link leads to, if it's to be followed (`follow`).
 #[cfg(windows)]
 fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
-    use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
     use std::os::windows::fs::MetadataExt as _;
     use std::os::windows::io::AsRawHandle as _;
     use windows_sys::Win32::Storage::FileSystem::*;
-    // (as libuv's `fs__stat_prepare_path`: a file may have a slash behind its name)
-    let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
-    let [slash, backslash, colon] = [b'/', b'\\', b':'].map(u16::from);
-    if let [.., before, last] = name[..]
-        && [slash, backslash].contains(&last)
-        && before != colon
-    {
-        name.pop();
-    }
-    let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&name));
+    let path = slean_os::files::as_libuv_reads(path);
     let Ok(file) = slean_os::files::open_to_ask(&path, follow) else {
         // (one that nobody else may open: its directory says something of it)
         return slean_base::file::look(&path, follow).map(|is| Found::File(is, 1));
@@ -2384,14 +2364,18 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
     #[cfg(not(windows))]
     let is = slean_base::file::look(path.as_ref(), follow);
     let name = filename.str_bytes().unwrap_or_default();
-    let stat = |stamp| Event::Stat {
-        path: name,
-        follow,
-        stamp,
+    let alone = crate::observe::told_alone().filter(|_| follow);
+    let stat = |is| match alone {
+        Some(_) => Event::Kind { path: name, is },
+        None => Event::Stat {
+            path: name,
+            follow,
+            is,
+        },
     };
     let (accessed, modified, size, nlink, ty) = match is {
         Ok((md, id)) => {
-            seen.is(|| stat(Some(id)));
+            seen.is(|| stat(Seen::There(id)));
             let ft = md.file_type();
             // (what's a link on Windows, `found` says; a directory is of no bytes to libuv there, however many its list takes)
             #[cfg(windows)]
@@ -2411,20 +2395,15 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 3
             };
             #[cfg(unix)]
-            let (a, nlink) = {
-                use std::os::unix::fs::MetadataExt;
-                ((md.atime(), md.atime_nsec()), md.nlink())
-            };
+            let nlink = std::os::unix::fs::MetadataExt::nlink(&md);
             #[cfg(windows)]
-            let (a, nlink) = {
-                use std::os::windows::fs::MetadataExt;
-                (filetime_to_unix(md.last_access_time()), names)
-            };
-            let (s, ns) = id.written_at();
-            #[cfg(windows)]
-            let s = in_a_long(s);
-            let m = (s, i64::from(ns));
+            let nlink = names;
+            let a = slean_base::file::read_at(&md);
             crate::observe::accessed(name, follow, a);
+            let (s, ns) = id.written_at();
+            let m = (s, i64::from(ns));
+            #[cfg(windows)]
+            let (a, m) = ((in_a_long(a.0), a.1), (in_a_long(m.0), m.1));
             (a, m, size, nlink, ty)
         }
         Err(e) => {
@@ -2439,8 +2418,8 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                     (t, t, v.size, nlink, ty)
                 }
                 None => {
-                    if absent {
-                        seen.is(|| stat(None));
+                    if absent || alone == Some(crate::observe::Told::Kind) {
+                        seen.is(|| stat(Seen::nothing(&e)));
                     }
                     return Owned::io_uv_error(-uv_errno_of(&e), Some(&filename));
                 }

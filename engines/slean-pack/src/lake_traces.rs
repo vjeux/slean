@@ -18,7 +18,7 @@
 
 use crate::form::behind::{self, Behind};
 use crate::grown::{Grown, Hashes, Kept};
-use crate::held::{Now, Own, own_by};
+use crate::held::{Own, own_by};
 use slean_base::file::time_of;
 use slean_base::part::Part;
 use slean_base::shares::Shares;
@@ -437,7 +437,8 @@ pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
-            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &Now) {
+            // (whoever records what a build looks at hears of it, as of any other look at a module's files)
+            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &crate::held::Observed) {
                 Own::Pack(own) if is_own(&rel) => return read_pack(&own)?.remove(&rel),
                 Own::Pack(_) => return None,
                 Own::Files | Own::Nothing | Own::Other(_) => return None,
@@ -838,6 +839,7 @@ fn forget(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::held::Now;
     use slean_base::name;
 
     /// Whether a pack holds the module of the record at `path`: its record is read there,

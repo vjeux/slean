@@ -16,23 +16,21 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::file::{FileId, of_open};
+use crate::file::{FileId, Seen, of_open};
 
 /// One observation.
 #[derive(Debug)]
 pub enum Event<'a> {
-    /// `stat` (`follow`) or `lstat` of `path`: its stamp, or `None` when it has none.
+    /// `stat` (`follow`) or `lstat` of `path`.
     Stat {
         path: &'a [u8],
         follow: bool,
-        stamp: Option<FileId>,
+        is: Seen,
     },
-    /// `path` opened for reading: its stamp as the open found it, or `None` when it could not be
-    /// opened.
-    Read {
-        path: &'a [u8],
-        stamp: Option<FileId>,
-    },
+    /// `stat` of `path`, of which whoever asks is told no more than whether something is there, and of which kind.
+    Kind { path: &'a [u8], is: Seen },
+    /// `path` opened for reading: what the open found there.
+    Read { path: &'a [u8], is: Seen },
     /// The time `path` was last read (seconds and nanoseconds), given to Lean code with the rest of
     /// what `stat` says ([`Event::Stat`], whose stamp leaves it out: slean's own readers never look).
     Accessed {
@@ -117,24 +115,12 @@ pub fn emit(event: &Event<'_>) {
     }
 }
 
-/// A file slean's own code opened for reading (`file`: the open's result, `None` when it failed):
-/// its stamp as opened.
-pub fn read_file(path: &std::path::Path, file: Option<&std::fs::File>) {
-    if on() {
-        let stamp = file.and_then(|f| of_open(f).ok()).map(|(_, id)| id);
-        emit(&Event::Read {
-            path: path.as_os_str().as_encoded_bytes(),
-            stamp,
-        });
-    }
-}
-
 /// The file at `path`, which is `stamp` now, isn't opened again: whoever asks knows what it holds since it had that stamp, which tells of every change. An observer hears of it as of one that's read.
 pub fn is_known(path: &std::path::Path, stamp: FileId) {
     if on() {
         emit(&Event::Read {
             path: path.as_os_str().as_encoded_bytes(),
-            stamp: Some(stamp),
+            is: Seen::There(stamp),
         });
     }
 }
@@ -177,10 +163,13 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<std::fs::File> {
     crate::fsgate::wait(path);
     let r = std::fs::File::open(path);
     if on() {
-        let stamp = r.as_ref().ok().and_then(|f| of_open(f).ok());
+        let is = match &r {
+            Ok(file) => Seen::of(&of_open(file)),
+            Err(e) => Seen::nothing(e),
+        };
         emit(&Event::Read {
             path: bytes(path),
-            stamp: stamp.map(|(_, id)| id),
+            is,
         });
     }
     r
@@ -195,7 +184,7 @@ pub fn look(path: impl AsRef<Path>, follow: bool) -> std::io::Result<(std::fs::M
         emit(&Event::Stat {
             path: bytes(path),
             follow,
-            stamp: r.as_ref().ok().map(|(_, id)| *id),
+            is: Seen::of(&r),
         });
     }
     r
@@ -226,19 +215,33 @@ pub fn symlink_metadata(path: impl AsRef<Path>) -> std::io::Result<std::fs::Meta
     std::fs::symlink_metadata(path)
 }
 
+/// What's at `path` (through symbolic links), observed, for who goes by no more of it than whether that's something, and of which kind.
+fn kind(path: &Path) -> Option<std::fs::Metadata> {
+    crate::fsgate::wait(path);
+    if !on() {
+        return std::fs::metadata(path).ok();
+    }
+    let r = crate::file::look(path, true);
+    emit(&Event::Kind {
+        path: bytes(path),
+        is: Seen::of(&r),
+    });
+    r.ok().map(|(md, _)| md)
+}
+
 /// `Path::exists`, observed.
 pub fn exists(path: impl AsRef<Path>) -> bool {
-    metadata(path).is_ok()
+    kind(path.as_ref()).is_some()
 }
 
 /// `Path::is_file`, observed.
 pub fn is_file(path: impl AsRef<Path>) -> bool {
-    metadata(path).is_ok_and(|m| m.is_file())
+    kind(path.as_ref()).is_some_and(|md| md.is_file())
 }
 
 /// `Path::is_dir`, observed.
 pub fn is_dir(path: impl AsRef<Path>) -> bool {
-    metadata(path).is_ok_and(|m| m.is_dir())
+    kind(path.as_ref()).is_some_and(|md| md.is_dir())
 }
 
 /// The names of a directory's entries (`std::fs::read_dir`), observed.

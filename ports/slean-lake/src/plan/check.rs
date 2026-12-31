@@ -2,6 +2,7 @@
 //! starts: the first that no longer holds is why the plan is not taken.
 
 use super::{Command, FileId, FileObs, Plan};
+use slean_base::file::Seen;
 use slean_base::plan_file::racy;
 use slean_base::sync::Mutex;
 use std::path::Path;
@@ -25,21 +26,8 @@ fn show(bytes: &[u8]) -> String {
 
 /// When the file at `path` was last read (`follow`: through a symbolic link).
 fn accessed(path: &Path, follow: bool) -> Option<(i64, i64)> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        let md = if follow {
-            std::fs::metadata(path)
-        } else {
-            std::fs::symlink_metadata(path)
-        };
-        md.ok().map(|md| (md.atime(), md.atime_nsec()))
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (path, follow);
-        None
-    }
+    let is = slean_base::file::look(path, follow).ok();
+    is.map(|(md, _)| slean_base::file::read_at(&md))
 }
 
 /// Whether the plan at `path` is another user's, whose run saw what that user may see: git answers by who
@@ -165,12 +153,12 @@ fn file_holds(path: &[u8], f: &FileObs, start: (i64, u32)) -> Result<(), String>
         let Some(seen) = seen else {
             continue;
         };
-        if let Some(s) = &seen
+        if let Seen::There(s) = &seen
             && racy(s, start)
         {
             return Err(format!("{} is too recent to trust", show(path)));
         }
-        if FileId::at(path_of(path), follow) != seen {
+        if Seen::at(path_of(path), follow) != seen {
             return Err(format!("{} changed", show(path)));
         }
     }

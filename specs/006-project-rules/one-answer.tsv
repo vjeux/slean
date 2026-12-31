@@ -54,7 +54,6 @@ systems	ports/slean-lake/src/build/module_imports.rs	1
 systems	ports/slean-lake/src/build/signals.rs	1
 systems	ports/slean-lake/src/cli/check.rs	1
 systems	ports/slean-lake/src/lake_main.rs	1
-systems	ports/slean-lake/src/plan/files.rs	1
 systems	ports/slean-lake/src/plan/mod.rs	1
 same-file	engines/slean-pack/src/cdn/install.rs	1
 same-file	ports/slean-lake/src/build/trace.rs	1

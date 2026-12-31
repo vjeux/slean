@@ -11,13 +11,15 @@
 use lean_obj::{Nat, Obj, Value as _};
 use lean_types::computed::name_hash;
 use lean_types::init::prelude::{Name, NameView};
+use slean_base::file::{FileId, Seen};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::observe::Event;
-use slean_base::record::{EACH_MODULE, Record};
+use slean_base::record::{self, Asks, EACH_MODULE, Record};
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::Mutex;
 use slean_rt_core::session::SessionLocal;
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed, Ordering::SeqCst};
 
 /// Whether this process writes records: off, nobody is told of anything.
@@ -50,11 +52,11 @@ pub fn on() -> bool {
     ON.load(Relaxed)
 }
 
-fn told(f: impl FnOnce(&mut Record)) {
+fn told<R>(f: impl FnOnce(&mut Record) -> R) -> R {
     if slean_rt_core::session::enabled() && !slean_rt_core::session::bound() {
         NOBODYS.store(true, SeqCst);
     }
-    RECORD.with(|r| f(&mut r.lock().unwrap_or_else(|e| e.into_inner())));
+    RECORD.with(|r| f(&mut r.lock().unwrap_or_else(|e| e.into_inner())))
 }
 
 thread_local! {
@@ -263,6 +265,21 @@ struct Given {
     counts: FxHashSet<u64>,
     /// The names under which programs' tables got the modules' entries, by their extensions' indices ([`placed`]).
     placed: FxHashMap<usize, BTreeSet<u64>>,
+    /// The files that programs opened to read them.
+    read: Opened,
+}
+
+/// Files that were opened, by the paths that the programs gave: where each is, and which one it was then.
+type Opened = FxHashMap<Vec<u8>, (PathBuf, FileId)>;
+
+/// A program reads a file once it has opened it, bit by bit, and `its` says what the file held as it was opened. Whether that's what the program got: each of the files `read` is still the one that it was,
+/// and holds that.
+fn is_read(read: &Opened, its: &Record) -> bool {
+    read.iter().all(|(of, (path, id))| {
+        let is = Seen::There(*id);
+        let held = record::held(path, is).filter(|_| Seen::at(path, true) == is);
+        held.is_some() && held.as_ref() == its.outside.get(&(Asks::Holds, of.clone()))
+    })
 }
 
 static GIVEN: SessionLocal<Mutex<Given>> = SessionLocal::new();
@@ -348,6 +365,8 @@ pub fn as_well(of: &SoFar) {
             for (index, names) in &of.given.placed {
                 g.placed.entry(*index).or_default().extend(names);
             }
+            // (one that this run has opened, too, and that was another one then, has two answers in its record)
+            g.read.extend(of.given.read.clone());
         });
     }
 }
@@ -359,6 +378,7 @@ fn take() -> Record {
     if NOBODYS.load(SeqCst) {
         everything("a question that isn't one run's alone");
     }
+    given(|g| g.read.clear());
     let mut its =
         RECORD.with(|r| std::mem::take(&mut *r.lock().unwrap_or_else(|e| e.into_inner())));
     let Record { names, codes, .. } = &mut its;
@@ -400,7 +420,12 @@ impl Run {
         // (it's over with this: another one may begin from here on)
         std::mem::forget(self);
         if !is_within {
-            return take();
+            let read = given(|g| std::mem::take(&mut g.read));
+            let mut its = take();
+            if its.whole.is_empty() && !is_read(&read, &its) {
+                its.whole.insert(record::CHANGED.into());
+            }
+            return its;
         }
         let mut its = Record::default();
         its.whole
@@ -426,32 +451,68 @@ pub fn races() {
     }
 }
 
-/// Something outside Lean was reached: `event`, or something of which nothing is known. A file or a variable of the
-/// environment is asked for again whenever somebody wants to know whether the run would find the same.
+/// Something outside Lean was reached: `event`, or something of which nothing is known. What a program asked of a file, a directory or a variable stands in the record with what stands for the answer
+/// ([`Record::outside`]): it's asked again whenever somebody wants to know whether the run would be told the same.
 pub fn outside(event: Option<&Event<'_>>) {
     if !on() || !PROGRAMS.with(|c| c.load(SeqCst)) {
         return;
     }
-    let file = |path: &[u8], follow, stamp: Option<slean_base::file::FileId>| {
-        told(|r| {
-            let is = stamp.map(|s| s.words());
-            let was = r.files.entry((path.to_vec(), follow)).or_insert(is);
-            if *was != is {
-                r.whole.insert("a file that changed meanwhile".into());
-            }
-        });
+    let knows = |what, of: &[u8], answer| told(|r| r.told((what, of.to_vec()), answer));
+    // (a name that isn't text nobody would ask for again)
+    let path = |of: &[u8]| {
+        let of = std::str::from_utf8(of).ok();
+        of.map(|of| slean_rt_core::session::resolve(of.as_ref()).unwrap_or_else(|| of.into()))
     };
     match event {
-        Some(&Event::Stat {
-            path,
-            follow,
-            stamp,
-        }) => file(path, follow, stamp),
-        Some(&Event::Read { path, stamp }) => file(path, true, stamp),
-        Some(&Event::Env { name, value }) => told(|r| {
-            let value = value.map(<[u8]>::to_vec);
-            r.env.insert(name.to_vec(), value);
-        }),
+        Some(Event::Read { path: of, is }) => {
+            // (nobody reads what a run holds of which nothing can be said any more: one that looks into modules' files opens thousands of them)
+            if !told(|r| r.whole.is_empty()) {
+                return;
+            }
+            // (one that it has opened already, and that's still the same file: what it held is noted, and what it holds in the end is asked again)
+            let is_noted = |g: &mut Given| {
+                let was = g.read.get::<[u8]>(of);
+                was.is_some_and(|(_, id)| Seen::There(*id) == *is)
+            };
+            if given(is_noted) {
+                return;
+            }
+            let held = || {
+                let path = path(of)?;
+                let held = record::held(&path, *is)?;
+                if let Seen::There(id) = *is {
+                    given(|g| _ = g.read.insert(of.to_vec(), (path, id)));
+                }
+                Some(held)
+            };
+            match held() {
+                Some(answer) => knows(Asks::Holds, of, answer),
+                None => everything("a file of which nobody can say what it holds"),
+            }
+        }
+        Some(Event::Kind { path, is }) => knows(Asks::Is, path, record::is(*is)),
+        Some(Event::Stat { path, follow, is }) => {
+            let what = if *follow {
+                Asks::Stat
+            } else {
+                Asks::StatOfLink
+            };
+            match record::stat(*is) {
+                Some(answer) => knows(what, path, answer),
+                None => everything("something outside Lean"),
+            }
+        }
+        Some(Event::Accessed { path, follow, at }) => {
+            let what = match follow {
+                true => Asks::LastRead,
+                false => Asks::LastReadOfLink,
+            };
+            knows(what, path, record::last_read(*at));
+        }
+        Some(Event::List { path, names }) => knows(Asks::Entries, path, record::entries(*names)),
+        Some(Event::RealPath { path, real }) => knows(Asks::Real, path, record::answer(*real)),
+        Some(Event::Env { name, value }) => knows(Asks::Variable, name, record::answer(*value)),
+        Some(Event::CurrentDir { dir }) => knows(Asks::Directory, b"", record::answer(*dir)),
         // (what's written to the standard output is no question, and it's among the run's messages; where the program
         // lies says which Lean it is)
         Some(Event::Output { .. } | Event::AppPath { .. }) => {}
@@ -671,6 +732,87 @@ mod tests {
         };
         assert_eq!(after(Box::new(its)).1, ["something outside Lean"]);
         assert_eq!(after(Box::new(clock)), nothing());
+    }
+
+    /// spec 043 FR34: what a program was told outside Lean stands in the record, each question with what stands for its answer. A file that's another one by the end of the run, though it holds the same
+    /// again, may have been read as anything, and so may one that a program got another way each time that it asked.
+    #[test]
+    fn what_was_told_outside_is_what_is_there_in_the_end() {
+        begin();
+        let dir = std::env::temp_dir().join(format!("slean-asked-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("file");
+        let path = file.as_os_str().as_encoded_bytes();
+        let write = |text: &str| {
+            // (a new file in its place, which no clock is asked to tell from the last one)
+            let new = dir.join("new");
+            std::fs::write(&new, text).unwrap();
+            std::fs::rename(&new, &file).unwrap();
+        };
+        let opens = || {
+            let is = Seen::at(&file, true);
+            outside(Some(&Event::Read { path, is }));
+        };
+        let variable = |says: &str| {
+            let (name, value) = (b"V".as_slice(), Some(says.as_bytes()));
+            outside(Some(&Event::Env { name, value }));
+        };
+        let session = Session::new();
+        // what a run has asked, and why nothing can be said of it, where the file holds `one` as it begins
+        let its = |asks: &(dyn Fn() + Sync)| {
+            write("one");
+            let run = || {
+                let run = Run::begins();
+                asks();
+                run.takes()
+            };
+            let its = session.run(run).unwrap();
+            (its.outside, Vec::from_iter(its.whole))
+        };
+        let holds = slean_base::hash::digest(b"one");
+        let holds = ((Asks::Holds, path.to_vec()), record::answer(Some(&holds)));
+        let twice = || {
+            opens();
+            variable("a");
+            opens();
+            variable("a");
+        };
+        assert_eq!(its(&opens), ([holds].into(), vec![]));
+        assert_eq!(its(&twice).1, [""; 0]);
+        let another = || {
+            opens();
+            write("two");
+        };
+        let the_same_again = || {
+            opens();
+            write("one");
+        };
+        let between = || {
+            opens();
+            write("two");
+            opens();
+        };
+        let two_values = || {
+            variable("a");
+            variable("b");
+        };
+        for changed in [
+            &another as &(dyn Fn() + Sync),
+            &the_same_again,
+            &between,
+            &two_values,
+        ] {
+            assert_eq!(its(changed).1, [record::CHANGED]);
+        }
+        // (the next run begins with none of that)
+        let next = || {
+            opens();
+            write("two");
+            Run::begins().takes()
+        };
+        assert_eq!(session.run(next).unwrap(), Record::default());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 043 FR34: a run in which a program made a task says so, and that's no question; one in which nobody but slean's own code did, or before any program ran, doesn't.

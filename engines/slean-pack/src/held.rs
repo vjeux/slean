@@ -490,16 +490,17 @@ impl<V: View> OnceAnImport<V> {
 }
 
 /// The module that the file at `path`, one of its parts or its `.ilean`, would be of if it was there, whichever directory it was
-/// looked for in: `stem` is `path` without the extension.
+/// looked for in: `stem` is `path` without the extension. (Whoever records what a build looks at hears of each place where that looks for a pack: a program was told that the file isn't there, and a later
+/// build of the module makes no file of that name.)
 pub(crate) fn module_at(stem: &Path) -> Option<Held> {
-    match own_by(&Part::Olean.at(stem), &Now) {
+    match own_by(&Part::Olean.at(stem), &Observed) {
         Own::Pack(own) => return Some(Held::Own(own)),
         Own::Files | Own::Nothing | Own::Other(_) => return None,
         Own::Unsaid => {}
     }
     stem.ancestors().skip(1).find_map(|dir| {
         let module = modname::of_path(stem.strip_prefix(dir).ok()?)?;
-        let mut packs = packages(&Now, dir).flatten();
+        let mut packs = packages(&Observed, dir).flatten();
         packs.find_map(|here| {
             let row = here.row_of(&module).ok()??;
             Some(Held::Package(here.path, row))

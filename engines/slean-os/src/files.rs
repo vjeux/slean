@@ -19,6 +19,24 @@ pub fn open_to_ask(path: &Path, follow: bool) -> Result<File> {
         .open(path)
 }
 
+/// `path` as libuv reads it where it looks what's there (`fs__stat_prepare_path`): on Windows a file may have a slash behind its name.
+pub fn as_libuv_reads(path: &Path) -> std::borrow::Cow<'_, Path> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+        let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
+        let [slash, backslash, colon] = [b'/', b'\\', b':'].map(u16::from);
+        if let [.., before, last] = name[..]
+            && [slash, backslash].contains(&last)
+            && before != colon
+        {
+            name.pop();
+            return std::path::PathBuf::from(std::ffi::OsString::from_wide(&name)).into();
+        }
+    }
+    path.into()
+}
+
 /// What Windows says of an open file alone, and Unix of any with all else that it says of it: when it was last changed in whatever way, in 100 ns since 1601 (0 on a disk that doesn't keep it); its disk,
 /// and its number there. `None` where it doesn't say it.
 #[cfg(windows)]
@@ -38,6 +56,79 @@ pub fn changed_and_numbers(file: &File) -> Option<(i64, u64, u64)> {
     let number = two(numbers.nFileIndexHigh, numbers.nFileIndexLow);
     let disk = numbers.dwVolumeSerialNumber.into();
     said.then_some((times.ChangeTime, disk, number))
+}
+
+/// Whether the file system `path` lies on keeps its files' times: one known to. The kernel makes up the
+/// files of others as they are read (`/proc`, `/sys`), regular files whose times say nothing of it.
+#[cfg(unix)]
+pub fn keeps_times(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt as _;
+    let Ok(path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: a plain structure, which `statfs` fills before it returns 0, and a name with a zero at its end.
+    unsafe {
+        let mut fs: libc::statfs = std::mem::zeroed();
+        libc::statfs(path.as_ptr(), &mut fs) == 0 && known(&fs)
+    }
+}
+
+#[cfg(windows)]
+pub fn keeps_times(_: &Path) -> bool {
+    true
+}
+
+/// By the numbers of `linux/magic.h`, and of the file systems that define their own.
+#[cfg(target_os = "linux")]
+fn known(fs: &libc::statfs) -> bool {
+    const KEEP_TIMES: &[u32] = &[
+        0xEF53,      // ext2, ext3, ext4
+        0x5846_5342, // XFS
+        0x9123_683E, // Btrfs
+        0x0102_1994, // tmpfs
+        0x794C_7630, // overlayfs
+        0x2FC1_2FC1, // ZFS
+        0xF2F5_2010, // F2FS
+        0xCA45_1A4E, // bcachefs
+        0x3153_464A, // JFS
+        0x5265_4973, // ReiserFS
+        0x2405_1905, // UBIFS
+        0x4D44,      // FAT
+        0x2011_BAB0, // exFAT
+        0x7366_746E, // NTFS
+        0x7371_7368, // SquashFS
+        0xE0F5_E1E2, // EROFS
+        0x9660,      // ISO 9660
+        // Those whose files another machine, or a program, serves.
+        0x6969,      // NFS
+        0xFF53_4D42, // CIFS
+        0xFE53_4D42, // SMB 2 and 3
+        0x6573_5546, // FUSE, virtiofs
+        0x0102_1997, // 9P (Windows' drives under WSL)
+        0x00C3_6400, // Ceph
+        0x0BD0_0BD0, // Lustre
+        0x4750_4653, // GPFS
+        0x1983_0326, // BeeGFS
+        0x0116_1970, // GFS2
+        0x7461_636F, // OCFS2
+        0x5346_414F, // AFS
+        0x786F_4256, // VirtualBox's shared folders
+        0xBACB_ACBC, // VMware's
+    ];
+    // truncates: a number of 32 bits, which the field has with its sign on one kind of processor, and without on another
+    KEEP_TIMES.contains(&(fs.f_type as u32))
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn known(fs: &libc::statfs) -> bool {
+    const KEEP_TIMES: &[&str] = &[
+        "apfs", "hfs", "msdos", "exfat", "ntfs", "cd9660", "udf", "nfs", "smbfs", "macfuse",
+        "osxfuse",
+    ];
+    // (a name with a zero at its end)
+    let name = fs.f_fstypename.map(|c| c as u8);
+    let name = name.split(|c| *c == 0).next().unwrap_or_default();
+    KEEP_TIMES.iter().any(|known| known.as_bytes() == name)
 }
 
 /// `file` locked against everybody who asks for its lock by this, or by std's `File::lock`: against all of them, or `shared`, with those that share it. Whether it was got:

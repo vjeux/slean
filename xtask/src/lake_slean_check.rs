@@ -13,6 +13,7 @@ mod alone;
 mod another_lean;
 mod another_slean;
 mod archives;
+mod asks_outside;
 mod below_official;
 #[cfg(unix)]
 mod beside_the_toolchains;
@@ -8339,7 +8340,7 @@ fn step_171(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Step 172 of [`run`].
+/// Step 179 of [`run`].
 fn step_179(check: &Check) -> Result<(), String> {
     // 179. A module whose own code looks into one that its source doesn't import, or elaborates another file (spec 043 FR34): see [`looks_elsewhere`].
     let dir = check.scratch.join("looks-elsewhere");
@@ -8368,6 +8369,21 @@ fn step_180(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 182 of [`run`].
+fn step_182(check: &Check) -> Result<(), String> {
+    // 182. A module above an edit whose program asks something outside Lean (spec 043 FR34): see [`asks_outside`].
+    let dir = check.scratch.join("asks-outside");
+    let wrong = asks_outside::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        182,
+        "a module above an edit runs just where its program would be told something else outside Lean (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 172 of [`run`].
 fn step_172(check: &Check) -> Result<(), String> {
     // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
     let dir = check.scratch.join("from-below");
@@ -8982,6 +8998,7 @@ const STEPS: &[Step] = &[
     (170, step_170),
     (171, step_171),
     (179, step_179),
+    (182, step_182),
     (172, step_172),
     (177, step_177),
     (174, step_174),

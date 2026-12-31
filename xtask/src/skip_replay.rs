@@ -955,9 +955,11 @@ impl Project {
         let given = self.a_lean();
         let judged = par_map(&above, self.jobs, |i| -> Result<_, String> {
             let m = &self.modules[*i as usize];
-            let why = self
-                .why_again(m, &changed)
-                .or_else(|| m.record.moved(&self.root, &|name| given.variable(name)));
+            let why = self.why_again(m, &changed).or_else(|| {
+                let served = &crate::skip_cases::is_served;
+                m.record
+                    .moved(&self.root, &|name| given.variable(name), served)
+            });
             let failed = failed.contains(i);
             let differs = match failed {
                 true => Some(format!("{}: it no longer builds", m.name)),

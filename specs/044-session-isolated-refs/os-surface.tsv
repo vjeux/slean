@@ -2,6 +2,7 @@
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
 # class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
+engines/slean-os/src/files.rs	keeps_times	libc::statfs	process	on which file system a path lies, one that a session's code has made whole of its own directory (FR8): no state of the process's
 engines/slean-os/src/files.rs	lock	libc::flock	process	a file that the caller has open (spec 017 FR60: a pack whose records are filled): no state of the process's
 engines/slean-os/src/files.rs	read_only::replace	std::fs::File::options	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	read_only::replace	std::fs::canonicalize	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
@@ -216,7 +217,6 @@ engines/slean-rt-core/src/io.rs	opened_as	std::fs::File::from_raw_handle	session
 engines/slean-rt-core/src/io.rs	opened_as	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_process_set_current_dir	std::env::set_current_dir	session	cwd: the process's directory, changed only outside sessions: a session's `IO.Process.setCurrentDir` (`UV.System.chdir`) moves its own (FR8)
 engines/slean-rt-core/src/io.rs	lean_io_read_dir	std::fs::read_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_rename	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)

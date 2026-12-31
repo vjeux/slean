@@ -2,6 +2,7 @@
 //! outside Lean: the observation when they have one, and, when they have none, that there was something.
 #![cfg(all(feature = "abi", unix))]
 
+use slean_base::file::Seen;
 use slean_base::observe::{Event, set_hook, set_on};
 use slean_rt_core::io::*;
 use slean_rt_core::lean::*;
@@ -14,12 +15,21 @@ use std::sync::Mutex;
 
 static TOLD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+fn said(is: Seen) -> &'static str {
+    match is {
+        Seen::There(_) => "true",
+        Seen::Nothing => "false",
+        Seen::Refused => "refused",
+    }
+}
+
 fn hook(e: &Event<'_>) {
     let told = match e {
         Event::Unknown { .. } => "unknown".to_string(),
-        Event::Stat { follow, stamp, .. } => format!("stat {follow} {}", stamp.is_some()),
+        Event::Stat { follow, is, .. } => format!("stat {follow} {}", said(*is)),
+        Event::Kind { is, .. } => format!("kind {}", said(*is)),
         Event::Accessed { .. } => "accessed".to_string(),
-        Event::Read { stamp, .. } => format!("read {}", stamp.is_some()),
+        Event::Read { is, .. } => format!("read {}", said(*is)),
         Event::List { names, .. } => format!("list {}", names.is_some()),
         Event::Env { value, .. } => format!("env {}", value.is_some()),
         Event::Mutate { what, changed, .. } => format!("{what} {changed}"),
@@ -120,6 +130,24 @@ fn what_a_function_does_not_say_is_unknown() {
     // (nobody looks at when it was last read)
     let own_metadata = || own(|| with(&at("file"), |f| call!(lean_io_metadata(f))));
     assert_eq!(told(own_metadata), ["stat true true"]);
+    // spec 043 FR34: where slean's own code asks, and tells Lean's no more than whether there's something and of which kind, that's all that's told: never the times. Where the system refuses to
+    // say it, there's nothing for who's told of nothing else; who's told why has asked what nobody knows.
+    use slean_rt_core::observe::{Told, for_lean};
+    let its_kind = |of, f: &str| {
+        let ask = || with(&at(f), |f| call!(lean_io_metadata(f)));
+        told(|| for_lean(of, ask))
+    };
+    for of in [Told::Kind, Told::KindOrWhy] {
+        assert_eq!(its_kind(of, "file"), ["kind true"]);
+        assert_eq!(its_kind(of, "none"), ["kind false"]);
+    }
+    assert_eq!(its_kind(Told::Kind, "file/none"), ["kind refused"]);
+    let is_there = |f: &str| told(|| assert!(!path_exists(at(f).as_bytes())));
+    assert_eq!(is_there("file/none"), ["kind refused"]);
+    assert_eq!(is_there("none"), ["kind false"]);
+    assert_eq!(its_kind(Told::KindOrWhy, "file/none"), ["unknown"]);
+    assert_eq!(metadata("file/none"), ["unknown"]);
+    assert_eq!(told(|| for_lean(Told::Kind, clock)), ["unknown"]);
     // The entries' order, which the names alone do not tell, by the directory's stamp.
     assert_eq!(
         told(|| with(&at(""), |d| call!(lean_io_read_dir(d)))),

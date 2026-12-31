@@ -27,10 +27,16 @@ one that has changed since it was read.
 
 **What isn't here.**
 - That a run goes by its text, its options, its Lean and the answers that `Ask` has, and by nothing else. The clock, a random number, a process, the
-  standard input, the count of heartbeats, a limit that was met, a library that isn't slean's, a module that a program imports or reads by itself, another file that it has
-  elaborated: `everything`. (Who begins an import says whose it is, `Whose`, and only the header's says nothing here: what a run is given for its header `compare` asks of each module.) An address isn't noted; nobody but a
+  standard input, a device, a file that the kernel makes up as it's read, the count of heartbeats, a limit that was met, a library that isn't slean's, a module that a program imports or
+  reads by itself, another file that it has elaborated: `everything`. (Who begins an import says whose it is, `Whose`, and only the header's says nothing here: what a run is given for its header `compare` asks of each module.) An address isn't noted; nobody but a
   program can see one, and it's another one at each run. Nor is it a question in which order the threads of a program come to
   something: such a run has several results, and the one that's kept is as right as any other of them (`Record::races` says that there can be several).
+- That what stands for an answer from outside (`Value`) stands for that one alone: the record has its digest (`record::answer`: BLAKE3), and of a file that was read that of its bytes.
+- That a program which reads a file got what the file held when it was opened, for that's what the record says: at the end of the run each is asked once more, and where it's another file by then, or holds something
+  else, nothing can be said (`Run::takes`).
+- Why the system refuses a file, where it's there: that can be a directory above it, or how many files are open, and nobody can ask for it again. So who was told that has `everything` (`Told::KindOrWhy`).
+- What slean gives a program in the place of a file that the disk doesn't have (a module's `.olean`, which its pack stands for): who got that has `everything`, and who was told that there's nothing is told otherwise from
+  the build on that makes the module (`record::now`: nobody can say it then).
 - That a table of `BY_NAME` is read by asking the module that has a name for that name alone, and that importing it does nothing else: Lean's source
   says so, table by table (`xtask/src/skip_replay.rs` asks it of real libraries). An entry that's otherwise in one of Lean's other tables (`UNNOTED`) is `none`.
 - **A program's table, any that Lean doesn't register itself, is `own`:** nobody knows how it's read, but it's slean's own code that gives somebody its entries, and that says so each
@@ -111,7 +117,7 @@ one that has changed since it was read.
 | what a run was given and asked, once its files are there | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |
 | `Stored`: without what the packages' packs have, Lean's own library's among them | `ports/slean-lake/src/build/kept.rs` `without_the_packages` | `41a70707` |
 | `Stored`: which packs these are: the packages' alone, no module's of the build, each once | `ports/slean-lake/src/build/kept.rs` `packages` | `6818b42e` |
-| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `c221bdd7` |
+| `Stored`: a part of each hash | `engines/slean-base/src/record.rs` `Record::in_short` | `dc73b55b` |
 | `short` | `engines/slean-base/src/record.rs` `Id::of` | `2e0311eb` |
 | `Asks.still`, of a module in files of Lean's own: which files the build's traces name by their hashes, as a run says that it has read them | `ports/slean-lake/src/build/native_slean.rs` `File::is` | `eb4274fc` |
 | the same: how a run says it | `engines/slean-pack/src/made_of.rs` `file` | `b22dbcc0` |
@@ -128,9 +134,10 @@ one that has changed since it was read.
 | what a module without a run gets: the same files, and a new trace | `ports/slean-lake/src/build/kept.rs` `stays` | `e268fda7` |
 | the same: that trace | `engines/slean-pack/src/lake_traces.rs` `put_trace` | `ad5bbd4d` |
 | which modules it's asked of | `ports/slean-lake/src/build/module_imports.rs` `elab_fetch` | `23340db1` |
-| `kept`'s `outside` | `engines/slean-base/src/record.rs` `Record::moved` | `39762e12` |
-| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `17bf7c4b` |
-| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `aec99ad8` |
+| `kept`'s `outside`: each question that a program put to what's outside Lean is asked again, and what stands for the answer is compared | `engines/slean-base/src/record.rs` `Record::moved` | `ea4eb309` |
+| the same: what stands for the answer now, asked as the runtime's functions ask; and that nobody can say it where the system refuses a program something and tells it why, or slean gives it something that the disk doesn't have | `engines/slean-base/src/record.rs` `now` | `ae774862` |
+| `Record`, written | `engines/slean-base/src/record.rs` `Record::to_bytes` | `5dcc39bd` |
+| `Record`, read | `engines/slean-base/src/record.rs` `Record::from_bytes` | `93ed4814` |
 | `noted`, `name` | `engines/slean-rt/src/containers/asked.rs` `name` | `1b6aa26d` |
 | the same: a thread that told of it doesn't again | `engines/slean-rt/src/containers/asked.rs` `name_told` | `db2db9b9` |
 | `noted`, `proof` | `engines/slean-rt/src/containers/asked.rs` `proof_of` | `bedc24fa` |
@@ -148,13 +155,13 @@ one that has changed since it was read.
 | the same: a program's, by each name that it got entries by in this run, or in the one that made its import | `engines/slean-rt/src/containers/asked.rs` `placed_table` | `7745924d` |
 | the same: which names these are | `engines/slean-rt/src/containers/asked.rs` `placed` | `4387ce80` |
 | `noted`, `all` | `engines/slean-rt/src/containers/asked.rs` `everything` | `3e58472f` |
-| `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `f8054927` |
-| one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `802944d1` |
-| the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `658775f9` |
+| `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `0937fea9` |
+| one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `b018a1fb` |
+| the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `78a7eb33` |
 | the same: all of that, as it stands when the import is made | `engines/slean-rt/src/containers/asked.rs` `so_far` | `c40795be` |
-| the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `3bc3ace7` |
+| the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `dc698256` |
 | one run's record: who has it, and that a run within another one is a question of that one's which nobody can say | `engines/slean-rt/src/containers/asked.rs` `Run::begins` | `5aa0c554` |
-| the same: written when its files are, and by nobody else; of a run within another one it says that nothing can be said | `engines/slean-rt/src/containers/asked.rs` `Run::takes` | `8258590b` |
+| the same: written when its files are, and by nobody else; of a run within another one it says that nothing can be said | `engines/slean-rt/src/containers/asked.rs` `Run::takes` | `ad39edb9` |
 | the same: one that ends without its files leaves nothing to the next | `engines/slean-rt/src/containers/asked.rs` `Run::drop` | `eb8f3632` |
 | the same: beside which file, and which runs have none | `ports/slean-lean/src/elab/frontend.rs` `write_what_it_asked` | `b77e0f1b` |
 
@@ -425,9 +432,10 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: a lock of Lake's | `ports/slean-lake/src/util/lock.rs` `lock` | `6e22654e` |
 | the same | `ports/slean-lake/src/util/lock.rs` `try_lock` | `51dbb9c4` |
 | the same | `ports/slean-lake/src/util/lock.rs` `unlock` | `1d039a92` |
-| a file that a program reads, asks for its kind or whether it's there: named, with what it was. (When it was last read nobody sees) | `ports/slean-init/src/system/init/system/io.rs` `read_bin_file` | `d9399d65` |
-| the same | `ports/slean-init/src/system/init/system/io.rs` `is_dir` | `8dd6ba42` |
-| the same: of the time zones | `ports/slean-init/src/system/lean_std/time/zone_db.rs` `path_exists` | `f30fc532` |
+| `outside`: a file that a program reads. Its size is asked first, which nobody is told of: only whether there's something, of which kind, or why the system refuses to say | `ports/slean-init/src/system/init/system/io.rs` `read_bin_file` | `bd22690f` |
+| the same: whether it's a directory, and no word why it might not be | `ports/slean-init/src/system/init/system/io.rs` `is_dir` | `6eebc797` |
+| the same: of which kind each file is that's found below a directory, or why the system refuses to say | `ports/slean-init/src/system/init/system/io.rs` `walk_dir_go` | `ef754211` |
+| the same: whether it's there, of the time zones | `ports/slean-init/src/system/lean_std/time/zone_db.rs` `path_exists` | `9b69ae52` |
 | no question: a temporary file that slean's own code makes, reads and takes away: a solver's | `ports/slean-lean/src/sym/bv_decide/lrat/cert.rs` `load_into` | `80f32a1e` |
 | the same | `ports/slean-lean/src/sym/bv_decide/lrat/cert.rs` `run_external` | `37881bd6` |
 | the same | `ports/slean-lean/src/tactic/elab/tactic/bv_decide.rs` `with_temp_file` | `084e41c6` |

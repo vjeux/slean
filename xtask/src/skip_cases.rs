@@ -243,6 +243,11 @@ fn differs(before: &Left, now: &Left) -> Option<String> {
     }
 }
 
+/// Whether slean gives a program the file at `path`, one of a module's, where the disk has none of that name.
+pub(crate) fn is_served(path: &Path) -> bool {
+    slean_pack::adapter::held_part_pack(path).is_some()
+}
+
 /// Why the last module of the case, which slean has built in `slean`'s directory, runs again after the edit, if it
 /// does.
 fn why_again(
@@ -296,7 +301,7 @@ fn why_again(
         Some(callers.back_from(changed, is_it).is_err())
     };
     let given = slean.a_lean();
-    let moved = || record.moved(&slean.dir, &|name| given.variable(name));
+    let moved = || record.moved(&slean.dir, &|name| given.variable(name), &is_served);
     Ok(changes::why_again(&record, below, elsewhere, comes_to).or_else(moved))
 }
 

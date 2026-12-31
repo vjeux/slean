@@ -172,6 +172,47 @@ impl FileId {
     }
 }
 
+/// What one look at a path says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    There(FileId),
+    /// The system says that there's nothing.
+    Nothing,
+    /// It says something else: that nobody may look there, or that a file stands where a directory would have to.
+    Refused,
+}
+
+impl Seen {
+    /// What `looked` says ([`look`], [`of_open`]).
+    pub fn of<T>(looked: &Result<(T, FileId)>) -> Seen {
+        match looked {
+            Ok((_, id)) => Seen::There(*id),
+            Err(e) => Seen::nothing(e),
+        }
+    }
+
+    /// What `e` says, by which one failed.
+    pub fn nothing(e: &std::io::Error) -> Seen {
+        match e.kind() {
+            std::io::ErrorKind::NotFound => Seen::Nothing,
+            _ => Seen::Refused,
+        }
+    }
+
+    /// The same of one look at `path` now ([`look`]), as libuv reads the name.
+    pub fn at(path: &Path, follow: bool) -> Seen {
+        Seen::of(&look(&slean_os::files::as_libuv_reads(path), follow))
+    }
+
+    /// The file or the directory that's there.
+    pub fn there(self) -> Option<FileId> {
+        match self {
+            Seen::There(id) => Some(id),
+            Seen::Nothing | Seen::Refused => None,
+        }
+    }
+}
+
 /// All of it, in text, for what is kept of it in text.
 impl std::fmt::Display for FileId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -206,6 +247,22 @@ impl Place {
             number: id.number,
             made: md.created().ok(),
         })
+    }
+}
+
+/// When the file of `md` was last read, which no identity says. (Reading a file moves it, or doesn't, as the disk is mounted.)
+pub fn read_at(md: &Metadata) -> (i64, i64) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        (md.atime(), md.atime_nsec())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        // fits: 100 ns since 1601, for 29,000 years
+        let (s, ns) = in_steps_since_1601(md.last_access_time() as i64);
+        (s, ns.into())
     }
 }
 
@@ -251,6 +308,21 @@ impl FileId {
     pub fn settled(&self, now: SystemTime) -> bool {
         let last = self.modified.max(self.changed);
         now.checked_sub(SETTLED).is_some_and(|t| time_of(t) > last)
+    }
+
+    /// spec 031 FR129: whether this, of the file at `path`, which was read, tells what the file holds: not a device's, a pipe's or a socket's, nor that of a file which the kernel makes up as it's
+    /// read (`/proc`). (A directory that's opened gives no bytes.)
+    pub fn tells_content(&self, path: &Path) -> bool {
+        self.tells_content_where(|| slean_os::files::keeps_times(path))
+    }
+
+    /// The same, `keeps_times` saying whether the file's disk keeps its files' times.
+    pub fn tells_content_where(&self, keeps_times: impl FnOnce() -> bool) -> bool {
+        match self.kind {
+            Kind::Dir => true,
+            Kind::File => keeps_times(),
+            Kind::Link | Kind::Other => false,
+        }
     }
 
     /// Whether the file last changed before the step `now` of the clock that dates its changes: the next one has
@@ -320,6 +392,24 @@ mod tests {
         assert_eq!(FileId::of_words([0, 0, 0, 0, 0, 0, 0, 4]), None);
         let id = FileId::of_words([10, 20, 30, 40, 50, 60, 70, 0]).unwrap();
         assert_eq!(id.to_string(), "0 60 70 10 20.000000030 40.000000050");
+    }
+
+    /// spec 031 FR129: the identity of a file on a disk stands for its content; a device's does not, nor that
+    /// of a file the kernel makes up as it is read, which is a regular file by its identity.
+    #[cfg(unix)]
+    #[test]
+    fn a_made_up_file_s_identity_says_nothing_of_it() {
+        let tells = |p: &Path| {
+            let id = FileId::at(p, true).expect("a file");
+            (id.kind(), id.tells_content(p))
+        };
+        assert_eq!(tells(&std::env::current_exe().unwrap()), (Kind::File, true));
+        assert_eq!(tells(&std::env::temp_dir()), (Kind::Dir, true));
+        assert_eq!(tells(Path::new("/dev/null")), (Kind::Other, false));
+        #[cfg(target_os = "linux")]
+        for made_up in ["/proc/uptime", "/proc/self/stat"] {
+            assert_eq!(tells(Path::new(made_up)), (Kind::File, false), "{made_up}");
+        }
     }
 
     /// spec 011 FR32: a time before 1970 and one after, in seconds and nanoseconds.

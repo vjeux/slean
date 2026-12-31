@@ -1058,7 +1058,7 @@ fn decided(
 /// What's another now of that which a run asked outside Lean, whose record is `record`.
 fn moved(jm: &JobM<'_>, record: &Record<Id>) -> Option<String> {
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    record.moved(&dir, &|name| variable(jm, name))
+    record.moved(&dir, &|name| variable(jm, name), &slean_rt::io::is_served)
 }
 
 /// Why a module that's given `rows` runs again, whose last run left the record `record`, where `below` are the versions since then, each with the place of its
