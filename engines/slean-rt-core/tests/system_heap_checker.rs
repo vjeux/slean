@@ -12,7 +12,7 @@ fn mmapped() -> usize {
 /// spec 010 FR38: tuned for the kernel checker, glibc's thresholds stay its own, growing ones: an
 /// 8 MiB block is mapped on its own at first (the starting threshold is 128 KiB), and once a
 /// mapped block is freed glibc raises its threshold to that block's size, so that the next block
-/// of that size comes from an arena (the driver's tuning fixes the threshold at 32 MiB from the
+/// of that size comes from an arena (the driver's tuning fixes the threshold at 2 MiB from the
 /// start, and a fixed trim threshold would stop the threshold growing).
 #[test]
 fn the_checkers_tuning_keeps_glibcs_growing_thresholds() {

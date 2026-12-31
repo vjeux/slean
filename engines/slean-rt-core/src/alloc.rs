@@ -18,6 +18,7 @@ use crate::lean::*;
 use core::cell::Cell;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use slean_os::large_blocks::{self, HUGE_PAGE};
 use std::time::Instant;
 
 const SEG_SHIFT: usize = 22;
@@ -71,22 +72,41 @@ const fn bin_size(bin: usize) -> usize {
     }
 }
 
-/// spec 010 FR38: what the C library is asked for where a block of `size` bytes is needed: glibc's arenas get one of eight sizes to
-/// each power of two above [`MEDIUM_MAX`], as this allocator's own classes there go on ([`bin_size`]), so at most an eighth more.
+/// spec 010 FR38: what the C library is asked for where a block of `size` bytes is needed ([`asked_of_glibc`]).
+#[inline]
+fn asked_of_c(size: usize) -> usize {
+    match cfg!(all(target_os = "linux", target_env = "gnu")) && size > MEDIUM_MAX {
+        true => asked_of_glibc(size, large_blocks::above()),
+        false => size,
+    }
+}
+
+/// What glibc is asked for where a block of `size` bytes is needed, above [`MEDIUM_MAX`], and those above `own_pages` get pages of their own.
+///
+/// **An arena** gets one of eight sizes to each power of two, as this allocator's own classes go on ([`bin_size`]), so at most an eighth more.
 ///
 /// An arena keeps what's freed in lists by size, and those of a kilobyte and more in one with an entry for each different size,
 /// which it walks to file a freed block and to find a new one, with its lock held. Rust's vectors, tables and buffers are of every
 /// size there is: with 150 threads at Lean modules, 98% of the time that a thread held one of the two arenas' locks it walked
 /// such a list, and 74 threads waited for that. By classes, 11 did.
-#[inline]
-const fn asked_of_c(size: usize) -> usize {
-    let glibc = cfg!(all(target_os = "linux", target_env = "gnu"));
-    // (an arena never holds larger ones: glibc's own threshold, where it grows, never passes 32 MiB)
-    if !glibc || size <= MEDIUM_MAX || size > (MMAP_THRESHOLD_KIB as usize) << 10 {
-        return size;
+///
+/// **A block with pages of its own** gets whole huge pages, if it's longer than one. Linux puts such a mapping where a huge page begins (since 6.7), and a page fault brings a whole one. Any other length begins and
+/// ends in the middle of one, and those two parts come by small pages, one fault each: in a build of lean-web, whose tables of the kernel's are of 2 to 32 MiB, that was 28 million faults for 16.
+const fn asked_of_glibc(size: usize, own_pages: usize) -> usize {
+    if size <= own_pages || size <= HUGE_PAGE {
+        return bin_size(bin_of(size));
     }
-    bin_size(bin_of(size))
+    match size.checked_add(GLIBCS_WORDS) {
+        Some(all) if all <= usize::MAX - HUGE_PAGE => {
+            all.next_multiple_of(HUGE_PAGE) - GLIBCS_WORDS
+        }
+        // (nobody has so much: who asks for it is told so)
+        _ => size,
+    }
 }
+
+/// More than glibc adds to a block with pages of its own for itself: 24 bytes, and a new version may have others.
+const GLIBCS_WORDS: usize = 64;
 
 #[repr(C)]
 struct Block {
@@ -1154,7 +1174,7 @@ unsafe fn free_malloc(p: *mut u8, size: usize) {
         if size >= 8 && crate::memcheck::on_free(p, size, crate::memcheck::Kind::Malloc, free_now) {
             return;
         }
-        let _ = size;
+        large_blocks::goes(p, size);
         libc::free(p as *mut libc::c_void)
     }
 }
@@ -1999,22 +2019,22 @@ pub fn trim_system_heap() {
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
 /// before anything allocates much): Rust's allocations above this allocator's blocks, and Lean's
-/// large arrays, go to glibc. Its mmap threshold is fixed at 32 MiB, the ceiling its growing
-/// default reaches: blocks up to that size come from the arenas, which keep them for reuse once
-/// freed, and only larger ones get mappings of their own. A lower fixed threshold sends every
-/// larger block to a mapping of its own, unmapped when it is freed (and moved by `mremap` when it
-/// grows): in a process with many threads, each unmapping interrupts every CPU that runs one of
-/// them to flush its TLB. On rattle's X86User/Proofs/Load.lean (12 threads; the kernel's buffers
-/// are freed and grown again for each declaration), a threshold of 256 KiB spent 17.5% of the
-/// process's cycles in those interrupts (2,956 munmaps and 431 mremaps in 3.7 s, 340k TLB
-/// flushes); at 32 MiB, 2% (13.4 s -> 12.2 s of CPU). An arena's top goes back once more of it is
-/// free than the largest block that an arena serves (`trim_threshold_kib`). The arenas'
-/// fragmentation glibc's growing threshold caused on Order/Filter/Basic (Dec 15: max RSS 797 MB)
-/// does not come back with a fixed one (644 MB -> 632 MB there). Two arenas bound the per-thread arenas' spread. Each setting is `SLEAN_TUNE`'s
+/// large arrays, go to glibc.
+///
+/// **Its mmap threshold is fixed at 2 MiB:** a larger block gets pages of its own, which go back to the system as soon as it's freed (FR125). An arena keeps what's freed for whoever asks next, and gives back only its
+/// end. With 32 MiB, the most that glibc's own threshold grows to, a build of lean-web (2,391 modules, 176 processors, many `decide`s) kept some 5 GiB of the tables that its last heavy modules had left: it holds 9.1
+/// GiB at its end now for 14.2, and 12.0 for 14.5 on average, in the same time. (Mathlib, 24 threads: 1% less, in the same time.)
+///
+/// Each such block costs an unmapping, which interrupts every processor that runs another thread of the process, and new pages, one page fault each. So few blocks get their own (one in 37 of those above 32 KiB, in
+/// lean-web), and as whole huge pages ([`asked_of_glibc`]). With a threshold of 256 KiB rattle's X86User/Proofs/Load.lean spent 17.5% of its cycles in such interrupts, on 12 threads.
+///
+/// **Two arenas** bound what the threads' arenas keep, and an arena's top goes back once more of it is free than the largest block that it serves ([`trim_threshold_kib`]). Each setting is `SLEAN_TUNE`'s
 /// (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps glibc's
 /// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
 /// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
 /// keep glibc's defaults: only slean's driver calls this.
+///
+/// On macOS nothing is set, but the system is told of large blocks' pages from here on ([`large_blocks::goes`]), unless `mmap_threshold_kib` is 0.
 ///
 /// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
 /// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's file workers (spec 042 FR8),
@@ -2022,12 +2042,14 @@ pub fn trim_system_heap() {
 /// kept (setting either the mmap or the trim threshold fixes both), the arenas still two. Its
 /// workers free and grow their session tables as their declarations come; with glibc's per-thread
 /// arenas each worker's arena kept the largest it had freed (the arena Mathlib export at -j 64:
-/// 4.47 GB at peak, 3.96 GB with two arenas, the CPU time the same; the driver's fixed 32 MiB
-/// threshold 4.23 GB; a fixed trim threshold 3.73 GB, for 10% more CPU in unmappings).
+/// 4.47 GB at peak, 3.96 GB with two arenas, the CPU time the same; a fixed threshold of 32 MiB
+/// 4.23 GB; a fixed trim threshold 3.73 GB, for 10% more CPU in unmappings).
 pub fn tune_system_heap(mmap_threshold_kib: u32) {
-    // other C libraries' heaps keep their own settings
+    // other C libraries' heaps keep their own settings (and of a smaller block of macOS' a part may go to who tells the system nothing: it wouldn't count as in use)
     #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
-    let _ = mmap_threshold_kib;
+    if mmap_threshold_kib != 0 {
+        large_blocks::go_back_above(HUGE_PAGE);
+    }
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
         use slean_base::env::{
@@ -2044,11 +2066,12 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 .then(|| slean_base::tune::<u32>(key).unwrap_or(default))
                 .filter(|v| *v > 0)
         };
+        // (each: a number, how much one of it is, and what's added to that)
         let settings = [
             (
                 libc::M_ARENA_MAX,
                 knob("glibc-arena-max", 2, MALLOC_ARENA_MAX),
-                1,
+                (1, 0),
             ),
             (
                 libc::M_MMAP_THRESHOLD,
@@ -2057,7 +2080,8 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                     mmap_threshold_kib,
                     MALLOC_MMAP_THRESHOLD_,
                 ),
-                1024,
+                // (glibc counts its own words in: a block of just that size, a table's say, is an arena's still)
+                (1024, 4096),
             ),
             (
                 libc::M_TRIM_THRESHOLD,
@@ -2066,17 +2090,19 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                     trim_threshold_kib(mmap_threshold_kib),
                     MALLOC_TRIM_THRESHOLD_,
                 ),
-                1024,
+                (1024, 0),
             ),
         ];
-        // (without a fixed threshold nobody knows which blocks have pages of their own)
-        let alone = settings[1].1.map_or(usize::MAX, |kib| (kib as usize) << 10);
-        GROW_ALONE.store(alone, Ordering::Relaxed);
-        for (param, value, unit) in settings {
+        if let Some(kib) = settings[1].1 {
+            large_blocks::go_back_above((kib as usize) << 10);
+        }
+        GROW_ALONE.store(large_blocks::above(), Ordering::Relaxed);
+        for (param, value, (unit, more)) in settings {
             if let Some(v) = value {
+                let v = (v as i64 * unit + more).min(i32::MAX as i64);
                 // SAFETY: `mallopt` sets one of the C library allocator's parameters under its lock; any
                 // thread may call it at any time.
-                unsafe { libc::mallopt(param, (v as i64 * unit).min(i32::MAX as i64) as i32) };
+                unsafe { libc::mallopt(param, v as i32) };
             }
         }
     }
@@ -2098,19 +2124,19 @@ const fn trim_threshold_kib(mmap_threshold_kib: u32) -> u32 {
     }
 }
 
-/// spec 010 FR38: the C library's mmap threshold in slean's processes, in KiB ([`tune_system_heap`]).
-pub const MMAP_THRESHOLD_KIB: u32 = 32 << 10;
+/// spec 010 FR38: above how many KiB a block gets pages of its own from the C library in slean's processes ([`tune_system_heap`]): a huge page's.
+pub const MMAP_THRESHOLD_KIB: u32 = (HUGE_PAGE >> 10) as u32;
 
 /// spec 010 FR38: the kernel checker's runs keep glibc's growing thresholds, with two arenas
 /// ([`tune_system_heap`]).
 pub const CHECKER_MMAP_THRESHOLD_KIB: u32 = 0;
 
 /// spec 042 FR8: the mmap threshold of the language server's file workers, in KiB: each block of
-/// 256 KiB or more is mapped apart and goes back to the system when it is freed. With the 32 MiB
-/// threshold, the blocks the elaboration frees from version to version (the kernel's stores and
+/// more than 256 KiB is mapped apart and goes back to the system when it is freed. With a threshold of 32 MiB,
+/// the blocks the elaboration frees from version to version (the kernel's stores and
 /// tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented, and the
 /// process grew with every edit; the language server edits one file at a time, where the
-/// unmappings' cost the 32 MiB threshold avoids (a many-threaded batch's kernel buffers freed and
+/// unmappings' cost that a higher threshold avoids (a many-threaded batch's kernel buffers freed and
 /// grown for each declaration) did not show in the edits' times.
 pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 
@@ -2689,6 +2715,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
             if p.is_null() {
                 out_of_memory(sz, last_error());
             }
+            large_blocks::comes(p.cast(), asked_of_c(sz));
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
             p
@@ -2778,7 +2805,7 @@ pub fn may_grow(sz: usize) -> bool {
 static GROW_ALONE: AtomicUsize = AtomicUsize::new(MEDIUM_MAX);
 
 /// The object `o` of `sz` bytes with room for `more`, and all that it holds: it may lie elsewhere then. None where its block is no larger one of the C
-/// library's, or doesn't get longer: `o` stays, and the caller copies it.
+/// library's, or doesn't get longer, or not by `realloc` ([`large_blocks::may_get_another_size`]): `o` stays, and the caller copies it.
 ///
 /// spec 010 FR119: an array that grows and is nobody else's takes its pages along. A block that the system gave pages of its own for moves with them
 /// (`mremap`, by glibc), and one with free memory behind it gets longer where it lies. So nothing is copied, and nothing is there twice meanwhile.
@@ -2795,7 +2822,11 @@ pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut 
     // SAFETY: I3: the thread's heap, its region's or a static one.
     let persistent = unsafe { (*For::Objects.heap()).persistent };
     let alone = sz > GROW_ALONE.load(Ordering::Relaxed);
-    let stays = !alone || more <= sz || persistent || is_big(o as usize);
+    let stays = !alone
+        || more <= sz
+        || persistent
+        || is_big(o as usize)
+        || !large_blocks::may_get_another_size(sz);
     // (`memcheck` has to see the old block go)
     if stays || cfg!(feature = "memcheck") {
         return None;
@@ -2804,6 +2835,10 @@ pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut 
     let p = unsafe { libc::realloc(o as *mut libc::c_void, asked_of_c(more)) };
     if p.is_null() {
         out_of_memory(more, last_error());
+    }
+    if !large_blocks::is_large(sz) {
+        // SAFETY: the block that has just come.
+        unsafe { large_blocks::comes(p.cast(), asked_of_c(more)) };
     }
     Some(p as *mut lean_object)
 }
@@ -3439,6 +3474,7 @@ unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
                 if error != 0 {
                     out_of_memory(l.size(), error);
                 }
+                large_blocks::comes(p.cast(), asked_of_c(l.size()));
                 p as *mut u8
             };
             #[cfg(windows)]
@@ -3545,6 +3581,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if p.is_null() {
                     out_of_memory(l.size(), last_error());
                 }
+                large_blocks::comes(p, asked_of_c(l.size()));
                 if crate::heap_sites::on() {
                     sites_alloc(p, l.size());
                 }
@@ -3583,10 +3620,14 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 && !from_heap(l.size(), l.align())
                 && !from_heap(new_size, l.align())
                 && l.align() <= 16
+                && large_blocks::may_get_another_size(l.size())
             {
                 let q = libc::realloc(p as *mut libc::c_void, asked_of_c(new_size)) as *mut u8;
                 if q.is_null() {
                     out_of_memory(new_size, last_error());
+                }
+                if !large_blocks::is_large(l.size()) {
+                    large_blocks::comes(q, asked_of_c(new_size));
                 }
                 if crate::heap_sites::on() {
                     crate::heap_sites::forget(p);
@@ -3609,11 +3650,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
 const HUGE_INNER: RustAlloc = RustAlloc;
 
 /// Blocks at least this large ask for huge pages.
-#[cfg(target_os = "linux")]
 const HUGE_MIN: usize = 4 << 20;
-/// The huge page size the hint is aligned to.
-#[cfg(target_os = "linux")]
-const HUGE_PAGE: usize = 2 << 20;
 
 /// spec 014 FR51: the global allocator of the plain `slean` build and of `slean-kcheck` (no Lean
 /// runtime linked): [`RustAlloc`] (slean-rt's heap for small blocks, the system allocator for
@@ -3628,19 +3665,11 @@ pub struct HugePageAlloc;
 /// Asks for huge pages on the whole huge pages of `size` bytes at `p`.
 #[inline]
 fn huge_hint(p: *mut u8, size: usize) {
-    #[cfg(target_os = "linux")]
     if !p.is_null() && size >= HUGE_MIN {
-        let start = (p as usize).next_multiple_of(HUGE_PAGE);
-        let end = (p as usize + size) & !(HUGE_PAGE - 1);
-        if end > start {
-            // SAFETY: `start..end` lies inside the block just allocated. `MADV_HUGEPAGE`
-            // only changes how the kernel backs its pages: no memory is read, written or
-            // unmapped, and a failure (ignored) leaves the block as it was.
-            unsafe { libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_HUGEPAGE) };
-        }
+        let from = p.addr().next_multiple_of(HUGE_PAGE);
+        let to = (p.addr() + size) & !(HUGE_PAGE - 1);
+        slean_os::pages::on_huge_pages(from, to - from);
     }
-    #[cfg(not(target_os = "linux"))]
-    let _ = (p, size);
 }
 
 // SAFETY: every method passes its arguments on to `HUGE_INNER` unchanged, so the `GlobalAlloc`
@@ -3747,26 +3776,47 @@ mod tests {
     }
 
     /// spec 010 FR38: of all sizes that an arena of glibc's may be asked for, each gives one that's no smaller and at most an eighth
-    /// larger, and together they give eight for each doubling. (All of them are asked, so nothing is left to prove.) A size that
-    /// is never asked of it, or that it maps by itself, stays.
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    /// larger, and together they give eight for each doubling. (All of them are asked, so nothing is left to prove.) One that gets pages of its own gives whole huge pages, with glibc's own words, and the fewest
+    /// that hold it.
     #[test]
-    fn the_c_library_is_asked_for_few_sizes() {
-        let most = (MMAP_THRESHOLD_KIB as usize) << 10;
-        let (mut sizes, mut last) = (0, 0);
-        for size in MEDIUM_MAX + 1..=most {
-            let asked = asked_of_c(size);
-            assert!(
-                size <= asked && asked - size <= size / 8 && asked <= most,
-                "{size}: {asked}"
-            );
-            if asked != last {
-                assert!(asked > last, "{size}: {asked} after {last}");
-                (sizes, last) = (sizes + 1, asked);
+    fn glibc_is_asked_for_few_sizes() {
+        let sizes_up_to = |own_pages: usize| {
+            let (mut sizes, mut last) = (0, 0);
+            for size in MEDIUM_MAX + 1..=own_pages {
+                let asked = asked_of_glibc(size, own_pages);
+                assert!(
+                    size <= asked && asked - size <= size / 8 && asked <= own_pages,
+                    "{size}: {asked}"
+                );
+                if asked != last {
+                    assert!(asked > last, "{size}: {asked} after {last}");
+                    (sizes, last) = (sizes + 1, asked);
+                }
+            }
+            sizes
+        };
+        assert_eq!(sizes_up_to(HUGE_PAGE), 48, "from 32 KiB to 2 MiB");
+        assert_eq!(sizes_up_to(32 << 20), 80, "from 32 KiB to 32 MiB");
+        for own_pages in [256 << 10, HUGE_PAGE, 32 << 20] {
+            // (it's the same from 2 MiB to 2 MiB: so all of the first 2 MiB, and some of those behind them)
+            let first = own_pages.max(HUGE_PAGE) + 1;
+            let some =
+                (first..first + HUGE_PAGE).chain((first..first + 9 * HUGE_PAGE).step_by(1009));
+            let edges = (17..20).flat_map(|n| {
+                let whole = n * HUGE_PAGE - GLIBCS_WORDS;
+                [whole - 1, whole, whole + 1]
+            });
+            for size in some.chain(edges) {
+                let whole = asked_of_glibc(size, own_pages) + GLIBCS_WORDS;
+                assert_eq!(whole % HUGE_PAGE, 0, "{size}");
+                let needed = size + GLIBCS_WORDS;
+                assert!((needed..needed + HUGE_PAGE).contains(&whole), "{size}");
+            }
+            for size in [usize::MAX - HUGE_PAGE, usize::MAX - 1, usize::MAX] {
+                assert_eq!(asked_of_glibc(size, own_pages), size);
             }
         }
-        assert_eq!(sizes, 80, "from 32 KiB to 32 MiB");
-        for size in [0, 1, MEDIUM_MAX, most + 1, usize::MAX] {
+        for size in [0, 1, MEDIUM_MAX] {
             assert_eq!(asked_of_c(size), size);
         }
     }
