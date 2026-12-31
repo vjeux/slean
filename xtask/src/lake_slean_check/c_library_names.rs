@@ -18,14 +18,15 @@ const WORDS: &str = "memmove abs labs";
 
 /// What stock's clang is told for the C of `Uses`: to call each function that's written there, whatever it knows of it and of its argument. The four that every C compiler computes in place stay so,
 /// and `sqrt` is called of what has no root.
-fn as_written() -> String {
+pub(super) fn as_written() -> String {
     let all = slean_ir::abi::LIBM_NATIVES.iter();
     let called = all.filter(|f| !["fabs", "fabsf", "sqrt", "sqrtf"].contains(f));
     let told: String = called.map(|f| format!(", \"-fno-builtin-{f}\"")).collect();
     format!("moreLeancArgs = [\"-fmath-errno\"{told}]")
 }
 
-/// Lean's functions of floats and whatever else becomes calls in C, of the namespace `NS`.
+/// Lean's functions of floats and whatever else becomes calls in C, of the namespace `NS`. (`rootOf` as a value would be `Float.sqrt`, whose code is Lean's library's: on a Mac official Lean's computes it in place, and nobody can tell its
+/// clang now.)
 const USES: &str = "namespace NS
 @[noinline] def floats (x y : Float) : List Float :=
   [x.sin, x.cos, x.tan, x.asin, x.acos, x.atan, x.sinh, x.cosh, x.tanh, x.exp, x.exp2, x.log, x.log2, x.log10, x.sqrt, x.cbrt,
@@ -35,8 +36,8 @@ const USES: &str = "namespace NS
   [x.sin, x.cos, x.tan, x.exp, x.exp2, x.log, x.sqrt, x.abs, x.floor, x.ceil, x.round, x.pow y, x + y, -x, x ^ (2.0 : Float32)]
 @[noinline] def pair (x : Float) : Float × Float := (x.sin, x.cos)
 @[noinline] def mapped (fs : List (Float → Float)) (x : Float) : List Float := fs.map (· x)
-def rootOf (x : Float) : Float := x.sqrt
-def floorOf (x : Float) : Float := x.floor
+@[noinline] def rootOf (x : Float) : Float := x.sqrt
+@[noinline] def floorOf (x : Float) : Float := x.floor
 def powOf (n : UInt8) (x : Float) : Float := n.toFloat ^ x
 def ofByte (n : UInt8) (f : Fin 6) : Float32 :=
   let x := n.toFloat32

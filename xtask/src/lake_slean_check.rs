@@ -11198,9 +11198,16 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
         for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
             let d = scratch.join(format!("{k}-{side}"));
             let _ = std::fs::remove_dir_all(&d);
+            // (stock's clang computes `floor` and `sqrt` in place for a Mac, whatever the file defines, and slean's program runs what's written: DIFFERENCES.md. So stock's is told to do as it's written.)
+            let told = match env == REFERENCE {
+                true => c_library_names::as_written(),
+                false => String::new(),
+            };
             write(
                 &d.join("lakefile.toml"),
-                "name = \"exported\"\ndefaultTargets = [\"exported\"]\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n",
+                &format!(
+                    "name = \"exported\"\ndefaultTargets = [\"exported\"]\n{told}\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n"
+                ),
             )?;
             write(&d.join("B.lean"), &format!("{b}\n"))?;
             write(&d.join("Main.lean"), main)?;
