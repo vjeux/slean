@@ -200,6 +200,13 @@ fn slot_of(place: u64) -> usize {
     i % (SLOTS / 8) * 8 + i / (SLOTS / 8)
 }
 
+/// A thread that asks whether anybody goes on ([`Queue::asks`]).
+pub(crate) struct Asker {
+    thread: std::thread::Thread,
+    /// Nobody did. (From then on it counts as one that goes on itself, until it's through with that.)
+    pub(crate) is_told: AtomicBool,
+}
+
 /// The tasks of one session, or of the process's own code (0).
 pub(crate) struct Queue {
     pub(crate) id: u64,
@@ -216,6 +223,15 @@ pub(crate) struct Queue {
     runs: AtomicI64,
     /// [`Queue::tasks`], as of when the lock was given back last.
     had: AtomicI64,
+    /// How many times one of its tasks that has given up its place was told to go on, and has it back ([`Queue::goes_on`], [`Queue::has_gone_on`]).
+    told: AtomicI64,
+    went_on: AtomicI64,
+    /// How many times one of its tasks has come to rest and kept its place, and was woken from that ([`Queue::rests`], [`Queue::wakes`]).
+    fell: AtomicI64,
+    woke: AtomicI64,
+    /// Who asks whether any of its tasks goes on ([`Queue::asks`]), and how many do.
+    askers: Mutex<Vec<Arc<Asker>>>,
+    asked: AtomicUsize,
     /// How many of those a worker's thread runs, as far as the workers know ([`Pool`]): one that ends a task tells them after that.
     pub(crate) sit: AtomicI64,
     /// How many places there are in [`List::gone`].
@@ -246,6 +262,12 @@ impl Queue {
             most: AtomicUsize::new(places as usize),
             runs: AtomicI64::new(0),
             had: AtomicI64::new(0),
+            told: AtomicI64::new(0),
+            went_on: AtomicI64::new(0),
+            fell: AtomicI64::new(0),
+            woke: AtomicI64::new(0),
+            askers: Mutex::default(),
+            asked: AtomicUsize::new(0),
             sit: AtomicI64::new(0),
             any_gone: AtomicUsize::new(0),
             any_graves: AtomicBool::new(false),
@@ -436,25 +458,105 @@ impl Queue {
         }
     }
 
-    /// How many of its tasks are queued, or have begun and don't wait for another one ([`Queue::busy`]), for who holds no lock and takes none: as it is, or,
-    /// while somebody has the lock, as it was before that.
-    pub(crate) fn tasks(&self) -> usize {
+    /// How many of its tasks are queued or have a place, where one number says so without the lock.
+    fn counted(&self) -> Option<i64> {
         let most = self.most.load(SC) as i64;
         let (f, w) = (Free(self.free.0.load(SC)), Word(self.word.0.load(SC)));
-        let n = match (f.is_open(), w.is_open()) {
-            (false, _) => most - f.places() as i64,
-            (_, false) => most + w.over(),
-            _ => self.had.load(SC),
-        };
-        n.max(0) as usize
+        match (f.is_open(), w.is_open()) {
+            (false, _) => Some(most - f.places() as i64),
+            (_, false) => Some(most + w.over()),
+            _ => None,
+        }
     }
 
-    /// The same as it is now.
+    /// How many of its tasks are queued, or have begun and don't wait for another one, for who holds no lock and takes none: as it is, or,
+    /// while somebody has the lock, as it was when that was given back last.
+    pub(crate) fn tasks(&self) -> usize {
+        let had = || self.had.load(SC);
+        self.counted().unwrap_or_else(had).max(0) as usize
+    }
+
+    /// How many of its tasks go on, as it is now: those that are queued or have a place, with those that waited and are about to go on, and without those that rest ([`Queue::rests`]).
     pub(crate) fn busy(&self) -> usize {
-        let l = self.opens();
-        let n = l.queued + l.many() + (l.most - l.places).max(0);
-        self.closes(l);
-        n as usize
+        // (not [`Queue::tasks`]: whoever has the lock may only look, and others have ended since it was given back last)
+        let with_the_lock = || {
+            let l = self.opens();
+            let n = l.queued + l.many() + (l.most - l.places).max(0);
+            self.closes(l);
+            n
+        };
+        self.goes_by(|| self.counted().unwrap_or_else(with_the_lock))
+    }
+
+    /// How many of its tasks go on, where `tasks` says how many are queued or have a place. It's never fewer: whoever has another one go on says so while he still counts himself (`told`, `woke`), and
+    /// one that takes its place back is off `told` only once it has that. So where neither of the two went up from the first look to the last one, none is missed. One that comes to rest meanwhile
+    /// may be counted all the same: it looks itself after that ([`Queue::looks`]).
+    fn goes_by(&self, tasks: impl Fn() -> i64) -> usize {
+        loop {
+            let (told, woke) = (self.told.load(SC), self.woke.load(SC));
+            let on_their_way = told - self.went_on.load(SC);
+            let rest = self.fell.load(SC) - woke;
+            let n = tasks();
+            if (self.told.load(SC), self.woke.load(SC)) == (told, woke) {
+                return (n + on_their_way - rest).max(0) as usize;
+            }
+        }
+    }
+
+    /// One of its tasks that has given up its place may go on: said before whoever lets it is counted out. (Or it goes on without one: `crate::task::blocking`.)
+    pub(crate) fn goes_on(&self) {
+        self.told.fetch_add(1, SC);
+    }
+
+    /// It has gone on, and its place back.
+    pub(crate) fn has_gone_on(&self) {
+        self.went_on.fetch_add(1, SC);
+    }
+
+    /// One of its tasks sleeps until another one wakes it, and keeps its place.
+    pub(crate) fn rests(&self) {
+        self.fell.fetch_add(1, SC);
+        self.looks();
+    }
+
+    /// That one is woken: said once for each [`Queue::rests`], before whoever wakes it is counted out, and maybe before it sleeps.
+    pub(crate) fn wakes(&self) {
+        self.woke.fetch_add(1, SC);
+    }
+
+    /// spec 010 FR126: `f`, given the calling thread as one who is told as soon as none of its tasks goes on: none is queued, and each that has begun has ended or sleeps until another one wakes it.
+    /// Nobody looks from time to time: whoever comes to rest looks if somebody asks. (He counts himself out and then looks for those who ask, and who asks says so and then counts: so one of the
+    /// two sees the other.)
+    pub(crate) fn asks<R>(&self, f: impl FnOnce(&Asker) -> R) -> R {
+        let me = Arc::new(Asker {
+            thread: std::thread::current(),
+            is_told: AtomicBool::new(false),
+        });
+        lock(&self.askers).push(me.clone());
+        self.asked.fetch_add(1, SC);
+        self.looks();
+        let r = f(&me);
+        self.asked.fetch_sub(1, SC);
+        lock(&self.askers).retain(|a| !Arc::ptr_eq(a, &me));
+        if me.is_told.load(SC) {
+            self.has_gone_on();
+            // (it may be no task's, and another one may have asked meanwhile)
+            self.looks();
+        }
+        r
+    }
+
+    /// One of its tasks has ended, has come to rest, or died in the queue: those who ask are told if none goes on now.
+    pub(crate) fn looks(&self) {
+        if self.asked.load(SC) > 0 && self.busy() == 0 {
+            for asker in &*lock(&self.askers) {
+                // (he goes on from now on, whatever he is)
+                if !asker.is_told.swap(true, SC) {
+                    self.goes_on();
+                    asker.thread.unpark();
+                }
+            }
+        }
     }
 
     /// One step of Lean's: `new` were queued in it, dead ones with them, and the caller does `how`. After it nothing is queued beside an idle worker
@@ -687,6 +789,7 @@ impl Queue {
 
     pub(crate) fn begins_to_wait(self: &Arc<Queue>, pool: &Pool) {
         self.hands(pool, &Hands::default(), How::Waits, || ());
+        self.looks();
     }
 
     pub(crate) fn wait_is_over(&self) {
@@ -776,5 +879,40 @@ impl Drop for Queue {
         for place in l.graves.into_iter().chain(l.gone) {
             crate::task::was_killed(self.read(place));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 010 FR126: a task comes to rest while another thread has the queue's lock, and is the last one. What can be read without the lock is from before two others ended: so it goes by the lock, and
+    /// whoever asks is told.
+    #[test]
+    fn who_comes_to_rest_beside_who_has_the_lock_counts() {
+        let queue = Queue::new(0, 4);
+        queue.closes(queue.opens());
+        (0..3).for_each(|_| queue.begins_at_once(1, How::Queues).expect("closed"));
+        queue.closes(queue.opens());
+        (0..2).for_each(|_| queue.begins_at_once(0, How::Ends).expect("closed"));
+        assert_eq!((queue.had.load(SC), queue.busy()), (3, 1));
+        queue.asks(|me| {
+            assert!(!me.is_told.load(SC), "one goes on");
+            let looks = queue.opens();
+            let its = queue.clone();
+            let rests = std::thread::spawn(move || its.rests());
+            // (it has said so, and has had time to look)
+            while queue.fell.load(SC) == 0 {
+                std::thread::yield_now();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            queue.closes(looks);
+            rests.join().unwrap();
+            assert!(me.is_told.load(SC), "nobody goes on");
+        });
+        // (the one that was told goes on until it's through with that)
+        assert_eq!(queue.busy(), 0);
+        queue.wakes();
+        assert_eq!(queue.busy(), 1);
     }
 }

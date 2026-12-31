@@ -103,7 +103,18 @@ impl Reporting {
     /// `t` is a live task object.
     pub unsafe fn has_more(&self, t: b_lean_obj_arg) -> bool {
         // SAFETY: a live task (the caller's contract), borrowed for the call.
-        unsafe { Borrowed::from_c(t) }.has_a_value_unless(Some(&self.one.told))
+        unsafe { Borrowed::from_c(t) }.has_a_value_unless(&[&self.one.told])
+    }
+
+    /// [`Reporting::has_more`], which returns `None` where the task has no value and nobody goes on who could give it one (spec 010 FR126): each task of the session has ended, or sleeps until another one wakes it.
+    ///
+    /// # Safety
+    /// `t` is a live task object.
+    pub unsafe fn has_more_while_somebody_goes_on(&self, t: b_lean_obj_arg) -> Option<bool> {
+        // SAFETY: a live task (the caller's contract), borrowed for the call.
+        let task = unsafe { Borrowed::from_c(t) };
+        let has_one = task.has_a_value_while_somebody_goes_on(&self.one.told);
+        (has_one || self.one.told.load(Ordering::Acquire)).then_some(has_one)
     }
 
     /// The end comes, and what stands behind the task `t` was there before it: waits for `t`, too, a linter's of a command further up, as

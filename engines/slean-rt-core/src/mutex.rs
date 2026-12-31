@@ -2,17 +2,18 @@
 //! Lean 4, Apache 2.0): external objects holding Rust locks. Lean code locks in one call and
 //! unlocks in another, so a lock is an atomic state word, not a guard held across calls. Taking a
 //! free lock is one compare-and-swap and freeing one with nobody waiting a store and a load, as
-//! glibc's pthread primitives the C++ runtime uses; a thread that must wait parks on a std
-//! `Condvar` ([`Parking`]), and only an unlock that sees waiters wakes one. Every entry is safe Rust
+//! glibc's pthread primitives the C++ runtime uses; a thread that must wait parks
+//! ([`Parking`]), and only an unlock that sees waiters wakes one. Every entry is safe Rust
 //! over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use crate::abi;
 use crate::cell_reads;
 use crate::frame::{Borrowed, External, Owned, class_once};
 use crate::session::{self, SessionLocal};
-use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use crate::task::Waiter;
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{
     AtomicBool, AtomicIsize, AtomicU64, AtomicUsize,
     Ordering::{Relaxed, SeqCst},
@@ -23,31 +24,31 @@ fn state<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Waits on `cv`, `g` released meanwhile.
-fn wait<'a, T>(cv: &Condvar, g: MutexGuard<'a, T>) -> MutexGuard<'a, T> {
-    cv.wait(g).unwrap_or_else(|e| e.into_inner())
-}
-
-/// Where the threads that cannot take a lock wait. A waiter counts itself and retries under `m`; an
-/// unlocker that frees the lock and then sees a waiter takes `m` before it notifies, so a waiter
-/// that counted itself and failed to take the lock is already waiting on `cv` (the count's and the
+/// Where the threads that cannot take a lock wait. A waiter counts itself and retries under `asleep`; an
+/// unlocker that frees the lock and then sees a waiter takes `asleep`, too, so a waiter
+/// that counted itself and failed to take the lock lies there already (the count's and the
 /// lock word's operations are sequentially consistent: an unlocker that sees no waiter freed the
-/// lock before any waiter's retry, which then takes it).
+/// lock before any waiter's retry, which then takes it). Whoever wakes one says so to the task manager in the same step ([`Waiter::wakes`]).
 #[derive(Default)]
 struct Parking {
     waiters: AtomicUsize,
-    m: Mutex<()>,
-    cv: Condvar,
+    asleep: Mutex<VecDeque<Arc<Waiter>>>,
 }
 
 impl Parking {
     /// Waits until `take()` succeeds.
     fn wait_until(&self, mut take: impl FnMut() -> bool) {
         crate::task::waiting(|| {
-            let mut g = state(&self.m);
             self.waiters.fetch_add(1, SeqCst);
-            while !take() {
-                g = wait(&self.cv, g);
+            loop {
+                let mut asleep = state(&self.asleep);
+                if take() {
+                    break;
+                }
+                let me = Waiter::that_rests();
+                asleep.push_back(me.clone());
+                drop(asleep);
+                me.rests();
             }
             self.waiters.fetch_sub(1, SeqCst);
         })
@@ -55,17 +56,26 @@ impl Parking {
     /// Wakes one waiter, if any (after the lock was freed).
     fn wake_one(&self) {
         if self.waiters.load(SeqCst) > 0 {
-            let _g = state(&self.m);
-            self.cv.notify_one();
+            wake_one(&self.asleep);
         }
     }
     /// Wakes every waiter, if any (after the lock was freed).
     fn wake_all(&self) {
         if self.waiters.load(SeqCst) > 0 {
-            let _g = state(&self.m);
-            self.cv.notify_all();
+            wake_all(&self.asleep);
         }
     }
+}
+
+/// Wakes the one that has slept longest. (With the lock given back: that one may come for it at once.)
+fn wake_one(asleep: &Mutex<VecDeque<Arc<Waiter>>>) {
+    let first = state(asleep).pop_front();
+    first.into_iter().for_each(|w| w.wakes());
+}
+
+fn wake_all(asleep: &Mutex<VecDeque<Arc<Waiter>>>) {
+    let all = std::mem::take(&mut *state(asleep));
+    all.into_iter().for_each(|w| w.wakes());
 }
 
 /// What an external object of one of these types holds.
@@ -155,23 +165,10 @@ impl External for Made<BaseMutex> {
     }
 }
 
-/// `Std.Condvar`: a count of notifications and of waiters. A waiter returns once the count moved
-/// past the one it saw (a `notify_one` can wake more than one waiter: a spurious wake-up, which
-/// `Condvar.wait` allows); a notification with nobody waiting wakes nothing.
+/// `Std.Condvar`: those that wait for a notification, which each wakes the one that has waited longest, or all; with nobody waiting it wakes nothing.
 #[derive(Default)]
 pub struct BaseCondvar {
-    /// (notifications, waiters)
-    counts: Mutex<(u64, usize)>,
-    cv: Condvar,
-}
-
-impl BaseCondvar {
-    /// Counts a notification: whether somebody waits for one.
-    fn notified(&self) -> bool {
-        let mut n = state(&self.counts);
-        n.0 += 1;
-        n.1 > 0
-    }
+    asleep: Mutex<VecDeque<Arc<Waiter>>>,
 }
 
 impl External for Made<BaseCondvar> {
@@ -329,20 +326,15 @@ pub fn lean_io_condvar_new() -> Owned {
 }
 
 /// `Condvar.wait c m`: releases `m` (which the caller holds), waits for a notification and takes `m`
-/// again. The count is read and the waiter counted before `m` is released, under the counts' lock a
-/// notifier takes too, so a notification made once `m` is free is not missed.
+/// again. The waiter is on the list before `m` is released, so a notification made once `m` is free is not missed.
 #[abi(frame)]
 pub fn lean_io_condvar_wait(c: Borrowed<'_>, m: Borrowed<'_>) {
     let wait = |c: &BaseCondvar, m: &BaseMutex| {
         crate::task::waiting(|| {
-            let mut n = state(&c.counts);
-            let seen = n.0;
-            n.1 += 1;
+            let me = Waiter::that_rests();
+            state(&c.asleep).push_back(me.clone());
             m.unlock();
-            while n.0 == seen {
-                n = wait(&c.cv, n);
-            }
-            n.1 -= 1;
+            me.rests();
         });
         m.lock();
     };
@@ -351,21 +343,13 @@ pub fn lean_io_condvar_wait(c: Borrowed<'_>, m: Borrowed<'_>) {
 
 #[abi(frame)]
 pub fn lean_io_condvar_notify_one(c: Borrowed<'_>) {
-    with(c, |c: &BaseCondvar| {
-        if c.notified() {
-            c.cv.notify_one();
-        }
-    });
+    with(c, |c: &BaseCondvar| wake_one(&c.asleep));
     cell_reads::changed(c)
 }
 
 #[abi(frame)]
 pub fn lean_io_condvar_notify_all(c: Borrowed<'_>) {
-    with(c, |c: &BaseCondvar| {
-        if c.notified() {
-            c.cv.notify_all();
-        }
-    });
+    with(c, |c: &BaseCondvar| wake_all(&c.asleep));
     cell_reads::changed(c)
 }
 
