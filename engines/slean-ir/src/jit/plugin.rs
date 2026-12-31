@@ -14,6 +14,7 @@
 //! On macOS and Windows a library says of each name which library that's from, and no second one of a name comes into a process. So the toolchain has some that have all names, and lead
 //! each to this process's: one of our own making for macOS ([`doors`]), five by the names of official Lean's for Windows ([`dlls`]).
 
+mod constants;
 #[cfg(windows)]
 #[path = "plugin/dlls.rs"]
 mod doors;
@@ -300,7 +301,7 @@ pub fn constant(symbol: &str) -> Result<Option<(usize, usize)>, String> {
 ///
 /// # Safety
 /// There's such a variable, on a multiple of its size, and it stays.
-pub(super) unsafe fn value_at(at: usize, bytes: usize) -> u64 {
+unsafe fn value_at(at: usize, bytes: usize) -> u64 {
     use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering::Acquire};
     // SAFETY: the caller's.
     unsafe {
