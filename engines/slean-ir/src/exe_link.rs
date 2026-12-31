@@ -1417,20 +1417,22 @@ fn unit(data: &[u8]) -> Option<(Unit, bool)> {
         }
         let Ok(name) = s.name() else { continue };
         let name = match name.strip_prefix('_') {
-            Some(c) if macho => c,
-            _ => name,
+            Some(c) if macho => c.to_string(),
+            // (none that C has: `main` in an assembler's file isn't C's. It's written so in LLVM, too.)
+            None if macho => format!("\u{1}{name}"),
+            _ => name.to_string(),
         };
         if s.is_undefined() {
             let needs = match s.is_weak() {
                 true => &mut unit.weak,
                 false => &mut unit.undefined,
             };
-            needs.insert(name.to_string());
+            needs.insert(name);
         } else {
-            unit.defined.insert(name.to_string());
             if !s.is_weak() {
-                unit.strong.insert(name.to_string());
+                unit.strong.insert(name.clone());
             }
+            unit.defined.insert(name);
         }
     }
     Some((unit, shared))
@@ -1767,6 +1769,41 @@ mod tests {
     fn linked(args: &[&str]) -> Symbols {
         let link = link_inputs(&strs(args), Path::new("/t/lib/lean"), true);
         symbols(&link, &link.load())
+    }
+
+    /// spec 035 FR7, FR46: a Mac's object has C's names with an underscore. One without isn't C's: a program whose file for the assembler has a
+    /// `main` has no `main` of C's.
+    #[test]
+    fn a_name_without_an_underscore_is_not_one_of_cs() {
+        use cranelift_object::object::write::StandardSection;
+        let mut o = Object::new(
+            BinaryFormat::MachO,
+            Architecture::Aarch64,
+            Endianness::Little,
+        );
+        o.set_mangling(cranelift_object::object::write::Mangling::None);
+        let text = o.section_id(StandardSection::Text);
+        let value = o.append_section_data(text, &[0; 4], 4);
+        for (name, section) in [
+            ("main", SymbolSection::Section(text)),
+            ("_six", SymbolSection::Section(text)),
+            ("_puts", SymbolSection::Undefined),
+        ] {
+            o.add_symbol(Symbol {
+                name: name.into(),
+                value,
+                size: 0,
+                kind: SymbolKind::Text,
+                scope: SymbolScope::Dynamic,
+                weak: false,
+                section,
+                flags: SymbolFlags::None,
+            });
+        }
+        let (unit, _) = unit(&o.write().unwrap()).unwrap();
+        let all = |names: &BTreeSet<String>| names.iter().cloned().collect::<Vec<_>>();
+        assert_eq!(all(&unit.defined), ["\u{1}main", "six"]);
+        assert_eq!(all(&unit.undefined), ["puts"]);
     }
 
     /// spec 035 FR10: an object's needs are what it calls and defines nowhere; inputs are the

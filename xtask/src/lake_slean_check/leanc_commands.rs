@@ -10,6 +10,10 @@ use std::process::{Command, Stdio};
 /// The C program that reads a constant of `Init`'s.
 const READS: &str = "reads.c";
 
+/// Whether stock Lean's `leanc` links with `-lm`, and compiles what includes `lean.h`. (On a Mac it does neither: of the system's libraries and headers it has few, and no
+/// `stdint.h` among them.)
+const HAS_THE_SYSTEMS: bool = !cfg!(target_vendor = "apple");
+
 /// The commands, each in a directory of its own with the files of [`directory`].
 const COMMANDS: &[&str] = &[
     // The program's name, and the sources': two of one name, in another language, one that isn't there or is wrong.
@@ -70,7 +74,11 @@ fn directory(d: &Path) -> Result<(), String> {
         true => format!(" mov ${n}, %e{register}\n ret\n"),
         false => format!(" mov w0, #{n}\n ret\n"),
     };
-    let main = ".globl main\nmain:\n";
+    // (C's names have an underscore on a Mac)
+    let main = match cfg!(target_vendor = "apple") {
+        true => ".globl _main\n.p2align 2\n_main:\n",
+        false => ".globl main\nmain:\n",
+    };
     for (file, text) in [
         ("five.c", "int main(void) { return 5; }\n".to_string()),
         ("one/x.c", "int one(void) { return 1; }\n".into()),
@@ -144,11 +152,20 @@ fn package(d: &Path, headers: &Path) -> Result<(), String> {
     );
     let main = "@[extern \"eleven\"] opaque eleven : Unit → UInt32\n@[extern \"one\"] opaque one : Unit → UInt32\n\
                 def main : IO UInt32 := return eleven () + one ()\n";
-    let one = "#include <lean/lean.h>\nuint32_t one(lean_object *unit) { return lean_is_scalar(unit); }\n";
+    let (flags, one) = match HAS_THE_SYSTEMS {
+        true => (
+            "-lm -Wl,-rpath,/not/there\n",
+            "#include <lean/lean.h>\nuint32_t one(lean_object *unit) { return lean_is_scalar(unit); }\n",
+        ),
+        false => (
+            "-Wl,-rpath,/not/there\n",
+            "unsigned one(void *unit) { return (unsigned long)unit & 1; }\n",
+        ),
+    };
     for (file, text) in [
         ("lakefile.toml", lakefile.as_str()),
         ("p.lean", main),
-        ("flags", "-lm -Wl,-rpath,/not/there\n"),
+        ("flags", flags),
         ("eleven.c", "unsigned eleven(void *unit) { return 11; }\n"),
         ("one.c", one),
         (".lake/build/bin/kept", ""),
@@ -236,7 +253,9 @@ fn does(
         .envs(sysroot.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", tool.display()))?;
-    let made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
+    let mut made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
+    // (slean's own library beside a program that calls Lean's functions, which is in the program on Linux alone: DIFFERENCES.md)
+    made.retain(|file| cfg!(target_os = "linux") || !file.starts_with("SleanExeShim_"));
     let program = ["p", "a.out"]
         .map(|p| at.join(p))
         .into_iter()
@@ -256,7 +275,8 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let stocks = super::reference_lake()?;
-    let asked = |c: &&&str| cfg!(target_os = "linux") || !c.contains(READS);
+    let reads = |c: &str| c.contains(READS) && !cfg!(target_os = "linux");
+    let asked = |c: &&&str| !reads(c) && (HAS_THE_SYSTEMS || !c.contains("-lm"));
     let commands = COMMANDS.iter().filter(asked).map(|c| ("leanc", *c));
     let mut wrong = Vec::new();
     for (i, (tool, args)) in commands.chain([("lake", "build")]).enumerate() {
