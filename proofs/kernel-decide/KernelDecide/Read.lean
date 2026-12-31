@@ -21,6 +21,8 @@ structure File where
   prelude_ : Array Nat := #[]
   /-- Whether `Nat` is Lean's own, by the kernel's word: only then `Nat.zero` and `Nat.succ` are numbers'. -/
   leansNat : Bool := false
+  /-- Whether the kernel has checked itself all that the question rests on: only then the machine goes by types. -/
+  grounded : Bool := false
   /-- Where the declaration stands that was checked, and each constant that the maker was given. -/
   place : Option Nat := none
   places : List (Nat × Option Nat) := []
@@ -64,6 +66,7 @@ def File.line (f : File) (l : String) : File := match l.splitOn " " with
   | "u" :: z :: _ => { f with zeros := f.zeros.push (num z) }
   | "k" :: r => { f with prelude_ := (nums r).toArray }
   | ["N", y] => { f with leansNat := y = "1" }
+  | ["G", y] => { f with grounded := y = "1" }
   | ["o", n, op] => { f with ops := f.ops.insert (num n) op }
   | ["T", s, e] => { f with texts := f.texts.insert (num s) (num e) }
   | "e" :: k :: r =>
@@ -133,6 +136,7 @@ def File.insOf (f : File) (r : List String) : Ins Nat String :=
   | "m" :: x :: fields :: ws => .case (num x) (waysIn (nums ws)) (num fields)
   | ["n", x, z, b] => .nat (num x) (num z) (num b)
   | ["T", x, y, other] => .twin (num x) (num y) (num other)
+  | ["s", x, y] => .same (num x) (num y)
   | ["r", x] => .ret (num x)
   | "g" :: g :: xs => .goes (num g) (nums xs)
   | "G" :: y :: xs => .gives (num y) (nums xs)

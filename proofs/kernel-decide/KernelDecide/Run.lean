@@ -12,18 +12,19 @@ value) says more of the same term. A word stands for the terms that equal its nu
 
 | here | in the code | as read |
 |---|---|---|
-| `Obj`, `Mode`, `Step`, `Applies` | `engines/slean-kernel/src/rules/run.rs` `Machine::go` | `6533c54e` |
+| `Obj`, `Mode`, `Step`, `Applies` | `engines/slean-kernel/src/rules/run.rs` `Machine::go` | `505f683c` |
 | `Step.get`: `Ins.closure`, `Ins.con`, `Ins.later` | `engines/slean-kernel/src/rules/run.rs` `Machine::make` | `260f049e` |
-| `Follow`, `IsValue` | `engines/slean-kernel/src/rules/run.rs` `Machine::value_of` | `7b0ef9b5` |
+| `Follow`, `IsValue` | `engines/slean-kernel/src/rules/run.rs` `Machine::value_of` | `269b97ec` |
 | `Step.became` | `engines/slean-kernel/src/rules/run.rs` `Machine::has_become` | `d3c399f6` |
 | `Step.meet`, `Names` | `engines/slean-kernel/src/rules/run.rs` `Machine::closed_term` | `0e5a3707` |
-| `Copied`, `Goes` | `engines/slean-kernel/src/rules/run.rs` `Machine::copy` | `b4069c32` |
+| `Copied`, `Goes` | `engines/slean-kernel/src/rules/run.rs` `Machine::copy` | `a4261760` |
 | `IsNumber` | `engines/slean-kernel/src/rules/run.rs` `Machine::number` | `4107744c` |
 | `Step.op_num`, `Step.op_bit` | `engines/slean-kernel/src/rules/run.rs` `Machine::op` | `ec5da699` |
 | `Keeps` | `engines/slean-kernel/src/rules/run.rs` `Machine::asks` | `b4b90785` |
 | `State.enter` | `engines/slean-kernel/src/rules/run.rs` `Machine::enter` | `b97e106d` |
 | `Applies` | `engines/slean-kernel/src/rules/run.rs` `Machine::apply` | `68157f79` |
-| `Step.force`, `Step.force_term` | `engines/slean-kernel/src/rules/run.rs` `Machine::force` | `cfa832f1` |
+| `Step.force`, `Step.force_term` | `engines/slean-kernel/src/rules/run.rs` `Machine::force` | `47434599` |
+| `Step.same`, `OneValue` | `engines/slean-kernel/src/rules/same.rs` `Machine::same` | `7a0bdee3` |
 | `Step.see_con`, `Step.see_number`, `Step.see_closure` | `engines/slean-kernel/src/rules/run.rs` `Machine::see` | `01be8c02` |
 | `Step.got_text` | `engines/slean-kernel/src/rules/run.rs` `Machine::text_of` | `adfb8812` |
 -/
@@ -102,6 +103,15 @@ structure Kernel (T F : Type) where
   fn : F → List T → T
   fn_app : ∀ {f as a}, least f ≤ as.length → as.length < params f → app (fn f as) a = fn f (as ++ [a])
   fn_eqv : ∀ {f as bs}, ok (fn f as) → All eqv as bs → eqv (fn f as) (fn f bs)
+  /-- Two good terms are of one type; whether a constructor's field is a proof, whatever the others are. -/
+  one : T → T → Prop
+  proof : Nat → Nat → Prop
+  one_eqv : ∀ {a b a' b'}, one a b → eqv a a' → eqv b b' → one a' b'
+  /-- Of one constructor in two terms of one type each two fields are of one type if those before them are equal, -/
+  one_con : ∀ {c fs gs t u}, one t u → isCon c fs t → isCon c gs u → fs.length = gs.length → ∀ {k f g}, fs[k]? = some f → gs[k]? = some g →
+    (∀ j, j < k → ∀ {f g}, fs[j]? = some f → gs[j]? = some g → eqv f g) → one f g ∧ (proof c k → eqv f g)
+  /-- and the two terms are equal if their fields are. -/
+  con_eqv : ∀ {c fs gs t u}, one t u → isCon c fs t → isCon c gs u → All eqv fs gs → eqv t u
 
 variable {T F O : Type}
 
@@ -181,6 +191,8 @@ inductive Ins (F O : Type) where
   | nat (x at0 before : Nat)
   /-- Where two are one object it goes on, else at `other`. -/
   | twin (x y other : Nat)
+  /-- Where two of one type have one value it goes on, else the kernel has to answer. -/
+  | same (x y : Nat)
   | ret (x : Nat)
   | goes (f : F) (xs : List Nat)
   | gives (y : Nat) (xs : List Nat)
@@ -205,8 +217,9 @@ structure Program (F O : Type) where
   look : Nat → Option (Look F)
   /-- How many arguments a function takes. -/
   params : F → Nat
-  /-- The type of a constructor. -/
+  /-- The type of a constructor; and which of its fields are proofs. -/
   type : Nat → Nat
+  proofs : Nat → Nat → Bool
   /-- What an operation gives for two numbers (`Machine::op`); `none`: the kernel has to answer. -/
   op : O → Nat → Nat → Option (Nat ⊕ Bool)
   /-- The words for `Bool.false` and `Bool.true`. -/
@@ -245,6 +258,7 @@ inductive Gives (K : Kernel T F) (P : Program F O) : Nat → List T → T → Pr
       (at1 : ∀ n, K.eqv a (K.num (n + 1)) → Gives K P (pc + 1) (σ.set before (K.num n)) t) : Gives K P pc σ t
   | twin {pc x y other σ t} (c : P.code pc = some (.twin x y other)) {a b} (ha : σ[x]? = some a) (hb : σ[y]? = some b) (one : K.eqv a b → Gives K P (pc + 1) σ t)
       (two : Gives K P other σ t) : Gives K P pc σ t
+  | same {pc x y σ t} (c : P.code pc = some (.same x y)) {a b} (ha : σ[x]? = some a) (hb : σ[y]? = some b) (of : K.one a b) (one : K.eqv a b → Gives K P (pc + 1) σ t) : Gives K P pc σ t
   | ret {pc x σ t} (c : P.code pc = some (.ret x)) {a} (ha : σ[x]? = some a) (e : K.eqv t a) : Gives K P pc σ t
   | goes {pc f xs σ t} (c : P.code pc = some (.goes f xs)) (all : xs.length = K.params f) {as} (args : At σ xs as) (e : K.eqv t (K.fn f as)) (goods : ∀ a ∈ as, K.ok a) : Gives K P pc σ t
   | gives {pc y xs σ t} (c : P.code pc = some (.gives y xs)) {g as} (fn : σ[y]? = some g) (args : At σ xs as) (e : K.eqv t (K.apps g as)) : Gives K P pc σ t
@@ -263,6 +277,7 @@ structure Program.Right (P : Program F O) (K : Kernel T F) : Prop where
   /-- (A hole, where the constructor isn't known, says nothing.) -/
   bools : ∀ b v, K.is v (P.bools b) (K.bool b)
   bools_small : ∀ b a, P.bools b ≠ .ref a
+  proofs : ∀ {c k}, P.proofs c k = true → K.proof c k
   /-- An instruction holds no object. -/
   words : ∀ {pc x w}, P.code pc = some (.word x w) → ∀ a, w ≠ .ref a
 
@@ -327,6 +342,21 @@ inductive IsNumber (h : Heap F) (n : Nat) : Word → Prop where
 inductive IsCon (h : Heap F) : Word → Nat → List Word → Prop where
   | small {k i} : IsCon h (.con0 k i) i []
   | object {a i fields} (e : h a = some (.con i fields)) : IsCon h (.ref a) i fields
+
+/-- Two words, or the fields of two objects of the constructor `c` from the `k`-th on. -/
+inductive Two where
+  | words (a b : Word)
+  | fields (c k : Nat) (as bs : List Word)
+
+/-- `same`: two of one type have one value, part by part. A field that's a proof is passed over. -/
+inductive OneValue (P : Program F O) (h : Heap F) : Two → Prop where
+  | word {w} (n : w ≠ .hole) : OneValue P h (.words w w)
+  | follow {a b a' b'} (na : Follow h a a') (nb : Follow h b b') (is : OneValue P h (.words a' b')) : OneValue P h (.words a b)
+  | number {a b n} (ia : IsNumber h n a) (ib : IsNumber h n b) : OneValue P h (.words a b)
+  | con {a b c as bs} (ea : h a = some (.con c as)) (eb : h b = some (.con c bs)) (all : OneValue P h (.fields c 0 as bs)) : OneValue P h (.words (.ref a) (.ref b))
+  | nil {c k} : OneValue P h (.fields c k [] [])
+  | proof {c k a b as bs} (is : P.proofs c k = true) (more : OneValue P h (.fields c (k + 1) as bs)) : OneValue P h (.fields c k (a :: as) (b :: bs))
+  | cons {c k a b as bs} (is : OneValue P h (.words a b)) (more : OneValue P h (.fields c (k + 1) as bs)) : OneValue P h (.fields c k (a :: as) (b :: bs))
 
 /-- The table afterwards: calls that it had, and perhaps the one of `f` with `as`, each word as it's by now, none a hole (`asks`), which gave `w`. (Another call can lose its place.) -/
 def Keeps (h : Heap F) (c c' : F → List Word → Word → Prop) (f : F) (as : List Word) (w : Word) : Prop :=
@@ -423,6 +453,8 @@ inductive Step (P : Program F O) : State F × Mode → State F × Mode → Prop 
       (na : Follow S.heap a w) (nb : Follow S.heap b w) (n : w ≠ .hole) : Step P (S, .code pc base) (S, .code (pc + 1) base)
   /-- (Going there is right whatever the two are.) -/
   | twin_two {S pc base x y other} (c : P.code pc = some (.twin x y other)) : Step P (S, .code pc base) (S, .code other base)
+  | same {S pc base x y a b} (c : P.code pc = some (.same x y)) (ex : (S.stack.drop base)[x]? = some a) (ey : (S.stack.drop base)[y]? = some b) (is : OneValue P S.heap (.words a b)) :
+      Step P (S, .code pc base) (S, .code (pc + 1) base)
   | ret {S pc base x w w'} (c : P.code pc = some (.ret x)) (e : (S.stack.drop base)[x]? = some w) (now : Follow S.heap w w') (value : IsValue S.heap w') :
       Step P (S, .code pc base) ({ S with stack := S.stack.take base }, .gives w')
   | goes {S pc base f xs as to} (c : P.code pc = some (.goes f xs)) (args : At (S.stack.drop base) xs as) (start : P.start f = some to) :
@@ -911,6 +943,7 @@ theorem Gives.to {pc : Nat} {σ : List T} {t t' : T} (e : K.eqv t' t) (h : Gives
   | case c ha _ ih => exact .case c ha fun d to n w u fs con l eq => ih d to n w u fs con l eq e
   | nat c ha _ _ ih0 ih1 => exact .nat c ha (fun h => ih0 h e) fun n h => ih1 n h e
   | twin c ha hb _ _ ih1 ih2 => exact .twin c ha hb (fun h => ih1 h e) (ih2 e)
+  | same c ha hb of _ ih => exact .same c ha hb of fun h => ih h e
   | ret c ha e' => exact .ret c ha (K.trans e e')
   | goes c all args e' gs => exact .goes c all args (K.trans e e') gs
   | gives c fn args e' => exact .gives c fn args (K.trans e e')
@@ -1048,6 +1081,7 @@ theorem Gives.sets {pc : Nat} {σ : List T} {t : T} (h : Gives K P pc σ t) {i :
   | case c' => rw [c] at c'; cases c'; cases is
   | nat c' => rw [c] at c'; cases c'; cases is
   | twin c' => rw [c] at c'; cases c'; cases is
+  | same c' => rw [c] at c'; cases c'; cases is
   | ret c' => rw [c] at c'; cases c'; cases is
   | goes c' => rw [c] at c'; cases c'; cases is
   | gives c' => rw [c] at c'; cases c'; cases is
@@ -1343,6 +1377,7 @@ theorem step_case {u : T} {S : State F} {v : Terms T} {pc base x to n fields i :
     · rw [take_putAll]; exact H.waits
   | nat c' => rw [c] at c'; cases c'
   | twin c' => rw [c] at c'; cases c'
+  | same c' => rw [c] at c'; cases c'
   | ret c' => rw [c] at c'; cases c'
   | goes c' => rw [c] at c'; cases c'
   | gives c' => rw [c] at c'; cases c'
@@ -1364,6 +1399,7 @@ theorem step_nat {u : T} {S : State F} {v : Terms T} {pc base x to before m : Na
     exact ⟨v', (N.store (x := before) iw (is _ (K.refl _))).right (at1 m (n.is H.holds.good rx))⟩
   | case c' => rw [c] at c'; cases c'
   | twin c' => rw [c] at c'; cases c'
+  | same c' => rw [c] at c'; cases c'
   | ret c' => rw [c] at c'; cases c'
   | goes c' => rw [c] at c'; cases c'
   | gives c' => rw [c] at c'; cases c'
@@ -1383,6 +1419,71 @@ theorem step_twin {u : T} {S : State F} {v : Terms T} {pc base x y other : Nat} 
     obtain rfl := Option.some.inj (ha.symm.trans ea)
     obtain rfl := Option.some.inj (hb.symm.trans eb)
     exact ⟨v, H.right (one_ (K.symm (one nh ra rb)))⟩
+  | same c' => rw [c] at c'; cases c'
+  | case c' => rw [c] at c'; cases c'
+  | nat c' => rw [c] at c'; cases c'
+  | ret c' => rw [c] at c'; cases c'
+  | goes c' => rw [c] at c'; cases c'
+  | gives c' => rw [c] at c'; cases c'
+  | leave c' => rw [c] at c'; cases c'
+
+/-- Two of one type that have one value are equal. -/
+theorem OneValue.eqv (R : P.Right K) {S : State F} {v : Terms T} (G : Good K S v) {two : Two} (h : OneValue P S.heap two) : match two with
+    | .words a b => ∀ {t u : T}, K.is v a t → K.is v b u → K.one t u → K.eqv t u
+    | .fields c k as bs => as.length = bs.length ∧ ∀ {fs gs : List T}, All (K.is v) as fs → All (K.is v) bs gs →
+        (∀ {j f g}, fs[j]? = some f → gs[j]? = some g → (∀ i, i < j → ∀ {f g}, fs[i]? = some f → gs[i]? = some g → K.eqv f g) → K.one f g ∧ (K.proof c (k + j) → K.eqv f g)) → All K.eqv fs gs := by
+  -- the next two fields are equal: then so are the others
+  have next : ∀ {c k : Nat} {f g : T} {fs gs : List T}, K.eqv f g →
+      (∀ {j f' g'}, (f :: fs)[j]? = some f' → (g :: gs)[j]? = some g' → (∀ i, i < j → ∀ {f' g'}, (f :: fs)[i]? = some f' → (g :: gs)[i]? = some g' → K.eqv f' g') →
+        K.one f' g' ∧ (K.proof c (k + j) → K.eqv f' g')) →
+      ∀ {j f' g'}, fs[j]? = some f' → gs[j]? = some g' → (∀ i, i < j → ∀ {f' g'}, fs[i]? = some f' → gs[i]? = some g' → K.eqv f' g') → K.one f' g' ∧ (K.proof c (k + 1 + j) → K.eqv f' g') := by
+    intro c k f g fs gs e law j f' g' hf hg before
+    have := law (j := j + 1) (by simpa using hf) (by simpa using hg) fun i hi f1 g1 h1 h2 => by
+      cases i with
+      | zero => simp at h1 h2; exact h1 ▸ h2 ▸ e
+      | succ i => exact before i (Nat.lt_of_succ_lt_succ hi) (by simpa using h1) (by simpa using h2)
+    rwa [show k + (j + 1) = k + 1 + j by omega] at this
+  induction h with
+  | word n => intro t u r q _; exact K.symm (one n r q)
+  | follow na nb _ ih => intro t u r q o; exact ih (na.is G r) (nb.is G q) o
+  | number ia ib => intro t u r q _; exact K.trans (ia.is G r) (K.symm (ib.is G q))
+  | con ea eb _ ih =>
+    intro t u r q o
+    obtain ⟨fs, t', af, cf, et⟩ := G.right _ _ ea
+    obtain ⟨gs, u', ag, cg, eu⟩ := G.right _ _ eb
+    have et := K.trans r et
+    have eu := K.trans q eu
+    have o := K.one_eqv o et eu
+    have len : fs.length = gs.length := by rw [← af.length, ← ag.length]; exact ih.1
+    have all := ih.2 af ag fun hf hg before => by rw [Nat.zero_add]; exact K.one_con o cf cg len hf hg before
+    exact K.trans et (K.trans (K.con_eqv o cf cg all) (K.symm eu))
+  | nil => exact ⟨rfl, fun af ag _ => by cases af; cases ag; exact .nil⟩
+  | proof is _ ih =>
+    refine ⟨by simp [ih.1], fun af ag law => ?_⟩
+    cases af with | cons _ af =>
+    cases ag with | cons _ ag =>
+    have e := (law (j := 0) rfl rfl fun i hi => absurd hi (Nat.not_lt_zero i)).2 (R.proofs is)
+    exact .cons e (ih.2 af ag (next e law))
+  | cons _ _ ih1 ih2 =>
+    refine ⟨by simp [ih2.1], fun af ag law => ?_⟩
+    cases af with | cons rf af =>
+    cases ag with | cons rg ag =>
+    have e := ih1 rf rg (law (j := 0) rfl rfl fun i hi => absurd hi (Nat.not_lt_zero i)).1
+    exact .cons e (ih2.2 af ag (next e law))
+
+theorem step_same (R : P.Right K) {u : T} {S : State F} {v : Terms T} {pc base x y : Nat} {a b : Word} (c : P.code pc = some (.same x y)) (ex : (S.stack.drop base)[x]? = some a)
+    (ey : (S.stack.drop base)[y]? = some b) (is : OneValue P S.heap (.words a b)) (H : Right K P u S (.code pc base) v) : ∃ v', Right K P u S (.code (pc + 1) base) v' := by
+  obtain ⟨σ, s, does, H⟩ := H.here
+  cases does with
+  | next c' sets => rw [c] at c'; cases c'; cases sets
+  | same c' ha hb of one_ =>
+    rw [c] at c'; cases c'
+    obtain ⟨_, ta, ea, ra⟩ := H.arg ex .here
+    obtain ⟨_, tb, eb, rb⟩ := H.arg ey .here
+    obtain rfl := Option.some.inj (ha.symm.trans ea)
+    obtain rfl := Option.some.inj (hb.symm.trans eb)
+    exact ⟨v, H.right (one_ (is.eqv R H.holds.good ra rb of))⟩
+  | twin c' => rw [c] at c'; cases c'
   | case c' => rw [c] at c'; cases c'
   | nat c' => rw [c] at c'; cases c'
   | ret c' => rw [c] at c'; cases c'
@@ -1400,6 +1501,7 @@ theorem Gives.end {pc : Nat} {σ : List T} {t : T} (h : Gives K P pc σ t) : (�
   | case c' => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c')
   | nat c' => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c')
   | twin c' => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c')
+  | same c' => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c')
   | leave c' => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c')
   | ret c' ha e => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c'); exact ⟨_, ha, e⟩
   | goes c' all args e gs => refine ⟨fun c => ?_, fun c => ?_, fun c => ?_⟩ <;> (rw [c] at c'; cases c'); exact ⟨all, _, args, e, gs⟩
@@ -2036,6 +2138,7 @@ theorem Step.right (R : P.Right K) {u : T} {x y : State F × Mode} (h : Step P x
   | nat_succ c e now n number => exact (step_nat c e now H).2 n number
   | twin_one c ex ey na nb n => exact (step_twin c H).1 ex ey na nb n
   | twin_two c => exact (step_twin c H).2
+  | same c ex ey is => exact step_same R c ex ey is H
   | ret c e now value => exact step_ret c e now value H
   | goes c args start => exact step_goes R c args start H
   | gives c args e now a => exact step_gives R c args e now a H

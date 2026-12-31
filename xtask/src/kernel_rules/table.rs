@@ -1003,6 +1003,60 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
+        name: "a proof counts for its type's constructor in a program only where both types' values are the same",
+        by: "closed `Bool`s over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/run.rs",
+            "                    if self.same(w, x, y) == Some(false) {\n",
+            "                    if self.same(w, x, y) == Some(false) && !BROKEN {\n",
+        )],
+    },
+    Rule {
+        name: "a text's literal is the constructor that it comes to only where that's its type's only one",
+        by: "texts over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/same.rs",
+            "                    if texts == 1 && !self.is_the_only_one(w, ci) {\n",
+            "                    if texts == 1 && !self.is_the_only_one(w, ci) && !BROKEN {\n",
+        )],
+    },
+    Rule {
+        name: "two literals of texts are two, whatever they come to, in a program",
+        by: "closed `Bool`s over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/same.rs",
+            "                    if con.name != d.name || texts == 2 {\n",
+            "                    if con.name != d.name || texts == 2 && !BROKEN {\n",
+        )],
+    },
+    Rule {
+        name: "a program passes over an argument only where that's a proof",
+        by: "closed `Bool`s over preludes that aren't Lean's, each left at a step by chance",
+        places: &[(
+            "rules/same.rs",
+            "        matches!(w.st().expr(t).shape(), Shape::Sort(l) if l == LevelId::ZERO)\n",
+            "        BROKEN || matches!(w.st().expr(t).shape(), Shape::Sort(l) if l == LevelId::ZERO)\n",
+        )],
+    },
+    Rule {
+        name: "a program that goes by types counts only once all that it rests on is checked",
+        by: "closed `Bool`s over wrong imports, each left at a step by chance",
+        places: &[(
+            "nbe/closed.rs",
+            "                    let by_types = ended == Ended::True && m.goes_by_types();\n",
+            "                    let by_types = ended == Ended::True && m.goes_by_types() && !BROKEN;\n",
+        )],
+    },
+    Rule {
+        name: "what was found right is found again by all that it's made of",
+        by: "closed `Bool`s over wrong imports, each left at a step by chance",
+        places: &[(
+            "nbe/grounded.rs",
+            "        for (_, of) in &last.names {\n",
+            "        for (_, of) in last.names.iter().filter(|_| !BROKEN) {\n",
+        )],
+    },
+    Rule {
         name: "a text's literal is taken apart once",
         by: "texts over preludes that aren't Lean's, each left at a step by chance",
         places: &[(

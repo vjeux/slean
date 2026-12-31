@@ -30,6 +30,7 @@ def Ins.says {O : Type} : Ins Nat O → String
   | .case x _ b => s!"a choice by {x}, fields from {b}"
   | .nat x z b => s!"a choice by the number {x}, {z} {b}"
   | .twin x y other => s!"twin {x} {y}, else {other}"
+  | .same x y => s!"same {x} {y}"
   | .ret x => s!"return {x}"
   | .goes f xs => s!"goes to {f} {xs}"
   | .gives y xs => s!"goes to {y} of {xs}"

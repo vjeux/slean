@@ -12,7 +12,8 @@ This file proves:
   Nobody ever gets what was so before a change. What's right is, of the shapes and of a release's own, what would be found now (`answer_is_what_would_be_found`); and of
   the operations on numbers, that each of those that are said to be Lean's was found to be by a check of these constants, or by its digest.
 - `kept_is_found`: where `Env::builtins` gives something, and the check has no constants of its own, the way before (`Vk::find_builtins`) finds the same, whatever this question has
-  loaded already or could load. So the shapes come out the same (`same_shapes`). Elsewhere the way before is what runs.
+  loaded already or could load. So the shapes come out the same (`same_shapes`). Elsewhere the way before is what runs. (But for a check that sees a part of its environment alone, spec 014 FR116: it
+  gets the built-ins of the whole one from whoever makes it, and asks for none of them.)
 
 ## What's taken as given
 
@@ -43,12 +44,12 @@ This file proves:
 | `asked` | `engines/slean-kernel/src/builtins.rs` `asked_for` | `f77f5f6a` |
 | `shapes`, which asks for those alone | `engines/slean-kernel/src/builtins.rs` `Builtins::of` | `97fd445e` |
 | `related` | `engines/slean-term/src/decl.rs` `ConstantInfo::related` | `ef26b51a` |
-| `Finds`, and who asks: with no constants of its own (`alone`) | `engines/slean-kernel/src/nbe/mod.rs` `Vk::find_builtins` | `3d85f130` |
+| `Finds`, and who asks: with no constants of its own (`alone`) | `engines/slean-kernel/src/nbe/mod.rs` `Vk::find_builtins` | `db63617f` |
 | that with a loader the shapes are all; and without one, which operations are found to be Lean's | `engines/slean-kernel/src/nbe/prelude.rs` `Vk::verify_builtins` | `679db1de` |
 | `Brings.known` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_const` | `90cde2a1` |
-| `Brings.held`, `Brings.heldFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_slow` | `2cefd05d` |
+| `Brings.held`, `Brings.heldFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::ensure_slow` | `35616983` |
 | `Brings.error`, `Brings.hasNone`, `Brings.loads`, `Brings.loadsFails` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::load_const` | `416924b8` |
-| `World.any` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::decl_any` | `c812d275` |
+| `World.any` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::decl_any` | `655143fc` |
 -/
 
 namespace BuiltinsOnce
