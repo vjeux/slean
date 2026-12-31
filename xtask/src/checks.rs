@@ -432,13 +432,14 @@ pub(crate) const TABLE: Table = &[
         Full(Code, 5, Release),
     ),
     ("session-stress", Full(Code, 5, Cycle)),
-    // One in fifteen of Lean's tests with freed memory poisoned and each count of references checked.
+    // One in fifteen of Lean's tests with freed memory poisoned and each count of references checked. (This one, `canary --memcheck` and the allocator under AddressSanitizer ran before a release
+    // alone until Dec 31, 2026: whatever frees too early was found then, days after the commit that did it.)
     (
         "oracle lean-tests-smoke --strict --no-latest --slean {memcheck}",
-        Full(Code, 9, Release),
+        Full(Code, 9, Cycle),
     ),
     ("alloc-stress --sanitizer none", Full(Code, 1, Cycle)),
-    ("alloc-stress --sanitizer address", Full(Code, 2, Release)),
+    ("alloc-stress --sanitizer address", Full(Code, 2, Cycle)),
     (
         "compiler-diff --slean {lean} --sample 3000",
         Full(Code, 3, Cycle),
@@ -461,7 +462,7 @@ pub(crate) const TABLE: Table = &[
     ),
     (
         "canary --memcheck --slean {memcheck}",
-        Full(Code, 13, Release),
+        Full(Code, 13, Cycle),
     ),
     // (Until Dec 30, 2026 before a release alone. `92f2eb079d` and `d321266c25`, both of that day, had it red, and nobody had asked it of them.)
     ("session-stress --tsan", Full(Code, 15, Cycle)),
