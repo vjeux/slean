@@ -1348,61 +1348,65 @@ fn frozen_put(key: Digest, env: &LeanEnvironment, notes: Notes) {
     frozen.push(Frozen { key, kept, files });
 }
 
-/// The regions of the first `n` modules of the import `s`, in its order: their data parts', then
-/// their IR parts'.
-pub(crate) fn first_regions(
+/// The regions of the first `n` modules of the import `s`, in its order ([`crate::env::module_data::regions_of`]).
+fn first_regions(
     s: &lean_types::lean::environment::ImportState,
     n: usize,
 ) -> LArray<lean_types::lean::compacted_region::CompactedRegion> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
+    use lean_types::lean::environment::ImportStateApi as _;
     use slean_rt::containers::HashMapExt as _;
-    let modules: Vec<_> = s
-        .module_names()
-        .iter()
-        .take(n)
+    let modules = s.module_names().iter().take(n);
+    let modules: Vec<_> = modules
         .filter_map(|n| s.module_name_map().get(n).cloned())
         .collect();
-    let mut regions = Vec::new();
-    for m in &modules {
-        regions.extend(m.parts().iter().map(|p| p.snd().clone()));
-    }
-    for m in &modules {
-        regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
-    }
-    LArray::from_vec(regions)
+    LArray::from_vec(
+        crate::env::module_data::regions_of(&modules)
+            .cloned()
+            .collect(),
+    )
 }
 
-/// spec 011 FR32 Tier 1: the environment of an import this process made whose modules are the first
-/// of the import `s`, in its order, read from the same regions (an unchanged file is read once per
-/// process, slean-olean-abi's shared regions): the one with the most modules.
-fn in_memory_base(s: &lean_types::lean::environment::ImportState) -> Option<Arc<Kept>> {
+/// Whether the import `env` read just these regions, in this order: an unchanged file is read once per process (slean-olean-abi's shared regions), so another one's are others.
+pub(crate) fn has_read(
+    env: &LeanEnvironment,
+    regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) -> bool {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let its = crate::env::environment::header(env).regions().clone();
+    let mut both = regions.iter().zip(its.iter());
+    regions.len() == its.len() && both.all(|(a, b)| a.root().as_obj().ptr_eq(b.root().as_obj()))
+}
+
+/// How many modules the import `env` has, if these are the first of the import `s`, in its order, read from the same regions, and more than `more_than`.
+pub(crate) fn begins_with(
+    s: &lean_types::lean::environment::ImportState,
+    env: &LeanEnvironment,
+    more_than: usize,
+) -> Option<usize> {
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, ImportStateApi as _};
-    let names = s.module_names();
+    let (its, names) = (
+        crate::env::environment::header(env).module_names().clone(),
+        s.module_names(),
+    );
+    let n = its.len();
+    let are_first = || its.iter().zip(names.iter()).all(|(a, b)| a == b);
+    let is_so =
+        n > more_than && n <= names.len() && are_first() && has_read(env, &first_regions(s, n));
+    is_so.then_some(n)
+}
+
+/// spec 011 FR32 Tier 1: of the environments that this process imported the one with the most modules that are the first of the import `s`'s ([`begins_with`]).
+fn in_memory_base(s: &lean_types::lean::environment::ImportState) -> Option<Arc<Kept>> {
     let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let mut best: Option<(&Frozen, usize)> = None;
     for f in frozen.iter() {
         let b = f.kept.env();
-        let header = crate::env::environment::header(b);
-        let bnames = header.module_names();
-        let nb = bnames.len();
-        if nb == 0 || nb > names.len() || best.is_some_and(|(_, n)| n >= nb) {
-            continue;
-        }
-        // (the import under way has just read its modules' files: of the same regions, which costs less to
-        // see, a kept one's are not asked again)
-        let regions = first_regions(s, nb);
-        let bregions = header.regions();
-        let same = regions.len() == bregions.len()
-            && regions
-                .iter()
-                .zip(bregions.iter())
-                .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()))
+        if let Some(n) = begins_with(s, b, best.map_or(0, |(_, n)| n))
             && changed_file(b, &f.files).is_none()
-            && bnames.iter().zip(names.iter()).all(|(a, n)| a == n);
-        if same && crate::compiler_ir::compiler::init_attr::same_libraries(b) {
-            best = Some((f, nb));
+            && crate::compiler_ir::compiler::init_attr::same_libraries(b)
+        {
+            best = Some((f, n));
         }
     }
     best.map(|(f, _)| f.kept.clone())

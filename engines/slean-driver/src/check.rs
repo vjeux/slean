@@ -1,7 +1,8 @@
 //! `slean check`: many independent Lean files checked at once, each as `lean <file>` checks
 //! it (spec 033).
 //!
-//! The files that import the same share a worker process (`--worker`). It imports that once, before
+//! The command has the files, and gives them to its processes as [`Queue`] says ([`Command`]): those of a list, or of
+//! a stream (`--stream`) as they come. The files that import the same share a worker process (`--worker`). It imports that once, before
 //! it has any session, and then each file is a session (spec 044) that begins with it, as if it had
 //! just imported it: whatever Lean keeps in a process (the facts derived from an imported constant, the tables of linters, attributes and
 //! elaborators) is each session's own, so nothing of one file reaches another's answer (FR2). Memory is not: so a file leaves
@@ -28,15 +29,17 @@ use slean_base::sync::{Arc, Mutex, OnceLock, Weak};
 use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
 use slean_rt::session::Session;
 use std::io::{BufRead, Write};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
+use crate::check_queue::{Does, Header, Queue};
 use crate::expected::Expected;
+use std::collections::{HashMap, HashSet};
 
 type Message = BaseMessage<MessageData>;
 
 const USAGE: &str = "usage: slean check [OPTION]... FILE.lean... | DIR...
-       slean check [OPTION]... LIST.jsonl... | -
+       slean check [OPTION]... LIST.jsonl... | - | --stream
 
 Checks many Lean files at once, and gives each the answer that it gets alone: those that import the
 same share that import and nothing else. Exit code: 0 if every file is right, 1 if one isn't, 2 if
@@ -54,6 +57,10 @@ LIST.jsonl, -   a list, or one from standard input: a line of JSON for each file
   {\"id\", \"ok\", \"errors\", \"sorry\", \"declarations\", \"axioms\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
                 `declarations` are the names of what the file declared: a file whose theorem is not
                 among them did not declare it.
+--stream        a list from standard input, too, of which each line has its answer as soon as that is there,
+                whatever comes behind it: \"id\" says whose it is. What a file imports is kept for later
+                ones, as long as it is what an import would read. A line that is none of a list's has an
+                answer that says so. It ends with its input.
 
   -j, --jobs N    files checked at once (default: the machine's parallelism), fewer where their
                   imports would not fit in memory
@@ -112,9 +119,9 @@ impl Snippet {
         &self.code[..to]
     }
 
-    /// As a worker is given it, in a line.
-    fn line(&self) -> Json {
-        match &self.expected {
+    /// As a worker is given it, in a line: with its number ([`Given`]).
+    fn line(&self, at: usize) -> String {
+        let mut its = match &self.expected {
             None => json!({"id": self.id, "code": self.code, "path": self.path}),
             Some(x) => json!({
                 "id": self.id,
@@ -124,7 +131,9 @@ impl Snippet {
                 "target": x.target,
                 "cmd": self.code[x.from..],
             }),
-        }
+        };
+        its["at"] = at.into();
+        its.to_string()
     }
 
     /// The file at `path`, read as `lean` reads it.
@@ -275,7 +284,7 @@ static RUNNING: Mutex<Vec<Weak<Running>>> = Mutex::new(Vec::new());
 /// spec 033 FR7: a worker's watch of its files' wall-clock limit: still running `timeout` after it started,
 /// a file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
 /// it stops at its next check and fails as a timeout. One that shares the process and still runs after the grace period leaves it: whoever waits for it
-/// goes on, and its thread stays behind.
+/// goes on, and its thread stays behind, until that worker ends, which gets no more files ([`Heard::Retires`]).
 fn watch_deadline(timeout: std::time::Duration) {
     let watch = move || {
         loop {
@@ -328,11 +337,19 @@ enum Input {
     Files(Vec<String>),
     /// Lists of files, or standard input (`-`): it writes a line of JSON for each file.
     Lists(Vec<String>),
+    /// A list from standard input, each of whose files is checked as it comes (`--stream`).
+    Stream,
 }
 
 impl Input {
     /// By the names on the command line, which are all of one kind.
-    fn of(names: Vec<String>) -> Result<Input, String> {
+    fn of(names: Vec<String>, is_stream: bool) -> Result<Input, String> {
+        if is_stream {
+            return match names.is_empty() {
+                true => Ok(Input::Stream),
+                false => Err("--stream reads standard input, and no file or list beside it".into()),
+            };
+        }
         let is_list = |name: &String| name == "-" || name.ends_with(".jsonl");
         match names.iter().filter(|name| is_list(name)).count() {
             0 if names.is_empty() => Err(format!("no file to check\n\n{USAGE}")),
@@ -369,6 +386,7 @@ impl Input {
                     files.extend(below.iter().map(|path| Snippet::at(json!(path), path)));
                 }
             }
+            Input::Stream => {}
         }
         Ok(files)
     }
@@ -397,37 +415,39 @@ fn lean_files_in(dir: &std::path::Path, files: &mut Vec<String>) -> std::io::Res
 /// The files that a list names, each in a line of JSON, pushed onto `files`. A file without an `id` has its number.
 fn read_list(text: &str, files: &mut Vec<Snippet>) -> Result<(), String> {
     for (k, line) in text.lines().enumerate() {
-        if line.trim().is_empty() {
-            continue;
+        if !line.trim().is_empty() {
+            let file =
+                file_in(line, files.len()).map_err(|(_, why)| format!("line {}: {why}", k + 1))?;
+            files.push(file);
         }
-        let v: Json = serde_json::from_str(line).map_err(|e| format!("line {}: {e}", k + 1))?;
-        let id = v.get("id").cloned().unwrap_or(json!(files.len()));
-        let wrong = |why: &str| Err(format!("line {}: {why}", k + 1));
-        // (nobody is to take a file for a proof of a statement that wasn't looked at: a field that's there and no text isn't taken for one that's missing)
-        for field in ["code", "path", "header", "statement", "target", "cmd"] {
-            let its = v.get(field).unwrap_or(&Json::Null);
-            if !its.is_string() && !its.is_null() {
-                return wrong(&format!("`{field}` is no text"));
-            }
-        }
-        let text = |field| v.get(field).and_then(Json::as_str).map(str::to_string);
-        let proves = ["header", "statement", "target", "cmd"].map(text);
-        files.push(match (text("code"), text("path"), proves) {
-            (Some(code), path, [None, None, None, None]) => Snippet::of(id, code, path),
-            (None, Some(path), [None, None, None, None]) => Snippet::at(id, &path),
-            (None, None, [None, None, None, None]) => return wrong("neither `code` nor `path`"),
-            (None, path, [header, Some(says), Some(target), Some(proof)]) => {
-                let header = Snippet::of(id, header.unwrap_or_default(), path);
-                header.proving(&proof, says, target)
-            }
-            _ => {
-                return wrong(
-                    "`header`, `statement`, `target` and `cmd` go together, without `code`",
-                );
-            }
-        });
     }
     Ok(())
+}
+
+/// The file that a line of a list says, `n` in place of its `id` where it has none; or that `id` and what's wrong with the line.
+fn file_in(line: &str, n: usize) -> Result<Snippet, (Json, String)> {
+    let v: Json = serde_json::from_str(line).map_err(|e| (json!(n), e.to_string()))?;
+    let id = v.get("id").cloned().unwrap_or(json!(n));
+    let wrong = |why: &str| Err((id.clone(), why.to_string()));
+    // (nobody is to take a file for a proof of a statement that wasn't looked at: a field that's there and no text isn't taken for one that's missing)
+    for field in ["code", "path", "header", "statement", "target", "cmd"] {
+        let its = v.get(field).unwrap_or(&Json::Null);
+        if !its.is_string() && !its.is_null() {
+            return wrong(&format!("`{field}` is no text"));
+        }
+    }
+    let text = |field| v.get(field).and_then(Json::as_str).map(str::to_string);
+    let proves = ["header", "statement", "target", "cmd"].map(text);
+    match (text("code"), text("path"), proves) {
+        (Some(code), path, [None, None, None, None]) => Ok(Snippet::of(id, code, path)),
+        (None, Some(path), [None, None, None, None]) => Ok(Snippet::at(id, &path)),
+        (None, None, [None, None, None, None]) => wrong("neither `code` nor `path`"),
+        (None, path, [header, Some(says), Some(target), Some(proof)]) => {
+            let header = Snippet::of(id, header.unwrap_or_default(), path);
+            Ok(header.proving(&proof, says, target))
+        }
+        _ => wrong("`header`, `statement`, `target` and `cmd` go together, without `code`"),
+    }
 }
 
 /// The value of the option that `names` are, if `arg` is it: what stands behind it there (`-j8`, `--jobs=8`), or the next one of `rest`.
@@ -453,7 +473,7 @@ fn value_of(
 fn run(args: &[String]) -> Result<i32, String> {
     let (mut names, mut out, mut as_json) = (vec![], None, false);
     // (what slean itself says to a worker)
-    let (mut worker, mut is_alone) = (false, false);
+    let (mut worker, mut is_alone, mut is_stream) = (false, false, false);
     let mut asks = Asked::default();
     let mut it = args.iter();
     let number = |of: &str, n: Result<String, String>| -> Result<u64, String> {
@@ -481,6 +501,7 @@ fn run(args: &[String]) -> Result<i32, String> {
                     return Ok(0);
                 }
                 "--json" => as_json = true,
+                "--stream" => is_stream = true,
                 "--worker" => worker = true,
                 "--alone" => is_alone = true,
                 "--prints" => asks.prints = true,
@@ -494,23 +515,106 @@ fn run(args: &[String]) -> Result<i32, String> {
             }
         }
     }
-    let input = Input::of(names)?;
+    let input = Input::of(names, is_stream)?;
     asks.prints |= matches!(input, Input::Files(_)) && !as_json;
     let _ = ASKED.set(asks);
     if worker {
         // (it reports on stdout as it goes, `emit`, and its parent assembles the results)
-        reads_its_nonce()?;
-        return works(input.files()?, is_alone);
+        return works(is_alone);
     }
     let started = Instant::now();
     let files = input.files()?;
-    let headers = files.iter().enumerate();
-    let by_itself = |i: usize| format!("the header of file {i}");
-    let headers = headers.map(|(i, s)| imports_of(s.header()).unwrap_or_else(|| by_itself(i)));
-    let headers: Vec<String> = headers.collect();
-    let answers = check_all(&files, &headers)?;
+    let (mut n, mut ok) = (files.len(), 0);
+    let mut command = Command::new();
+    match input {
+        Input::Stream => {
+            let mut to: Box<dyn Write> = match &out {
+                Some(f) => Box::new(std::fs::File::create(f).map_err(|e| format!("{f}: {e}"))?),
+                None => Box::new(std::io::stdout()),
+            };
+            command.reads(std::io::BufReader::new(std::io::stdin()))?;
+            command.checks(vec![], |_, answer| {
+                n += 1;
+                ok += usize::from(answer["ok"] == true);
+                let said = to.write_all(format!("{answer}\n").as_bytes());
+                said.and_then(|()| to.flush()).map_err(|e| e.to_string())
+            })?;
+        }
+        _ => {
+            let mut answers = vec![Json::Null; n];
+            let known = command.has(files);
+            command.checks(known, |file, answer| {
+                ok += usize::from(answer["ok"] == true);
+                answers[file] = answer;
+                Ok(())
+            })?;
+            prints_all(&answers, out.as_deref())?;
+        }
+    }
+    let secs = started.elapsed().as_secs_f64();
+    eprintln!(
+        "slean check: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
+         ({:.1} files/s)",
+        command.headers(),
+        WORKERS.load(Ordering::Relaxed),
+        n as f64 / secs.max(1e-9)
+    );
+    Ok(i32::from(ok < n))
+}
+
+/// What a worker does with the files that it's given.
+fn works(is_alone: bool) -> Result<i32, String> {
+    // (its files come while it's at work, and code of an import's that reads standard input would read them)
+    let input =
+        slean_os::start::takes_standard_input().map_err(|e| format!("standard input: {e}"))?;
+    let mut lines = std::io::BufReader::new(input);
+    reads_its_nonce(&mut lines)?;
+    // spec 033 FR7: it interrupts its own files past the limit.
+    if let Some(t) = asked().timeout {
+        watch_deadline(t);
+    }
+    if is_alone {
+        let mut line = String::new();
+        lines.read_line(&mut line).map_err(|e| e.to_string())?;
+        // (whoever started this process holds the other end until it has the answer)
+        let waits = move || {
+            let _ = std::io::copy(&mut lines, &mut std::io::sink());
+            slean_rt::ending::force_exit(1);
+        };
+        desks::outside("check-input", "whether anybody wants the answer", waits)
+            .map_err(|e| e.to_string())?;
+        run_here(Given::of(&line)?.file)?;
+        is_over();
+        return Ok(0);
+    }
+    run_together(lines)?;
+    is_over();
+    // (what a file left running isn't waited for)
+    slean_rt::ending::process_exit(0);
+}
+
+/// A file that a worker is given, and its number, by which the worker reports of it.
+struct Given {
+    at: usize,
+    file: Snippet,
+}
+
+impl Given {
+    fn of(line: &str) -> Result<Given, String> {
+        let v: Json = serde_json::from_str(line).map_err(|e| e.to_string())?;
+        let at = v.get("at").and_then(Json::as_u64).unwrap_or(0) as usize;
+        let file = file_in(line, at).map_err(|(_, why)| why)?;
+        Ok(Given { at, file })
+    }
+}
+
+/// The line that asks a worker whether its import is still what's on the disk. (No file's: that begins with a brace.)
+const ASKS: &str = "?";
+
+/// The answers of files and lists, in order, on standard output or into the file `out`.
+fn prints_all(answers: &[Json], out: Option<&str>) -> Result<(), String> {
     let mut text = Vec::new();
-    for answer in &answers {
+    for answer in answers {
         if asked().prints {
             text.extend(wrote(answer, "wrote"));
             text.extend_from_slice(answer["prints"].as_str().unwrap_or_default().as_bytes());
@@ -520,157 +624,233 @@ fn run(args: &[String]) -> Result<i32, String> {
             text.push(b'\n');
         }
     }
-    match &out {
-        Some(f) => std::fs::write(f, text).map_err(|e| format!("{f}: {e}"))?,
+    match out {
+        Some(f) => std::fs::write(f, text).map_err(|e| format!("{f}: {e}")),
         None => std::io::stdout()
             .write_all(&text)
-            .map_err(|e| e.to_string())?,
+            .map_err(|e| e.to_string()),
     }
-    let ok = answers.iter().filter(|r| r["ok"] == true).count();
-    let groups: std::collections::HashSet<&String> = headers.iter().collect();
-    let (n, secs) = (files.len(), started.elapsed().as_secs_f64());
-    eprintln!(
-        "slean check: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
-         ({:.1} files/s)",
-        groups.len(),
-        WORKERS.load(Ordering::Relaxed),
-        n as f64 / secs.max(1e-9)
-    );
-    Ok(i32::from(ok < n))
 }
 
-/// What a worker does with its `files`.
-fn works(files: Vec<Snippet>, is_alone: bool) -> Result<i32, String> {
-    // spec 033 FR7: it interrupts its own files past the limit.
-    if let Some(t) = asked().timeout {
-        watch_deadline(t);
-    }
-    if is_alone || files.len() == 1 {
-        for s in files {
-            run_here(s)?;
-        }
-        is_over();
-        return Ok(0);
-    }
-    run_together(files)?;
-    is_over();
-    // (what a file left running isn't waited for)
-    slean_rt::ending::process_exit(0);
+/// What the command hears, of its input and of the processes that it has started.
+enum News {
+    /// A line of a stream.
+    Line(Vec<u8>),
+    NoMoreLines,
+    /// What the worker of this number says.
+    Says(usize, Heard),
+    Ended(usize, Result<WorkerRun, String>),
+    /// What the import of the file took that has a process of its own, in KiB; and its answer.
+    ImportedAlone(usize, u64),
+    Alone(usize, Result<Json, String>),
 }
 
-/// spec 033 FR2: the answers to `files`, whose imports are `headers`, in order. Files that import the same are checked by one process. Where that ends before it has answered
-/// all of them, each one that it had begun is checked by a process of its own, and the others by one together again; where it had begun none, each has its own: the header
-/// leaves what sessions can't share. With a memory limit, which is a process's, each file has one from the start.
-fn check_all(files: &[Snippet], headers: &[String]) -> Result<Vec<Json>, String> {
-    let together = cfg!(feature = "slean-runtime") && !asked().limits_a_process();
-    let mut groups: Vec<Vec<usize>> = Vec::new();
-    let mut place = std::collections::HashMap::new();
-    let with_a_text = |(i, _): &(usize, &String)| files[*i].lacks.is_none();
-    for (i, h) in headers.iter().enumerate().filter(with_a_text) {
-        let new = groups.len();
-        let at = if together {
-            *place.entry(h).or_insert(new)
-        } else {
-            new
-        };
-        if at == new {
-            groups.push(Vec::new());
+/// spec 033 FR2, FR15: `slean check` itself: it has the files, and gives them to its processes as [`Queue`] says.
+struct Command {
+    queue: Queue,
+    /// The files without an answer, by their numbers.
+    files: HashMap<usize, Arc<Snippet>>,
+    /// Where each worker is given its files.
+    to: HashMap<usize, std::sync::mpsc::Sender<String>>,
+    /// The answers that wait for what their worker's import wrote, which that says at its end.
+    held: HashMap<usize, Vec<(usize, Json)>>,
+    /// Those that wait for their worker to say that its import is still what's on the disk, by their files.
+    unsure: HashMap<usize, Json>,
+    /// The lines and the files that have come, and the headers of these; one that nobody can read has none.
+    lines: usize,
+    came: usize,
+    headers: HashSet<Header>,
+    unread: usize,
+    tells: std::sync::mpsc::Sender<News>,
+    news: std::sync::mpsc::Receiver<News>,
+}
+
+impl Command {
+    fn new() -> Command {
+        let shares = cfg!(feature = "slean-runtime") && !asked().limits_a_process();
+        let room_kb = slean_base::mem::available() / 1024;
+        let (tells, news) = std::sync::mpsc::channel();
+        Command {
+            queue: Queue::new(threads(), shares, room_kb, needs),
+            files: HashMap::new(),
+            to: HashMap::new(),
+            held: HashMap::new(),
+            unsure: HashMap::new(),
+            lines: 0,
+            came: 0,
+            headers: HashSet::new(),
+            unread: 0,
+            tells,
+            news,
         }
-        groups[at].push(i);
     }
-    let no_text = |s: &Snippet| Some(failure(s, s.lacks.as_ref()?, 0.0));
-    let mut answers: Vec<Option<Json>> = files.iter().map(no_text).collect();
-    while !groups.is_empty() {
-        // order: the largest first, which takes all places, and the small ones fill what's left; the answers don't go by it
-        groups.sort_by_key(|its| std::cmp::Reverse(its.len()));
-        let checked = check_groups(files, headers, &groups)?;
-        let mut left: Vec<Vec<usize>> = Vec::new();
-        for (its, of) in groups.iter().zip(checked) {
-            for (i, answer) in of.answers {
-                answers[i] = Some(answer);
+
+    /// How many headers its files have.
+    fn headers(&self) -> usize {
+        self.headers.len() + self.unread
+    }
+
+    /// These are all its files: the answers to those that nobody can check.
+    fn has(&mut self, files: Vec<Snippet>) -> Vec<(usize, Json)> {
+        let known = files.into_iter().filter_map(|s| self.comes(s)).collect();
+        self.queue.no_more_come();
+        known
+    }
+
+    /// Its files are those that `lines` say, as they come.
+    fn reads(&self, mut lines: impl BufRead + Send + 'static) -> Result<(), String> {
+        let tells = self.tells.clone();
+        let reads = move || {
+            loop {
+                let mut line = Vec::new();
+                let news = match lines.read_until(b'\n', &mut line) {
+                    Ok(n) if n > 0 => News::Line(line),
+                    _ => News::NoMoreLines,
+                };
+                let is_over = matches!(news, News::NoMoreLines);
+                if tells.send(news).is_err() || is_over {
+                    break;
+                }
             }
-            let open = its.iter().copied().filter(|i| answers[*i].is_none());
-            let has_begun = |i: &usize| of.begun.is_empty() || of.begun.contains(i);
-            let (alone, together): (Vec<usize>, Vec<usize>) = open.partition(has_begun);
-            left.extend(alone.into_iter().map(|i| vec![i]));
-            left.extend((!together.is_empty()).then_some(together));
-        }
-        groups = left;
-    }
-    let answers: Option<Vec<Json>> = answers.into_iter().collect();
-    answers.ok_or_else(|| "a file has no answer".into())
-}
-
-/// What a worker did of the files that it was given, each by its place among all.
-struct Checked {
-    answers: Vec<(usize, Json)>,
-    begun: Vec<usize>,
-}
-
-/// The answers to `groups` of `files`, each by a worker process of its own. A file that's a group by itself has one always.
-fn check_groups(
-    files: &[Snippet],
-    headers: &[String],
-    groups: &[Vec<usize>],
-) -> Result<Vec<Checked>, String> {
-    let jobs = threads();
-    let gate = Gate::new(jobs);
-    let at_once = |its: &Vec<usize>| its.len().min(jobs);
-    let all: usize = groups.iter().map(at_once).sum();
-    // (A piece waits for its worker, or for room for one, at a place of this process's own: it's the worker that works there. A machine whose threads are all
-    // taken has fewer pieces begun, one at least.)
-    let checked = desks::each(groups.len(), |g| {
-        let its = &groups[g];
-        let n = at_once(its);
-        // (one file each, and what nobody else takes)
-        let threads = n.max(jobs * n / all);
-        let place = gate.enter(&headers[its[0]], n);
-        let imported = |kb| place.imported(kb);
-        if let [i] = its[..] {
-            let answers = vec![(i, alone(&files[i], threads, imported)?)];
-            return Ok(Checked {
-                answers,
-                begun: vec![i],
-            });
-        }
-        let group: Vec<&Snippet> = its.iter().map(|i| &files[*i]).collect();
-        let run = run_worker(&group, threads, false, imported)?;
-        // (`lean` has the import write that for each file, and so has a process of a file's own)
-        let of_import = [0, 1].map(|i| run.wrote[i][..run.of_import[i]].to_vec());
-        let whole = |r: Json| match r["is_beside_others"] == true {
-            true => with_what_it_wrote(r, &of_import),
-            false => r,
         };
-        let done = run.done.into_iter();
-        let answers = done.filter_map(|(at, r)| Some((*its.get(at)?, whole(r))));
-        let begun = run.begun.into_iter().filter_map(|at| its.get(at).copied());
-        Ok(Checked {
-            answers: answers.collect(),
-            begun: begun.collect(),
-        })
-    });
-    checked.into_iter().collect()
-}
+        let reader = desks::outside("check-stream", "a stream's lines", reads);
+        reader.map(drop).map_err(|e| e.to_string())
+    }
 
-/// The files that may be checked at once, and the memory that their workers may take: a worker reserves what its header's import took when it
-/// was first measured, half of that again and [`FILE_KB`] for each file (or `--memory-limit-mb` in
-/// place of those two), out of what was free at the start. The first worker of a header, whose
-/// import nobody measured yet (Mathlib's modules from a pack are about 4.5 GB), starts alone and
-/// holds everything until its import is done.
-struct Gate {
-    room_kb: u64,
-    places: usize,
-    state: Mutex<GateState>,
-    changed: slean_base::sync::Condvar,
-}
+    /// One more file: its answer, if nobody can check it.
+    fn comes(&mut self, s: Snippet) -> Option<(usize, Json)> {
+        let file = self.came;
+        self.came += 1;
+        if let Some(why) = &s.lacks {
+            return Some((file, failure(&s, why, 0.0)));
+        }
+        let header = imports_of(s.header()).map(Header::from);
+        match &header {
+            Some(header) => _ = self.headers.insert(header.clone()),
+            None => self.unread += 1,
+        }
+        self.queue.comes(file, header);
+        self.files.insert(file, Arc::new(s));
+        None
+    }
 
-#[derive(Default)]
-struct GateState {
-    /// How many files' places are taken.
-    files: usize,
-    reserved_kb: u64,
-    /// What each header's import took.
-    known: std::collections::HashMap<String, u64>,
+    /// Checks them until each has its answer: `answers` is told those that are `known`, and each other one as it comes.
+    fn checks(
+        &mut self,
+        mut known: Vec<(usize, Json)>,
+        mut answers: impl FnMut(usize, Json) -> Result<(), String>,
+    ) -> Result<(), String> {
+        loop {
+            for (file, answer) in known {
+                self.files.remove(&file);
+                self.unsure.remove(&file);
+                answers(file, answer)?;
+            }
+            while let Some(does) = self.queue.next() {
+                self.does(does)?;
+            }
+            if self.queue.is_over() {
+                return Ok(());
+            }
+            let news = desks::rests(|| self.news.recv()).map_err(|e| e.to_string())?;
+            known = self.hears(news)?;
+        }
+    }
+
+    /// The answers that `news` give.
+    fn hears(&mut self, news: News) -> Result<Vec<(usize, Json)>, String> {
+        match news {
+            News::Line(line) => {
+                self.lines += 1;
+                if line.iter().all(u8::is_ascii_whitespace) {
+                    return Ok(vec![]);
+                }
+                let n = self.came;
+                let said = std::str::from_utf8(&line).map_err(|e| (json!(n), e.to_string()));
+                let file = said.and_then(|line| file_in(line, n));
+                let file = file.unwrap_or_else(|(id, why)| Snippet {
+                    id,
+                    lacks: Some(format!("line {}: {why}", self.lines)),
+                    ..Snippet::default()
+                });
+                return Ok(self.comes(file).into_iter().collect());
+            }
+            News::NoMoreLines => self.queue.no_more_come(),
+            News::Says(worker, Heard::Imported(kb)) => self.queue.imported(worker, kb),
+            News::Says(worker, Heard::Begun(file)) => self.queue.begins(worker, file),
+            News::Says(worker, Heard::Leaves(file)) => self.queue.leaves(worker, file),
+            News::Says(worker, Heard::Retires) => self.queue.takes_no_more(worker),
+            News::Says(worker, Heard::IsStillSo(true)) => {
+                let now = self.queue.is_still_so(worker).into_iter();
+                let its = now.filter_map(|file| Some((file, self.unsure.remove(&file)?)));
+                return Ok(its.collect());
+            }
+            News::Says(worker, Heard::IsStillSo(false)) => self.queue.is_stale(worker),
+            News::Says(worker, Heard::Done(file, answer)) => {
+                match self.queue.is_checked(worker, file) {
+                    Some(true) if answer["is_beside_others"] == true => {
+                        self.held.entry(worker).or_default().push((file, answer));
+                    }
+                    Some(true) => return Ok(vec![(file, answer)]),
+                    Some(false) => _ = self.unsure.insert(file, answer),
+                    None => {}
+                }
+            }
+            News::Ended(worker, run) => {
+                let run = run?;
+                self.to.remove(&worker);
+                self.queue.ended(worker);
+                // (`lean` has the import write that for each file, and so has a process of a file's own)
+                let of_import = [0, 1].map(|i| run.wrote[i][..run.of_import[i]].to_vec());
+                let held = self.held.remove(&worker).unwrap_or_default().into_iter();
+                let whole = held.map(|(file, r)| (file, with_what_it_wrote(r, &of_import)));
+                return Ok(whole.collect());
+            }
+            News::ImportedAlone(file, kb) => self.queue.imported_alone(file, kb),
+            News::Alone(file, answer) => {
+                let answer = answer?;
+                if self.queue.was_alone(file) {
+                    return Ok(vec![(file, answer)]);
+                }
+            }
+        }
+        Ok(vec![])
+    }
+
+    fn does(&mut self, does: Does) -> Result<(), String> {
+        let line = |file: &usize| self.files[file].line(*file);
+        // (one that's gone says so by itself)
+        let tell = |worker: &usize, line| _ = self.to.get(worker).map(|to| to.send(line));
+        let tells = self.tells.clone();
+        let failed = |e: std::io::Error| format!("no thread could be started for a worker: {e}");
+        const WHY: &str = "a worker's answers";
+        match does {
+            Does::Starts { worker, file } => {
+                let (to, lines) = std::sync::mpsc::channel();
+                let _ = to.send(line(&file));
+                self.to.insert(worker, to);
+                let runs = move || {
+                    let hears = |heard| _ = tells.send(News::Says(worker, heard));
+                    let run = run_worker(lines, threads(), false, hears);
+                    let _ = tells.send(News::Ended(worker, run));
+                };
+                desks::outside("check-worker", WHY, runs).map_err(failed)?;
+            }
+            Does::Gives { worker, file } => tell(&worker, line(&file)),
+            Does::Asks { worker } => tell(&worker, ASKS.to_string()),
+            Does::Alone { file, threads } => {
+                let s = self.files[&file].clone();
+                let runs = move || {
+                    let imported = |kb| _ = tells.send(News::ImportedAlone(file, kb));
+                    let answer = alone(&s, threads, imported);
+                    let _ = tells.send(News::Alone(file, answer));
+                };
+                desks::outside("check-worker", WHY, runs).map_err(failed)?;
+            }
+            Does::Ends { worker } => _ = self.to.remove(&worker),
+        }
+        Ok(())
+    }
 }
 
 /// What a file's elaboration is taken to need beyond its import, in KiB.
@@ -684,71 +864,6 @@ fn needs(imported_kb: u64, files: usize) -> u64 {
     }
 }
 
-impl Gate {
-    fn new(places: usize) -> Gate {
-        Gate {
-            room_kb: slean_base::mem::available() / 1024,
-            places,
-            state: Mutex::new(GateState::default()),
-            changed: slean_base::sync::Condvar::new(),
-        }
-    }
-
-    /// Waits until there is room for a worker with so many files of this header at once.
-    fn enter(&self, header: &str, files: usize) -> Place<'_> {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let kb = loop {
-            let known = s.known.get(header);
-            let kb = known.map_or(self.room_kb, |imported| needs(*imported, files));
-            let fits =
-                s.reserved_kb.saturating_add(kb) <= self.room_kb && s.files + files <= self.places;
-            if s.files == 0 || fits {
-                break kb;
-            }
-            s = self.changed.wait(s).unwrap_or_else(|e| e.into_inner());
-        };
-        s.files += files;
-        s.reserved_kb = s.reserved_kb.saturating_add(kb);
-        Place {
-            gate: self,
-            header: header.to_string(),
-            files,
-            kb: AtomicU64::new(kb),
-        }
-    }
-}
-
-/// A running worker's reservation, given back when it drops.
-struct Place<'a> {
-    gate: &'a Gate,
-    header: String,
-    files: usize,
-    kb: AtomicU64,
-}
-
-impl Place<'_> {
-    /// The worker imported its header, which took `imported_kb`.
-    fn imported(&self, imported_kb: u64) {
-        let need = needs(imported_kb, self.files);
-        let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
-        let had = self.kb.swap(need, Ordering::Relaxed);
-        s.reserved_kb = s.reserved_kb.saturating_sub(had).saturating_add(need);
-        s.known.insert(self.header.clone(), imported_kb);
-        self.gate.changed.notify_all();
-    }
-}
-
-impl Drop for Place<'_> {
-    fn drop(&mut self) {
-        let mut s = self.gate.state.lock().unwrap_or_else(|e| e.into_inner());
-        s.files -= self.files;
-        s.reserved_kb = s
-            .reserved_kb
-            .saturating_sub(self.kb.load(Ordering::Relaxed));
-        self.gate.changed.notify_all();
-    }
-}
-
 /// Checks a file in a process of its own (`slean check --worker --alone`), so that whatever its code does is done there alone, and one that brings its process
 /// down (a stack overflow, an abort) takes no other file with it. A file its worker died on is run once
 /// more, in another; when that one dies too, it fails with "the checker crashed" (spec 033 FR6). With a
@@ -756,12 +871,22 @@ impl Drop for Place<'_> {
 fn alone(s: &Snippet, threads: usize, imported: impl Fn(u64)) -> Result<Json, String> {
     let mut again = true;
     loop {
-        let mut run = run_worker(&[s], threads, true, &imported)?;
-        let answer = if let Some((_, r)) = run.done.pop() {
-            r
+        let (mut has_begun, mut done) = (false, None);
+        // (its input ends with this one: `to` goes at the end)
+        let (to, lines) = std::sync::mpsc::channel();
+        let _ = to.send(s.line(0));
+        let run = run_worker(lines, threads, true, |heard| match heard {
+            Heard::Imported(kb) => imported(kb),
+            Heard::Begun(_) => has_begun = true,
+            Heard::Done(_, answer) => done = Some(answer),
+            // (only who shares a process says these)
+            Heard::Leaves(_) | Heard::Retires | Heard::IsStillSo(_) => {}
+        })?;
+        let answer = if let Some(answer) = done {
+            answer
         } else if run.timed_out {
             timeout_failure(s)
-        } else if run.begun.is_empty() || !std::mem::take(&mut again) {
+        } else if !has_begun || !std::mem::take(&mut again) {
             // (one that died before it started the file, on the header or the runtime, would again)
             failure(s, &run.crash_message(), 0.0)
         } else {
@@ -816,12 +941,23 @@ fn timeout_failure(s: &Snippet) -> Json {
     failure(s, &text, ms as f64)
 }
 
-/// What a worker process reported before it exited.
+/// What a worker says as it goes, of its files by their numbers.
+enum Heard {
+    /// What its import took, in KiB.
+    Imported(u64),
+    /// It begins with this one: its import is there.
+    Begun(usize),
+    Done(usize, Json),
+    /// This one is to have a process of its own.
+    Leaves(usize),
+    /// A thread of a file's stays behind in it, at work or with a full stack, and ends with it alone.
+    Retires,
+    /// Whether its import is still what's on the disk.
+    IsStillSo(bool),
+}
+
+/// How a worker process ended.
 struct WorkerRun {
-    /// The answers, each with its file's place among those that the worker had.
-    done: Vec<(usize, Json)>,
-    /// The files that it began with, by their places: its import was there.
-    begun: Vec<usize>,
     /// Whether the worker, on one file alone, was stopped with that still running past the wall-clock limit.
     timed_out: bool,
     /// Whether the worker was stopped for going over `--memory-limit-mb`.
@@ -870,21 +1006,20 @@ impl WorkerRun {
     }
 }
 
-/// One worker process with so many `threads` on `files`, which import the same: its reports read as they come. One that has its file `alone` is stopped when that
-/// runs past its time, or takes too much memory; one with several looks after that itself. `imported` hears what the import took, in KiB.
+/// One worker process with so many `threads` on the files whose `lines` it's given, which import the same: `hears` is told what it says as it comes. One that has its file `alone` is stopped when that
+/// runs past its time, or takes too much memory; one with several looks after that itself.
 fn run_worker(
-    files: &[&Snippet],
+    lines: std::sync::mpsc::Receiver<String>,
     threads: usize,
     alone: bool,
-    imported: impl Fn(u64),
+    mut hears: impl FnMut(Heard),
 ) -> Result<WorkerRun, String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let nonce = fresh_nonce()?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
     let failed = |e: std::io::Error| format!("slean check's worker: {e}");
     let (stdout, mut to_stdout) = std::io::pipe().map_err(failed)?;
     let (stderr_pipe, mut to_stderr) = std::io::pipe().map_err(failed)?;
-    let mut worker = std::process::Command::new(exe);
+    let mut worker = std::process::Command::new(slean_os::start::this_program());
     worker
         .args([crate::COMMAND, "check"])
         .args(asked().of_a_worker(threads))
@@ -895,12 +1030,7 @@ fn run_worker(
         .stderr(to_stderr.try_clone().map_err(failed)?);
     let mut child = slean_base::starts::spawn(&mut worker).map_err(failed)?;
     drop(worker);
-    let mut input = json!({"nonce": nonce}).to_string();
-    input.push('\n');
-    for s in files {
-        input.push_str(&s.line().to_string());
-        input.push('\n');
-    }
+    let first = json!({"nonce": nonce}).to_string();
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
     // (reports, and the lines that are none)
     let (tx, rx) = std::sync::mpsc::channel::<Result<Json, Vec<u8>>>();
@@ -911,9 +1041,14 @@ fn run_worker(
     let is_the_end = |said: &Json| said.get("ended").is_some();
     let (of_out, of_err) = (nonce.clone(), nonce);
     let threads = desks::outside("check-in", WORKERS_PIPE, move || {
-        stdin.write_all(input.as_bytes())
+        for line in std::iter::once(first).chain(lines) {
+            // (it reads no more: it has ended, which its other pipes say)
+            if stdin.write_all(format!("{line}\n").as_bytes()).is_err() {
+                break;
+            }
+        }
     })
-    .and_then(|writer| {
+    .and_then(|_writes| {
         let stderr_reader = desks::outside("check-err", WORKERS_PIPE, move || {
             let mut pipe = std::io::BufReader::new(stderr_pipe);
             let (mut wrote, mut of_import, mut line) = (Vec::new(), 0, Vec::new());
@@ -940,9 +1075,9 @@ fn run_worker(
                 }
             }
         })?;
-        Ok((writer, stderr_reader, stdout_reader))
+        Ok((stderr_reader, stdout_reader))
     });
-    let (writer, stderr_reader, stdout_reader) = match threads {
+    let (stderr_reader, stdout_reader) = match threads {
         Ok(t) => t,
         Err(e) => {
             let _ = child.kill();
@@ -950,7 +1085,7 @@ fn run_worker(
             return Err(format!("no thread could be started for a worker: {e}"));
         }
     };
-    let (mut done, mut begun, mut timed_out) = (vec![], vec![], false);
+    let (mut is_done, mut timed_out) = (false, false);
     let mut refused = None;
     let mut started = None;
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
@@ -970,18 +1105,24 @@ fn run_worker(
                 wrote = before_a_report(wrote);
                 if let Some(at) = v.get("start").and_then(Json::as_u64) {
                     started = Some(Instant::now());
-                    begun.push(at as usize);
+                    hears(Heard::Begun(at as usize));
                 } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
                     of_import = wrote.len();
                     imported_kb = kb;
-                    imported(kb);
+                    hears(Heard::Imported(kb));
                 } else if let Some(why) = v.get("refuses").and_then(Json::as_str) {
                     refused = Some(why.to_string());
                 } else if let Some(r) = v.get("result") {
                     let at = v.get("at").and_then(Json::as_u64).unwrap_or(0);
-                    done.push((at as usize, r.clone()));
-                } else if let Some(more) = v.get("over").and_then(Json::as_u64) {
-                    WORKERS.fetch_add(more as usize, Ordering::Relaxed);
+                    is_done = true;
+                    hears(Heard::Done(at as usize, r.clone()));
+                } else if let Some(at) = v.get("leaves").and_then(Json::as_u64) {
+                    hears(Heard::Leaves(at as usize));
+                } else if v.get("retires").is_some() {
+                    hears(Heard::Retires);
+                } else if let Some(is_so) = v.get("is_so").and_then(Json::as_bool) {
+                    hears(Heard::IsStillSo(is_so));
+                } else if v.get("over").is_some() {
                     break;
                 }
             }
@@ -995,7 +1136,7 @@ fn run_worker(
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
         // The file still runs (a header's import, which is no file's own time and memory, is left out).
-        let runs = alone && done.is_empty() && !timed_out && !over_memory;
+        let runs = alone && !is_done && !timed_out && !over_memory;
         let Some(started) = started.filter(|_| runs) else {
             continue;
         };
@@ -1021,7 +1162,7 @@ fn run_worker(
         ends(&mut to_stdout);
     }
     ends(&mut to_stderr);
-    let _ = writer.join();
+    // (Nobody waits for the thread that gives it its files: that one waits for the next, and has its end when whoever sends them lets go of this worker, as he hears that it's gone.)
     let _ = stdout_reader.join();
     // (what a stream of it still had is written as the process ends)
     if asked().prints {
@@ -1034,8 +1175,6 @@ fn run_worker(
         return Err(why);
     }
     Ok(WorkerRun {
-        done,
-        begun,
         timed_out,
         over_memory,
         status,
@@ -1057,10 +1196,9 @@ fn fresh_nonce() -> Result<String, String> {
 }
 
 /// This worker's parent says the nonce, in a line of its own before the files.
-fn reads_its_nonce() -> Result<(), String> {
+fn reads_its_nonce(lines: &mut impl BufRead) -> Result<(), String> {
     let mut line = String::new();
-    let read = std::io::stdin().read_line(&mut line);
-    read.map_err(|e| e.to_string())?;
+    lines.read_line(&mut line).map_err(|e| e.to_string())?;
     let said: Json = serde_json::from_str(&line).map_err(|e| e.to_string())?;
     let nonce = said.get("nonce").and_then(Json::as_str);
     let _ = NONCE.set(nonce.ok_or("a worker without a nonce")?.to_string());
@@ -1090,9 +1228,9 @@ fn report(v: &Json) -> String {
     format!("\n{v}\n")
 }
 
-/// This worker has said all that it has to say, and how many it has started itself.
+/// This worker has said all that it has to say.
 fn is_over() {
-    emit(&json!({"over": WORKERS.load(Ordering::Relaxed)}));
+    emit(&json!({"over": true}));
 }
 
 /// Runs the worker's file in this process: Lean starts as the `lean` executable does, imports the file's header
@@ -1406,26 +1544,43 @@ fn worker_main(s: &'static Snippet) -> Result<Obj, Obj> {
 
 /// The worker of files that import the same, where the runtime has no sessions (Lean's own, which slean's tests link): it answers none.
 #[cfg(not(feature = "slean-runtime"))]
-fn run_together(_: Vec<Snippet>) -> Result<(), String> {
+fn run_together(_: impl BufRead + Send + 'static) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 033 FR2: the worker of files that import the same. It imports that before it has sessions, then checks each file as one that begins with it ([`Together::check`]),
-/// as many at a time as it has threads. Where that import fails each file is told so; one that leaves what sessions can't share (spec 044 FR61) has this process answer none.
+/// spec 033 FR2, FR15: the worker of files that import the same, which are given to it in `lines` as they come. It imports that before it has sessions, then checks each file as one that begins with it
+/// ([`Work::checks_beside_others`]), as many at a time as it's given. Where that import fails each file is told so; one that leaves what sessions can't share (spec 044 FR61) has this process begin with none.
 #[cfg(feature = "slean-runtime")]
-fn run_together(files: Vec<Snippet>) -> Result<(), String> {
+fn run_together(lines: impl BufRead + Send + 'static) -> Result<(), String> {
     slean_os::leaves_nothing_when_it_crashes();
-    let mut made = None;
+    let (to, told) = std::sync::mpsc::channel();
+    let reads = move || {
+        // (nobody takes them any more: this process ends)
+        let lines = lines.lines().map_while(Result::ok);
+        lines.map_while(|line| to.send(line).ok()).for_each(drop);
+    };
+    desks::outside("check-files", "the files that it's given", reads).map_err(|e| e.to_string())?;
+    let next = || desks::rests(|| told.recv().ok());
+    let (mut made, mut first) = (None, None);
     let set_up = || {
         // (an import's initializers may wait for tasks, which nobody runs without a manager)
         slean_rt::io::lean_io_mark_end_initialization();
         slean_rt::task::lean_init_task_manager_using(threads() as u32);
         has_a_leans_tasks();
         made = Some(slean_rt::session::made_for_all(|| {
-            // (the quick parser has read all of them alike, and may have passed over what's wrong with one)
-            let right = |s: &Snippet| Read::of(s, None).ok().filter(|r| !r.is_wrong());
             let opts = options_or_refuses()?;
-            let work = Work::of(&files.iter().find_map(right)?, opts);
+            // (the quick parser has read all of them alike, and may have passed over what's wrong with one)
+            let read = loop {
+                let its = Given::of(&next()?).ok()?;
+                match Read::of(&its.file, None).ok().filter(|r| !r.is_wrong()) {
+                    Some(read) => {
+                        first = Some(its);
+                        break read;
+                    }
+                    None => leaves(&its, "its header can't be read"),
+                }
+            };
+            let work = Work::of(&read, opts);
             if let Ok(env) = &work.env {
                 // (once for all of them)
                 let _ = know_imports(env.get(), work.opts.get());
@@ -1435,40 +1590,53 @@ fn run_together(files: Vec<Snippet>) -> Result<(), String> {
     };
     crate::sessions::set_up_with(set_up)?;
     let work = match made.unwrap_or_default() {
-        (Some(work), None) => work,
+        (Some(work), None) => Arc::new(work),
         (_, why) => {
             let why = why.map_or("none can be read".into(), |why| format!("it leaves {why}"));
-            slean_base::logln!(
-                "own-process",
-                "all {} files of a header: {why}",
-                files.len()
-            );
+            slean_base::logln!("own-process", "all files of a header: {why}");
             return Ok(());
         }
     };
     // (what it wrote may be in C's buffer still)
     slean_rt::io::flush_std_streams();
-    let imported_kb = says_what_was_imported();
-    // (for those that leave: the memory that's there beside this import)
-    let gate = Gate::new(files.len());
-    let known = std::collections::HashMap::from([(String::new(), imported_kb)]);
-    gate.state.lock().unwrap_or_else(|e| e.into_inner()).known = known;
-    let together = Arc::new(Together {
-        files,
-        work,
-        gate,
-        checked_now: AtomicUsize::new(0),
-    });
-    desks::each(together.files.len(), |at| {
-        emit(&json!({"start": at}));
-        together.checked_now.fetch_add(1, Ordering::Relaxed);
-        let answer = together.check(at);
-        together.checked_now.fetch_sub(1, Ordering::Relaxed);
-        if let Some(r) = answer {
-            emit(&json!({"at": at, "result": r}));
+    says_what_was_imported();
+    does_as_told(&work, first, next)
+}
+
+/// The worker with the import `work` checks the file `first` and each one that it's told of, and says whether that import is still what's on the disk whenever it's asked. Its input ends once nobody
+/// waits for anything of it: what's still at work then goes for nothing.
+#[cfg(feature = "slean-runtime")]
+fn does_as_told(
+    work: &Arc<Work>,
+    first: Option<Given>,
+    next: impl Fn() -> Option<String>,
+) -> Result<(), String> {
+    let checks = |given: Given| {
+        emit(&json!({"start": given.at}));
+        let work = work.clone();
+        drop(desks::later(desks::Kind::default(), move || {
+            work.checks_beside_others(given)
+        }));
+    };
+    first.into_iter().for_each(&checks);
+    while let Some(line) = next() {
+        if line == ASKS {
+            let work = work.clone();
+            let says = move || emit(&json!({"is_so": work.is_as_on_the_disk()}));
+            drop(desks::later(desks::Kind::default(), says));
+        } else {
+            checks(Given::of(&line)?);
         }
-    });
+        desks::does_what_nobody_comes_for();
+    }
     Ok(())
+}
+
+/// The file goes on in a process of its own, which whoever gave it starts.
+#[cfg(feature = "slean-runtime")]
+fn leaves(its: &Given, why: &str) {
+    slean_base::logln!("own-process", "{}: {why}", its.file.id);
+    emit(&json!({"leaves": its.at}));
 }
 
 #[cfg(feature = "slean-runtime")]
@@ -1489,60 +1657,60 @@ fn as_just_imported(env: LeanEnvironment) -> LeanEnvironment {
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
-/// The files of one worker that import the same, and what each begins with.
 #[cfg(feature = "slean-runtime")]
-struct Together {
-    files: Vec<Snippet>,
-    work: Work,
-    /// Whether there's room for a process more, for a file that leaves.
-    gate: Gate,
-    /// How many of them are being checked.
-    checked_now: AtomicUsize,
-}
+impl Work {
+    /// spec 033 FR15: whether an import made now would read what this one has read. (One that failed is made again.) Asked in a session of its own, whose import it is.
+    fn is_as_on_the_disk(self: &Arc<Self>) -> bool {
+        let its = self.clone();
+        let asks = move || match &its.env {
+            Ok(env) => slean_lean::env::module_data::reads_the_same(env.get()),
+            Err(_) => false,
+        };
+        matches!(
+            crate::sessions::run_session(&Session::new(), asks),
+            Ok(Ok(true))
+        )
+    }
 
-#[cfg(feature = "slean-runtime")]
-impl Together {
-    /// The answer to the file `at`, as a session of this process, or from a process of its own where it left for one ([`Session::only_imports_run`]) or
-    /// ended its session: this one has another way to end than a process. `None` where nothing could be begun for it.
-    fn check(self: &Arc<Self>, at: usize) -> Option<Json> {
+    /// Checks the file as a session of this process, and says its answer; or that it goes on in a process of its own where it left for one ([`Session::only_imports_run`]) or ended its session: this
+    /// one has another way to end than a process.
+    fn checks_beside_others(self: Arc<Self>, given: Given) {
         use slean_rt::session::Ended;
-        let s = &self.files[at];
+        let given = Arc::new(given);
         let session = Session::new();
         session.only_imports_run();
         // (it reads nothing, and what it writes itself is no message of its commands': [`with_what_it_wrote`])
         let streams = [(); 3].map(|()| buffer());
         lean_obj::set_streams(&session, streams.each_ref().map(stream_of));
         let running = Running::begins(session.clone());
-        let its = self.clone();
+        let its = given.clone();
         let ended = crate::sessions::run_session(&session, move || {
             has_a_leans_tasks();
             let _batch = slean_lean::elab::info_tree::batch::enter_batch();
-            slean_lean::session::ElabSession::run(|| its.work.begun(&its.files[at]))
+            slean_lean::session::ElabSession::run(|| self.begun(&its.file))
         });
         let is_late = running.late.load(Ordering::Acquire);
         // (a thread of one that was stopped stays where it is, and may have a stream in its hands: nobody asks for that then)
         let is_stopped = matches!(ended, Ok(Err(Ended::Stopped(_))));
+        if is_stopped || session.left_for() == NO_TIME {
+            emit(&json!({"retires": true}));
+        }
         let answers = |mut answer: Json| {
             if asked().prints && !is_stopped {
                 let [_, out, beside] = &streams;
                 answer = with_what_it_wrote(answer, &[written_to(out), written_to(beside)]);
                 answer["is_beside_others"] = true.into();
             }
-            Some(answer)
+            emit(&json!({"at": given.at, "result": answer}));
         };
-        let why = match ended {
-            Ok(_) if is_late => return answers(timeout_failure(s)),
-            Ok(Ok(Some(r))) => return answers(r),
-            Ok(Ok(None)) => "its header isn't the others'",
-            Ok(Err(Ended::Left)) => session.left_for(),
-            Ok(Err(_)) => "its session ended before it",
-            Err(_) => "no thread could be started for it",
-        };
-        slean_base::logln!("own-process", "{}: {why}", s.id);
-        // (This thread keeps the file's place and does nothing meanwhile: its process works there. It has as many threads as each of those that are checked now can have.)
-        let _place = self.gate.enter("", 1);
-        let now = self.checked_now.load(Ordering::Relaxed).max(1);
-        alone(s, (threads() / now).max(1), |_| {}).ok()
+        match ended {
+            Ok(_) if is_late => answers(timeout_failure(&given.file)),
+            Ok(Ok(Some(r))) => answers(r),
+            Ok(Ok(None)) => leaves(&given, "its header isn't the others'"),
+            Ok(Err(Ended::Left)) => leaves(&given, session.left_for()),
+            Ok(Err(_)) => leaves(&given, "its session ended before it"),
+            Err(_) => leaves(&given, "no thread could be started for it"),
+        }
     }
 }
 

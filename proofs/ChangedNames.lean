@@ -371,7 +371,9 @@ Who gets at what an environment has of its imports, each with its question, and 
 | a snapshot, whose run writes that nothing can be said | `ports/slean-reuse/src/snapshot.rs` `save` | `ecb511dc` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `changed_file` | `98272b52` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `is_read_again` | `c33ada59` |
-| a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `59908aeb` |
+| a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `in_memory_base` | `513b9879` |
+| the same: whether two imports read the same ones, which is asked before any program of a run runs, or for `slean check` | `ports/slean-lean/src/elab/import.rs` `has_read` | `f3f6d382` |
+| `slean check`'s own question, in a session of its own that writes no module: whether an import would still read the same (proofs/CheckedAsTheyCome.lean) | `ports/slean-lean/src/env/module_data.rs` `reads_the_same` | `64eeed12` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/elab/import.rs` `regions_of` | `3a189245` |
 | `all`: a proof from the cache | `ports/slean-reuse/src/proofs.rs` `Probe::hit_or_miss` | `1c36ad58` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `ad8394cc` |
@@ -398,7 +400,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `7bbcc170` |
 | an import that another run made: what that one had asked | `ports/slean-lean/src/env/session_base.rs` `offer` | `83e17406` |
-| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `0dd549d4` |
+| an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `db09e18a` |
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
 | `outside`: whoever reads modules' files for a program says so, and an import can't begin without saying whose it is | `ports/slean-lean/src/env/fs_view.rs` `files_for` | `44741908` |
 | the header's import, which is compared by itself: `lean`'s own run of a file, and no other caller of `runFrontend` | `ports/slean-lean/src/meta_match/shell.rs` `shell_main` | `4ca2c07e` |
