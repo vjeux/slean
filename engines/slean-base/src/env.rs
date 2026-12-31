@@ -227,7 +227,7 @@ vars! {
     LEAN_STACK_SIZE_KB, Process, "The stack of the threads that Lean's runtime starts.";
     LEAN_MAIN_USE_THREAD, Process, "`0`: `main` runs on the process's first thread, with its stack.";
     LEAN_ABORT_ON_PANIC, Process, "A panic ends the process. (Asked when there is no memory left, too: so of the process alone.)";
-    LEAN_ABORT_ON_NONLINEAR, Run, "A copy of what is marked linear ends the process.";
+    LEAN_ABORT_ON_NONLINEAR, Process, "A copy of what is marked linear ends the process. (Code compiled just in time, which all runs share, goes by it, too.)";
     LEAN_BACKTRACE, Run, "`0`: a panic's message has no stack.";
     LEAN_BACKTRACE_RAW, Run, "A panic's stack has the names as the C library gives them.";
     LEAN_TRACE_TASK_GET_BLOCKED, Process, "Each wait for a task under the profiler is written down.";
@@ -957,7 +957,13 @@ mod tests {
             let given = [(name.to_string(), value.to_string())];
             settled_otherwise(&given).map(str::to_string)
         };
-        for name in ["LEAN_NUM_THREADS", "HOME", "SLEAN_TUNE", "SLEAN_NOT_LISTED"] {
+        for name in [
+            "LEAN_NUM_THREADS",
+            "LEAN_ABORT_ON_NONLINEAR",
+            "HOME",
+            "SLEAN_TUNE",
+            "SLEAN_NOT_LISTED",
+        ] {
             assert_eq!(ask(name, "/another"), Some(name.to_string()));
         }
         for name in [

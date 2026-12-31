@@ -2274,7 +2274,12 @@ impl Jit {
             let new = planned.and_then(|(new, frame)| self.judge(&d, Arc::new(new), frame));
             (new.unwrap_or(d), charges)
         };
-        let emptied = |d: &Judged| self.taken_out(d, false).unwrap_or_else(|| d.clone());
+        // spec 010 FR70: what's marked linear has to be found shared there, wherever Lean's code has counted it once more.
+        let as_counted = slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set();
+        let emptied = |d: &Judged| {
+            let new = (!as_counted).then(|| self.taken_out(d, false)).flatten();
+            new.unwrap_or_else(|| d.clone())
+        };
         let todo: Vec<Judged> = todo.iter().map(emptied).collect();
         self.all_inlined(&todo).into_iter().map(one).collect()
     }

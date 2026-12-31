@@ -2078,6 +2078,17 @@ unsafe fn free_large(o: *mut lean_object, mut todo: *mut lean_object) -> *mut le
     todo
 }
 
+/// Whether a copy of `a` for want of the only count ends the process (`LEAN_ABORT_ON_NONLINEAR`).
+///
+/// # Safety
+/// `a` is a live array.
+#[inline(always)]
+unsafe fn array_may_not_be_copied(a: *mut lean_object) -> bool {
+    // SAFETY: the caller's.
+    let is_marked = unsafe { lean_array_is_marked_linear(a) };
+    is_marked && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
+}
+
 /// [`array_with_room`] in a new block.
 ///
 /// # Safety
@@ -2148,9 +2159,7 @@ impl Owned {
         // (the frame's contract); as `lean_copy_expand_array`, whose arguments these are.
         unsafe {
             Owned::from_raw({
-                if lean_array_is_marked_linear(a)
-                    && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
-                {
+                if array_may_not_be_copied(a) {
                     internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
                 }
                 lean_copy_expand_array(a, expand)
@@ -2188,10 +2197,10 @@ impl Owned {
             Owned::from_raw({
                 let r = if lean_is_exclusive(a) {
                     lean_copy_expand_array(a, true)
-                } else if lean_internal_get_rc(a) == -1 {
+                } else if lean_internal_get_rc(a) == -1 && !array_may_not_be_copied(a) {
                     // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
                     // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
-                    // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
+                    // does (one that's marked linear doesn't where a copy ends the process, FR70: Lean's code copies it): a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
                     // copied whole at each of its modules' registrations, and the copy then marked
                     // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
                     // sessions, quadratic in the extensions). The count was read Relaxed: the other

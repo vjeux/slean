@@ -696,6 +696,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
         " powers_and_shifts_child.lean: INTERNAL PANIC: Nat.",
     ),
     ("oracle slean-tests", " process_end_prog.lean "),
+    // The marked values that linear_mark_just_in_time.lean has its own `lean --run` copy (spec 010 FR70).
+    ("oracle slean-tests", " linear_mark_just_in_time_prog.lean "),
     ("oracle slean-tests", "/Down.lean: stack overflow: "),
     (
         "oracle slean-tests",
