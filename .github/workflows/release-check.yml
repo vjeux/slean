@@ -5,7 +5,8 @@ name: release-check
 #   c-libraries  a Mac compiles the C and C++ of slean's crates with Apple's SDK, for both of its processors: a few minutes, and
 #                only where `cargo xtask release c-libraries` names a key that we don't have yet
 #   train        a Mac runs the instrumented `lean` over some of Lean's own tests, for Apple Silicon's profile
-#   verify       a machine of each platform runs `release verify` on its archive: the very file that is attached afterwards
+#   verify       a machine of each platform runs `release verify` on its archive: the very file that is attached afterwards. Apple Silicon's
+#                has two machines, one with macOS 15 and one with 26, and is right where both say so
 # The files for the last two are in a draft release of ours, which nobody else sees and which is deleted then; an archive and its
 # installer may be in the release's own draft, where they stay. Nothing here compiles slean, and nothing here publishes.
 run-name: ${{ inputs.what }} ${{ inputs.files }}
@@ -28,10 +29,6 @@ on:
         description: "train, verify: the platforms, as a JSON list"
         required: false
         default: "[]"
-      mac:
-        description: "verify: the version of macOS on Apple Silicon's machine"
-        required: false
-        default: "15"
 
 permissions: {}
 
@@ -114,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(inputs.platforms) }}
-    runs-on: ${{ matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
     timeout-minutes: 60
     env:
       PLATFORM: ${{ matrix.platform }}
@@ -165,3 +162,24 @@ jobs:
           $p.WaitForExit()
           Get-Content "$dir\out.txt", "$dir\err.txt"
           if ($p.ExitCode -ne 0) { throw "release user-check: exit $($p.ExitCode)" }
+
+  # Apple Silicon's archive once more, on the macOS that most of these Macs have: the two do some things differently by themselves (spec
+  # 035 FR42). `release elsewhere verify` brings `verify`'s verdict where this one was right, too.
+  verify-macos-26:
+    if: inputs.what == 'verify' && contains(fromJSON(inputs.platforms), 'darwin_aarch64')
+    needs: files
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      PLATFORM: darwin_aarch64
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: files-darwin_aarch64
+      - run: chmod +x xtask-"$PLATFORM" slean-install-"$PLATFORM" && ./xtask-"$PLATFORM" release verify slean-*-"$PLATFORM".tar.zst
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-on-macos-26
+          path: "*.verified.json"
+          if-no-files-found: error
+          retention-days: 30

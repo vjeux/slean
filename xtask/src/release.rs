@@ -4734,7 +4734,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 38] = [
+const FLAGS: [&str; 37] = [
     "tag",
     "main",
     "repair",
@@ -4772,7 +4772,6 @@ const FLAGS: [&str; 38] = [
     "only",
     "ref",
     "from",
-    "mac",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -5707,7 +5706,7 @@ mod tests {
         let verify = job("verify");
         for (platform, machine) in [
             (Platform::LinuxAarch64, "'ubuntu-22.04-arm'"),
-            (Platform::DarwinAarch64, "format('macos-{0}', inputs.mac)"),
+            (Platform::DarwinAarch64, "'macos-15'"),
             (Platform::Darwin, "'macos-15-intel'"),
         ] {
             let its = format!("matrix.platform == '{}' && {machine}", platform.informal());

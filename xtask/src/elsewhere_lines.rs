@@ -3,7 +3,7 @@
 //! stock Lean, whatever became of the line before; with `--compare` the lines that hold slean beside stock Lean there, file by file. What they
 //! said comes back whole.
 
-use crate::elsewhere::{ended, hand_over, mac_arg, started_run, what_was_right};
+use crate::elsewhere::{ended, hand_over, started_run, what_was_right};
 use crate::platform::Platform;
 use crate::release::{DEFAULT_REPO, LEAN_VERSION, gh, sha256_file};
 use crate::release_cut::{platforms_arg, platforms_json, utc_now};
@@ -27,6 +27,21 @@ pub const USAGE: &str = "  elsewhere --out DIR [--platforms P,P,...] [--parts N]
 
 /// The workflow's file.
 const WORKFLOW: &str = "elsewhere.yml";
+
+/// The versions of macOS that GitHub has machines of Apple Silicon with (`macos-<version>`). It waits a day for a machine of any other name.
+const MACS: [&str; 2] = ["15", "26"];
+
+/// The macOS that `--mac` names, for the machines of Apple Silicon among `platforms`: `None` leaves it to the workflow.
+fn mac_arg<'a>(args: &'a Args, platforms: &[Platform]) -> Result<Option<&'a str>, String> {
+    let mac = args.value("mac");
+    match mac {
+        Some(mac) if !MACS.contains(&mac) => Err(format!("--mac: one of {}", MACS.join(", "))),
+        Some(_) if !platforms.contains(&Platform::DarwinAarch64) => {
+            Err("--mac: it's for Apple Silicon's machine, and that isn't asked".into())
+        }
+        _ => Ok(mac),
+    }
+}
 
 /// How many minutes a comparison has for the items that run when it stops: the longest take ten.
 const LAST_ITEMS: u32 = 15;
@@ -351,6 +366,36 @@ mod tests {
                 format!("xtask-{}", p.informal())
             );
         }
+    }
+
+    /// spec 040 FR137: Apple Silicon's machine has the macOS that's named, one that GitHub has.
+    #[test]
+    fn a_mac_has_the_macos_that_is_named() {
+        let args = |line: &str| {
+            let words = line.split_whitespace().map(String::from);
+            Args::parse(words, &["mac"]).unwrap()
+        };
+        let both = [Platform::Windows, Platform::DarwinAarch64];
+        assert_eq!(mac_arg(&args("verify"), &both), Ok(None));
+        for mac in MACS {
+            let named = args(&format!("--mac {mac}"));
+            assert_eq!(mac_arg(&named, &both), Ok(Some(mac)));
+            assert!(mac_arg(&named, &[Platform::Windows, Platform::Darwin]).is_err());
+        }
+        for other in ["macos-26", "14", "latest"] {
+            assert!(mac_arg(&args(&format!("--mac {other}")), &both).is_err());
+        }
+        let yml = include_str!("../../.github/workflows/elsewhere.yml");
+        let input = yml.split("\n      mac:\n").nth(1).unwrap();
+        let default = input
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("default: "));
+        assert_eq!(default, Some("\"15\""));
+        assert!(
+            yml.contains(
+                "matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) ||"
+            )
+        );
     }
 
     /// spec 040 FR137: what the machines said is summed over the parts, and each line that isn't right is named with its file.
