@@ -5,6 +5,10 @@
 // spec 003 FR1
 #![forbid(unsafe_code)]
 
+pub mod fast;
+pub mod fast_report;
+pub mod lean;
+pub mod left;
 pub mod proofs;
 mod rebase;
 mod snapshot;
@@ -13,6 +17,7 @@ mod splice;
 /// slean-lean's elaborator asks this crate from here on.
 pub fn install() {
     slean_lean::elab::proof_cache::is_kept_by(proofs::KEEPER);
+    slean_lean::server::server::file_worker::early::are_made_by(fast_report::REPORTS);
     use snapshot::{load, save};
     use splice::*;
     slean_lean::reuse::batch::is_done_by(slean_lean::reuse::batch::CutOff {
@@ -20,7 +25,6 @@ pub fn install() {
         save,
         reset,
         arm,
-        arm_kept,
         try_splice,
         save_allowed,
         encode,

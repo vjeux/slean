@@ -7,47 +7,9 @@
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
 use slean_base::names::Name;
+use slean_lean::reuse::shift::{Edit, Moved};
 use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
-
-/// The bytes that differ between two texts: the edit replaced `old[start..old_end]` by
-/// `new[start..new_end]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Edit {
-    pub start: usize,
-    pub old_end: usize,
-    pub new_end: usize,
-}
-
-/// The edit that turns `old` into `new` (the common prefix and suffix left out, the suffix not
-/// overlapping the prefix), or `None` for equal texts.
-pub fn edit(old: &str, new: &str) -> Option<Edit> {
-    let (a, b) = (old.as_bytes(), new.as_bytes());
-    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
-    if start == a.len() && start == b.len() {
-        return None;
-    }
-    let max_suffix = a.len().min(b.len()) - start;
-    let suffix = a
-        .iter()
-        .rev()
-        .zip(b.iter().rev())
-        .take(max_suffix)
-        .take_while(|(x, y)| x == y)
-        .count();
-    Some(Edit {
-        start,
-        old_end: a.len() - suffix,
-        new_end: b.len() - suffix,
-    })
-}
-
-/// How many lines the edit adds (removes, when negative): every later line moves by as many, and
-/// so do the later commands' messages (their columns stay).
-pub fn line_shift(old: &str, new: &str, e: &Edit) -> i64 {
-    let breaks = |s: &[u8]| s.iter().filter(|&&c| c == b'\n').count() as i64;
-    breaks(&new.as_bytes()[e.start..e.new_end]) - breaks(&old.as_bytes()[e.start..e.old_end])
-}
 
 /// The commands an edit replaces, `first..after` among the old text's commands (each command's
 /// byte range runs to the next command's start, its trailing whitespace and comments included;
@@ -76,15 +38,6 @@ pub fn mentions(text: &str, name: &Name) -> bool {
         !text[..i].chars().next_back().is_some_and(ident)
             && !text[i + last.len()..].chars().next().is_some_and(ident)
     })
-}
-
-/// Where the commands below an edit stand, beside where they stood.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Moved {
-    /// On other lines.
-    pub lines: bool,
-    /// At other bytes: on other lines, or on the same below a line that got longer or shorter.
-    pub bytes: bool,
 }
 
 /// Whether the generators of names stand elsewhere where the commands below an edit begin (spec 043 FR38).

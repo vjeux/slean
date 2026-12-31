@@ -17,6 +17,7 @@
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties that are made when they're asked for) may hold positions of its own: [`Rebase::command`] then declines.
 
+use crate::lean::{byte_pos, first_token, same_letters};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::meta_types::NameGenerator;
@@ -42,7 +43,6 @@ use lean_types::prelude::*;
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_lean::lean_name;
-use slean_lean::reuse::lean::{byte_pos, first_token, same_letters};
 use slean_lean::reuse::shift::{LOST, Said, Shift};
 use slean_lean::server::server::references::moved;
 use slean_rt::containers::PersistentArrayExt;
