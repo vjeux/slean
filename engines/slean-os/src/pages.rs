@@ -80,6 +80,15 @@ pub fn is_sparse(at: usize, len: usize) {
     let _ = (at, len);
 }
 
+/// The `len` bytes at `at` are to lie on the large pages that the system may give: many give such only to who asks.
+pub fn on_huge_pages(at: usize, len: usize) {
+    #[cfg(target_os = "linux")]
+    advise(at, len, libc::MADV_HUGEPAGE);
+    // (the other two have no such word)
+    #[cfg(not(target_os = "linux"))]
+    let _ = (at, len);
+}
+
 /// A dump of the process leaves the `len` bytes at `at` out: whoever writes one would read all of them.
 pub fn is_in_no_dump(at: usize, len: usize) {
     #[cfg(target_os = "linux")]

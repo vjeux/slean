@@ -33,20 +33,21 @@ fn given(size: usize) -> bool {
     ok
 }
 
-/// spec 010 FR38: a block of 8 MiB is given where the heap has room for it but could not grow in place
+/// spec 010 FR38: a block that an arena serves is given where the heap has room for it but could not grow in place
 /// before. glibc takes the space of such a block first, then frees what is left of the piece it leaves, and
 /// that free trims the heap's top. A trim threshold below the block's size gives the block's own space back
 /// there, before the block is cut from it, and `malloc` gives nothing with memory to spare.
 #[test]
 fn a_block_is_given_after_the_heap_could_not_grow_in_place() {
     tune_system_heap(MMAP_THRESHOLD_KIB);
-    wall(9 * MIB);
-    // This thread's arena, the second of two, has no room for 8 MiB more, and a free MiB at its end: glibc
+    wall(7 * MIB / 4);
+    // This thread's arena, the second of two, has no room for 1.5 MiB more, and a free piece at its end: glibc
     // gives a new part of it back at once, for the same reason, and asks the main arena, the heap's.
-    for _ in 0..7 {
-        assert!(given(8 * MIB), "this thread's arena holds up to 64 MiB");
+    for _ in 0..31 {
+        assert!(given(2 * MIB), "this thread's arena holds up to 64 MiB");
     }
-    drop(std::hint::black_box(vec![1u8; MIB]));
-    assert!(given(10 * MIB), "past the page, so in a mapping");
-    assert!(given(8 * MIB), "before the page, where the heap grows");
+    assert!(given(MIB));
+    drop(std::hint::black_box(vec![1u8; 256 << 10]));
+    assert!(given(2 * MIB), "past the page, so in a mapping");
+    assert!(given(3 * MIB / 2), "before the page, where the heap grows");
 }

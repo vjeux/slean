@@ -26,7 +26,7 @@ systems	engines/slean-olean/src/file.rs	6
 systems	engines/slean-olean/src/leantar/lgz.rs	1
 systems	engines/slean-olean/src/valid_cache.rs	1
 systems	engines/slean-pages/src/lib.rs	10
-systems	engines/slean-rt-core/src/alloc.rs	12
+systems	engines/slean-rt-core/src/alloc.rs	9
 systems	engines/slean-rt-core/src/heap_sites.rs	1
 systems	engines/slean-rt-core/src/init.rs	3
 systems	engines/slean-rt-core/src/io.rs	8
@@ -106,7 +106,7 @@ at-once	engines/slean-os/src/lib.rs	3
 at-once	engines/slean-os/src/pages.rs	1
 at-once	engines/slean-pack/src/cdn/install.rs	1
 at-once	engines/slean-pages/src/region.rs	1
-at-once	engines/slean-rt-core/src/alloc.rs	4
+at-once	engines/slean-rt-core/src/alloc.rs	3
 at-once	engines/slean-rt-core/src/init.rs	2
 at-once	engines/slean-rt-core/src/task.rs	4
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
