@@ -756,7 +756,12 @@ mod tests {
             seen += 1;
         }
         assert!(same < seen / 100, "{same} of {seen} change no level");
-        assert!(seen > 1_000, "{seen} of {} changes", changes.len());
+        // (at least half of those that are asked: a release's file has more or fewer of them)
+        assert!(
+            2 * seen > changes.len() / EACH,
+            "{seen} of {} changes",
+            changes.len()
+        );
     }
 
     /// A level as it's written in an export, with its parameters' names.
