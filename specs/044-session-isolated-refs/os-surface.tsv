@@ -158,6 +158,7 @@ engines/slean-rt-core/src/alloc.rs	os_free	libc::munmap	process	pages of their o
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_create	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_delete	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	huge_pages_for	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010 FR55)
+engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_getspecific	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	init_heap	libc::pthread_setspecific	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	mi_free	libc::free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	mi_malloc	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
