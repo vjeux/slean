@@ -34,6 +34,49 @@ pub unsafe fn kept<T: Value>(slot: &*mut lean_object) -> T {
     unsafe { borrow::<T>(slot) }.clone()
 }
 
+/// What the variable of a constant in C holds: an object's address or a number.
+#[doc(hidden)]
+pub trait InAVariable: Copy {
+    /// [`sets`].
+    ///
+    /// # Safety
+    /// As there.
+    unsafe fn sets(at: *mut Self, value: Self);
+}
+
+macro_rules! in_a_variable {
+    ($($t:ty: $atomic:ident, $bits:expr;)*) => {$(
+        impl InAVariable for $t {
+            unsafe fn sets(at: *mut $t, value: $t) {
+                use std::sync::atomic::{$atomic, Ordering};
+                // SAFETY: the caller's contract: such a variable, which has the atomic's size and place.
+                unsafe { $atomic::from_ptr(at.cast()) }.store($bits(value), Ordering::Release)
+            }
+        }
+    )*};
+}
+in_a_variable! {
+    *mut lean_object: AtomicPtr, core::convert::identity;
+    u8: AtomicU8, core::convert::identity;
+    u16: AtomicU16, core::convert::identity;
+    u32: AtomicU32, core::convert::identity;
+    u64: AtomicU64, core::convert::identity;
+    usize: AtomicUsize, core::convert::identity;
+    f32: AtomicU32, f32::to_bits;
+    f64: AtomicU64, f64::to_bits;
+}
+
+/// spec 002 FR5: sets the variable that a constant has in C. Another thread may read it at this moment (by an atomic of its size, with `Acquire`): a library that's loaded while others work initializes
+/// its modules beside them. Whoever finds the value there finds all that it leads to.
+///
+/// # Safety
+/// `at` is a constant's variable, which lives as long as the process and is only written by this.
+#[doc(hidden)]
+pub unsafe fn sets<T: InAVariable>(at: *mut T, value: T) {
+    // SAFETY: the caller's contract.
+    unsafe { T::sets(at, value) }
+}
+
 /// Gives up ownership of `v`'s reference, as a raw pointer for C.
 #[doc(hidden)]
 pub fn into_raw<T: Value>(v: T) -> *mut lean_object {
