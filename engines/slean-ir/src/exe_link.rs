@@ -37,7 +37,7 @@ const STATIC_MARK: &str = "-lslean_rt_static";
 const STATIC_LIBS: &[&str] = &["-lStd", "-lInit", STATIC_MARK];
 
 /// The shared library, in the toolchain's `lib/lean` (`.dylib` on macOS, spec 035 FR7; on Windows
-/// the main DLL's import library, the DLLs themselves in the toolchain's `bin`).
+/// an import library, the DLLs themselves in the toolchain's `bin`).
 const SHARED: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.dylib"
 } else if cfg!(windows) {
@@ -46,8 +46,7 @@ const SHARED: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.so"
 };
 
-/// spec 035 FR10 on Windows: slean's five DLLs (in the toolchain's `bin`: the main one holds the
-/// code, the others export the functions it has no room for) and the `-l` flags of their import
+/// spec 035 FR10 on Windows: slean's five DLLs by the names of official Lean's (in the toolchain's `bin`) and the `-l` flags of their import
 /// libraries (in `lib/lean`), all of which a program importing Lean links: each function is
 /// imported from the one DLL that exports it.
 const WINDOWS_DLLS: [(&str, &str); 5] = [
@@ -71,7 +70,7 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
     v
 }
 
-/// The symbols slean's DLLs export, together (spec 035 FR10 on Windows), from the toolchain's
+/// The symbols that slean's DLLs have code or a value for, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
 fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
     let bin = lib_dir.join("..").join("..").join("bin");
@@ -125,6 +124,8 @@ const WITHIN: bool = cfg!(target_os = "linux");
 struct Change {
     /// The static flags' libraries go.
     not_static: bool,
+    /// What comes before Lean's shared libraries, wherever these are named: what's in both is taken from this.
+    before: Vec<String>,
     /// What comes after its arguments.
     more: Vec<String>,
     /// Whether that has slean's own code in it, which calls an unwinder (spec 035 FR45).
@@ -137,6 +138,11 @@ impl Change {
         let mut args: Vec<String> = args.iter().filter(|a| !goes(a)).cloned().collect();
         if self.not_static {
             drop_empty_groups(&mut args);
+        }
+        let is_leans = |a: &String| WINDOWS_DLLS.iter().any(|(_, l)| l == a);
+        match args.iter().position(is_leans) {
+            Some(at) => drop(args.splice(at..at, self.before.iter().cloned())),
+            None => with_files(&mut args, &self.before),
         }
         with_files(&mut args, &self.more);
         args
@@ -304,7 +310,7 @@ fn change(
     let lacks = needed.iter().any(lacks);
     let exe = Command::read(args).writes();
     let what = exe.display().to_string();
-    let mut more = Vec::new();
+    let (mut before, mut more) = (Vec::new(), Vec::new());
     // spec 035 FR51: a program that nothing outside of it asks for Lean's functions by name has what it uses of slean's library within it.
     let library = match static_flags && !on_lean && !exports(args) {
         true => crate::parts::take::Library::of(lib_dir)?,
@@ -336,6 +342,7 @@ fn change(
         more.push(object.display().to_string());
         return Ok(Some(Change {
             not_static: true,
+            before: Vec::new(),
             more,
             unwinds: true,
         }));
@@ -372,8 +379,8 @@ fn change(
         let shim = crate::jit::shim::build_exe_shim(&needed, &what, search, &exe_dir, &has, &link)?;
         if let Some(shim) = shim {
             if cfg!(windows) {
-                // (Windows finds the DLL beside the executable)
-                more.push(
+                // (Windows finds the DLL beside the executable. Lean's have its names, too: those lead to code that isn't compiled for the program.)
+                before.push(
                     crate::jit::shim::import_library(&shim)
                         .display()
                         .to_string(),
@@ -398,6 +405,7 @@ fn change(
     }
     Ok(Some(Change {
         not_static: static_flags,
+        before,
         more,
         unwinds: false,
     }))
@@ -1702,10 +1710,22 @@ pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
         let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let cache = object::read::ReadCache::new(file);
         let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+        // (those that slean has no native code for lie in a section of their own: xtask's `win_dll`)
+        use object::read::ObjectSection as _;
+        let lacks = f.section_by_name(".lacks");
+        let lacks = lacks.map(|s| s.address()..s.address() + s.size());
+        let is_lacked = |e: &object::Export<'_>| {
+            let at = match e.target() {
+                object::ExportTarget::Address { address } => address,
+                _ => return false,
+            };
+            lacks.as_ref().is_some_and(|all| all.contains(&at))
+        };
         let syms: FxSet<String> = f
             .exports()
             .map_err(|e| format!("{}: {e}", path.display()))?
             .filter_map(Result::ok)
+            .filter(|e| !is_lacked(e))
             .filter_map(|e| {
                 e.name()
                     .name()
@@ -2406,6 +2426,45 @@ mod tests {
                 "-lleanshared_2",
                 "-lLake_shared"
             ]
+        );
+    }
+
+    /// spec 035 FR10: on Windows a program's shim comes before Lean's libraries, wherever the command names these: they have its names, too, and a linker takes the first that
+    /// has one.
+    #[test]
+    fn a_shim_comes_before_leans_libraries() {
+        let change = |not_static, before: &[&str]| Change {
+            not_static,
+            before: strs(before),
+            more: strs(&["-L", "/t/lib/lean", "-lleanshared", "-lInit_shared"]),
+            unwinds: false,
+        };
+        let more = ["-L", "/t/lib/lean", "-lleanshared", "-lInit_shared"];
+        let is = |change: Change, args: &[&str], first: &[&str]| {
+            assert_eq!(change.of(&strs(args)), strs(&[first, &more[..]].concat()));
+        };
+        let own = ["a.o", "-lInit_shared", "-lleanshared", "-o", "a.exe"];
+        let shimmed = [
+            "a.o",
+            "shim.dll.a",
+            "-lInit_shared",
+            "-lleanshared",
+            "-o",
+            "a.exe",
+        ];
+        is(change(false, &["shim.dll.a"]), &own, &shimmed);
+        is(change(false, &[]), &own, &own);
+        // (by the static flags, which go, nothing of Lean's is named before what's added)
+        is(
+            change(true, &["shim.dll.a"]),
+            &["a.o", "-lStd", "-lInit", STATIC_MARK],
+            &["a.o", "shim.dll.a"],
+        );
+        // (what stands behind a language is a source)
+        is(
+            change(false, &["shim.dll.a"]),
+            &["-x", "c", "a"],
+            &["-x", "c", "a", "-x", "none", "shim.dll.a"],
         );
     }
 

@@ -27,7 +27,6 @@ mod by_their_names;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
-#[cfg(unix)]
 mod calls_of_c;
 mod circles;
 mod code_exts;
@@ -62,7 +61,6 @@ mod left_tasks;
 mod left_wrongly;
 #[cfg(target_os = "linux")]
 mod linked_beside;
-#[cfg(unix)]
 mod linked_code;
 mod links;
 mod loaded_later;
@@ -8053,7 +8051,6 @@ fn step_155(check: &Check) -> Result<(), String> {
 }
 
 /// Step 156 of [`run`].
-#[cfg(unix)]
 fn step_156(check: &Check) -> Result<(), String> {
     // 156. Another code below a precompiled library, whose own file stays the same (spec 031 FR140): see [`linked_code`].
     let dir = check.scratch.join("linked-code");
@@ -8111,7 +8108,6 @@ fn step_167(check: &Check) -> Result<(), String> {
 }
 
 /// Step 158 of [`run`].
-#[cfg(unix)]
 fn step_158(check: &Check) -> Result<(), String> {
     // 158. Modules that call C code of their package (spec 003 FR26): see [`calls_of_c`].
     let dir = check.scratch.join("calls-of-c");
@@ -9007,11 +9003,9 @@ const STEPS: &[Step] = &[
     (154, step_154),
     #[cfg(unix)]
     (155, step_155),
-    #[cfg(unix)]
     (156, step_156),
     #[cfg(unix)]
     (157, step_157),
-    #[cfg(unix)]
     (158, step_158),
     #[cfg(target_os = "linux")]
     (160, step_160),

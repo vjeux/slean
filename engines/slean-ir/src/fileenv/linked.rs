@@ -19,7 +19,7 @@ use crate::init_order::{self, Init};
 use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::meant::{self, Had, Meant, Modules, Named, RENAME, with_unboxed};
-use crate::name::{IrPhases, LEANS, Owner};
+use crate::name::{IrPhases, LEANS, Owner, all_of_leans};
 use crate::types::{Callable as _, Signature};
 use slean_base::name;
 use slean_pack::held::Held;
@@ -195,7 +195,7 @@ impl Linked {
         };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
         if self.own.is_empty() && whole.is_none() {
-            for root in LEANS.map(Name::from) {
+            for root in all_of_leans() {
                 if FileEnv::has_module(dirs, &root) {
                     self.files.load_module(&root, dirs)?;
                 }

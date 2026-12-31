@@ -303,3 +303,37 @@ fn the_rest_of_a_module_has_nothing_of_rusts() {
     assert!(whole.iter().all(|s| defined.contains(*s)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 035 FR10: a constant of `Lean`'s or `Lake`'s that Rust lacks is in an object besides, with its value and with what that is made of; nothing that Rust has is in there, no
+/// constant of `Init` or `Std` (which is in the object of its module), and no function that nobody needs.
+#[test]
+fn the_constants_that_rust_lacks_are_in_one_object() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let toolchain = slean_base::toolchain::Toolchain::at(&sysroot);
+    slean_ir::abi::load_toolchain(&toolchain).expect("load libleanshared");
+    let dir = std::env::temp_dir().join(format!("slean-constants-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let search = [sysroot.join("lib/lean")];
+    // (Rust has all but two of them here)
+    let lacked = ["l_Lean_NameSet_empty", "l_Lake_BuildType_instToString"];
+    let all = slean_ir::jit::leans::exported(&search).unwrap();
+    let mut there: slean_ir::code::FxSet<String> = all.into_iter().map(|e| e.symbol).collect();
+    assert!(lacked.iter().all(|s| there.remove(*s)));
+    there.remove("l_Array_range");
+    let made = slean_ir::jit::rest::constants(&there, &search, &dir).unwrap();
+    let defined: HashSet<String> = made.iter().flat_map(|o| object_symbols(o).0).collect();
+    assert!(lacked.iter().all(|s| defined.contains(*s)), "{defined:?}");
+    assert!(
+        !defined
+            .iter()
+            .any(|s| there.contains(s) || s == "l_Array_range")
+    );
+    // (and where it has all, nothing's made)
+    there.extend(lacked.map(str::to_string));
+    assert!(
+        slean_ir::jit::rest::constants(&there, &search, &dir)
+            .unwrap()
+            .is_empty()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

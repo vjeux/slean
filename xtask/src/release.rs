@@ -311,12 +311,17 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
             }
         }
     }
-    Ok(())
+    let small = Path::new("lib/lean").join(crate::win_dll::SMALL);
+    let small = small.join(crate::win_dll::BENEATH);
+    match dir.join(&small).is_file() {
+        true => Ok(()),
+        false => Err(format!("spec 035 FR10: no {}", small.display())),
+    }
 }
 
 /// spec 035 FR10 (Windows): copies into the release `stage` the toolchain's DLLs that are slean's (each
-/// exports the binary's entry point: `libleanshared.dll`, which holds the code, and the export DLLs
-/// beside it) into `bin`, and its import libraries (`lib/lean/*.dll.a`) into `lib/lean`; returns
+/// exports the binary's entry point: the one that holds the code, and those by the names of official Lean's) into `bin`, its import libraries
+/// (`lib/lean/*.dll.a`) into `lib/lean`, and there the small one that `lean.exe` loads ([`crate::win_dll`]); returns
 /// how many DLLs. A toolchain with none fails: its release would link nothing.
 fn stage_windows_libs(toolchain: &Path, stage: &Path) -> Result<usize, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
@@ -344,6 +349,11 @@ fn stage_windows_libs(toolchain: &Path, stage: &Path) -> Result<usize, String> {
             std::fs::copy(e.path(), &to).map_err(|err| io(&e.path(), err))?;
         }
     }
+    let small = Path::new("lib/lean").join(crate::win_dll::SMALL);
+    std::fs::create_dir_all(stage.join(&small)).map_err(|e| io(&stage.join(&small), e))?;
+    let small = small.join(crate::win_dll::BENEATH);
+    std::fs::copy(toolchain.join(&small), stage.join(&small))
+        .map_err(|e| io(&toolchain.join(&small), e))?;
     Ok(dlls)
 }
 
@@ -2904,7 +2914,7 @@ fn smoke(
         ),
     ]);
     // On Windows once its libraries are slean's DLLs (spec 035 FR10): the executable loads
-    // `libleanshared.dll` and the export DLLs from the toolchain's `bin`, first on its `PATH`.
+    // them from the toolchain's `bin`, first on its `PATH`.
     if cfg!(unix) || windows_libs_are_sleans(tc).is_ok() {
         steps.extend([
             (

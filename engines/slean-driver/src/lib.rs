@@ -174,7 +174,10 @@ fn library_objects(args: &[String]) -> Result<(), String> {
     let there = std::fs::read_to_string(there).map_err(|e| format!("{there}: {e}"))?;
     let there = there.lines().map(str::to_string).collect();
     let search = [std::path::PathBuf::from(search)];
-    for object in slean_ir::jit::rest::objects(&there, &search, std::path::Path::new(dir))? {
+    let dir = std::path::Path::new(dir);
+    let mut objects = slean_ir::jit::rest::objects(&there, &search, dir)?;
+    objects.extend(slean_ir::jit::rest::constants(&there, &search, dir)?);
+    for object in objects {
         println!("{}", object.display());
     }
     Ok(())
