@@ -1698,6 +1698,7 @@ fn a_desk_lets_go() {
     a_desk_leaves();
     // (what a deep piece used of the stack)
     crate::stack_overflow::give_back_stack();
+    crate::second_stack::give_back();
     crate::alloc::collect_all_free();
 }
 
