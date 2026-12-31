@@ -265,11 +265,15 @@ pub fn instantiate_value_level_params(
     });
     Ok(r)
 }
+/// `(← get).messages.loggedKinds.contains kind`
+pub(crate) fn has_logged_kind(m: &CoreM<'_>, kind: &Name) -> bool {
+    slean_base::step::spoils("which kinds of messages there were");
+    m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind))
+}
 /// `logMessageKind kind`: `true` the first time `kind` is logged.
 pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
-    slean_base::step::spoils("which kinds of messages there were");
     let kind = &kind;
-    if m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind)) {
+    if has_logged_kind(m, kind) {
         return Ok(false);
     }
     // `modify fun s => { s with messages.loggedKinds := s.messages.loggedKinds.insert kind }`, in

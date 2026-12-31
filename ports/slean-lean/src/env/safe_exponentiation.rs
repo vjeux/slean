@@ -16,6 +16,17 @@ crate::builtin_options! {
         "maximum value for which exponentiation operations are safe to evaluate. When an exponent is a value greater than this threshold, the exponentiation will not be evaluated, and a warning will be logged. This helps to prevent the system from becoming unresponsive due to excessively large computations.";
 }
 
+/// `` `unsafe.exponentiation ``: the kind of `checkExponent`'s message.
+fn unsafe_exponentiation() -> Name {
+    let first = Name::str(Name::anonymous(), LString::new("unsafe"));
+    Name::str(first, LString::new("exponentiation"))
+}
+
+/// Whether the declaration was warned of an exponent already, and so isn't warned of another one.
+pub(crate) fn has_warned(m: &CoreM<'_>) -> bool {
+    crate::env::core_m_ops::has_logged_kind(m, &unsafe_exponentiation())
+}
+
 /// `checkExponent n warning`: `n ≤ exponentiation.threshold` (the option's access recorded);
 /// above it, `false` and at most one `unsafe.exponentiation` warning in the message log. From
 /// v4.37 also `false`, with its own warning, when `n` does not fit in 32 bits (the runtime's
@@ -30,11 +41,7 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
         return Ok(true);
     }
     // `pure warning <&&> logMessageKind `unsafe.exponentiation`
-    let kind = Name::str(
-        Name::str(Name::anonymous(), LString::new("unsafe")),
-        LString::new("exponentiation"),
-    );
-    if warning && crate::env::core_m_ops::log_message_kind(m, kind)? {
+    if warning && crate::env::core_m_ops::log_message_kind(m, unsafe_exponentiation())? {
         // `logWarning s!"…"`: the string coerced to `MessageData` (`ofFormat ∘ format`)
         let s = if n > threshold {
             format!(

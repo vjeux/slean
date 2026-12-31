@@ -1172,16 +1172,16 @@ struct Noted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
-    /// The first exponent past `exponentiation.threshold` the call met where `checkExponent` warns (a
+    /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
-    exponent: Option<slean_term::Natural>,
+    exponents: super::Exponents,
 }
 
 impl Noted {
     fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Noted {
         Noted {
             zeta_delta: super::take_zeta_delta_fvars(chk),
-            exponent: chk.ctx.exponent_warning.take(),
+            exponents: std::mem::take(&mut chk.ctx.exponents),
         }
     }
 
@@ -1189,7 +1189,7 @@ impl Noted {
         for x in self.zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x);
         }
-        super::warn_of_exponent(m, self.exponent)
+        self.exponents.tell(m)
     }
 }
 
@@ -1890,7 +1890,7 @@ fn native_stop(
         defeq_stop,
         search_error,
         assigned_until_then,
-        exponent_warning: None,
+        exponents: super::Exponents::default(),
         custom_unfold_err: None,
         exception,
     }))

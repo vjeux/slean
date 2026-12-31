@@ -1154,10 +1154,9 @@ pub(super) struct MetaCtx<'a> {
     ended_by: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// The exception a type class search of the question ended with.
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
-    /// The first exponent past `exponentiation.threshold` that native `reduce_nat` / `eval_nat` met, flushed through
-    /// `check_exponent` to emit Lean's warning: Lean warns of one in a declaration (`logMessageKind`), and unfolding
-    /// `2 ^ n` step by step meets `n` of them.
-    exponent_warning: Option<Natural>,
+    exponents: Exponents,
+    /// `Core.Context.isRecordingDeps` where the engine stands: within a type class resolution, its own or Meta's.
+    is_recording: bool,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: Depth,
@@ -1745,7 +1744,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             }
         };
         if !within && warn {
-            chk.ctx.exponent_warning.get_or_insert_with(|| n.clone());
+            let (is_recording, met) = (chk.ctx.is_recording, &mut chk.ctx.exponents);
+            if met.warning.is_none() {
+                met.warning = Some(n.clone());
+                met.panics += usize::from(is_recording);
+            }
         }
         within
     }
@@ -1759,12 +1762,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
-        usize::from(chk.ctx.exponent_warning.is_some())
+        usize::from(chk.ctx.exponents.warning.is_some())
     }
 
     fn log_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
         if mark == 0 {
-            chk.ctx.exponent_warning = None;
+            chk.ctx.exponents.warning = None;
         }
     }
 
@@ -2709,12 +2712,14 @@ impl ReduceCtx for MetaCtx<'_> {
         let reads = chk.ctx.unkeyed_reads();
         let stop = chk.ctx.defeq_stop.get();
         let tiers = chk.ctx.meta_tiers.take();
+        let exponents = std::mem::take(&mut chk.ctx.exponents);
         let limit = std::mem::take(&mut chk.ctx.max_heartbeats);
         let realized = std::mem::take(&mut chk.ctx.imported.borrow_mut().fun_infos);
         let r = slean_meta_arena::unnamed(chk, k);
         chk.ctx.imported.borrow_mut().fun_infos = realized;
         chk.ctx.max_heartbeats = limit;
         chk.ctx.meta_tiers = tiers;
+        chk.ctx.exponents = exponents;
         chk.ctx.defeq_stop.set(stop);
         chk.ctx.opts.reads.set(reads.options);
         chk.ctx.unfolds_asked.set(reads.unfolds);
@@ -5267,7 +5272,7 @@ struct NativeEffects {
     /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
     /// rollbacks Lean itself makes for that exception (spec 023 FR102).
     assigned_until_then: Option<Box<WriteBack>>,
-    exponent_warning: Option<Natural>,
+    exponents: Exponents,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
     exception: Option<MetaException>,
@@ -5308,13 +5313,34 @@ fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::impor
     trace.into_trace(m)
 }
 
-/// `checkExponent`'s warning of `n`, the first exponent past `exponentiation.threshold` that the engine met: a declaration has one
-/// (`logMessageKind`).
-fn warn_of_exponent(m: &mut MetaM<'_>, n: Option<Natural>) -> crate::meta::imports::MetaResult<()> {
-    if let Some(n) = n {
-        crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
+/// What `checkExponent` says of the exponents past `exponentiation.threshold` that native `reduce_nat` / `eval_nat` met, for Meta to say once the question is over. It warns of one in a
+/// declaration (`logMessageKind`): unfolding `2 ^ n` step by step meets `n` of them. Its `logWarning` asks for the options, and Lean panics where that's done while reads are recorded
+/// (`checkedOptions`). A comparison that fails takes its warning with it, not what was printed: the next one warns, and may panic, again.
+#[derive(Default)]
+pub(super) struct Exponents {
+    warning: Option<Natural>,
+    /// How many warnings were given while reads were recorded, those included that were taken back.
+    panics: usize,
+}
+
+impl Exponents {
+    fn tell(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        use crate::env::safe_exponentiation::{check_exponent, has_warned};
+        use lean_types::lean::core_m::ContextApi as _;
+        if self.panics > 0 && !has_warned(m.inner()) {
+            let ctx = m.inner().ctx().clone();
+            // (where reads are recorded for Meta itself, the warning that's left panics by itself below)
+            let by_itself = usize::from(self.warning.is_some() && ctx.is_recording_deps());
+            let ctx = ctx.with_is_recording_deps(true);
+            for _ in by_itself..self.panics {
+                crate::env::core_m_ops::checked_options(&ctx);
+            }
+        }
+        if let Some(n) = self.warning {
+            check_exponent(m.inner_mut(), (&n).into(), true)?;
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
@@ -5328,7 +5354,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let mut eff = *eff;
-    warn_of_exponent(m, eff.exponent_warning.take())?;
+    std::mem::take(&mut eff.exponents).tell(m)?;
     flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
@@ -5449,7 +5475,7 @@ fn stash_native_effects(
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
     let has_zd = !zeta_delta_fvars.is_empty();
-    let exponent_warning = chk.ctx.exponent_warning.take();
+    let exponents = std::mem::take(&mut chk.ctx.exponents);
     if defeq_stop.is_some()
         || search_error.is_some()
         || custom_unfold_err.is_some()
@@ -5457,7 +5483,8 @@ fn stash_native_effects(
         || has_diag
         || has_axioms
         || has_zd
-        || exponent_warning.is_some()
+        || exponents.warning.is_some()
+        || exponents.panics > 0
     {
         let trace = std::mem::take(&mut chk.ctx.trace);
         let trace = traced::Traced::of(chk, trace);
@@ -5488,7 +5515,7 @@ fn stash_native_effects(
                 defeq_stop,
                 search_error,
                 assigned_until_then,
-                exponent_warning,
+                exponents,
                 custom_unfold_err,
                 exception: None,
             }));
@@ -6127,7 +6154,8 @@ fn new_meta_ctx<'a>(
         defeq_stop: Cell::new(None),
         ended_by: Cell::new(None),
         search_error: None,
-        exponent_warning: None,
+        exponents: Exponents::default(),
+        is_recording: lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()),
         rec_depth: Depth::of_recursion(m.inner().ctx()),
         pending,
         synth_memo: None,
@@ -6626,6 +6654,7 @@ fn in_realization<'c, T>(
             )),
             synth_memo = None,
             recorded_reads = Cell::new(0),
+            is_recording = false,
             env = env,
         }
     });
