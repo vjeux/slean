@@ -3916,6 +3916,20 @@ pub fn eval_const(
     const_name: &Name,
     check_meta: bool,
 ) -> StrExcept {
+    eval_const_as(env, opts, const_name, None, check_meta)
+}
+
+/// [`eval_const`] for a caller who takes the value for one of type `ty`, where it says so: a constant whose code builds such a one from literals is read off that (spec 015 FR129).
+pub fn eval_const_as(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    const_name: &Name,
+    ty: Option<&Expr>,
+    check_meta: bool,
+) -> StrExcept {
+    lean_obj::import! {
+        fn slean_literal_const(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, c: &Name, ty: &Expr) -> LOption<Obj> = "slean_literal_const";
+    }
     use lean_types::init::prelude::{ExceptApi, ExceptView};
     let eval = || {
         if check_meta {
@@ -3927,7 +3941,11 @@ pub fn eval_const(
                 return StrExcept::error(a0.clone());
             }
         }
-        lean_types::externs::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
+        let literal = ty.map(|ty| slean_literal_const(env, opts, const_name, ty));
+        match literal.as_ref().and_then(LOption::get) {
+            Some(value) => StrExcept::ok(value.clone()),
+            None => lean_types::externs::lean::environment::eval_const_core(env, opts, const_name),
+        }
     };
     // spec 044 FR18
     match crate::env::made_of::evaluates(const_name) {

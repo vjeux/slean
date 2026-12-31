@@ -1099,7 +1099,7 @@ fn mk_m_act(
     if crate::meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)? {
         let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), e2, bang)?;
         let check_meta = eval_check_meta(m);
-        let mf = eval_const(m, &decl, check_meta)?;
+        let mf = eval_const(m, &decl, None, check_meta)?;
         return Ok(Some(eval_action(eval_monadic(mc, None, mf), None)));
     }
     let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
@@ -1122,7 +1122,7 @@ fn mk_m_act(
     )?;
     let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
     let check_meta = eval_check_meta(m);
-    let mf = eval_const(m, &decl, check_meta)?;
+    let mf = eval_const(m, &decl, None, check_meta)?;
     Ok(Some(eval_action(
         eval_monadic(mc, Some(repr), mf),
         Some(e_type),
@@ -1203,7 +1203,7 @@ fn mk_act(
     };
     let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
     let check_meta = eval_check_meta(m);
-    let v = eval_const(m, &decl, check_meta)?;
+    let v = eval_const(m, &decl, None, check_meta)?;
     let r = repr.to_message_data(v);
     let ty = m.inner_mut().infer_type(e)?;
     Ok(eval_action(eval_pure(r), Some(ty)))

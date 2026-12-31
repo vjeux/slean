@@ -12,6 +12,7 @@
 //! contexts and stub declarations) is the few audited blocks left.
 mod ahead;
 pub mod dynlib;
+mod literal;
 mod runtime;
 
 use slean_base::code_exts::CodeExt;
@@ -3472,7 +3473,7 @@ unsafe fn run_mod_init(sym: Obj, which: &dyn Fn(*const std::ffi::c_void) -> usiz
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 13] {
+pub fn entry_points() -> [*const (); 14] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -3485,6 +3486,7 @@ pub fn entry_points() -> [*const (); 13] {
         slean_library_has as *const (),
         slean_init_ran as *const (),
         slean_late_modules as *const (),
+        literal::slean_literal_const as *const (),
         // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),

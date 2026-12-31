@@ -31,6 +31,7 @@ const BINARY_ONLY: &[&str] = &[
     "slean_run_init_of",
     "slean_run_mod_init",
     "slean_library_load",
+    "slean_literal_const",
     "lean_dynlib_load",
     "lean_dynlib_get",
     "lean_dynlib_symbol_run_as_init",

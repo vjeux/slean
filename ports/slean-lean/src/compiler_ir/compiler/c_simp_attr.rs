@@ -17,6 +17,11 @@ pub fn state_switch(s: State) -> State {
         .update_thm_names(|names| SMap::<Name, Obj>::from_obj(names).switch().into_obj())
 }
 
+/// Whether a `@[csimp]` theorem of `env` puts another constant in the place of `n`.
+pub fn is_replaced(env: &LeanEnvironment, n: &Name) -> bool {
+    state(env.clone()).map().find(n).is_some()
+}
+
 /// `CSimp.ext.getState env`.
 fn state(env: LeanEnvironment) -> State {
     let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(

@@ -72,7 +72,7 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same: the options | `ports/slean-lean/src/env/session_base.rs` `Notes::has` | `461eeb9f` |
 | `Known.makes`: what's noted of a state | `ports/slean-lean/src/env/made_of.rs` `making` | `42b66d9a` |
 | `Own.asks`: what it evaluates is listed | `ports/slean-lean/src/env/made_of.rs` `evaluates` | `7b428a9f` |
-| the same, where it's evaluated | `ports/slean-lean/src/env/environment.rs` `eval_const` | `281d8cbc` |
+| the same, where it's evaluated | `ports/slean-lean/src/env/environment.rs` `eval_const_as` | `23af88f4` |
 | `Known.is`, `Known.right` | `engines/slean-ir/src/fixed.rs` `is_everyones` | `743838dc` |
 | the same, of all that was evaluated | `ports/slean-ir-capi/src/lib.rs` `slean_ir_are_everyones` | `7177717a` |
 | `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `c7970415` |
