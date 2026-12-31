@@ -2811,6 +2811,7 @@ slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test 
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
 slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
 slean-lean	env::raw_fields	UNMARKED	lock	session-scoped	a SessionLocal: the addresses of the texts of files whose commands' reads each session records and that no mark in their header says it of (spec 043 FR20): numbers, no Lean object
+slean-os	large_blocks	ABOVE	atomic	process	from which size on what a block of the C library's has goes back to the system when it's freed (spec 010 FR125): set with its thresholds, as the process begins
 slean-os	late	ROOM	atomic	process	where the process's memory lies that's made when it's read, and how much it has (spec 017 FR83): written once, addresses alone
 slean-os	late	HANDLER	static	immutable	the runtime's signal handler for such reads, registered once at start-up: the same whatever ran before
 slean-os	late	MAKER	static	immutable	who makes the bytes that are read there, registered once: the same whatever ran before

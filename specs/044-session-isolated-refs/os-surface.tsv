@@ -396,7 +396,6 @@ engines/slean-rt-core/src/uv/udp_ev.rs	ip6_scope_id	libc::if_nametoindex	process
 engines/slean-rt-core/src/uv/udp_ev.rs	recvmsg	libc::recvmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt-core/src/alloc.rs	huge_hint	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	write_stderr	libc::write	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
 engines/slean-rt-core/src/init.rs	slean_link_trap	eprintln!	process	a symbol the link left unresolved: the binary is broken (never in a correct build)
 engines/slean-rt-core/src/io.rs	Stream::clear_eof	libc::clearerr	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
