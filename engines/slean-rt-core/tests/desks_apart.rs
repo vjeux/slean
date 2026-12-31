@@ -67,11 +67,15 @@ fn sleep(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
 }
 
-/// A nap in one of many pieces that begin at `from`, as long as these have taken less than 8 s together: it takes longer than it's asked for, on GitHub's Macs some 17 ms.
-fn nap(from: Instant, ms: u64) {
-    if from.elapsed() < Duration::from_secs(8) {
+/// A nap in one of many pieces, as long as it isn't `until` yet: it takes longer than it's asked for, on GitHub's Macs some 17 ms.
+fn nap(until: Instant, ms: u64) {
+    if Instant::now() < until {
         sleep(ms);
     }
+}
+
+fn in_secs(n: u64) -> Instant {
+    Instant::now() + Duration::from_secs(n)
 }
 
 fn cpu() -> f64 {
@@ -480,8 +484,9 @@ fn case() {
                 let d = done.clone();
                 let one = later(Kind::ranked(1), move || {
                     let needs = |i: usize| (i >= 1).then(|| (i - 1) / 2);
+                    let until = in_secs(1);
                     let f = |_: &mut (), i: usize| {
-                        sleep(if i % 2 == 0 { 3 } else { 1 });
+                        nap(until, if i % 2 == 0 { 3 } else { 1 });
                         d.fetch_add(1, SeqCst);
                     };
                     desks::steps(Kind::ranked(1), 100, needs, || (), f);
@@ -983,8 +988,9 @@ fn case() {
                 let d = done.clone();
                 let one = later(Kind::ranked(1), move || {
                     let needs = |i: usize| (i >= 1).then(|| (i - 1) / 2);
+                    let until = in_secs(1);
                     let f = |_: &mut (), i: usize| {
-                        sleep(if i % 2 == 0 { 3 } else { 1 });
+                        nap(until, if i % 2 == 0 { 3 } else { 1 });
                         d.fetch_add(1, SeqCst);
                     };
                     desks::steps(Kind::ranked(1), 100, needs, || (), f);
@@ -1427,10 +1433,10 @@ fn case() {
                         let me = here();
                         let ids = Mutex::new(Vec::new());
                         ids.lock().unwrap().push(me);
-                        let from = Instant::now();
+                        let until = in_secs(8);
                         each(4000, |i| {
                             begun2.fetch_add(1, SeqCst);
-                            nap(from, 2);
+                            nap(until, 2);
                             if i > 100 && WAITS_IN_B.with(Cell::get) {
                                 overflow();
                             }
@@ -1711,9 +1717,9 @@ fn case() {
                     *to.lock().unwrap() = Some(later(Kind::default(), move || {
                         let me = here();
                         b2.store(true, SeqCst);
-                        let from = Instant::now();
+                        let until = in_secs(8);
                         each(4000, |_| {
-                            nap(from, 1);
+                            nap(until, 1);
                             if here() != me {
                                 sleep(300);
                                 overflow();
