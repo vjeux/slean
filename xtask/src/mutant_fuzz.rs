@@ -1044,13 +1044,18 @@ fn again_by_the_clock(
 /// How many heartbeats both sides are given to say it once more ([`again_with_more_heartbeats`]): twenty times as many as they have by themselves.
 const MANY_HEARTBEATS: u64 = 20 * 200_000;
 
-/// `first`, what comparing the two came to; but where they said something else, both to their end, and one of them came to a limit of heartbeats on its
-/// way, `ask` compares them with [`MANY_HEARTBEATS`]. If they say the same then, that limit alone was in the way: it ends stock Lean's search, say, before
-/// that comes to `simp`'s limit of steps, and slean's behind it (spec 001 FR5: they aren't counted alike). Any other answer leaves the first one as it is.
-/// (A command that says itself how many it wants has as many as before.)
+/// `first`, what comparing the two came to; but where they said something else, both to their end, `with_many` compares them with [`MANY_HEARTBEATS`]. If
+/// they say the same then, a limit of heartbeats alone was in the way: it ends stock Lean's search, say, before that comes to `simp`'s limit of steps, and
+/// slean's behind it (spec 001 FR5: they aren't counted alike). Any other answer leaves the first one as it is. (A command that says itself how many it wants
+/// has as many as before.)
+///
+/// Not everybody says that a limit was reached: Lean 4.35's `grind?` gives up on what it was about to suggest, and that's all. So where neither side tells
+/// of one, they're compared `as_it_is` once more first, and what they say has to be the same as before on each side. (Else a difference that only comes now
+/// and then would be taken for a limit's.)
 fn again_with_more_heartbeats(
     first: Verdict,
-    ask: impl FnOnce() -> Result<Verdict, String>,
+    as_it_is: impl FnOnce() -> Result<Verdict, String>,
+    with_many: impl FnOnce() -> Result<Verdict, String>,
 ) -> Result<Verdict, String> {
     let Verdict::Different { reference, slean } = &first else {
         return Ok(first);
@@ -1060,13 +1065,17 @@ fn again_with_more_heartbeats(
         lines.any(slean_oracle::deferred::is_a_limit_reached)
     };
     let ended = |said: &Ran| matches!(said.0, End::Code(_));
-    let may_be_it = ended(reference) && ended(slean) && !slean.1.contains("PANIC");
-    let only_slean = !limit(reference);
-    let may_be_it = may_be_it && (limit(slean) || !only_slean);
-    Ok(match may_be_it && ask()? == Verdict::Same {
-        true => Verdict::Heartbeats { only_slean },
-        false => first,
-    })
+    if !ended(reference) || !ended(slean) || slean.1.contains("PANIC") {
+        return Ok(first);
+    }
+    let only_slean = !limit(reference) && limit(slean);
+    let is_told_of = limit(reference) || only_slean;
+    Ok(
+        match (is_told_of || as_it_is()? == first) && with_many()? == Verdict::Same {
+            true => Verdict::Heartbeats { only_slean },
+            false => first,
+        },
+    )
 }
 
 /// Case `k` of `seed`.
@@ -1211,7 +1220,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         // (they take their time, and hardly any case comes so far)
         let with_many = || ask(&more, timeout * 10);
         let first = again_by_the_clock(&c.mutant, as_it_is()?, as_it_is)?;
-        let verdict = match again_with_more_heartbeats(first, with_many)? {
+        let verdict = match again_with_more_heartbeats(first, as_it_is, with_many)? {
             Verdict::Different { reference, slean }
                 if is_known(&c.file, &c.edit, &reference, &slean) =>
             {
@@ -1459,8 +1468,8 @@ mod tests {
         }
     }
 
-    /// spec 040 FR125: where the two differ and one came to a limit of heartbeats, they're asked once more with many. What they say alike then is counted apart;
-    /// all else stays the difference that it was, and one without a limit isn't asked again, nor a crash or a panic of slean's.
+    /// spec 040 FR125: where the two differ, they're asked once more with many heartbeats. What they say alike then is counted apart; all else stays the
+    /// difference that it was. Where neither tells of a limit, they have to say the same twice before that. A crash or a panic of slean's isn't asked again.
     #[test]
     fn a_limit_that_was_in_the_way_is_found_by_more_heartbeats() {
         let limit = "f.lean:9:0: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (200000) has been reached";
@@ -1468,42 +1477,68 @@ mod tests {
         let warning = "f.lean:8:2: warning: declaration uses `sorry`";
         let theirs = says(1, &[warning, limit].join("\n"));
         let ours = says(1, &[steps, warning].join("\n"));
-        let again = |a: &Ran, b: &Ran, with_many: Verdict| {
-            let asked = std::cell::Cell::new(false);
-            let ask = || {
-                asked.set(true);
-                Ok(with_many)
-            };
+        // (what comes of it, and which of the two questions were asked)
+        let again = |a: &Ran, b: &Ran, as_before: Verdict, with_many: Verdict| {
+            let asked = std::cell::Cell::new((false, false));
             let first = told(a.clone(), b.clone());
             assert!(differs(told(a.clone(), b.clone())), "{a:?} {b:?}");
-            let v = again_with_more_heartbeats(first, ask).unwrap();
-            (v, asked.get())
+            let v = again_with_more_heartbeats(
+                first,
+                || {
+                    asked.set((true, false));
+                    Ok(as_before)
+                },
+                || {
+                    asked.set((asked.get().0, true));
+                    Ok(with_many)
+                },
+            );
+            (v.unwrap(), asked.get())
         };
-        let apart = |only_slean| (Verdict::Heartbeats { only_slean }, true);
-        assert_eq!(again(&theirs, &ours, Verdict::Same), apart(false));
-        assert_eq!(again(&ours, &theirs, Verdict::Same), apart(true));
-        for other in [
-            Verdict::Unfinished,
-            Verdict::Varies,
-            Verdict::Heartbeats { only_slean: true },
-            told(says(1, "a"), says(1, "b")),
-        ] {
-            let (v, asked) = again(&theirs, &ours, other);
-            assert!(differs(v) && asked);
+        let apart = |only_slean, asked| (Verdict::Heartbeats { only_slean }, asked);
+        let same = || Verdict::Same;
+        assert_eq!(
+            again(&theirs, &ours, same(), same()),
+            apart(false, (false, true))
+        );
+        assert_eq!(
+            again(&ours, &theirs, same(), same()),
+            apart(true, (false, true))
+        );
+        let others = || {
+            [
+                Verdict::Unfinished,
+                Verdict::Varies,
+                Verdict::Heartbeats { only_slean: true },
+                told(says(1, "a"), says(1, "b")),
+            ]
+        };
+        for other in others() {
+            let (v, asked) = again(&theirs, &ours, same(), other);
+            assert!(differs(v) && asked == (false, true));
+        }
+        // Nobody tells of a limit.
+        let silent = says(1, warning);
+        let as_before = || told(ours.clone(), silent.clone());
+        let first = again(&ours, &silent, as_before(), same());
+        assert_eq!(first, apart(false, (true, true)));
+        for other in others() {
+            let (v, asked) = again(&ours, &silent, as_before(), other);
+            assert!(differs(v) && asked == (true, true));
+        }
+        for other in others().into_iter().chain([Verdict::Same]) {
+            let (v, asked) = again(&ours, &silent, other, same());
+            assert!(differs(v) && asked == (true, false));
         }
         let panics = says(1, &format!("{}\nPANIC at f M:1:2: no", ours.1));
         let crash = (End::Crash, ours.1.clone());
-        for (a, b) in [
-            (&ours, &says(1, warning)),
-            (&theirs, &panics),
-            (&theirs, &crash),
-            (&theirs, &never()),
-        ] {
-            let (v, asked) = again(a, b, Verdict::Same);
-            assert!(differs(v) && !asked, "{a:?} {b:?}");
+        for b in [&panics, &crash, &never()] {
+            let (v, asked) = again(&theirs, b, same(), same());
+            assert!(differs(v) && asked == (false, false), "{b:?}");
         }
+        let never_asked = || unreachable!();
         assert_eq!(
-            again_with_more_heartbeats(Verdict::Same, || unreachable!()),
+            again_with_more_heartbeats(Verdict::Same, never_asked, never_asked),
             Ok(Verdict::Same)
         );
     }
