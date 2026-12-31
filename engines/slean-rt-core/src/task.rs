@@ -2974,6 +2974,35 @@ pub(crate) mod tests {
         assert!(out.status.success(), "{}: {said}", out.status);
     }
 
+    /// The process forks while another thread has what `takes` gives, and the new process does `then` and ends.
+    #[cfg(unix)]
+    pub(crate) fn forks_beside<Has>(takes: impl FnOnce() -> Has + Send, then: impl FnOnce()) {
+        let has_it = AtomicBool::new(false);
+        slean_base::sync::scope(|s| {
+            s.spawn(|| {
+                let _has = takes();
+                has_it.store(true, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            });
+            while !has_it.load(Ordering::SeqCst) {
+                core::hint::spin_loop();
+            }
+            // SAFETY: the new process has this thread alone, and ends here. It has ten seconds for what takes it no time.
+            let child = unsafe { libc::fork() };
+            if child == 0 {
+                // SAFETY: as said.
+                unsafe { libc::alarm(10) };
+                then();
+                // SAFETY: as said.
+                unsafe { libc::_exit(0) };
+            }
+            let mut how = 1;
+            // SAFETY: this test's child.
+            let ended = unsafe { libc::waitpid(child, &mut how, 0) };
+            assert_eq!((ended, how), (child, 0), "it stands still");
+        });
+    }
+
     /// A closure that calls `f`.
     fn closure(f: fn() -> usize) -> *mut lean_object {
         extern "C" fn call(f: *mut lean_object, _: *mut lean_object) -> *mut lean_object {

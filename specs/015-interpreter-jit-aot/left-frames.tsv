@@ -350,7 +350,11 @@ slean-rt-core	making	CALLS	thread-local	apart	around slean's own work: making ob
 slean-rt-core	making	ON	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	making	SCOPES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	given	FORKS	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
-slean-rt-core	making::knows_of_forks	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	making	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	forks	FORKS	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	alloc	HAS_BIG	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	memcheck	HAS_QUARANTINE	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	memcheck	HAS_SITES	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone

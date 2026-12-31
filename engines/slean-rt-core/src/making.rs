@@ -18,7 +18,8 @@
 use crate::alloc::{close, thread_id};
 use slean_base::sync::{Condvar, Holding, Mutex, MutexGuard, comes_soon, holding, wait_until};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst, fence};
+use std::mem::ManuallyDrop;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst, fence};
 
 /// Those who make something of one file.
 struct Makers {
@@ -56,7 +57,7 @@ impl Makers {
     }
 
     fn enter(&self) {
-        knows_of_forks();
+        crate::forks::are_known();
         let mut all = self.all();
         let mine = self.last.load(SeqCst) + 1;
         slean_base::mem::with_room(&mut *all).push((mine, thread_id()));
@@ -240,38 +241,31 @@ pub fn closed_of_each(these: impl Iterator<Item = Of>) {
     each_of(lists).for_each(Makers::are_done);
 }
 
-/// The lists stay as they are while the process forks: they're locked. In the one that comes out of it there's nobody but the thread that forked: it doesn't wait for the others, who'd never be done.
-/// It takes no memory for that and gives none back, so `LOCKED` keeps its own: a heap that's checked has locks, and a thread that had one at that moment isn't there to let go of it.
-/// (Before anybody is on a list.)
-fn knows_of_forks() {
-    type Locked = Vec<MutexGuard<'static, Vec<(u64, usize)>>>;
-    thread_local! {
-        static LOCKED: std::cell::RefCell<Locked> = const { std::cell::RefCell::new(Vec::new()) };
-    }
-    // (each may be called twice, one after the other: two threads that begin at once both ask for them)
-    extern "C" fn before() {
-        LOCKED.with_borrow_mut(|locked| {
-            if locked.is_empty() {
-                locked.extend(MAKERS.iter().map(Makers::all));
-            }
-        });
-    }
-    extern "C" fn after() {
-        LOCKED.with_borrow_mut(Vec::clear);
-    }
-    extern "C" fn in_the_new_process() {
-        let me = thread_id();
-        LOCKED.with_borrow_mut(|locked| {
-            for (its, mut all) in MAKERS.iter().zip(locked.drain(..)) {
-                all.retain(|its| its.1 == me);
-                its.note_first(&all);
-                its.waiting.store(0, SeqCst);
-            }
-        });
-    }
-    // (no `Once`: a process that comes out of this one while another thread is in there would wait for that one for ever)
-    static ARE_CALLED: AtomicBool = AtomicBool::new(false);
-    if !ARE_CALLED.load(SeqCst) && slean_os::fork::around(before, after, in_the_new_process) {
-        ARE_CALLED.store(true, SeqCst);
+type Locked = ManuallyDrop<Vec<MutexGuard<'static, Vec<(u64, usize)>>>>;
+
+thread_local! {
+    /// The lists' locks, while the calling thread forks the process ([`crate::forks`]): they stay as they are then. (This is there as long as the thread, which may fork as it ends.)
+    static LOCKED: Cell<Locked> = const { Cell::new(ManuallyDrop::new(Vec::new())) };
+}
+
+pub(crate) fn before_a_fork() {
+    LOCKED.set(ManuallyDrop::new(MAKERS.iter().map(Makers::all).collect()));
+}
+
+fn locked() -> Locked {
+    LOCKED.replace(ManuallyDrop::new(Vec::new()))
+}
+
+pub(crate) fn after_a_fork() {
+    drop(ManuallyDrop::into_inner(locked()));
+}
+
+/// There's nobody but the thread that forked: it doesn't wait for the others, who'd never be done. (The locks' own memory isn't given back: nothing here asks the heap.)
+pub(crate) fn in_the_new_process() {
+    let me = thread_id();
+    for (its, mut all) in MAKERS.iter().zip(locked().drain(..)) {
+        all.retain(|its| its.1 == me);
+        its.note_first(&all);
+        its.waiting.store(0, SeqCst);
     }
 }

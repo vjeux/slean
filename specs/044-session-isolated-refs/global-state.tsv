@@ -2456,7 +2456,8 @@ slean-rt-core	given	LAST	atomic	process	where the next of these objects goes (sp
 slean-rt-core	given	FORKING	atomic	process	whether the process forks now (spec 003 FR33): memory, below sessions
 slean-rt-core	given	NEW	atomic	process	whether one was made since all of it was closed: memory, below sessions
 slean-rt-core	given	FORKS	thread-local	thread	the lock on that memory, while this thread forks the process (spec 003 FR33): no Lean object
-slean-rt-core	given::knows_of_forks	ARE_CALLED	atomic	immutable	set once, before anything is made there (spec 003 FR33): the same whatever ran before
+slean-rt-core	forks	FORKS	thread-local	thread	whether this thread forks the process now, with the locks of the heap and of what's made to stay (spec 010 FR126)
+slean-rt-core	forks	ARE_CALLED	atomic	immutable	set once, before anybody has one of these locks (spec 010 FR126): the same whatever ran before
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
@@ -2600,8 +2601,10 @@ slean-rt-core	making	CALLS	thread-local	thread	in how many calls of `persistent`
 slean-rt-core	making	MAKERS	static	process	which threads have made something of a file that others share and haven't closed it (spec 003 FR33): numbers, the process's machinery
 slean-rt-core	making	ON	thread-local	thread	which of these lists this thread is on (spec 003 FR33): a bit each
 slean-rt-core	making	SCOPES	thread-local	thread	in how many `Making`s this thread is (spec 003 FR33): a number
-slean-rt-core	making::knows_of_forks	ARE_CALLED	atomic	immutable	set once, before anybody is on a list (spec 003 FR33): the same whatever ran before
-slean-rt-core	making::knows_of_forks	LOCKED	thread-local	thread	the lists' locks, while this thread forks the process (spec 003 FR33)
+slean-rt-core	making	LOCKED	thread-local	thread	the lists' locks, while this thread forks the process (spec 003 FR33)
+slean-rt-core	alloc	HAS_BIG	thread-local	thread	one of the allocator's locks, while this thread forks the process (spec 010 FR126)
+slean-rt-core	memcheck	HAS_QUARANTINE	thread-local	thread	the memory checker's locks, while this thread forks the process (spec 010 FR126)
+slean-rt-core	memcheck	HAS_SITES	thread-local	thread	the same: those of where blocks were allocated
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	ending	GIVES_UP	atomic	process	the exit code of a process that can't go on, set by its program before it does anything (spec 014 FR115): 1, or 2 for `slean-kcheck`, which runs no session
