@@ -212,6 +212,7 @@ pub fn reset(record: bool) {
     if let Some(it) = CUT_OFF.get() {
         (it.reset)();
     }
+    crate::env::journal::begins();
     STASH
         .get()
         .lock()

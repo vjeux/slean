@@ -628,6 +628,14 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "The fast kernel prints each declaration's type and value.",
     ),
     e(
+        "journal",
+        "What each command of a file did to the environment is done again without it, on the environment that it began with, and what comes of that is compared with what the command left; `SLEAN_LOG=incr` says for each what came of it (spec 043 FR41).",
+    ),
+    e(
+        "journal-file",
+        "A module's file is written of the environment that all of its commands' steps make, done again without the commands, beginning with what the import left (spec 043 FR41).",
+    ),
+    e(
         "recheck",
         "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43). And an import makes each extension's state again that it has from another thread, another file's table or a kept import (spec 017 FR10, FR25, spec 012 FR5, spec 044 FR18).",
     ),

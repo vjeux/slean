@@ -72,6 +72,8 @@ pub struct Changed {
     pub branches: HashSet<(Fp, Fp)>,
     /// The constants with which something else is kept now for what's worked out of them later, by fingerprints.
     pub realized: HashSet<Fp>,
+    /// The type class questions whose kept answers are others ([`crate::answers`]).
+    pub answers: HashSet<Fp>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, Name>,
     /// Where the later commands stand now.
@@ -95,6 +97,33 @@ impl Changed {
         if part == ConstPart::Exists {
             self.const_set = true;
         }
+    }
+
+    /// Notes what `more` has beside.
+    pub fn add(&mut self, more: Changed) {
+        more.consts
+            .iter()
+            .for_each(|(name, part)| self.constant(*name, *part));
+        self.const_set |= more.const_set;
+        for (ext, keys) in more.exts {
+            self.extension(ext, keys);
+        }
+        for (ext, keys) in more.own_exts {
+            let all = self
+                .own_exts
+                .entry(ext)
+                .or_insert_with(|| Some(HashSet::new()));
+            match (all.as_mut(), keys) {
+                (Some(all), Some(keys)) => all.extend(keys),
+                _ => *all = None,
+            }
+        }
+        self.nested.extend(more.nested);
+        self.branches.extend(more.branches);
+        self.realized.extend(more.realized);
+        self.answers.extend(more.answers);
+        self.names.extend(more.names);
+        self.foreign |= more.foreign;
     }
 
     /// Notes a change to the extension `ext`, to the keys `keys` only when known.
@@ -178,8 +207,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             let first = changed.consts.get(&for_const);
             changed.realized.contains(&for_const) || first.is_some_and(|&p| p <= ConstPart::Kind)
         }
+        Read::TcCache { key } => changed.answers.contains(&key),
         // Compared directly: the options and scopes, the environment.
-        Read::Option { .. } | Read::IoEnv { .. } | Read::TcCache { .. } => false,
+        Read::Option { .. } | Read::IoEnv { .. } => false,
         Read::FreshIdBase => changed.numbers.fresh,
         Read::AuxNames => changed.numbers.aux,
         Read::Position => changed.moved.lines,

@@ -69,6 +69,11 @@ pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
     })
 }
 
+/// The state `d` of `extExtension`, with `decl_name` erased.
+pub(crate) fn without(decl_name: Obj, d: Obj) -> Obj {
+    ext_theorems_erase_core(ExtTheorems::from_obj(d), Name::from_obj(decl_name)).into_obj()
+}
+
 /// `d.contains declName`: some `@[ext]` theorem of the tree is `declName`, and it is not erased.
 pub fn ext_theorems_contains(d: &ExtTheorems, decl_name: &Name) -> bool {
     let found = crate::meta::discr_tree_util::fold_values(
