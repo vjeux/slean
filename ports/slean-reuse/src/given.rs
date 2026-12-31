@@ -1715,7 +1715,8 @@ impl Stash {
                 cell => !self.in_no_order.contains(&cell),
             };
             its.read.any |= !its.cells.iter().all(in_order);
-            let cells = its.cells.into_iter().map(|(cell, _)| cell).collect();
+            let mut cells: Vec<Fp> = its.cells.into_iter().map(|(cell, _)| cell).collect();
+            cells.dedup();
             linters.push(Linter {
                 name: name.clone(),
                 lint: Arc::new(asked(rec.reads.iter().map(|(read, _)| *read), false)),
@@ -1777,7 +1778,10 @@ impl Stash {
         let mut its = Its::default();
         for w in rec.global_writes() {
             if let Read::Global { ref_id } = w {
-                its.read.any |= has_no_name(self.cells.name(ref_id));
+                let cell = self.cells.name(ref_id);
+                its.read.any |= has_no_name(cell);
+                // (`modifyGet` and `swap` give what was in it, too, and tell nobody that they read it)
+                its.cells.push((cell, 0));
             }
         }
         for (what, fp) in &rec.reads {
