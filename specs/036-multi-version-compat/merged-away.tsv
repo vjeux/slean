@@ -1,20 +1,3 @@
-before	c696f8aba7db5bd3624c0098db2a65304604bb18
-ports/slean-lean/src/reuse/rebase.rs	-	3674ac761de4	meant: `main` has moved this file into the crate `slean-reuse` (spec 043), and what this branch had of its own in it (no `ChoiceResolutionInfo`) went along
-ports/slean-lean/src/elab/import.rs	in_memory_base	460ada3b5e3f	meant: `main`'s `begins_with` asks the same of an import that a process keeps (spec 011 FR32), by this version's names of the header's modules
-ports/slean-lean/src/elab/log.rs	with_exporting	a85a9d65222d	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/log.rs	modify_env_per_scoped_ext	b061cbe982c3	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/open.rs	OpenDeclM	82b2410a42b9	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/open.rs	activate_scoped	d92079bc8ad2	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/open.rs	update_env	9ef508d372e0	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/open.rs	update_env	832ea6bfa8a1	meant: `main` changes the environment in place in one step now, too (spec 002 FR34): `modify_env`, `over_all`
-ports/slean-lean/src/elab/proof_cache.rs	imports_fp	2d3b728473a3	meant: `main` has moved the cache of proofs into the crate `slean-reuse` (spec 017 FR48), and what this branch had of its own in it went along: its constants by their list, its key, its extension of auxiliary lemmas
-ports/slean-lean/src/elab/proof_cache.rs	added_theorems	40e8cbaef170	meant: `main` has moved the cache of proofs into the crate `slean-reuse` (spec 017 FR48), and what this branch had of its own in it went along: its constants by their list, its key, its extension of auxiliary lemmas
-ports/slean-lean/src/elab/proof_cache.rs	SIDE_AUX_LEMMA_DEFEQ	4a37925ce869	meant: `main` has moved the cache of proofs into the crate `slean-reuse` (spec 017 FR48), and what this branch had of its own in it went along: its constants by their list, its key, its extension of auxiliary lemmas
-ports/slean-lean/src/env/environment.rs	record_op_write	8a17aed83db1	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/environment.rs	record_op_write	8ca3e0f39867	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/environment.rs	record_op_write	e9feac316154	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/environment.rs	modify_state_core	72d4c62604bf	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/environment.rs	modify_state_core	5cb79cd42a9f	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/scoped_env_extension.rs	modify_scopes	ca6029562bda	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/scoped_env_extension.rs	local_state	68f604038c4c	meant: a scope's change goes by `main`'s `modify_local` now (spec 002 FR34); this version has no generations and no log of writes, so these are left out
-ports/slean-lean/src/env/session_base.rs	prefix	544702c4a822	meant: `main`'s `begins_with` asks the same of an import that a process keeps (spec 011 FR32), by this version's names of the header's modules
+before	f6319e5b06ec77adf8153976c2ba4f305058112d
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	2420d5e22f85	meant: `of_lean` reads the same field of this version's `ModulePreSetup`, before it takes the setup's parts
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	45b20dafe9f8	meant: `of_lean` reads both programs of the workspace's Lean, by the same fields, and `build_lean_in` has them from there
