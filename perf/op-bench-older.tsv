@@ -1,14 +1,3 @@
 # Operations of tests/op-bench/ that got slower than in the release before by more than a quarter, with the one's time over the
 # other's (cargo xtask op-bench --older DIR --write; spec 004 FR84). A release's page names them; its lines go with the release
 # after it. The aim is none.
-run	array: for, a[i]!	1.33
-run	array: set in a loop	1.25
-run	ascii: any	1.24
-run	ascii: contains	1.38
-run	exceptions in StateT	1.42
-run	numbers: UInt64 mixing	1.40
-run	numbers: decide, min, max	1.35
-run	numbers: sum of squares	1.30
-run	state monad	1.41
-run	utf8: any	1.24
-run	utf8: contains	1.30
