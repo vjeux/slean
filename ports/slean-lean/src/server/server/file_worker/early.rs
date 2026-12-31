@@ -1,6 +1,6 @@
 //! spec 043 FR12: a version that its client takes for processed while some of its commands still run.
 //!
-//! A fast report ([`super::fast_report`]) says that a version is processed while the commands below its edit run once more. Who asks about one
+//! A fast report (spec 031 FR99, `slean-reuse`'s: [`Reports`]) says that a version is processed while the commands below its edit run once more. Who asks about one
 //! of them waits for it, and the next edit interrupts it: what it had got to isn't what the client asked about (a name leads nowhere yet, a file
 //! has no symbols from there on). Official Lean's server says that a version is processed once all of its commands have ended, so who edits it
 //! after that is answered by whole ones. Here he is, too, or he's told "File changed.".
@@ -10,15 +10,85 @@
 use crate::data::data::lsp_utf16::lsp_to_utf8;
 use crate::data::derive_rt::Rt;
 use lean_obj::LString;
+use lean_obj::Obj;
+use lean_obj::session::SessionLocal;
+use lean_types::Task;
 use lean_types::derive::{FromJson as _, get_obj_val_as};
 use lean_types::init::prelude::PosRawApi as _;
+use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::lsp::basic_aux::{Position, Range, RangeApi as _};
 use lean_types::lean::data::lsp::language_features::{
     ResolvableCompletionItemData, ResolvableCompletionItemDataApi as _,
 };
+use lean_types::lean::data::options::Options;
 use lean_types::lean::data::position::{FileMap, FileMapApi as _};
-use slean_base::sync::{Arc, Mutex, MutexGuard};
+use lean_types::lean::language::lean::types::HeaderParsedSnapshot;
+use lean_types::lean::server::file_worker::WorkerContext;
+use lean_types::lean::server::file_worker::utils::EditableDocumentCore;
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock};
+
+/// Who says that a version is processed before all of it has run again (spec 031 FR99): `slean-reuse`'s functions, named once a process ([`are_made_by`]). Without any, nobody does.
+pub struct Reports {
+    /// The worker opens its file, and what its commands read is recorded from now on.
+    pub begin: fn(),
+    /// The processor is about to elaborate the version that has this text and this number.
+    pub next: fn(&FileMap, u64) -> Start,
+    /// The version with this text, these snapshots and this number is reported to its end.
+    pub keep: fn(&FileMap, &HeaderParsedSnapshot, u64),
+}
+
+/// Starts a version's fast decision, once the processor has begun with it: its snapshots, and the options that the worker was given. Without a version to compare it with there is none.
+pub type Start = Box<dyn FnOnce(&HeaderParsedSnapshot, &Options) -> Option<Pending>>;
+
+/// The fast report that comes of the decision, for the version's reporter.
+pub type Pending = Box<dyn FnOnce() -> Box<dyn Report> + Send>;
+
+/// A version's fast report.
+pub trait Report {
+    /// What the reporter waits for besides the elaboration, which may take long: the decision.
+    fn awaits(&self) -> Option<Task<Obj>>;
+    /// Publishes the report, with the file processed, once the decision allows it and the reporter has told every node before the later commands: no task that it waits for starts before them.
+    /// `starts` are those tasks' reported starts, `None` for a task reported without a range.
+    fn poll(
+        &mut self,
+        ctx: &WorkerContext,
+        doc: &EditableDocumentCore,
+        stop: &CancelToken,
+        starts: &[Option<usize>],
+    );
+    /// The full run's own messages, once the report has gone out: the reporter then publishes nothing until that run ends.
+    fn own(&mut self) -> Option<&mut Vec<super::utils::InteractiveDiagnostic>>;
+    fn is_out(&self) -> bool;
+    /// After the full run.
+    fn finish(&self, doc: &EditableDocumentCore);
+}
+
+static REPORTS: OnceLock<Reports> = OnceLock::new();
+
+/// Fast reports are made by `it` from here on, once a process.
+pub fn are_made_by(it: Reports) {
+    let _ = REPORTS.set(it);
+}
+
+pub(super) fn reports() -> Option<&'static Reports> {
+    REPORTS.get()
+}
+
+/// The latest version of each file worker's file, as its client sees it.
+static NOW: SessionLocal<Mutex<Arc<Version>>> = SessionLocal::new();
+
+/// The version that the worker has now, as its client sees it.
+pub fn version() -> Arc<Version> {
+    NOW.with(|now| now.lock().unwrap_or_else(|e| e.into_inner()).clone())
+}
+
+/// The client has edited the version that the worker has: the next one begins. The edit interrupts nothing until this returns.
+pub(super) fn next_version() {
+    let before =
+        NOW.with(|now| std::mem::take(&mut *now.lock().unwrap_or_else(|e| e.into_inner())));
+    before.is_edited();
+}
 
 /// A version of the file, as its client sees it.
 #[derive(Default)]

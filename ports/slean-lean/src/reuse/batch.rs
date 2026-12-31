@@ -9,7 +9,6 @@ use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::elab::frontend::IncrSnapshot;
 use lean_types::lean::environment::LeanEnvironment;
@@ -42,8 +41,6 @@ pub struct CutOff {
     pub save: fn(&FilePath, &LeanEnvironment, &IncrSnapshot, BesideIt<'_>) -> Result<(), IoError>,
     pub reset: fn(),
     pub arm: fn(&HeaderParsedSnapshot, &str),
-    pub arm_kept:
-        fn(&HeaderParsedSnapshot, [&FileMap; 2], Arc<Recordings>, crate::reuse::fast::Edit, u64),
     pub try_splice: fn(
         &ModuleParserState,
         &CmdState,
@@ -101,20 +98,6 @@ pub(crate) fn save(
 pub(crate) fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
     if let Some(it) = CUT_OFF.get() {
         (it.arm)(old_snap, new_text);
-    }
-}
-
-/// spec 043 FR12: arms the language server's cut-off of a new version, whose text is the second of `texts`, against the one that the file worker kept: `old_snap` processing the first of them, with
-/// its commands' recordings `recs` by position, and `edit` between the two.
-pub(crate) fn arm_kept(
-    old_snap: &HeaderParsedSnapshot,
-    texts: [&FileMap; 2],
-    recs: Arc<Recordings>,
-    edit: crate::reuse::fast::Edit,
-    version: u64,
-) {
-    if let Some(it) = CUT_OFF.get() {
-        (it.arm_kept)(old_snap, texts, recs, edit, version);
     }
 }
 
