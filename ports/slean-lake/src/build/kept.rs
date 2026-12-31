@@ -1010,8 +1010,9 @@ fn decided(
         return again(why);
     }
     let saved = crate::build::common::saved(text);
-    if !saved.is_some_and(|saved| crate::build::common::same_but_imports(&saved, dep_trace)) {
-        return again("something else than its imports is another");
+    let needs = crate::build::library::extra_dep_caption(field(of.0, 0));
+    if !saved.is_some_and(|saved| crate::build::common::same_but_asked(&saved, dep_trace, &needs)) {
+        return again("something else than its imports and what its library needs is another");
     }
     let Some(given) = Given::of(jm, of, args) else {
         return again(

@@ -29,6 +29,8 @@ struct Workspace {
     /// The jobs of stock Lake's that slean has none for: the shared library of a plugin of Lean code alone, which slean loads in
     /// memory (spec 015 FR77).
     in_memory: &'static [&'static str],
+    /// The module that needs the edited one, or what's made of it, and asks nothing of it: slean leaves it as it was (spec 043 FR34).
+    stays: Option<&'static str>,
 }
 
 const NUMBERS: [Option<&str>; 6] = [
@@ -65,6 +67,7 @@ const fn plain(
         links: &[],
         later: &[],
         in_memory: &[],
+        stays: None,
     }
 }
 
@@ -72,6 +75,14 @@ const fn plain(
 const fn in_memory(jobs: &'static [&'static str], of: Workspace) -> Workspace {
     Workspace {
         in_memory: jobs,
+        ..of
+    }
+}
+
+/// One whose module `m` stays.
+const fn stays(m: &'static str, of: Workspace) -> Workspace {
+    Workspace {
+        stays: Some(m),
         ..of
     }
 }
@@ -159,30 +170,36 @@ const WORKSPACES: &[Workspace] = &[
             T,
         ],
     ),
-    proofs(
-        "a library that needs the edited one",
-        &[],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_lib G where\n  needs := #[W]\n",
-            ),
-            T,
-        ],
+    stays(
+        "G",
+        proofs(
+            "a library that needs the edited one",
+            &[],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_lib G where\n  needs := #[W]\n",
+                ),
+                T,
+            ],
+        ),
     ),
-    proofs(
-        "an executable that needs the edited library",
-        &[],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_exe G where\n  needs := #[W]\n",
-            ),
-            (
-                "G.lean",
-                "theorem g : 2 + 2 = 4 := rfl\ndef main : IO Unit := pure ()\n",
-            ),
-        ],
+    stays(
+        "G",
+        proofs(
+            "an executable that needs the edited library",
+            &[],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_exe G where\n  needs := #[W]\n",
+                ),
+                (
+                    "G.lean",
+                    "theorem g : 2 + 2 = 4 := rfl\ndef main : IO Unit := pure ()\n",
+                ),
+            ],
+        ),
     ),
     plain(
         "a package that needs the edited library",
@@ -195,16 +212,19 @@ const WORKSPACES: &[Workspace] = &[
             G,
         ],
     ),
-    plain(
-        "a library that needs the edited one, with what it says",
-        &["W", "G"],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[W]\n",
-            ),
-            G,
-        ],
+    stays(
+        "G",
+        plain(
+            "a library that needs the edited one, with what it says",
+            &["W", "G"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[W]\n",
+                ),
+                G,
+            ],
+        ),
     ),
     in_memory(
         &["W:shared"],
@@ -253,49 +273,61 @@ const WORKSPACES: &[Workspace] = &[
             G,
         ],
     ),
-    plain(
-        "a library that needs the text of the edited module",
-        &["W", "G"],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[`@/+W:lean]\n",
-            ),
-            G,
-        ],
+    stays(
+        "G",
+        plain(
+            "a library that needs the text of the edited module",
+            &["W", "G"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[`@/+W:lean]\n",
+                ),
+                G,
+            ],
+        ),
     ),
-    plain(
-        "a library that needs the input of the edited module",
-        &["W", "G"],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[`@/+W:input]\n",
-            ),
-            G,
-        ],
+    stays(
+        "G",
+        plain(
+            "a library that needs the input of the edited module",
+            &["W", "G"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  needs := #[`@/+W:input]\n",
+                ),
+                G,
+            ],
+        ),
     ),
-    plain(
-        "a library that needs a target that reads the edited file",
-        &["W", "B"],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\ntarget gen : Unit := do\n  (← inputTextFile \"W.lean\").mapM fun _ => pure ()\nlean_lib W\nlean_lib B where\n  needs := #[gen]\n",
-            ),
-            ("B.lean", "def b := 1\n#eval b\n"),
-        ],
+    stays(
+        "B",
+        plain(
+            "a library that needs a target that reads the edited file",
+            &["W", "B"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\ntarget gen : Unit := do\n  (← inputTextFile \"W.lean\").mapM fun _ => pure ()\nlean_lib W\nlean_lib B where\n  needs := #[gen]\n",
+                ),
+                ("B.lean", "def b := 1\n#eval b\n"),
+            ],
+        ),
     ),
-    plain(
-        "a library that needs an input file that is the edited one",
-        &["W", "B"],
-        &[
-            (
-                "lakefile.lean",
-                "$HEAD\npackage w\ninput_file gen where\n  path := \"W.lean\"\n  text := true\nlean_lib W\nlean_lib B where\n  needs := #[gen]\n",
-            ),
-            ("B.lean", "def b := 1\n#eval b\n"),
-        ],
+    stays(
+        "B",
+        plain(
+            "a library that needs an input file that is the edited one",
+            &["W", "B"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\ninput_file gen where\n  path := \"W.lean\"\n  text := true\nlean_lib W\nlean_lib B where\n  needs := #[gen]\n",
+                ),
+                ("B.lean", "def b := 1\n#eval b\n"),
+            ],
+        ),
     ),
     plain(
         "a library that needs a file a target writes",
@@ -806,6 +838,8 @@ fn builds(
             .env("SLEAN_CDN", "0")
             .env("XDG_CACHE_HOME", dir.join("cache"))
             .envs(of.env.iter().map(|(name, values)| (*name, values[i])))
+            // (else one that stays is drawn now and then, to be built all the same)
+            .envs(of.stays.map(|_| ("SLEAN_DEBUG", "none-again")))
             .envs(sysroot)
             .output()
             .map_err(|e| format!("{}: {e}", lake.display()))?;
@@ -839,6 +873,19 @@ pub(super) fn without_total(l: &str) -> String {
         Some((mark, job)) => format!("{mark}{job}"),
         None => l.to_string(),
     }
+}
+
+/// What stock Lake's build `b` says, where the module `m` that ran in it stays in slean's: that's no job that did something, and one that had said something says it again.
+fn as_it_stays((code, lines): (i32, Vec<String>), m: &str) -> (i32, Vec<String>) {
+    let ran = |sign: &str| format!("{sign}  Built {m}");
+    let said = |l: String| match l == ran("ℹ") {
+        true => format!("ℹ  Replayed {m}"),
+        false => l,
+    };
+    let lines = lines.into_iter().filter(|l| *l != ran("✔"));
+    let mut lines: Vec<String> = lines.map(said).collect();
+    lines.sort();
+    (code, lines)
 }
 
 /// What the build `b` says, but for the lines of `jobs`, and where there are any for how many jobs there were.
@@ -875,6 +922,11 @@ pub(super) fn wrong(
             wrong.push(format!("{name}: stock Lake's builds: {right:?}"));
         }
         for (i, (a, b)) in right.iter().zip(&ours).enumerate() {
+            // (the first one builds all, and so does one behind another that failed before it came to the module)
+            let a = &match workspace.stays.filter(|_| i > 0) {
+                Some(m) => as_it_stays(a.clone(), m),
+                None => a.clone(),
+            };
             if without(a, workspace.in_memory) != without(b, workspace.in_memory) {
                 wrong.push(format!(
                     "{name}: build {}: slean {b:?}, stock Lake {a:?}",

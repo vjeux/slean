@@ -155,6 +155,14 @@ pub fn lean_lib_rec_build_default_facets(
     )
 }
 
+/// What the trace of all that the library `lib` needs before its modules is called: `<package>/<library>:extraDep`.
+pub(crate) fn extra_dep_caption(lib: &Obj) -> String {
+    let library = lib.ctor().expect("a LeanLib");
+    let package = library.field(0).ctor().expect("a Package");
+    let [package, library] = [package, library].map(|of| Name::cast_ref(of.field(1)));
+    format!("{package}/{library}:extraDep")
+}
+
 /// `LeanLib.recBuildExtraDepTargets self`: `Job.nil "<package>/<library>:extraDep"` mixed with the
 /// package's `extraDep` job, the library's extra dependency targets and its `needs` (fetched in
 /// its package). A `LeanLibConfig` holds `needs` at field 5.
@@ -175,12 +183,8 @@ pub fn lean_lib_rec_build_extra_dep_targets(
 ) -> Obj {
     let run = || -> Result<Obj, Obj> {
         let p = lib.ctor().expect("a LeanLib").field(0).clone();
-        let caption = format!(
-            "{}/{}:extraDep",
-            Name::cast_ref(p.ctor().expect("a Package").field(1)),
-            Name::cast_ref(lib.ctor().expect("a LeanLib").field(1))
-        );
-        let mut job = crate::build::job_basic::nil(LString::new(&caption));
+        let caption = LString::new(&extra_dep_caption(&lib));
+        let mut job = crate::build::job_basic::nil(caption);
         let info = infos::package_extra_dep(p.clone());
         let (j, mut log) = parts(build_info_fetch(
             info,

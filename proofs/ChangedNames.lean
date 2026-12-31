@@ -47,6 +47,8 @@ one that has changed since it was read.
   says by which number the process knows the code of `f`'s own boxed version.
 - Which modules are loaded, in which order, and with which flags: from the imports of each, which `compare` asks to be the same.
 - Where a module's source, its packages and `lean` lie, what it's run with, and the variables that Lean itself goes by: `Given::of`, which has to be the same.
+- What its library `needs`, for Lean is told nothing of it: Lake alone knows it, and has it in the module's trace. What a target has made there a run comes to by a question (`outside`), by an import whose files the build's traces
+  don't name (`has_all`: such a run has no record) or by a library that it loads (`everything`). Everything else in the trace is compared (`same_but_asked`).
 - That `Known.stated` is all of a theorem's constant but its proof (`changes.rs`: `statement`), and that nobody in slean's own code gets at that but by the function that notes it: the field
   has another name (`value_unrecorded`), and each that uses it is in the table.
 - What a program gets by taking one of Lean's objects apart by hand: the interpreter and just-in-time code tell of each such read
@@ -103,7 +105,9 @@ one that has changed since it was read.
 | the same: so no other one is asked of its objects | `ports/slean-lake/src/build/kept.rs` `Named::words` | `8292dcc9` |
 | the same: which of the names a module says something of | `ports/slean-lake/src/build/kept.rs` `Named::has` | `0170ab7f` |
 | `Asks.names_all`, of a module in such files: all names in its code, those that `each_name` finds in its pack | `engines/slean-pack/src/calls.rs` `names_in_code_of` | `4bfd4541` |
-| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `038e2df3` |
+| which modules a run is given, and what each was then: `Asks.others`, `Asks.how` | `ports/slean-lake/src/build/kept.rs` `decided` | `d84c7bc0` |
+| the same: all else that the module's trace names is as it was, but what its library needs | `ports/slean-lake/src/build/common.rs` `same_but_asked` | `88383647` |
+| the same: what the trace calls that | `ports/slean-lake/src/build/library.rs` `extra_dep_caption` | `37140877` |
 | what they are, by the files that Lean opens (proofs/WalkBelow.lean, `packs_are_the_map`) | `ports/slean-lake/src/build/kept.rs` `Given::of` | `738d58fd` |
 | the same, Lean's own library first | `ports/slean-lake/src/build/kept.rs` `Given::rows` | `fd28ea2f` |
 | the same: each as it was when the module ran, and its versions since | `ports/slean-lake/src/build/kept.rs` `Named::at` | `b94fa79d` |

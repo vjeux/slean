@@ -11,6 +11,8 @@
 //! Where a process of a build from nothing ends because it runs a function whose code it hasn't ([`HAS_NO_CODE`]), stock Lean's build of the same files has to say
 //! the same: both of the builds that are compared otherwise are slean's.
 //!
+//! In half of the plans the project's library needs a directory ([`DATA`]), whose files come, go and change as well, and some of its modules ask for one of them or for all.
+//!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
 //! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
 //! an import or writes into a reference at it; one or two of these have them in one pack from some step on, as an install leaves them.
@@ -162,6 +164,27 @@ const ASKS: &[&str] = &[
     "open Lean Elab Command in\nrun_cmd logInfo m!\"{asks (← getEnv) `every `NAME}\"",
 ];
 
+/// The directory that the project's library needs in some plans, and how many files can be in it.
+const DATA: &str = "data";
+const FILES: usize = 3;
+
+/// A declaration that says what one of these files holds, and commands that ask for one, or for which there are. (Only the project's own modules have these: Lake knows nothing of the files where a package's
+/// module asks for one.)
+const DECLARES_A_FILE: &str =
+    "def NAME : String := by first | exact include_str \"../data/FILE\" | exact \"none\"";
+const ASKS_FOR_FILES: &[&str] = &[
+    "#eval IO.FS.readFile \"data/FILE\"",
+    "def OWN : String := by first | exact include_str \"../data/FILE\" | exact \"none\"\n#eval OWN",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{← System.FilePath.pathExists \"data/FILE\"}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{((← System.FilePath.readDir \"data\").map (·.fileName)).qsort (· < ·)}\"",
+    "open Lean Elab Command in\nrun_cmd logInfo m!\"{((← System.FilePath.walkDir \"data\").map toString).qsort (· < ·)}\"",
+];
+
+/// Whether `says` is a declaration's.
+fn declares(says: &str) -> bool {
+    DECLARES.contains(&says) || says == DECLARES_A_FILE
+}
+
 /// The tables that a module below all others registers, [`TABLES_IN`], as a library of a user's does: how others put an entry there, and how they ask, for one name, for what one module has,
 /// or for all. (The third import function gets every module's entries, the others none. A module that asks a table of its own ends its process, official Lean's too.)
 const TABLES: &str = "open Lean
@@ -208,6 +231,8 @@ struct Plan {
     in_system: usize,
     /// Where the modules of the two packages beside the project end, those of [`PACKAGES`]: at 0, both, where there are none.
     packages: [usize; 2],
+    /// What each file of [`DATA`] holds, if it's there, where the project's library needs these.
+    files: Option<[Option<usize>; FILES]>,
     modules: Vec<Module>,
     /// What each was before its edits.
     before: Vec<Vec<Module>>,
@@ -317,6 +342,7 @@ impl Plan {
                 true => [first, first + 1 + random.below(2)],
                 false => [0, 0],
             },
+            files: random.chance(1, 2).then_some([Some(1), Some(1), None]),
             modules: Vec::new(),
             before: Vec::new(),
             own: 0,
@@ -382,8 +408,19 @@ impl Plan {
         };
         Item {
             name: of * NAMES + random.below(NAMES),
-            says: random.pick(if declares { DECLARES } else { ASKS }),
+            says: self.says(random, k, declares),
             own: self.own,
+        }
+    }
+
+    /// What an item of the module `k` says.
+    fn says(&self, random: &mut Random, k: usize, declares: bool) -> &'static str {
+        let for_files = self.files.is_some() && k >= self.packages[1] && random.chance(1, 3);
+        match (declares, for_files) {
+            (true, true) => DECLARES_A_FILE,
+            (true, false) => random.pick(DECLARES),
+            (false, true) => random.pick(ASKS_FOR_FILES),
+            (false, false) => random.pick(ASKS),
         }
     }
 
@@ -461,7 +498,7 @@ impl Plan {
         // (a name that the module has twice is an error, which no other module sees)
         let mut has = BTreeSet::new();
         for Item { name, says, own } in items {
-            if DECLARES.contains(says) && !has.insert(*name) {
+            if declares(says) && !has.insert(*name) {
                 continue;
             }
             // (one that imports nothing asks for one that it hasn't: to ask for its own ends its process, official Lean's too, and with it each build)
@@ -469,6 +506,7 @@ impl Plan {
             let of = [
                 ("NAME", format!("n{name}")),
                 ("NOTE", format!("note{name}")),
+                ("FILE", format!("f{}", name % FILES)),
                 ("CALLS", calls.clone()),
                 ("KEEPER", format!("ask{keeper}")),
                 ("OWN", format!("m{k}o{own}")),
@@ -497,19 +535,24 @@ impl Plan {
             }
             None => random.below(self.modules.len()),
         };
+        let one = random.below(FILES);
+        if let Some(files) = self.files.as_mut().filter(|_| random.chance(1, 4)) {
+            files[one] = random.chance(3, 4).then(|| random.below(3));
+            return match files[one] {
+                Some(says) => format!("{DATA}/f{one} says {says}"),
+                None => format!("{DATA}/f{one} is gone"),
+            };
+        }
         let was = self.modules[k].clone();
         let item = self.item(random, k);
         let way = self.way(random, k);
+        let other = [true, false].map(|declares| self.says(random, k, declares));
         let m = &mut self.modules[k];
         let at = random.below(m.items.len());
         let what = match random.below(23) {
             0..5 if !m.items.is_empty() => {
                 let says = &mut m.items[at].says;
-                *says = random.pick(if DECLARES.contains(says) {
-                    DECLARES
-                } else {
-                    ASKS
-                });
+                *says = other[usize::from(!declares(says))];
                 "says something else"
             }
             5 | 6 => {
@@ -576,6 +619,19 @@ impl Plan {
         };
         let tables = self.dir_of(dir, 0).join("P/T.lean");
         put(tables, format!("{head}\n{TABLES}\nend\n"))?;
+        for (i, says) in self.files.iter().flatten().enumerate() {
+            let file = dir.join(DATA).join(format!("f{i}"));
+            match says {
+                // (each says its own name: Lake's trace of a directory has what its files hold, and not what they're called, so one that gets another's name is no edit to stock Lake, either)
+                Some(says) => put(file, format!("{i} says {says}\n"))?,
+                None => match std::fs::remove_file(&file) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(format!("{}: {e}", file.display()));
+                    }
+                    _ => {}
+                },
+            }
+        }
         (0..self.modules.len()).try_for_each(|k| {
             let file = self.dir_of(dir, k).join(format!("P/M{k}.lean"));
             put(file, self.text(k))
@@ -590,8 +646,9 @@ impl Plan {
 
     /// Makes the directories of the project in `dir` and of its packages.
     fn make_dirs(&self, dir: &Path) -> Result<(), String> {
-        (0..self.modules.len()).try_for_each(|k| {
-            let to = self.dir_of(dir, k).join("P");
+        let sources = (0..self.modules.len()).map(|k| self.dir_of(dir, k).join("P"));
+        let data = self.files.map(|_| dir.join(DATA));
+        sources.chain(data).try_for_each(|to| {
             std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))
         })
     }
@@ -624,6 +681,7 @@ impl Plan {
                     roots: &modules(from, to).collect::<Vec<_>>(),
                     requires: &requires,
                     cache,
+                    needs: None,
                 };
                 write(
                     dir.join(PACKAGES[p]).join("lakefile.toml"),
@@ -641,6 +699,7 @@ impl Plan {
             roots: &roots,
             requires: if second > 0 { &requires } else { &[] },
             cache,
+            needs: self.files.map(|_| DATA),
         };
         match in_lean {
             true => write(dir.join("lakefile.lean"), lakefile_in_lean(&project)),
@@ -699,7 +758,7 @@ fn run(
     let stock_builds = random.chance(1, 3);
     let mut by_stock = false;
     for step in 0..=steps {
-        let built = plan.modules.clone();
+        let built = (plan.modules.clone(), plan.files);
         if step > 0 {
             (0..1 + random.below(3)).for_each(|_| said.push(plan.edit(random)));
         }
@@ -717,7 +776,7 @@ fn run(
                 0 => {}
                 1 => said.push(plan.edit(random)),
                 _ => {
-                    plan.modules = built;
+                    (plan.modules, plan.files) = built;
                     said.push("all is as slean built it last".to_string());
                 }
             }
@@ -847,6 +906,9 @@ fn asked(seed: u64, which: &[u64], steps: usize) -> H {
             for k in 0..plan.modules.len() {
                 key.str(&plan.text(k));
             }
+            for says in plan.files.iter().flatten() {
+                key.u64(says.map_or(0, |says| 1 + says as u64));
+            }
             plan.edit(random);
         }
     }
@@ -962,6 +1024,7 @@ mod tests {
             let all = |plan: &Plan| {
                 (0..plan.modules.len())
                     .map(|k| plan.text(k))
+                    .chain([format!("{:?}", plan.files)])
                     .collect::<Vec<_>>()
                     .join("--\n")
             };

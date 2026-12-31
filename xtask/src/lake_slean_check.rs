@@ -73,6 +73,7 @@ mod many_waits;
 mod names_like_files;
 mod names_of_lake;
 mod native_reads;
+mod needs;
 #[cfg(unix)]
 mod no_answer;
 mod nobodys;
@@ -8383,6 +8384,20 @@ fn step_182(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 183 of [`run`].
+fn step_183(check: &Check) -> Result<(), String> {
+    // 183. What a library `needs` is another now (spec 043 FR34): see [`needs`].
+    let dir = check.scratch.join("needs");
+    let wrong = needs::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        183,
+        "what a library needs runs those of its modules again that asked for something there that's another now (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 172 of [`run`].
 fn step_172(check: &Check) -> Result<(), String> {
     // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
@@ -8999,6 +9014,7 @@ const STEPS: &[Step] = &[
     (171, step_171),
     (179, step_179),
     (182, step_182),
+    (183, step_183),
     (172, step_172),
     (177, step_177),
     (174, step_174),
