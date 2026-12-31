@@ -652,12 +652,12 @@ pub(crate) fn saved(text: &[u8]) -> std::option::Option<Obj> {
     parse_metadata_fast(std::str::from_utf8(text).ok()?)
 }
 
-/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for two things of which its record says what its run asked: the modules that it imports, and what its library
-/// `needs`. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, which is called `needs`, and the hash of `imports` last.)
-pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, needs: &str) -> bool {
+/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for what's `asked`: two things of which its record says what its run asked, the modules that it imports (`imports`), and what its library
+/// needs. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, whose name the library says, and the hash of `imports` last.)
+pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, asked: &[&str]) -> bool {
     let now = serialize(LArray::cast_ref(trace::fields(dep_trace).1));
     let was = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
-    let is_asked = |of: &Json| is_named(of, "imports") || is_named(of, needs);
+    let is_asked = |of: &Json| asked.iter().any(|name| is_named(of, name));
     let text = |caption: &LString, value: &Json| {
         let value = match (caption.as_str(), value.view()) {
             ("deps", JsonView::Arr { elems }) => {
@@ -2777,17 +2777,22 @@ pub fn build_lean_o(
 }
 
 /// spec 015 FR80: what the C compiler `cc` is told besides its other arguments when it compiles `c`, a module's C: to
-/// make of the C library's functions what clang makes of them, stock Lean's compiler. gcc puts calls of others into a
-/// file that names none (one `sincos` of a `sin` and a `cos`) and computes `floor` itself, while any module of the
-/// program may export a function under such a name: it's to know none of them. But clang does compute four in place,
-/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (More
-/// where a newer CPU's instructions do: so the host's compiler is told of none, `slean_ir::leanc::told`.)
+/// call each of the C library's functions that the C names, as slean's own code does. A compiler puts calls of others into a
+/// file that names none (gcc one `sincos` of a `sin` and a `cos`, clang such a one on a Mac, and an `exp2 x` for `pow 2 x`), whose last bits
+/// are others, and computes `floor` itself, while any module of the
+/// program may export a function under such a name: it's to know none of them. But all compute four in place,
+/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (gcc does that for a function that it knows by another name,
+/// clang only for one that it knows by its own: so it's told of each of the others.)
 ///
 /// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73). So it's an error where `cc` doesn't say which compiler it
 /// is, or `c` can't be read (spec 031 FR141): the object of a guess would stay.
 pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Result<Vec<String>, NoAnswer> {
     if is_clang(path_string(cc))? {
-        return Ok(Vec::new());
+        let others = slean_ir::abi::LIBM_NATIVES.iter();
+        let others = others.filter(|f| !IN_PLACE.contains(f));
+        let told = others.map(|f| format!("-fno-builtin-{f}"));
+        // (a `sqrt` of what has no root is called: on a Mac it wouldn't be)
+        return Ok(told.chain(["-fmath-errno".to_string()]).collect());
     }
     let c = path_string(c);
     let text = std::fs::read_to_string(&c).map_err(|e| NoAnswer {
@@ -2800,13 +2805,16 @@ pub(crate) fn as_clang(cc: &FilePath, c: &FilePath) -> Result<Vec<String>, NoAns
             .any(|l| l.starts_with("LEAN_EXPORT ") && l.contains(&of))
     };
     let mut args = vec!["-fno-builtin".to_string()];
-    for f in ["fabs", "fabsf", "sqrt", "sqrtf"] {
+    for f in IN_PLACE {
         if !f.starts_with("sqrt") || !defines(f) {
             args.push(format!("-D{f}=__builtin_{f}"));
         }
     }
     Ok(args)
 }
+
+/// The C library's functions that are computed in place, whatever a module exports (spec 015 FR80): `sqrt` of what isn't below 0.
+const IN_PLACE: [&str; 4] = ["fabs", "fabsf", "sqrt", "sqrtf"];
 
 /// Whether the C compiler `cc` is a clang, as its `--version` says, which is asked once. An error where it gives no answer.
 fn is_clang(cc: String) -> Result<bool, NoAnswer> {

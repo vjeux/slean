@@ -136,7 +136,8 @@ fn with_a_compiler(
             next.out, next.err
         ));
     }
-    let of_a_guess = |l: &&String| l.contains("-fno-builtin");
+    // (which gcc alone is told: a clang is told of each function by its name)
+    let of_a_guess = |l: &&String| l.split(' ').any(|told| told == "-fno-builtin");
     wrong.extend(
         ws.runs()
             .iter()

@@ -621,8 +621,14 @@ impl Worker<'_> {
         for culprit in point.without.iter().rev() {
             let who = ["-c", "user.name=cycle", "-c", "user.email=cycle@localhost"];
             // (a merge brings what it has beside the commit of `main` before it; of one that `main` has taken out itself there's nothing left; and no file that came
-            // since is another one renamed)
-            let revert = ["revert", "--no-commit", "-Xno-renames", "-m", "1", culprit];
+            // since is another one renamed, which Git 2.34 understands by the older way of merging alone: its default one doesn't know that option)
+            let revert = [
+                "revert",
+                "--no-commit",
+                "--strategy=recursive",
+                "-Xno-renames",
+            ];
+            let revert = [&revert[..], &["-m", "1", culprit]].concat();
             let text = format!("without {culprit}");
             let commit = [&who[..], &["commit", "-q", "--allow-empty", "-m", &text]].concat();
             if let Err(e) = self.git(&revert).and_then(|_| self.git(&commit)) {

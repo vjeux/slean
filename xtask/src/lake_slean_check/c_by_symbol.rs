@@ -3,7 +3,7 @@
 //! one, which must stay self-contained unless every member is put in.
 
 use super::write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Functions of Lean's modules: a name for each, what C declares and what it calls. slean's `libleanshared` has the
@@ -39,12 +39,29 @@ const FUNCTIONS: [(&str, &str, &str); 3] = [
 const SUM: &str = "@[noinline] def rings (n : Nat) : List (Lean.Grind.CommRing UInt8) := if n = 5 then [] else [inferInstance]
 @[noinline] def sum : List (Lean.Grind.CommRing UInt8) → UInt8\n  | r :: _ => r.toSemiring.toAdd.add 3 254\n  | [] => 0\n";
 
-/// Where the C is: how it gets into a program.
-const PLACES: [(&str, &str); 3] = [
+/// Where the C is: how it gets into a program. (The last is in a library that says nothing of who has what it calls, which only an ELF file may leave open: there the
+/// linker gives it what the program has.)
+const PLACES: &[(&str, &str)] = &[
     ("object", "moreLinkObjs := #[{f}.o]"),
     ("onlean", "moreLinkLibs := #[lib{f}onlean]"),
+    #[cfg(target_os = "linux")]
     ("bare", "moreLinkLibs := #[lib{f}bare]"),
 ];
+
+/// Those programs that call what slean has no native code for, and whose own link sees that: they have it within them, or on macOS and Windows from their shim.
+const LACKING: [&str; 4] = [
+    "object_lacks",
+    "object_lacks_lean",
+    "archive_whole",
+    "archive_thin",
+];
+
+/// On macOS there's nothing to hold these two against: built by stock Lean they don't come to their answer there (Dec 31, 2026, a Mac with an ARM processor). So slean's have to say what the
+/// C and [`SUM`] say, worked out by hand ([`BY_HAND`]). If stock Lean's do answer one day, the step says so.
+const BY_HAND_ON_MACOS: [&str; 2] = ["onlean_lacks", "onlean_lacks_lean"];
+
+/// What `lacks_answer` gives, the number that the C makes an option's value of, and [`SUM`]'s: (3 + 254) mod 256.
+const BY_HAND: &str = "5 1";
 
 /// The archive controls: programs that use one member of an archive whose other member calls a function that
 /// slean's library lacks. The first two must have nothing of Lean's; the third puts every member in, and the fourth is thin.
@@ -54,6 +71,14 @@ const ARCHIVES: [&str; 4] = [
     "archive_whole",
     "archive_thin",
 ];
+
+/// The target of the object of `<f>.c`. (By the toolchain's own C compiler, which each system has. It hides what isn't exported by name, and `LEAN_EXPORT` does that where
+/// `LEAN_EXPORTING` is defined alone.)
+fn object(f: &str) -> String {
+    format!(
+        "\ntarget {f}.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"{f}.c\"\n  buildLeanO (pkg.buildDir / \"{f}.o\") src #[] #[\"-fPIC\", \"-DLEAN_EXPORTING\"]\n"
+    )
+}
 
 /// The package: a program for each function, place, and whether it imports Lean, named `<place>_<function>[_lean]`,
 /// and [`ARCHIVES`].
@@ -68,21 +93,17 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
                 "#include <lean/lean.h>\n{declaration}\nLEAN_EXPORT uint32_t {f}_answer(lean_object* u) {{\n  {body}\n}}\n"
             ),
         )?;
-        lakefile += &format!(
-            "\ntarget {f}.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"{f}.c\"\n  buildO (pkg.buildDir / \"{f}.o\") src #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"] \"cc\" getLeanTrace\n"
-        );
-        for (place, weak, flags) in [
-            (
-                "onlean",
-                "#[\"-L\", (← getLeanLibDir).toString]",
-                "(← getLeanLinkSharedFlags)",
-            ),
-            ("bare", "#[]", "#[]"),
+        lakefile += &object(f);
+        for (place, by, compiler) in [
+            ("onlean", "buildLeanSharedLib", ""),
+            ("bare", "buildSharedLib", " #[] #[] \"cc\" getLeanTrace"),
         ] {
-            let name = format!("{f}{place}");
-            lakefile += &format!(
-                "\ntarget lib{name} pkg : Dynlib := do\n  buildSharedLib \"{name}\" (pkg.sharedLibDir / nameToSharedLib \"{name}\") #[← {f}.o.fetch] #[] {weak} {flags} \"cc\" getLeanTrace\n"
-            );
+            if PLACES.iter().any(|(its, _)| *its == place) {
+                let name = format!("{f}{place}");
+                lakefile += &format!(
+                    "\ntarget lib{name} pkg : Dynlib := do\n  {by} \"{name}\" (pkg.sharedLibDir / nameToSharedLib \"{name}\") #[← {f}.o.fetch] #[]{compiler}\n"
+                );
+            }
         }
         for (place, gets) in PLACES {
             // (stock Lean 4.33.1 ends a program that initializes all of Lean twice)
@@ -112,11 +133,7 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
         &ws.join("control_unused.c"),
         "#include <lean/lean.h>\nlean_object* l_Lean_instOfNatLeanOptionValue(lean_object*);\nLEAN_EXPORT uint32_t control_unused(lean_object* u) {\n  lean_object* v = l_Lean_instOfNatLeanOptionValue(lean_box(5));\n  uint32_t n = lean_unbox(lean_ctor_get(v, 0));\n  lean_dec(v);\n  return n;\n}\n",
     )?;
-    for f in ["control_used", "control_unused"] {
-        lakefile += &format!(
-            "\ntarget {f}.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"{f}.c\"\n  buildO (pkg.buildDir / \"{f}.o\") src #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"] \"cc\" getLeanTrace\n"
-        );
-    }
+    lakefile.extend(["control_used", "control_unused"].map(object));
     lakefile += "\ntarget libcontrol pkg : FilePath := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"control\" true) #[← control_used.o.fetch, ← control_unused.o.fetch]\n";
     lakefile += "\ntarget libthin pkg : FilePath := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"thin\" true) #[← lacks.o.fetch, ← control_unused.o.fetch] (thin := true)\n";
     let whole = if cfg!(target_vendor = "apple") {
@@ -200,22 +217,42 @@ pub(super) fn wrong(
     ] {
         let ws = scratch.join(side);
         let programs = package(&ws)?;
-        // (stock Lean's flags ask the C compiler for the toolchain's linker)
-        let mut path = lake.parent().unwrap_or(lake).as_os_str().to_owned();
-        path.push(if cfg!(windows) { ";" } else { ":" });
-        path.push(std::env::var_os("PATH").unwrap_or_default());
-        let run = |args: &[&str]| -> Result<String, String> {
-            let o = Command::new(lake)
-                .args(args)
-                .current_dir(&ws)
-                .env("SLEAN_CDN", "0")
-                .env("PATH", &path)
-                .env_remove("LEAN_SYSROOT")
-                .envs(env.iter().copied())
-                .output()
-                .map_err(|e| format!("{}: {e}", lake.display()))?;
+        let bin = lake.parent().unwrap_or(lake).to_path_buf();
+        let and = |dirs: &[PathBuf], of: &str| {
+            let there = std::env::var_os(of).unwrap_or_default();
+            let all = dirs.iter().cloned().chain(std::env::split_paths(&there));
+            std::env::join_paths(all).map_err(|e| format!("{of}: {e}"))
+        };
+        let said = |by: &mut Command| -> Result<String, String> {
+            let o = by.current_dir(&ws).env("SLEAN_CDN", "0").output();
+            let o = o.map_err(|e| format!("{by:?}: {e}"))?;
             let text = [o.stdout, o.stderr].map(|t| String::from_utf8_lossy(&t).into_owned());
             Ok(format!("{}\n{}", o.status, text.concat()))
+        };
+        // (stock Lean's flags ask the C compiler for the toolchain's linker)
+        let path = and(std::slice::from_ref(&bin), "PATH")?;
+        let run = |args: &[&str]| -> Result<String, String> {
+            let mut by = Command::new(lake);
+            by.args(args)
+                .env("PATH", &path)
+                .env_remove("LEAN_SYSROOT")
+                .envs(env.iter().copied());
+            said(&mut by)
+        };
+        // A program by itself, as its user starts it: `lake exe` names the toolchain to it (`LEAN_SYSROOT`), and here nobody does. The system's loader alone is told where the libraries are.
+        let loads_by = match () {
+            () if cfg!(windows) => "PATH",
+            () if cfg!(target_vendor = "apple") => "DYLD_LIBRARY_PATH",
+            () => "LD_LIBRARY_PATH",
+        };
+        let leans = match cfg!(windows) {
+            true => bin.clone(),
+            false => bin.join("../lib/lean"),
+        };
+        let its = and(&[ws.join(".lake/build/lib"), leans], loads_by)?;
+        let alone = |exe: &Path| {
+            let mut by = Command::new(exe);
+            said(by.env(loads_by, &its).env_remove("LEAN_SYSROOT"))
         };
         let mut each = Vec::new();
         for p in &programs {
@@ -226,6 +263,7 @@ pub(super) fn wrong(
             let exe = ws
                 .join(".lake/build/bin")
                 .join(format!("{p}{}", std::env::consts::EXE_SUFFIX));
+            let ran = format!("{ran}by itself: {}", alone(&exe)?);
             each.push((p.clone(), linker, ran, of_leans(&exe)));
         }
         sides.push(each);
@@ -233,16 +271,26 @@ pub(super) fn wrong(
     let [stock, slean] = &sides[..] else {
         unreachable!("two sides")
     };
+    let is_by_hand =
+        |p: &str| cfg!(target_vendor = "apple") && BY_HAND_ON_MACOS.iter().any(|its| *its == p);
+    let answers = |p: &str, ran: &str| ran.matches(&format!("{p} ")).count() == 2;
     if stock
         .iter()
-        .any(|(p, _, ran, _)| !ran.contains(&format!("{p} ")))
+        .any(|(p, _, ran, _)| answers(p, ran) == is_by_hand(p))
     {
         return Err(format!("stock Lean: {stock:?}"));
     }
+    let is_right = |p: &str, linker: &[String], ran: &str| {
+        let want = format!("exit status: 0\n{p} {BY_HAND}\n");
+        linker.is_empty() && ran.matches(&want).count() == 2
+    };
     let mut wrong: Vec<String> = stock
         .iter()
         .zip(slean)
-        .filter(|(a, b)| (a.0.clone(), &a.1, &a.2) != (b.0.clone(), &b.1, &b.2))
+        .filter(|(a, b)| match is_by_hand(&a.0) {
+            true => !is_right(&b.0, &b.1, &b.2),
+            false => (a.0.clone(), &a.1, &a.2) != (b.0.clone(), &b.1, &b.2),
+        })
         .map(|(a, b)| format!("{b:?}; stock Lean {a:?}"))
         .collect();
     for (side, each) in [("stock", stock), ("slean", slean)] {
@@ -257,11 +305,13 @@ pub(super) fn wrong(
             }
         }
     }
-    for program in ["archive_whole", "archive_thin"] {
+    for program in LACKING {
         let each = slean.iter().find(|(p, ..)| p == program);
-        if each.is_some_and(|(_, _, _, has)| has.is_empty()) {
+        let has = each.map_or(&[][..], |(_, _, _, has)| has);
+        let from_its_shim = |name: &String| name.starts_with("SleanExeShim");
+        if has.is_empty() || !cfg!(target_os = "linux") && !has.iter().any(from_its_shim) {
             wrong.push(format!(
-                "{program}, slean: a member that calls Lean is in it, yet it has nothing of Lean's: {each:?}"
+                "{program}, slean: it calls what slean has no native code for, and doesn't have it: {each:?}"
             ));
         }
     }

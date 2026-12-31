@@ -28,6 +28,20 @@ pub fn process_exit(code: i32) -> ! {
     after_streams(code)
 }
 
+/// The exit code of this process where it can't go on: 1, as a program that Lean compiled ends, or what its program says that it is ([`gives_up_with`]).
+static GIVES_UP: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1);
+
+/// spec 014 FR115: a process of this program that can't go on ends with `code` from now on: out of memory, or where something of slean's own is wrong. For one whose exit codes say what
+/// it has found out, and 1 is one of them. (That is asked with no memory left, and so it's a number, not a function that the program has.)
+pub fn gives_up_with(code: i32) {
+    GIVES_UP.store(code, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The exit code of a process that can't go on ([`gives_up_with`]).
+pub(crate) fn gives_up() -> i32 {
+    GIVES_UP.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether the process has nothing to do any more but to exit ([`work_is_done`]).
 #[cfg(feature = "runtime")]
 static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

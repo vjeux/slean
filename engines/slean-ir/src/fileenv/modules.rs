@@ -60,6 +60,9 @@ type Slots<K, T> = RwLock<FxMap<Name, Vec<(K, Slot<T>)>>>;
 /// The last reading, once there's one; who reads has the lock.
 type Slot<T> = Arc<Mutex<Option<Arc<Kept<T>>>>>;
 
+/// A module that an environment gets of a table: with its number there, or read for itself, with the hashes of the names it declares.
+pub(super) type GotModule = Got<(Number, Arc<Module>), (Module, Vec<u64>)>;
+
 /// What an environment gets of a table.
 pub(super) enum Got<T, U> {
     /// What others have too: for whoever looks at its files later ([`Modules::is_since`]).
@@ -272,7 +275,7 @@ impl Modules {
         dir: &Path,
         m: &Name,
         since: Option<Time>,
-    ) -> Result<Got<(Number, Arc<Module>), (Module, Vec<u64>)>, String> {
+    ) -> Result<GotModule, String> {
         let find = |asked: &Asked| {
             let place = Place::in_dir(asked, dir, m)?;
             let place =
@@ -304,8 +307,7 @@ impl Modules {
             let (module, hashes) = read(place, opened)?;
             Ok((self.declared.add(hashes), Arc::new(module)))
         };
-        let slot = || slot(&self.modules, m, |of| *of == *dir, || dir.to_path_buf());
-        let is_whole = |(_, m): &(Number, Arc<Module>)| !m.has_failed();
+        let slot = || self.slot_of(dir, m);
         Ok(match self.get(slot, since, is_whole, find, share)? {
             Got::Kept(kept) => Got::Kept(kept),
             Got::Own(place) => {
@@ -313,6 +315,33 @@ impl Modules {
                 Got::Own(read(place, opened)?)
             }
         })
+    }
+
+    fn slot_of(&self, dir: &Path, m: &Name) -> Slot<(Number, Arc<Module>)> {
+        slot(&self.modules, m, |of| *of == *dir, || dir.to_path_buf())
+    }
+
+    /// The module `m` as [`Modules::module`] gives it, if somebody has read it.
+    pub(super) fn known(&self, dir: &Path, m: &Name, since: Option<Time>) -> Option<GotModule> {
+        let slot = self.shared.then(|| self.slot_of(dir, m))?;
+        let last = slot.lock().unwrap();
+        self.will_do(last.as_ref(), since, is_whole).map(Got::Kept)
+    }
+
+    /// What was read `last`, if that `is_whole` and will do for whoever asks `since` then.
+    fn will_do<T>(
+        &self,
+        last: Option<&Arc<Kept<T>>>,
+        since: Option<Time>,
+        is_whole: impl Fn(&T) -> bool,
+    ) -> Option<Arc<Kept<T>>> {
+        let is_so = |kept: &&Arc<Kept<T>>| match since {
+            None => kept.lasts.load(SeqCst),
+            Some(since) => self.is_since(kept, since),
+        };
+        last.filter(|kept| is_whole(&kept.is))
+            .filter(is_so)
+            .cloned()
     }
 
     /// The directory of `dirs` that an import looks for the module `m` in, as [`Modules::module`] says a module.
@@ -347,14 +376,10 @@ impl Modules {
         let slot = self.shared.then(slot);
         let mut last = slot.as_ref().map(|slot| slot.lock().unwrap());
         let before = last.as_deref().and_then(Option::as_ref);
-        let before = before.filter(|kept| is_whole(&kept.is)).cloned();
-        let will_do = |kept: &&Arc<Kept<T>>| match since {
-            None => kept.lasts.load(SeqCst),
-            Some(since) => self.is_since(kept, since),
-        };
-        if let Some(kept) = before.as_ref().filter(will_do) {
-            return Ok(Got::Kept(kept.clone()));
+        if let Some(kept) = self.will_do(before, since, &is_whole) {
+            return Ok(Got::Kept(kept));
         }
+        let before = before.filter(|kept| is_whole(&kept.is)).cloned();
         let at = AtomicU64::new(self.begun.load(SeqCst));
         let asked = Asked {
             notes: self.shared.then(RefCell::default),
@@ -395,6 +420,11 @@ impl Modules {
         }
         same
     }
+}
+
+/// Whether nothing of the module's files was found damaged.
+fn is_whole((_, m): &(Number, Arc<Module>)) -> bool {
+    !m.has_failed()
 }
 
 impl Default for Declared {
@@ -581,6 +611,63 @@ mod tests {
 
     fn declares(env: &FileEnv, f: &str) -> bool {
         env.find(&Name::from_dotted(f)).is_some()
+    }
+
+    /// spec 015 FR107: an environment whose modules were read on several threads has them in the order of the imports, each once, as one that reads one after the other: the first of a table, one that
+    /// finds some of them there, and one that looks at each as it takes it. What's wrong with one is said as that one says it.
+    #[test]
+    fn modules_read_on_several_threads_come_in_the_order_of_the_imports() {
+        let packed = Packed::new("threads");
+        packed.write("M", "Data/List/Lemmas.olean");
+        packed.settle();
+        fn in_order(dirs: &[&Path], m: &Name, all: &mut Vec<String>) {
+            let file = |of: &Path| Part::Olean.at(of.join(m.to_string().replace('.', "/")));
+            if all.contains(&m.to_string()) {
+                return;
+            }
+            let at = all.len();
+            all.push(m.to_string());
+            let file = dirs.iter().map(|dir| file(dir)).find(|file| file.is_file());
+            let img = Image::open_module(&file.unwrap()).unwrap();
+            let md = ModuleData::read(&img, img.root()).unwrap();
+            let own = all.remove(at);
+            for import in slean_olean::module::import_statements(&img, img.root()).unwrap() {
+                in_order(dirs, &img.name(import.module).unwrap().into(), all);
+            }
+            assert!(md.is_module);
+            all.push(own);
+        }
+        let mut stock = Vec::new();
+        for m in ["Init.Data.List.Lemmas"] {
+            in_order(&[&packed.lib], &Name::from_dotted(m), &mut stock);
+        }
+        *stock.last_mut().unwrap() = "P.M".into();
+        let names = |env: FileEnv| -> Vec<String> {
+            assert!(env.read.is_empty() && env.is_as_its_files());
+            env.mods.iter().map(|m| m.name.to_string()).collect()
+        };
+        assert!(stock.len() > 50, "{}", stock.len());
+        let table = Arc::new(Modules::shared());
+        assert_eq!(names(packed.open(&table, "M").unwrap()), stock);
+        assert_eq!(names(packed.open(&table, "M").unwrap()), stock);
+        assert_eq!(names(packed.open_now(&table, "M").unwrap()), stock);
+        let own = Arc::new(Modules::default());
+        assert_eq!(names(packed.open(&own, "M").unwrap()), stock);
+        // one whose imports aren't there
+        let (mut lost, lib) = (Packed::new("lost"), packed.lib.clone());
+        lost.write("N", "Data/List/Lemmas.olean");
+        lost.settle();
+        lost.lib = lost.dir.join("nowhere");
+        let table = Arc::new(Modules::shared());
+        let why = || lost.open(&table, "N").err().unwrap();
+        let first = why();
+        assert!(first.contains("module Init"), "{first}");
+        assert_eq!(why(), first);
+        // and are, by the next time that somebody asks
+        lost.lib = lib;
+        lost.write("M", "Data/List/Lemmas.olean");
+        lost.settle();
+        assert_eq!(names(lost.open(&table, "M").unwrap()), stock);
     }
 
     /// spec 015 FR107: a module is read once for all the environments of a table; one that was written since isn't taken for what it

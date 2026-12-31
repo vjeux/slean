@@ -26,6 +26,7 @@ The controls: without one of the two rules a file's answer goes by another one's
 * That a thread which could go on in a `lean` gets to go on here (spec 010 FR77). What follows says what a file finds, whenever that is, and not that its next step comes: until Dec 30, 2026 a task that
   waited for the first of several kept its place, and what it waited for never got one.
 * A cell that a file has made itself isn't here: nobody else has its address.
+* `slean check` has its files write nothing. A run of `lake build`'s ahead of its turn writes one file, its own result, under a name that nobody else has: RunBeforeItsTurn.lean.
 
 | here | in the code | as read |
 |---|---|---|
@@ -35,14 +36,16 @@ The controls: without one of the two rules a file's answer goes by another one's
 | the same: whose thunk | `engines/slean-rt-core/src/session.rs` `thunk_of` | `c47d9793` |
 | the import's `n` cells: all that were made before the sessions | `engines/slean-rt-core/src/session.rs` `freeze` | `99cc5b52` |
 | the same: and what else would have to be one | `engines/slean-rt-core/src/session.rs` `made_for_all` | `40d1e018` |
-| `Rules.leaves` | `engines/slean-rt-core/src/session.rs` `leaves_before` | `5d8ac27c` |
+| `Rules.leaves` | `engines/slean-rt-core/src/session.rs` `leaves_before` | `3cf3667f` |
 | the same, where something is done all the same | `engines/slean-rt-core/src/session.rs` `Session::stays` | `bfa97110` |
 | `beyond`: something outside | `engines/slean-rt-core/src/io.rs` `refused` | `9433ba8f` |
+| the same: but what it prints to a stream of its session's own, which whoever runs it has alone | `engines/slean-rt-core/src/io.rs` `refused_to_write` | `d33c0d14` |
+| the same: which streams those are | `engines/slean-rt-core/src/session.rs` `prints_to_its_own` | `47406bab` |
 | `beyond`: code of the file's own | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::own_code` | `ea739291` |
-| `Act.goes` | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
+| `Act.goes` | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `2bb1c149` |
 | `together`: what each file begins with, which is the import of all of them, with the file's own name for its module's, as it has it alone | `engines/slean-driver/src/check.rs` `Work::answer` | `8e68b3f5` |
 | the same: the table of what's derived from the import is each one's own | `engines/slean-driver/src/check.rs` `as_just_imported` | `dcae5f11` |
-| the answer of one that has left, and of one that hasn't, with what it wrote to its session's own streams | `engines/slean-driver/src/check.rs` `Work::checks_beside_others` | `5aed106f` |
+| the answer of one that has left, and of one that hasn't, with what it wrote to its session's own streams | `engines/slean-driver/src/check.rs` `Work::checks_beside_others` | `94197dd5` |
 -/
 
 namespace CheckedBesideOthers

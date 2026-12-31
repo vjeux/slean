@@ -347,7 +347,7 @@ pub fn write_module(
     files_for(whose);
     let read = import_of(&env)?;
     crate::elab::import::check_files(&env, &read, None)?;
-    write_module_as(env, fname, write_ir, read)
+    write_module_as((env, write_ir, read), fname, slean_rt::runs::asks_to_write)
 }
 
 /// What the import read that gave `env` its imported constants, by which whoever writes a module of `env`, or looks for its imports'
@@ -364,15 +364,14 @@ pub(crate) fn has_the_same_import(a: &LeanEnvironment, b: &LeanEnvironment) -> b
     check_goes_on(a, b).is_ok() && header(a).ptr_eq(header(b))
 }
 
-/// [`write_module`], of an environment with the constants of the import that `read` this ([`import_of`]).
+/// [`write_module`], of an environment with the constants of the import that `read` this ([`import_of`]), if whoever wants the file may have it: that `asks` (`slean_rt::runs`).
 pub(crate) fn write_module_as(
-    env: LeanEnvironment,
+    (env, write_ir, read): (LeanEnvironment, bool, Arc<ImportRead>),
     fname: FilePath,
-    write_ir: bool,
-    read: Arc<ImportRead>,
+    asks: fn(&std::path::Path) -> Result<(), String>,
 ) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
-    slean_rt::runs::asks_to_write(path.as_ref()).map_err(|why| user_error(&why))?;
+    asks(path.as_ref()).map_err(|why| user_error(&why))?;
     if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));
@@ -431,6 +430,10 @@ fn write_module_slean(
     });
     let bytes = slean_pack::made_of::with(bytes, given, read).map_err(|e| at(&e))?;
     std::fs::write(&made_at, &bytes).map_err(|e| at(&e))?;
+    if slean_rt::session::over() {
+        // (it was over meanwhile, by a task that exited, say, and whoever ran it has removed what was there by then: this may have come after that)
+        let _ = std::fs::remove_file(&made_at);
+    }
     Ok(Obj::boxed(0))
 }
 

@@ -12,6 +12,7 @@ pub mod context;
 pub mod context_getters;
 pub mod creating;
 pub mod data;
+pub(crate) mod early;
 pub mod enum_helpers;
 pub mod facet_names;
 pub mod fetch;

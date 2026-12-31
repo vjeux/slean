@@ -9,7 +9,7 @@ package leans_names
 
 target c.o pkg : FilePath := do
   let src ← inputTextFile <| pkg.dir / "c.c"
-  buildO (pkg.buildDir / "c.o") src #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc"
+  buildLeanO (pkg.buildDir / "c.o") src #[] #["-fPIC", "-DLEAN_EXPORTING"]
 
 extern_lib libc pkg := do
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "c") #[← c.o.fetch]

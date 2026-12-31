@@ -880,9 +880,17 @@ pub enum Here {
 
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
 /// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
-/// last argument is where the run's effects are noted (spec 044 FR41).
-pub type InProcessRunner =
-    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
+/// last but one is where the run's effects are noted (spec 044 FR41). The last: a run ahead of its turn (spec 031 FR151), and who's told of its session as that begins.
+pub type InProcessRunner = fn(
+    &str,
+    &[String],
+    &[(String, String)],
+    Option<&slean_rt::runs::Run>,
+    Option<Begun<'_>>,
+) -> Option<Here>;
+
+/// Who is told of the session of a run ahead of its turn, before that begins, and says whether it may.
+pub type Begun<'a> = &'a dyn Fn(&slean_base::sync::Arc<slean_rt::session::Session>) -> bool;
 
 static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
 
@@ -931,13 +939,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         }
         None => {}
     }
-    let text = std::fs::read_to_string(file).ok();
-    if let Some(name) = text.and_then(|text| slean_base::own_process::named_in(&text)) {
-        slean_base::logln!("own-process", "{file}: it names {name}");
-        return None;
-    }
-    if slean_rt::runs::needs_own_process(args) {
-        slean_base::logln!("own-process", "{file}: its last run needed one");
+    if is_for_its_own_process(file, args) {
         return None;
     }
     let env: Vec<(String, String)> = env
@@ -953,7 +955,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
             // spec 010 FR58: the module holds a place in the process's thread budget, which the helpers of whoever still asks that for them leave
             // room for. (It goes when nobody does any more.)
             && let Some(here) =
-                slean_base::desks::occupies(|| runner(lean, args, &env, noted))
+                slean_base::desks::occupies(|| runner(lean, args, &env, noted, None))
         {
             return match here {
                 Here::Ran(ran) => Some(ran),
@@ -965,6 +967,42 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
             broken.then(not_again)
         })
     })
+}
+
+/// Whether the module `file`, which `lean args` runs, has a process of its own from the start.
+fn is_for_its_own_process(file: &str, args: &[String]) -> bool {
+    let text = std::fs::read_to_string(file).ok();
+    if let Some(name) = text.and_then(|text| slean_base::own_process::named_in(&text)) {
+        slean_base::logln!("own-process", "{file}: it names {name}");
+        return true;
+    }
+    if slean_rt::runs::needs_own_process(args) {
+        slean_base::logln!("own-process", "{file}: its last run needed one");
+        return true;
+    }
+    false
+}
+
+/// spec 031 FR151: [`run`] ahead of the module's turn, as a session of this process that leaves before anything that somebody else could see; `begun` is told of it. By a thread that has a
+/// module's slot ([`enqueue_lean_job`]). None where it has left, or can't run so.
+pub(crate) fn run_ahead(
+    lean: &str,
+    args: &[String],
+    env: &[(String, String)],
+    begun: Begun<'_>,
+) -> Option<Ran> {
+    let file = module_file(args);
+    if slean_rt::runs::before(file).is_some() || is_for_its_own_process(file, args) {
+        return None;
+    }
+    let runner = IN_PROCESS.get()?;
+    let note = slean_rt::runs::own_process_note(args);
+    let noted = slean_rt::runs::run(file, note.as_deref());
+    let here = || runner(lean, args, env, noted.as_ref(), Some(begun));
+    match slean_base::desks::occupies(here)? {
+        Here::Ran(ran) => Some(ran),
+        Here::Left => None,
+    }
 }
 
 /// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...], "run"}`, the last where

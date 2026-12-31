@@ -189,14 +189,13 @@ impl Record {
         new
     }
 
-    /// What `pack`, found at `path`, says of the module `n`, whose own it is. All that an import needs of the file is read with it, and the file isn't open from then on.
+    /// What `pack`, found at `path`, says of the module `n`, whose own it is.
     fn of_its_own(n: u32, path: &Path, pack: &Pack) -> Result<Arc<Record>, IoError> {
         if let Some(known) = Record::there(n, path, pack) {
             return Ok(known);
         }
         pack_read::is_a_module_s(path, pack)?;
         let unread = |e: &dyn std::fmt::Display| pack_read::fail(path, e);
-        pack.hold().map_err(|e| unread(&e))?;
         let parts = pack_read::part_index(pack).map_err(|e| unread(&e))?;
         let names = TermTables::of(pack).map_err(|e| unread(&e))?;
         let number_of = |name| Ok(number(&names.kept_name(name)?));

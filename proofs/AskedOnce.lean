@@ -34,7 +34,7 @@ What's taken for granted, and where it's from:
 | `fieldsOf` | `engines/slean-ir/src/field_reads.rs` `fields_of` | `dfaf1f3e` |
 | the same: how a header is made | `engines/slean-ir/src/field_reads.rs` `header` | `3ead386d` |
 | `asks`, `AreThose`, `atOnce` | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_reads` | `08786570` |
-| `Read.ask`: `test`, and who's called | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_read` | `0f6fc179` |
+| `Read.ask`: `test`, and who's called | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_read` | `aeda5aec` |
 | the same: what the fields hold | `engines/slean-ir/src/jit/mod.rs` `Translator::go_on_if_held` | `cfb7fc42` |
 | the reads that are one question | `engines/slean-ir/src/field_reads.rs` `of_one` | `4d45ab11` |
 | `Read.call` | `engines/slean-ir/src/field_reads.rs` `tell` | `e6494833` |

@@ -1296,16 +1296,19 @@ thread_local! {
 }
 
 /// The pack at `path` as an import opens it ([`crate::env::fs_view::pack`]), or why it cannot be read: one of another
-/// number (spec 017 FR73) in the words stock Lean has for an `.olean` that another version wrote.
+/// number (spec 017 FR73) in the words stock Lean has for an `.olean` that another version wrote. All that's needed of a module's own file is read with that, and the file isn't open from
+/// then on, whoever asks: a process may have thousands of them (spec 017 FR83).
 pub fn open_pack(path: &Path) -> Result<Arc<Pack>, IoError> {
-    crate::env::fs_view::pack(path).map_err(|e| unread(path, &e))
+    let pack = crate::env::fs_view::pack(path).map_err(|e| unread(path, &e))?;
+    pack.hold().map_err(|e| fail(path, &e))?;
+    Ok(pack)
 }
 
 /// The pack that `--setup` names at `path` for a module (spec 017 FR44): the module's own, or a package's (spec 035 FR22).
 pub(crate) fn open_named(path: &Path) -> Result<Arc<Pack>, IoError> {
-    crate::env::fs_view::pack(path).map_err(|e| match crate::env::fs_view::is(path) {
+    open_pack(path).map_err(|e| match crate::env::fs_view::is(path) {
         Is::None => fail(path, &"not a slean pack"),
-        _ => unread(path, &e),
+        _ => e,
     })
 }
 
@@ -1847,8 +1850,6 @@ pub fn read_code(path: &Path, count: usize) -> Option<Result<Parts, IoError>> {
 /// The parts of the one module in the pack at `path`, one of `profile`.
 fn read_parts_of(profile: Profile, path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let pack = open_pack(path)?;
-    // (a module's code in a file of its own is read and closed, too: spec 017 FR83)
-    pack.hold().map_err(|e| fail(path, &e))?;
     if pack.profile != profile as u8 {
         let what = match profile {
             Profile::Code => "a module's own pack, not its code alone",

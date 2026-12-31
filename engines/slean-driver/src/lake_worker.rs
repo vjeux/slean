@@ -349,6 +349,7 @@ pub fn run_in_process(
     args: &[String],
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
+    begun: Option<slean_lake::build::lake_workers::Begun<'_>>,
 ) -> Option<slean_lake::build::lake_workers::Here> {
     use slean_lake::build::lake_workers::{Here, Ran};
     let own = || slean_base::toolchain::is_own_lean(std::path::Path::new(lean));
@@ -400,7 +401,16 @@ pub fn run_in_process(
     let empty = || slean_os::files::unnamed(None).ok();
     let (mut out, mut err) = (empty()?, empty()?);
     let session = slean_rt::session::Session::new();
-    session.shares_process(true);
+    match begun {
+        // spec 031 FR151: nobody sees anything of it
+        Some(begun) => {
+            session.only_imports_run();
+            if !begun(&session) {
+                return Some(Here::Left);
+            }
+        }
+        None => session.shares_process(true),
+    }
     if let Some(run) = noted {
         run.notes(&session);
     }
