@@ -104,17 +104,33 @@ run_meta logInfo m!"{marked.hasTag (← getEnv) ``a} {isAttribute (← getEnv) `
     ),
 ];
 
+/// Whether official Lean of this version loads a library that has names of Lake's in it. 4.33.1's doesn't on Linux, "error loading library, libLake_shared.so:
+/// cannot open shared object file": its `lean` isn't linked against that one, and nothing says where it lies. So there both build the package without these
+/// names. (slean's `lean` loads it with them, too.)
+fn loads_lakes_names() -> bool {
+    !(cfg!(target_os = "linux") && slean_base::lean_release::VERSION.starts_with("4.33."))
+}
+
+/// `text`, a file of the package, without the lines that name something of Lake's.
+fn without_lakes(text: &str) -> String {
+    let names_it = |line: &&str| *line == "import Lake\n" || line.contains("Its.lakes");
+    let lines = text.split_inclusive('\n').filter(|line| !names_it(line));
+    lines.collect()
+}
+
 /// What the build says with stock Lake and doesn't with `lake`, and the other way round.
 pub(super) fn wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(dir);
     let mut said = Vec::new();
     for (side, env) in [("stock", &[sysroot, REFERENCE][..]), ("slean", &[sysroot])] {
         let ws = dir.join(side);
-        for (file, text) in [("lakefile.lean", LAKEFILE), ("c.c", C), ("Its.lean", ITS)]
-            .into_iter()
-            .chain(USES)
-        {
-            write(&ws.join(file), text)?;
+        write(&ws.join("lakefile.lean"), LAKEFILE)?;
+        write(&ws.join("c.c"), C)?;
+        for (file, text) in [("Its.lean", ITS)].into_iter().chain(USES) {
+            match loads_lakes_names() {
+                true => write(&ws.join(file), text)?,
+                false => write(&ws.join(file), &without_lakes(text))?,
+            }
         }
         let o = run_in(&ws, lake, &["build"], env)?;
         let is_said = |l: &&str| l.starts_with("info: Uses/") || l.starts_with("error: ");
@@ -122,7 +138,8 @@ pub(super) fn wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Ve
         lines.sort();
         lines.push(format!("exit {}", o.code));
         // (what stock Lean doesn't build says nothing of slean)
-        if side == "stock" && (o.code, lines.len()) != (0, 13) {
+        let evals = if loads_lakes_names() { 12 } else { 11 };
+        if side == "stock" && (o.code, lines.len()) != (0, evals + 1) {
             return Err(format!("stock Lake's build: {}{}", o.out, o.err));
         }
         said.push(lines);
@@ -134,4 +151,26 @@ pub(super) fn wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Ve
     let mut wrong = differs(&said[0], &said[1], "stock Lean");
     wrong.extend(differs(&said[1], &said[0], "slean"));
     Ok(wrong)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 015 FR18: where official Lean can't load a library with Lake's names, the package is asked without them, and keeps all else: Lean's names of each
+    /// other kind, the C code's functions, and all but one of the lines that it says.
+    #[test]
+    fn the_package_can_be_asked_without_lakes_names() {
+        let its = without_lakes(ITS);
+        assert!(!its.contains("Lake"), "{its}");
+        assert_eq!(its.lines().count() + 2, ITS.lines().count());
+        assert!(its.contains("registerTagAttribute") && its.contains("def Its.sorted"));
+        let evals = |text: &str| text.matches("#eval ").count() + text.matches("run_meta ").count();
+        let uses = USES.map(|(_, text)| (text, without_lakes(text)));
+        let (with, without): (Vec<_>, Vec<_>) =
+            uses.iter().map(|(a, b)| (evals(a), evals(b))).unzip();
+        assert_eq!(with.iter().sum::<usize>(), 12);
+        assert_eq!(without.iter().sum::<usize>(), 11);
+        assert!(uses.iter().all(|(_, text)| !text.contains("lakes")));
+    }
 }
