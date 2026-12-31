@@ -237,7 +237,6 @@ engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: the pro
 engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monotonic clock, every session's
 engines/slean-rt-core/src/io.rs	c_words	libc::strerror	process	the C library's words for a number: constants
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_Backtrace	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_GetIP	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process

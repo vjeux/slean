@@ -1986,7 +1986,7 @@ fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
         } else {
             at
         };
-        if let Ok(mut real) = std::fs::canonicalize(probe) {
+        if let Ok(mut real) = slean_base::toolchain::real_path(probe) {
             real.extend(rest.iter().rev());
             return Some(real);
         }
