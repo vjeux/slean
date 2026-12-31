@@ -214,12 +214,10 @@ pub fn unnamed(among: Option<&Path>) -> Result<File> {
     {
         use std::os::fd::FromRawFd as _;
         let _ = among;
-        // SAFETY: a name that ends in a null, for `/proc`; then a new descriptor that nobody else owns.
-        unsafe {
-            match libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) {
-                -1 => Err(Error::last_os_error()),
-                file => Ok(File::from_raw_fd(file)),
-            }
+        match crate::older_c::memfd_create(c"slean", libc::MFD_CLOEXEC) {
+            -1 => Err(Error::last_os_error()),
+            // SAFETY: a new descriptor, which nobody else owns.
+            file => Ok(unsafe { File::from_raw_fd(file) }),
         }
     }
     #[cfg(not(target_os = "linux"))]

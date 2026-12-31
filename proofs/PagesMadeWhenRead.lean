@@ -143,7 +143,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1bb711d6` |
 | `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `859f3405` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
-| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `b6b66ee8` |
+| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `8bf2edf7` |
 | `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `491de1da` |
 | the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `2ff84fb4` |
 | the page that nobody can ever read: `Layout.Has.never` | `engines/slean-pages/src/memory.rs` `Memory::never` | `d782847d` |

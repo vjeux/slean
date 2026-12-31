@@ -195,7 +195,7 @@ pub const GLIBC_PORTABLE: [u32; 3] = [2, 35, 0];
 
 /// A glibc symbol version's number (`2.2.5`, `2.34`), padded to three parts; `None` for another
 /// name (`GLIBC_PRIVATE`'s `PRIVATE`).
-fn glibc_version(v: &str) -> Option<[u32; 3]> {
+pub(crate) fn glibc_version(v: &str) -> Option<[u32; 3]> {
     let mut out = [0u32; 3];
     let mut parts = v.split('.');
     for slot in &mut out {

@@ -186,7 +186,7 @@ pub fn has_parts(platform: Platform) -> bool {
 }
 
 /// The file `name` that the C compiler of [`made_for`] links with, if it has one.
-fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
+pub(crate) fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
     let cc = match is_elsewhere() {
         true => crate::kit::compiler()?,
         false => "cc".into(),
@@ -210,9 +210,8 @@ fn cxx() -> Result<Option<PathBuf>, String> {
 
 /// What the library calls by these names, and a program has in their place: the set-up, which is another in a program, and what the C library
 /// got after 2.26, the version that stock Lean's `clang` links with (slean-os's `older_c`).
-const INSTEAD: [(&str, &str); 5] = [
+const INSTEAD: [(&str, &str); 4] = [
     ("slean_library_setup", "slean_program_setup"),
-    ("memfd_create", "slean_memfd_create"),
     ("closefrom", "slean_closefrom"),
     ("__libc_single_threaded", "slean_single_threaded"),
     ("__isoc23_strtoul", "slean_strtoul"),
