@@ -156,6 +156,15 @@ pub fn as_lean_names(real: &str) -> String {
     }
 }
 
+/// The real path of `path`, as Lean's `lean_io_realpath` gives it. No recorder hears of it ([`crate::observe::canonicalize`]).
+pub fn real_path(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    Ok(match cfg!(windows) {
+        true => as_lean_names(&real.to_string_lossy()).into(),
+        false => real,
+    })
+}
+
 /// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
 pub fn is_in_own_library(path: &Path) -> bool {
     Toolchain::own_kept().is_some_and(|own| own.holds(path))

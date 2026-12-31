@@ -184,7 +184,7 @@ pub unsafe extern "C-unwind" fn lean_notify_assert(
         )
         .as_bytes(),
     );
-    std::process::abort();
+    slean_os::abort();
 }
 
 #[abi]
@@ -525,8 +525,11 @@ unsafe fn lean_del_core_other(
                 crate::alloc::dealloc(o, lean_closure_byte_size(o));
             }
             LeanArray => {
-                let it = lean_array_cptr(o);
-                for i in 0..lean_array_size(o) {
+                let (it, n) = (lean_array_cptr(o), lean_array_size(o));
+                if n >= LARGE {
+                    return free_large(o, todo);
+                }
+                for i in 0..n {
                     dec_todo(*it.add(i), &mut todo);
                 }
                 crate::alloc::dealloc(o, lean_array_byte_size(o));
@@ -929,11 +932,11 @@ unsafe extern "C-unwind" fn freeze_persistent_fn(o: lean_obj_arg) -> lean_obj_re
 
 /// spec 010 FR36: [`lean_mark_persistent`] of a thunk's value, by the thread that forced it: the cells
 /// other threads hold are marked but not looked into, so it waits for no task (one could be waiting
-/// for this thunk).
+/// for this thunk). Of a thunk and its function, too, that are to stay for good before anybody asks ([`crate::session::freeze`]).
 ///
 /// # Safety
 /// `o` is a scalar or a live object the caller holds a reference to.
-unsafe fn freeze_persistent(o: *mut lean_object) {
+pub(crate) unsafe fn freeze_persistent(o: *mut lean_object) {
     // SAFETY: the caller's contract.
     unsafe { mark_kept(o, SharedCells::Left, nothing) }
 }
@@ -1248,7 +1251,13 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     // it) and publishes the value, marked multi-threaded, with a SeqCst store the others wait for;
     // the value lives as long as the thunk.
     unsafe {
+        // (a session's own thunk, for one that was there before the sessions: spec 044 FR60. It may have its value.)
+        let t = crate::session::thunk_of(t);
         let th = lean_to_thunk(t);
+        let v = (*th).m_value.load(Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
         loop {
             let c = (*th)
                 .m_closure
@@ -1285,7 +1294,7 @@ pub unsafe fn thunk_closure(t: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: the caller's; the closure that this thread swapped out is its own until it's put back, and the thunk's
     // again after that.
     unsafe {
-        let th = lean_to_thunk(t);
+        let th = lean_to_thunk(crate::session::thunk_of(t));
         let mut spinning = slean_base::sync::Spinning::new();
         for _ in 0..PAUSES {
             // (first, so that one with a value is never written to: it may lie in a module's file)
@@ -2007,6 +2016,79 @@ unsafe fn large_array_with_room(a: *mut lean_object, cap: usize, count: i32) -> 
     }
 }
 
+/// From how many elements on an array is large: its numbers are looked at in groups then (spec 010 FR123). Nearly all arrays are shorter, and nothing of this may cost them anything: they
+/// go one by one, and what's for the large ones is code of its own.
+const LARGE: usize = 512;
+
+/// How many of these `n` elements come before the first group that has an object in it: numbers, which nobody counts, so whoever counts an array's elements, or lets go of them, goes on
+/// behind these.
+///
+/// # Safety
+/// `elements` points to `n` of them.
+#[inline(always)]
+unsafe fn numbers_first(elements: *const *mut lean_object, n: usize) -> usize {
+    const GROUP: usize = 8;
+    let mut k = 0;
+    while n - k >= GROUP {
+        // SAFETY: a whole group is left (the caller's `n`); an element is a word.
+        let group = unsafe { &*elements.add(k).cast::<[usize; GROUP]>() };
+        // (a number's lowest bit is set, an object's not)
+        if group.iter().fold(1, |all, x| all & x) == 0 {
+            break;
+        }
+        k += GROUP;
+    }
+    k
+}
+
+/// Copies the `n` elements of a [`LARGE`] array, each object among them counted once more.
+///
+/// # Safety
+/// `src` points to `n` elements that somebody holds, and `dst`, which is somewhere else, has room for them.
+#[cold]
+#[inline(never)]
+unsafe fn copy_large(src: *const *mut lean_object, dst: *mut *mut lean_object, n: usize) {
+    // SAFETY: the caller's; O2: the copy holds each of its objects once.
+    unsafe {
+        let numbers = numbers_first(src, n);
+        core::ptr::copy_nonoverlapping(src, dst, numbers);
+        for i in numbers..n {
+            let x = *src.add(i);
+            lean_inc(x);
+            *dst.add(i) = x;
+        }
+    }
+}
+
+/// Lets go of what the dead [`LARGE`] array `o` holds, by the worklist `todo`, which it returns, and gives its block back.
+///
+/// # Safety
+/// O4: `o` is a dead array.
+#[cold]
+#[inline(never)]
+unsafe fn free_large(o: *mut lean_object, mut todo: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O1, O4: its elements go to the worklist, but for numbers, and its block to its allocator.
+    unsafe {
+        let (it, n) = (lean_array_cptr(o), lean_array_size(o));
+        for i in numbers_first(it, n)..n {
+            dec_todo(*it.add(i), &mut todo);
+        }
+        crate::alloc::dealloc(o, lean_array_byte_size(o));
+    }
+    todo
+}
+
+/// Whether a copy of `a` for want of the only count ends the process (`LEAN_ABORT_ON_NONLINEAR`).
+///
+/// # Safety
+/// `a` is a live array.
+#[inline(always)]
+unsafe fn array_may_not_be_copied(a: *mut lean_object) -> bool {
+    // SAFETY: the caller's.
+    let is_marked = unsafe { lean_array_is_marked_linear(a) };
+    is_marked && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
+}
+
 /// [`array_with_room`] in a new block.
 ///
 /// # Safety
@@ -2054,10 +2136,14 @@ impl Owned {
                 }
                 let src = lean_array_cptr(a);
                 let dst = lean_array_cptr(r);
-                for i in 0..sz {
-                    let x = *src.add(i);
-                    lean_inc(x);
-                    *dst.add(i) = x;
+                if sz >= LARGE {
+                    copy_large(src, dst, sz);
+                } else {
+                    for i in 0..sz {
+                        let x = *src.add(i);
+                        lean_inc(x);
+                        *dst.add(i) = x;
+                    }
                 }
                 lean_dec(a);
                 r
@@ -2073,9 +2159,7 @@ impl Owned {
         // (the frame's contract); as `lean_copy_expand_array`, whose arguments these are.
         unsafe {
             Owned::from_raw({
-                if lean_array_is_marked_linear(a)
-                    && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
-                {
+                if array_may_not_be_copied(a) {
                     internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
                 }
                 lean_copy_expand_array(a, expand)
@@ -2113,10 +2197,10 @@ impl Owned {
             Owned::from_raw({
                 let r = if lean_is_exclusive(a) {
                     lean_copy_expand_array(a, true)
-                } else if lean_internal_get_rc(a) == -1 {
+                } else if lean_internal_get_rc(a) == -1 && !array_may_not_be_copied(a) {
                     // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
                     // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
-                    // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
+                    // does (one that's marked linear doesn't where a copy ends the process, FR70: Lean's code copies it): a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
                     // copied whole at each of its modules' registrations, and the copy then marked
                     // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
                     // sessions, quadratic in the extensions). The count was read Relaxed: the other

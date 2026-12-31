@@ -3322,8 +3322,8 @@ mod tests {
 
     /// spec 040 FR52: a module's native `.slean` counts as the build outputs it holds (each part
     /// compared as the file the reference writes, `.ir.sig` included: an `.ir` is decoded with its
-    /// signatures, spec 001 DEC-9), never as a `.slean` of its own; an unreadable one shows (positive
-    /// control: plain files are collected as before).
+    /// signatures, spec 001 DEC-9), never as a `.slean` of its own; an unreadable one shows, and one that says that there's no such module is none: a build has ended it, or couldn't make it
+    /// again (positive control: plain files are collected as before).
     #[test]
     fn native_slean_files_count_as_their_parts() {
         let dir = std::env::temp_dir().join(format!("slean-native-art-{}", std::process::id()));
@@ -3332,6 +3332,10 @@ mod tests {
         std::fs::write(dir.join("lib/lean/A/B.slean"), b"store").unwrap();
         std::fs::write(dir.join("lib/lean/A/B.ilean"), b"ilean").unwrap();
         std::fs::write(dir.join("lib/lean/A/C.slean"), b"bad").unwrap();
+        // (Dec 30, 2026: `tests/pkg/ver_clash`, whose module can't be built again)
+        for (file, says_none) in [("D", &b""[..]), ("E", b"-LEANPK\x02 a pack before")] {
+            std::fs::write(dir.join(format!("lib/lean/A/{file}.slean")), says_none).unwrap();
+        }
         let expand = |p: &Path| -> Result<Vec<(Part, Vec<u8>)>, String> {
             if p.ends_with("A/B.slean") {
                 Ok(vec![

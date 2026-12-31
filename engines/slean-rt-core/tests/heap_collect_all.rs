@@ -6,14 +6,7 @@
 
 use slean_rt_core::alloc::{alloc_small, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// spec 010 FR18: 256 MiB of blocks allocated and freed on this thread go back to the system as
 /// soon as `collect_all` runs, well within the purge delay (an idle worker's collect keeps memory
@@ -22,7 +15,7 @@ fn resident() -> usize {
 #[test]
 fn collect_all_gives_free_pages_back_at_once() {
     let delay = purge_delay_ms();
-    let base = resident();
+    let base = in_memory();
     let blocks: Vec<usize> = (0..(256 << 20) / 512)
         .map(|_| {
             // SAFETY: a fresh block of 512 bytes, written once so that its page is resident.
@@ -33,7 +26,7 @@ fn collect_all_gives_free_pages_back_at_once() {
             }
         })
         .collect();
-    let full = resident();
+    let full = in_memory();
     assert!(
         full > base + (200 << 20),
         "the blocks are resident: {full} over {base}"
@@ -44,7 +37,7 @@ fn collect_all_gives_free_pages_back_at_once() {
         unsafe { free_small(p as *mut lean_object) };
     }
     slean_rt_core::task::collect_all();
-    let after = resident();
+    let after = in_memory();
     assert!(
         t0.elapsed() < std::time::Duration::from_millis(delay as u64),
         "measured within the purge delay ({delay} ms)"

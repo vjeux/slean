@@ -47,6 +47,8 @@ pub const USAGE: &str =
       `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command by turns (with --from-nothing a whole
       build): each round a run of each toolchain, from a new copy of it, the order turned by one, and what each takes by the first one's
       time. The toolchains have to be built alike (`xtask alike`).
+      `corpus mirror [MANIFEST]... [--tier T] [--out DIR]` fetches what a run needs into the directory where a run without a network
+      looks for it, <work directory>/<tier>/repositories: all but Mathlib.
       `cargo xtask corpus --help` lists the options.
 ";
 
@@ -60,7 +62,7 @@ const RESULT_VERSION: u64 = 5;
     about = "Build real-world Lake packages with stock Lean and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
-    /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
+    /// `run` (the default), `list`, `report FILE`, `closure DIR...`, `import` or `mirror`.
     #[arg(default_value = "run")]
     command: String,
     /// The report `report` prints (or `closure`'s directories, `bench`'s tree).
@@ -401,8 +403,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             )
         }
         "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
+        "mirror" => {
+            let of_files = a.files.iter().map(|f| manifest::load(f));
+            let mut named = of_files.collect::<Result<Vec<_>, _>>()?;
+            if named.is_empty() {
+                named.push(selection(&a)?.1);
+            }
+            let packages: Vec<Package> = named.into_iter().flat_map(|m| m.packages).collect();
+            let dir = a.out.clone().unwrap_or_else(|| {
+                let cache = a.cache.clone();
+                let cache = cache.unwrap_or_else(slean_oracle::corpora::corpus_dir);
+                cache.join(&a.tier).join("repositories")
+            });
+            let n = local::mirror(&packages, &dir, a.fetch_jobs)?;
+            println!(
+                "{n} commits for {} packages in {}",
+                packages.len(),
+                dir.display()
+            );
+            Ok(())
+        }
         other => Err(format!(
-            "unknown corpus command `{other}` (run, list, report, import)"
+            "unknown corpus command `{other}` (run, list, report, import, mirror)"
         )),
     }
 }

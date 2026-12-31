@@ -219,6 +219,34 @@ pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
     )
 }
 
+/// The files removed that a build by stock Lake would have left of the module: [`clear_output_artifacts`] without the module's own `.slean`.
+pub(crate) fn clear_output_files(m: &Obj) -> Result<(), IoError> {
+    remove_all(&all_outputs(m))
+}
+
+/// What there is of the module `m` goes, but where its trace, which would be at `trace`, says something that `stays` takes ([`crate::build::native_slean::goes`]); else
+/// "failed to remove output artifacts: <error>".
+pub(crate) fn clear_old_artifacts(
+    m: &Obj,
+    trace: &std::path::Path,
+    stays: impl Fn(&str, slean_base::file::Place) -> bool,
+) -> Result<crate::build::native_slean::Went, IoError> {
+    let mut went = None;
+    let cleared = crate::build::native_slean::goes(m, trace, stays).map(|is| went = Some(is));
+    wrap(cleared, "failed to remove output artifacts").map(|()| went.expect("it went well"))
+}
+
+/// The outputs' `.hash` files removed, where they are files: what a pack says that's there by now is another build's (spec 017 FR77).
+pub(crate) fn clear_hash_files(m: &Obj) -> Result<(), IoError> {
+    let clear = |file: FilePath| {
+        crate::util::io::remove_file_if_exists(&crate::build::common::hash_file(&file))
+    };
+    wrap(
+        all_outputs(m).into_iter().try_for_each(clear),
+        "failed to remove output hashes",
+    )
+}
+
 /// The `.hash` files of a module's outputs as they are now, with their modification times.
 pub(crate) struct KeptHashes(Vec<(std::path::PathBuf, slean_pack::lake_traces::Record)>);
 

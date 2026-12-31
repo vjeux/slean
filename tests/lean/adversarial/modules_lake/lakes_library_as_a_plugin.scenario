@@ -10,7 +10,9 @@ open Lake DSL Lean
 
 /-- The option `more` is for the plugin's name, `=initialize_Lake_…`. -/
 elab "lakesLibrary%" more:str : term => do
-  let lib := (← findSysroot) / "lib" / "lean" / s!"libLake_shared.{Lake.sharedLibExt}"
+  -- (on Windows a library lies beside the programs)
+  let its := if System.Platform.isWindows then "bin" else "lib/lean"
+  let lib := (← findSysroot) / its / s!"libLake_shared.{Lake.sharedLibExt}"
   return toExpr #["--plugin", lib.toString ++ more.getString]
 
 package adversarial

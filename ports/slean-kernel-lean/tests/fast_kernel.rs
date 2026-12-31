@@ -835,7 +835,7 @@ fn a_run_goes_on_from_right_environments_alone() {
     let all = std::fs::read_to_string(data(GOES_ON)).expect("the file");
     let (head, _) = all.split_once("\n-- case: ").expect("what its cases use");
     let cases = cases(GOES_ON);
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 11);
     let run = |text: &str, args: &[&str]| {
         for old in ["Case.olean", "ran"] {
             let _ = std::fs::remove_file(dir.join(old));
@@ -850,6 +850,13 @@ fn a_run_goes_on_from_right_environments_alone() {
         let whole = dir.join("ran").exists();
         (o.status.success(), out.into_owned(), whole)
     };
+    // (one module more than the cases import)
+    let other = "module\npublic meta import Swaps\nimport Lean.Elab.Tactic.Omega";
+    std::fs::write(dir.join("Other.lean"), other).expect("the other file");
+    let mut c = users_command(&lean);
+    c.env("LEAN_PATH", &dir).current_dir(&dir);
+    let saved = c.args(["Other.lean", "--incr-save=Other.incr"]).status();
+    assert!(saved.expect("run lean").success());
     let writes = ["-o", "Case.olean"];
     for (name, text) in cases {
         let (first, then) = text.split_once("\n-- then:\n").expect("two parts");
@@ -875,6 +882,48 @@ fn a_run_goes_on_from_right_environments_alone() {
             let is_later = from.is_some() && goes_on == "a later command";
             assert_eq!(whole, !is_later, "{name}, {args:?}");
         }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR98: a run that goes on from a snapshot and saves one leaves that as good as one by itself does, whatever is edited next: an earlier
+/// theorem than it had to check, say. (Until Dec 30, 2026 it said only which environments its own kernel had met, and whoever went on from another one was
+/// told that the kernel never took in a theorem there.) And one whose header was edited has nothing of the snapshot that it was given.
+#[test]
+fn a_snapshot_of_a_run_that_went_on_from_one_is_as_good() {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-one-after-another-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    // The file with these imports and proofs, run with `args`: what it says, and whether its first command was elaborated.
+    let run = |imports: &str, proofs: [&str; 3], args: &[&str]| {
+        let _ = std::fs::remove_file(dir.join("ran"));
+        let [one, two, three] = proofs;
+        let text = format!(
+            "import Lean.Elab.Command\n{imports}\nrun_cmd IO.FS.writeFile \"ran\" \"\"\ntheorem one : 1 = 1 := {one}\ntheorem two : 2 = 2 := {two}\n\
+             theorem three : 3 = 3 := {three}\n#print axioms three"
+        );
+        std::fs::write(dir.join("Case.lean"), text).expect("the file");
+        let mut c = users_command(&lean);
+        c.env("SLEAN_PROOF_CACHE", "0").current_dir(&dir);
+        let o = c.arg("Case.lean").args(args).output().expect("run lean");
+        let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
+        let whole = dir.join("ran").exists();
+        (o.status.code(), said, whole)
+    };
+    let right = |whole| {
+        let says = "'three' does not depend on any axioms\n";
+        (Some(0), says.to_owned(), whole)
+    };
+    let (other, rfl, by_rfl) = ("import Lean.Elab.Tactic.ElabTerm", "rfl", "by rfl");
+    let (saves, again) = ("--incr-save=Case.incr", "--incr-load=Case.incr");
+    assert_eq!(run("", [rfl; 3], &[saves]), right(true));
+    assert_eq!(run(other, [rfl; 3], &[again, saves]), right(true));
+    for proofs in [[rfl, rfl, by_rfl], [rfl, by_rfl, by_rfl], [by_rfl; 3]] {
+        assert_eq!(
+            run(other, proofs, &[again, saves]),
+            right(false),
+            "{proofs:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

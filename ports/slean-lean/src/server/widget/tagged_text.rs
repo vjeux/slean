@@ -15,8 +15,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::server::rpc::basic::RpcEncodable;
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::prelude::*;
-use slean_init::core_data::init::data::format::basic::{Column, Output};
-use slean_init::core_data::init::data::string::defs::push_n;
+use slean_init::core_data::init::data::format::basic::{Column, Laid, Output};
 
 type TT = TaggedText<Obj>;
 
@@ -222,19 +221,19 @@ pub fn inst_rpc_encodable(inst: RpcEncodable<Obj>) -> RpcEncodable<Obj> {
 /// which grows in place.
 struct Open {
     parts: Vec<TT>,
-    text: Option<String>,
+    text: Option<Laid>,
 }
 
 impl Open {
     /// `.text ""`.
     fn new() -> Open {
-        let (parts, text) = (Vec::new(), Some(String::new()));
+        let (parts, text) = (Vec::new(), Some(Laid::default()));
         Open { parts, text }
     }
 
     /// The parts, the last text among them.
     fn into_parts(mut self) -> Vec<TT> {
-        let last = self.text.map(|s| TT::text(LString::new(&s)));
+        let last = self.text.map(|s| TT::text(s.finish()));
         self.parts.extend(last);
         self.parts
     }
@@ -271,13 +270,16 @@ struct Tagged {
 impl Output for Tagged {
     fn push_output(&mut self, s: &str) {
         self.out.text.get_or_insert_default().push_str(s);
-        self.column.advance(s);
+        self.column.advance(s.chars().count());
+    }
+
+    fn push_no_text(&mut self, s: &LString) {
+        self.out.text.get_or_insert_default().push_no_text(s);
+        self.column.advance(s.utf8_len());
     }
 
     fn push_newline(&mut self, indent: &Nat) {
-        let text = self.out.text.get_or_insert_default();
-        text.push('\n');
-        push_n(text, ' ', indent);
+        self.out.text.get_or_insert_default().push_newline(indent);
         self.column = Column::at(indent.clone());
     }
 
@@ -331,7 +333,7 @@ pub fn strip_tags_go(acc: LString, ts: LArray<TT>) -> LString {
     let mut ts: Vec<TT> = ts.iter().cloned().collect();
     while let Some(top) = ts.pop() {
         match top.view() {
-            TaggedTextView::Text { a0: s } => acc = acc.append(s.as_str()),
+            TaggedTextView::Text { a0: s } => acc = acc.append_string(s),
             TaggedTextView::Append { a0: as_ } => {
                 let kids: Vec<TT> = as_.iter().cloned().collect();
                 ts.extend(kids.into_iter().rev());

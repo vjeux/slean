@@ -18,8 +18,8 @@
 
 use crate::form::behind::{self, Behind};
 use crate::grown::{Grown, Hashes, Kept};
-use crate::held::{Now, Own, own_by};
-use slean_base::file::{FileId, time_of};
+use crate::held::{Own, own_by};
+use slean_base::file::time_of;
 use slean_base::part::Part;
 use slean_base::shares::Shares;
 use slean_base::sync::{Arc, RwLock};
@@ -424,7 +424,7 @@ pub fn get(path: &Path) -> Option<Record> {
     if matches!(h, Holder::Package(_))
         && let Ok(meta) = slean_base::observe::metadata(path)
         && r.as_ref()
-            .is_none_or(|r| FileId::of(&meta).written_at() > r.mtime)
+            .is_none_or(|r| slean_base::file::written_at(&meta) > r.mtime)
     {
         return None;
     }
@@ -437,7 +437,8 @@ pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
-            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &Now) {
+            // (whoever records what a build looks at hears of it, as of any other look at a module's files)
+            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &crate::held::Observed) {
                 Own::Pack(own) if is_own(&rel) => return read_pack(&own)?.remove(&rel),
                 Own::Pack(_) => return None,
                 Own::Files | Own::Nothing | Own::Other(_) => return None,
@@ -646,13 +647,81 @@ pub fn put_trace(own: &Path, trace: &Path, was: &Written, says: String) -> std::
     let filled = fill(&f, &[encode(&records), behind].concat());
     // (compared while it's open: the number of a file that's gone can be another one's)
     let is_there = filled.and_then(|()| {
-        let is = slean_olean::file::place_of(&f, &f.metadata()?)?;
+        let is = slean_olean::file::place_of(&f)?;
         Ok(slean_olean::file::place_at(own).is_ok_and(|at| at == is))
     });
     // The file's lock goes before anybody is told: who reads a pack's records holds what the process knows of them, and may wait for that lock.
     drop(f);
     written_elsewhere(trace);
     Ok(is_there? && is_the_module(own))
+}
+
+/// What [`end`] writes over a pack's first byte.
+const ENDED: u8 = b'-';
+
+/// Whether a file that begins with `head` is a pack that [`end`] has ended.
+pub(crate) fn is_ended(head: &[u8]) -> bool {
+    let first = &crate::form::layout::MAGIC[..1];
+    let was = |rest: &[u8]| crate::raw::is_pack(&[first, rest].concat());
+    head.strip_prefix(&[ENDED]).is_some_and(was)
+}
+
+/// What [`end`] came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// The file is no module any more. It's this one, asked behind the write: that moves the date at which it was made where a file system has none and says the
+    /// last write's (wine, some network drives).
+    Is(slean_base::file::Place),
+    /// It's to stay, by what its trace says.
+    Stays,
+    /// It can't be ended: nobody may write to it, or somebody else has it by another name.
+    Cannot,
+}
+
+/// spec 017 FR77: the module whose own pack is the file `old`, which stood at `own`, has no outputs from now on ([`Own::Nothing`]), unless its trace, by its path `trace`, says something that
+/// `stays` takes: nobody writes another one there meanwhile ([`put_trace`]). That's one byte, the first, of the very file: what another build has put in its place since is the module as
+/// before, and whoever has read the head of this one reads on. One with a trace, which a build that ended well has made, is copied to `last` before. (A file that's no pack is none as before.)
+pub fn end(
+    old: std::fs::File,
+    (own, trace, last): (&Path, &Path, Option<&Path>),
+    stays: impl FnOnce(&str) -> bool,
+) -> std::io::Result<Ended> {
+    use slean_olean::file::place_of;
+    use std::io::{Seek, Write};
+    // (one that holds nothing is none already)
+    if old.metadata()?.len() == 0 {
+        return Ok(Ended::Is(place_of(&old)?));
+    }
+    // (against none where the file system has no locks)
+    let _ = slean_base::sync::lock_file(&old, false);
+    let says = own_key(trace).and_then(|key| Some(traces_in(&old)??.0.remove(&key)?.data));
+    if let Some(says) = says {
+        if stays(&String::from_utf8_lossy(&says)) {
+            return Ok(Ended::Stays);
+        }
+        // (without it the module's versions begin anew: spec 043 FR34)
+        let copy = |last: &Path| -> std::io::Result<()> {
+            slean_base::observe::mutate("write", last);
+            let mut new = slean_base::replace::New::at(last)?;
+            // (on Windows a read by position moves the file's cursor)
+            let mut all = &old;
+            all.rewind()?;
+            std::io::copy(&mut all, &mut *new)?;
+            new.put()
+        };
+        let _ = last.map(copy);
+    }
+    if slean_os::files::has_other_names(&old).unwrap_or(true) {
+        return Ok(Ended::Cannot);
+    }
+    slean_base::observe::mutate("write", own);
+    let mut at = &old;
+    let is_done = at.rewind().and_then(|()| at.write_all(&[ENDED]));
+    let place = place_of(&old)?;
+    // (the file's lock goes before anybody is told: [`put_trace`])
+    drop(old);
+    written_elsewhere(trace);
+    Ok(is_done.map_or(Ended::Cannot, |()| Ended::Is(place)))
 }
 
 /// Whether the pack `own` is the module that it's named for, as all lies there now.
@@ -773,6 +842,7 @@ fn forget(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::held::Now;
     use slean_base::name;
 
     /// Whether a pack holds the module of the record at `path`: its record is read there,
@@ -901,6 +971,81 @@ mod tests {
     /// A module's pack with [`mark`] in it, as its C.
     fn module_pack_bytes() -> Vec<u8> {
         crate::adapter::empty_module(&name!("M").into(), vec![crate::c_text::section(&mark())])
+    }
+
+    /// spec 017 FR77, DEC-12: a module whose pack is ended has no outputs, whoever asks, and whoever had the file reads on. One that its trace keeps, one that another build has put in its place
+    /// since, and one that somebody else has by another name stay what they are.
+    #[test]
+    fn a_pack_that_is_ended_is_no_module() {
+        let d = std::env::temp_dir().join(format!("slean-pack-ended-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("pkg/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let at = |name: &str| lib.join(name);
+        let (own, trace, last) = (at("M.slean"), at("M.trace"), at("M.slean.last"));
+        let is = || own_by(&at("M.olean"), &Now);
+        let is_the_pack = || is() == Own::Pack(own.clone());
+        // (what compares the files of two builds tells such a one from a damaged one: spec 040 FR52)
+        let says_none = || crate::held::says_none(&own);
+        let read = |path: &Path| std::fs::read(path).unwrap();
+        let open = |writes| {
+            let file = std::fs::File::options().read(true).write(writes).open(&own);
+            file.unwrap()
+        };
+        let ends = |old, stays: bool| {
+            end(old, (&own, &trace, Some(&last)), |says| {
+                says == "{}" && stays
+            })
+            .unwrap()
+        };
+        std::fs::write(&own, module_pack_bytes()).unwrap();
+        assert!(put(&trace, b"{}"));
+        let bytes = read(&own);
+        assert_eq!(ends(open(true), true), Ended::Stays);
+        assert!(is_the_pack() && read(&own) == bytes && !last.exists());
+        assert!(!says_none());
+        // (which file it is, whoever ends it gets as it is behind that: the one that's there, unless another build has put its own there)
+        let place = |path: &Path| slean_olean::file::place_at(path).unwrap();
+        // Another build's takes its place while this one has the old one in its hands. (In two steps: not every disk of Windows' has a file replaced that's open.)
+        let (old, moved) = (open(true), at("Old.slean"));
+        std::fs::rename(&own, &moved).unwrap();
+        std::fs::write(&own, &bytes).unwrap();
+        assert_eq!(ends(old, false), Ended::Is(place(&moved)));
+        assert!(!crate::raw::is_pack(&read(&moved)) && place(&moved) != place(&own));
+        assert!(is_the_pack() && read(&own) == bytes);
+        assert_eq!(read(&last), bytes);
+        // The one that's there.
+        let had = crate::install::open(&own).unwrap();
+        assert!(get(&trace).is_some());
+        assert_eq!(ends(open(true), false), Ended::Is(place(&own)));
+        assert_eq!(is(), Own::Nothing);
+        assert!(says_none());
+        assert!(get(&trace).is_none() && get_now(&trace).is_none());
+        assert!(crate::install::open(&own).is_err() && !crate::install::is_whole(&own));
+        assert!(had.is_what_it_says());
+        // (once more: nothing's left to do, and what was copied stays)
+        assert_eq!(ends(open(true), false), Ended::Is(place(&own)));
+        assert!(is() == Own::Nothing && read(&last) == bytes);
+        for (holds, none) in [
+            (&b""[..], true),
+            (b"-", false),
+            (b"-LEANPK", false),
+            (b"no pack's", false),
+        ] {
+            std::fs::write(&own, holds).unwrap();
+            assert!(is() == Own::Nothing && says_none() == none);
+        }
+        // One that has another name, or that nobody may write to, can only be removed.
+        std::fs::write(&own, &bytes).unwrap();
+        let other = at("Other.slean");
+        std::fs::hard_link(&own, &other).unwrap();
+        assert_eq!(ends(open(true), false), Ended::Cannot);
+        assert!(is_the_pack() && read(&other) == bytes);
+        std::fs::remove_file(&other).unwrap();
+        assert_eq!(ends(open(false), false), Ended::Cannot);
+        assert!(is_the_pack() && read(&own) == bytes);
+        drop(had);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 017 FR69: a module's C is a part of its pack: Lake's records, written again and again behind it, leave it as it is.

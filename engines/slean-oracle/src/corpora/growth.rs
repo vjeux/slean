@@ -136,6 +136,11 @@ const KINDS: &[Kind] = &[
         "class C (n : Nat) where x : Nat\n".to_string()
             + &each(n, |i| format!("instance i{i} : C {i} := ⟨{i}⟩\n"))
     }),
+    ("types with an instance each", 500, |n| {
+        each(n, |i| {
+            format!("def T{i} := Nat\ninstance : Inhabited T{i} := ⟨(0 : Nat)⟩\n")
+        })
+    }),
     ("notations", 200, |n| {
         each(n, |i| format!("notation \"tok{i}\" => {i}\n")) + "example := tok1\n"
     }),
@@ -431,6 +436,15 @@ const KINDS: &[Kind] = &[
     ("questions", 1500, |n| {
         each(n, |i| format!("#check Nat.add {i}\n"))
     }),
+    // (a program writes to an extension's state and reads it again and again, beside a few thousand modules)
+    ("writes to a state", 20_000, |n| {
+        format!(
+            "import Lean\nopen Lean\nrun_cmd\n  let mut env ← getEnv\n  let mut all := 0\n  for i in [0:{n}] do\n    \
+             env := aliasExtension.toEnvExtension.modifyState env fun s => {{ s with state := (s.state.1, s.state.2.insert (.num `n i) [`n]) }}\n    \
+             env := aliasExtension.toEnvExtension.modifyState env id\n    \
+             all := all + (aliasExtension.toEnvExtension.getState env).importedEntries.size\n  IO.println all\n"
+        )
+    }),
     // (each of them stands below all the variables and asks for none)
     ("questions below variables", 80_000, |n| {
         format!(
@@ -509,35 +523,45 @@ fn grew([one, two]: [f64; 2]) -> Option<f64> {
     (two > SHORT).then(|| two / one.max(two / 100.0))
 }
 
-/// What's wrong with a kind of file whose two sizes took `one` and `two` beyond a file with nothing in it: slean's time grew faster
-/// than the size and than the reference's, or it's more than twice as long as that.
-fn wrong_growth(one: Took, two: Took) -> Option<String> {
+/// What's to say of a file's time, and whether that's wrong.
+type Says = (String, bool);
+
+/// What's to say of a kind of file whose two sizes took `one` and `two` beyond a file with nothing in it, the second one `whole` with that: slean's time grew
+/// faster than the size and than the reference's, or it's more than twice as long as that ([`long_time`]).
+fn long_growth(one: Took, two: Took, whole: Took) -> Option<Says> {
     let [theirs, ours] = [0, 1].map(|side| grew([one[side], two[side]]));
     match ours {
-        Some(ours) if ours > 2.7 && ours > 1.3 * theirs.unwrap_or(2.0) => Some(format!(
-            "{ours:.1} times as long for twice the size, the reference {:.1}",
-            theirs.unwrap_or(0.0)
-        )),
-        _ => wrong_time(two),
+        Some(ours) if ours > 2.7 && ours > 1.3 * theirs.unwrap_or(2.0) => {
+            let theirs = theirs.unwrap_or(0.0);
+            let says =
+                format!("{ours:.1} times as long for twice the size, the reference {theirs:.1}");
+            Some((says, true))
+        }
+        _ => long_time(two, whole),
     }
 }
 
-/// What's wrong with a file that took `at` beyond its imports: slean's time, if it's long, is more than twice the reference's.
-fn wrong_time([theirs, ours]: Took) -> Option<String> {
-    let long = ours > 3.0 * SHORT && ours > 2.0 * theirs;
-    long.then(|| format!("{:.1} times the reference's", ours / theirs.max(0.01)))
+/// What's to say of a file that took `own` beyond its imports, and `whole` with them, where slean's time for the first is long and more than twice the
+/// reference's. It's wrong where the second is, too: what an import leaves for later is done by the file that asks for it first, whose own part takes longer
+/// then, and nobody waits longer for it.
+fn long_time(own: Took, whole: Took) -> Option<Says> {
+    let [beyond, with] = [own, whole].map(|[theirs, ours]| ours / theirs.max(0.01));
+    let is_long = own[1] > 3.0 * SHORT && beyond > 2.0;
+    let says = format!("{beyond:.1} times the reference's, {with:.1} with its imports");
+    is_long.then_some((says, with > 2.0))
 }
 
-/// Whether a benchmark that isn't wrong nearly is: slean's time is over 1.6 times the reference's, and over half of what counts as long.
-/// One at the limit is wrong by turns, at the second one by which machine it runs on, so a known file ([`KNOWN`]) is right again only once
+/// Whether a benchmark that isn't wrong nearly is: slean's time is over 1.6 times the reference's, beyond its imports and with them, and over half of what counts
+/// as long. One at the limit is wrong by turns, at the second one by which machine it runs on, so a known file ([`KNOWN`]) is right again only once
 /// it's further from both than that.
 pub fn is_nearly_wrong(results: &[ItemResult], id: &str) -> bool {
     let of = |id: &str| results.iter().find(|r| r.id == id).and_then(took);
-    let (Some(at), Some(base)) = (of(id), of(&imports_of(id))) else {
+    let (Some(whole), Some(base)) = (of(id), of(&imports_of(id))) else {
         return false;
     };
-    let [theirs, ours] = [0, 1].map(|side| (at[side] - base[side]).max(0.0));
-    2.0 * ours > 3.0 * SHORT && 1.25 * ours > 2.0 * theirs
+    let own = [0, 1].map(|side| (whole[side] - base[side]).max(0.0));
+    let nearly = |[theirs, ours]: Took| 1.25 * ours > 2.0 * theirs;
+    2.0 * own[1] > 3.0 * SHORT && nearly(own) && nearly(whole)
 }
 
 /// What's wrong with a kind of file or a benchmark, and the files that say so.
@@ -605,10 +629,14 @@ pub fn verdict(results: &[ItemResult]) -> (Vec<String>, Vec<Wrong>) {
         of(id).map(|t| [0, 1].map(|side| (t[side] - base[side]).max(0.0)))
     };
     let (mut lines, mut wrong) = (vec![], vec![]);
-    let mut say = |name: &str, says: String, why: Option<String>, files: Vec<String>| {
-        let mark = why.as_ref().map(|why| format!("  WRONG: {why}"));
-        lines.push(format!("{name:<44} {says}{}", mark.unwrap_or_default()));
-        wrong.extend(why.map(|why| Wrong {
+    let mut say = |name: &str, took: String, says: Option<Says>, files: Vec<String>| {
+        let mark = says.as_ref().map(|(why, is_wrong)| match is_wrong {
+            true => format!("  WRONG: {why}"),
+            false => format!("  {why}"),
+        });
+        lines.push(format!("{name:<44} {took}{}", mark.unwrap_or_default()));
+        let is_wrong = says.filter(|(_, is_wrong)| *is_wrong);
+        wrong.extend(is_wrong.map(|(why, _)| Wrong {
             what: format!("{name}: {why}"),
             files,
         }));
@@ -620,22 +648,22 @@ pub fn verdict(results: &[ItemResult]) -> (Vec<String>, Vec<Wrong>) {
                 let times = grew([one[i], two[i]]).map_or("    -".into(), |g| format!("{g:5.1}"));
                 format!("{:7.1} {:7.1} {times}", one[i], two[i])
             };
-            let says = format!("{} | {}", side(0), side(1));
-            say(kind, says, wrong_growth(one, two), files.to_vec());
+            let whole = of(&files[1]).unwrap_or(two);
+            let took = format!("{} | {}", side(0), side(1));
+            say(kind, took, long_growth(one, two, whole), files.to_vec());
         }
     }
     for r in results.iter().filter(|r| r.id.ends_with(".lean")) {
-        let Some(at) =
-            r.id.starts_with("tests/")
-                .then(|| beyond(&r.id, &imports_of(&r.id)))
-        else {
+        if !r.id.starts_with("tests/") {
             continue;
-        };
-        if let Some(at) = at
-            && at[1] > 3.0 * SHORT
+        }
+        if let (Some(own), Some(whole)) = (beyond(&r.id, &imports_of(&r.id)), took(r))
+            && own[1] > 3.0 * SHORT
         {
-            let says = format!("{:15.1}       | {:15.1}      ", at[0], at[1]);
-            say(&r.id, says, wrong_time(at), vec![r.id.clone()]);
+            // (beyond its imports, and with them)
+            let side = |i: usize| format!("{:7.1} of {:5.1}      ", own[i], whole[i]);
+            let took = format!("{}| {}", side(0), side(1));
+            say(&r.id, took, long_time(own, whole), vec![r.id.clone()]);
         }
     }
     (lines, wrong)
@@ -812,7 +840,8 @@ mod tests {
     /// not over twice the reference's time. What's too short says nothing.
     #[test]
     fn what_grows_faster_than_its_size_is_wrong() {
-        let wrong = |one, two| wrong_growth(one, two).is_some();
+        let is_wrong = |says: Option<Says>| says.is_some_and(|(_, is_wrong)| is_wrong);
+        let wrong = |one, two| is_wrong(long_growth(one, two, two));
         assert!(!wrong([10.0, 5.0], [20.0, 11.0]));
         // the strings of Dec 24
         assert!(wrong([4.0, 5.0], [8.0, 20.0]));
@@ -822,8 +851,27 @@ mod tests {
         // too short, and a first file that took nothing
         assert!(!wrong([0.0, 0.0], [0.1, 0.9]));
         assert!(wrong([0.0, 0.0], [1.0, 1.9]));
-        assert!(wrong_time([1.0, 4.0]).is_some());
-        assert!(wrong_time([1.0, 2.5]).is_none() && wrong_time([10.0, 19.0]).is_none());
+        let wrong_time = |own| is_wrong(long_time(own, own));
+        assert!(wrong_time([1.0, 4.0]));
+        assert!(!wrong_time([1.0, 2.5]) && !wrong_time([10.0, 19.0]));
+    }
+
+    /// spec 040 FR121: where an import leaves some of its work for whoever asks first, a file takes longer beyond its imports, and nobody waits longer. (`import Lean`
+    /// took 1.15 s until Dec 29, 2026, and 0.67 s from then on; Lean's `big_deceq_rec.lean` 0.67 s beyond that, and then 1.06 s: together less than before. The
+    /// check called it wrong.) Such a file is right, and its line says both; one that takes more than twice as long as a whole is wrong.
+    #[test]
+    fn a_file_whose_import_got_shorter_is_right() {
+        // (in seconds times three, as `took` has them)
+        let times = |own: [f64; 2], imports: [f64; 2]| {
+            let whole = [0, 1].map(|i| own[i] + imports[i]);
+            long_time(own.map(|s| 3.0 * s), whole.map(|s| 3.0 * s))
+        };
+        let (before, now) = ([0.64, 1.15], [0.64, 0.67]);
+        assert_eq!(times([0.52, 0.67], before), None);
+        let says = "2.0 times the reference's, 1.5 with its imports";
+        assert_eq!(times([0.52, 1.06], now), Some((says.to_owned(), false)));
+        let says = "3.8 times the reference's, 2.3 with its imports";
+        assert_eq!(times([0.52, 2.0], now), Some((says.to_owned(), true)));
     }
 
     /// spec 040 FR121: a benchmark is compared by what it takes beyond its imports, a kind of file beyond one with nothing in it,
@@ -863,6 +911,9 @@ mod tests {
             result("tests/a.lean", 5.0, 14.0),
             result(&imports_of("tests/a.lean"), 1.0, 7.0),
             result("tests/b.lean", 5.0, 14.0),
+            // (beyond its imports alone)
+            result("tests/d.lean", 11.0, 14.0),
+            result(&imports_of("tests/d.lean"), 10.0, 10.0),
         ];
         let what = |results: &[ItemResult]| -> Vec<Vec<String>> {
             verdict(results).1.into_iter().map(|w| w.files).collect()
@@ -875,23 +926,30 @@ mod tests {
         ];
         least(&mut results, again);
         assert_eq!(what(&results), [["tests/b.lean".to_string()]]);
-        assert_eq!(verdict(&results).0.len(), 3);
+        let lines = verdict(&results).0;
+        assert_eq!(lines.len(), 4);
+        let its = lines.iter().find(|l| l.starts_with("tests/d.lean"));
+        let its: Vec<&str> = its.expect("its line").split_whitespace().collect();
+        let says = "tests/d.lean 1.0 of 11.0 | 4.0 of 14.0 4.0 times the reference's, 1.3 with its imports";
+        assert_eq!(its.join(" "), says);
         // (a known one is right again only where it's well under the limit)
         let nearly_of = |theirs: f64, ours: f64| {
             let of = [
                 result("tests/c.lean", theirs, ours),
-                result(&imports_of("tests/c.lean"), 1.0, 1.0),
+                result(&imports_of("tests/c.lean"), 0.0, 0.0),
             ];
             (what(&of).len(), is_nearly_wrong(&of, "tests/c.lean"))
         };
-        let nearly = |ours: f64| nearly_of(11.0, ours);
-        assert_eq!(nearly(21.1), (1, true));
-        assert_eq!(nearly(20.9), (0, true));
-        assert_eq!(nearly(16.9), (0, false));
+        let nearly = |ours: f64| nearly_of(10.0, ours);
+        assert_eq!(nearly(20.1), (1, true));
+        assert_eq!(nearly(19.9), (0, true));
+        assert_eq!(nearly(15.9), (0, false));
         // (four times the reference's, over and under half of what counts as long)
-        assert_eq!(nearly_of(1.4, 2.6), (0, true));
-        assert_eq!(nearly_of(1.3, 2.4), (0, false));
+        assert_eq!(nearly_of(0.4, 1.6), (0, true));
+        assert_eq!(nearly_of(0.35, 1.4), (0, false));
         assert!(!is_nearly_wrong(&[], "tests/c.lean"));
+        // (four times beyond its imports, and 1.3 times with them)
+        assert!(!is_nearly_wrong(&results, "tests/d.lean"));
         assert_eq!(
             header(
                 "/- a\nimport no -/\nmodule -- x\n\npublic import A.B\nimport C\n\n/-- d -/\ndef x := 1\nimport D\n"
@@ -1048,8 +1106,14 @@ mod tests {
             );
             // (these say how often in a number)
             let twice = two.len() * 10 >= one.len() * 18 && two.len() * 10 <= one.len() * 26;
+            let says_how_often = [
+                "a loop",
+                "cases for grind",
+                "questions below variables",
+                "writes to a state",
+            ];
             assert!(
-                twice || ["a loop", "cases for grind", "questions below variables"].contains(kind),
+                twice || says_how_often.contains(kind),
                 "{kind}: {} and {}",
                 one.len(),
                 two.len()

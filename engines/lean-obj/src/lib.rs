@@ -92,6 +92,14 @@ pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};
 pub use statics::{LeanLazy, LeanLazyWith, LeanStatic};
 pub use threads::{Persistent, PersistentCell, PersistentTable, Shared};
 
+/// spec 044 FR7: the standard streams of the session `s`, its input, output and error, are these from now on (`IO.FS.Stream` objects).
+pub fn set_streams(s: &session::Session, streams: [Obj; 3]) {
+    for (i, stream) in streams.into_iter().enumerate() {
+        // SAFETY: an owned reference to a stream's object (its type is the caller's word), which the session takes.
+        unsafe { s.set_stream(i, stream.into_raw()) };
+    }
+}
+
 /// This thread's count of heartbeats.
 pub fn heartbeats() -> u64 {
     slean_rt::alloc::get_num_heartbeats()

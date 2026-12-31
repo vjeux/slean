@@ -29,7 +29,9 @@ use lean_obj::graph::Walk;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Shared, Value};
 use lean_types::externs::init::system::io;
+use lean_types::init::prelude::Name;
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
 use slean_base::desks::{self, Kind, Later};
 use slean_base::sync::{Mutex, OnceLock};
@@ -48,10 +50,13 @@ pub enum Step {
     Table(&'static slean_tables::Kind),
     /// spec 044 FR18: slean's own, too, but it goes by more: it reads the environment, begins with what these references of Lean's hold, or evaluates what its entries name
     /// ([`made_of`](super::made_of)). It runs in the loop.
-    Reads(Vec<Shared<Obj>>),
+    Reads(Vec<Shared<Obj>>, Option<Evaluated>),
     /// spec 043 FR34: slean's own, of a program's extension, and gives the same state whatever the entries are.
     Ignores,
 }
+
+/// The constant that an entry of a scoped extension names, which the import evaluates.
+pub type Evaluated = fn(&Obj) -> Option<&Name>;
 
 /// The import steps known, each with its function, by the extension's index (`EnvExtension.idx`).
 type Steps = FxHashMap<usize, (Step, Shared<Obj>)>;
@@ -71,7 +76,7 @@ pub fn note_step(ext: &Ext, step: Step) {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     let is_noted = match step {
         Step::Table(_) => true,
-        Step::Pure | Step::Reads(_) => slean_leanobj::port::current_init_module().is_some(),
+        Step::Pure | Step::Reads(..) => slean_leanobj::port::current_init_module().is_some(),
         Step::Ignores => slean_leanobj::port::current_init_module().is_none(),
     };
     if !is_noted {
@@ -83,14 +88,12 @@ pub fn note_step(ext: &Ext, step: Step) {
     }
 }
 
-/// Notes that the function of `ext`, a scoped extension of Lean's own, reads these references ([`Step::Reads`]).
-pub fn note_reads(ext: &ScopedEnvExtension<Obj, Obj, Obj>, references: &[&Obj]) {
+/// Notes that the function of `ext`, a scoped extension of Lean's own, reads these references, and evaluates what its entries name ([`Step::Reads`]).
+pub fn note_reads(ext: &ScopedEnvExtension<Obj, Obj, Obj>, of: &[&Obj], evaluated: Evaluated) {
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
-    let shared = references.iter().map(|r| Shared::new((*r).clone()));
-    note_step(
-        lean_obj::retype_ref(ext.ext()),
-        Step::Reads(shared.collect()),
-    );
+    let shared = of.iter().map(|r| Shared::new((*r).clone())).collect();
+    let step = Step::Reads(shared, Some(evaluated));
+    note_step(lean_obj::retype_ref(ext.ext()), step);
 }
 
 /// `f` of the import step of `ext`, if that's known: it has to be the function noted, since a program may put an extension with
@@ -109,19 +112,19 @@ fn step_of<R>(ext: &Ext, f: impl FnOnce(&Step) -> R) -> Option<R> {
 }
 
 /// What the state goes by that an import gives an extension of Lean's own.
-pub(crate) enum GoesBy {
+pub enum GoesBy {
     /// The modules' entries alone.
     Entries,
-    /// More than that: it begins with what these references hold ([`Step::Reads`]).
-    More(Vec<Shared<Obj>>),
+    /// More than that: it begins with what these references hold, and evaluates what its entries name ([`Step::Reads`]).
+    More(Vec<Shared<Obj>>, Option<Evaluated>),
 }
 
 /// spec 044 FR18: what the state goes by that an import gives `ext`, where that's known ([`Step`]) and `ext` is one of the extensions that Lean registers itself: never a program's, a
 /// package's among them, whatever its function is.
-pub(crate) fn goes_by(ext: &Ext) -> Option<GoesBy> {
+pub fn goes_by(ext: &Ext) -> Option<GoesBy> {
     index_of(ext).filter(|i| crate::env::environment::is_leans_own(*i))?;
     step_of(ext, |step| match step {
-        Step::Reads(references) => GoesBy::More(references.clone()),
+        Step::Reads(references, evaluated) => GoesBy::More(references.clone(), *evaluated),
         Step::Pure | Step::Table(_) | Step::Ignores => GoesBy::Entries,
     })
 }
@@ -204,7 +207,16 @@ pub struct Prefetch {
 /// By the extension's object: its place in
 /// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
 /// writes into that reference.
-struct HandedIn(RefCell<FxHashMap<usize, Ahead>>);
+struct HandedIn(RefCell<FxHashMap<usize, Ahead>>, Option<Box<dyn Fn()>>);
+
+/// spec 015 FR128: reads the code of what an import evaluates ahead of it, by the environment and the extensions that it begins with, until the function that this gives is called:
+/// slean-ir-capi's, which is above this crate.
+pub type ReadsAhead = fn(&LeanEnvironment, &LArray<Ext>) -> Box<dyn Fn()>;
+static CODE_AHEAD: OnceLock<ReadsAhead> = OnceLock::new();
+
+pub fn code_is_read_by(begin: ReadsAhead) {
+    let _ = CODE_AHEAD.set(begin);
+}
 
 /// A state that's made ahead of its turn.
 struct Ahead {
@@ -219,6 +231,7 @@ impl HandedIn {
     /// What an import that failed has left reads its modules' files, which the program may
     /// empty once the import returned: nobody begins it any more, and what somebody is at is waited for.
     fn ends(&self) {
+        self.1.iter().for_each(|ends| ends());
         for ahead in self.0.borrow().values() {
             ahead.its.gives_up();
         }
@@ -324,12 +337,13 @@ fn run(ext: &Ext, entries: Obj, for_good: bool) -> Done {
 
 /// Hands in the state of every extension that has imported entries and whose function is slean's own and pure. `entries(i)` is the
 /// `importedEntries` of the `i`-th persistent extension; none is made that a kept import has (`is_there`). `for_good`: what the import makes is marked never to be
-/// freed once it's done (`leakEnv`).
+/// freed once it's done (`leakEnv`). `whole`: the environment, where the import makes all states itself.
 pub fn start(
     descrs: &LArray<Ext>,
     for_good: bool,
     is_there: &mut dyn FnMut(&Ext) -> bool,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
+    whole: Option<&LeanEnvironment>,
 ) -> Prefetch {
     let pure = descrs
         .iter()
@@ -351,7 +365,9 @@ pub fn start(
         (d.as_obj().addr(), Ahead { _ext, entries, its })
     };
     let its: FxHashMap<_, _> = all.into_iter().map(hands_in).collect();
-    let its = Rc::new(HandedIn(RefCell::new(its)));
+    let code = CODE_AHEAD.get().zip(whole);
+    let code = code.map(|(begin, env)| begin(env, descrs));
+    let its = Rc::new(HandedIn(RefCell::new(its), code));
     let left = its.clone();
     Prefetch {
         cells: Vec::new(),

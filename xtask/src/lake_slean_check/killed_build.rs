@@ -11,46 +11,64 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 /// How the module was before the build that's killed.
 struct Before {
     what: &'static str,
+    /// What the module's source has besides, for each version of it.
+    more: &'static str,
     /// Whether slean keeps its modules in packs.
     packs: bool,
     /// Whether stock Lake has taken another version from its artifact cache since: its trace stands beside slean's `.slean` then, whose
     /// version is nobody's any more.
     taken: bool,
-    /// Changes that a build has to have been killed at: the call, and how the file's name ends.
+    /// Changes that a build has to have been killed at: the call, and how the file's name ends; and of a write, into the file by that name.
     asked: &'static [(&'static str, &'static str)],
 }
 
-const BEFORE: [Before; 3] = [
+/// What a build does to a module in its pack: a copy of the old one is kept for its comparison with the new one (spec 043 FR34), and the old one is none any more from then on.
+const IN_A_PACK: &[(&str, &str)] = &[
+    ("rename", "A.slean.last"),
+    ("write", "A.slean"),
+    ("rename", "A.setup.json"),
+    ("rename", "A.slean"),
+    ("unlink", "A.slean.last"),
+];
+
+const BEFORE: [Before; 4] = [
     Before {
         what: "a module in its pack",
+        more: "",
         packs: true,
         taken: false,
-        // (the one of before is set aside until the new one is there, spec 043 FR34)
-        asked: &[
-            ("rename", "A.slean.last"),
-            ("rename", "A.slean"),
-            ("unlink", "A.slean.last"),
-        ],
+        asked: IN_A_PACK,
+    },
+    Before {
+        what: "a module in its pack whose program looks",
+        // (whether anything's there of what was before)
+        more: "#eval show IO Unit from do\n  let there := (← (\".lake/build/lib/lean/E/A.olean\" : System.FilePath).pathExists)\n  if there then throw (IO.userError \"the old one is there\")\n",
+        packs: true,
+        taken: false,
+        asked: IN_A_PACK,
     },
     Before {
         what: "a module that stock Lake took from its cache",
+        more: "",
         packs: true,
         taken: true,
         asked: &[
-            ("unlink", "A.slean"),
+            ("write", "A.slean"),
             ("unlink", "A.trace"),
-            ("unlink", "A.setup.json"),
+            ("rename", "A.setup.json"),
             ("rename", "A.slean"),
         ],
     },
     Before {
         what: "a module in Lean's files",
+        more: "",
         packs: false,
         taken: false,
         asked: &[
             ("unlink", "A.olean"),
             ("unlink", "A.trace"),
-            ("rename", "A.olean"),
+            // (the `.olean` is in its place then; its own rename is its thread's first one, and Lake's thread had its first before)
+            ("openat", "A.ilean"),
             // (the module's files are all there then, and their trace isn't)
             ("rename", "A.trace"),
         ],
@@ -153,8 +171,14 @@ impl Case<'_> {
         vec![self.sysroot, ("SLEAN_PACK", packs), ("SLEAN_CDN", "0")]
     }
 
+    /// The module's source, `version` of it.
+    fn source(&self, ws: &Path, version: u32) -> Result<(), String> {
+        let text = format!("def version : Nat := {version}\n{}", self.of.more);
+        write(&ws.join("E/A.lean"), &text)
+    }
+
     fn build(&self, ws: &Path, version: u32) -> Result<(), String> {
-        source(ws, version)?;
+        self.source(ws, version)?;
         let o = run_in(ws, self.lake, &["build"], &self.env())?;
         match o.code {
             0 => Ok(()),
@@ -174,7 +198,7 @@ impl Case<'_> {
 
     /// `lake build` of version 3 under `strace` with `args`: what that wrote into its log, and whether the build was killed.
     fn traced(&self, ws: &Path, args: &[&str]) -> Result<(String, bool), String> {
-        source(ws, 3)?;
+        self.source(ws, 3)?;
         let log = ws.join("strace.txt");
         let ran = users_command("strace")
             .args(["-f", "-y", "-qq", "-e", "signal=none", "-o"])
@@ -247,7 +271,7 @@ impl Case<'_> {
         }
         let cache = scratch.join("cache").display().to_string();
         let by_stock = || {
-            source(&kept, 2)?;
+            self.source(&kept, 2)?;
             let env = [
                 ("LAKE_ARTIFACT_CACHE", "true"),
                 ("LAKE_CACHE_DIR", cache.as_str()),
@@ -286,7 +310,10 @@ impl Case<'_> {
             met.extend(at);
             let has = |(call, end): &(&str, &str)| {
                 let of = |c: &Call| c.file.as_ref().is_some_and(|f| f.ends_with(end));
-                met.iter().any(|c| c.call == *call && c.changes && of(c))
+                // (a write into the very file, not into a new one that's to take its place)
+                let is_there = |c: &Call| c.by_file || *call != "write";
+                met.iter()
+                    .any(|c| c.call == *call && c.changes && of(c) && is_there(c))
             };
             if self.of.asked.iter().all(has) {
                 return Ok(Vec::new());
@@ -335,14 +362,6 @@ impl Case<'_> {
         let at = at.into_iter().flatten().collect::<Vec<_>>();
         Ok((at, wrong.into_iter().flatten().collect()))
     }
-}
-
-/// The module's source, `version` of it.
-fn source(ws: &Path, version: u32) -> Result<(), String> {
-    write(
-        &ws.join("E/A.lean"),
-        &format!("def version : Nat := {version}\n"),
-    )
 }
 
 /// What's wrong with the builds by `lake`, whose toolchain `sysroot` names.

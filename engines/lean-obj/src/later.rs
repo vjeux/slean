@@ -9,7 +9,7 @@
 //!   file. Only a question about one key may be answered without that ([`Later::find`]).
 //! - Lean's code reads the fields itself. slean-lean's `raw_fields` is told where interpreted and just-in-time code reads the second field of such an object. Nobody is told of a first field:
 //!   whoever gives Lean's code a map whose size isn't known has made it before ([`made`]). Such maps are in two places: `const2ModIdx` of an environment, which `raw_fields` makes where that
-//!   code takes it out of there, and what an extension has made of its imported entries (`env/pack_read.rs`' `build_in_state` and `build_what_it_made`).
+//!   code takes it out of there, and what an extension has made of its imported entries (`env/pack_read.rs`' `build_in_state`).
 //! - Native code that nobody here compiled reads objects without telling: before any runs all maps that wait are made ([`make_all`]), and from then on each at once.
 //!
 //! The object itself never changes but for that: threads share it from the start, so nobody writes into it, and a copy is an ordinary map.
@@ -82,7 +82,12 @@ impl ManagedValue for Behind {
 }
 
 fn class() -> ManagedClass<Behind> {
-    static CLASS: LazyLock<ManagedClass<Behind>> = LazyLock::new(ManagedClass::of);
+    static CLASS: LazyLock<ManagedClass<Behind>> = LazyLock::new(|| {
+        let class = ManagedClass::<Behind>::of();
+        // (whoever reads it first makes it, of what doesn't change)
+        class.is_everyones();
+        class
+    });
     *CLASS
 }
 

@@ -127,7 +127,11 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "same-file",
         asks: "is this still the same file?",
-        owner: &["engines/slean-base/src/file.rs"],
+        // (slean-os makes the call by which Windows says it.)
+        owner: &[
+            "engines/slean-base/src/file.rs",
+            "engines/slean-os/src/files.rs",
+        ],
         words: &[
             Call("dev"),
             Call("ino"),
@@ -146,6 +150,9 @@ const QUESTIONS: &[Question] = &[
             Dot("st_mtime_nsec"),
             Dot("st_ctime"),
             Dot("st_ctime_nsec"),
+            Dot("nFileIndexHigh"),
+            Dot("dwVolumeSerialNumber"),
+            Dot("ChangeTime"),
         ],
     },
     Question {
@@ -449,6 +456,13 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "abort",
+        asks: "how does a process end that can't go on?",
+        // (Rust's own `abort` tells nobody on Windows: spec 044 FR40)
+        owner: &["engines/slean-os/src/lib.rs"],
+        words: &[In("std::process::abort")],
+    },
+    Question {
         name: "environment-change",
         asks: "who changes the environment?",
         owner: &["engines/slean-rt-core/src/uv/sys.rs"],
@@ -541,7 +555,7 @@ const QUESTIONS: &[Question] = &[
         owner: &[
             "engines/slean-base/src/json.rs",
             "engines/slean-driver/src/lake_worker.rs",
-            "engines/slean-driver/src/verify_batch.rs",
+            "engines/slean-driver/src/check.rs",
             "engines/slean-install",
             "engines/slean-olean/src/leantar",
             "engines/slean-pack/src/cdn/mod.rs",
@@ -2571,6 +2585,8 @@ mod tests {
         assert_eq!(lines("table-hash", own), [3, 4]);
         let stat = asked("same-file", "fn f() { m.ino(); st.st_ino; ino() }");
         assert_eq!(stat, [(1, ".ino".to_string()), (1, ".st_ino".to_string())]);
+        let windows = "fn f() { of.nFileIndexHigh; of.dwVolumeSerialNumber; of.ChangeTime }";
+        assert_eq!(asked("same-file", windows).len(), 3);
         let stat = "fn f() { m.modified(); s.modified; s.modified = true; b.modified(true) }";
         let stat = asked("same-file", stat);
         assert_eq!(stat, [(1, ".modified".to_string())]);

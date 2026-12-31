@@ -32,9 +32,9 @@ meta def registered : CoreM Unit := do
 
 run_cmd do
   let toolchain := (← IO.appPath).parent.get!.parent.get!
-  let ext := if System.Platform.isOSX then "dylib" else "so"
+  let its := if System.Platform.isWindows then "bin/libLake_shared.dll" else if System.Platform.isOSX then "lib/lean/libLake_shared.dylib" else "lib/lean/libLake_shared.so"
   -- (stock Lean has the library then, and says that its extensions came too late)
-  try loadPlugin (toolchain / "lib" / "lean" / s!"libLake_shared.{ext}") catch e => logInfo m!"{e.toMessageData}"
+  try loadPlugin (toolchain / its) catch e => logInfo m!"{e.toMessageData}"
 
 #eval shown
 #eval registered

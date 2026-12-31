@@ -1,4 +1,4 @@
-//! spec 048 FR7, FR22: programs whose loops keep their state in variables, or that take fields out of objects, compiled from their IR, against the
+//! spec 048 FR7, FR22: programs whose loops keep their state in variables, or that take fields out of objects or empty slots of arrays, compiled from their IR, against the
 //! same programs built from Lean's C: what they print, their exit code and the heartbeats they count.
 
 use slean_base::toolchain::Toolchain;
@@ -105,6 +105,23 @@ impl Built {
             .lines()
             .filter_map(|l| l.strip_prefix(what))
             .collect()
+    }
+
+    /// How many fields the function `f` takes out of objects, how many slots it empties, and how many lengths it asks for early; and none may have been refused.
+    fn taken(&self, f: &str) -> [usize; 3] {
+        let said = self.said("take: ");
+        let refused = said.iter().find(|l| l.contains(" refused: "));
+        assert_eq!(refused, None);
+        let of = |l: &&str| {
+            let (name, places) = l.split_once(": ")?;
+            let mut n = places.split(", ").zip(["fields", "slots", "lengths"]);
+            let mut next = || {
+                let (n, what) = n.next()?;
+                n.strip_suffix(what)?.trim_end().parse().ok()
+            };
+            (name == f).then_some([next()?, next()?, next()?])
+        };
+        said.iter().find_map(of).unwrap_or_default()
     }
 
     /// Fails unless both programs do the same, given `args`; returns what they print. (A panic's backtrace has
@@ -420,24 +437,115 @@ fn fields_are_taken_out_where_nobody_reads_them_again() {
         .join("../../tests/lean/adversarial/ir/fields_taken_out.lean");
     let src = std::fs::read_to_string(file).unwrap();
     let built = Built::new("taken", &src, ("", ""), &[]);
-    let taken: Vec<(&str, usize)> = (built.said("take: ").iter())
-        .filter_map(|l| {
-            let (f, fields) = l.split_once(": ")?;
-            Some((f, fields.strip_suffix(" fields")?.parse().ok()?))
-        })
-        .collect();
-    let of = |f: &str| taken.iter().find(|t| t.0 == f).map_or(0, |t| t.1);
+    let of = |f: &str| built.taken(f)[0];
     for (f, least) in [("once", 6), ("turns", 4), ("two", 6)] {
-        assert!(of(f) >= least, "{f}: {taken:?}");
+        assert!(of(f) >= least, "{f}: {}", built.log);
     }
     for f in ["lent", "back", "rows"] {
-        assert_eq!(of(f), 0, "{f}: {taken:?}");
+        assert_eq!(of(f), 0, "{f}: {}", built.log);
     }
-    let refused = built
-        .log
-        .lines()
-        .find(|l| l.starts_with("take: ") && l.contains(" refused: "));
-    assert_eq!(refused, None);
+    let said = built.same(&[]);
+    assert!(said.contains("a task's: "), "{said}");
+    built.same(&["one"]);
+}
+
+/// spec 015 FR126, spec 048 FR22: the program of `tests/lean/adversarial/ir/slots_emptied.lean` empties the slots of the rows that its functions change and write back, in those
+/// that are to do that and in no other, and prints what it prints where nothing is emptied, linked with stock Lean's runtime, too.
+#[test]
+fn slots_are_emptied_where_nobody_reads_them_before_they_are_written() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/slots_emptied.lean");
+    let src = std::fs::read_to_string(file).unwrap();
+    let (src, _) = src.split_once("\n#eval ").expect("its `#eval`");
+    let built = Built::new("slots", src, ("", ""), &[]);
+    let once = [
+        "cell",
+        "named",
+        "bySomebody",
+        "byAClosure",
+        "onSomeWays._redArg",
+        "fromNeighbours._redArg",
+        "within._redArg",
+        "orNothing",
+        "orEmpty",
+        "hit",
+        "relabel",
+        "text",
+        "bytes",
+        "tree",
+        "moved",
+        "hashed",
+        "fromOther",
+        "fails",
+    ];
+    let twice = ["two", "step"];
+    for (f, n) in once
+        .map(|f| (f, 1))
+        .into_iter()
+        .chain(twice.map(|f| (f, 2)))
+    {
+        assert_eq!(built.taken(f), [0, n, 0], "{f}: {}", built.log);
+    }
+    for f in [
+        "readAgain._redArg",
+        "kept",
+        "another",
+        "lent._redArg",
+        "never._redArg",
+    ] {
+        assert_eq!(built.taken(f), [0, 0, 0], "{f}: {}", built.log);
+    }
+    let said = built.same(&["all"]);
+    assert!(said.contains("a task's: "), "{said}");
+    built.same(&["all", "one"]);
+    // (past its end nothing is written)
+    let past = built.same(&["past"]);
+    assert!(past.contains("⟨0 #[] ⟩"), "{past}");
+}
+
+/// spec 015 FR127, spec 048 FR22: the program of `tests/lean/adversarial/ir/lengths_early.lean` asks how long an array, a string or the like is before it gives it away, in those of its
+/// functions that are to do that and in no other, and prints what it prints where the question comes behind the call, linked with stock Lean's runtime, too.
+#[test]
+fn lengths_are_asked_for_before_the_array_is_given_away() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/lengths_early.lean");
+    let src = std::fs::read_to_string(file).unwrap();
+    let (src, _) = src.split_once("\n#eval ").expect("its `#eval`");
+    let built = Built::new("lengths", src, ("", ""), &[]);
+    let expected = [
+        ("pushed", 1),
+        ("pushedTwo", 2),
+        ("pushedTwice", 2),
+        ("written", 1),
+        ("writtenThere._redArg", 1),
+        ("popped", 1),
+        ("swapped", 1),
+        ("words", 2),
+        ("letter", 2),
+        ("joined", 1),
+        ("bytes", 2),
+        ("byteAt", 1),
+        ("floats", 1),
+        ("between", 1),
+        ("onSomeWays", 3),
+        ("Names.add", 1),
+        ("step", 1),
+    ];
+    for (f, n) in expected {
+        assert_eq!(built.taken(f), [0, 0, n], "{f}: {}", built.log);
+    }
+    for f in [
+        "readAgain",
+        "given",
+        "bySomebody",
+        "toItself",
+        "asARow",
+        "behindBoth",
+        "sizeIfAny",
+        "sizeIfAny._redArg",
+    ] {
+        assert_eq!(built.taken(f), [0, 0, 0], "{f}: {}", built.log);
+    }
     let said = built.same(&[]);
     assert!(said.contains("a task's: "), "{said}");
     built.same(&["one"]);

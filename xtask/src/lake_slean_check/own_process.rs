@@ -50,8 +50,8 @@ const ASK: &str = "#eval say \"@\" \"title\" System.getProcessTitle\n#eval say \
 /// v4.35.0 (it makes the error with no file name where one is needed).
 const ASK_CWD: &str = "#eval say \"@\" \"cwd\" (here (return ⟨← System.cwd⟩))\n";
 
-/// What the first modules then do.
-const CHANGE: &str = "#eval say \"@\" \"set title\" (System.setProcessTitle \"a title much longer than any command line of a module's Lean, which has none\")\n#eval say \"@\" \"set priority\" (setPriority 7)\n#eval show IO Unit from do\n  let dir := (← IO.currentDir) / \"gone@\"\n  IO.FS.createDirAll dir\n  IO.Process.setCurrentDir dir\n  IO.FS.removeDirAll dir\n";
+/// What the first modules then do. (On Windows nobody can remove the directory that a process is in.)
+const CHANGE: &str = "#eval say \"@\" \"set title\" (System.setProcessTitle \"a title much longer than any command line of a module's Lean, which has none\")\n#eval say \"@\" \"set priority\" (setPriority 7)\n#eval show IO Unit from do\n  let dir := (← IO.currentDir) / \"gone@\"\n  IO.FS.createDirAll dir\n  IO.Process.setCurrentDir dir\n  say \"@\" \"removes it\" do\n    try IO.FS.removeDirAll dir\n    catch e => throw (.userError ((toString e).replace dir.toString \"it\"))\n";
 
 /// A lakefile with a script that sets the title of `lake`'s own process: whether a long one is cut to the
 /// length of the command line, `script run title` with the program's name.
@@ -105,8 +105,16 @@ pub(super) fn wrong(
             for args in [&["build"][..], &["script", "run", "title"]] {
                 let o = run_in(&ws, lake, args, &env)?;
                 lines.push(format!("{args:?} exits with {}", o.code));
-                let said = |l: &str| l.find("SAID").map(|i| l[i..].to_string());
-                lines.extend(o.out.lines().chain(o.err.lines()).filter_map(said));
+                let said = |l: &str| Some(l[l.find("SAID")?..].to_string());
+                // (on Windows a title is the program's path until somebody sets one, and each side has its own)
+                let of_each = |l: String| match l.split_once("title: ") {
+                    Some((of, title)) if title.ends_with(r"\lean.exe") => {
+                        format!("{of}title: lean")
+                    }
+                    _ => l,
+                };
+                let said = o.out.lines().chain(o.err.lines()).filter_map(said);
+                lines.extend(said.map(of_each));
             }
             let ids = std::fs::read_dir(ws.join("ids")).map_or(0, Iterator::count);
             lines.push(processes(ids));
@@ -114,10 +122,11 @@ pub(super) fn wrong(
             said.push(lines);
         }
         let (stock, own) = (&said[0], &said[1]);
-        // eleven lines of each `Sets`, five of each `Reads`, one of each module of `IDS`, two of the script,
-        // the two exit codes and the count
-        if stock.len() != 4 * (11 + 5 + IDS.len()) + 5 || !stock.contains(&processes(4 * IDS.len()))
-        {
+        // twelve lines of each `Sets`, five of each `Reads`, one of each module of `IDS`, the two exit codes and the count (and those of the script, which ends on Windows
+        // where it wants to read a title of 512 bytes)
+        let all = stock.iter().filter(|l| !l.starts_with("SAID script: "));
+        let all = all.count() == 4 * (12 + 5 + IDS.len()) + 3;
+        if !all || !stock.contains(&processes(4 * IDS.len())) {
             wrong.push(format!(
                 "{threads} threads: stock Lake's build says {} lines: {}",
                 stock.len(),

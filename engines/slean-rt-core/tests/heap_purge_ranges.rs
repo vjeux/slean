@@ -6,14 +6,7 @@
 
 use slean_rt_core::alloc::{alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// The segments' size and alignment (4 MiB), and their 2 MiB ranges.
 const SEG: usize = 4 << 20;
@@ -30,7 +23,7 @@ fn whole_free_ranges_go_back_after_one_purge_delay() {
     std::thread::spawn(|| {
         const N: usize = 2 * 1024 * 1024;
         let mut blocks: Vec<usize> = Vec::with_capacity(N);
-        let base = resident();
+        let base = in_memory();
         for _ in 0..N {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
             unsafe {
@@ -39,7 +32,7 @@ fn whole_free_ranges_go_back_after_one_purge_delay() {
                 blocks.push(p as usize);
             }
         }
-        let grown = resident() - base;
+        let grown = in_memory() - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
         let (second, first): (Vec<usize>, Vec<usize>) =
             blocks.iter().partition(|&&p| p % SEG >= RANGE);
@@ -53,7 +46,7 @@ fn whole_free_ranges_go_back_after_one_purge_delay() {
             purge_delay_ms() as u64 + 200,
         ));
         assert!(!collect(), "no free page shares a range with live ones");
-        let after = resident();
+        let after = in_memory();
         let back = (base + grown).saturating_sub(after);
         assert!(
             back > grown / 3,

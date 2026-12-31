@@ -70,6 +70,16 @@ const READS: &[(&str, Must, &str)] = &[
         "return toString [← FilePath.pathExists \"new.txt\", ← FilePath.isDir \"dir/b\"]",
     ),
     (
+        "what's below nothing, or a file",
+        Keep,
+        "do try IO.FS.readFile \"flag/inner\" catch e => return (toString e).replace \"\\n\" \" \"",
+    ),
+    (
+        "a file of a module that's built later",
+        Keep,
+        "return toString (← FilePath.pathExists \"other/.lake/build/lib/lean/Q/B.olean\")",
+    ),
+    (
         "a real path",
         Keep,
         "return (← IO.FS.realPath \"link\").fileName.getD \"\"",
@@ -396,8 +406,9 @@ fn variables(dir: &Path) -> (String, std::path::PathBuf) {
 }
 
 /// The builds of the way `reads` in the fresh directory `dir`: three with nothing changed, one after a
-/// file was read and two written that few ways look at, one with other variables and a line of standard
-/// input, two after files, a directory and a commit appeared, two after others went or moved.
+/// file was read and two written that few ways look at, two after files, a directory and a commit appeared,
+/// two after others went or moved, one with other variables and a line of standard input. Each but the first
+/// two finds the plan of the one before.
 fn builds(
     lake: &Path,
     dir: &Path,
@@ -427,6 +438,13 @@ fn builds(
     write("quiet.txt", "nobody reads it\n")?;
     write("dir/a", "x")?;
     write("other/f", "x")?;
+    // (a workspace of its own, whose module the one way that asks for it finds built later)
+    write("other/lean-toolchain", crate::util::TOOLCHAIN_FILE)?;
+    write(
+        "other/lakefile.toml",
+        "name = \"other\"\n[[lean_lib]]\nname = \"Q\"\nglobs = [\"Q.+\"]\n",
+    )?;
+    write("other/Q/B.lean", "def b := 1\n")?;
     // (The program `other/git` prints the files its arguments name.)
     write("other/rev-parse", "")?;
     write("other/HEAD", "a head\n")?;
@@ -508,20 +526,18 @@ fn builds(
     if !all {
         return Ok(side);
     }
-    run(
-        &[
-            ("ADV_ONE", "2"),
-            ("TZ", "Asia/Tokyo"),
-            ("TMP", "/nowhere"),
-            ("TEMP", "/nowhere"),
-        ],
-        "typed\n",
-    )?;
     write("file.txt", "another\n")?;
     git(&w, &["commit", "-qam", "two"])?;
     write("dir/b/c", "x")?;
     write("flag", "")?;
     write("later/there", "")?;
+    if reads.contains("Q/B.olean") {
+        let env: Vec<(&str, &str)> = sysroot.into_iter().collect();
+        let (code, said) = build(lake, &w.join("other"), &["build", "Q"], &env, "")?;
+        if code != 0 {
+            return Err(format!("{}: {said:?}", w.join("other").display()));
+        }
+    }
     settle();
     for _ in 0..2 {
         run(&[], "")?;
@@ -536,6 +552,16 @@ fn builds(
     for _ in 0..2 {
         run(&[], "")?;
     }
+    // (the last one: the plan that it leaves is for these variables, and would hide what changes behind it)
+    run(
+        &[
+            ("ADV_ONE", "2"),
+            ("TZ", "Asia/Tokyo"),
+            ("TMP", "/nowhere"),
+            ("TEMP", "/nowhere"),
+        ],
+        "typed\n",
+    )?;
     Ok(side)
 }
 

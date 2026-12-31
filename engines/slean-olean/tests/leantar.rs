@@ -101,10 +101,12 @@ fn a_trace_of_other_outputs_unpacks_as_stock_leantar_unpacks_it() {
         for to in [&of_stock, &of_ours] {
             std::fs::create_dir_all(to).unwrap();
         }
-        let hash_of = hash.map_or(String::new(), |h| format!(",\"hash\":\"{h:016x}\""));
-        let base = of_stock.to_str().unwrap();
-        let input = format!("[{{\"file\":\"M.ltar\",\"base\":\"{base}\"{hash_of}}}]");
-        leantar(&["-x", "-f", "-j", "-"], &input);
+        // (a path on Windows has `\\`)
+        let mut one = serde_json::json!({"file": "M.ltar", "base": of_stock.to_str().unwrap()});
+        if let Some(h) = hash {
+            one["hash"] = format!("{h:016x}").into();
+        }
+        leantar(&["-x", "-f", "-j", "-"], &format!("[{one}]"));
         let to = std::slice::from_ref(&of_ours);
         slean_olean::leantar::ltar::unpack(to, Cursor::new(archive), true, hash, false)
             .unwrap_or_else(|e| panic!("{e}"));

@@ -166,7 +166,7 @@ fn process_commands_with_info_trees(
 }
 
 /// The options of `s`'s innermost scope, changed by `f`.
-fn with_scope_opts(
+pub fn with_scope_opts(
     s: CommandState,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
 ) -> CommandState {

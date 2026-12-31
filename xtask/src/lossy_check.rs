@@ -58,7 +58,11 @@ const RUNTIME: &[&str] = &[
 ];
 
 /// The crates between Lean's objects and a store's terms.
-const BRIDGES: &[&str] = &["ports/slean-kernel-lean/src", "ports/slean-lean/src"];
+const BRIDGES: &[&str] = &[
+    "ports/slean-kernel-lean/src",
+    "ports/slean-lean/src",
+    "ports/slean-reuse/src",
+];
 
 /// The one file of [`BRIDGES`] that makes a store's name of Lean's, and Lean's of a store's.
 const NAMES: &str = "ports/slean-kernel-lean/src/names.rs";

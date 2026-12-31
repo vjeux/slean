@@ -6,8 +6,8 @@ use super::{Outcome, run_in, write};
 use std::path::{Path, PathBuf};
 
 /// A program made of the C of a module, of a module that calls C code, and of an object that calls `new`: `lake` asks the C compiler which
-/// one it is, whether the C code's name is free, with which C++ library, which unwinder and which linker it links, and whose its own
-/// linker is.
+/// one it is, whether the C code's name is free, and on Linux with which C++ library, which unwinder and which linker it links, and whose its own
+/// linker is. (On a Mac there's one of each: slean asks for none of them.)
 const FILES: [(&str, &str); 5] = [
     (
         "lakefile.toml",
@@ -230,7 +230,7 @@ fn with_a_git(ws: &Workspace<'_>, asked: (&str, &str)) -> Result<[(i32, Vec<Stri
         git(&up, args)?;
     }
     let w = ws.dir.join("w");
-    let url = format!("file://{}", up.display());
+    let url = format!("file://{}", crate::util::in_lean(&up));
     let lakefile = format!(
         "name = \"w\"\ndefaultTargets = [\"W\"]\n[[require]]\nname = \"dep\"\ngit = \"{url}\"\nrev = \"main\"\n[[lean_lib]]\nname = \"W\"\n"
     );
@@ -274,6 +274,8 @@ pub(super) fn wrong(
         ("which-slowly", "--version", SLOW, None),
         ("name", "-fsyntax-only", KILLED, killed),
         ("name-slowly", "-fsyntax-only", SLOW, None),
+    ];
+    let about_the_link = [
         ("library", "-nostdlib", KILLED, killed),
         ("library-slowly", "-nostdlib", SLOW, None),
         // (the link that's made without this answer says itself whether an unwinder lacks)
@@ -284,7 +286,9 @@ pub(super) fn wrong(
         ("linker", "-print-prog-name=ld", KILLED, killed),
         ("linker-slowly", "-print-prog-name=ld", SLOW, None),
     ];
-    for (name, asked, how, says) in compilers {
+    let is_asked = cfg!(target_os = "linux");
+    let about_the_link = about_the_link.into_iter().filter(|_| is_asked);
+    for (name, asked, how, says) in compilers.into_iter().chain(about_the_link) {
         let found = with_a_compiler(&workspace(name), (asked, how), says)?;
         let what = format!("a C compiler that's asked `{asked}`: {how}");
         wrong.extend(found.iter().map(|w| format!("{what}: {w}")));
@@ -297,11 +301,13 @@ pub(super) fn wrong(
         "137",
     );
     let unwinder = super::has_parts(sysroot.1).then_some(unwinder);
-    for (name, asked, how, says) in unwinder.into_iter().chain([
-        ("leanc", "", NOT_THERE, "no C compiler `"),
+    let linkers = [
         ("leanc-lld", "-Wl,--version", KILLED, "137"),
         ("leanc-linker", "-print-prog-name=ld", KILLED, "137"),
-    ]) {
+    ];
+    let linkers = linkers.into_iter().filter(|_| is_asked);
+    let none = ("leanc", "", NOT_THERE, "no C compiler `");
+    for (name, asked, how, says) in unwinder.into_iter().chain(linkers).chain([none]) {
         let found = by_leanc(&workspace(name), (asked, how), says)?;
         wrong.extend(found.iter().map(|w| format!("{name}: {how}: {w}")));
     }

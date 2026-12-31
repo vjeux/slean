@@ -44,10 +44,11 @@ use syn::visit::{self, Visit};
 use syn::{Block, Expr, Pat, Stmt};
 
 /// The crates whose code is checked: ported code that runs in Lean's monads.
-const CHECKED: &[&str] = &["slean-lean", "slean-lake"];
+const CHECKED: &[&str] = &["slean-lean", "slean-reuse", "slean-lake"];
 /// The crates whose signatures say which calls return a Lean computation's `Result`.
 const INDEXED: &[&str] = &[
     "slean-lean",
+    "slean-reuse",
     "slean-lake",
     "slean-init",
     "lean-types",

@@ -7,6 +7,7 @@ license.workspace = true
 
 # None elsewhere: a Linux or macOS toolchain's tools are links to `lean`.
 [target.'cfg(windows)'.dependencies]
+slean-os = { path = "../slean-os" }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",

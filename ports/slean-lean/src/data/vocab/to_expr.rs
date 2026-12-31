@@ -285,10 +285,10 @@ pub mod instances {
                 Expr::from_obj(ty_a),
                 Expr::from_obj(ty_b),
             );
-            let p = lean_types::Prod::<Obj, Obj>::from_obj(p);
+            let (a, b) = lean_types::Prod::<Obj, Obj>::from_obj(p).into_pair();
             let f = mk_const(N_PROD_MK.get().clone(), levels(&[&u, &v]));
-            let a = Expr::from_obj(Closure::from_obj(to_expr_a).into_apply1(p.fst().clone()));
-            let b = Expr::from_obj(Closure::from_obj(to_expr_b).into_apply1(p.snd().clone()));
+            let a = Expr::from_obj(Closure::from_obj(to_expr_a).into_apply1(a));
+            let b = Expr::from_obj(Closure::from_obj(to_expr_b).into_apply1(b));
             mk_app4(f, ty_a, ty_b, a, b).into_obj()
         }
 

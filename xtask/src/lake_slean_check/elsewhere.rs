@@ -6,7 +6,7 @@
 use super::{Outcome, REFERENCE, comparable, run_in, write};
 use std::path::Path;
 
-/// The modules above `P.A`: each says where something lies, but the last one. What `P.Sources` asks nobody can say again, and it always runs.
+/// The modules above `P.A`: each says where something lies, but the last one. (Until Dec 30, 2026 what `P.Sources` is told was asked by nobody again, and it ran above every edit.)
 const MODULES: [(&str, &str); 5] = [
     (
         "File",
@@ -121,9 +121,9 @@ pub(super) fn wrong(
         }
         // where all lies as before, those above the edit stay
         let ran = ran(&said[1][1].1);
-        if !all_again && ran != ["Sources"] {
+        if !all_again && !ran.is_empty() {
             wrong.push(format!(
-                "build 1: above `P.A` ran {ran:?}, and only `P.Sources` has to"
+                "build 1: above `P.A` ran {ran:?}, and none of them has to"
             ));
         }
     }

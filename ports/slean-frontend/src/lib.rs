@@ -56,6 +56,7 @@ pub fn install() {
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     slean_ir_capi::install();
     slean_lean::install();
+    slean_reuse::install();
     slean_kernel_lean::install();
     lcnf_dump::install();
 }

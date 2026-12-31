@@ -125,7 +125,14 @@ fn class(plain: bool) -> *mut lean_external_class {
     static CLASSES: [OnceLock<Class>; 2] = [OnceLock::new(), OnceLock::new()];
     unsafe extern "C-unwind" fn foreach(_: *mut c_void, _: *mut lean_object) {}
     CLASSES[usize::from(plain)]
-        .get_or_init(|| Class(lean_register_external_class(Some(finalize), Some(foreach))))
+        .get_or_init(|| {
+            let class = lean_register_external_class(Some(finalize), Some(foreach));
+            if plain {
+                // (its Lean values are the closure's, and it has nothing else: `is_plain`)
+                slean_rt::session::is_everyones(class);
+            }
+            Class(class)
+        })
         .0
 }
 

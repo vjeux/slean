@@ -5,7 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::name::Name;
-use crate::opt::own::Site;
+use crate::opt::own::{Placed, Slot};
+use crate::rename::Rename;
 use crate::types::{
     Alt, Arg, CaseOf, CtorInfo, Expr, FnBody, Instr, IrType, JoinPointId, LitObj, LitVal, Nat,
     Terminal, VarId,
@@ -637,17 +638,48 @@ pub(super) fn other_ends(b: &FnBody) -> Vec<(String, FnBody)> {
     out
 }
 
-/// `b` as it was before fields were taken out at the places `sites`: behind each the join point's code, after the counts of the way on which somebody else holds the
-/// object.
-pub(super) fn untaken(b: &FnBody, sites: &[Site]) -> FnBody {
+/// `b` as it was before fields were taken out, slots emptied and lengths asked for early at these places: behind each the join point's code, after the counts of the way on which
+/// somebody else holds the object, or with the name that the array had; and each length asked for right behind the call, for which the array was counted.
+pub(super) fn untaken(b: &FnBody, places: &Placed) -> FnBody {
     let mut instrs = Vec::new();
+    let mut asked: Vec<Instr> = Vec::new();
     for i in &b.instrs {
+        if matches!(i, Instr::Vdecl(n, ..) if places.early.contains(n)) {
+            asked.push(i.clone());
+            continue;
+        }
+        if let Some(x) = asked.first().and_then(asked_of) {
+            let (n, check, persistent) = (1, true, false);
+            let count = Instr::Inc {
+                x,
+                n,
+                check,
+                persistent,
+            };
+            let release = Instr::Dec {
+                x,
+                n,
+                check,
+                persistent,
+            };
+            instrs.extend([count, i.clone()]);
+            instrs.append(&mut asked);
+            instrs.push(release);
+            continue;
+        }
+        instrs.append(&mut asked);
         let Instr::Jdecl(j, ps, jb) = i else {
             instrs.push(i.clone());
             continue;
         };
-        let jb = untaken(jb, sites);
-        if sites.iter().any(|s| s.j == *j) {
+        let jb = untaken(jb, places);
+        if let Some(s) = places.slots.iter().find(|s| s.j == *j) {
+            let jb = Rename::in_place([(s.e, s.g)]).body(&jb);
+            instrs.extend(jb.instrs);
+            let term = jb.term;
+            return FnBody { instrs, term };
+        }
+        if places.fields.iter().any(|s| s.j == *j) {
             if let Terminal::Case { alts, .. } = &b.term
                 && let [_, shared] = &alts[..]
             {
@@ -659,55 +691,136 @@ pub(super) fn untaken(b: &FnBody, sites: &[Site]) -> FnBody {
         }
         instrs.push(Instr::Jdecl(*j, ps.clone(), jb));
     }
+    instrs.append(&mut asked);
     let mut term = b.term.clone();
     if let Terminal::Case { alts, .. } = &mut term {
         for Alt::Ctor(_, b) | Alt::Default(b) in alts {
-            *b = untaken(b, sites);
+            *b = untaken(b, places);
         }
     }
     FnBody { instrs, term }
 }
 
-/// `b` with field `i` of `x` read once more, at each place in it: for nothing, and released.
-pub(super) fn reads_again(b: &FnBody, x: VarId, i: u32) -> Vec<(String, FnBody)> {
-    fn each(b: &FnBody, new: &[Instr], say: &mut dyn FnMut(FnBody)) {
-        for k in 0..=b.instrs.len() {
-            let mut with = b.clone();
-            with.instrs.splice(k..k, new.iter().cloned());
-            say(with);
-            if let Some(Instr::Jdecl(j, ps, jb)) = b.instrs.get(k) {
-                each(jb, new, &mut |jb| {
-                    let mut b = b.clone();
-                    b.instrs[k] = Instr::Jdecl(*j, ps.clone(), jb);
-                    say(b);
-                });
-            }
-        }
-        if let Terminal::Case { alts, .. } = &b.term {
-            for (k, a) in alts.iter().enumerate() {
-                each(a.body(), new, &mut |ab| {
-                    let mut b = b.clone();
-                    if let Terminal::Case { alts, .. } = &mut b.term {
-                        let (Alt::Ctor(_, to) | Alt::Default(to)) = &mut alts[k];
-                        *to = ab;
-                    }
-                    say(b);
-                });
-            }
+/// Whose length `i` asks for: its last argument.
+fn asked_of(i: &Instr) -> Option<VarId> {
+    match i {
+        Instr::Vdecl(_, _, Expr::Fap(_, ys)) => match ys.last() {
+            Some(Arg::Var(x)) => Some(*x),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `b` with the length asked for once more that `n` holds, at each place in it, and with the array counted there.
+pub(super) fn length_asked_again(b: &FnBody, n: VarId) -> Vec<(String, FnBody)> {
+    let mut found = None;
+    let mut todo = vec![b];
+    while let Some(b) = todo.pop() {
+        found = found.or(b
+            .instrs
+            .iter()
+            .find(|i| matches!(i, Instr::Vdecl(m, ..) if *m == n)));
+        todo.extend(b.inner());
+    }
+    let Some((Instr::Vdecl(_, ty, e), x)) = found.and_then(|i| Some((i, asked_of(i)?))) else {
+        return Vec::new();
+    };
+    let ask = Instr::Vdecl(unused(b), ty.clone(), e.clone());
+    let count = Instr::Inc {
+        x,
+        n: 1,
+        check: true,
+        persistent: false,
+    };
+    let mut out = Vec::new();
+    for (what, i) in [
+        ("the length asked for again", ask),
+        ("the array counted", count),
+    ] {
+        each(b, &[i], &mut |b| out.push((what.to_string(), b)));
+    }
+    out
+}
+
+/// `b` with the instructions `new` at each place in it.
+fn each(b: &FnBody, new: &[Instr], say: &mut dyn FnMut(FnBody)) {
+    for k in 0..=b.instrs.len() {
+        let mut with = b.clone();
+        with.instrs.splice(k..k, new.iter().cloned());
+        say(with);
+        if let Some(Instr::Jdecl(j, ps, jb)) = b.instrs.get(k) {
+            each(jb, new, &mut |jb| {
+                let mut b = b.clone();
+                b.instrs[k] = Instr::Jdecl(*j, ps.clone(), jb);
+                say(b);
+            });
         }
     }
+    if let Terminal::Case { alts, .. } = &b.term {
+        for (k, a) in alts.iter().enumerate() {
+            each(a.body(), new, &mut |ab| {
+                let mut b = b.clone();
+                if let Terminal::Case { alts, .. } = &mut b.term {
+                    let (Alt::Ctor(_, to) | Alt::Default(to)) = &mut alts[k];
+                    *to = ab;
+                }
+                say(b);
+            });
+        }
+    }
+}
+
+/// A variable that's none of `b`'s.
+fn unused(b: &FnBody) -> VarId {
     let mut others = Others {
         vars: Vec::new(),
         called: Vec::new(),
     };
     others.body(b);
-    let z = others
-        .vars
-        .iter()
-        .map(|(x, _)| x + 1)
-        .max()
-        .unwrap_or(0)
-        .max(x + 1);
+    others.vars.iter().map(|(x, _)| x + 1).max().unwrap_or(0)
+}
+
+/// `b` with the slot read once more that's emptied at the place `s`, at each place in it, as `b` reads it before; `reads`: who gives an array's element.
+pub(super) fn slot_read_again(
+    b: &FnBody,
+    s: &Slot,
+    reads: &dyn Fn(&Name) -> bool,
+) -> Vec<(String, FnBody)> {
+    let mut found = None;
+    let mut todo = vec![b];
+    while let Some(b) = todo.pop() {
+        for i in &b.instrs {
+            if let Instr::Vdecl(_, ty, Expr::Fap(f, ys)) = i
+                && reads(f)
+                && ys.contains(&Arg::Var(s.g))
+                && ys.contains(&Arg::Var(s.k))
+            {
+                found = Some((ty, f, ys));
+            }
+        }
+        todo.extend(b.inner());
+    }
+    let Some((ty, f, ys)) = found else {
+        return Vec::new();
+    };
+    let array = |y: &Arg| match y {
+        Arg::Var(y) if *y == s.g => Arg::Var(s.e),
+        y => *y,
+    };
+    let ys = ys.iter().map(array).collect();
+    let z = unused(b).max(s.e + 1);
+    let read = Instr::Vdecl(z, ty.clone(), Expr::Fap(f.clone(), ys));
+    let mut out = Vec::new();
+    each(b, &[read], &mut |b| {
+        out.push(("the slot read again".to_string(), b));
+    });
+    out
+}
+
+/// `b` with field `i` of `x` read once more, at each place in it: for nothing, and released.
+pub(super) fn reads_again(b: &FnBody, x: VarId, i: u32) -> Vec<(String, FnBody)> {
+    let z = unused(b).max(x + 1);
     let read = Instr::Vdecl(z, IrType::TObject, Expr::Proj(i, x));
     let release = Instr::Dec {
         x: z,

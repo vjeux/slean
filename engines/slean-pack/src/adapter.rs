@@ -1121,7 +1121,9 @@ pub fn in_library(path: &std::path::Path) -> Option<(std::path::PathBuf, InLibra
     }
     let mut above = path.ancestors().filter(|dir| dir.ends_with("lib/lean"));
     let (dir, here) = above.find_map(|dir| {
-        let first = crate::held::packages(&crate::held::Now, dir).next()?.ok()?;
+        let first = crate::held::packages(&crate::held::Observed, dir)
+            .next()?
+            .ok()?;
         first.is_lean_s_own().then_some((dir, first))
     })?;
     let below: Option<Vec<&str>> = path

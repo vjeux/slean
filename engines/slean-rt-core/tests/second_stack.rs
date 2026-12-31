@@ -3,7 +3,7 @@
 
 use slean_base::scoped;
 use slean_base::stack::low;
-use slean_rt_core::second_stack::{evaluate, leave};
+use slean_rt_core::second_stack::{evaluate, gives_up_a_try, leave, tries};
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -62,6 +62,39 @@ fn an_evaluation_returns_or_is_left_for_good() {
     let panicked = std::panic::catch_unwind(|| evaluate(|| panic!("goes on")));
     assert!(panicked.is_err());
     assert!(!leave(), "no evaluation runs");
+}
+
+/// spec 015 FR128: what's only tried is given up where it comes to an error, also one that ends a run, and the run goes on. An evaluation inside of a try isn't given up by that, nor is
+/// one that has a try inside, nor a try that holds what others wait for.
+#[test]
+fn a_try_is_given_up_and_the_run_goes_on() {
+    static DROPPED: AtomicU32 = AtomicU32::new(0);
+    static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
+    assert_eq!(tries(|| down(100, &|| ())), Some(101));
+    let given_up = tries(|| {
+        let _says = Says(&DROPPED);
+        down(100, &gives_up_a_try)
+    });
+    assert_eq!(given_up, None);
+    let ended = tries(|| {
+        down(10, &|| {
+            slean_rt_core::object::damaged(std::path::Path::new("A.slean"), "cut short")
+        })
+    });
+    assert_eq!(ended, None, "nobody hears of it, and nothing ends");
+    // (none runs, so this does nothing)
+    gives_up_a_try();
+    let inside = tries(|| evaluate(|| down(10, &gives_up_a_try)));
+    assert_eq!(inside, Some(Some(11)));
+    let around = evaluate(|| (tries(|| down(10, &gives_up_a_try)), 7));
+    assert_eq!(around, Some((None, 7)));
+    let holds = tries(|| {
+        let _held = LOCK.lock().unwrap();
+        gives_up_a_try();
+        8
+    });
+    assert_eq!(holds, Some(8));
+    assert_eq!(DROPPED.load(Ordering::Relaxed), 0);
 }
 
 /// spec 015 FR90: what the calls of an evaluation changed for their extent is put back when it is left: a
@@ -299,6 +332,8 @@ fn under_an_address_space_limit_evaluations_have_no_stack_of_their_own() {
     const NAME: &str = "under_an_address_space_limit_evaluations_have_no_stack_of_their_own";
     if std::env::var_os("SLEAN_TEST_CHILD").is_some() {
         assert_eq!(evaluate(|| down(10, &|| assert!(!leave()))), Some(11));
+        // (what can't be given up isn't tried: spec 015 FR128)
+        assert_eq!(tries(|| down(10, &|| panic!("nobody begins it"))), None);
         return;
     }
     let o = child(NAME, "ulimit -v 16000000;");

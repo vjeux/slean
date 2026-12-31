@@ -4,19 +4,18 @@
 //! 100 000 of them. Here, std only, for slean-lake (which records and replays them) and xtask
 //! (whose checks read them).
 
-use crate::file::FileId;
+use crate::file::{FileId, Seen};
 use std::path::Path;
 
-/// What a recorded run observed of one path: its stamp through symbolic links (`stat`) and of
-/// the link itself (`lstat`), each `None` when not observed and `Some(None)` when observed
-/// absent.
+/// What a recorded run observed of one path: what's there through symbolic links (`stat`), and of
+/// the link itself (`lstat`), each `None` when not observed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileObs {
     /// Its path: bytes `start..start + len` of the plan's [`Plan::paths`].
     pub start: u32,
     pub len: u32,
-    pub follow: Option<Option<FileId>>,
-    pub nofollow: Option<Option<FileId>>,
+    pub follow: Option<Seen>,
+    pub nofollow: Option<Seen>,
 }
 
 /// A recorded `lake build` that changed nothing and built nothing (spec 031 FR106): what it was asked,
@@ -63,12 +62,7 @@ impl Plan {
     }
 
     /// Adds a file observation (paths are added in their sorted order).
-    pub fn push_file(
-        &mut self,
-        path: &[u8],
-        follow: Option<Option<FileId>>,
-        nofollow: Option<Option<FileId>>,
-    ) {
+    pub fn push_file(&mut self, path: &[u8], follow: Option<Seen>, nofollow: Option<Seen>) {
         let start = u32::try_from(self.paths.len()).expect("a plan's paths over 4 GiB");
         self.paths.extend_from_slice(path);
         self.files.push(FileObs {
@@ -107,7 +101,7 @@ pub fn racy(s: &FileId, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 
 /// Writes `plan` to `path` (its directory created when missing), through a file beside it.
 pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
@@ -179,15 +173,16 @@ impl Writer {
     fn stamp(&mut self, s: &FileId) {
         s.words().into_iter().for_each(|w| self.u64(w));
     }
-    /// An observation: 0 not observed, 1 absent, 2 a stamp.
-    fn seen(&mut self, s: &Option<Option<FileId>>) {
+    /// An observation: 0 not observed, 1 nothing, 2 a stamp, 3 refused.
+    fn seen(&mut self, s: &Option<Seen>) {
         match s {
             None => self.u8(0),
-            Some(None) => self.u8(1),
-            Some(Some(s)) => {
+            Some(Seen::Nothing) => self.u8(1),
+            Some(Seen::There(s)) => {
                 self.u8(2);
                 self.stamp(s);
             }
+            Some(Seen::Refused) => self.u8(3),
         }
     }
 
@@ -198,7 +193,7 @@ impl Writer {
         }
         self.bytes(&p.cwd);
         self.bytes(&p.exe);
-        self.seen(&Some(p.exe_stamp));
+        self.seen(&p.exe_stamp.map(Seen::There));
         self.i64(p.start.0);
         self.u32(p.start.1);
         self.u32(p.code as u32);
@@ -303,11 +298,12 @@ impl<'a> Reader<'a> {
         }
         FileId::of_words(w)
     }
-    fn seen(&mut self) -> Option<Option<Option<FileId>>> {
+    fn seen(&mut self) -> Option<Option<Seen>> {
         match self.u8()? {
             0 => Some(None),
-            1 => Some(Some(None)),
-            2 => Some(Some(Some(self.stamp()?))),
+            1 => Some(Some(Seen::Nothing)),
+            2 => Some(Some(Seen::There(self.stamp()?))),
+            3 => Some(Some(Seen::Refused)),
             _ => None,
         }
     }
@@ -319,7 +315,7 @@ impl<'a> Reader<'a> {
         }
         p.cwd = self.bytes()?.to_vec();
         p.exe = self.bytes()?.to_vec();
-        p.exe_stamp = self.seen()??;
+        p.exe_stamp = self.seen()?.and_then(Seen::there);
         p.start = (self.i64()?, self.u32()?);
         p.code = self.u32()? as i32;
         p.ttys = self.u8()?;
@@ -420,8 +416,9 @@ mod tests {
                 (2, b"x".to_vec()),
             ],
         };
-        p.push_file(b"/ws/A.lean", Some(Some(s)), None);
-        p.push_file(b"/ws/A.olean", Some(None), Some(Some(s)));
+        p.push_file(b"/ws/A.lean", Some(Seen::There(s)), None);
+        p.push_file(b"/ws/A.olean", Some(Seen::Nothing), Some(Seen::There(s)));
+        p.push_file(b"/ws/A.lean/below", Some(Seen::Refused), None);
         p
     }
 

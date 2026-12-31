@@ -1,12 +1,12 @@
 name = "tasks-as-leans"
-defaultTargets = ["TasksAsLeans", "tasks"]
+defaultTargets = ["TasksAsLeans", "tasks", "ring", "pool"]
 
-# The two models (`Official.lean`, `Line.lean`), what's proved of them (`Statement.lean`, `Theorem.lean`), and the proof.
+# The models (`Official.lean`; `Line.lean` and `Ring.lean`), what's proved of them (`Statement.lean`, `Theorem.lean`), and the proof.
 [[lean_lib]]
 name = "TasksAsLeans"
 globs = ["TasksAsLeans.+"]
 
-# All that can happen to small programs with each of the two, for whoever changes one of them (`Main.lean`).
+# All that can happen to small programs with official Lean's and with slean's, for whoever changes one of the models (`Main.lean`), with slean's queue access by access (`RingMain.lean`), and with its workers' pool access by access (`PoolMain.lean`).
 [[lean_lib]]
 name = "Search"
 globs = ["Search.+"]
@@ -14,3 +14,11 @@ globs = ["Search.+"]
 [[lean_exe]]
 name = "tasks"
 root = "Main"
+
+[[lean_exe]]
+name = "ring"
+root = "RingMain"
+
+[[lean_exe]]
+name = "pool"
+root = "PoolMain"

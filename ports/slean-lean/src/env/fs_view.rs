@@ -58,7 +58,7 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> Cow<'a, Path> {
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
     // (what a proof is kept under says which files the import read: spec 017 FR48)
-    if crate::elab::proof_cache::dir().is_some() {
+    if crate::elab::proof_cache::is_on() {
         slean_olean_abi::reader::ask_each_file();
     }
     // (with the directory of each one's setup files, which are asked about for each module but Lean's own:

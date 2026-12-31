@@ -3,7 +3,7 @@
 //! its modules' facet jobs) and its default facets. Module collection, static and shared
 //! libraries and extra dependency targets stay compiled for now.
 
-use crate::build::ahead::{self, Asked};
+use crate::build::ahead::{self, Asked, Sources};
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -135,6 +135,14 @@ pub fn lean_lib_rec_build_default_facets(
     )
 }
 
+/// What the trace of all that the library `lib` needs before its modules is called: `<package>/<library>:extraDep`.
+pub(crate) fn extra_dep_caption(lib: &Obj) -> String {
+    let library = lib.ctor().expect("a LeanLib");
+    let package = library.field(0).ctor().expect("a Package");
+    let [package, library] = [package, library].map(|of| Name::cast_ref(of.field(1)));
+    format!("{package}/{library}:extraDep")
+}
+
 /// `LeanLib.recBuildExtraDepTargets self`: `Job.nil "<package>/<library>:extraDep"` mixed with the
 /// package's `extraDep` job, the library's extra dependency targets and its `needs` (fetched in
 /// its package). A `LeanLibConfig` holds `needs` at field 5.
@@ -155,12 +163,8 @@ pub fn lean_lib_rec_build_extra_dep_targets(
 ) -> Obj {
     let run = || -> Result<Obj, Obj> {
         let p = lib.ctor().expect("a LeanLib").field(0).clone();
-        let caption = format!(
-            "{}/{}:extraDep",
-            Name::cast_ref(p.ctor().expect("a Package").field(1)),
-            Name::cast_ref(lib.ctor().expect("a LeanLib").field(1))
-        );
-        let mut job = crate::build::job_basic::nil(LString::new(&caption));
+        let caption = LString::new(&extra_dep_caption(&lib));
+        let mut job = crate::build::job_basic::nil(caption);
         let info = infos::package_extra_dep(p.clone());
         let (j, mut log) = parts(build_info_fetch(
             info,
@@ -258,7 +262,7 @@ pub(crate) struct FCx<'a> {
 /// in import order), then the root. A root whose imports failed marks the collection and is kept
 /// only when not reached by an import.
 fn collect_go(
-    c: &FCx<'_>,
+    (c, sources): (&FCx<'_>, &Sources<'_, '_>),
     lib_name: &Obj,
     root: &Obj,
     col: &mut Collection,
@@ -268,6 +272,7 @@ fn collect_go(
     if !col.seen.insert(ModKey(mod_name(root))) {
         return Ok(log);
     }
+    sources.comes_to(root);
     let r = build_info_fetch(
         infos::imports(root.clone()),
         c.fetch.clone(),
@@ -295,7 +300,7 @@ fn collect_go(
             lean_types::init::prelude::Name::cast_ref(lib.ctor().expect("a LeanLib").field(1)),
             lean_types::init::prelude::Name::cast_ref(lib_name),
         ) {
-            log = collect_go(c, lib_name, m, col, true, log)?;
+            log = collect_go((c, sources), lib_name, m, col, true, log)?;
         }
     }
     col.mods.push(root.clone());
@@ -335,8 +340,16 @@ pub fn lean_lib_rec_collect_local_modules(
         };
         let mut log = l.take();
         let mut col = Collection::default();
+        let cx = crate::build::in_memory::Cx {
+            fetch: fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+        };
+        let sources = Sources::of(&mods, Name::cast_ref(&lib_name), &cx);
         for m in mods.iter() {
-            match collect_go(&c, &lib_name, m, &mut col, false, log) {
+            match collect_go((&c, &sources), &lib_name, m, &mut col, false, log) {
                 Ok(l) => log = l,
                 Err(r) => return r,
             }

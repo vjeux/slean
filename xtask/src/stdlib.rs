@@ -765,9 +765,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             ),
         }
     }
+    let host = is_elsewhere().then(|| args.value("library-from")).flatten();
     // spec 035 FR50: (a checked build has the usual toolchain's library, which is whole)
     if let Some(library) = shared.filter(|_| !(memcheck || asan)) {
-        let host = is_elsewhere().then(|| args.value("library-from")).flatten();
         let cc = if made_for().is_windows() {
             clang(&args)?
         } else {
@@ -779,6 +779,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             false => 3,
         };
         crate::whole_library::complete(&library, &toolchain, host.map(Path::new), (&cc, level))?;
+    }
+    // spec 015 FR18: what a user's library gets Lean's names from, on a system whose libraries say whose each name is
+    if made_for().is_mac() {
+        crate::mac_doors::add(&toolchain, host.map_or(&toolchain, Path::new))?;
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
@@ -1349,6 +1353,8 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the
     // release's binary.
     "leantar",
+    // slean by its own name (spec 004 FR26): `slean check`, `slean repl`, `slean gc`, and `lean` otherwise.
+    "slean",
 ];
 
 /// Makes each of `tools` in `bin` a link to `target` in the same directory (replacing whatever
@@ -1759,9 +1765,8 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
         src.push_str(&format!("extern char {s}[];\n"));
     }
     src.push_str("typedef struct { const char *name; void *addr; } slean_sym_t;\n");
-    // spec 035 FR10: global, so that libleanshared.dll exports it to its thin DLLs, whose stubs
-    // jump through it (`crate::win_dll`); its names in order beside it, for the wrapper.
-    src.push_str("const slean_sym_t slean_win_syms[] = {\n");
+    // (its names in order are in a file beside it, by which the libraries are made: `crate::win_dll`)
+    src.push_str("static const slean_sym_t slean_win_syms[] = {\n");
     for s in syms {
         src.push_str(&format!("  {{\"{s}\", (void *)&{s}}},\n"));
     }
@@ -1800,6 +1805,8 @@ pub(crate) fn build_win_symtab(
             || s.starts_with("meta_initialize_")
             || s.starts_with("slean_")
             || s.starts_with("_ZN4lean")
+            // (what `lean.h` calls of mimalloc's: spec 010 FR92)
+            || s.starts_with("mi_")
     }
     let mut syms: BTreeSet<String> = BTreeSet::new();
     for s in rust_symbols {
@@ -1950,7 +1957,7 @@ mod tests {
             ["l_List_map", "lean_alloc_small"].map(String::from).into();
         let src = super::win_symtab_source(&syms);
         assert!(src.contains(
-            "const slean_sym_t slean_win_syms[] = {\n  {\"l_List_map\", (void *)&l_List_map},\n  \
+            "static const slean_sym_t slean_win_syms[] = {\n  {\"l_List_map\", (void *)&l_List_map},\n  \
              {\"lean_alloc_small\", (void *)&lean_alloc_small},\n};\n"
         ));
         assert!(

@@ -46,7 +46,7 @@ pub struct Claim {
 struct Record {
     id: u64,
     /// The environments whose declarations it holds: those with this table of derived facts
-    /// ([`scope_of`]); `None`: every one of the process.
+    /// ([`scope_of`]); `None`: every one.
     scope: Option<usize>,
     /// Whether anything is noted: what runs without being asked about has a record too, so that its
     /// declarations are not taken for another's.
@@ -56,7 +56,9 @@ struct Record {
     claims: Vec<Claim>,
 }
 
-static RECORDS: Mutex<Vec<Record>> = Mutex::new(Vec::new());
+/// What is noted in a session is that one's (spec 044 FR3): a file that's checked beside others has no part in what they declare.
+static RECORDS: lean_obj::session::SessionLocal<Mutex<Vec<Record>>> =
+    lean_obj::session::SessionLocal::new();
 /// How many [`Recording`]s are open: with none, [`note`] is one load.
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 
@@ -66,6 +68,10 @@ static OPEN: AtomicUsize = AtomicUsize::new(0);
 fn scope_of(env: &LeanEnvironment) -> Option<usize> {
     let ctx = env.import_realization_ctx_q().get()?;
     Some(ctx.realize_map_ref().as_obj().addr())
+}
+
+fn with_all<R>(f: impl FnOnce(&mut Vec<Record>) -> R) -> R {
+    RECORDS.with(|all| f(&mut all.lock().unwrap_or_else(|e| e.into_inner())))
 }
 
 /// The declarations made from its start to [`Recording::finish`].
@@ -78,16 +84,16 @@ impl Recording {
     fn open(scope: Option<usize>, kept: bool) -> Recording {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        RECORDS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(Record {
+        let (declared, claims) = (Vec::new(), Vec::new());
+        with_all(|all| {
+            all.push(Record {
                 id,
                 scope,
                 kept,
-                declared: Vec::new(),
-                claims: Vec::new(),
-            });
+                declared,
+                claims,
+            })
+        });
         OPEN.fetch_add(1, Ordering::Release);
         Recording {
             id,
@@ -95,8 +101,8 @@ impl Recording {
         }
     }
 
-    /// Of everything the process elaborates.
-    pub fn of_process() -> Recording {
+    /// Of everything that the bound session elaborates, or the process outside any.
+    pub fn of_all() -> Recording {
         Recording::open(None, true)
     }
 
@@ -108,24 +114,20 @@ impl Recording {
 
     /// The claims noted, in the order they were made.
     pub fn finish(self) -> Vec<Claim> {
-        let mut records = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
-        records
-            .iter_mut()
-            .find(|r| r.id == self.id)
-            .map(|r| std::mem::take(&mut r.claims))
-            .unwrap_or_default()
+        with_all(|all| {
+            let its = all.iter_mut().find(|r| r.id == self.id);
+            its.map(|r| std::mem::take(&mut r.claims))
+                .unwrap_or_default()
+        })
     }
 }
 
-/// The recording `id` ends.
+/// The recording `id` ends. (What it held is released outside the lock.)
 fn close(id: u64) {
-    let mut records = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
-    let gone = records
-        .iter()
-        .position(|r| r.id == id)
-        .map(|k| records.remove(k));
-    drop(records);
-    drop(gone); // released outside the lock
+    let _gone = with_all(|all| {
+        let at = all.iter().position(|r| r.id == id);
+        at.map(|k| all.remove(k))
+    });
     OPEN.fetch_sub(1, Ordering::Release);
 }
 
@@ -139,15 +141,13 @@ impl Drop for Recording {
 /// every one when none has it (an environment a metaprogram imported itself).
 fn with_records(env: &LeanEnvironment, mut f: impl FnMut(&mut Record)) {
     let scope = scope_of(env);
-    let mut records = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = records
-        .iter()
-        .any(|r| r.scope.is_some() && r.scope == scope);
-    for r in records.iter_mut() {
-        if r.kept && (!known || r.scope.is_none() || r.scope == scope) {
-            f(r);
-        }
-    }
+    with_all(|records| {
+        let known = records
+            .iter()
+            .any(|r| r.scope.is_some() && r.scope == scope);
+        let is_its = |r: &Record| r.kept && (!known || r.scope.is_none() || r.scope == scope);
+        records.iter_mut().filter(|r| is_its(r)).for_each(&mut f);
+    });
 }
 
 /// A command declares `names` in `env` (`Term.elabMutualDef`): claims, once added, also when they look like

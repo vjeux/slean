@@ -19,7 +19,7 @@ pub use inlined::Found;
 pub(super) use inlined::inlined;
 pub use same_code::Granted;
 pub(super) use same_code::{Meets, Part, State, compared, same_code};
-pub use taken::{Found as FoundTaken, Site, Take, answer, taken};
+pub use taken::{Found as FoundTaken, Placed, Site, Slot, Take, answer, taken, write};
 
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
@@ -246,13 +246,15 @@ pub struct Sig {
     /// A read of an array's element that does not count it, of all four of its arguments.
     pub element: Option<Element>,
     pub on_array: Option<OnArray>,
+    /// The C function that a call of it is, if slean knows that one and it's declared with that one's types.
+    pub c_fn: Option<CFn>,
     /// A constant whose object is counted like any other: one of the interpreter's, which code compiled just in
     /// time reads. The interpreter holds it for as long as the function runs.
     pub counted: bool,
 }
 
 /// What a function, itself or one it calls, declares, if it is known.
-pub type Sigs<'a> = dyn Fn(&Name) -> Option<Sig> + 'a;
+pub type Sigs<'a> = dyn Fn(&Name) -> Option<Rc<Sig>> + 'a;
 
 /// What the signature `d` says. Some functions of C's that slean knows give what they return held once; nothing else is promised.
 pub fn sig(d: &Signature) -> Sig {
@@ -290,6 +292,7 @@ pub fn sig(d: &Signature) -> Sig {
         held_ret,
         element,
         on_array,
+        c_fn: known.filter(|_| right()),
         counted: false,
     }
 }
@@ -774,8 +777,8 @@ struct Checker<'a> {
     looked_into: Option<&'a Reads>,
     /// [`Checker::asks_for_once`].
     asks: std::cell::OnceCell<bool>,
-    /// The places at which fields are taken out: behind one, nothing is said of what's in them ([`taken`]).
-    sites: &'a [Site],
+    /// The places at which fields are taken out, or slots emptied: behind one, nothing is said of what's in them ([`taken`]).
+    placed: Option<&'a Placed>,
 }
 
 /// Which calls go to the second form of what they call, by the variables that they are bound to.
@@ -832,7 +835,7 @@ impl<'a> Checker<'a> {
             second,
             looked_into: None,
             asks: Default::default(),
-            sites: &[],
+            placed: None,
         })
     }
 
@@ -890,7 +893,7 @@ impl<'a> Checker<'a> {
         self.known
             .borrow_mut()
             .entry(f.clone())
-            .or_insert_with(|| (self.sigs)(f).map(Rc::new))
+            .or_insert_with(|| (self.sigs)(f))
             .clone()
             .ok_or_else(|| format!("no signature of {f}"))
     }
@@ -1989,9 +1992,11 @@ fn leave(b: &mut FnBody, left: &FxMap<VarId, Left>) {
 
 /// What `d`, which `c` is for, knows when it starts.
 fn first(c: &Checker, d: &Decl, sigs: &Sigs) -> St {
-    let promises = sigs(d.name()).map(|s| (s.untouched, s.held));
-    let (untouched, held) = promises.unwrap_or_default();
-    start(c.params, &untouched, &held)
+    let promises = sigs(d.name());
+    let (untouched, held) = promises
+        .as_deref()
+        .map_or((&[][..], &[][..]), |s| (&s.untouched, &s.held));
+    start(c.params, untouched, held)
 }
 
 /// What [`certify`] says of `d`, which `c` is for.
@@ -1999,7 +2004,8 @@ fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> 
     c.fit()?;
     // Each state is walked once, and what every jump leaves must be one of them: what `Own.certified` asks
     // of a certificate. (Which states these are is not proved, and need not be.)
-    let frees = c.frees(false);
+    // (where a slot is emptied, each variable that's named has to be known for something else than the array: numbers, too)
+    let frees = c.frees(c.placed.is_some_and(|places| !places.slots.is_empty()));
     let mut found: Vec<(JoinPointId, Entry)> = Vec::new();
     let mut of: Vec<Vec<usize>> = vec![Vec::new(); c.blocks.len()];
     let mut next = 0;
@@ -2014,11 +2020,11 @@ fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> 
             if of[k].iter().rev().any(|&i| tells_of(&found[i].1, &p, &now)) {
                 return Ok(());
             }
-            let site = c.sites.iter().find(|s| s.j == j);
+            let place = c.placed.and_then(|places| places.behind(j));
             // (its variables hold the same as in `p`)
-            let seen = site.and_then(|s| s.whole(&p));
+            let seen = place.as_ref().and_then(|s| s.whole(&p));
             let mut q = norm(seen.as_ref().unwrap_or(&p), now.clone(), c.asks_for_once());
-            if let Some(s) = site {
+            if let Some(s) = place {
                 s.forget(&mut q);
             }
             if q.objs.len() > MAX_OBJECTS {
@@ -2208,7 +2214,7 @@ mod tests {
                     array: 2,
                     default: Some(1),
                 });
-                Some(Sig {
+                Some(Rc::new(Sig {
                     params: match reads {
                         true => [vec![kind], params.clone()].concat(),
                         false => params.clone(),
@@ -2220,8 +2226,9 @@ mod tests {
                     held_ret: false,
                     element,
                     on_array: None,
+                    c_fn: None,
                     counted: false,
-                })
+                }))
             };
             certify(&d, &FxSet::default(), &sigs).map(drop)
         };
@@ -2312,7 +2319,7 @@ mod tests {
         };
         let sigs = |f: &Name| {
             let f = f.to_string();
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params: match f.as_str() {
                     "T.f" => params.clone(),
                     _ => vec![param(1, false)],
@@ -2324,8 +2331,9 @@ mod tests {
                 held_ret: f == "T.gives" || f == "T.f" && returns,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         certify(&d, &FxSet::default(), &sigs).map(drop)
     }
@@ -2401,7 +2409,7 @@ mod tests {
                 }
                 _ => return None,
             };
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params,
                 untouched: Vec::new(),
                 c: f.starts_with("A."),
@@ -2410,11 +2418,12 @@ mod tests {
                 held_ret: f == "A.make" || f == "A.fset",
                 element,
                 on_array,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let none = FxSet::default();
-        let told = |f: &Name| sigs(f).map(Sig::reading);
+        let told = |f: &Name| sigs(f).map(|s| Rc::new(Sig::clone(&s).reading()));
         assert!(
             certify(&d, &none, &sigs).is_ok(),
             "{:?}",

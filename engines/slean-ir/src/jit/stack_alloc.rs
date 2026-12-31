@@ -263,14 +263,15 @@ mod tests {
             held_ret: false,
             element: None,
             on_array: None,
+            c_fn: None,
             counted: false,
         };
         let is_reader = |f: &Name| *f == Name::from_dotted("M.reader");
         let fns = [reader, Arc::new(main("M.reader"))];
-        let s = Promises::of(&fns, &|f| is_reader(f).then(|| sig(Vec::new())));
+        let s = Promises::of(&fns, &|f| is_reader(f).then(|| sig(Vec::new()).into()));
         let (d, stack) = plan(&main("M.reader"), &s).expect("planned");
         assert_eq!(stack, FxSet::from_iter([3]));
-        let sigs = |f: &Name| is_reader(f).then(|| sig(vec![true]));
+        let sigs = |f: &Name| is_reader(f).then(|| sig(vec![true]).into());
         let check = |d: &Decl| own::certify(d, &stack, &sigs).map(drop);
         assert_eq!(check(&d), Ok(()));
         let mut kept = d.clone();

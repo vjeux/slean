@@ -843,7 +843,7 @@ impl LintersFrom {
 /// spec 043 FR21: a command's last state `s` as it was when its linters were about to be started (`from`:
 /// [`slean_record::Linted::from`]): without their task and the hole that stands for their info trees. `None` when
 /// the command left anything else after that.
-pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
+pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
     use slean_rt::containers::PersistentHashMapExt;
     use slean_rt::containers::persistent_array::PersistentArrayExt;
     let from = from.downcast_ref::<LintersFrom>()?;

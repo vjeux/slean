@@ -83,6 +83,10 @@ where
     Made<L>: External,
 {
     let global = session::tracking();
+    if global {
+        // (each session has a lock of its own for it)
+        session::is_everyones(<Made<L> as External>::class());
+    }
     let made = Owned::external(Made {
         lock: L::default(),
         global,

@@ -636,26 +636,15 @@ fn the_loop_s_thread_closes_a_socket_while_another_one_sends() {
 fn a_connection_is_refused_while_another_thread_sends() {
     use slean_rt_core::uv::tcp::*;
     init();
-    // (a socket that's bound to the port and never listens: a port that nobody has is given to another test's server meanwhile, here or in
-    // another process, and that one takes the connection)
-    // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned results.
-    let (holds, port) = unsafe {
-        let holds = value(lean_uv_tcp_new());
-        let any = loopback(0);
-        lean_dec(value(lean_uv_tcp_bind(holds, any)));
-        let name = value(lean_uv_tcp_getsockname(holds));
-        let port = port_of(name);
-        for o in [any, name] {
-            lean_dec(o);
-        }
-        (holds, port)
-    };
+    // (Nobody listens there, and no system gives that port to anybody by itself. One that it had given may be another test's server's meanwhile, here or in another process, and that one takes the
+    // connection. And one that somebody has who doesn't listen refuses the connection on Linux, but isn't bound to: a system may leave whoever asks without an answer.)
+    const NOBODY_S: u16 = 1;
     for _ in 0..200 {
-        // SAFETY: as above.
+        // SAFETY: the entries' Lean signatures: borrowed sockets and addresses, owned results.
         unsafe {
             let socket = value(lean_uv_tcp_new());
             lean_mark_mt(socket);
-            let there = loopback(port);
+            let there = loopback(NOBODY_S);
             let refused = value(lean_uv_tcp_connect(socket, there));
             assert_eq!(lean_ptr_tag(promised(refused)), 0, "refused");
             lean_dec(refused);
@@ -689,8 +678,6 @@ fn a_connection_is_refused_while_another_thread_sends() {
             }
         }
     }
-    // SAFETY: this test's own.
-    unsafe { lean_dec(holds) };
 }
 
 /// spec 003 FR19: `Std.Internal.UV.UDP.Socket`'s entries over the frame: a datagram sent from one

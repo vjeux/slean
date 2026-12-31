@@ -45,15 +45,6 @@ theorem tellsEarly (g : Frees i s) (b : Bool) : Frees i (s.tellsEarly b) := by
       simp only [q1, Option.any_none] at hx
       cases hx; exact ⟨q1, q2⟩
   · exact g
-theorem gives (g : Frees i s) : Frees i s.gives := fun x hx => by
-  have hx : (s.threads i).map _ = some x := hx
-  cases h : s.threads i with
-  | none => rw [h] at hx; cases hx
-  | some y =>
-    rw [h, Option.map_some] at hx
-    have ⟨q1, q2⟩ := g y h
-    simp only [q2, Bool.false_eq_true, ↓reduceIte] at hx
-    cases hx; exact ⟨q1, q2⟩
 theorem handsOn {φ : Tid → Option (Task L V) → Option (Task L V)} {fs : List (LFr L)} (h : s.handsOn φ i fs = some s1) : Frees i s1 := by
   unfold LSt.handsOn at h
   generalize Line.upTo s (Line.left fs).1 = u at h
@@ -212,7 +203,7 @@ theorem step_own (g : s.Inv P) (e : Line.step P s i = some s1) :
               · cases e; exact Frees.goes _
               · simp only [Option.bind_eq_some_iff] at e
                 obtain ⟨x2, _, e⟩ := e
-                cases e; exact (Frees.goes _).gives
+                cases e; exact Frees.goes _
           case cancel t k =>
             left
             simp only [Option.bind_eq_some_iff] at e
@@ -231,7 +222,7 @@ theorem step_own (g : s.Inv P) (e : Line.step P s i = some s1) :
               · cases e; exact Frees.goes _
               · simp only [Option.bind_eq_some_iff] at e
                 obtain ⟨x2, hx2, e⟩ := e
-                cases e; exact (Frees.goes _).gives
+                cases e; exact Frees.goes _
           case ret v =>
             left
             split at e
@@ -243,10 +234,10 @@ theorem step_own (g : s.Inv P) (e : Line.step P s i = some s1) :
             · cases e
             · next t _ _ => exact Frees.end_ (fun _ => its t rfl) e
             · cases e; exact Frees.goes _
-          case shut k => cases e; exact .inl ((Frees.goes _).starts).gives
+          case shut k => cases e; exact .inl (Frees.goes _).starts
           case join k =>
             split at e
-            · cases e; exact .inl (Frees.goes _).gives
+            · cases e; exact .inl (Frees.goes _)
             · cases e
 
 end Tasks.LSt

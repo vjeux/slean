@@ -116,7 +116,7 @@ fn new_memory(len: usize) -> Option<usize> {
 }
 
 fn which(file: &File) -> Option<Place> {
-    Place::of(&file.metadata().ok()?)
+    Place::of(&slean_base::file::of_open(file).ok()?)
 }
 
 impl Memory {

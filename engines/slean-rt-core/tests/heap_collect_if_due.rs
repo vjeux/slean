@@ -6,14 +6,7 @@
 
 use slean_rt_core::alloc::{alloc_small, collect_if_due, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// spec 010 FR18: a thread that freed 128 MiB of small blocks but one per 4 MiB (so that most
 /// segments stay, partly used) keeps that memory when it calls `collect_if_due` just after (the
@@ -28,7 +21,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
     std::thread::spawn(|| {
         const N: usize = 2 * 1024 * 1024;
         const KEEP_EVERY: usize = 64 * 1024;
-        let base = resident();
+        let base = in_memory();
         let mut blocks: Vec<usize> = Vec::with_capacity(N);
         for _ in 0..N {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
@@ -38,7 +31,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
                 blocks.push(p as usize);
             }
         }
-        let grown = resident() - base;
+        let grown = in_memory() - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
         let kept: Vec<usize> = blocks.iter().copied().step_by(KEEP_EVERY).collect();
         for (i, &p) in blocks.iter().enumerate() {
@@ -50,7 +43,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
         // the C library unmaps the 16 MiB vector, so only the heap's pages stay counted
         drop(blocks);
         collect_if_due(std::time::Instant::now());
-        let kept_now = resident();
+        let kept_now = in_memory();
         assert!(
             kept_now > base + grown * 3 / 4,
             "a sweep ran before it was due ({} MiB of {} MiB left)",
@@ -62,7 +55,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
             700 + purge_delay_ms() as u64,
         ));
         collect_if_due(std::time::Instant::now());
-        let after = resident();
+        let after = in_memory();
         assert!(
             after < base + grown / 4,
             "collect_if_due once due left {} MiB of the {} MiB the blocks made resident",

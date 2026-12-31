@@ -3,6 +3,7 @@
 
 use super::{Command, FileId, Plan};
 use slean_base::desks;
+use slean_base::file::Seen;
 use slean_base::hash::table::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::racy;
@@ -16,7 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 const SHARDS: usize = 64;
 
 /// What one path was observed to be: through links, and of the link itself.
-type Seen = (Option<Option<FileId>>, Option<Option<FileId>>);
+type OnePath = (Option<Seen>, Option<Seen>);
 
 struct Recorder {
     cmd: Command,
@@ -26,7 +27,7 @@ struct Recorder {
     kept_times: RwLock<FxHashMap<u64, bool>>,
     /// The watched environment as the run started ([`super::watched_env`]).
     watched: Vec<(Vec<u8>, Option<Vec<u8>>)>,
-    files: Vec<RwLock<FxHashMap<Vec<u8>, Seen>>>,
+    files: Vec<RwLock<FxHashMap<Vec<u8>, OnePath>>>,
     rest: Mutex<Rest>,
 }
 
@@ -148,23 +149,23 @@ impl Recorder {
     /// spec 031 FR129: whether `stamp`, a file's that was read at `path`, tells what the file holds.
     fn told_by(&self, path: &[u8], stamp: &FileId) -> bool {
         let device = stamp.device();
-        super::files::stamp_tells_content(stamp, || {
+        stamp.tells_content_where(|| {
             let kept = self.kept_times.read().unwrap_or_else(|e| e.into_inner());
             let known = kept.get(&device).copied();
             drop(kept);
             known.unwrap_or_else(|| {
-                let keeps = super::files::keeps_times(super::check::path_of(path));
+                let keeps = slean_os::files::keeps_times(super::check::path_of(path));
                 let mut kept = self.kept_times.write().unwrap_or_else(|e| e.into_inner());
                 *kept.entry(device).or_insert(keeps)
             })
         })
     }
 
-    fn file(&self, path: &[u8], follow: bool, stamp: Option<FileId>) {
+    fn file(&self, path: &[u8], follow: bool, is: Seen) {
         let files = &self.files[shard_of(path)];
         // Most observations repeat one already made, of a package's pack each of its modules': nobody waits for another one there, and no key is allocated.
-        let its = |seen: &Seen| if follow { seen.0 } else { seen.1 };
-        let is_known = |map: &FxHashMap<Vec<u8>, Seen>| map.get(path).and_then(its) == Some(stamp);
+        let its = |seen: &OnePath| if follow { seen.0 } else { seen.1 };
+        let is_known = |map: &FxHashMap<Vec<u8>, OnePath>| map.get(path).and_then(its) == Some(is);
         if is_known(&files.read().unwrap_or_else(|e| e.into_inner())) {
             return;
         }
@@ -172,8 +173,8 @@ impl Recorder {
         let seen = map.entry(path.to_vec()).or_default();
         let slot = if follow { &mut seen.0 } else { &mut seen.1 };
         match slot {
-            None => *slot = Some(stamp),
-            Some(old) if *old == stamp => {}
+            None => *slot = Some(is),
+            Some(old) if *old == is => {}
             Some(_) => {
                 drop(map);
                 self.unrecordable(format!(
@@ -205,17 +206,21 @@ fn hook(e: &Event<'_>) {
         return;
     }
     match *e {
-        Event::Stat {
-            path,
-            follow,
-            stamp,
-        } => r.file(path, follow, stamp),
-        Event::Read { path, stamp } => match stamp {
-            Some(s) if !r.told_by(path, &s) => r.unrecordable(format!(
+        // (whoever asked was told why, and that can be another reason the next time)
+        Event::Stat { path, is, .. } | Event::Read { path, is } if is == Seen::Refused => r
+            .unrecordable(format!(
+                "the system refuses {}",
+                String::from_utf8_lossy(path)
+            )),
+        Event::Stat { path, follow, is } => r.file(path, follow, is),
+        // (its stamp says that, too, and Lake asks that of thousands that it reads: one table has all)
+        Event::Kind { path, is } => r.file(path, true, is),
+        Event::Read { path, is } => match is {
+            Seen::There(s) if !r.told_by(path, &s) => r.unrecordable(format!(
                 "read {}, whose times do not tell what it holds",
                 String::from_utf8_lossy(path)
             )),
-            _ => r.file(path, true, stamp),
+            _ => r.file(path, true, is),
         },
         Event::Accessed { path, follow, at } => {
             r.lock()
@@ -292,8 +297,8 @@ fn hook(e: &Event<'_>) {
                 r.unrecordable(format!("{what} {}", String::from_utf8_lossy(path)));
             } else if what == "create-dir" {
                 // A directory found existing: an observation of it.
-                let stamp = FileId::at(Path::new(&*String::from_utf8_lossy(path)), true);
-                r.file(path, true, stamp);
+                let is = Seen::at(Path::new(&*String::from_utf8_lossy(path)), true);
+                r.file(path, true, is);
             }
         }
         Event::Output { fd, bytes } => {
@@ -363,14 +368,14 @@ impl Recorder {
         // made of the same path is kept: an input fills only what it left unobserved).
         rest.git.sort();
         rest.git.dedup();
-        for (p, follow, stamp) in super::git::inputs(&rest.git)? {
+        for (p, follow, is) in super::git::inputs(&rest.git)? {
             let mut map = self.files[shard_of(&p)]
                 .write()
                 .unwrap_or_else(|e| e.into_inner());
             let seen = map.entry(p).or_default();
             let slot = if follow { &mut seen.0 } else { &mut seen.1 };
             if slot.is_none() {
-                *slot = Some(stamp);
+                *slot = Some(is);
             }
         }
         let t_git = t0.elapsed();
@@ -382,11 +387,16 @@ impl Recorder {
         // Each shard sorted on its own; FR108: no stamp from just before the run.
         let sorted = desks::each(self.files.len(), |i| {
             let mut shard = self.files[i].write().unwrap_or_else(|e| e.into_inner());
-            let mut files: Vec<(Vec<u8>, Seen)> = std::mem::take(&mut *shard).into_iter().collect();
+            let mut files: Vec<(Vec<u8>, OnePath)> =
+                std::mem::take(&mut *shard).into_iter().collect();
             // order: a map's keys
             files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
             for (path, (follow, nofollow)) in &files {
-                for s in [*follow, *nofollow].into_iter().flatten().flatten() {
+                for s in [*follow, *nofollow]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Seen::there)
+                {
                     if racy(&s, start) {
                         return Err(format!(
                             "{} changed too shortly before the build",
@@ -397,7 +407,7 @@ impl Recorder {
             }
             Ok(files)
         });
-        let mut files: Vec<(Vec<u8>, Seen)> = Vec::new();
+        let mut files: Vec<(Vec<u8>, OnePath)> = Vec::new();
         for shard in sorted {
             files.extend(shard?);
         }
@@ -486,12 +496,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = |i: usize| dir.join(format!("f{i}"));
         let files = 200;
-        let ids: Vec<Option<FileId>> = (0..files)
+        let ids: Vec<Seen> = (0..files)
             .map(|i| {
                 if i % 3 > 0 {
                     std::fs::write(path(i), "x".repeat(i)).unwrap();
                 }
-                FileId::at(&path(i), true)
+                Seen::at(&path(i), true)
             })
             .collect();
         let bytes = |i: usize| path(i).as_os_str().as_encoded_bytes().to_vec();
@@ -523,7 +533,7 @@ mod tests {
         assert_eq!(many, files);
         assert_eq!(its.lock().unrecordable, None);
         std::fs::write(path(4), "another").unwrap();
-        its.file(&bytes(4), true, FileId::at(&path(4), true));
+        its.file(&bytes(4), true, Seen::at(&path(4), true));
         let why = its.lock().unrecordable.clone().unwrap();
         assert!(why.ends_with("f4 changed while the build ran"), "{why}");
         std::fs::remove_dir_all(&dir).unwrap();

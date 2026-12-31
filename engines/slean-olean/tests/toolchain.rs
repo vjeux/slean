@@ -113,9 +113,9 @@ fn a_file_of_another_lean_is_refused() {
     let ask = dir.join("Ask.lean");
     let text = "import Lean
 def main (args : List String) : IO Unit := do
-  for file in args do
+  for k in [0:args[1]!.toNat!] do
     try
-      discard <| Lean.readModuleData file
+      discard <| Lean.readModuleData <| (args[0]! : System.FilePath) / s!\"{k}.olean\"
       IO.println \"read\"
     catch e => IO.println e
 ";
@@ -124,7 +124,9 @@ def main (args : List String) : IO Unit := do
     let said = std::process::Command::new(stock)
         .arg("--run")
         .arg(&ask)
-        .args((0..files.len()).map(path))
+        // (Windows takes no command line that names them all)
+        .arg(&dir)
+        .arg(files.len().to_string())
         .output()
         .expect("stock Lean");
     let said = String::from_utf8(said.stdout).unwrap();

@@ -1,5 +1,5 @@
 /-!
-# The codes of an imported module, kept for all files that have the same of it (spec 015 FR36)
+# The codes of an imported module, kept for all files that have the same of it, and found ahead of an import's evaluations (spec 015 FR36, FR128)
 
 A file asks for the code of a function by its name. Which of its imports has the name is the file's to say. What that import has for the
 name goes by what the file has of it, `Had`: the module's data and its IR declarations, each by the address of an object that stays as it
@@ -15,15 +15,54 @@ with another one (`worlds` compares all that whole). A module that the run loade
 that no address is another object's later: once a region is released, everything kept is forgotten, and what an answer was found with stays until
 then (`ByAddr`, spec 003 FR17).
 
+**Ahead of the import.** At its end an import evaluates what the entries of `syntax`, `macro` and `elab` declarations name, and runs what `initialize` declarations name. Threads that have nothing else to do
+look for the code of all that from the moment on that the import has its entries, through what each body names, and read these bodies. `ahead_changes_nothing`: whatever they look for, however far they get and
+whatever other files do meanwhile, the import is told what it would find alone, one name after the other, and ends with the error with which it would end alone, if a file that it needs can't be read. Two controls:
+an error that ends the run where nobody needs what can't be read is another end, and so is an answer that's noted of such a file.
+
+What that takes from the code:
+
+* **What's found goes by the imports alone**, and these are there before anybody looks: which module has a name, each module's data and its IR declarations, the worlds, which modules are Lean's own, the libraries that
+  the run had loaded as the import began. An initializer, which can put other extensions into Lean's list and give them other names, changes none of it: a declaration is looked for in the entries that the modules'
+  `.ir` files have (or their `.olean` files, which count as those where there's no other), which are laid out once, before the first initializer runs (`irBaseExts`).
+* **What isn't there yet as the import begins nobody asks ahead:** whether a program's function has native code (an initializer may load a library first, and the answer is kept with the code), and what the files say of
+  modules that the import hides (`LeanEnv::on_disk`: it counts for all runs of the process, spec 043 FR34).
+* **Nothing is evaluated ahead**, and nobody hears that something was looked for: a run's record has what the import evaluates, by whoever does that (`by_code`), and heartbeats are each thread's own.
+* **A body is read once, with its code.** Who runs it is given it, or the error that whoever read it first got (`Code::body`).
+* **A look ahead is only tried** (`tries`): where it comes to a file that can't be read it's left, and what it had found isn't noted. The threads hold no lock where that can be: what others wait for is worked out before it's put
+  there (`native::of`, `LeanEnv::imports`, `LeanEnv::exports`, `LeanEnv::names_one_twice`, `LeanEnv::imported_module`).
+* **Noted is what was found**, of some of the names with all that they lead to at once: whenever that is, it's what the file finds then, too (`found_is_own`).
+* **Which names are looked for is nobody's matter:** the theorem says it of any. What a module's entries name is looked for ahead of one import of the process, the first that has the module (`is_new`): in a build the others find it kept.
+* **It's over before the import is** (`HandedIn::ends`): the program can free the modules' files then.
+
 | here | in the code | as read |
 |---|---|---|
 | `Had` | `ports/slean-ir-capi/src/lib.rs` `codes_of` | `314a48a3` |
 | `File.had` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
 | `found`, `Kept.keep` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::code_in` | `438aaba3` |
-| `File.twice`, `Kept.keepTwice` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::names_one_twice` | `1e9e5779` |
+| `File.twice`, `Kept.keepTwice` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::names_one_twice` | `5cde5819` |
 | `File.isTwo` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::has_two_of` | `2db65cbc` |
 | `File.reads` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::read_code` | `df139506` |
-| `File.place` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::found` | `84a29d73` |
+| `Known.asks` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::found` | `ef96e0c7` |
+| `Known.own` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::known` | `0325363e` |
+| `File.place` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::finds` | `d03b231c` |
+| the same: the module that has a name | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::imported_module` | `5ad112d5` |
+| `Known.notes` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::note_found` | `22f14acd` |
+| `Step.ahead`: any names | `ports/slean-ir-capi/src/ahead.rs` `Ahead::finds` | `9c7ca8de` |
+| the same: those that a body names; a program's function isn't asked whether it has native code | `ports/slean-ir-capi/src/ahead.rs` `Ahead::goes_on` | `44c543f2` |
+| the same: what an import evaluates | `ports/slean-ir-capi/src/ahead.rs` `evaluated` | `5d3f7069` |
+| the same: each of them tried, and none once the import is over | `ports/slean-ir-capi/src/ahead.rs` `begin` | `7292ecf1` |
+| the same: the import waits for that | `ports/slean-lean/src/env/parallel_import.rs` `HandedIn::ends` | `d4e790cf` |
+| the same: whether a function of Lean's own runs as slean's program has it | `engines/slean-ir/src/native.rs` `is_sleans` | `6dea9562` |
+| the same: that's looked for before anybody waits for it | `engines/slean-ir/src/native.rs` `of` | `03b508df` |
+| the same of what the imports are | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::sees_imports` | `cdd6056a` |
+| the same of the names under which their modules export definitions | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::sees_exports` | `275436e4` |
+| `Known.asks`, where a file can't be read: the import's error | `engines/slean-ir/src/interp.rs` `raise` | `67384166` |
+| the same: the run's end | `engines/slean-rt-core/src/ending.rs` `run_fails` | `4edcde1b` |
+| the same, ahead: nobody hears of it | `engines/slean-rt-core/src/second_stack.rs` `gives_up_a_try` | `88356501` |
+| the same | `engines/slean-rt-core/src/second_stack.rs` `tries` | `e0954bee` |
+| a body, or the error that it can't be read | `engines/slean-ir/src/code.rs` `Code::body` | `bc66eccd` |
+| the names in one | `engines/slean-ir/src/code.rs` `Body::names` | `ec67bf6d` |
 -/
 
 namespace CodesOfAModule
@@ -154,6 +193,119 @@ theorem all_right [DecidableEq Name] [DecidableEq Had] {W : ByHad Name Had Code}
       | none => rw [hk, Option.none_or, Option.some.injEq] at h; exact h ▸ fits.1 m
     · rw [Option.or_none] at h; exact ih.1 _ _ h
 
+/-! ## The answers for one file's imports, and who looks ahead -/
+
+/-- What all environments of one file's imports know (`FOUND_BY_IMPORTS`), beside what's kept of the modules. -/
+structure Known (Name Had Code : Type) where
+  kept : Kept Name Had Code
+  own : Name → Bool → Option (Option (Option Code))
+
+/-- Everybody knows from now on that this was found. -/
+def Known.notes [DecidableEq Name] [DecidableEq Had] (K : Known Name Had Code) (F : File Name Module Had Code) (n : Name) (boxed : Bool) (a : Option (Option Code)) : Known Name Had Code where
+  kept := match F.place n, a with
+    | some m, some c => K.kept.keep (F.had m) n boxed c
+    | _, _ => K.kept
+  own := fun n' b' => if n' = n ∧ b' = boxed then some a else K.own n' b'
+
+/-- Somebody who has these imports asks for a name: he's told what's known, or finds it, and then all know it. `wrong`: what's wrong with a file that has to be read for it, if anything is; then that's the end,
+and nothing is noted. -/
+def Known.asks {E : Type} [DecidableEq Name] [DecidableEq Had] (K : Known Name Had Code) (F : File Name Module Had Code) (wrong : Name → Bool → Option E) (n : Name) (boxed : Bool) :
+    Except E (Option (Option Code)) × Known Name Had Code :=
+  match K.own n boxed, wrong n boxed with
+  | some a, _ => (.ok a, K)
+  | none, some e => (.error e, K)
+  | none, none => (.ok (found K.kept F n boxed), K.notes F n boxed (found K.kept F n boxed))
+
+/-- What happens while an import evaluates. -/
+inductive Step (Name Had Code : Type) where
+  /-- The import asks for a name, and goes by the answer. -/
+  | asks (n : Name) (boxed : Bool)
+  /-- Somebody looks for one ahead of it. Nobody hears what came of that. -/
+  | ahead (n : Name) (boxed : Bool)
+  /-- Other files have found something of the modules, or a region was released: this is kept now. -/
+  | others (kept : Kept Name Had Code)
+  /-- What was known for these imports is forgotten: there's room for a few sets of imports only. -/
+  | forgets
+
+/-- What the import is told, one question after the other: it's over with the first error. -/
+def Known.run {E : Type} [DecidableEq Name] [DecidableEq Had] (F : File Name Module Had Code) (wrong : Name → Bool → Option E) :
+    Known Name Had Code → List (Step Name Had Code) → List (Except E (Option (Option Code)))
+  | _, [] => []
+  | K, .asks n b :: l => match K.asks F wrong n b with
+    | (.error e, _) => [.error e]
+    | (.ok a, K') => .ok a :: K'.run F wrong l
+  | K, .ahead n b :: l => (K.asks F wrong n b).2.run F wrong l
+  | K, .others kept :: l => { K with kept }.run F wrong l
+  | K, .forgets :: l => { K with own := fun _ _ => none }.run F wrong l
+
+/-- What it's told where nobody else is there and nothing is kept: what it finds, name by name. -/
+def File.alone {E : Type} (F : File Name Module Had Code) (wrong : Name → Bool → Option E) : List (Step Name Had Code) → List (Except E (Option (Option Code)))
+  | [] => []
+  | .asks n b :: l => match wrong n b with
+    | some e => [.error e]
+    | none => .ok (F.finds n b) :: F.alone wrong l
+  | _ :: l => F.alone wrong l
+
+/-- All that's known is what the file would find, and of nothing that can't be read. -/
+def Known.Right {E : Type} (K : Known Name Had Code) (W : ByHad Name Had Code) (F : File Name Module Had Code) (wrong : Name → Bool → Option E) : Prop :=
+  K.kept.Right W ∧ ∀ n b a, K.own n b = some a → wrong n b = none ∧ a = F.finds n b
+
+theorem notes_right {E : Type} [DecidableEq Name] [DecidableEq Had] {K : Known Name Had Code} {W : ByHad Name Had Code} {F : File Name Module Had Code} {wrong : Name → Bool → Option E}
+    (right : K.Right W F wrong) (fits : F.Fits W) {n : Name} {b : Bool} (fine : wrong n b = none) : (K.notes F n b (F.finds n b)).Right W F wrong := by
+  refine ⟨?_, fun n' b' a h => ?_⟩
+  · unfold Known.notes File.finds
+    cases F.place n with
+    | none => exact right.1
+    | some m => exact (stays_right right.1 fits m n b).1
+  · simp only [Known.notes] at h
+    split at h
+    · rename_i same
+      obtain ⟨rfl, rfl⟩ := same
+      cases h
+      exact ⟨fine, rfl⟩
+    · exact right.2 _ _ _ h
+
+/-- Whoever asks is told what the file finds, or the error; and all that's known stays right. -/
+theorem asks_right {E : Type} [DecidableEq Name] [DecidableEq Had] {K : Known Name Had Code} {W : ByHad Name Had Code} {F : File Name Module Had Code} {wrong : Name → Bool → Option E}
+    (right : K.Right W F wrong) (fits : F.Fits W) (n : Name) (b : Bool) :
+    (K.asks F wrong n b).2.Right W F wrong ∧ (K.asks F wrong n b).1 = match wrong n b with
+      | some e => .error e
+      | none => .ok (F.finds n b) := by
+  unfold Known.asks
+  cases known : K.own n b with
+  | some a =>
+    obtain ⟨fine, rfl⟩ := right.2 _ _ _ known
+    simp only [fine]
+    exact ⟨right, trivial⟩
+  | none =>
+    cases fine : wrong n b with
+    | some e => exact ⟨right, rfl⟩
+    | none =>
+      simp only [found_is_own right.1 fits]
+      exact ⟨notes_right right fits fine, trivial⟩
+
+/-- **Theorem.** Whatever somebody looks for ahead of the import, and whatever other files do, it's told what it would find alone, and ends as it would alone. -/
+theorem ahead_changes_nothing {E : Type} [DecidableEq Name] [DecidableEq Had] {W : ByHad Name Had Code} {F : File Name Module Had Code} (fits : F.Fits W) {wrong : Name → Bool → Option E}
+    (l : List (Step Name Had Code)) (kept : ∀ K, Step.others K ∈ l → K.Right W) (K : Known Name Had Code) (right : K.Right W F wrong) : K.run F wrong l = F.alone wrong l := by
+  induction l generalizing K with
+  | nil => rfl
+  | cons step l ih =>
+    have ih := ih fun K h => kept K (List.mem_cons_of_mem _ h)
+    cases step with
+    | asks n b =>
+      obtain ⟨after, said⟩ := asks_right right fits n b
+      simp only [Known.run, File.alone]
+      cases asked : K.asks F wrong n b with
+      | mk a K' =>
+        rw [asked] at after said
+        simp only at said after
+        cases fine : wrong n b with
+        | some e => simp only [fine] at said; simp only [said]
+        | none => simp only [fine] at said; simp only [said, ih K' after]
+    | ahead n b => exact ih _ (asks_right right fits n b).1
+    | others kept' => exact ih _ ⟨kept _ (List.mem_cons_self ..), right.2⟩
+    | forgets => exact ih _ ⟨right.1, fun _ _ _ h => nomatch h⟩
+
 /-- Control: two files with another version of the module each find another code. What's kept by the name alone would be wrong in one of them. -/
 example : ∃ (F G : File Unit Unit Nat Nat) (W : ByHad Unit Nat Nat), F.Fits W ∧ G.Fits W ∧ F.finds () false ≠ G.finds () false := by
   refine ⟨⟨fun _ => some (), fun _ => 1, fun _ => false, fun _ _ _ => false, fun _ _ _ => some 1⟩,
@@ -167,8 +319,20 @@ example : ∃ (F G : File Unit Unit (Nat × Nat) Nat) (W : ByHad Unit (Nat × Na
     ⟨fun _ => some (), fun _ => (1, 1), fun _ => false, fun _ _ _ => false, fun _ _ _ => some 7⟩,
     ⟨fun _ => false, fun h _ _ => if h.2 = 0 then none else some 7⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩, rfl, ?_⟩ <;> simp [File.finds, File.code]
 
+/-- A file with one module, which has a code for each name; and the name 1 leads to a file that can't be read. -/
+def two : File Nat Unit Unit Nat := ⟨fun _ => some (), fun _ => (), fun _ => false, fun _ _ _ => false, fun _ n _ => some n⟩
+def damaged : Nat → Bool → Option String := fun n _ => if n = 1 then some "cut short" else none
+def nothing : Known Nat Unit Nat := ⟨⟨fun _ => none, fun _ _ _ => none⟩, fun _ _ => none⟩
+
+/-- Control: somebody looks for the name 1 ahead, which the import never asks for. If the error that he comes to ended the run, the import would end with it, and alone it doesn't. -/
+example : (nothing.asks two damaged 1 false).1 = .error "cut short" ∧ nothing.run two damaged [.ahead 1 false, .asks 0 false] = [.ok (some (some 0))] := ⟨rfl, rfl⟩
+
+/-- Control: where he notes that there's no code by such a name, and nobody says more, the import goes on with that; alone it ends with the error. -/
+example : (nothing.notes two 1 false (some none)).run two damaged [.asks 1 false] = [.ok (some none)] ∧ two.alone damaged [.asks 1 false] = [.error "cut short"] := ⟨rfl, rfl⟩
+
 end CodesOfAModule
 
 #print axioms CodesOfAModule.found_is_own
 #print axioms CodesOfAModule.stays_right
 #print axioms CodesOfAModule.all_right
+#print axioms CodesOfAModule.ahead_changes_nothing

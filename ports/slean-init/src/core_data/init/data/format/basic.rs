@@ -9,6 +9,7 @@ use lean_types::init::data::format::basic::{
     FlattenBehavior, Format, FormatApi, FormatView, ToFormat, ToFormatApi,
 };
 use lean_types::{List, ListApi};
+use slean_rt::string::utf8_extract;
 
 use crate::core_data::init::data::string::defs::push_n;
 
@@ -202,6 +203,22 @@ impl<N: Num> SpaceResult<N> {
     }
 }
 
+/// Where the first line of `s` ends, in bytes, and how many characters it has.
+fn first_line(s: &LString) -> (usize, usize) {
+    if s.is_text() {
+        let s = s.as_str();
+        let end = s.find('\n').unwrap_or(s.len());
+        return (end, s[..end].chars().count());
+    }
+    let mut chars = 0;
+    let end = slean_rt::string::characters(s).find(|(_, c)| {
+        let ends = *c == '\n';
+        chars += usize::from(!ends);
+        ends
+    });
+    (end.map_or(s.as_bytes().len(), |(at, _)| at), chars)
+}
+
 /// `spaceUptoLine f flatten m w`, iteratively: `merge` adds the spaces of `append`'s parts until
 /// one exceeds the remaining width or finds a line.
 fn space_upto_line<N: Num>(f: &Format, flatten: bool, m: N, w: &N) -> Option<SpaceResult<N>> {
@@ -238,12 +255,12 @@ fn space_upto_line<N: Num>(f: &Format, flatten: bool, m: N, w: &N) -> Option<Spa
                 }
             }
             FormatView::Text { a0 } => {
-                let s = a0.as_str();
-                let p = s.find('\n');
+                let (end, chars) = first_line(a0);
+                let found_line = end < a0.as_bytes().len();
                 SpaceResult {
-                    found_line: p.is_some(),
-                    found_flattened_hard_line: flatten && p.is_some(),
-                    space: N::of_len(s[..p.unwrap_or(s.len())].chars().count()),
+                    found_line,
+                    found_flattened_hard_line: flatten && found_line,
+                    space: N::of_len(chars),
                 }
             }
             _ => SpaceResult::space(N::of_len(0)),
@@ -355,6 +372,8 @@ fn push_group(flb: FlattenBehavior, items: Vec<Item>, gs: &mut Vec<Group>, w: &N
 pub trait Output {
     /// `pushOutput s`.
     fn push_output(&mut self, s: &str);
+    /// `pushOutput s`, of a string that is no text (spec 010 FR84).
+    fn push_no_text(&mut self, s: &LString);
     /// `pushNewline indent`.
     fn push_newline(&mut self, indent: &Nat);
     /// `currColumn`.
@@ -377,9 +396,9 @@ impl Column {
         Column { start, chars: 0 }
     }
 
-    /// `s` further.
-    pub fn advance(&mut self, s: &str) {
-        self.chars += s.chars().count();
+    /// `chars` characters further.
+    pub fn advance(&mut self, chars: usize) {
+        self.chars += chars;
     }
 
     pub fn get(&self) -> Nat {
@@ -387,21 +406,62 @@ impl Column {
     }
 }
 
+/// A string that a rendering makes, which has the bytes of what it's made of (spec 010 FR84).
+#[derive(Default)]
+pub struct Laid {
+    /// All up to the last piece that was no text: put together as Lean does, so that it has the length that this makes of it.
+    before: Option<LString>,
+    text: String,
+}
+
+impl Laid {
+    pub fn is_empty(&self) -> bool {
+        self.before.is_none() && self.text.is_empty()
+    }
+
+    pub fn push_str(&mut self, s: &str) {
+        self.text.push_str(s);
+    }
+
+    /// `s`, which is no text.
+    pub fn push_no_text(&mut self, s: &LString) {
+        let before = std::mem::take(self).finish();
+        self.before = Some(before.append_string(s));
+    }
+
+    /// A new line, with `indent` spaces.
+    pub fn push_newline(&mut self, indent: &Nat) {
+        self.text.push('\n');
+        push_n(&mut self.text, ' ', indent);
+    }
+
+    pub fn finish(self) -> LString {
+        match self.before {
+            None => LString::new(&self.text),
+            Some(before) => before.append(&self.text),
+        }
+    }
+}
+
 /// `pretty`'s `State` and its `MonadPrettyFormat` instance.
 struct State {
-    out: String,
+    out: Laid,
     column: Column,
 }
 
 impl Output for State {
     fn push_output(&mut self, s: &str) {
         self.out.push_str(s);
-        self.column.advance(s);
+        self.column.advance(s.chars().count());
+    }
+
+    fn push_no_text(&mut self, s: &LString) {
+        self.out.push_no_text(s);
+        self.column.advance(s.utf8_len());
     }
 
     fn push_newline(&mut self, indent: &Nat) {
-        self.out.push('\n');
-        push_n(&mut self.out, ' ', indent);
+        self.out.push_newline(indent);
         self.column = Column::at(indent.clone());
     }
 
@@ -471,16 +531,27 @@ fn be(w: &Nat, mut gs: Vec<Group>, st: &mut impl Output) {
                 ..with(f)
             }),
             FormatView::Text { a0 } => {
-                let s = a0.as_str();
-                match s.find('\n') {
-                    None => {
-                        st.push_output(s);
-                        st.end_tags(i.tags);
-                    }
-                    Some(p) => {
-                        st.push_output(&s[..p]);
+                let (s, all) = (a0.as_str(), a0.as_bytes());
+                let end = if a0.is_text() {
+                    let end = s.find('\n').unwrap_or(s.len());
+                    st.push_output(&s[..end]);
+                    end
+                } else {
+                    let end = first_line(a0).0;
+                    // (`String.Internal.extract` gives nothing where no character begins, and the column goes by `String.Internal.length`)
+                    let its = match end == all.len() {
+                        true => a0.clone(),
+                        false => utf8_extract(a0, &Nat::small(0), &Nat::small(end)),
+                    };
+                    st.push_no_text(&its);
+                    end
+                };
+                match end == all.len() {
+                    true => st.end_tags(i.tags),
+                    false => {
                         st.push_newline(&i.indent.to_nat());
-                        top.items.push(with(&text(&s[p + 1..])));
+                        let rest = utf8_extract(a0, &Nat::small(end + 1), &Nat::small(all.len()));
+                        top.items.push(with(&Format::text(rest)));
                         if fla != Fla::Disallow {
                             let g = gs.pop().expect("the current group");
                             push_group(flb, g.items, &mut gs, w, &st.column());
@@ -548,10 +619,10 @@ fn be(w: &Nat, mut gs: Vec<Group>, st: &mut impl Output) {
 /// starting at `column`, each new line indented by `indent`.
 #[lean_obj::lean_export("Std.Format.pretty", boxed)]
 pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
-    let (out, column) = (String::new(), Column::at(column));
+    let (out, column) = (Laid::default(), Column::at(column));
     let mut st = State { out, column };
     render(f, width, &indent, &mut st);
-    LString::new(&st.out)
+    st.out.finish()
 }
 
 // ----- Compiled lambdas of Init.Data.Format.Basic's instances (untyped) -----

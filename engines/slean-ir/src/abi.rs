@@ -694,10 +694,18 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     }
     let p = dynamic_symbol(name, objects::symbol);
     // (what is hidden is slean's own: a module of the user's may have the name of one of its tools')
-    match hidden && is_own(p) {
+    let p = match hidden && is_own(p) {
         true => dynamic_symbol(name, objects::symbol_of_others),
         false => p,
+    };
+    if !crate::jit::plugin::is_in_a_door(p.addr()) {
+        return p;
     }
+    // (one that has all of Lean's names, and nothing by them, is in the way of those that were loaded after it: spec 015 FR18)
+    let others = native_objects();
+    let mut found = others.iter().filter(|o| !o.is_program());
+    let found = found.find_map(|o| Some(o.symbol(name)).filter(|p| !p.is_null()));
+    found.unwrap_or(std::ptr::null_mut())
 }
 
 /// The dynamic linker's process-wide definition of `name`, as `find` asks for it, null when none.
@@ -806,8 +814,9 @@ fn native_objects() -> Arc<[Object]> {
     let object = |(i, at): (usize, objects::Object)| {
         let is_program = i == 0 || at.has(here);
         let came_with_slean = came_with_slean[i];
-        // (one without code has nobody's: `jit::plugin`'s libraries of names)
-        if (came_with_slean || at.code.is_empty()) && !is_program {
+        // (one without code has nobody's, and one of the toolchain's that has only names: `jit::plugin`'s)
+        let has_names_alone = || at.code.is_empty() || crate::jit::plugin::is_a_door(&at);
+        if !is_program && (came_with_slean || has_names_alone()) {
             return None;
         }
         let mut known = known.iter();
@@ -951,10 +960,12 @@ pub(crate) fn in_executable(addr: usize) -> bool {
 }
 
 /// Whether `p`, which a library's code gets by the name in C of a function or constant of Lean's own library, is that one: it's in
-/// slean's own program, or slean has given it that name ([`crate::jit::plugin`]). (Or it's in the program that runs, which a user
+/// slean's own program, or slean has given it that name, or leads that name to it ([`crate::jit::plugin`]). (Or it's in the program that runs, which a user
 /// has linked with Lean's library: there that one's counts, as in stock Lean.)
 pub fn is_leans(p: *const c_void) -> bool {
-    is_own(p) || in_executable(p as usize) || crate::jit::plugin::has_given(p as usize)
+    use crate::jit::plugin::{has_given, is_in_a_door};
+    let at = p.addr();
+    is_own(p) || in_executable(at) || has_given(at) || is_in_a_door(at)
 }
 
 /// Whether slean's own program defines `name`.
@@ -1315,8 +1326,8 @@ mod native_tests {
             );
             assert!(super::lookup_native(name).is_null(), "{name}: refused");
         }
-        // The C library's math functions, loaded here as slean's binary links them.
-        #[cfg(unix)]
+        // The C library's math functions, loaded here as slean's binary links them. (The other two have them where the rest of it is.)
+        #[cfg(target_os = "linux")]
         super::objects::load(c"libm.so.6", true).expect("the C library's libm");
         for name in ["sqrt", "sin", "atan2f", "fma"] {
             assert!(

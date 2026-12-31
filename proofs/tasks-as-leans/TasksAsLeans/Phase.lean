@@ -1,6 +1,6 @@
 import TasksAsLeans.Gives
 
-/-! # `IO.getTaskState` of a task without a value, the line worked off, and a place given back -/
+/-! # `IO.getTaskState` of a task without a value, the line worked off, and a place that's taken back -/
 
 namespace Tasks.LSt
 variable {M L V : Type} {P : Prog M L V} {s S : LSt M L V} {loc : Tid → Option Place} {i : Thr} {c : Option Tid} {l : L} {fs : List (LFr L)} {w : Bool}
@@ -13,18 +13,18 @@ theorem works_stays (g : s.Inv P) {e : Entry} {es : List Entry} (h : s.line = e 
   rw [List.append_nil] at gt
   exact ⟨gg.works1 h, fun _ => GoodAt.works1_settled e gt ns⟩
 
-/-- A hold ends, whatever is in the line by then. (Not a step of one thread of official Lean's: each that has been told goes on.) -/
-theorem ends_followed (g : s.Inv P) : Follows P (s.abs P) (s.comeBack.abs P) ∧ s.comeBack.Inv P := by
+/-- One who has waited has his place back, whatever is in the line by then: a step of official Lean's thread. -/
+theorem ends_followed (g : s.Inv P) {h : LTh L} (hi : s.threads i = some h) (ht : h.told = true) (hl : h.lends = true) : Follows P (s.abs P) ((s.comeBack i h).abs P) ∧ (s.comeBack i h).Inv P := by
   have st := g.locked
   obtain ⟨loc, gg⟩ := g.good
   obtain ⟨loc', g'⟩ := gg.go s.line rfl
   have g' : s.locked.GoodAt P [] loc' := g'
   refine ⟨?_, ⟨⟨loc, ?_⟩, fun e => ?_⟩⟩
-  · rw [abs_raw, abs_raw, comeBack_locked gg st]
-    exact gives_followed g' (locked_line s) st
+  · rw [abs_raw, abs_raw, comeBack_locked gg st hi hl]
+    exact g'.gives_followed (locked_line s) st (locked_thread gg hi) ht hl
   · -- what's put behind the line has no task
-    have k := gg.gives
-    have fr : (s.line ++ [({ free := [], settle := false, places := s.due } : Entry)]).flatMap (·.free) = s.line.flatMap (·.free) := by simp
+    have k := gg.gives hi ht
+    have fr : (s.line ++ [({ free := [], settle := false, places := 1 } : Entry)]).flatMap (·.free) = s.line.flatMap (·.free) := by simp
     refine ⟨fun pl t => ?_, fun pl => ?_, k.task, k.own, k.over, k.promise, k.dead, k.nowhere, k.there, k.threads, k.thread, ?_⟩
     · cases pl with
       | line => show t ∈ (s.line ++ _).flatMap _ ↔ _; rw [fr]; exact k.mem .line t
@@ -40,9 +40,9 @@ theorem ends_followed (g : s.Inv P) : Follows P (s.abs P) (s.comeBack.abs P) ∧
       | left j => exact k.nodup (.left j)
       | runs j => exact k.nodup (.runs j)
       | limbo => exact k.nodup .limbo
-    · have w : s.comeBack.withTask = s.gives.withTask := by
+    · have w : (s.comeBack i h).withTask = (s.gives i h).withTask := by
         unfold LSt.withTask LSt.coming
-        show s.gives.count (·.worker) + s.back + ((s.line ++ _).filter _).length = _
+        show (s.gives i h).count (·.worker) + s.back + ((s.line ++ _).filter _).length = _
         rw [List.filter_append, List.length_append]; rfl
       rw [w]; exact k.made
   · have : s.line ++ [_] = [] := e
@@ -50,7 +50,7 @@ theorem ends_followed (g : s.Inv P) : Follows P (s.abs P) (s.comeBack.abs P) ∧
 
 /-- The thread `i` goes on in its own code, in the state with the line worked off. -/
 theorem own_goes (g : s.Inv P) (h : s.At i c l fs w) (l' : L) (step : Official.moves P (s.locked.raw P) (.thread i) =
-    some ((s.locked.goes i (.runs c l' :: fs)).raw P)) : Done P i s (s.locked.goes i (.runs c l' :: fs)).gives := by
+    some ((s.locked.goes i (.runs c l' :: fs)).raw P)) : Done P i s (s.locked.goes i (.runs c l' :: fs)) := by
   obtain ⟨loc, gg⟩ := g.good
   obtain ⟨loc', g'⟩ := gg.go s.line rfl
   have g' : s.locked.GoodAt P [] loc' := g'
@@ -82,7 +82,7 @@ theorem phase_running_done (g : s.Inv P) (h : s.At i c l fs w) {t : Tid} {k : Ph
   rfl
 
 theorem phase_done (g : s.Inv P) (h : s.At i c l fs w) {t : Tid} {k : Phase → L} {x : Task L V} (a : P.act l = .phase t k) (hx : s.locked.tasks t = some x)
-    (hv : x.val = none) : Done P i s (s.locked.goes i (.runs c (k (if x.code.isSome then .waiting else .running)) :: fs)).gives := by
+    (hv : x.val = none) : Done P i s (s.locked.goes i (.runs c (k (if x.code.isSome then .waiting else .running)) :: fs)) := by
   obtain ⟨loc, gg⟩ := g.good
   have hl : s.locked.At i c l fs w := locked_thread gg h
   refine own_goes g h _ ?_

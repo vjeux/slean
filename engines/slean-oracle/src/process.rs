@@ -534,8 +534,8 @@ pub(crate) fn crashed_runs() -> usize {
     CRASHED.load(Relaxed)
 }
 
-/// The [`Crashes`] of each program that [`spawn_piped`] started, by its process.
-static PIPED: Mutex<Vec<(i32, Crashes)>> = Mutex::new(Vec::new());
+/// The [`Crashes`] of each program that [`spawn_piped`] started, by its process, and the file with what it says on its standard error.
+static PIPED: Mutex<Vec<(i32, Crashes, PathBuf)>> = Mutex::new(Vec::new());
 
 impl Crashes {
     /// The file at `path`, without what an earlier run left there.
@@ -687,15 +687,20 @@ fn once_written<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Re
 }
 
 /// Starts `spec` leading its own process group, its standard input and output piped (a language
-/// server's), its standard error discarded, for the caller to talk to and to end
+/// server's), its standard error kept ([`said_by`]), for the caller to talk to and to end
 /// ([`end_piped`]); the oracle's own end by a signal ends it too.
 pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
     let mut cmd = Command::new(&spec.program);
+    static STARTED: AtomicUsize = AtomicUsize::new(0);
+    let (own, n) = (std::process::id(), STARTED.fetch_add(1, Relaxed));
+    let of = |what: &str| std::env::temp_dir().join(format!("slean-oracle-{what}-{own}-{n}"));
+    let errors = of("errors");
+    let to = File::create(&errors).map_err(|e| format!("{}: {e}", errors.display()))?;
     cmd.args(&spec.args)
         .current_dir(&spec.cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(to);
     #[cfg(unix)]
     cmd.process_group(0);
     #[cfg(windows)]
@@ -706,17 +711,25 @@ pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
             None => cmd.env_remove(k),
         };
     }
-    static STARTED: AtomicUsize = AtomicUsize::new(0);
-    let (own, n) = (std::process::id(), STARTED.fetch_add(1, Relaxed));
-    let file = std::env::temp_dir().join(format!("slean-oracle-crashes-{own}-{n}"));
-    let crashes = Crashes::at(file);
+    let crashes = Crashes::at(of("crashes"));
     crashes.tell(&mut cmd);
     let child = once_written(|| cmd.spawn())
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
     let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
-    PIPED.lock().unwrap().push((pid, crashes));
+    PIPED.lock().unwrap().push((pid, crashes, errors));
     Ok(child)
+}
+
+/// The end of what a [`spawn_piped`] child has said on its standard error so far.
+pub fn said_by(child: &std::process::Child) -> String {
+    let pid = child.id() as i32;
+    let piped = PIPED.lock().unwrap();
+    let its = piped.iter().find(|(p, ..)| *p == pid);
+    let said = its.map(|(.., errors)| std::fs::read(errors).unwrap_or_default());
+    let said = said.unwrap_or_default();
+    let end = &said[said.len().saturating_sub(4000)..];
+    format!("{:?}", String::from_utf8_lossy(end))
 }
 
 /// Ends a [`spawn_piped`] child: waits up to `grace` for it to exit by itself, then kills its
@@ -733,8 +746,10 @@ pub fn end_piped(child: &mut std::process::Child, grace: Duration) {
     }
     RUNNING.lock().unwrap().retain(|p| *p != pid);
     let mut piped = PIPED.lock().unwrap();
-    if let Some(i) = piped.iter().position(|(p, _)| *p == pid) {
-        piped.swap_remove(i).1.end();
+    if let Some(i) = piped.iter().position(|(p, ..)| *p == pid) {
+        let (_, crashes, errors) = piped.swap_remove(i);
+        crashes.end();
+        let _ = std::fs::remove_file(errors);
     }
 }
 
@@ -1466,9 +1481,14 @@ mod tests {
         let o = run(&sh("exit 1"), &dir.join("log")).unwrap();
         assert_eq!((o.crashed, o.may_be_kept()), (false, true));
         let mut child = spawn_piped(&sh(crash)).unwrap();
+        let pid = child.id() as i32;
+        let its = |(p, ..): &&(i32, Crashes, PathBuf)| *p == pid;
+        let errors = PIPED.lock().unwrap().iter().find(its).unwrap().2.clone();
+        assert!(errors.is_file());
         let before = crashed_runs();
         end_piped(&mut child, Duration::from_secs(30));
         assert!(crashed_runs() > before, "a server's too");
+        assert!(!errors.exists(), "what it said on its standard error");
         let (own, asked) = (dir.join("own"), dir.join("asked"));
         std::fs::write(&asked, "another\n").unwrap();
         for (line, left) in [("one\n", true), ("", false)] {

@@ -1781,14 +1781,13 @@ pub fn handle_pre_request_special_cases_q(
             )
             .expect("an IO.Ref")
             .modify(|s| {
-                let r =
-                    Prod::<Json, lean_types::lean::server::rpc::basic::RpcObjectStore>::from_obj(
-                        Closure::from_obj(enc.rpc_encode().clone())
-                            .into_apply2(resp.clone().into_obj(), s.objects().clone().into_obj()),
-                    );
-                let (j, objects) = r.view();
-                out = Some(j.clone());
-                s.with_objects(objects.clone())
+                s.update_objects(|objects| {
+                    let r = Closure::from_obj(enc.rpc_encode().clone())
+                        .into_apply2(resp.clone().into_obj(), objects.into_obj());
+                    let (j, objects) = Prod::from_obj(r).into_pair();
+                    out = Some(j);
+                    objects
+                })
             });
             let j = out.expect("set by modify");
             Ok(LOption::some(
