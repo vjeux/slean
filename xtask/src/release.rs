@@ -2698,7 +2698,7 @@ fn with_passed(passed: &[String], e: String) -> String {
 }
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
-/// and the system's, `HOME` and `TMPDIR` in `work`. `in_memory`: a directory with another copy of the toolchain, `toolchain`, which nothing of was started.
+/// and the system's (on Windows with a MinGW between them), `HOME` and `TMPDIR` in `work`. `in_memory`: a directory with another copy of the toolchain, `toolchain`, which nothing of was started.
 fn smoke(
     tc: &Path,
     work: &Path,
@@ -2769,8 +2769,13 @@ fn smoke(
         })
     };
     let path = if cfg!(windows) {
+        // spec 035 FR11: and somebody's MinGW, by its `gcc`, as GitHub's machines have one. The toolchain's C compiler takes that one's directory for the system's then; here nothing is in it that a link needs.
+        let mingw = work.join("mingw").join("bin");
+        std::fs::create_dir_all(&mingw).map_err(|e| format!("{}: {e}", mingw.display()))?;
+        w(mingw.join("x86_64-w64-mingw32-gcc.exe"), "")?;
         let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-        format!("{};{sys}\\System32;{sys}", bin.display())
+        let (bin, mingw) = (bin.display(), mingw.display());
+        format!("{bin};{mingw};{sys}\\System32;{sys}")
     } else {
         format!("{}:/usr/bin:/bin", bin.display())
     };
