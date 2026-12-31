@@ -228,7 +228,7 @@ fn breaks(how: &str) {
         "machine" => {
             // no more than the process has now; then a block of 1 MiB at a time until the system
             // refuses one
-            let _taken = memory::leave(0);
+            let _taken = memory::refuse(1 << 16);
             loop {
                 // SAFETY: a block nobody uses.
                 unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
