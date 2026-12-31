@@ -6,6 +6,7 @@ use super::sys;
 use super::{UV_E2BIG, UV_EINVAL, UV_ENOBUFS, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
+use slean_base::sync::Mutex;
 
 /// An `IO` result of a string (or of a libuv error).
 fn ok_string(r: Result<Vec<u8>, i32>) -> Owned {
@@ -32,17 +33,25 @@ fn ok_unit(r: Result<(), i32>) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_get_process_title() -> Owned {
     crate::observe::outside();
-    ok_string(has_title().and_then(|()| sys::get_process_title()))
+    ok_string(title())
 }
 
-/// spec 044 FR8: whether this process's title is the caller's: a session that stands for a process of its own has
-/// libuv's error for one that never told it its arguments, as stock Lean's `lean`, whatever program runs the
-/// session. (On Windows a title is the console's.)
-fn has_title() -> Result<(), i32> {
-    if cfg!(unix) && crate::session::has_own_process() {
-        return Err(UV_ENOBUFS);
+/// The title of the caller's process. (Lean has place for 511 bytes.)
+fn title() -> Result<Vec<u8>, i32> {
+    let title = of_the_title(sys::get_process_title)?;
+    match title.len() {
+        ..512 => Ok(title),
+        _ => Err(UV_ENOBUFS),
     }
-    Ok(())
+}
+
+/// `f` on the title of the caller's process. spec 044 FR8: where a session stands for that one it's the session's, whatever program runs it. So on Linux and macOS there is none, as in stock
+/// Lean's `lean`, which never tells libuv its arguments.
+fn of_the_title<T>(f: impl FnOnce(&Mutex<Option<sys::Title>>) -> T) -> T {
+    match crate::session::of_a_process() {
+        Some(session) => f(&session.title),
+        None => f(&sys::TITLE),
+    }
 }
 
 /// `Std.Internal.UV.System.setProcessTitle : @& String → IO Unit`
@@ -50,7 +59,7 @@ fn has_title() -> Result<(), i32> {
 pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
     crate::observe::outside();
     match title.c_str() {
-        Some(t) => ok_unit(has_title().and_then(|()| sys::set_process_title(t))),
+        Some(t) => ok_unit(of_the_title(|title| sys::set_process_title(title, t))),
         None => Owned::io_embedded_nul(title),
     }
 }
@@ -508,12 +517,24 @@ pub fn lean_uv_get_available_memory() -> Owned {
 mod tests {
     use super::*;
 
-    /// spec 044 FR8: a session's process has no title, as stock Lean's `lean`.
-    #[cfg(unix)]
+    /// spec 044 FR8: a session's title isn't this process's, and another session's isn't either: on Linux and macOS there's none, as in stock Lean's `lean`, and on Windows it's the
+    /// program's path until the session sets one.
     #[test]
-    fn a_session_has_no_title() {
-        let title = crate::session::Session::new().run(has_title).unwrap();
-        assert_eq!((title, has_title()), (Err(UV_ENOBUFS), Ok(())));
+    fn a_session_s_title_is_its_own() {
+        let new = crate::session::Session::new;
+        let own = title();
+        let sets = || of_the_title(|title| sys::set_process_title(title, c"mine"));
+        let set = || (title(), sets(), title());
+        let (before, was_set, after) = new().run(set).unwrap();
+        match (cfg!(unix), &was_set) {
+            (true, _) => assert_eq!([before, after], [Err(UV_ENOBUFS), Err(UV_ENOBUFS)]),
+            // (without a console, as wine has none for a program of a shell's, nobody can set it)
+            (false, Err(_)) => assert_eq!([before, after], [sys::exepath(), sys::exepath()]),
+            (false, Ok(())) => assert_eq!([before, after], [sys::exepath(), Ok(b"mine".into())]),
+        }
+        let other = new().run(title).unwrap();
+        assert_ne!(other, Ok(b"mine".to_vec()));
+        assert_eq!(title(), own);
     }
 
     /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset
