@@ -435,8 +435,17 @@ pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
 }
 
 /// `a == b` when one of them is big (`lean_nat_big_eq`). (By their signs too: unsafe code can cast an `Int` to `Nat`.)
+#[inline]
 pub fn big_eq(a: &Nat, b: &Nat) -> bool {
-    a.parts().is_some_and(|a| b.parts() == Some(a))
+    a.as_obj().ptr_eq(b.as_obj())
+        || (a.parts()).is_some_and(|a| b.parts().is_some_and(|b| same(a, b)))
+}
+
+/// Whether two numbers have the same signs and limbs. The first limbs are asked alone: they tell most of those apart that differ, without a call of the
+/// C library's.
+#[inline(always)]
+fn same((s, x): (bool, &[u64]), (t, y): (bool, &[u64])) -> bool {
+    s == t && x.first() == y.first() && x == y
 }
 
 /// `a ≤ b` when one of them is big (`lean_nat_big_le`): a boxed number is below a big one.
@@ -899,8 +908,10 @@ pub fn int_big_emod(a: &Int, b: &Int) -> Int {
 }
 
 /// `a == b` when one of them is big (`lean_int_big_eq`): a boxed integer never equals a big one.
+#[inline]
 pub fn int_big_eq(a: &Int, b: &Int) -> bool {
-    a.parts().is_some_and(|a| b.parts() == Some(a))
+    a.as_obj().ptr_eq(b.as_obj())
+        || (a.parts()).is_some_and(|a| b.parts().is_some_and(|b| same(a, b)))
 }
 
 /// The order of `a` and `b`: by their lengths, below 0 for a number that is, and by their limbs where these are the same.
