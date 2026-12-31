@@ -241,6 +241,7 @@ pub fn closed_of_each(these: impl Iterator<Item = Of>) {
 }
 
 /// The lists stay as they are while the process forks: they're locked. In the one that comes out of it there's nobody but the thread that forked: it doesn't wait for the others, who'd never be done.
+/// It takes no memory for that and gives none back, so `LOCKED` keeps its own: a heap that's checked has locks, and a thread that had one at that moment isn't there to let go of it.
 /// (Before anybody is on a list.)
 fn knows_of_forks() {
     type Locked = Vec<MutexGuard<'static, Vec<(u64, usize)>>>;
@@ -249,20 +250,24 @@ fn knows_of_forks() {
     }
     // (each may be called twice, one after the other: two threads that begin at once both ask for them)
     extern "C" fn before() {
-        if LOCKED.with_borrow(Vec::is_empty) {
-            LOCKED.set(MAKERS.iter().map(Makers::all).collect());
-        }
+        LOCKED.with_borrow_mut(|locked| {
+            if locked.is_empty() {
+                locked.extend(MAKERS.iter().map(Makers::all));
+            }
+        });
     }
     extern "C" fn after() {
-        LOCKED.take();
+        LOCKED.with_borrow_mut(Vec::clear);
     }
     extern "C" fn in_the_new_process() {
         let me = thread_id();
-        for (its, mut all) in MAKERS.iter().zip(LOCKED.take()) {
-            all.retain(|its| its.1 == me);
-            its.note_first(&all);
-            its.waiting.store(0, SeqCst);
-        }
+        LOCKED.with_borrow_mut(|locked| {
+            for (its, mut all) in MAKERS.iter().zip(locked.drain(..)) {
+                all.retain(|its| its.1 == me);
+                its.note_first(&all);
+                its.waiting.store(0, SeqCst);
+            }
+        });
     }
     // (no `Once`: a process that comes out of this one while another thread is in there would wait for that one for ever)
     static ARE_CALLED: AtomicBool = AtomicBool::new(false);
