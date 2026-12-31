@@ -680,6 +680,25 @@ pub fn from_archive(pkg: &Obj) -> bool {
     slean_base::observe::exists(std::path::Path::new(dir.to_string().as_str()).join(ARCHIVE_MARKER))
 }
 
+/// spec 031 FR18: whether what's in the package's build directory may have come in a downloaded archive: slean has unpacked one there ([`from_archive`]; stock Lake may have compiled that
+/// one's C since, or unpacked another one over it), or stock Lake has, which leaves a trace in the package's Lake directory, the only one there (`fetchBuildArchive`; the archive's name can have been
+/// another one than today's), or an archive (`lake unpack`). Where nobody can look there may be one.
+pub fn may_be_an_archive_s(pkg: &Obj) -> bool {
+    use crate::config::package::{build_archive_file, lake_dir};
+    use lean_types::init::system::file_path::FilePathApi;
+    let at = |file: lean_types::init::system::file_path::FilePath| {
+        std::path::PathBuf::from(file.to_string().as_str())
+    };
+    let is_a_trace = |name: &std::ffi::OsString| name.as_encoded_bytes().ends_with(b".trace");
+    let has_a_trace = || match slean_base::observe::read_dir_names(at(lake_dir(pkg.clone()))) {
+        Ok(names) => names.iter().any(is_a_trace),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    };
+    from_archive(pkg)
+        || has_a_trace()
+        || slean_base::observe::exists(at(build_archive_file(pkg.clone())))
+}
+
 /// `Package.fetchBuildArchive self url archiveFile headers`: the port's own
 /// (`fetch_build_archive_in`), which strips and marks the archive it unpacked (spec 031 FR18).
 #[allow(clippy::too_many_arguments)]

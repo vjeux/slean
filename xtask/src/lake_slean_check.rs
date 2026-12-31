@@ -100,6 +100,7 @@ mod restored_at_once;
 #[cfg(target_os = "linux")]
 mod rust_library;
 mod said_once;
+mod shared_store;
 mod stock_goes_on;
 mod taken_back;
 mod taken_over;
@@ -8451,6 +8452,20 @@ fn step_183(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 186 of [`run`].
+fn step_186(check: &Check) -> Result<(), String> {
+    // 186. One store of packages for a workspace of stock Lake's and one of slean's (spec 017 FR64): see [`shared_store`].
+    let dir = check.scratch.join("shared-store");
+    let wrong = shared_store::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        186,
+        "stock Lake and slean share a store of packages, also one that nobody may write to (spec 017 FR64)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 172 of [`run`].
 fn step_172(check: &Check) -> Result<(), String> {
     // 172. The jobs of a build's modules are made from below, on all threads (spec 031 FR146): see [`from_below`].
@@ -9068,6 +9083,7 @@ const STEPS: &[Step] = &[
     (179, step_179),
     (182, step_182),
     (183, step_183),
+    (186, step_186),
     (172, step_172),
     (177, step_177),
     (174, step_174),
@@ -9419,7 +9435,7 @@ fn copy_over(from: &Path, to: &Path) -> Result<(), String> {
 /// an archive linked from them. The slean that left them so keeps it all (the control: nothing but
 /// the compiler differs); another build of it compiles the objects again, links each again, and
 /// then has nothing to build; stock Lake after it makes each of the three again, and slean after stock
-/// Lake. What went wrong.
+/// Lake links the program and the shared library again, of stock Lake's objects, whose archive stays. What went wrong.
 #[cfg(target_os = "linux")]
 fn another_slean(dir: &Path, sysroot: &Path) -> Result<Vec<String>, String> {
     /// A build's output, what the program then prints, and the shared and the static library.
@@ -9522,7 +9538,12 @@ fn another_slean(dir: &Path, sysroot: &Path) -> Result<Vec<String>, String> {
     let made =
         |b: &Built, before: &[Vec<u8>; 2]| b.1 == "11" && (0..2).all(|i| b.2[i] != before[i]);
     check(made(&stock, &done.2), "stock Lake, after slean", &stock);
-    check(made(&after, &stock.2), "slean, after stock Lake", &after);
+    let [shared, archive] = [0, 1].map(|i| after.2[i] != stock.2[i]);
+    check(
+        after.1 == "11" && shared && !archive && count(&after.0, ":c.o") == 0,
+        "slean, after stock Lake",
+        &after,
+    );
     Ok(bad)
 }
 
