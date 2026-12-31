@@ -501,8 +501,9 @@ fn selects<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId) -> bool {
 }
 
 /// Whether [`smart_unfolding_cond`] may answer about an application of `f`, whatever its arguments are: `f` is one of these functions, or a metavariable, which can
-/// have one for its value.
+/// have one for its value; perhaps with annotations around it.
 pub fn may_select<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> bool {
+    let f = chk.cleanup_annotations(f);
     match chk.st.expr_view(f) {
         ExprView::Const(c, _) => selects(chk, c),
         ExprView::MVar(_) => true,
@@ -520,7 +521,11 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
     };
     // `match_expr e with`
     let e = crate::inst_if_mvar_app(chk, e);
-    let ExprView::Const(f, _) = chk.st.expr_view(chk.st.app_head(e)) else {
+    let mut f = chk.cleanup_annotations(e);
+    while let ExprView::App(g, _) = chk.st.expr_view(f) {
+        f = chk.cleanup_annotations(g);
+    }
+    let ExprView::Const(f, _) = chk.st.expr_view(f) else {
         return Ok(None);
     };
     if !selects(chk, f) {
