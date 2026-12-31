@@ -693,10 +693,18 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     }
     let p = dynamic_symbol(name, objects::symbol);
     // (what is hidden is slean's own: a module of the user's may have the name of one of its tools')
-    match hidden && is_own(p) {
+    let p = match hidden && is_own(p) {
         true => dynamic_symbol(name, objects::symbol_of_others),
         false => p,
+    };
+    if !crate::jit::plugin::is_in_a_door(p.addr()) {
+        return p;
     }
+    // (one that has all of Lean's names, and nothing by them, is in the way of those that were loaded after it: spec 015 FR18)
+    let others = native_objects();
+    let mut found = others.iter().filter(|o| !o.is_program());
+    let found = found.find_map(|o| Some(o.symbol(name)).filter(|p| !p.is_null()));
+    found.unwrap_or(std::ptr::null_mut())
 }
 
 /// The dynamic linker's process-wide definition of `name`, as `find` asks for it, null when none.
@@ -805,8 +813,9 @@ fn native_objects() -> Arc<[Object]> {
     let object = |(i, at): (usize, objects::Object)| {
         let is_program = i == 0 || at.has(here);
         let came_with_slean = came_with_slean[i];
-        // (one without code has nobody's: `jit::plugin`'s libraries of names)
-        if (came_with_slean || at.code.is_empty()) && !is_program {
+        // (one without code has nobody's, and one of the toolchain's that has only names: `jit::plugin`'s)
+        let has_names_alone = || at.code.is_empty() || crate::jit::plugin::is_a_door(&at);
+        if !is_program && (came_with_slean || has_names_alone()) {
             return None;
         }
         let mut known = known.iter();

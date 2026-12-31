@@ -10,7 +10,12 @@
 //! no native code for. A constant's is that of a variable that holds its value. [`names`] tells the dynamic linker.
 //!
 //! Nothing of this is in a file, no C compiler is asked, and nothing is kept: the next process makes its own.
+//!
+//! On macOS a library says of each name which library that's from, and no second one of a name comes into a process: one that has all names,
+//! and leads each to this process's, comes with the toolchain ([`doors`]).
 
+#[cfg(any(target_vendor = "apple", all(test, unix)))]
+mod doors;
 mod names;
 
 use std::path::Path;
@@ -23,10 +28,29 @@ use crate::library::Library;
 use crate::name::{Name, initialized_by};
 use crate::types::Callable as _;
 
-/// Whether a library gets anything on this system. (On Windows it names the DLL that it has each function from, and isn't
-/// linked without. On macOS too it names the library for most of them, so an empty one by that name won't do: nothing is
-/// given there yet.)
+/// Whether a library gets what it lacks from one that's made in memory. (On Windows it names the DLL that it has each function from, and isn't
+/// linked without: nothing is given there yet.)
 const GIVES: bool = cfg!(target_os = "linux");
+
+/// Where the libraries by Lean's names are in a toolchain that have nothing but the names.
+const DOORS: &str = "lib/lean/doors";
+
+/// Whether `object` is one of these: nobody's native code is in there.
+pub(crate) fn is_a_door(object: &slean_os::objects::Object) -> bool {
+    let path = object.path();
+    path.parent().is_some_and(|dir| dir.ends_with(DOORS))
+}
+
+/// Whether `p` is in one that has all names: whoever looks for native code by a name finds the way back to himself there.
+pub(crate) fn is_in_a_door(p: usize) -> bool {
+    #[cfg(target_vendor = "apple")]
+    return doors::has(p);
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        let _ = p;
+        false
+    }
+}
 
 /// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it names of Lean's
 /// own library and this process lacks, and so does each other library that it brings along. Any other symbol stays missing,
@@ -35,10 +59,12 @@ const GIVES: bool = cfg!(target_os = "linux");
 pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, String> {
     // (the functions of the runtime that slean-ir calls: this may run before anything else of slean-ir)
     abi::load_process()?;
+    let of = |e: String| format!("{}: {e}", file.display());
     if !GIVES {
+        #[cfg(target_vendor = "apple")]
+        doors::binds(file).map_err(of)?;
         return open();
     }
-    let of = |e: String| format!("{}: {e}", file.display());
     names::load_leans().map_err(of)?;
     give(Named::of(file)).map_err(of)?;
     loop {
@@ -73,7 +99,10 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
                 abi::reveal_package_of(&m);
             }
         }
+        let of = |e: String| format!("{}: {e}", library.file().display());
         if !GIVES {
+            #[cfg(target_vendor = "apple")]
+            doors::binds(&library.file()).map_err(of)?;
             continue;
         }
         // (and what it may get, for all that is known, of nobody)
@@ -83,7 +112,6 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
             called: missing.map(|(symbol, _)| symbol).collect(),
             own: Vec::new(),
         };
-        let of = |e: String| format!("{}: {e}", library.file().display());
         give(named).map_err(of)?;
         lead_to_definitions(library, Library::leans).map_err(of)?;
     }
