@@ -130,7 +130,7 @@ const WORKSPACES: &[Workspace] = &[
 fn make(dir: &Path, workspace: &Workspace) -> Result<(), String> {
     let at = |e: std::io::Error| format!("{}: {e}", dir.display());
     std::fs::create_dir_all(dir.join("ran")).map_err(at)?;
-    let d = dir.display().to_string();
+    let d = crate::util::in_lean(dir);
     for k in ["1", "2"] {
         let source = dir.join(format!("lib{k}.c"));
         super::write(&source, &LIBRARY.replace("@K", k))?;
@@ -227,7 +227,7 @@ fn for_many_wrong(dir: &Path, lean: &Path) -> Result<Vec<String>, String> {
     if !made.success() {
         return Err(format!("cc of lib.c: {made}"));
     }
-    let files = [LOADS, DOES_NOT, DOES_NOT].map(|f| f.replace("@D", &dir.display().to_string()));
+    let files = [LOADS, DOES_NOT, DOES_NOT].map(|f| f.replace("@D", &crate::util::in_lean(dir)));
     let mut wrong = Vec::new();
     let mut look = |who: &str, i: usize, said: &str| {
         let right = match i {

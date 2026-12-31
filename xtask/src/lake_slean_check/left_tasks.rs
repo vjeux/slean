@@ -213,7 +213,7 @@ pub(super) fn wrong(
             let ws = scratch.join(what.replace([' ', ','], "")).join(side);
             let late = ws.join("late");
             std::fs::create_dir_all(&late).map_err(|e| format!("{}: {e}", late.display()))?;
-            let text = |t: &str| t.replace('@', &late.display().to_string());
+            let text = |t: &str| t.replace('@', &crate::util::in_lean(&late));
             let mut names = Vec::new();
             for (suffix, prio) in [("", ""), ("Thread", "(prio := .dedicated)")] {
                 for (name, body) in MODULES {

@@ -1964,8 +1964,9 @@ fn step_35(check: &Check) -> Result<(), String> {
                 .flatten()
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .collect();
-            names.iter().any(|n| n.ends_with(".so.hash"))
-                && !names.iter().any(|n| n.ends_with(".so"))
+            let is = std::env::consts::DLL_SUFFIX;
+            names.iter().any(|n| n.ends_with(&format!("{is}.hash")))
+                && !names.iter().any(|n| n.ends_with(is))
         });
     if pc_own_build.code != 0
         || pc.code != 0
@@ -9025,7 +9026,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_string_lossy()
         .into_owned();
-    let scratch = repo_root().join("target/lake-slean-check");
+    // (by each part, as a build on Windows writes its files' paths)
+    let scratch = repo_root().join("target").join("lake-slean-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let only: Option<usize> = match args.value("step") {
         Some(k) => Some(k.parse().map_err(|e| format!("--step {k}: {e}"))?),
@@ -10796,7 +10798,7 @@ def lengths (f : String → String) (n : Nat) (s : String) : Nat := Id.run do
                 (
                     "lakefile.toml",
                     // (`moreLinkArgs`: a shared library is made of it)
-                    "name = \"names\"\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib.Hid\", \"Lib.M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                    "name = \"names\"\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib.Hid\", \"Lib.M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-L.\"]\n",
                 ),
                 (
                     "Lib/Hid.lean",
@@ -10845,7 +10847,7 @@ public def viaLib (n : Nat) : Nat := answer n
             &[
                 (
                     "lakefile.toml",
-                    "name = \"names\"\n[[lean_lib]]\nname = \"A\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n[[lean_lib]]\nname = \"B\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                    "name = \"names\"\n[[lean_lib]]\nname = \"A\"\nprecompileModules = true\nmoreLinkArgs = [\"-L.\"]\n[[lean_lib]]\nname = \"B\"\nprecompileModules = true\nmoreLinkArgs = [\"-L.\"]\n",
                 ),
                 ("A.lean", "@[export my_c] def A.c : UInt32 := 1\n"),
                 (
