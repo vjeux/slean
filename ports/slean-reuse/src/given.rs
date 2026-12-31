@@ -102,7 +102,7 @@ struct Told {
     gives: bool,
     /// It has changed something outside Lean.
     acts: bool,
-    /// All is elaborated, and nothing that it was given is asked for any more.
+    /// All that it had to do is done ([`is_through`]).
     is_through: bool,
 }
 
@@ -221,6 +221,15 @@ fn gives_any() -> bool {
     told(|told| told.gives)
 }
 
+/// All that the run had to do is done: each constant is checked, and the module's files are there, or an error is said that a command has. (One that ends otherwise counts for nothing, too: what's
+/// wrong then may be wrong with what it was given.)
+pub(crate) fn is_through() {
+    if gives_any() {
+        told(|told| told.is_through = true);
+        slean_rt::runs::goes_by(GoesBy::Nothing);
+    }
+}
+
 /// Something that the run was given was refused.
 pub(crate) fn is_refused() {
     if gives_any() {
@@ -320,12 +329,10 @@ impl Keeps for Kept {
             last.env().checked().get(),
             last.env().all_realizations().get(),
         );
-        if gives_any() {
-            if let Some(why) = begins_anew() {
-                ends_now(why);
-            }
-            told(|told| told.is_through = true);
-            slean_rt::runs::goes_by(GoesBy::Nothing);
+        if gives_any()
+            && let Some(why) = begins_anew()
+        {
+            ends_now(why);
         }
         let all = commands(snap, last, text, found);
         let gathered = begun.elapsed();

@@ -1192,6 +1192,7 @@ pub(crate) fn run_frontend_with_c(
         if let Some((kept, all)) = commands {
             kept.of_a_failure(all, run);
         }
+        crate::reuse::commands::is_through();
         return Ok(LOption::none());
     }
     // spec 044 FR48: a run that starts over in a process of its own writes none of the module's files
@@ -1369,7 +1370,10 @@ pub(crate) fn run_frontend_with_c(
     lean_types::externs::init::system::io::forget(snaps);
     match c_error {
         Some(e) => Err(e),
-        None => Ok(LOption::some(env)),
+        None => {
+            crate::reuse::commands::is_through();
+            Ok(LOption::some(env))
+        }
     }
 }
 

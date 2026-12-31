@@ -53,6 +53,7 @@ pub fn install() {
             begins,
             ends,
             is_kept,
+            is_through,
             writes_down,
             is_compared,
             compares,

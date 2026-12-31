@@ -29,7 +29,7 @@ The linters of a command are such commands themselves: each has a record of its 
 nothing has nothing to say again. For that each has to run once at most, and to find in a cell what those before it have left there. So one that uses a cell which anybody writes runs in the commands' order,
 and what one that needn't run had left there is put there in its place (`runs_again`, `beside`). Some linters of a command run alone first, and all of them if they say something. Where that would have one
 of these run twice, or where one that ran out of that order uses such a cell after all, the run ends there (`speaks`, `begins_anew`). And so it does before anything of it changes something outside Lean,
-which nobody may do twice either (`before_an_effect`). A run that gives a command back says so before it does, and that it's through once nothing of this can be any more (`may_give`, `Kept::commands`): one
+which nobody may do twice either (`before_an_effect`). A run that gives a command back says so before it does, and that it's through as the last thing that it does (`may_give`, `is_through`): one
 that ends in between, by itself or by whatever ends its process, counts for nothing, and the module is built once more with no command given back (`given_its_commands`).
 
 The controls: a table that a program's function goes through and nobody noted (`Controls.by_what_is_there`), the kernel's recursor (`Controls.another_recursor`), a command above that has moved
@@ -59,16 +59,16 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | nothing outside Lean is changed twice | `ports/slean-reuse/src/given.rs` `before_an_effect` | `6462af73` |
 | the same: one that had used none, and does now; and a command that ran again read what one below it wrote | `ports/slean-reuse/src/given.rs` `begins_anew` | `437afafb` |
 | a run counts once it's through: it says that it gives something back | `ports/slean-reuse/src/given.rs` `may_give` | `2102d51d` |
-| the same: that it's through | `ports/slean-reuse/src/given.rs` `Kept::commands` | `b23e1f9e` |
+| the same: that it's through | `ports/slean-reuse/src/given.rs` `is_through` | `a0604c03` |
 | the same: who has started it goes by that | `ports/slean-lake/src/build/actions.rs` `given_its_commands` | `d0fd186c` |
 | the same: the last word counts | `engines/slean-base/src/imported.rs` `Asked::goes_by` | `3096ddf5` |
 | `Build.given`: which old command it is, and where it stands (`moved`) | `ports/slean-reuse/src/given.rs` `Was::given` | `deda8088` |
-| the same: that it asked for nothing that's otherwise (`fine`, `line`) | `ports/slean-reuse/src/given.rs` `Was::why_not` | `20337f0c` |
+| the same: that it asked for nothing that's otherwise (`fine`, `line`) | `ports/slean-reuse/src/given.rs` `Was::why_not` | `39d372a2` |
 | the same: what conflicts with a question | `ports/slean-reuse/src/fast.rs` `conflicts` | `87c9f805` |
 | the same: its calls on the state as it is now, or an error (`SameCame`) | `ports/slean-reuse/src/given.rs` `Was::again` | `cd99e039` |
 | `Build.ran`: what ran, in the place of which old ones | `ports/slean-reuse/src/given.rs` `Was::ran` | `f3cb502a` |
 | the same: before the next one is given back | `ports/slean-reuse/src/given.rs` `Was::settle` | `11890ffa` |
-| the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `2b75e4e7` |
+| the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `42e9b9cd` |
 | the same: beside what ran | `ports/slean-reuse/src/lean.rs` `changes` | `5c048917` |
 | `changed` only grows: a constant counts as a branch's alone only while it was that each time | `ports/slean-reuse/src/fast.rs` `Changed::add` | `f1c303ad` |
 | `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `6f51f9b9` |
