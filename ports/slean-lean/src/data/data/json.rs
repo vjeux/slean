@@ -739,14 +739,14 @@ closed_inst!(
 #[lean_obj::lean_export("Lean.Json.escape")]
 pub fn escape(s: LString, acc: LString) -> LString {
     let mut piece = String::with_capacity(s.as_str().len() + 8);
-    slean_base::json::escape(s.as_str(), &mut piece);
+    slean_base::json::escape(&slean_rt::string::read(&s), &mut piece);
     acc.append(&piece)
 }
 /// `Json.renderString s acc`: `acc`, then `s` quoted and escaped.
 #[lean_obj::lean_export("Lean.Json.renderString")]
 pub fn render_string(s: LString, acc: LString) -> LString {
     let mut piece = String::with_capacity(s.as_str().len() + 10);
-    slean_base::json::string(s.as_str(), &mut piece);
+    slean_base::json::string(&slean_rt::string::read(&s), &mut piece);
     acc.append(&piece)
 }
 /// `Json.compress j`: compact JSON, objects' fields in key order (an explicit stack, as Lean's
@@ -764,14 +764,16 @@ pub fn compress(j: Json) -> LString {
         match item {
             Item::Str(s) => out.push_str(s),
             Item::Key(k) => {
-                slean_base::json::string(k.as_str(), &mut out);
+                slean_base::json::string(&slean_rt::string::read(&k), &mut out);
                 out.push(':');
             }
             Item::Json(j) => match j.view() {
                 JsonView::Null => out.push_str("null"),
                 JsonView::Bool { b } => out.push_str(if b { "true" } else { "false" }),
                 JsonView::Num { n } => out.push_str(to_string(n.clone()).as_str()),
-                JsonView::Str { s } => slean_base::json::string(s.as_str(), &mut out),
+                JsonView::Str { s } => {
+                    slean_base::json::string(&slean_rt::string::read(s), &mut out)
+                }
                 JsonView::Arr { elems } => {
                     out.push('[');
                     stack.push(Item::Str("]"));
@@ -934,7 +936,7 @@ impl Doc {
     }
     /// `renderString s`.
     fn quoted(&mut self, s: &LString) {
-        self.append(|b| slean_base::json::string(s.as_str(), b));
+        self.append(|b| slean_base::json::string(&slean_rt::string::read(s), b));
     }
     fn open(&mut self) -> usize {
         self.toks.push(Tok::Open { close: 0 });
@@ -1274,7 +1276,9 @@ pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
                     JsonView::Null => acc.push_str("null"),
                     JsonView::Bool { b } => acc.push_str(if b { "true" } else { "false" }),
                     JsonView::Num { n } => acc.push_str(to_string(n.clone()).as_str()),
-                    JsonView::Str { s } => slean_base::json::string(s.as_str(), &mut acc),
+                    JsonView::Str { s } => {
+                        slean_base::json::string(&slean_rt::string::read(s), &mut acc)
+                    }
                     JsonView::Arr { elems } => {
                         q = queue_push_kind(q, K::ArrayEnd);
                         let elems: Vec<Json> = elems.iter().cloned().collect();
@@ -1319,7 +1323,7 @@ pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
                 let (k, rest) = (p.fst().clone(), p.snd().clone());
                 let p = queue_pop_value_bang(rest);
                 let (j, rest) = (p.fst().clone(), p.snd().clone());
-                slean_base::json::string(k.as_str(), &mut acc);
+                slean_base::json::string(&slean_rt::string::read(&k), &mut acc);
                 acc.push(':');
                 q = match last_kind(&rest) {
                     None => fresh(j),

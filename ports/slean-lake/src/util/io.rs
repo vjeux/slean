@@ -171,6 +171,20 @@ pub fn write_text(path: &FilePath, text: &LString) -> Result<(), IoError> {
         .or_else(|_| slean_init::system::init::system::io::write_file(path, text).map(drop))
 }
 
+/// The file `path`, if one is there, can be written: else Lean's error for that.
+fn can_be_written(path: &FilePath) -> Result<(), IoError> {
+    match prim::mk(path, READ_WRITE) {
+        Err(e) if !not_found(&e) => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// [`write_text`] of a file that a user has, too: one that's there and can't be written is an error as with Lean's `IO.FS.writeFile`.
+pub fn write_users_text(path: &FilePath, text: &LString) -> Result<(), IoError> {
+    can_be_written(path)?;
+    write_text(path, text)
+}
+
 /// `IO.FS.writeBinFile path contents`, the file being whole once it's there ([`put_whole`]): `ready` makes it what it's to
 /// be before. One that is there and can't be written is an error as with Lean's.
 pub fn write_whole(
@@ -178,10 +192,7 @@ pub fn write_whole(
     contents: &lean_types::ByteArray,
     ready: impl Fn(&FilePath) -> Result<(), IoError>,
 ) -> Result<(), IoError> {
-    match prim::mk(path, READ_WRITE) {
-        Err(e) if !not_found(&e) => return Err(e),
-        _ => {}
-    }
+    can_be_written(path)?;
     let over = |part: &FilePath, path: &FilePath| prim::rename(part, path).map(|_| ());
     put_whole(path, |h| prim::write(h, contents), ready, over)
 }

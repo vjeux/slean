@@ -647,7 +647,7 @@ fn done(v: Obj) -> Obj {
 }
 
 /// [`done`], with the trace `trace`.
-fn done_with(v: Obj, trace: Obj) -> Obj {
+pub(crate) fn done_with(v: Obj, trace: Obj) -> Obj {
     let state = crate::build::job_basic::job_state(
         LArray::<Obj>::new().into_obj(),
         trace,

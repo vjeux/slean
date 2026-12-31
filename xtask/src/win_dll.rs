@@ -1,220 +1,319 @@
-//! spec 035 FR10 on Windows: slean's libleanshared as a set of DLLs.
+//! spec 035 FR10 on Windows: slean's library as a set of DLLs.
 //!
-//! A PE image exports at most 65,535 symbols (its ordinals are 16 bits), and slean's library
-//! exports about four times that: the compiled functions and data of Init, Std, Lean and Lake, the
-//! runtime's C ABI (`lean_*`) and the module initializers. Stock Lean splits its compiled code over
-//! five DLLs. slean keeps all of its code in one, `libleanshared.dll`: the multi-call binary's link
-//! done a second time as a DLL, from the same objects, as on Linux. That DLL exports the data, the C
-//! ABI, the initializers and as many functions as fit. Four thin DLLs under the stock toolchain's
-//! other names (`libInit_shared.dll`, `libleanshared_1.dll`, `libleanshared_2.dll`,
-//! `libLake_shared.dll`) export the remaining functions, each a stub that jumps through the main
-//! DLL's symbol table, `slean_win_syms`: the sorted in-process table of slean's Lean-ABI symbols
-//! that the Windows binary already links (spec 035 FR11), which the main DLL exports. One copy of
-//! the code and of the runtime, no thread-local storage across DLLs, and every export a name a
-//! program compiled against Lean finds in one of the five import libraries it links.
+//! On Windows a program says of each name that it takes from a DLL which one has it, by the DLL's name. So a library with C code that was linked with
+//! official Lean asks for its five, each for what's in that one, and a toolchain has to have these with the same names in them. A second Lean may not
+//! come into a `lean.exe` with them.
 //!
-//! Everything here is a pure function of the binary's link arguments, its symbol table and the
-//! symbol table's order, except [`link_set`], which runs the links.
+//! So the five have no code of Lean's. They are **doors**: each has the names that official Lean's has ([`slean_ir::jit::leans`]), and leads on to one DLL
+//! beneath them, [`BENEATH`], of which there are two:
+//! - In a user's own program it's slean's whole library, all of its code: the multi-call binary's link done a second time as a DLL, from the same
+//!   objects, as on Linux. It lies in `bin`, beside the five.
+//! - In `lean.exe` it's a small one of the same name, in a directory where nobody else looks (`lib/lean/doors`). `lean.exe` loads it first of all, by its path, and
+//!   then a name means the one that's loaded. It has nothing but the constants' variables and two empty places for the functions of `lean.exe`
+//!   that answer it.
+//!
+//! **A function** in a door is a jump by a table. At first each place in the table leads to a few instructions that ask what's beneath which function it is
+//! ([`ASK`]), put the answer there, and go on to it with the arguments as they came. So nothing has to be bound beforehand, and what a program never
+//! calls costs nothing. Those that slean has no native code for lie in a section of their own ([`LACKS`]): a program's shim has them, compiled for it.
+//! **A constant** is another name of the variable beneath: Windows' loader leads one export on to another's by its number. **A module's initializer** is
+//! run by what's beneath ([`INITIALIZE`]), which gives the variables their values that it has set.
+//!
+//! Slean has names of its own that programs call, and inline functions of `lean.h`'s: they're in the door that has room for them. Names of official Lean's that
+//! slean hasn't got (functions of C++, of mimalloc's) are in none, and a link with one fails, as before.
+//!
+//! Everything here is a pure function of its arguments, except [`link_set`], which runs the links.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The most exports a PE image holds.
+/// The most exports a PE image holds: their numbers have 16 bits.
 pub const MAX_EXPORTS: usize = 65_535;
 
-/// The main DLL: all of slean's code.
-pub const MAIN_DLL: &str = "libleanshared.dll";
+/// The DLL beneath the doors. (No library of Lean's has the name.)
+pub const BENEATH: &str = "libslean_shared.dll";
 
-/// The thin DLLs, in the order they are filled.
-pub const THIN_DLLS: [&str; 4] = [
-    "libInit_shared.dll",
+/// The doors, by the names of official Lean's libraries, in the order of [`slean_ir::jit::shim::LEANS_LIBRARIES`].
+pub const DOORS: [&str; 5] = [
+    "libleanshared.dll",
     "libleanshared_1.dll",
     "libleanshared_2.dll",
+    "libInit_shared.dll",
     "libLake_shared.dll",
 ];
 
-/// The symbol table the main DLL exports and the thin DLLs jump through (`build_win_symtab`).
-pub const TABLE: &str = "slean_win_syms";
+/// The directory with the small DLL beneath: in a toolchain below `lib/lean`, and in a build beside the others.
+pub const SMALL: &str = "doors";
 
-/// The bytes of one table entry (`{ const char *name; void *addr; }`) and the offset of its address.
-const ENTRY_SIZE: usize = 16;
-const ADDR_OFFSET: usize = 8;
+/// Exported by what's beneath: `void *slean_ask(const void *door, size_t number)`, where the function is that `door` has by the name with this number in its
+/// table of exports. It doesn't come back without one.
+const ASK: &str = "slean_ask";
 
-/// Exports the main DLL keeps free for the symbols its objects declare exported themselves
-/// (`__declspec(dllexport)`: `slean_win_symtab_lookup`).
-const MAIN_RESERVE: usize = 64;
+/// Exported by what's beneath: `lean_object *slean_initialize(uint8_t builtin, const void *door, size_t number)`, which runs the initializer of that name.
+const INITIALIZE: &str = "slean_initialize";
 
-/// The thin DLLs' entry point: a `DllMain` that accepts every notification.
-const THIN_ENTRY: &str = "slean_thin_entry";
+/// The section of a door with the functions that slean has no native code for.
+pub const LACKS: &str = ".lacks";
 
-/// A thin DLL's own `slean_lib_main`, which jumps to the main DLL's.
-const THIN_MAIN: &str = "slean_thin_main";
+/// Exported by the small one: pointers to the functions of `lean.exe` that are its [`ASK`] and its [`INITIALIZE`].
+const ANSWERS: &str = "slean_doors_answers";
 
-/// Whether a program compiled against Lean, or a shim compiled for it, may import `name` from the
-/// library.
-pub fn exportable(name: &str) -> bool {
-    // Everything the symbol table holds (`build_win_symtab`'s Lean-ABI names, which a Linux
-    // library exports dynamically: Lean's compiled functions and data, `lp_` for a package's, the
-    // runtime's C ABI, the module initializers, and slean's own C entry points such as the
-    // `slean_ir_add_heartbeats` that compiled shims call), but the table's own entry (its lookup), which
-    // the main DLL exports itself.
-    !name.is_empty() && !name.starts_with("slean_win_symtab")
+/// Exported by the small one: the constants' variables, `{ const char *name; void *variable; size_t bytes; }` each, by name; and how many.
+const VARIABLES: &str = "slean_doors_variables";
+
+/// A door's `DllMain`, which has nothing to do.
+const ENTRY_POINT: &str = "slean_door_entry";
+
+/// A door's own [`crate::shared_lib::ENTRY`]: it says whose library that is, and nobody calls it.
+const DOORS_MAIN: &str = "slean_door_main";
+
+/// What stands at a name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Is {
+    Function,
+    /// The initializer of a module.
+    Initializer,
+    /// A variable, of so many bytes.
+    Data(usize),
 }
 
-/// Whether `name` must be exported by the main DLL itself: its data (a stub can only stand for a
-/// function), the runtime's C ABI and the module initializers.
-fn direct_only(name: &str, data: &BTreeSet<String>) -> bool {
-    data.contains(name) || !(name.starts_with("l_") || name.starts_with("lp_"))
-}
-
-/// The family of a compiled function, the order in which the DLLs are filled (`0` Init and the
-/// rest, `1` Std, `2` Lean, `3` Lake), so that a family stays together as far as the room allows.
-fn family(name: &str) -> u8 {
-    let body = name
-        .strip_prefix("l___private_")
-        .or_else(|| name.strip_prefix("l_"))
-        .unwrap_or(name);
-    let starts = |p: &str| {
-        body.strip_prefix(p)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
-    };
-    if name.starts_with("lp_") || starts("Lean") {
-        2
-    } else if starts("Lake") {
-        3
-    } else if starts("Std") {
-        1
-    } else {
-        0
-    }
-}
-
-/// Which DLL exports each exportable symbol of the table.
+/// What's in the doors: for each of [`DOORS`] its names, in order.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Plan {
-    /// The main DLL's exports: each name, and whether it is data.
-    pub direct: Vec<(String, bool)>,
-    /// Each thin DLL's functions ([`THIN_DLLS`]' order): each one's index in the table, and its
-    /// name.
-    pub thin: Vec<Vec<(usize, String)>>,
+    pub doors: [BTreeMap<String, Is>; 5],
 }
 
-/// The [`Plan`] for the symbol table `table` (its names in the table's order), of which `data` are
-/// data: the main DLL gets the data, the C ABI and the initializers, then the functions by family
-/// and name until it holds [`MAX_EXPORTS`] (less what it keeps for itself); the thin DLLs get the
-/// rest, in order, each up to [`MAX_EXPORTS`].
-pub fn plan(table: &[String], data: &BTreeSet<String>) -> Result<Plan, String> {
-    let mut direct: Vec<(String, bool)> = Vec::new();
-    let mut functions: Vec<(u8, usize)> = Vec::new();
-    for (i, name) in table.iter().enumerate() {
-        if !exportable(name) {
+impl Plan {
+    /// The variables that the doors lead on to, each once, in the order of their numbers beneath: from [`FIRST`] on.
+    pub fn data(&self) -> BTreeMap<&str, usize> {
+        let all = self.doors.iter().flatten();
+        let data = all.filter_map(|(name, is)| match is {
+            Is::Data(bytes) => Some((&**name, *bytes)),
+            Is::Function | Is::Initializer => None,
+        });
+        data.collect()
+    }
+}
+
+/// The number of the first variable's export beneath the doors. (Smaller ones are its other exports'.)
+const FIRST: usize = 64;
+
+/// The [`Plan`] for official Lean's names `leans` ([`leans`]), each with its door, and `sleans`, all that slean's whole library has, of which `data` are variables:
+/// of Lean's each where official Lean has it; the functions of its C++ part in the two that have these there; and what slean has besides wherever there's most room.
+pub fn plan(
+    leans: &[(String, usize, Is)],
+    sleans: &BTreeSet<String>,
+    data: &BTreeSet<String>,
+) -> Result<Plan, String> {
+    let mut doors: [BTreeMap<String, Is>; 5] = Default::default();
+    let mut named: BTreeSet<&str> = BTreeSet::new();
+    for (name, door, is) in leans {
+        doors[*door].insert(name.clone(), *is);
+        named.insert(name);
+    }
+    let [leanshared, first, _, init, _] = [0, 1, 2, 3, 4];
+    // (`lean.h` calls those of mimalloc's, too. One of C++'s has another name there, by the types of Windows, so no list has it.)
+    let of_the_c_part = |name: &str| {
+        let is_cs = name.starts_with("lean_") || name.starts_with("mi_");
+        name.starts_with("_ZN4lean") || is_cs && slean_ir::abi::stock_defines(name)
+    };
+    for name in sleans.iter().filter(|n| exportable(n)) {
+        if named.contains(&**name) {
             continue;
         }
-        if direct_only(name, data) {
-            direct.push((name.clone(), data.contains(name)));
-        } else {
-            functions.push((family(name), i));
+        if data.contains(name) {
+            // (a constant that official Lean's libraries hide, or a table of slean's own: nobody asks a door for it)
+            continue;
+        }
+        // (which of the two has a function of C++'s is a matter of Lean's build. So both have it.)
+        let to: &[usize] = match &**name {
+            "lean_main" | "lean_initialize" | "lean_initialize_runtime_module" => {
+                &[leanshared, init]
+            }
+            name if of_the_c_part(name) => &[init, first],
+            _ => &[],
+        };
+        for door in to {
+            doors[*door].insert(name.clone(), Is::Function);
+        }
+        if to.is_empty() {
+            let room = (0..doors.len())
+                .min_by_key(|&d| doors[d].len())
+                .expect("five");
+            doors[room].insert(name.clone(), Is::Function);
         }
     }
-    functions.sort_by(|a, b| (a.0, &table[a.1]).cmp(&(b.0, &table[b.1])));
-    // the main DLL also exports `slean_lib_main` and the table
-    let room = (MAX_EXPORTS - MAIN_RESERVE - 2).saturating_sub(direct.len());
-    if direct.len() + 2 + MAIN_RESERVE > MAX_EXPORTS {
+    // (and its own `slean_lib_main`)
+    if let Some((name, all)) = DOORS
+        .iter()
+        .zip(&doors)
+        .find(|(_, all)| all.len() + 1 > MAX_EXPORTS)
+    {
         return Err(format!(
-            "spec 035 FR10: {} data symbols, C ABI functions and initializers exceed what one DLL \
-             exports ({MAX_EXPORTS})",
-            direct.len()
+            "spec 035 FR10: {name} would have {} exports, and a DLL has room for {MAX_EXPORTS}",
+            all.len() + 1
         ));
     }
-    let mut rest = functions.into_iter();
-    for (_, i) in rest.by_ref().take(room) {
-        direct.push((table[i].clone(), false));
-    }
-    // each thin DLL also exports `slean_lib_main`
-    let per_thin = MAX_EXPORTS - 1;
-    let mut thin: Vec<Vec<(usize, String)>> = Vec::new();
-    for _ in THIN_DLLS {
-        thin.push(
-            rest.by_ref()
-                .take(per_thin)
-                .map(|(_, i)| (i, table[i].clone()))
-                .collect(),
-        );
-    }
-    let left = rest.count();
-    if left > 0 {
-        return Err(format!(
-            "spec 035 FR10: {left} functions do not fit the five DLLs ({MAX_EXPORTS} exports each): \
-             another thin DLL is needed"
-        ));
-    }
-    Ok(Plan { direct, thin })
+    Ok(Plan { doors })
 }
 
-/// The main DLL's module definition: its name, `slean_lib_main` (the binary's `main`, which a
-/// launcher calls), the table, and the planned exports, data marked as such (a program imports
-/// data through the auto-import of its `__imp_` pointer, never through a thunk).
-pub fn main_def(plan: &Plan) -> String {
-    let mut s = format!("LIBRARY {MAIN_DLL}\nEXPORTS\n");
-    s.push_str(&format!("  {} = main\n", crate::shared_lib::ENTRY));
-    s.push_str(&format!("  {TABLE} DATA\n"));
-    for (name, is_data) in &plan.direct {
-        if *is_data {
-            s.push_str(&format!("  {name} DATA\n"));
-        } else {
-            s.push_str(&format!("  {name}\n"));
-        }
-    }
-    s
+/// Whether a program compiled against Lean, or a shim compiled for it, may import `name` from the library. (Not the lookup of the symbol table, which each of
+/// slean's images has for itself.)
+pub fn exportable(name: &str) -> bool {
+    let its_own = [crate::shared_lib::ENTRY, ASK, INITIALIZE];
+    !name.is_empty() && !name.starts_with("slean_win_symtab") && !its_own.contains(&name)
 }
 
-/// A thin DLL's module definition: its name, `slean_lib_main` (a stub of its own, so that each of
-/// the five DLLs is recognizably slean's) and its functions.
-pub fn thin_def(dll: &str, functions: &[(usize, String)]) -> String {
+/// A door's module definition: its functions, and its constants, each led on to its number beneath, where `data` is as [`Plan::data`] says.
+pub fn door_def(dll: &str, names: &BTreeMap<String, Is>, data: &BTreeMap<&str, usize>) -> String {
+    let number: BTreeMap<&str, usize> = data.keys().zip(FIRST..).map(|(n, i)| (*n, i)).collect();
     let mut s = format!(
-        "LIBRARY {dll}\nEXPORTS\n  {} = {THIN_MAIN}\n",
+        "LIBRARY {dll}\nEXPORTS\n  {} = {DOORS_MAIN}\n",
         crate::shared_lib::ENTRY
     );
-    for (_, name) in functions {
-        s.push_str(&format!("  {name}\n"));
+    let beneath = BENEATH.trim_end_matches(".dll");
+    for (name, is) in names {
+        s.push_str(&match is {
+            Is::Function | Is::Initializer => format!("  {name}\n"),
+            Is::Data(_) => format!("  {name} = {beneath}.#{} DATA\n", number[&**name]),
+        });
     }
     s
 }
 
-/// A thin DLL's code (x86-64, GNU assembler syntax): an entry point that accepts every
-/// notification, `slean_lib_main` through the main DLL's import, and each function a stub that
-/// loads the table's address from its import and jumps to the function's entry, the arguments
-/// untouched (`rax` is no argument register).
-pub fn thin_asm(functions: &[(usize, String)]) -> String {
-    let mut s = String::with_capacity(96 + functions.len() * 128);
-    s.push_str("\t.text\n");
+/// The names in a door's table of exports, in the order in which the linker has them there: each one's place is its number ([`ASK`]).
+fn numbered(names: &BTreeMap<String, Is>) -> Vec<(&str, Option<Is>)> {
+    let its = names.iter().map(|(name, is)| (&**name, Some(*is)));
+    let mut all: Vec<_> = its.chain([(crate::shared_lib::ENTRY, None)]).collect();
+    all.sort_by_key(|(name, _)| *name);
+    all
+}
+
+/// A door's code (x86-64, GNU assembler syntax), of the functions and initializers among `names`. A function jumps where its place in the table says. At first that's behind the
+/// jump, where the function's number is pushed and the common way asks what's beneath. That one keeps all that a caller may have put arguments in: the
+/// registers of Windows' own convention (`rcx`, `rdx`, `r8`, `r9`, `xmm0` to `xmm3`), and `rax`. `has`: whether slean has native code of that name.
+pub fn door_asm(names: &BTreeMap<String, Is>, has: &dyn Fn(&str) -> bool) -> String {
+    let all = numbered(names);
+    let mut s = String::with_capacity(4096 + all.len() * 260);
     let def = |s: &mut String, name: &str| {
         s.push_str(&format!(
             "\t.globl\t{name}\n\t.def\t{name}; .scl 2; .type 32; .endef\n\t.p2align\t4\n{name}:\n"
         ));
     };
-    def(&mut s, THIN_ENTRY);
-    s.push_str("\tmovl\t$1, %eax\n\tretq\n");
-    // the thin DLL's `slean_lib_main` (exported under that name by its definition): a symbol of
-    // that name would clash with the main DLL's import library, which defines its thunk
-    def(&mut s, THIN_MAIN);
+    s.push_str("\t.text\n");
+    // (a symbol of the second one's exported name would clash with what the import library of the one beneath has)
+    for says_yes in [ENTRY_POINT, DOORS_MAIN] {
+        def(&mut s, says_yes);
+        s.push_str("\tmovl\t$1, %eax\n\tretq\n");
+    }
+    // As it begins, the stack has the number, and below that where the caller goes on: so it's at a multiple of 16. (The `.seh_` lines say to whoever walks up the
+    // stack what lies there.)
+    let saved = ["rax", "rcx", "rdx", "r8", "r9"];
+    let floats = (0..4).map(|i| (i, 32 + 16 * i));
+    let (room, number) = (104, 104 + 8 * saved.len());
+    s.push_str("\t.def\tasked; .scl 3; .type 32; .endef\n\t.p2align\t4\n\t.seh_proc\tasked\nasked:\n\t.seh_stackalloc\t8\n");
+    for register in saved {
+        s.push_str(&format!("\tpushq\t%{register}\n\t.seh_stackalloc\t8\n"));
+    }
     s.push_str(&format!(
-        "\tjmpq\t*__imp_{}(%rip)\n",
-        crate::shared_lib::ENTRY
+        "\tsubq\t${room}, %rsp\n\t.seh_stackalloc\t{room}\n\t.seh_endprologue\n"
     ));
-    for (i, name) in functions {
-        def(&mut s, name);
+    for (i, at) in floats.clone() {
+        s.push_str(&format!("\tmovaps\t%xmm{i}, {at}(%rsp)\n"));
+    }
+    s.push_str(&format!(
+        "\tleaq\t__ImageBase(%rip), %rcx\n\tmovq\t{number}(%rsp), %rdx\n\tcallq\t*__imp_{ASK}(%rip)\n\tmovq\t{number}(%rsp), %rcx\n\
+         \tleaq\tplaces(%rip), %rdx\n\tmovq\t%rax, (%rdx,%rcx,8)\n\tmovq\t%rax, %r11\n"
+    ));
+    for (i, at) in floats {
+        s.push_str(&format!("\tmovaps\t{at}(%rsp), %xmm{i}\n"));
+    }
+    s.push_str(&format!("\taddq\t${room}, %rsp\n"));
+    for register in saved.iter().rev() {
+        s.push_str(&format!("\tpopq\t%{register}\n"));
+    }
+    s.push_str("\taddq\t$8, %rsp\n\tjmpq\t*%r11\n\t.seh_endproc\n");
+    for lacked in [false, true] {
+        if lacked {
+            s.push_str(&format!("\t.section\t{LACKS},\"xr\"\n"));
+        }
+        for (i, (name, is)) in all.iter().enumerate() {
+            match is {
+                Some(Is::Function) if has(name) != lacked => {
+                    def(&mut s, name);
+                    s.push_str(&format!(
+                        "\tjmpq\t*places+{}(%rip)\n.La{i}:\tpushq\t${i}\n\tjmp\tasked\n",
+                        i * 8
+                    ));
+                }
+                // (which slean has or not, what's beneath answers for it)
+                Some(Is::Initializer) if !lacked => {
+                    def(&mut s, name);
+                    s.push_str(&format!(
+                        "\tleaq\t__ImageBase(%rip), %rdx\n\tmovl\t${i}, %r8d\n\tjmpq\t*__imp_{INITIALIZE}(%rip)\n"
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
+    s.push_str("\t.data\n\t.p2align\t3\nplaces:\n");
+    for (i, (_, is)) in all.iter().enumerate() {
+        s.push_str(&match is {
+            Some(Is::Function) => format!("\t.quad\t.La{i}\n"),
+            _ => "\t.quad\t0\n".to_string(),
+        });
+    }
+    s
+}
+
+/// The module definition of what's beneath the doors, of the whole one or the small one: what the doors call, the variables `data`, each by its number, and `others`.
+pub fn beneath_def(data: &BTreeMap<&str, usize>, others: &[(&str, bool)]) -> String {
+    let mut s = format!("LIBRARY {BENEATH}\nEXPORTS\n  {ASK} @1\n  {INITIALIZE} @2\n");
+    for (i, (line, is_data)) in others.iter().enumerate() {
+        let data = if *is_data { " DATA" } else { "" };
+        s.push_str(&format!("  {line} @{}{data}\n", i + 3));
+    }
+    for (name, i) in data.keys().zip(FIRST..) {
+        // (by its number alone: the names are the doors')
+        s.push_str(&format!("  {name} @{i} NONAME DATA\n"));
+    }
+    s
+}
+
+/// The code of the small one beneath: a variable for each constant, all zero, the table of them for `lean.exe`, and what the doors call, which that one answers.
+pub fn small_asm(data: &BTreeMap<&str, usize>) -> String {
+    let mut s = String::with_capacity(1024 + data.len() * 260);
+    s.push_str(&format!(
+        "\t.text\n\t.globl\t{ENTRY_POINT}\n\t.def\t{ENTRY_POINT}; .scl 2; .type 32; .endef\n{ENTRY_POINT}:\n\tmovl\t$1, %eax\n\tretq\n\
+         \t.globl\t{ASK}\n\t.def\t{ASK}; .scl 2; .type 32; .endef\n{ASK}:\n\tjmpq\t*{ANSWERS}(%rip)\n\
+         \t.globl\t{INITIALIZE}\n\t.def\t{INITIALIZE}; .scl 2; .type 32; .endef\n{INITIALIZE}:\n\tjmpq\t*{ANSWERS}+8(%rip)\n\
+         \t.bss\n\t.globl\t{ANSWERS}\n\t.p2align\t3\n{ANSWERS}:\n\t.zero\t16\n"
+    ));
+    for (name, bytes) in data {
         s.push_str(&format!(
-            "\tmovq\t__imp_{TABLE}(%rip), %rax\n\tjmpq\t*{}(%rax)\n",
-            i * ENTRY_SIZE + ADDR_OFFSET
+            "\t.globl\t{name}\n\t.p2align\t3\n{name}:\n\t.zero\t{}\n",
+            bytes.next_multiple_of(8)
         ));
+    }
+    s.push_str(&format!(
+        "\t.section\t.rdata,\"dr\"\n\t.globl\t{VARIABLES}\n\t.p2align\t3\n{VARIABLES}:\n"
+    ));
+    for (i, (name, bytes)) in data.iter().enumerate() {
+        s.push_str(&format!(
+            "\t.quad\t.Ln{i}\n\t.quad\t{name}\n\t.quad\t{bytes}\n"
+        ));
+    }
+    // (the end: no name)
+    s.push_str("\t.zero\t24\n");
+    for (i, name) in data.keys().enumerate() {
+        s.push_str(&format!(".Ln{i}:\t.asciz\t\"{name}\"\n"));
     }
     s
 }
 
 /// The C compiler driver's flags of the binary's link that choose the target and the toolchain
-/// (`--target`, `--sysroot`, `-resource-dir`, `-fuse-ld`, `--ld-path`): the thin DLLs' links take
+/// (`--target`, `--sysroot`, `-resource-dir`, `-fuse-ld`, `--ld-path`): the doors' links take
 /// them too.
 pub fn driver_flags(args: &[String]) -> Vec<String> {
     let mut v = Vec::new();
@@ -241,7 +340,7 @@ pub fn driver_flags(args: &[String]) -> Vec<String> {
     v
 }
 
-/// The binary's link arguments `args` turned into the main DLL's: `-shared`, written to `out`,
+/// The binary's link arguments `args` turned into those of the whole library beneath the doors: `-shared`, written to `out`,
 /// with the module definition `def` and the import library `implib`.
 pub fn main_link_args(args: &[String], out: &Path, def: &Path, implib: &Path) -> Vec<String> {
     let mut v = Vec::with_capacity(args.len() + 4);
@@ -262,29 +361,27 @@ pub fn main_link_args(args: &[String], out: &Path, def: &Path, implib: &Path) ->
     v
 }
 
-/// A thin DLL's link: its object `obj` and module definition `def` against the main DLL's import
-/// library `main_implib`, without the C runtime (its entry point is its own), written to `out`
-/// with the import library `implib`.
-pub fn thin_link_args(
+/// The link of a DLL made of the one object `obj` and the module definition `def`, without the C runtime (its entry point is its own), against `beneath`,
+/// an import library, if it needs one: written to `out`, with the import library `implib`. No time is written into it.
+pub fn door_link_args(
     driver: &[String],
-    obj: &Path,
-    def: &Path,
-    main_implib: &Path,
-    out: &Path,
-    implib: &Path,
+    (obj, def): (&Path, &Path),
+    beneath: Option<&Path>,
+    (out, implib): (&Path, &Path),
 ) -> Vec<String> {
     let mut v = driver.to_vec();
     v.extend([
         "-shared".to_string(),
         "-nostdlib".to_string(),
-        format!("-Wl,--entry,{THIN_ENTRY}"),
+        format!("-Wl,--entry,{ENTRY_POINT}"),
+        "-Wl,--no-insert-timestamp".to_string(),
         "-o".to_string(),
         out.display().to_string(),
         obj.display().to_string(),
         def.display().to_string(),
-        main_implib.display().to_string(),
-        format!("-Wl,--out-implib,{}", implib.display()),
     ]);
+    v.extend(beneath.map(|b| b.display().to_string()));
+    v.push(format!("-Wl,--out-implib,{}", implib.display()));
     v
 }
 
@@ -348,14 +445,14 @@ fn run(cc: &str, args: &[String], what: &str, rsp: &Path) -> Result<(), String> 
     }
 }
 
-/// The set ([`link_set`]) of the binary's link `args` (expanded), which has written `exe`: that one's symbol table tells data from functions.
-/// The link is kept, to be done again ([`crate::whole_library`]).
+/// What the link `args` (expanded) of the binary `exe` has of the symbol table's names (`table`): which of them are data, by the binary's own table. The link is kept, to be done
+/// again as the library's ([`crate::whole_library`], [`link_set`]).
 pub fn link_first(
     cc: &str,
     args: &[String],
     exe: &Path,
     table: &Path,
-    main_out: &Path,
+    library: &Path,
 ) -> Result<(), String> {
     let wanted: BTreeSet<String> = (names_of(table)?.into_iter())
         .filter(|n| exportable(n))
@@ -370,8 +467,9 @@ pub fn link_first(
             missing.len()
         ));
     }
-    link_set(cc, args, table, &data, main_out)?;
-    crate::whole_library::keep(cc, args, main_out, exe, Some(&data))
+    crate::whole_library::keep(cc, args, library, exe, Some(&data))?;
+    // (made of this link once there's a core to compile the rest from; until then the file says that the link is done)
+    std::fs::write(library, "").map_err(|e| format!("{}: {e}", library.display()))
 }
 
 /// The names of the symbol table `table`, in order.
@@ -380,83 +478,124 @@ fn names_of(table: &Path) -> Result<Vec<String>, String> {
     Ok(text.lines().map(str::to_string).collect())
 }
 
-/// The five DLLs and their import libraries, written beside the main DLL, `main_out`, by the C compiler driver `cc`: from the binary's link
-/// `args`, the symbol table's names in order (`table`, the file `build_win_symtab` writes), and those of them that are data.
+/// Official Lean's names, as `lean --slean-library-names` says them, a line each: the library, `f`, `i` or how many bytes the variable has, and the name.
+pub fn leans(said: &str) -> Result<Vec<(String, usize, Is)>, String> {
+    let line = |line: &str| {
+        let mut parts = line.splitn(3, ' ');
+        let library = format!("{}.dll", parts.next()?);
+        let door = DOORS.iter().position(|door| *door == library)?;
+        let is = match parts.next()? {
+            "f" => Is::Function,
+            "i" => Is::Initializer,
+            bytes => Is::Data(bytes.parse().ok()?),
+        };
+        Some((parts.next()?.to_string(), door, is))
+    };
+    let of = |l: &str| line(l).ok_or_else(|| format!("no name of official Lean's: {l}"));
+    said.lines().map(of).collect()
+}
+
+/// That the door `dll` has `names` in its table of exports in the order that its code goes by ([`numbered`]).
+fn has_its_numbers(dll: &Path, names: &BTreeMap<String, Is>) -> Result<(), String> {
+    let has = crate::shared_lib::all_exported(dll)?;
+    let is_right = numbered(names).iter().map(|(name, _)| *name).eq(&has);
+    match is_right {
+        true => Ok(()),
+        false => Err(format!(
+            "spec 035 FR10: {}: the linker has its {} exports in another order than its code goes by",
+            dll.display(),
+            has.len()
+        )),
+    }
+}
+
+/// Everything that a toolchain for Windows has of the library, in the directory `dir`, by the C compiler driver `cc`: the whole library beneath the doors, of the binary's
+/// link `args` with the symbol table `table`, in which `data` are variables; the doors, with official Lean's names `leans`, and their import libraries; and
+/// the small one beneath, in [`SMALL`].
 pub fn link_set(
     cc: &str,
     args: &[String],
-    table: &Path,
-    data: &BTreeSet<String>,
-    main_out: &Path,
+    (table, data): (&Path, &BTreeSet<String>),
+    leans: &[(String, usize, Is)],
+    dir: &Path,
 ) -> Result<(), String> {
-    let dir = main_out
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let plan = plan(&names_of(table)?, data)?;
-    let tmp = |p: &Path| {
-        let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
-        p.with_file_name(format!(
-            "{}.tmp.{}",
-            name.unwrap_or_default(),
-            std::process::id()
-        ))
-    };
-    // the main DLL
-    let def = dir.join(format!("{MAIN_DLL}.def"));
-    std::fs::write(&def, main_def(&plan)).map_err(|e| format!("{}: {e}", def.display()))?;
-    let main_implib = dir.join(import_library(MAIN_DLL));
-    let (dll_tmp, implib_tmp) = (tmp(main_out), tmp(&main_implib));
-    let rsp = dir.join(format!("{MAIN_DLL}.rsp"));
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let sleans: BTreeSet<String> = names_of(table)?.into_iter().collect();
+    let plan = plan(leans, &sleans, data)?;
+    let variables = plan.data();
+    if let Some(lacked) = variables.keys().find(|name| !data.contains(**name)) {
+        let all = variables.keys().filter(|name| !data.contains(**name));
+        return Err(format!(
+            "spec 035 FR10: slean's library lacks {} constants of official Lean's: {lacked}, ...",
+            all.count()
+        ));
+    }
+    let driver = driver_flags(args);
+    let write = |p: &Path, text: String| std::fs::write(p, text).map_err(|e| io(p, e));
+    let entry = format!("{} = main", crate::shared_lib::ENTRY);
+    let small = dir.join(SMALL);
+    std::fs::create_dir_all(&small).map_err(|e| io(&small, e))?;
+    // the whole one: its import library is the doors'
+    let (def, implib) = (
+        dir.join(format!("{BENEATH}.def")),
+        dir.join(import_library(BENEATH)),
+    );
+    write(&def, beneath_def(&variables, &[(&entry, false)]))?;
     run(
         cc,
-        &main_link_args(args, &dll_tmp, &def, &implib_tmp),
-        MAIN_DLL,
-        &rsp,
+        &main_link_args(args, &dir.join(BENEATH), &def, &implib),
+        BENEATH,
+        &dir.join(format!("{BENEATH}.rsp")),
     )?;
-    // the thin DLLs, against the main DLL's import library
-    let driver = driver_flags(args);
-    let mut outputs = vec![
-        (dll_tmp, main_out.to_path_buf()),
-        (implib_tmp.clone(), main_implib),
-    ];
-    for (dll, functions) in THIN_DLLS.iter().zip(&plan.thin) {
-        let asm = dir.join(format!("{dll}.s"));
-        let obj = dir.join(format!("{dll}.o"));
-        let def = dir.join(format!("{dll}.def"));
-        std::fs::write(&asm, thin_asm(functions)).map_err(|e| format!("{}: {e}", asm.display()))?;
-        std::fs::write(&def, thin_def(dll, functions))
-            .map_err(|e| format!("{}: {e}", def.display()))?;
+    // the doors, and the small one, each of a source of its own
+    let mut made: Vec<(PathBuf, String, String, Option<&Path>)> = Vec::new();
+    for (door, names) in DOORS.iter().zip(&plan.doors) {
+        let asm = door_asm(names, &|name| sleans.contains(name));
+        let def = door_def(door, names, &variables);
+        made.push((dir.join(door), asm, def, Some(&implib)));
+    }
+    let def = beneath_def(&variables, &[(ANSWERS, true), (VARIABLES, true)]);
+    made.push((small.join(BENEATH), small_asm(&variables), def, None));
+    let done = slean_base::desks::each(made.len(), |i| {
+        let (dll, asm, def, beneath) = &made[i];
+        let beside = |end: &str| {
+            let mut name = dll.file_name().unwrap_or_default().to_os_string();
+            name.push(end);
+            dll.with_file_name(name)
+        };
+        let (source, object, definition) = (beside(".s"), beside(".o"), beside(".def"));
+        write(&source, asm.clone())?;
+        write(&definition, def.clone())?;
+        let what = dll.display().to_string();
         let mut compile = driver.clone();
-        compile.extend([
-            "-c".to_string(),
-            asm.display().to_string(),
-            "-o".to_string(),
-            obj.display().to_string(),
-        ]);
-        let rsp = dir.join(format!("{dll}.rsp"));
-        run(cc, &compile, dll, &rsp)?;
-        let out = dir.join(dll);
-        let implib = dir.join(import_library(dll));
-        let (o_tmp, i_tmp) = (tmp(&out), tmp(&implib));
-        run(
-            cc,
-            &thin_link_args(&driver, &obj, &def, &implib_tmp, &o_tmp, &i_tmp),
-            dll,
-            &rsp,
-        )?;
-        outputs.push((o_tmp, out));
-        outputs.push((i_tmp, implib));
+        let files = [&source, &object].map(|p| p.display().to_string());
+        compile.extend(["-c", &files[0], "-o", &files[1]].map(String::from));
+        run(cc, &compile, &what, &beside(".rsp"))?;
+        let link = door_link_args(
+            &driver,
+            (&object, &definition),
+            *beneath,
+            (dll, &beside(".a")),
+        );
+        run(cc, &link, &what, &beside(".rsp"))?;
+        for file in [source, object] {
+            let _ = std::fs::remove_file(file);
+        }
+        Ok::<(), String>(())
+    });
+    done.into_iter().collect::<Result<Vec<()>, String>>()?;
+    for (door, names) in DOORS.iter().zip(&plan.doors) {
+        has_its_numbers(&dir.join(door), names)?;
     }
-    for (from, to) in outputs {
-        std::fs::rename(&from, &to)
-            .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
-    }
+    let count = |is_function: bool| {
+        let all = plan.doors.iter().flat_map(BTreeMap::values);
+        all.filter(|is| !matches!(is, Is::Data(_)) == is_function)
+            .count()
+    };
     eprintln!(
-        "{}: {} exports in {MAIN_DLL}, {} in its thin DLLs",
-        crate::shared_lib::WRAPPER_NAME,
-        plan.direct.len() + 2,
-        plan.thin.iter().map(Vec::len).sum::<usize>()
+        "{BENEATH}, and five libraries by the names of official Lean's with {} functions and {} constants (spec 035 FR10)",
+        count(true),
+        count(false)
     );
     Ok(())
 }
@@ -465,114 +604,153 @@ pub fn link_set(
 mod tests {
     use super::*;
 
-    fn names(v: &[&str]) -> Vec<String> {
-        let mut v: Vec<String> = v.iter().map(|s| s.to_string()).collect();
-        v.sort();
-        v
+    fn names(all: &[(&str, Is)]) -> BTreeMap<String, Is> {
+        all.iter().map(|(n, is)| (n.to_string(), *is)).collect()
     }
 
-    /// spec 035 FR10: the main DLL exports the data, the C ABI (slean's own C entry points included,
-    /// which compiled shims call) and the initializers whatever the count of functions, then
-    /// functions by family (Init and the rest, Std, Lean, Lake); the lookup is exported by its own
-    /// object, not by the plan.
+    fn set(all: &[&str]) -> BTreeSet<String> {
+        all.iter().map(|n| n.to_string()).collect()
+    }
+
+    /// spec 035 FR10: each name of official Lean's is in the door that official Lean has it in, also one that's in two, and whether slean has it or not. What slean has besides:
+    /// the runtime's functions in the two doors that have them in official Lean, its own where there's room. A constant that official Lean's libraries haven't got, and what
+    /// each image of slean's has for itself, is in none.
     #[test]
-    fn the_main_dll_exports_data_abi_and_initializers_first() {
-        let table = names(&[
-            "l_Lean_Meta_run",
-            "l_Lean_instInhabited",
-            "l_Lake_build",
-            "l_Std_HashMap_insert",
-            "l_List_map",
-            "lean_alloc_small",
-            "initialize_Init_Prelude",
-            "slean_win_symtab_lookup",
-            "slean_ir_throw",
-            "l___private_Lean_Elab_0__foo",
+    fn a_name_is_in_the_door_that_official_lean_has_it_in() {
+        let leans = [
+            ("l_Lean_f", 0, Is::Function),
+            ("initialize_Lean_Meta", 0, Is::Initializer),
+            ("initialize_Lean_Meta", 2, Is::Initializer),
+            (
+                "l_Lean_Meta_g___at___00Lean_Meta_h_spec__0",
+                1,
+                Is::Function,
+            ),
+            ("l_instInhabitedNat", 3, Is::Data(8)),
+            ("l_Lake_defaultBuildDir", 4, Is::Data(8)),
+        ];
+        let leans = leans.map(|(name, door, is)| (name.to_string(), door, is));
+        let data = set(&[
+            "l_instInhabitedNat",
+            "l_Lake_defaultBuildDir",
+            "l_Lean_of_a_table",
         ]);
-        let data: BTreeSet<String> = ["l_Lean_instInhabited".to_string()].into();
-        let p = plan(&table, &data).unwrap();
-        let direct: Vec<&str> = p.direct.iter().map(|(n, _)| n.as_str()).collect();
-        // the data and the ABI first (table order), then the functions by family
+        let mut sleans = set(&[
+            "l_Lean_f",
+            "lean_inc_heartbeat",
+            "_ZN4lean14set_heartbeatsEy",
+            "lean_main",
+            "slean_ir_throw",
+            "slean_win_symtab_lookup",
+            "slean_ask",
+        ]);
+        sleans.extend(data.iter().cloned());
+        let plan = plan(&leans, &sleans, &data).unwrap();
+        let its =
+            |door: usize| -> Vec<&str> { plan.doors[door].keys().map(String::as_str).collect() };
+        assert_eq!(its(0), ["initialize_Lean_Meta", "l_Lean_f", "lean_main"]);
         assert_eq!(
-            direct,
+            its(1),
             [
-                "initialize_Init_Prelude",
-                "l_Lean_instInhabited",
-                "lean_alloc_small",
-                "slean_ir_throw",
-                "l_List_map",
-                "l_Std_HashMap_insert",
-                "l_Lean_Meta_run",
-                "l___private_Lean_Elab_0__foo",
-                "l_Lake_build",
+                "_ZN4lean14set_heartbeatsEy",
+                "l_Lean_Meta_g___at___00Lean_Meta_h_spec__0",
+                "lean_inc_heartbeat"
+            ]
+        );
+        assert_eq!(its(2), ["initialize_Lean_Meta", "slean_ir_throw"]);
+        assert_eq!(
+            its(3),
+            [
+                "_ZN4lean14set_heartbeatsEy",
+                "l_instInhabitedNat",
+                "lean_inc_heartbeat",
+                "lean_main"
+            ]
+        );
+        assert_eq!(its(4), ["l_Lake_defaultBuildDir"]);
+        assert_eq!(
+            plan.data().into_iter().collect::<Vec<_>>(),
+            [("l_Lake_defaultBuildDir", 8), ("l_instInhabitedNat", 8)]
+        );
+        let many = (0..MAX_EXPORTS).map(|i| (format!("l_Lean_f{i}"), 0, Is::Function));
+        let refused = super::plan(&many.collect::<Vec<_>>(), &set(&[]), &set(&[])).unwrap_err();
+        assert!(
+            refused.contains("libleanshared.dll would have 65536"),
+            "{refused}"
+        );
+    }
+
+    /// spec 035 FR10: a door's definition has its functions by themselves, and leads each constant on to its number in what's beneath, where both of these have it under the same.
+    #[test]
+    fn a_constant_leads_on_by_its_number() {
+        let data = BTreeMap::from([("l_a", 8), ("l_b", 1)]);
+        let door = names(&[
+            ("initialize_Init", Is::Initializer),
+            ("l_b", Is::Data(1)),
+            ("l_f", Is::Function),
+        ]);
+        assert_eq!(
+            door_def("libInit_shared.dll", &door, &data),
+            "LIBRARY libInit_shared.dll\nEXPORTS\n  slean_lib_main = slean_door_main\n  initialize_Init\n  l_b = libslean_shared.#65 DATA\n  l_f\n"
+        );
+        assert_eq!(
+            beneath_def(
+                &data,
+                &[
+                    ("slean_lib_main = main", false),
+                    ("slean_doors_variables", true)
+                ]
+            ),
+            "LIBRARY libslean_shared.dll\nEXPORTS\n  slean_ask @1\n  slean_initialize @2\n  slean_lib_main = main @3\n  slean_doors_variables @4 DATA\n  l_a @64 NONAME DATA\n  l_b @65 NONAME DATA\n"
+        );
+    }
+
+    /// spec 035 FR10: a function's number is its place among all of the door's exports, what's a constant's and its own entry's too, and a function that slean hasn't got lies apart.
+    #[test]
+    fn a_function_has_the_number_that_its_name_has_in_the_table() {
+        let door = names(&[
+            ("initialize_Init", Is::Initializer),
+            ("l_a", Is::Data(8)),
+            ("l_f", Is::Function),
+            ("t_g", Is::Function),
+        ]);
+        let order: Vec<&str> = numbered(&door).iter().map(|(name, _)| *name).collect();
+        let all = ["initialize_Init", "l_a", "l_f", "slean_lib_main", "t_g"];
+        assert_eq!(order, all);
+        let asm = door_asm(&door, &|name| name == "t_g");
+        assert!(asm.contains("initialize_Init:\n\tleaq\t__ImageBase(%rip), %rdx\n\tmovl\t$0, %r8d\n\tjmpq\t*__imp_slean_initialize(%rip)\n"));
+        assert!(asm.contains("t_g:\n\tjmpq\t*places+32(%rip)\n.La4:\tpushq\t$4\n\tjmp\tasked\n"));
+        let (has, lacks) = asm.split_once("\t.section\t.lacks,\"xr\"\n").unwrap();
+        assert!(has.contains("t_g:\n") && !has.contains("l_f:\n"));
+        assert!(lacks.contains("l_f:\n\tjmpq\t*places+16(%rip)\n.La2:\tpushq\t$2\n"));
+        assert!(asm.ends_with(
+            "places:\n\t.quad\t0\n\t.quad\t0\n\t.quad\t.La2\n\t.quad\t0\n\t.quad\t.La4\n"
+        ));
+    }
+
+    /// spec 035 FR10: what a toolchain says of its names is read as it's written, and a line that isn't one is an error.
+    #[test]
+    fn a_line_says_a_name_its_library_and_what_it_is() {
+        let said =
+            "libInit_shared i initialize_Init\nlibInit_shared 1 l_b\nlibleanshared_2 f l_f\n";
+        let of = |name: &str, door, is| (name.to_string(), door, is);
+        assert_eq!(
+            leans(said).unwrap(),
+            [
+                of("initialize_Init", 3, Is::Initializer),
+                of("l_b", 3, Is::Data(1)),
+                of("l_f", 2, Is::Function)
             ]
         );
         assert!(
-            p.direct
-                .iter()
-                .all(|(n, d)| *d == (n == "l_Lean_instInhabited"))
-        );
-        assert!(p.thin.iter().all(Vec::is_empty));
-        assert!(!direct.contains(&"slean_win_symtab_lookup"));
-    }
-
-    /// spec 035 FR10: functions past the main DLL's room go to the thin DLLs in order, each up to
-    /// 65,535 exports with its own `slean_lib_main`, keeping each function's table index; more
-    /// than the five DLLs hold is an error.
-    #[test]
-    fn functions_overflow_into_the_thin_dlls_in_order() {
-        let n = MAX_EXPORTS * 2;
-        let table: Vec<String> = (0..n).map(|i| format!("l_Lean_f{i:07}")).collect();
-        let p = plan(&table, &BTreeSet::new()).unwrap();
-        let room = MAX_EXPORTS - MAIN_RESERVE - 2;
-        assert_eq!(p.direct.len(), room);
-        assert_eq!(p.thin[0].len(), MAX_EXPORTS - 1);
-        assert_eq!(p.thin[1].len(), n - room - (MAX_EXPORTS - 1));
-        assert!(p.thin[2].is_empty() && p.thin[3].is_empty());
-        // the table index of each stub is its name's position in the table
-        assert!(p.thin.iter().flatten().all(|(i, name)| &table[*i] == name));
-        let too_many: Vec<String> = (0..MAX_EXPORTS * 5 + 1)
-            .map(|i| format!("l_f{i:07}"))
-            .collect();
-        assert!(
-            plan(&too_many, &BTreeSet::new())
+            leans("libother f l_f\n")
                 .unwrap_err()
-                .contains("do not fit")
+                .ends_with("libother f l_f")
         );
     }
 
-    /// spec 035 FR10: the module definitions name each DLL, export `slean_lib_main` from every one
-    /// (the main DLL's is `main`), the table and the data marked DATA; a thin DLL's stub jumps
-    /// through the table entry's address field.
-    #[test]
-    fn definitions_and_stubs_name_their_symbols() {
-        let p = Plan {
-            direct: vec![("lean_inc".into(), false), ("l_Lean_x".into(), true)],
-            thin: vec![vec![(3, "l_Lean_f".into())], vec![], vec![], vec![]],
-        };
-        let def = main_def(&p);
-        assert!(def.starts_with("LIBRARY libleanshared.dll\nEXPORTS\n"));
-        assert!(def.contains("  slean_lib_main = main\n  slean_win_syms DATA\n"));
-        assert!(def.contains("  lean_inc\n  l_Lean_x DATA\n"));
-        let thin = thin_def("libleanshared_1.dll", &p.thin[0]);
-        assert_eq!(
-            thin,
-            "LIBRARY libleanshared_1.dll\nEXPORTS\n  slean_lib_main = slean_thin_main\n  l_Lean_f\n"
-        );
-        let asm = thin_asm(&p.thin[0]);
-        assert!(asm.contains("slean_thin_main:\n\tjmpq\t*__imp_slean_lib_main(%rip)\n"));
-        // entry 3: 3 * 16 + 8
-        assert!(
-            asm.contains(
-                "l_Lean_f:\n\tmovq\t__imp_slean_win_syms(%rip), %rax\n\tjmpq\t*56(%rax)\n"
-            )
-        );
-        assert!(asm.contains("slean_thin_entry:\n\tmovl\t$1, %eax\n\tretq\n"));
-    }
-
-    /// spec 035 FR10: the main DLL's link is the binary's with `-shared`, its output, module
-    /// definition and import library; a thin DLL's link keeps the binary's target and toolchain
-    /// flags, no C runtime, its own entry point.
+    /// spec 035 FR10: the whole library's link is the binary's with `-shared`, its output, module definition and import library; a door's keeps the binary's target and toolchain
+    /// flags, and has no C runtime and an entry point of its own.
     #[test]
     fn links_derive_from_the_binary_link() {
         let args: Vec<String> = [
@@ -589,12 +767,8 @@ mod tests {
         .map(|s| s.to_string())
         .collect();
         assert!(links_windows_exe(&args));
-        let main = main_link_args(
-            &args,
-            Path::new("d.dll"),
-            Path::new("d.def"),
-            Path::new("d.dll.a"),
-        );
+        let at = Path::new;
+        let main = main_link_args(&args, at("d.dll"), at("d.def"), at("d.dll.a"));
         assert_eq!(main[0], "-shared");
         assert!(main.windows(2).any(|w| w[0] == "-o" && w[1] == "d.dll"));
         assert!(!main.iter().any(|a| a == "slean.exe"));
@@ -613,16 +787,18 @@ mod tests {
                 "-fuse-ld=lld"
             ]
         );
-        let thin = thin_link_args(
+        let door = door_link_args(
             &driver,
-            Path::new("t.o"),
-            Path::new("t.def"),
-            Path::new("d.dll.a"),
-            Path::new("t.dll"),
-            Path::new("t.dll.a"),
+            (at("t.o"), at("t.def")),
+            Some(at("d.dll.a")),
+            (at("t.dll"), at("t.dll.a")),
         );
-        assert!(thin.contains(&"-nostdlib".to_string()));
-        assert!(thin.contains(&"-Wl,--entry,slean_thin_entry".to_string()));
+        assert!(door.contains(&"-nostdlib".to_string()));
+        assert!(door.contains(&"-Wl,--entry,slean_door_entry".to_string()));
+        assert_eq!(
+            &door[door.len() - 4..],
+            ["t.o", "t.def", "d.dll.a", "-Wl,--out-implib,t.dll.a"]
+        );
         assert_eq!(
             import_library("libleanshared_2.dll"),
             "libleanshared_2.dll.a"

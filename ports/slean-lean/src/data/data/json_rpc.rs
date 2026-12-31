@@ -614,11 +614,10 @@ pub fn coe_out_notification_message(inst: Obj, n: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.JsonRpc.instCoeOutResponseMessageOfToJson._redArg._lam_0")]
 pub fn coe_out_response_message(inst: Obj, r: Obj) -> Obj {
     let r = Response::<Obj>::from_obj(r);
-    Message::response(
-        r.id().clone(),
-        Json::from_obj(Closure::from_obj(inst).into_apply1(r.result().clone())),
-    )
-    .into_obj()
+    let (id, result) = (r.id().clone(), r.result().clone());
+    drop(r);
+    let result = Closure::from_obj(inst).into_apply1(result);
+    Message::response(id, Json::from_obj(result)).into_obj()
 }
 
 /// `(r : ResponseError α) : Message`.

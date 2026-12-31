@@ -297,6 +297,19 @@ impl Obj {
         }
     }
 
+    /// The object, whole, as other threads get it, and all that it reaches: persistent, and where nobody can write, or will be able to once whoever makes many has closed them (spec 003 FR33,
+    /// [`slean_rt::alloc::persistent`]). What's made elsewhere, by itself, goes to such a place now ([`slean_rt::for_good`]): it's another object then, and a term that's none until somebody reads
+    /// it stays so.
+    #[inline(always)]
+    pub fn kept(self) -> Obj {
+        if slean_rt::alloc::is_persistent_here() {
+            self.mark_persistent();
+            return self;
+        }
+        // SAFETY: a live object, which this gives up. (One whose contents change ends the process there.)
+        unsafe { Obj::from_raw(slean_rt::for_good::put(self.into_raw())) }
+    }
+
     /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):
     /// its count is never updated again and it is never freed, so any thread may share it as is
     /// (spec 017 DEC-9: a pack's objects, built once a process and kept). Other threads may hold it,

@@ -14,8 +14,10 @@ def within (ms : Nat) {α : Type} [Nonempty α] (p : IO.Promise α) : IO Bool :=
   IO.hasFinished p.result?
 def st {α : Type} [Nonempty α] (p : IO.Promise α) : IO String := do
   if ← IO.hasFinished p.result? then return s!"finished {(← IO.wait p.result?).isSome}" else return "pending"
+/-- Sends this process the signal that Lean knows by the number `n`, Linux's: by its name, as macOS has other numbers for the two. -/
 def signal (n : Nat) : IO Unit := do
-  discard <| IO.Process.output { cmd := "/bin/sh", args := #["-c", s!"kill -{n} {← IO.Process.getPID}"] }
+  let name := if n == 10 then "USR1" else if n == 12 then "USR2" else toString n
+  discard <| IO.Process.output { cmd := "/bin/sh", args := #["-c", s!"kill -{name} {← IO.Process.getPID}"] }
 def attempt {α : Type} (what : String) (act : IO α) (f : α → IO String) : IO Unit := do
   match ← act.toBaseIO with
   | .ok a => IO.println s!"{what}: {← f a}"

@@ -66,6 +66,14 @@ fn desks_run(s: &Arc<Session>) -> Arc<desks::Run> {
 fn sleep(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
 }
+
+/// A nap in one of many pieces that begin at `from`, as long as these have taken less than 8 s together: it takes longer than it's asked for, on GitHub's Macs some 17 ms.
+fn nap(from: Instant, ms: u64) {
+    if from.elapsed() < Duration::from_secs(8) {
+        sleep(ms);
+    }
+}
+
 fn cpu() -> f64 {
     let mut t: libc::timespec = unsafe { std::mem::zeroed() };
     unsafe { libc::clock_gettime(libc::CLOCK_PROCESS_CPUTIME_ID, &mut t) };
@@ -1419,9 +1427,10 @@ fn case() {
                         let me = here();
                         let ids = Mutex::new(Vec::new());
                         ids.lock().unwrap().push(me);
+                        let from = Instant::now();
                         each(4000, |i| {
                             begun2.fetch_add(1, SeqCst);
-                            sleep(2);
+                            nap(from, 2);
                             if i > 100 && WAITS_IN_B.with(Cell::get) {
                                 overflow();
                             }
@@ -1702,8 +1711,9 @@ fn case() {
                     *to.lock().unwrap() = Some(later(Kind::default(), move || {
                         let me = here();
                         b2.store(true, SeqCst);
+                        let from = Instant::now();
                         each(4000, |_| {
-                            sleep(1);
+                            nap(from, 1);
                             if here() != me {
                                 sleep(300);
                                 overflow();

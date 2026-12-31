@@ -6,9 +6,10 @@
 #[cfg(unix)]
 use core::ffi::c_void;
 use slean_base::sync::OnceLock;
+#[cfg(unix)]
+use slean_os::fault::{may_not, stopped_at};
 
 /// The stack that a thread runs on, for the end of a run on it.
-#[cfg(unix)]
 #[derive(Clone, Copy)]
 pub(crate) struct Stack {
     /// Its lowest address, 0 when not noted.
@@ -51,6 +52,15 @@ fn known_stack() -> Option<Stack> {
         said: true,
         first: slean_base::stack::noted_first()?,
     })
+}
+
+/// As on the others. (The thread's own record says it, for a handler, too, which runs on the same stack: there's nothing of the thread's own above its first frame.)
+#[cfg(windows)]
+fn known_stack() -> Option<Stack> {
+    let (low, size) = slean_os::stack()?;
+    let first = low + size;
+    let said = true;
+    Some(Stack { low, said, first })
 }
 
 /// The stack that the calling thread runs on. (Not for a signal handler: [`known_stack`].)
@@ -117,7 +127,7 @@ impl DeepRecursion {
 /// first. What a program has written goes out, to its files too. Another thread may hold a stream for good, so nobody waits longer than two
 /// seconds.
 fn end_shell(says: &[u8]) -> ! {
-    say(says);
+    slean_os::says(says);
     // SAFETY: a handler and a thread that only end the process; with no stream named, all that are open are written.
     unsafe {
         #[cfg(unix)]
@@ -144,47 +154,77 @@ fn end_shell(says: &[u8]) -> ! {
     crate::ending::force_exit(1)
 }
 
-/// Writes `message` straight to the standard error, for a handler.
-fn say(message: &[u8]) {
-    // SAFETY: the bytes of a live slice. (fits: a message of a few lines)
-    unsafe { libc::write(2, message.as_ptr().cast(), message.len() as _) };
-}
-
 /// What's said of a stack overflow that isn't an interpreted recursion's.
 const OVERFLOW: &str = "\nStack overflow detected. Aborting.\n";
 
-/// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
+/// The calling thread's stack has run over, in the recursion `deep` if it's one of those: spec 044 FR10: only its session ends, if it's in one that `ends_alone`; else the process, or its build goes on in another.
+/// For a handler.
+fn ran_over(deep: Option<&'static DeepRecursion>, ends_alone: bool) -> ! {
+    if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
+        let says = says.itself();
+        if ends_alone {
+            crate::stop::stop(crate::stop::Stop::Exit(1), says);
+        }
+        end_shell(says)
+    }
+    slean_base::crash::note("stack overflow", b"");
+    let says = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
+    if ends_alone {
+        crate::stop::stop(crate::stop::ABORTED, says);
+    }
+    slean_os::says(says);
+    crate::runs::fatal(slean_os::fault::ABORT, true);
+    // SAFETY: the process's end.
+    unsafe { libc::abort() }
+}
+
+/// How much of a thread's stack stays beside what's needed of it: frames whose size is not
 /// known to the byte.
-#[cfg(target_os = "linux")]
 const KEPT: usize = 64 * 1024;
 
-/// spec 044 FR10: gives back the memory of the calling thread's stack, a runaway recursion's 1 GiB:
-/// the thread never runs again. What other threads may read stays: the frames from its innermost
-/// scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame. Usable
+/// The stack that the calling thread runs on, and down to where others may read it: the frames from its innermost scope up ([`slean_base::sync::scope`]), and the thread's own data above its first frame.
+fn kept_of_stack() -> Option<(Stack, usize)> {
+    let on = known_stack().filter(|on| on.said)?;
+    let lent = slean_base::sync::lent_above();
+    Some((on, lent.map_or(on.first, |lent| lent.min(on.first))))
+}
+
+/// spec 044 FR58: gives back the memory that the calling thread's stack has below where it is, a deep recursion's 1 GiB, but for what others may read. Usable
 /// in a signal handler.
-#[cfg(target_os = "linux")]
 pub(crate) fn give_back_stack() {
-    let Some(Stack {
-        low,
-        first,
-        said: true,
-    }) = known_stack()
-    else {
+    let Some((Stack { low, first, .. }, kept)) = kept_of_stack() else {
         return;
     };
     let here = slean_base::stack::here();
-    // (a stack overflow's handler runs on a stack of its own)
-    let used = (low..first).contains(&here).then_some(here);
-    let kept_from = [Some(first), used, slean_base::sync::lent_above()];
-    let kept_from = kept_from.into_iter().flatten().min().unwrap_or(first);
-    // SAFETY: `sysconf` has no preconditions.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-    let end = kept_from.saturating_sub(KEPT) / page * page;
+    // (a stack overflow's handler runs on a stack of its own on Linux and macOS)
+    let kept = match (low..first).contains(&here) {
+        true => kept.min(here),
+        false => kept,
+    };
+    let end = kept.saturating_sub(KEPT) & !(slean_os::page_size() - 1);
     if end > low {
         // SAFETY: whole pages of the calling thread's own stack, below every frame that is used
         // again or read by another thread.
-        unsafe { libc::madvise(low as *mut c_void, end - low, libc::MADV_DONTNEED) };
+        unsafe { slean_os::give_back_stack(low, end) };
     }
+}
+
+/// spec 044 FR10: the calling thread never runs again. It sleeps for good, and before that it gives back the memory of its stack ([`give_back_stack`]), a runaway recursion's 1 GiB: it goes up for that as far as it can, as it may be anywhere on it. Usable in a signal handler.
+pub(crate) fn leave() -> ! {
+    extern "C" fn sleeps() -> ! {
+        give_back_stack();
+        slean_os::sleeps_for_good()
+    }
+    if let Some((Stack { low, first, .. }, kept)) = kept_of_stack() {
+        let here = slean_base::stack::here();
+        let top = kept.saturating_sub(KEPT);
+        let is_below = here < top || !(low..first).contains(&here);
+        if is_below && top > low + 2 * KEPT {
+            // SAFETY: an address on the thread's own stack, below which nobody reads anything; it has been further down, or has memory there as it comes; and this thread, stopped anywhere, drops nothing any more.
+            unsafe { slean_os::goes_on_at(top, sleeps) }
+        }
+    }
+    sleeps()
 }
 
 /// The lowest address of the calling thread's stack, if `addr` is one of its guard's: the stack has run over.
@@ -217,43 +257,6 @@ fn stack_that_ends_at(addr: usize) -> Option<usize> {
     })
 }
 
-/// The address of the instruction a signal's context stopped at (0 where unknown).
-///
-/// # Safety
-/// `context` is what the kernel gave a signal handler.
-#[cfg(unix)]
-unsafe fn stopped_at(context: *mut c_void) -> usize {
-    // SAFETY: the kernel's own context (the caller's contract).
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-    let pc = unsafe {
-        (*(context as *const libc::ucontext_t)).uc_mcontext.gregs[libc::REG_RIP as usize] as usize
-    };
-    // SAFETY: as above.
-    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-    let pc = unsafe { (*(context as *const libc::ucontext_t)).uc_mcontext.pc as usize };
-    #[cfg(not(all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    )))]
-    let pc = {
-        let _ = context;
-        0
-    };
-    pc
-}
-
-/// spec 003 FR32: whether the memory that was accessed is mapped, and not for that.
-///
-/// # Safety
-/// `info` is what the kernel gave the handler of `signum`.
-#[cfg(target_os = "linux")]
-unsafe fn may_not(signum: i32, info: *mut libc::siginfo_t) -> bool {
-    /// `SEGV_ACCERR`
-    const NOT_ALLOWED: i32 = 2;
-    // SAFETY: the caller's contract.
-    signum == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
-}
-
 /// spec 017 FR83: whether somebody read where an object is made at the first look at it, and it's there now. Where it can't be made the
 /// process ends, with the name of the file that it would be made from.
 ///
@@ -266,7 +269,7 @@ unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void
     unsafe {
         let addr = (*info).si_addr() as usize;
         // (the address is the sender's number where somebody has sent the signal)
-        if !may_not(signum, info) || !late::is_late(addr) {
+        if !may_not(signum, info, context) || !late::is_late(addr) {
             return false;
         }
         // (the read may be between a system call and the question for its error)
@@ -289,8 +292,8 @@ unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void
                 if !crate::stop::in_system_code(stopped_at(context)) {
                     crate::stop::stop(crate::stop::Stop::Exit(1), &message[..n]);
                 }
-                libc::write(2, message.as_ptr().cast(), n);
-                crate::runs::fatal(libc::SIGABRT, true);
+                slean_os::says(&message[..n]);
+                crate::runs::fatal(slean_os::fault::ABORT, true);
                 crate::ending::force_exit(1)
             }
         }
@@ -317,29 +320,11 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
         if let Some(low) = stack_that_ends_at((*info).si_addr().addr()) {
             // (where nobody noted the stack nobody can say how far up it may be read)
             let deep = DeepRecursion::at(low, known_stack().map_or(low, |on| on.first));
-            // spec 044 FR10: in a session, only the session ends
-            let ends_alone = !crate::stop::in_system_code(stopped_at(context));
-            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
-                let says = says.itself();
-                if ends_alone {
-                    crate::stop::stop(crate::stop::Stop::Exit(1), says);
-                }
-                end_shell(says)
-            }
-            slean_base::crash::note("stack overflow", b"");
-            let msg = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
-            if ends_alone {
-                crate::stop::stop(crate::stop::ABORTED, msg);
-            }
-            say(msg);
-            crate::runs::fatal(libc::SIGABRT, true);
-            libc::abort();
+            ran_over(deep, !crate::stop::in_system_code(stopped_at(context)))
         } else {
-            #[cfg(target_os = "linux")]
-            if may_not(signum, info) {
-                let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
-foreign code may have written into an object that isn't its own.) Aborting.\n";
-                say(msg);
+            // spec 003 FR32
+            if may_not(signum, info, context) {
+                slean_os::says(slean_os::fault::NOT_ALLOWED);
             }
             slean_base::crash::note_signal(signum);
             crate::runs::fatal(signum, true);
@@ -358,20 +343,30 @@ unsafe extern "system" fn veh_handler(
     use windows_sys::Win32::Foundation::EXCEPTION_STACK_OVERFLOW;
     use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_CONTINUE_SEARCH;
     // SAFETY: Windows invokes the vectored handler with valid `info`, `ExceptionRecord` and `ContextRecord`; on stack overflow
-    // the stack is read above the pointer that the thread had, then something is written to fd 2, and the process ends.
+    // the stack is read above the pointer that the thread had.
     unsafe {
-        if !info.is_null()
-            && !(*info).ExceptionRecord.is_null()
-            && (*(*info).ExceptionRecord).ExceptionCode == EXCEPTION_STACK_OVERFLOW
-        {
+        let (number, at) = {
+            let its = &*(*info).ExceptionRecord;
+            (its.ExceptionCode, its.ExceptionAddress as usize)
+        };
+        // (one of them may have been loaded since)
+        let is_the_system_s = || slean_os::objects::is_the_system_s(at);
+        let in_system_code = crate::stop::in_system_code(at);
+        if number == EXCEPTION_STACK_OVERFLOW {
+            let in_system_code = in_system_code || is_the_system_s();
             let low = (*(*info).ContextRecord).Rsp as usize;
             let top = slean_os::stack().map_or(low, |(low, size)| low + size);
-            let deep = DeepRecursion::at(low, top);
-            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
-                end_shell(says.itself())
+            ran_over(DeepRecursion::at(low, top), !in_system_code)
+        }
+        // (Windows' own libraries take some of what they do themselves. What nobody takes comes to `slean_os::fault::before_the_end`.)
+        let takes = slean_os::fault::ends_the_process(number) && !in_system_code;
+        if takes && !is_the_system_s() {
+            // spec 003 FR32
+            if slean_os::fault::may_not(info) {
+                slean_os::says(slean_os::fault::NOT_ALLOWED);
             }
-            say(deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes());
-            libc::abort();
+            slean_base::crash::note_signal(number);
+            crate::runs::fatal(number, true);
         }
     }
     EXCEPTION_CONTINUE_SEARCH

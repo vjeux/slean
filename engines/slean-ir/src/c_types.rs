@@ -298,6 +298,8 @@ mod tests {
             "sin",
             "memcpy",
             "isdigit",
+            // (Windows' C library has none)
+            #[cfg(unix)]
             "ffs",
             "abs",
             "l_f",

@@ -6,21 +6,29 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 use slean_rt::string as rt;
 
-/// `String.Internal.dropImpl s n` (`lean_string_drop`): `s` without its first `n` characters.
+/// `String.Internal.dropImpl s n` (`lean_string_drop`): `s` without its first `n` characters. (Cut by [`rt::utf8_extract`], as `String.extract` is in this version: nothing where that
+/// would begin inside a character of a string that is no text, spec 010 FR84.)
 #[lean_obj::lean_export("String.Internal.dropImpl", symbol = "lean_string_drop")]
 pub fn string_drop_impl(s: LString, n: Nat) -> LString {
-    let t = s.as_str();
-    let start = n.cut().nth(t.char_indices()).map_or(t.len(), |(i, _)| i);
-    s.part(start, t.len())
+    let len = s.as_bytes().len();
+    let start = n.cut().nth(rt::characters(&s)).map_or(len, |(i, _)| i);
+    rt::utf8_extract(&s, &Nat::small(start), &Nat::small(len))
 }
 
 /// `String.Internal.dropRightImpl s n` (`lean_string_dropright`): without its last `n`.
 #[lean_obj::lean_export("String.Internal.dropRightImpl", symbol = "lean_string_dropright")]
 pub fn string_drop_right_impl(s: LString, n: Nat) -> LString {
-    let t = s.as_str();
-    let keep = t.chars().count() - n.cut();
-    let end = t.char_indices().nth(keep).map_or(t.len(), |(i, _)| i);
-    s.part(0, end)
+    let len = s.as_bytes().len();
+    let mut end = len;
+    for () in n.cut().times() {
+        // (past the end where no character starts before it: spec 010 FR84)
+        let before = rt::utf8_prev(&s, &Nat::small(end)).to_small();
+        end = before.filter(|p| *p < len).unwrap_or(0);
+        if end == 0 {
+            break;
+        }
+    }
+    rt::utf8_extract(&s, &Nat::small(0), &Nat::small(end))
 }
 
 /// `String.Internal.isPrefixOfImpl p s` (`lean_string_isprefixof`).

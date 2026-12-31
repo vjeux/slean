@@ -14,7 +14,7 @@ def Link (P : Prog M L V) (s s1 : LSt M L V) : Line.Who → Prop
   | .thread i => By P (.thread i) (s.abs P) (s1.abs P) ∨ (s1.abs P = s.abs P ∧ s1.rank P i < s.rank P i)
   | .back => By P .back (s.abs P) (s1.abs P)
   | .line => s1.abs P = s.abs P
-  | .gives => Follows P (s.abs P) (s1.abs P)
+  | .gives _ => Follows P (s.abs P) (s1.abs P)
 
 /-- **Every step.** `hq`: a thread that moves doesn't wait for good. `na`: nobody who does is told. -/
 theorem moves_link (g : s.Inv P) {w : Line.Who} (hq : ∀ i h, w = .thread i → s.threads i = some h → h.asked = false) (na : s1.UnTold) (e : Line.moves P s w = some s1) :
@@ -40,14 +40,10 @@ theorem moves_link (g : s.Inv P) {w : Line.Who} (hq : ∀ i h, w = .thread i →
       rw [hl] at e; cases e
       have q := works_stays g hl
       exact ⟨q.2, q.1⟩
-  | gives =>
-    simp only [Line.moves] at e
-    unfold Line.ends at e
-    split at e
-    · cases e
-      have q := ends_followed g
-      exact ⟨q.2, q.1⟩
-    · cases e
+  | gives i =>
+    obtain ⟨h, hi, ht, hl, rfl⟩ := ends_is e
+    have q := ends_followed g hi ht hl
+    exact ⟨q.2, q.1⟩
 
 /-- Nobody has the mark. -/
 def Unmarked (s : LSt M L V) : Prop := ∀ j h, s.threads j = some h → h.asked = false
@@ -147,15 +143,11 @@ theorem moves_passes (g : s.Inv P) (u : s.Unmarked) {w : Line.Who} (nl : w ≠ .
       refine .inl ⟨Nat.le_trans l (by show _ ≤ (s.line ++ _).length; simp), ?_⟩
       rw [turns_worked n s l pos]; exact h
     · cases e
-  | gives =>
-    simp only [Line.moves] at e
-    unfold Line.ends at e
-    split at e
-    · cases e
-      obtain ⟨loc, gg⟩ := g.good
-      exact .inl (past ⟨_, _, _, _, _, _, s.Has, comeBack_tr s, ⟨fun _ _ => rfl, fun _ _ x => ⟨x, rfl, rfl, rfl, rfl, rfl⟩, fun t a l w b => rfl, fun t a => rfl⟩, id_plain, comeBack_sees gg,
-        fun e he t ht => .inr ⟨e, he, ht⟩, fun h => by simp [givesTh]⟩)
-    · cases e
+  | gives i =>
+    obtain ⟨h, hi, ht, hl, rfl⟩ := ends_is e
+    obtain ⟨loc, gg⟩ := g.good
+    exact .inl (past ⟨_, _, _, _, _, _, s.Has, comeBack_tr s i h, comeBack_hidden gg hi, id_plain, comeBack_sees gg hi hl,
+      fun e he t ht => .inr ⟨e, he, ht⟩, fun h => by unfold at1; split <;> simp [*]⟩)
 
 /-- **Who has been told, and has its place, can go on.** -/
 theorem woken_can (g : s.Inv P) {h : LTh L} (hi : s.threads i = some h) (hw : h.waits.isSome = true) (ht : h.told = true) (hl : h.lends = false) : (Line.step P s i).isSome = true := by

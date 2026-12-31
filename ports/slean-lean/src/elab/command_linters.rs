@@ -542,7 +542,7 @@ impl LintersFrom {
 /// spec 043 FR21: a command's last state `s` as it was when its linters were about to be started (`from`:
 /// [`slean_record::Linted::from`]): without their task. (Up to v4.33 the linters' info trees are nobody's.) `None`
 /// when the command left anything else after that.
-pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
+pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
     let from = from.downcast_ref::<LintersFrom>()?;
     let tasks = s.snapshot_tasks();
     if tasks.len() != from.tasks + 1 || messages_in(s) != *from.messages.get() {

@@ -131,7 +131,11 @@ pub(crate) fn collect_artifacts_with(
             return;
         };
         // spec 040 FR52: the parts the reference writes as files of their own, compared
-        // as if slean had written them; the `.slean` itself is no output of the reference.
+        // as if slean had written them; the `.slean` itself is no output of the reference, and one that
+        // says that there's no such module stands for no file.
+        if slean_pack::held::says_none(&p) {
+            return;
+        }
         match expand(&p) {
             Ok(parts) => {
                 for (part, bytes) in parts {

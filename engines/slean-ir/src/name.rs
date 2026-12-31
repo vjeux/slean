@@ -13,8 +13,16 @@ pub use slean_base::symbol::Phases as IrPhases;
 use slean_base::symbol::{self, Symbol};
 use slean_base::sync::{Mutex, OnceLock};
 
-/// The modules that all of Lean's own library lies below.
+/// The packages that Lean's own library is made of, each by its module of that name.
 pub const LEANS: [NameLit; 4] = [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")];
+
+/// The modules that all of Lean's own library lies below: `Lake` alone doesn't import Lake's command line. (Up to v4.33 there's no `Lake.All`, which imports all of Lake.)
+pub fn all_of_leans() -> impl Iterator<Item = Name> {
+    LEANS.into_iter().chain(REST_OF_LAKE).map(Name::from)
+}
+
+/// What imports Lake's modules that `Lake` doesn't, directly or not.
+pub const REST_OF_LAKE: [NameLit; 2] = [name!("Lake.CLI"), name!("Lake.Load")];
 
 /// The name of a function or of a module: a name ([`names::Name`]), which can say whose function it is ([`Name::of`]): two are
 /// one name only when both are the same one's, or nobody's. A name read from Lean's data says nothing of it, whatever its parts

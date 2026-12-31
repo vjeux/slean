@@ -156,7 +156,7 @@ unsafe fn of_the_system(len: usize) -> Option<Twice> {
 
 /// The descriptor of a new file in memory, which has nothing in it; below 0 where there's none.
 #[cfg(target_os = "linux")]
-fn new_file() -> libc::c_int {
+pub(crate) fn new_file() -> libc::c_int {
     // SAFETY: a new file, whose only descriptor this is.
     unsafe {
         // (some systems refuse one that a program could be run from, and older ones don't know the word for that)
@@ -170,7 +170,7 @@ fn new_file() -> libc::c_int {
 }
 
 #[cfg(target_vendor = "apple")]
-fn new_file() -> libc::c_int {
+pub(crate) fn new_file() -> libc::c_int {
     use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
     use std::io::Write as _;
     static NTH: AtomicU32 = AtomicU32::new(0);
@@ -200,7 +200,7 @@ fn new_file() -> libc::c_int {
 
 /// Whether the new `file` is `len` bytes long now.
 #[cfg(unix)]
-fn has_room(file: libc::c_int, len: usize) -> bool {
+pub(crate) fn has_room(file: libc::c_int, len: usize) -> bool {
     if file < 0 {
         return false;
     }

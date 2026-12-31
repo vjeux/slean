@@ -53,10 +53,36 @@ def fromTheQueue (waits : Bool) : IO Unit := do
     IO.sleep 2000
     queues waits
 
+/-- `main` returns while both workers have a task and a third one is queued. That one gets no worker of its own: it begins once one of the two has ended. Another task waits for it in a
+loop, so nothing goes on if the other one `ends` only after that. -/
+def queuedBefore (ends : Bool) : IO Unit := do
+  warm
+  let has ← IO.mkRef false
+  let run ← IO.mkRef 0
+  let untilMainHasReturned := do
+    run.modify (· + 1)
+    while !(← IO.checkCanceled) do IO.sleep 1
+  let untilItHas := do while !(← has.get) do IO.sleep 1
+  discard <| IO.asTask do
+    untilMainHasReturned
+    say "it waits"
+    untilItHas
+    say "it ends"
+  discard <| IO.asTask do
+    untilMainHasReturned
+    if ends then IO.sleep 1000 else untilItHas
+    say "the other one ends"
+  while (← run.get) < 2 do IO.sleep 1
+  discard <| IO.asTask do
+    say "what was queued runs"
+    has.set true
+
 def cases : List (String × IO Unit) :=
   [("a task with a thread of its own queues one", fromAThreadOfItsOwn false), ("a task with a thread of its own queues one and waits for it", fromAThreadOfItsOwn true),
     ("the same while a task of the queue runs", whileOneIsBusy), ("a task of the queue queues one", fromTheQueue false),
-    ("a task of the queue queues one and waits for it", fromTheQueue true)]
+    ("a task of the queue queues one and waits for it", fromTheQueue true),
+    ("one was queued before, while two of the queue run", queuedBefore true),
+    ("one was queued before, and the two that run wait for it", queuedBefore false)]
 
 /-- What the child says until it's over, or is ended. -/
 partial def reads (out : IO.FS.Handle) (told : String → IO Unit) : IO Unit := do

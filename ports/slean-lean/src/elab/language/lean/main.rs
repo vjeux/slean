@@ -876,7 +876,7 @@ fn parse_cmd(command: ToParse, sync: bool, ctx: &LeanProcessingContext) -> Optio
     if old_q.is_none() && !unwanted() {
         let mut next = None;
         let spliced =
-            crate::reuse::batch::try_splice(&parser_state, &cmd_state, ctx, &cmds, |start| {
+            crate::reuse::batch::try_splice(&parser_state, &cmd_state, ctx, &cmds, &mut |start| {
                 let prom = next.insert(new_promise::<CommandParsedSnapshot>());
                 snapshot_task(
                     LOption::none(),
@@ -1373,7 +1373,7 @@ impl Reports {
 
 /// spec 043 FR21: what a command of an earlier version of the file left when its linters were about to start
 /// (moved onto this one's text), and its recording.
-pub(crate) struct GivenBack {
+pub struct GivenBack {
     pub left: lean_types::lean::elab::command::State,
     pub rec: std::sync::Arc<slean_record::Recording>,
     /// What it leaves in this version: the commands below take their names' numbers from there. (Its linters take theirs from `left`, behind those that the
@@ -1408,7 +1408,7 @@ struct Elaboration {
 /// spec 043 FR21: `cmd`, a command of an earlier version (moved onto the text of `ctx`), given back but for its
 /// linters, which run again: they see the state of the process as it is now, as they do in Lean, which
 /// elaborates the command again. `before` is the state before it, `cmds` the commands.
-pub(crate) fn lint_again(
+pub fn lint_again(
     cmd: CommandParsedSnapshot,
     given: GivenBack,
     begin_pos: PosRaw,

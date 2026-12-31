@@ -130,6 +130,35 @@ fn every_constant_of_the_library_has_its_value() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 035 FR10: what `lean` answers whoever asks for one of the names that official Lean's shared libraries have. Asking for all of them takes 50 s, so of the functions and the initializers
+/// every 100th is asked for here (`lean --slean-library-asked LIB` alone asks for all), those that slean has as native code and those that it hasn't, of `Lean` and of Lake, which `lean`
+/// hides; and each constant, those of Lake's that an initializer sets once that has run.
+#[test]
+fn each_name_of_official_leans_libraries_has_an_answer() {
+    let Some(slean) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let mut lean = Command::new(slean.join("bin/lean"));
+    let asked = lean
+        .arg("--slean-library-asked")
+        .arg(slean.join("lib/lean"));
+    let ran = asked.arg("100").output().unwrap();
+    let said = String::from_utf8_lossy(&ran.stdout);
+    let lines: Vec<&str> = said.lines().collect();
+    let why = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success() && lines.len() == 3, "{said}{why}");
+    let counts = |line: &str| {
+        let all = line.split(' ').filter_map(|n| n.parse::<usize>().ok());
+        all.collect::<Vec<_>>()
+    };
+    // (how many, how many slean has itself, and how many nobody has set: the attributes and extensions of Lake's, and what's in two modules of `Std` that neither `lean` nor Lake
+    // imports, until these are initialized)
+    let [functions, before, after] = [lines[0], lines[1], lines[2]].map(counts);
+    assert!(functions[0] > 2_000 && functions[1] > 400, "{said}");
+    assert!(before[0] > 9_000 && before[2] >= 30, "{said}");
+    assert!(after[0] == before[0] && after[2] == 0, "{said}");
+}
+
 /// spec 035 FR10: a program that an older slean linked can have constants in its shim which this library wouldn't compute: up to 1.22.0
 /// those of `Init` and `Std`, and up to 1.24.0 some of `Lean`'s. So it doesn't start, and says which name the library lacks: that by which
 /// such a shim tells of itself. Here a program that does so runs with a library that has the name, as the one had that it was linked with,

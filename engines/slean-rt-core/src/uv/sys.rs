@@ -5,6 +5,7 @@
 
 use super::UV_ENOENT;
 use core::ffi::{CStr, c_int};
+use slean_base::sync::Mutex;
 
 #[cfg(unix)]
 pub type Gid = libc::gid_t;
@@ -58,7 +59,7 @@ pub struct InterfaceAddress {
 }
 
 /// The process's title, once there is one.
-static TITLE: slean_base::sync::Mutex<Option<Title>> = slean_base::sync::Mutex::new(None);
+pub static TITLE: Mutex<Option<Title>> = Mutex::new(None);
 
 /// The priority that Windows has for `priority`: it knows six classes, for each of which libuv has one number (`uv_os_setpriority`, `uv_os_getpriority`).
 #[cfg(any(windows, test))]
@@ -379,7 +380,7 @@ mod unix_imp {
         };
         // SAFETY: `t` is writable for `clock_gettime`.
         if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) } != 0 {
-            std::process::abort();
+            slean_os::abort();
         }
         t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
     }
@@ -750,21 +751,21 @@ mod unix_imp {
         }
     }
 
-    pub fn get_process_title() -> Result<Vec<u8>, c_int> {
-        let g = TITLE.lock().unwrap();
+    pub fn get_process_title(title: &Mutex<Option<Title>>) -> Result<Vec<u8>, c_int> {
+        let g = title.lock().unwrap();
         let Some(pt) = g.as_ref() else {
             return Err(crate::uv::UV_ENOBUFS);
         };
-        // SAFETY: `pt.str..pt.str+pt.len` is the process argv buffer owned by `TITLE`.
+        // SAFETY: `pt.str..pt.str+pt.len` is the process argv buffer owned by `title`.
         Ok(unsafe { core::slice::from_raw_parts(pt.str as *const u8, pt.len) }.to_vec())
     }
 
-    pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
-        let mut g = TITLE.lock().unwrap();
+    pub fn set_process_title(title: &Mutex<Option<Title>>, to: &CStr) -> Result<(), c_int> {
+        let mut g = title.lock().unwrap();
         let Some(pt) = g.as_mut() else {
             return Err(crate::uv::UV_ENOBUFS);
         };
-        let t = title.to_bytes();
+        let t = to.to_bytes();
         let mut len = t.len();
         if len >= pt.cap {
             len = pt.cap.saturating_sub(1);
@@ -819,7 +820,7 @@ mod unix_imp {
 #[cfg(windows)]
 mod win_imp {
     use super::*;
-    use crate::uv::{UV_EINVAL, UV_ENOBUFS, UV_ENOSPC};
+    use crate::uv::{UV_EINVAL, UV_ENOSPC};
     use crate::win_errors::uv_errno;
     use core::ffi::c_char;
 
@@ -1418,26 +1419,22 @@ mod win_imp {
         argv
     }
 
-    /// `uv_get_process_title`: the title that was set, or the program's path, with place for 511 bytes.
-    pub fn get_process_title() -> Result<Vec<u8>, c_int> {
-        let set = TITLE.lock().unwrap().clone();
-        let title = set.map_or_else(exepath, Ok)?;
-        match title.len() {
-            ..512 => Ok(title),
-            _ => Err(UV_ENOBUFS),
-        }
+    /// `uv_get_process_title`: the title that was set, or the program's path (whatever title the console has).
+    pub fn get_process_title(title: &Mutex<Option<Title>>) -> Result<Vec<u8>, c_int> {
+        let set = title.lock().unwrap().clone();
+        set.map_or_else(exepath, Ok)
     }
 
-    pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
+    pub fn set_process_title(title: &Mutex<Option<Title>>, to: &CStr) -> Result<(), c_int> {
         use std::os::windows::ffi::OsStrExt as _;
         // (Windows has so many letters of it at most, `MAX_TITLE_LENGTH`)
-        let title_of = in_utf16(title)?;
-        let units: Vec<u16> = title_of.encode_wide().take(8191).chain([0]).collect();
+        let letters = in_utf16(to)?;
+        let units: Vec<u16> = letters.encode_wide().take(8191).chain([0]).collect();
         // SAFETY: it ends with a zero.
         if unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(units.as_ptr()) } == 0 {
             return Err(err_of(std::io::Error::last_os_error()));
         }
-        *TITLE.lock().unwrap() = Some(title.to_bytes().to_vec());
+        *title.lock().unwrap() = Some(to.to_bytes().to_vec());
         Ok(())
     }
 

@@ -24,6 +24,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use slean_base::code_exts::CodeExt;
+use slean_base::name;
 use slean_base::part::Part;
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
 use slean_kernel_lean::headers::{ImportRead, Module};
@@ -371,6 +372,7 @@ pub(crate) fn write_module_as(
     read: Arc<ImportRead>,
 ) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
+    slean_rt::runs::asks_to_write(path.as_ref()).map_err(|why| user_error(&why))?;
     if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
             let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));
@@ -1422,7 +1424,7 @@ pub(crate) fn code_files_of(olean: &std::path::Path) -> Option<LArray<FilePath>>
     let files = Part::CODE.map(|part| part_beside(&olean, part));
     on_disk(&files[0]).then(|| LArray::from_vec(files.into()))
 }
-pub(crate) fn user_error(msg: &str) -> IoError {
+pub fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
 
@@ -1686,11 +1688,25 @@ fn modules_of(
 }
 
 /// The regions of an import that read `modules`, as its header has them: of all of these the module's parts, then of all their code's.
-fn regions_of(modules: &[ImportedModule]) -> impl Iterator<Item = &CompactedRegion> {
+pub(crate) fn regions_of(modules: &[ImportedModule]) -> impl Iterator<Item = &CompactedRegion> {
     use lean_types::lean::environment::ImportedModuleApi as _;
     let parts = modules.iter().flat_map(|m| m.parts().iter());
     let code = modules.iter().flat_map(|m| m.ir_parts().iter());
     parts.chain(code).map(|p| p.snd())
+}
+
+/// spec 033 FR15: whether an import of what `env` imports, made now, would read what that one has read: by an import's own walk. (A package can be in an earlier directory of the search path by now,
+/// or a module have files that it hadn't: neither is a change of any file that was read.) By olean/db.
+pub fn reads_the_same(env: &LeanEnvironment) -> bool {
+    let header = crate::env::environment::header(env);
+    let is_module = header.is_module();
+    let level = [OLeanLevel::Private, OLeanLevel::Exported][usize::from(is_module)];
+    let begun = crate::env::fs_view::begin_import(Whose::Sleans);
+    let none = ImportState::mk(HashMapExt::empty(), LArray::new());
+    let (imports, arts) = (header.imports(), Obj::boxed(0));
+    let (left, ended) = modules_of(imports, level, &arts, is_module, false, &none, begun);
+    let now = LArray::from_vec(regions_of(&whole_of(&left.came)).cloned().collect());
+    ended.is_ok() && crate::elab::import::has_read(env, &now) // not a Lean exception: an import's `IO` error, with which it would read something else
 }
 
 /// The import statements that `itself` says.
@@ -3181,10 +3197,6 @@ fn finalize_loop(
     notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::environment::ContextApi;
-    let init_attr = Name::str(
-        Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
-        lean_obj::LString::new("regularInitAttr"),
-    );
     notes.has(&opts);
     // Parallel import (crate::env::parallel_import): the imported states that slean's own functions make,
     // handed in before the first of them, each taken at its extension's index below.
@@ -3194,16 +3206,14 @@ fn finalize_loop(
             let has = |f: &ExtendBase| f.has_state_of(d, mods.len(), notes).is_some();
             from.is_some_and(has)
         };
-        crate::env::parallel_import::start(&at_first, for_good, &mut is_there, |j| {
+        let entries = |j| {
             let d = at_first.get(j).expect("in range");
-            let s = fpe_get_state(
-                EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
-                &env,
-            );
-            PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
-                .imported_entries()
-                .clone()
-        })
+            let s = fpe_get_state(EnvExtension::cast_ref(d.to_env_extension().as_obj()), &env);
+            let s = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s);
+            s.imported_entries().clone()
+        };
+        let whole = from.is_none().then_some(&env);
+        crate::env::parallel_import::start(&at_first, for_good, &mut is_there, entries, whole)
     });
     // spec 011 FR30: the extensions another import closure's modules registered keep their initial
     // states here
@@ -3231,14 +3241,7 @@ fn finalize_loop(
         let prev_size = persistent_env_extensions().len();
         let prev_attr_size = crate::env::attributes::get_num_builtin_attributes_impl()?;
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
-        let ext_idx = {
-            use lean_types::lean::environment::EnvExtensionApi;
-            descr
-                .to_env_extension()
-                .idx()
-                .to_u64()
-                .map_or(usize::MAX, |x| x as usize)
-        };
+        let ext_idx = crate::env::environment::extension_index(&descr).unwrap_or(usize::MAX);
         let sequential = || {
             crate::env::session_base::acting(|| {
                 let entries = s.imported_entries();
@@ -3266,7 +3269,7 @@ fn finalize_loop(
                 let entries = s.imported_entries();
                 let its = prefetch.as_mut().and_then(|p| p.take(&descr, entries));
                 let ((r, acted), of) = match (its, crate::env::parallel_import::goes_by(&descr)) {
-                    (None, Some(GoesBy::More(references))) => {
+                    (None, Some(GoesBy::More(references, _))) => {
                         crate::env::made_of::making(&references, sequential)
                     }
                     (its, goes_by) => (
@@ -3289,7 +3292,7 @@ fn finalize_loop(
             slot,
             &AsyncMode::sync(),
         );
-        if descr.name() == &init_attr {
+        if lean_types::names::is(descr.name(), name!("Lean.regularInitAttr")) {
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later
             // (user-defined) extensions use the declarations they initialize
             crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts.clone())?;

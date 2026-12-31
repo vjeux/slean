@@ -381,7 +381,7 @@ pub(crate) const TABLE: Table = &[
     ),
     ("proof-cache-check", Full(Lake, 4, Cycle)),
     ("errors-alone --toolchain {toolchain}", Full(Lake, 1, Cycle)),
-    ("verify-batch test --slean {lean}", Full(Lake, 1, Cycle)),
+    ("slean-check test --slean {lean}", Full(Lake, 1, Cycle)),
     ("repl diff --repl {repl}", Full(Lake, 3, Release)),
     // slean's own code. The sources first: they are quick, need no build, and what they find is mostly a line. (`pre-push` asks these of
     // each author's commits, `other-systems` where a line can be right on one system alone; two that pass by themselves can fail together.)
@@ -443,7 +443,8 @@ pub(crate) const TABLE: Table = &[
         "canary --memcheck --slean {memcheck}",
         Full(Code, 13, Release),
     ),
-    ("session-stress --tsan", Full(Code, 15, Release)),
+    // (Until Dec 30, 2026 before a release alone. `92f2eb079d` and `d321266c25`, both of that day, had it red, and nobody had asked it of them.)
+    ("session-stress --tsan", Full(Code, 15, Cycle)),
     ("stage5-ratchet", PRE_PUSH),
     // What measures. (`elab-smoke` goes by the clock: 13 s with nothing beside it, and red over 15. `pre-push` asks it first of all, where it has the time.)
     ("startup", Full(Alone, 1, Cycle)),
@@ -629,6 +630,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "crate-tests",
         " --incr-load=stock A.lean: runs on another toolchain: ",
     ),
+    // The files of slean-cli's tests/checks that end official Lean's process so, too: the test asks that no other of them does (spec 033 FR2).
+    (
+        "crate-tests",
+        " --alone --worker -: ended by a signal: a segmentation fault",
+    ),
+    ("crate-tests", " --alone --worker -: stack overflow: "),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
@@ -665,15 +672,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " names_past_every_array.lean: INTERNAL PANIC: out of memory",
     ),
-    // Both once more where all files are one batch of `verify-batch --strict` (spec 040 FR124): the process that has the file ends, and
-    // what the batch says of each file is compared.
+    // Both once more where all files are one batch of `slean check --strict` (spec 040 FR124): the process that has the file ends, first the one that it
+    // shares with others and then one of its own, and what the batch says of each file is compared.
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: Nat.shiftl exponent is too big",
+        " --worker -: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
     (
         "oracle soundness-corpus",
-        " verify-batch --worker - --forbid-axioms --kernel-replay: INTERNAL PANIC: out of memory",
+        " --worker -: INTERNAL PANIC: out of memory",
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
@@ -706,6 +713,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
         " json_exponent_past_a_word.lean: INTERNAL PANIC: Nat.pow exponent is too big",
     ),
     ("oracle slean-tests", " process_end_prog.lean "),
+    // The marked values that linear_mark_just_in_time.lean has its own `lean --run` copy (spec 010 FR70).
+    ("oracle slean-tests", " linear_mark_just_in_time_prog.lean "),
     ("oracle slean-tests", "/Down.lean: stack overflow: "),
     (
         "oracle slean-tests",
@@ -754,10 +763,7 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // (with nothing asked, a `repl` ends as its worker did)
     ("stale-code-check", "/bin/repl: ended by a signal"),
     // The file that brings its worker down, which the others don't notice.
-    (
-        "verify-batch test",
-        " verify-batch --worker -: stack overflow: ",
-    ),
+    ("slean-check test", " --worker -: stack overflow: "),
 ];
 
 /// What was found of a check.
@@ -1227,12 +1233,13 @@ enum Asks {
 
 /// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't. (Dec 29, 2026: `slean-olean-abi` was missing, and
 /// perf-corpus-lake's test of an import that others helped, which is slean-cli's, would not have run at a landing that changes the reader alone.)
-const IN_THE_PROGRAM: [&str; 6] = [
+const IN_THE_PROGRAM: [&str; 7] = [
     "lean-obj",
     "slean-ir",
     "slean-lean",
     "slean-olean",
     "slean-olean-abi",
+    "slean-reuse",
     "slean-rt-core",
 ];
 

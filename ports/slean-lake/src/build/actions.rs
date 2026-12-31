@@ -10,7 +10,7 @@
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in};
+use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in, proc_unnamed};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
@@ -237,17 +237,29 @@ impl Own {
         }
         let is_of_before =
             self.is_there && std::fs::read(&self.path).is_ok_and(|text| text == OF_BEFORE);
+        let mut along = Some(Vec::new());
         if made.is_err() {
             if self.is_there && !is_of_before {
                 let _ = std::fs::remove_file(at);
             }
-        } else if is_of_before || !self.is_alone() || self.is_named_in_its_file() {
+        } else {
+            along = self
+                .along()
+                .filter(|_| !is_of_before && !self.is_named_in_its_file());
+        }
+        let Some(along) = along else {
             log.cut(from);
             return None;
-        }
+        };
         log.says(from, &self.more, "");
         Some(made.and_then(|r| {
-            let put = || replace::place_or_same(&self.path, at);
+            // (a program's shims first: whoever starts it finds them)
+            let put = || {
+                for file in along {
+                    replace::replace_other(&file, &at.with_file_name(file.file_name().unwrap()))?;
+                }
+                replace::place_or_same(&self.path, at)
+            };
             let put = match goes.take() {
                 Some(goes) => goes.replaced_by(put),
                 None => put(),
@@ -257,13 +269,23 @@ impl Own {
         }))
     }
 
-    /// Whether the file is there, and no other that the tool wrote.
-    fn is_alone(&self) -> bool {
-        let there = self
-            .dir
-            .as_ref()
-            .and_then(|dir| std::fs::read_dir(dir).ok());
-        self.path.is_file() && there.is_none_or(|files| files.count() == 1)
+    /// What was put beside the file: a program's shims (spec 035 FR10), whose names go by what's in them. None where the file isn't there, or the tool wrote another one, which may
+    /// go by its name.
+    fn along(&self) -> Option<Vec<PathBuf>> {
+        if !self.path.is_file() {
+            return None;
+        }
+        let there = self.dir.as_ref().map(std::fs::read_dir);
+        let mut along = Vec::new();
+        for file in there.into_iter().flatten().flatten().flatten() {
+            let file = file.path();
+            if slean_ir::jit::shim::is_an_exe_shim(&file) {
+                along.push(file);
+            } else if file != self.path {
+                return None;
+            }
+        }
+        Some(along)
     }
 
     /// Whether the file has its directory's name in it: with `--coverage` an object says where to write what it counts, and a library on a Mac says where it lies itself,
@@ -474,9 +496,46 @@ pub fn compile_static_lib(
         args.push(s(lib));
         let files: Vec<String> = o_files.iter().map(s).collect();
         args.extend(mk_args_in(log, lib, files.iter().map(String::as_str))?);
-        let made = proc_in(log, &spawn(&s(&ar), args, vec![]), false, &LOption::none());
+        let (ar, command) = (s(&ar), spawn(&s(&ar), args, vec![]));
+        let made = if slean_os::AR_READS_A_LIST {
+            proc_in(log, &command, false, &LOption::none())
+        } else {
+            // (the log says the command that stock Lake runs, whose own archiver reads such a list on macOS, too)
+            log.push(TRACE, &cmd_log(&command));
+            archive(log, (&ar, &s(lib)), &files, slean_os::room_for_arguments())
+        };
         archived(log, lib, made)
     })
+}
+
+/// Has the archiver `ar` make the archive `lib` of `files`, whose names it's given itself: as many at a time as have `room` in a command.
+fn archive(
+    log: &mut Log,
+    (ar, lib): (&str, &str),
+    files: &[String],
+    room: usize,
+) -> Result<(), Failed> {
+    // (it makes none of nothing, which stock Lean's does)
+    if files.is_empty() {
+        let none = std::fs::write(lib, b"!<arch>\n");
+        let why = |e| IoError::user_error(LString::new(&format!("{lib}: {e}")));
+        return log.io(none.map_err(why));
+    }
+    let mut left = files;
+    while !left.is_empty() {
+        let mut size = 0;
+        let fits = left.iter().take_while(|file| {
+            size += file.len() + 1 + size_of::<usize>();
+            size <= room
+        });
+        let (now, later) = left.split_at(fits.count().max(1));
+        // (`q` puts each behind what's there, also one that's called as another. Beside an `s` or an `S` it doesn't for GNU's, but the table of all that they define is made without.)
+        let args = ["qc", lib].map(String::from).into_iter();
+        let args = args.chain(now.iter().cloned()).collect();
+        proc_unnamed(log, &spawn(ar, args, vec![]))?;
+        left = later;
+    }
+    Ok(())
 }
 
 fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
@@ -716,7 +775,12 @@ pub(crate) fn write_setup(
         true => LString::new(&slean_base::made::signed(text.as_str())),
         false => text,
     };
-    slean_init::system::init::system::io::write_file(file, &text).map(|_| text)
+    // (what a build that was stopped just then has left goes with an hour, as a pack's does)
+    let at = file.to_string();
+    if let Some(dir) = std::path::Path::new(at.as_str()).parent() {
+        super::native_slean::clear_once(dir);
+    }
+    crate::util::io::write_text(file, &text).map(|()| text)
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -779,16 +843,15 @@ pub(crate) fn compile_lean_module_at(
         let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
             Some(o) if native => {
-                for f in crate::build::native_slean::left_of_before(
+                let left = crate::build::native_slean::left_of_before(
                     &o,
                     &setup_file,
                     &slean_base::part::Part::LEVELS,
-                ) {
-                    // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
-                    // is cleared there.
-                    if slean_pack::lake_traces::clear(&f) {
-                        continue;
-                    }
+                );
+                // spec 017 FR77: the setup file is replaced as a whole, since the `lean` of another build may be about to read it; and what a pack says that's
+                // there by now is another build's.
+                let setup = std::path::PathBuf::from(s(&setup_file));
+                for f in left.into_iter().filter(|f| *f != setup) {
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
@@ -1068,6 +1131,52 @@ pub(crate) fn spawn_args(cmd: &str, args: Vec<String>) -> SpawnArgs {
 mod tests {
     use super::*;
 
+    /// spec 035 FR4: an archiver that reads no list of its files, as macOS' own, makes the same archive of them where they're more than a command can name at once: all of them, in their order, two of one name both,
+    /// and a program is linked with what they define. Of no file it's an empty one, as stock Lean's makes it.
+    #[test]
+    #[cfg(unix)]
+    fn an_archive_is_made_in_as_many_parts_as_it_takes() {
+        let dir = std::env::temp_dir().join(format!("slean-archive-{}", std::process::id()));
+        let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+        let runs = |program: &str, args: &[&str]| {
+            let out = std::process::Command::new(program).args(args).output();
+            let out = out.unwrap();
+            let said = String::from_utf8_lossy(&out.stdout).into_owned();
+            assert_eq!(out.status.code(), Some(0), "{program} {args:?}: {out:?}");
+            said
+        };
+        let mut objects = Vec::new();
+        for (n, name) in ["a/Basic", "b/Basic", "Last"].into_iter().enumerate() {
+            let (source, object) = (at(&format!("{name}.c")), at(&format!("{name}.o")));
+            std::fs::create_dir_all(Path::new(&source).parent().unwrap()).unwrap();
+            std::fs::write(&source, format!("int f{n}(void) {{ return {n} + 1; }}\n")).unwrap();
+            runs("cc", &["-c", "-o", &object, &source]);
+            objects.push(object);
+        }
+        let main = "int f0(void), f1(void), f2(void);\nint main(void) { return f0() + f1() + f2() - 6; }\n";
+        std::fs::write(at("main.c"), main).unwrap();
+        // (all at once; one by one, as no two have room)
+        for room in [slean_os::room_for_arguments(), 1] {
+            let lib = at(&format!("lib{room}.a"));
+            let mut log = Log::of(LArray::<Obj>::new().into_obj());
+            assert!(archive(&mut log, ("ar", &lib), &objects, room).is_ok());
+            assert_eq!(log.pos(), 0, "nothing said");
+            let members = runs("ar", &["t", &lib]);
+            let members = members.lines().filter(|m| !m.starts_with("__.SYMDEF"));
+            assert_eq!(
+                members.collect::<Vec<_>>(),
+                ["Basic.o", "Basic.o", "Last.o"]
+            );
+            runs("cc", &["-o", &at("main"), &at("main.c"), &lib]);
+            runs(&at("main"), &[]);
+        }
+        let none = at("none.a");
+        let mut log = Log::of(LArray::<Obj>::new().into_obj());
+        assert!(archive(&mut log, ("ar", &none), &[], 1).is_ok());
+        assert_eq!(std::fs::read(none).unwrap(), b"!<arch>\n");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// spec 017 FR77: a file that Lake is to take away first is none to the tool, and stands there for everybody else until the new one takes its place; where the tool fails,
     /// or does nothing, it's gone. (Red first: it was gone all the while that the tool ran.)
     #[test]
@@ -1174,7 +1283,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-tools-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for writes in [Writes::OneFile, Writes::Others, Writes::ByItsName] {
-            let at = dir.join("made/a.o");
+            let at = dir.join("made").join("a.o");
             let name = at.to_str().unwrap();
             let there = || std::fs::read_to_string(&at).ok();
             let all = || {
@@ -1254,6 +1363,24 @@ mod tests {
                 assert_eq!(all(), ["a.o", "a.o.d", "a.o.rsp"]);
                 let other = std::fs::read_to_string(format!("{name}.d")).unwrap();
                 assert_eq!(other, name);
+                // a program with its shim, which comes along: it's made once (red first: twice, wherever a shim is a file of its own)
+                let (shim, runs) = ("SleanExeShim_0f.dll", std::cell::Cell::new(0));
+                assert!(make(&|out| {
+                    runs.set(runs.get() + 1);
+                    assert_ne!(out, name);
+                    write(out, "a program");
+                    write(
+                        &Path::new(out).with_file_name(shim).to_string_lossy(),
+                        "its shim",
+                    );
+                    true
+                }));
+                assert_eq!((runs.get(), there().as_deref()), (1, Some("a program")));
+                assert_eq!(all(), ["SleanExeShim_0f.dll", "a.o", "a.o.d", "a.o.rsp"]);
+                assert_eq!(
+                    std::fs::read_to_string(at.with_file_name(shim)).unwrap(),
+                    "its shim"
+                );
             }
             std::fs::remove_dir_all(&dir).unwrap();
         }

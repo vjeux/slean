@@ -1010,8 +1010,9 @@ fn decided(
         return again(why);
     }
     let saved = crate::build::common::saved(text);
-    if !saved.is_some_and(|saved| crate::build::common::same_but_imports(&saved, dep_trace)) {
-        return again("something else than its imports is another");
+    let needs = crate::build::library::extra_dep_caption(field(of.0, 0));
+    if !saved.is_some_and(|saved| crate::build::common::same_but_asked(&saved, dep_trace, &needs)) {
+        return again("something else than its imports and what its library needs is another");
     }
     let Some(given) = Given::of(jm, of, args) else {
         return again(
@@ -1058,7 +1059,7 @@ fn decided(
 /// What's another now of that which a run asked outside Lean, whose record is `record`.
 fn moved(jm: &JobM<'_>, record: &Record<Id>) -> Option<String> {
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    record.moved(&dir, &|name| variable(jm, name))
+    record.moved(&dir, &|name| variable(jm, name), &slean_rt::io::is_served)
 }
 
 /// Why a module that's given `rows` runs again, whose last run left the record `record`, where `below` are the versions since then, each with the place of its

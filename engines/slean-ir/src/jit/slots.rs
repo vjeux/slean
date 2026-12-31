@@ -727,7 +727,8 @@ mod tests {
     }
 
     const WAYS: usize = 8;
-    const VALUES: usize = 9;
+    /// (more than any system has a called function keep for its caller: 10 registers of ARM64, 8 of Windows)
+    const VALUES: usize = 24;
 
     /// How many slots a function has with as many ways that meet at last, each of which keeps as many values across a call and gives others
     /// on, by the quick allocator or the thorough one, and afterwards. What is compiled is right by the check of registers, and each fault

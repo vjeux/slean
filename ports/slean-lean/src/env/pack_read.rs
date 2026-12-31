@@ -36,11 +36,13 @@ use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
+use slean_rt::containers::id_memo::{IdMemo, id_memoized};
 use slean_rt::containers::walked::Unsure;
 use slean_rt::making::{Of, closed_of, closed_of_each};
 use slean_rt::turns::{Turn, Turns};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -67,6 +69,8 @@ pub struct PackMat {
     region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
     /// So many of its expressions, the first ones, are made with their constants all the same ([`made_at_the_import`]).
     at_import: u32,
+    /// Whether it's a thread's own ([`own_pack`]), and not an import's.
+    is_own: bool,
 }
 
 /// spec 017 FR83: the region of the pack at `path`, the process's one. `None`: its terms are all made at the import, and the log says why.
@@ -146,19 +150,12 @@ fn beside(path: &Path, pack: &Arc<Pack>) -> Option<slean_pages::Beside> {
     let all = PackMat::with_region(path, pack.clone(), false, None.into()).ok()?;
     let [_, _, nats, mdatas, _] = TermTables::of(pack).ok()?.side_counts();
     // (each is kept for good, and nothing it holds is in the region)
-    let kept = |o: Obj| {
-        o.mark_persistent();
-        o.addr()
-    };
     let made = all.with(|b| {
-        Ok(slean_pages::Beside {
-            nats: (0..nats)
-                .map(|i| Ok(kept(b.big_nat(i)?.into_obj())))
-                .collect::<Result<_, Error>>()?,
-            mdatas: (0..mdatas)
-                .map(|i| Ok(kept(b.mdata(i)?.into_obj())))
-                .collect::<Result<_, Error>>()?,
-        })
+        let nats = (0..nats).map(|i| Ok(b.big_nat(i)?.as_obj().addr()));
+        let nats = nats.collect::<Result<_, Error>>()?;
+        let mdatas = (0..mdatas).map(|i| Ok(b.mdata(i)?.as_obj().addr()));
+        let mdatas = mdatas.collect::<Result<_, Error>>()?;
+        Ok(slean_pages::Beside { nats, mdatas })
     });
     made.ok()
 }
@@ -594,37 +591,35 @@ fn waiting(is: impl Fn(&Deferred) -> bool) -> Vec<&'static Deferred> {
     waiting
 }
 
-/// spec 017 FR72: Lean code is given `state`, what an extension keeps in an environment. If it's one with every module's entries, those that
-/// wait are built, and so is a map that's made of them.
-pub fn build_in_state(state: &Obj) {
+thread_local! {
+    /// The arrays of all modules' entries that this thread has looked through ([`build_in_state`]).
+    static LOOKED_THROUGH: RefCell<IdMemo<()>> = const { RefCell::new(IdMemo::new()) };
+}
+
+/// spec 017 FR72: Lean code is given `state`, what an extension keeps in an environment, or, where it's not the `whole`, what the extension has made of its entries, and not these. What waits in that is
+/// built: a map that's made of the entries, and all modules' entries. One look at the array that has these is enough: what's built never waits again, and nobody changes an array that somebody else has,
+/// too (proofs/StatesMadeWhenAsked.lean, `same_with_one_look`).
+pub fn build_in_state(state: &Obj, whole: bool) {
     if let Some(map) = map_in(state) {
         lean_obj::later::made(map);
     }
-    if WAITING.load(std::sync::atomic::Ordering::Acquire) != 0
-        && let Some(entries) = imported_in(state)
-    {
-        build_each(entries.there().iter().map_while(an_array));
+    let entries = [handed_on_in, imported_in][usize::from(whole)](state);
+    let entries = entries.filter(|_| WAITING.load(std::sync::atomic::Ordering::Acquire) != 0);
+    let Some(entries) = entries else { return };
+    let look = || build_each(entries.there().iter().map_while(an_array));
+    // (one that nobody else has can be changed in its place, so it stays alone and is looked through each time)
+    match entries.as_obj().is_exclusive() || entries.may_wait() {
+        true => look(),
+        false => id_memoized(&LOOKED_THROUGH, &Obj::boxed(0), entries.as_obj(), look),
     }
 }
 
-/// spec 017 FR72: Lean code is given what the extension of `state` has made of its entries, and not these: a map that's made of them is made, and they are built where they are that.
-pub fn build_what_it_made(state: &Obj) {
-    if let Some(map) = map_in(state) {
-        lean_obj::later::made(map);
-    }
-    if WAITING.load(std::sync::atomic::Ordering::Acquire) != 0
-        && let Some(entries) = handed_on_in(state)
-    {
-        build_each(entries.there().iter().map_while(an_array));
-    }
-}
-
-/// [`build_what_it_made`], for the function `f`, which is about to be given that. (Not for slean's own, which asks for what waits: a copy of a function is added to the copies that a file has
+/// [`build_in_state`], for the function `f`, which is about to be given what was made. (Not for slean's own, which asks for what waits: a copy of a function is added to the copies that a file has
 /// without a look at those of its imports.)
 pub fn build_what_it_made_for(f: &Obj, state: &Obj) {
     let map_waits = || map_in(state).is_some_and(|map| !lean_obj::later::is_made(map));
     if (map_waits() || handed_on_in(state).is_some()) && !lean_obj::states::is_own_through(f) {
-        build_what_it_made(state);
+        build_in_state(state, false);
     }
 }
 
@@ -863,8 +858,7 @@ impl Deferred {
     }
 }
 
-/// What `f` makes of the pack `pack`, at `path`, for who asks after an import: by this thread's own [`PackMat`] of it, outside the heartbeats of who asks. Nobody can write there once he has it (spec 003
-/// FR33). `None` where its tables can't be read.
+/// What `f` makes of the pack `pack`, at `path`, by this thread's own [`PackMat`] of it, for who asks after an import, whose heartbeats it isn't: closed by then (spec 003 FR33). `None` where its tables can't be read.
 fn with_own<T>(path: &Path, pack: &Arc<Pack>, f: impl FnOnce(&PackMat) -> T) -> Option<T> {
     let own = own_pack(path, pack)?;
     let made = outside_heartbeats(|| f(&own));
@@ -1107,7 +1101,7 @@ impl<T: lean_obj::Value> Table<T> {
     fn set(&mut self, i: usize, v: T) -> T {
         match self {
             Table::Local(l) => {
-                v.as_obj().mark_persistent();
+                let v = T::from_obj(v.into_obj().kept());
                 if let Some(slot) = l.get_mut(i) {
                     *slot = Some(v.clone());
                 }
@@ -1156,7 +1150,8 @@ impl<T: lean_obj::Value> Shared<T> {
 
     /// Row `i`'s object `v` stored: `v` itself, unless another thread stored the row first.
     fn set(&self, i: usize, v: T) -> T {
-        v.as_obj().mark_persistent();
+        slean_rt::making::stores();
+        let v = T::from_obj(v.into_obj().kept());
         match lean_obj::Persistent::of(&v).and_then(|p| self.0.set(i, p)) {
             Some(s) if s.get().as_obj().addr() != v.as_obj().addr() => s.to_owned(),
             _ => v,
@@ -1435,7 +1430,7 @@ impl Constants {
         }
     }
 
-    /// The constant of the row `row`, if it was made. (Whoever looks into it has it given, [`Constants::is_given`]: another thread may store it once more until then, [`lean_obj::PersistentCell::stored`].)
+    /// The constant of the row `row`, if it was made. (Whoever looks into it has it given, [`Constants::is_given`]: another thread may store it once more until then, and none after that, [`slean_rt::making`].)
     #[inline]
     fn get(&self, row: u32) -> Option<&ConstantInfo> {
         (self.consts.0.stored(row as usize)).map(lean_obj::Persistent::get)
@@ -1557,10 +1552,11 @@ impl PackMat {
             index: std::cell::OnceCell::new(),
             region,
             at_import,
+            is_own: !allow_shared,
         })
     }
 
-    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64).
+    /// `f` with a builder over this pack (one at a time), in the persistent heap (spec 010 FR64), or, by a thread's own, with each row at its place for good ([`slean_rt::for_good`]). Who hands out a row waits for `f`.
     fn with<T>(&self, f: impl FnOnce(&mut Builder<'_>) -> Result<T, Error>) -> Result<T, Error> {
         let mut memo = self.memo.borrow_mut();
         let mut b = Builder {
@@ -1572,17 +1568,16 @@ impl PackMat {
             built: Vec::new(),
             vscratch: Default::default(),
         };
-        slean_rt::alloc::persistent_of(made_of(&self.pack.key()), || f(&mut b))
+        let of = made_of(&self.pack.key());
+        if self.is_own && slean_rt::for_good::is_there() {
+            return slean_rt::making::makes(of, || f(&mut b));
+        }
+        slean_rt::alloc::persistent(of, || f(&mut b))
     }
 
     /// Where the expression `e` is, a constant's type or its value, if that's made when it's read.
     fn region_with(&self, e: ExprId) -> Option<&'static slean_pages::Region> {
         (e.0 >= self.at_import).then(|| self.region())?
-    }
-
-    /// Whether a constant of it may have terms that nobody has read.
-    fn has_late_terms(&self) -> bool {
-        self.region.get().is_some_and(Option::is_some)
     }
 
     /// Where the terms of its constants are that are made when they're read.
@@ -2485,7 +2480,7 @@ impl Builder<'_> {
             .map_err(|e| bad(e.to_string()))?;
         let built = slean_leanobj::decl::constant_obj(ci.map(&mut OfConstant(self))?);
         // (a term that nobody has read is no object yet: what holds it is marked without a look at it)
-        if self.of.has_late_terms() {
+        if slean_rt::alloc::is_persistent_here() {
             built.as_obj().mark_persistent_over_late();
         }
         Ok((name, self.m.consts.set(id as usize, built)))
@@ -2527,7 +2522,7 @@ static KEPT: Shares<PartKey, (lean_obj::Persistent<Parts>, bool)> = Shares::new(
 
 /// Which pack is at `path`: what a process's built parts and open packs are kept by, so that a pack replaced since (a
 /// rebuilt module, an updated toolchain) is read again.
-pub(crate) fn pack_id(path: &Path) -> Option<Key> {
+pub fn pack_id(path: &Path) -> Option<Key> {
     crate::env::fs_view::pack(path).ok().map(|pack| pack.key())
 }
 
@@ -2581,7 +2576,7 @@ fn extend_kept(pack: &PackMat, row: u32, ir: bool, limit: usize) -> Result<Parts
         let more = pack.parts_of_range(row, ir, from, need)?;
         all.extend(more.iter().cloned());
     }
-    let parts = slean_rt::alloc::persistent_of(made_of(&id), || {
+    let parts = slean_rt::alloc::persistent(made_of(&id), || {
         let parts = LArray::from_vec(all);
         parts.as_obj().mark_persistent();
         parts

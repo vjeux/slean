@@ -1182,12 +1182,14 @@ fn errors_are_leans() {
         let missing = dir.join("missing.olean");
         let name = mk_str(missing.to_str().unwrap());
         let e = io_value(lean_compacted_region_read(name, deps)).unwrap_err();
+        // (there Lean says the system's number alone)
+        let why = match cfg!(windows) {
+            true => "2",
+            false => "No such file or directory",
+        };
         assert_eq!(
             e,
-            format!(
-                "failed to open file '{}': No such file or directory",
-                missing.display()
-            )
+            format!("failed to open file '{}': {why}", missing.display())
         );
         lean_dec(name);
         let garbage = dir.join("garbage.olean");
@@ -1289,10 +1291,12 @@ fn unchanged_regions_are_shared_by_their_reads() {
             lean_dec(pair);
             io_value(lean_compacted_region_free(region)).unwrap();
         }
-        // every read freed: the bytes stay, and the next read is given them
+        // every read freed: the bytes stay, and the next read is given them (on Windows they go with the last one, so that the program may write the file: they're put
+        // back into their place, spec 003 FR17)
         let (main, was) = (buffer(first[0].1), bytes(first[0].1));
         free(first);
         free(second);
+        #[cfg(unix)]
         assert!(
             std::slice::from_raw_parts(main, was.len()) == was,
             "a freed region's bytes as they were"

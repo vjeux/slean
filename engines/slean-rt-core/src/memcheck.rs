@@ -503,7 +503,7 @@ fn abort_with(mut out: String) -> ! {
     out.push_str("  this operation:\n");
     out.push_str(&format!("{}", slean_base::panic::backtrace()));
     slean_base::eprintln!("{out}");
-    std::process::abort()
+    slean_os::abort()
 }
 
 #[cfg(test)]

@@ -1091,6 +1091,7 @@ dependencies = [
  "slean-os",
  "slean-pack",
  "slean-record",
+ "slean-reuse",
  "slean-rt",
  "slean-term",
 ]
@@ -1114,6 +1115,7 @@ dependencies = [
  "slean-olean",
  "slean-olean-abi",
  "slean-pack",
+ "slean-reuse",
  "slean-rt",
  "slean-sat-lean",
  "slean-term",
@@ -1481,6 +1483,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-reuse"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "lean-obj",
+ "lean-types",
+ "slean-base",
+ "slean-init",
+ "slean-kernel-lean",
+ "slean-lean",
+ "slean-leanobj",
+ "slean-olean",
+ "slean-olean-abi",
+ "slean-pack",
+ "slean-record",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-rt"
 version = "0.0.0"
 dependencies = [
@@ -1549,6 +1570,7 @@ dependencies = [
 name = "slean-start"
 version = "0.0.0"
 dependencies = [
+ "slean-os",
  "windows-sys 0.61.2",
 ]
 
@@ -1568,8 +1590,8 @@ name = "slean-term"
 version = "0.0.0"
 dependencies = [
  "hashbrown 0.17.2",
- "libc",
  "slean-base",
+ "slean-os",
  "slean-test-env",
  "smallvec",
 ]

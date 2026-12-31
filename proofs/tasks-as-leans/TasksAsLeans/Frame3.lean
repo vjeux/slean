@@ -139,7 +139,7 @@ theorem step_frame (gi : s.Inv P) (n : i ≠ j) (e : Line.step P s i = some s1) 
             · cases e; exact Frame2.goes n _
             · simp only [Option.bind_eq_some_iff] at e
               obtain ⟨x2, _, e⟩ := e
-              cases e; exact (lk.trans (Frame2.goes n _)).trans Frame2.gives
+              cases e; exact lk.trans (Frame2.goes n _)
         case cancel t k =>
           simp only [Option.bind_eq_some_iff] at e
           obtain ⟨x, hx, e⟩ := e
@@ -165,7 +165,7 @@ theorem step_frame (gi : s.Inv P) (n : i ≠ j) (e : Line.step P s i = some s1) 
             · cases e; exact dies hx
             · simp only [Option.bind_eq_some_iff] at e
               obtain ⟨x2, hx2, e⟩ := e
-              cases e; exact (lk.trans (dies hx2)).trans Frame2.gives
+              cases e; exact lk.trans (dies hx2)
         case ret v =>
           split at e
           · cases e; exact Frame2.goes n _
@@ -187,10 +187,10 @@ theorem step_frame (gi : s.Inv P) (n : i ≠ j) (e : Line.step P s i = some s1) 
           let W : LSt M L V := ({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)
           have gW : W.GoodAt P [] loc1 := ⟨g1.mem, g1.nodup, g1.task, g1.own, g1.over, g1.promise, g1.dead, g1.nowhere, g1.there, g1.threads, g1.thread, g1.made⟩
           have fW : Frame2 j s.locked W := (Frame2.same' rfl rfl : Frame2 j s.locked ({ s.locked with shut := true } : LSt M L V)).trans (Frame2.goes n _)
-          exact ((lk.trans fW).trans (Frame2.starts gW)).trans Frame2.gives
+          exact (lk.trans fW).trans (Frame2.starts gW)
         case join k =>
           split at e
-          · cases e; exact (lk.trans (Frame2.goes n _)).trans Frame2.gives
+          · cases e; exact lk.trans (Frame2.goes n _)
           · cases e
 
 /-- **What a step of `w`'s leaves alone in a thread that isn't `w`.** -/
@@ -211,12 +211,9 @@ theorem moves_frame (g : s.Inv P) {w : Line.Who} (n : w ≠ .thread j) (e : Line
     cases hl : s.line with
     | nil => rw [hl] at e; cases e
     | cons x es => rw [hl] at e; cases e; exact Frame2.works1 gg hl
-  | gives =>
-    simp only [Line.moves] at e
-    unfold Line.ends at e
-    split at e
-    · cases e; exact Frame2.gives.trans (Frame2.same' rfl rfl)
-    · cases e
+  | gives i =>
+    obtain ⟨h, hi, ht, _, rfl⟩ := ends_is e
+    exact (Frame2.gives hi ht).trans (Frame2.same' rfl rfl)
 
 end Tasks.LSt
 

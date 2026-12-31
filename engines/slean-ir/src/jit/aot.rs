@@ -13,6 +13,7 @@ use crate::c_types::OfPackages;
 use crate::code::FxMap;
 use slean_base::name;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder, types};
@@ -300,7 +301,7 @@ pub fn named_as_closed_term(f: &Name) -> bool {
 }
 
 /// The bytes of a value of type `t` in a variable.
-fn size_of(t: &IrType) -> usize {
+pub(super) fn size_of(t: &IrType) -> usize {
     match cl_ty(t) {
         types::I8 => 1,
         types::I16 => 2,
@@ -1099,7 +1100,7 @@ fn compile_module(
     }
     // (of the code as Lean's compiler gives it: that's what the proof goes by, and what others get in the place of their calls)
     for f in &mut funcs {
-        if let Some(new) = jit.fields_taken(f) {
+        if let Some(new) = jit.taken_out(f, true) {
             *f = new;
         }
         if let Some(new) = jit.holding_more(f) {
@@ -1131,7 +1132,7 @@ fn compile_module(
             let made = || Some(Signature::new(rewritten.get(f)?.clone(), |_| false));
             let mut s = own::sig(&env.signature(f).or_else(made)?);
             s.untouched = batch.as_ref().map_or(Vec::new(), |b| b.of_function(f));
-            Some(s)
+            Some(Rc::new(s))
         };
         let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &sigs);
         closure_copies.retain(|c| kept.contains_key(c.name()));
@@ -1171,31 +1172,34 @@ fn compile_module(
         prepared.push(pf);
     }
 
-    // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
-    // call, inlined as loops (after the reference-count passes, none of which takes a join point
-    // jumping to itself).
-    if executable {
-        let at: FxMap<Name, Arc<Decl>> = prepared
-            .iter()
-            .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
-            .collect();
-        let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
-        let callee = |f: &Name| {
-            let d = at.get(f)?;
-            let Decl::Fdecl { body, .. } = &**d else {
-                return None;
-            };
-            (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
-                .then(|| d.clone())
+    // spec 046 FR15: the small loops calling nothing that the unit's functions call, inlined as
+    // loops (after the reference-count passes, none of which takes a join point jumping to itself).
+    // (A shim counts heartbeats. Those for objects that a function doesn't make any more go by variables of its own, numbers that nobody
+    // asks for: a loop that has some stays a call, and what takes out such numbers leaves a function with some alone.)
+    let counts = |pf: &PreparedFn| !executable && !pf.alloc_charges.is_empty();
+    let at: FxMap<Name, Arc<Decl>> = prepared
+        .iter()
+        .filter(|pf| !counts(pf))
+        .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
+        .collect();
+    let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
+    let callee = |f: &Name| {
+        let d = at.get(f)?;
+        let Decl::Fdecl { body, .. } = &**d else {
+            return None;
         };
-        for pf in &mut prepared {
-            if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
-                && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
+        (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
+            .then(|| d.clone())
+    };
+    for pf in &mut prepared {
+        if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
+            && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
+        {
+            pf.now = new;
+            if !counts(pf)
+                && let Some(new) = jit.answers_threaded(&pf.now)
             {
                 pf.now = new;
-                if let Some(new) = jit.answers_threaded(&pf.now) {
-                    pf.now = new;
-                }
             }
         }
     }
@@ -2319,7 +2323,7 @@ pub fn compile_modules(
                 }
             }
         }
-        Promises::of(&fns, &|f| env.signature(f).map(|d| own::sig(&d)))
+        Promises::of(&fns, &|f| env.signature(f).map(|d| Rc::new(own::sig(&d))))
     });
     let results = slean_base::desks::each(mods.len(), |i| {
         let out = dir.join(format!("{}.o", mods[i].name));
@@ -2511,7 +2515,7 @@ mod tests {
             })
         };
         let sigs = |_: &Name| {
-            Some(own::Sig {
+            Some(Rc::new(own::Sig {
                 params: vec![one()],
                 untouched: Vec::new(),
                 c: false,
@@ -2520,8 +2524,9 @@ mod tests {
                 held_ret: false,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let was: Vec<Arc<Decl>> = ["M.f", "M.g", "M.h"]
             .iter()

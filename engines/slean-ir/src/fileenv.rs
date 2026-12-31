@@ -1764,9 +1764,22 @@ impl FileEnv {
 
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().decl(o, Some(f.clone())))
+    }
+
+    /// The same without its body, which isn't read: it's `⊥` there ([`Decoder::without_body`]). So whoever goes through the signatures of all functions needs no stack for the
+    /// deepest body among them.
+    pub fn without_body(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().without_body(o, Some(f.clone())))
+    }
+
+    fn decl_by(
+        &self,
+        f: &Name,
+        read: impl FnOnce(AnyObj<'_>) -> crate::decode::Result<Decl>,
+    ) -> Option<Result<Decl, String>> {
         self.find(f).map(|(m, p)| {
-            let decl = |o: AnyObj<'_>| Decoder::new().decl(o, Some(f.clone()));
-            let d = self.mods[m].img.read(p, decl);
+            let d = self.mods[m].img.read(p, read);
             d.map(|d| d.as_in_c(&|c| self.constructor(c)))
         })
     }
@@ -1874,7 +1887,7 @@ impl Env for FileEnv {
         self.attrs_of(f)?.exports.get(f).cloned()
     }
 
-    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes<'_>) {
         if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
             crate::jit::compile_hot(me, code, known);
         }
@@ -2201,10 +2214,13 @@ run_meta do
         let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
         assert!(!Arc::ptr_eq(a.mods[0].image(), c.mods[0].image()));
         assert_eq!(a.num_decls(), c.num_decls());
-        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.)
-        slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
-        let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
-        assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.) Windows lets nobody do that while it's mapped.
+        #[cfg(unix)]
+        {
+            slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
+            let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+            assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        }
         // Kept only while an environment holds it.
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));

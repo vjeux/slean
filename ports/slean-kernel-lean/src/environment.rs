@@ -544,11 +544,25 @@ pub fn note_import(env: &KernelEnvironment, read: Arc<ImportRead>) {
 
 /// What a snapshot has to say of the environments that lie in it (spec 014 FR98), whose header's are `headers`, one for each scope: of each
 /// one that the kernel took constants into, over the imported ones that a header's has, and that somebody has still, the digest of its
-/// constants. `None` where one of these got in without a check and isn't right, or the kernel can't tell (FR103).
-pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
+/// constants; and what the snapshot said that the run went on from itself, if it did. (Many of that one's environments lie in the new one,
+/// too, and this run's kernel met only those that a declaration got into.) `None` where one of these got in without a check and isn't
+/// right, or the kernel can't tell (FR103); and where somebody has an environment over other imported constants, which can lie in the snapshot,
+/// too: whoever loads that knows of the headers' import alone ([`note_snapshot`]). `loaded`: the headers of the snapshot that the run was given.
+/// (Nobody lets go of that one's import. Whoever goes on from it has it, and where the file's header is another by then nothing has.)
+pub fn taken_over(
+    headers: &[&KernelEnvironment],
+    loaded: Option<[&KernelEnvironment; 2]>,
+) -> Option<Vec<u8>> {
     crate::initialize();
-    let over = headers.iter().flat_map(|header| {
-        let imports = Imports(header.obj().clone());
+    let imports = |of: &[&KernelEnvironment]| -> Vec<Imports> {
+        of.iter().map(|env| Imports(env.obj().clone())).collect()
+    };
+    let its = imports(headers);
+    let known = [its.clone(), imports(loaded.as_ref().map_or(&[], |l| l))].concat();
+    if records::are_others(&known) {
+        return None;
+    }
+    let over = its.iter().flat_map(|imports| {
         let all = records::over(&imports.imports_identity());
         all.into_iter()
             .map(move |own| Environment::of_records(imports.clone(), own))
@@ -558,7 +572,10 @@ pub fn taken_over(headers: &[&KernelEnvironment]) -> Option<Vec<u8>> {
         return None;
     }
     let done = &mut FxHashMap::default();
-    let digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
+    let mut digests: FxHashSet<Digest> = all.iter().map(|env| env.own.digest(done)).collect();
+    for before in its.iter().map(records::saved_over) {
+        digests.extend(before.iter());
+    }
     Some(digests.into_iter().flatten().collect())
 }
 

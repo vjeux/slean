@@ -17,6 +17,8 @@ slean-ir = { path = "../../engines/slean-ir" }
 slean-ir-capi = { path = "../slean-ir-capi" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-lean = { path = "../slean-lean" }
+# What of a file stays below an edit (spec 043).
+slean-reuse = { path = "../slean-reuse" }
 # Its ports' C entries (spec 016 FR8).
 slean-lean-capi = { path = "../slean-lean-capi" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }

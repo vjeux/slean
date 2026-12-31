@@ -10,9 +10,18 @@
 //! no native code for. A constant's is that of a variable that holds its value. [`names`] tells the dynamic linker.
 //!
 //! Nothing of this is in a file, no C compiler is asked, and nothing is kept: the next process makes its own.
+//!
+//! On macOS and Windows a library says of each name which library that's from, and no second one of a name comes into a process. So the toolchain has some that have all names, and lead
+//! each to this process's: one of our own making for macOS ([`doors`]), five by the names of official Lean's for Windows ([`dlls`]).
 
+#[cfg(windows)]
+#[path = "plugin/dlls.rs"]
+mod doors;
+#[cfg(not(windows))]
+mod doors;
 mod names;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::shim::{defined_symbols, undefined_symbols};
@@ -23,10 +32,27 @@ use crate::library::Library;
 use crate::name::{Name, initialized_by};
 use crate::types::Callable as _;
 
-/// Whether a library gets anything on this system. (On Windows it names the DLL that it has each function from, and isn't
-/// linked without. On macOS too it names the library for most of them, so an empty one by that name won't do: nothing is
-/// given there yet.)
+/// Whether a library gets what it lacks from one that's made in memory. (On macOS and Windows it says which library each name is from.)
 const GIVES: bool = cfg!(target_os = "linux");
+
+/// Where the libraries by Lean's names are in a toolchain that slean's own program loads for a user's, and that have nothing but the names.
+const DOORS: &str = "lib/lean/doors";
+
+/// Whether `object` is one of these: nobody's native code is in there. (On Windows the five by the names of official Lean's are with the programs.)
+pub(crate) fn is_a_door(object: &slean_os::objects::Object) -> bool {
+    #[cfg(windows)]
+    return object.is_a_door();
+    #[cfg(not(windows))]
+    object
+        .path()
+        .parent()
+        .is_some_and(|dir| dir.ends_with(DOORS))
+}
+
+/// Whether `p` is in one that has all names: whoever looks for native code by a name finds the way back to himself there. (On Linux nobody loads one.)
+pub(crate) fn is_in_a_door(p: usize) -> bool {
+    doors::has(p)
+}
 
 /// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it names of Lean's
 /// own library and this process lacks, and so does each other library that it brings along. Any other symbol stays missing,
@@ -35,10 +61,11 @@ const GIVES: bool = cfg!(target_os = "linux");
 pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, String> {
     // (the functions of the runtime that slean-ir calls: this may run before anything else of slean-ir)
     abi::load_process()?;
+    let of = |e: String| format!("{}: {e}", file.display());
     if !GIVES {
+        doors::binds(file).map_err(of)?;
         return open();
     }
-    let of = |e: String| format!("{}: {e}", file.display());
     names::load_leans().map_err(of)?;
     give(Named::of(file)).map_err(of)?;
     loop {
@@ -65,15 +92,21 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
     for library in new {
         let gets = library.gets(may_be_leans).unwrap_or_default();
         // spec 035 FR10: one that initializes a module of a package that this tool hides was linked with that, and brings it along
+        let is_sleans = |got: *mut std::ffi::c_void| abi::is_own(got) || is_in_a_door(got.addr());
         let is_a_tools = |(symbol, got): &&(String, abi::Got)| {
-            abi::is_a_tools(symbol) && got.is_none_or(|got| abi::is_own(got))
+            abi::is_a_tools(symbol) && got.is_none_or(is_sleans)
         };
         for (symbol, _) in gets.iter().filter(is_a_tools) {
             if let Some(m) = initialized_by(symbol) {
                 abi::reveal_package_of(&m);
             }
         }
+        let of = |e: String| format!("{}: {e}", library.file().display());
         if !GIVES {
+            // (its own was bound before it was loaded)
+            if !library.is_of(file) {
+                doors::binds(&library.file()).map_err(of)?;
+            }
             continue;
         }
         // (and what it may get, for all that is known, of nobody)
@@ -83,7 +116,6 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
             called: missing.map(|(symbol, _)| symbol).collect(),
             own: Vec::new(),
         };
-        let of = |e: String| format!("{}: {e}", library.file().display());
         give(named).map_err(of)?;
         lead_to_definitions(library, Library::leans).map_err(of)?;
     }
@@ -140,10 +172,8 @@ fn give(names: Named) -> Result<bool, String> {
         return Ok(false);
     }
     names::load("", &given)?;
-    GIVEN
-        .write()
-        .unwrap()
-        .extend(given.iter().map(|(_, at)| *at));
+    let at = given.iter().map(|(_, at)| *at);
+    GIVEN.write().unwrap().at.extend(at);
     let names: Vec<&str> = given.iter().map(|(symbol, _)| symbol.as_str()).collect();
     crate::probe::line(&format!("given\t{}", names.join(" ")));
     Ok(true)
@@ -183,24 +213,17 @@ fn lead_to_definitions(
 
 /// Where code is led to by each of `symbols`, those of functions and constants of a package that this tool hides: to what runs as the
 /// definition in Lean's own library says, `leans`, or to a variable that holds its value.
-fn definitions(
-    leans: &Library,
-    symbols: &[String],
-) -> Result<std::collections::BTreeMap<String, usize>, String> {
-    let led = || LED.lock().unwrap_or_else(|e| e.into_inner());
-    let is_new = |s: &&String| !led().contains_key(*s);
+fn definitions(leans: &Library, symbols: &[String]) -> Result<BTreeMap<String, usize>, String> {
+    let is_new = |s: &&String| !GIVEN.read().unwrap().led.contains_key(*s);
     let new: Vec<String> = symbols.iter().filter(is_new).cloned().collect();
     // (compiled outside the lock: the compiler asks for functions' code, too)
     let made = addresses(leans, &new)?;
-    GIVEN
-        .write()
-        .unwrap()
-        .extend(made.iter().map(|(_, at)| *at));
-    let mut led = led();
+    let mut given = GIVEN.write().unwrap();
     for (symbol, at) in made {
-        led.entry(symbol).or_insert(at);
+        given.at.insert(at);
+        given.led.entry(symbol).or_insert(at);
     }
-    let of = |s: &String| match led.get(s) {
+    let of = |s: &String| match given.led.get(s) {
         Some(at) => Ok((s.clone(), *at)),
         None => Err(format!(
             "it calls `{s}`, which Lean's library has no definition of"
@@ -216,18 +239,96 @@ pub(crate) fn definition(symbol: &str) -> Result<usize, String> {
     Ok(led[symbol])
 }
 
-/// What a library's code runs or reads by the symbol of a function or a constant of a package that this tool hides
-/// ([`definitions`]).
-static LED: slean_base::sync::Mutex<std::collections::BTreeMap<String, usize>> =
-    slean_base::sync::Mutex::new(std::collections::BTreeMap::new());
+/// spec 035 FR10: where code is led to by `symbol`, the name in C of a function of Lean's own library, or of an initializer: to slean's own function of
+/// that name, unless it's one of a package that this tool hides, and else to what runs as its definition says. For the libraries by Lean's names
+/// that a user's libraries are linked with on Windows and on macOS ([`super::leans`]): each name is asked once, and any thread may ask.
+pub fn function(symbol: &str) -> Result<usize, String> {
+    // (one that initializes a module of such a package was linked with that, and brings it along: [`came_along`])
+    if let Some(m) = initialized_by(symbol).filter(|_| abi::is_a_tools(symbol)) {
+        abi::reveal_package_of(&m);
+    }
+    match sleans_own(symbol) {
+        Some(at) => Ok(at),
+        None => definition(symbol),
+    }
+}
 
-/// The addresses that this process has given to names of Lean's own library ([`give`], [`definitions`]).
-static GIVEN: slean_base::sync::RwLock<std::collections::BTreeSet<usize>> =
-    slean_base::sync::RwLock::new(std::collections::BTreeSet::new());
+/// Where slean's own program, or its library, has `symbol`; `None` too of a function or a constant of a package that this tool hides.
+pub(super) fn sleans_own(symbol: &str) -> Option<usize> {
+    if abi::is_a_tools(symbol) && initialized_by(symbol).is_none() {
+        return None;
+    }
+    let p = slean_os::objects::symbol_of_own(&std::ffi::CString::new(symbol).ok()?);
+    (!p.is_null()).then(|| p.expose_provenance())
+}
+
+/// spec 035 FR10: the value of `symbol`, a constant of Lean's own library, as native code reads its variable: its address, and how many bytes it
+/// has there. It's slean's own variable, unless the constant is of a package that this tool hides and has a definition. `None` of an object that nobody has set by now: its module
+/// isn't initialized (one that `lean` itself has no need of), or it's `[init]` in a module of such a package. A number may be 0 until then: whoever keeps it reads it again
+/// behind an initializer.
+pub fn constant(symbol: &str) -> Result<Option<(usize, usize)>, String> {
+    let leans = Library::leans()?;
+    let (c, _) = declared(&leans, symbol)
+        .or_else(|| Some((leans.env.exported_as(symbol).ok()??, true)))
+        .ok_or_else(|| format!("Lean's library has no constant `{symbol}`"))?;
+    let d = leans.env.signature(&c);
+    let d = d.ok_or_else(|| format!("Lean's library has no `{c}`"))?;
+    let bytes = super::aot::size_of(d.result_type());
+    let own = match sleans_own(symbol) {
+        Some(own) => own,
+        None if !leans.env.has_init_attr(&c) => {
+            return Ok(Some((variable(&leans, &c)?, bytes)));
+        }
+        // (what an initializer sets is in the variable that slean's own code of the package has: [`lead_to_definitions`])
+        None => {
+            let name = std::ffi::CString::new(symbol).unwrap_or_default();
+            slean_os::objects::symbol_of_own(&name).expose_provenance()
+        }
+    };
+    if own == 0 {
+        return Err(format!("slean has no variable of `{symbol}`"));
+    }
+    // SAFETY: a variable of so many bytes, which stays.
+    let is_unset = d.result_type().is_obj() && unsafe { value_at(own, bytes) } == 0;
+    Ok((!is_unset).then_some((own, bytes)))
+}
+
+/// What the constant's variable at `at` has, of 1, 2, 4 or 8 bytes: another thread may set it at this moment, whose initializer runs, and then all that the value leads to is
+/// there for whoever reads it here.
+///
+/// # Safety
+/// There's such a variable, on a multiple of its size, and it stays.
+pub(super) unsafe fn value_at(at: usize, bytes: usize) -> u64 {
+    use std::sync::atomic::{AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering::Acquire};
+    // SAFETY: the caller's.
+    unsafe {
+        let there = std::ptr::with_exposed_provenance_mut::<u8>(at);
+        match bytes {
+            1 => AtomicU8::from_ptr(there).load(Acquire).into(),
+            2 => AtomicU16::from_ptr(there.cast()).load(Acquire).into(),
+            4 => AtomicU32::from_ptr(there.cast()).load(Acquire).into(),
+            _ => AtomicU64::from_ptr(there.cast()).load(Acquire),
+        }
+    }
+}
+
+/// What this process has given to names of Lean's own library, for all that it loads.
+struct Given {
+    /// Every address ([`give`], [`definitions`]).
+    at: BTreeSet<usize>,
+    /// What a library's code runs or reads by the symbol of a function or a constant of a package that this tool hides
+    /// ([`definitions`]).
+    led: BTreeMap<String, usize>,
+}
+
+static GIVEN: slean_base::sync::RwLock<Given> = slean_base::sync::RwLock::new(Given {
+    at: BTreeSet::new(),
+    led: BTreeMap::new(),
+});
 
 /// Whether `at` is what a name of Lean's own library has been given here.
 pub(crate) fn has_given(at: usize) -> bool {
-    GIVEN.read().unwrap().contains(&at)
+    GIVEN.read().unwrap().at.contains(&at)
 }
 
 /// The function or constant of Lean's own library that has the name `name` in C: its symbol, or one that it's exported under.

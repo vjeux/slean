@@ -171,6 +171,16 @@ pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, St
 
 pub use slean_oracle::repo_root;
 
+/// `path` as a string of Lean's can hold it, and as a comparison goes by it: with `/` between its parts, which Windows takes as well as its own `\`, with which an escape begins
+/// there.
+pub(crate) fn in_lean(path: &Path) -> String {
+    let path = path.display().to_string();
+    match cfg!(windows) {
+        true => path.replace('\\', "/"),
+        false => path,
+    }
+}
+
 /// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
 /// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
 /// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc

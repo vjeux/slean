@@ -644,29 +644,35 @@ use lean_types::lean::message::{BaseMessage, MessageSeverity, SerialMessage, Ser
 fn nat_string(n: &Nat) -> String {
     n.to_string()
 }
+/// (By bytes, as each of the strings may be no text: spec 010 FR84.)
 fn mk_error_string(
-    file_name: &str,
+    file_name: &LString,
     pos: &Position,
-    msg: &str,
+    msg: &[u8],
     end_pos: Option<&Position>,
-    kind: Option<&str>,
+    kind: Option<&[u8]>,
     name: Option<&Name>,
-) -> String {
+) -> Vec<u8> {
     let end = match end_pos {
         Some(e) => format!("-{}:{}", nat_string(e.line()), nat_string(e.column())),
         None => String::new(),
     };
-    let label = if name.is_some() || kind.is_some() {
-        let name = name.map(|n| format!("({})", n));
-        format!(" {}{}:", kind.unwrap_or(""), name.as_deref().unwrap_or(""))
-    } else {
-        String::new()
-    };
-    format!(
-        "{file_name}:{}:{}{end}:{label} {msg}",
+    let at = format!(
+        ":{}:{}{end}:",
         nat_string(pos.line()),
         nat_string(pos.column())
-    )
+    );
+    let mut said = [file_name.as_bytes(), at.as_bytes()].concat();
+    if name.is_some() || kind.is_some() {
+        let name = name.map(|n| format!("({})", n));
+        said.push(b' ');
+        said.extend(kind.unwrap_or(b""));
+        said.extend(name.as_deref().unwrap_or("").as_bytes());
+        said.push(b':');
+    }
+    said.push(b' ');
+    said.extend(msg);
+    said
 }
 /// `mkErrorStringWithPos fileName pos msg endPos kind name`.
 #[lean_obj::lean_export("Lean.mkErrorStringWithPos", boxed)]
@@ -678,12 +684,12 @@ pub fn mk_error_string_with_pos(
     kind: &LOption<LString>,
     name: LOption<Name>,
 ) -> LString {
-    LString::new(&mk_error_string(
-        file_name.as_str(),
+    LString::from_bytes(&mk_error_string(
+        &file_name,
         &pos,
-        msg.as_str(),
+        msg.as_bytes(),
         end_pos.get(),
-        kind.get().map(|k| k.as_str()),
+        kind.get().map(|k| k.as_bytes()),
         name.get(),
     ))
 }
@@ -693,43 +699,46 @@ pub fn mk_error_string_with_pos(
 pub fn serial_message_to_string(msg: SerialMessage, include_end_pos: bool) -> LString {
     let msg = &msg;
     let b = msg.to_base_message();
-    let mut s = b.data().as_str().to_owned();
+    let mut s = b.data().as_bytes().to_vec();
     let end_pos = if include_end_pos {
         b.end_pos().get()
     } else {
         None
     };
-    if !b.caption().as_str().is_empty() {
-        s = format!("{}:\n{}", b.caption().as_str(), s);
+    if !b.caption().as_bytes().is_empty() {
+        s = [b.caption().as_bytes(), b":\n", &s].concat();
     }
     let err_name = crate::data::vocab::message::error_name_of_kind_q(msg.kind());
     match b.severity() {
         MessageSeverity::Information => {}
         MessageSeverity::Warning => {
             s = mk_error_string(
-                b.file_name().as_str(),
+                b.file_name(),
                 b.pos(),
                 &s,
                 end_pos,
-                Some("warning"),
+                Some(b"warning"),
                 err_name.get(),
             );
         }
         MessageSeverity::Error => {
             s = mk_error_string(
-                b.file_name().as_str(),
+                b.file_name(),
                 b.pos(),
                 &s,
                 end_pos,
-                Some("error"),
+                Some(b"error"),
                 err_name.get(),
             );
         }
     }
-    if s.is_empty() || !s.ends_with('\n') {
-        s.push('\n');
+    // (`String.back`, by where the last character begins)
+    let s = LString::from_bytes(&s);
+    let last = slean_rt::string::utf8_prev(&s, &Nat::small(s.as_bytes().len()));
+    match slean_rt::string::utf8_get(&s, &last) == u32::from('\n') {
+        true => s,
+        false => s.push('\n'),
     }
-    LString::new(&s)
 }
 /// `Message.serialize msg`: the data rendered, the kind kept.
 #[lean_obj::lean_export("Lean.Message.serialize", world, boxed)]
@@ -758,12 +767,23 @@ pub fn message_to_string_full(msg: BaseMessage<MessageData>, include_end_pos: bo
 /// `stringToMessageData str`: the lines joined by `Format.line`.
 #[lean_obj::lean_export("Lean.stringToMessageData")]
 pub fn string_to_message_data_port(s: LString) -> MessageData {
-    let lines: lean_types::List<MessageData> = lean_types::List::from_vec(
-        s.as_str()
-            .split('\n')
-            .map(|l| crate::data::vocab::message::of_format(text(l)))
-            .collect(),
-    );
+    let line = |s: LString| crate::data::vocab::message::of_format(Format::text(s));
+    let mut lines = Vec::new();
+    if s.is_text() {
+        lines.extend(s.as_str().split('\n').map(|l| line(LString::new(l))));
+    } else {
+        // spec 010 FR84: each line's own bytes, as `String.extract` of this version cuts them
+        let part = |from: usize, to: usize| {
+            slean_rt::string::utf8_extract(&s, &Nat::small(from), &Nat::small(to))
+        };
+        let mut begins = 0;
+        for (at, _) in slean_rt::string::characters(&s).filter(|x| x.1 == '\n') {
+            lines.push(line(part(begins, at)));
+            begins = at + 1;
+        }
+        lines.push(line(part(begins, s.as_bytes().len())));
+    }
+    let lines: lean_types::List<MessageData> = lean_types::List::from_vec(lines);
     crate::data::vocab::message::message_join_sep(
         lines,
         crate::data::vocab::message::of_format(Format::line()),

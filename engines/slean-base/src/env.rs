@@ -196,11 +196,12 @@ vars! {
 vars! {
     /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
     INTERNAL_VARS:
-    SLEAN_INTERNAL_STARTED_OVER, Process, "`<descriptor>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
-    SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
+    SLEAN_INTERNAL_STARTED_OVER, Process, "`<name>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
+    SLEAN_INTERNAL_STARTER, Process, "`<name>:<name>`, set on Windows by the small `lake.exe` for the `lean.exe` that it starts: the memory in which this one asks for a next one to go on with its build, and the one that it leaves to that (spec 044 FR51).";
+    SLEAN_INTERNAL_RUNS, Process, "`<name>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there: each gets the memory's file from Lake, or on Windows finds it by that name (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
-    SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147), and on macOS and Windows whether it has changed something outside (spec 044 FR41).";
+    SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
@@ -226,7 +227,7 @@ vars! {
     LEAN_STACK_SIZE_KB, Process, "The stack of the threads that Lean's runtime starts.";
     LEAN_MAIN_USE_THREAD, Process, "`0`: `main` runs on the process's first thread, with its stack.";
     LEAN_ABORT_ON_PANIC, Process, "A panic ends the process. (Asked when there is no memory left, too: so of the process alone.)";
-    LEAN_ABORT_ON_NONLINEAR, Run, "A copy of what is marked linear ends the process.";
+    LEAN_ABORT_ON_NONLINEAR, Process, "A copy of what is marked linear ends the process. (Code compiled just in time, which all runs share, goes by it, too.)";
     LEAN_BACKTRACE, Run, "`0`: a panic's message has no stack.";
     LEAN_BACKTRACE_RAW, Run, "A panic's stack has the names as the C library gives them.";
     LEAN_TRACE_TASK_GET_BLOCKED, Process, "Each wait for a task under the profiler is written down.";
@@ -441,7 +442,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "env-loader",
-        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend. And where something that an import may evaluate can't be read ahead of it (spec 015 FR128).",
     ),
     e(
         "lake-worker",
@@ -948,7 +949,13 @@ mod tests {
             let given = [(name.to_string(), value.to_string())];
             settled_otherwise(&given).map(str::to_string)
         };
-        for name in ["LEAN_NUM_THREADS", "HOME", "SLEAN_TUNE", "SLEAN_NOT_LISTED"] {
+        for name in [
+            "LEAN_NUM_THREADS",
+            "LEAN_ABORT_ON_NONLINEAR",
+            "HOME",
+            "SLEAN_TUNE",
+            "SLEAN_NOT_LISTED",
+        ] {
             assert_eq!(ask(name, "/another"), Some(name.to_string()));
         }
         for name in [

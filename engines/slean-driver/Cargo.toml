@@ -23,6 +23,7 @@ slean-olean = { path = "../slean-olean" }
 slean-pack = { path = "../slean-pack" }
 slean-frontend = { path = "../../ports/slean-frontend" }
 slean-lean = { path = "../../ports/slean-lean" }
+slean-reuse = { path = "../../ports/slean-reuse" }
 slean-kernel = { path = "../slean-kernel" }
 slean-record = { path = "../slean-record" }
 slean-olean-abi = { path = "../slean-olean-abi" }
@@ -39,9 +40,9 @@ slean-leanobj = { path = "../../ports/slean-leanobj" }
 # already linked through slean-frontend.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }
-# `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
+# `slean check`'s axiom report (collectAxioms over a file's constants).
 # `slean repl`: the proof status of a proof state (`MetaOps`).
-# `slean verify-batch` writes a result's fields in the order that its help names them in.
+# `slean check` writes a result's fields in the order that its help names them in.
 serde_json = { workspace = true, features = ["preserve_order"] }
 # The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
 # `bin/leanchecker` and `bin/leanir` are links to the binary, which runs the `main` of the tool its
@@ -51,7 +52,7 @@ slean-lake = { path = "../../ports/slean-lake" }
 slean-leanexport = { path = "../../ports/slean-leanexport" }
 
 [target.'cfg(unix)'.dependencies]
-# `slean verify-batch`: its workers write no core files when a checked file crashes them;
+# `slean check`: its workers write no core files when a checked file crashes them;
 # `slean repl`: it ends with its worker's signal.
 nix = { workspace = true, features = ["resource", "signal", "poll", "process", "fs", "user"] }
 

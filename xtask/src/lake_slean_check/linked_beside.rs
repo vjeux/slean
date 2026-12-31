@@ -4,6 +4,9 @@
 //! in some microseconds: 9 of 24 times one of the two builds ended with "file too short", and each time something was made again after both.)
 //!
 //! And one build that makes them again: what each of its tools finds as it starts ([`made_again`]). That needs no other build to come at the right moment.
+//!
+//! And two builds of many small modules ([`of_small_modules`]): each comes all the time to modules that the other one makes or has just made. (Until Dec 30, 2026 a module's file and its setup file were gone while it was
+//! made: with these 300 modules one of the two builds failed 24 times of 24.)
 
 use super::killed_compiler::COMPILERS;
 use super::{Outcome, write};
@@ -236,11 +239,100 @@ fn made_again(ws: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, Stri
     Ok(wrong)
 }
 
+/// How many small modules there are in a layer, how many layers, and how long after the first build the second one begins.
+const MODULES: usize = 60;
+const LAYERS: usize = 5;
+const BEHIND_MS: [u64; 4] = [0, 100, 300, 1000];
+
+/// What a build that has been started comes to.
+fn ended(what: &str, child: std::process::Child) -> Result<Outcome, String> {
+    let o = child
+        .wait_with_output()
+        .map_err(|e| format!("{what}: {e}"))?;
+    Ok(Outcome {
+        code: o.status.code().unwrap_or(-1),
+        out: String::from_utf8_lossy(&o.stdout).into_owned(),
+        err: String::from_utf8_lossy(&o.stderr).into_owned(),
+    })
+}
+
+/// What's wrong with two builds of a workspace of small modules, each of which imports three of the layer below, one after the other and all pairs at once.
+fn of_small_modules(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, String> {
+    let pair = |behind: u64| -> Result<Vec<String>, String> {
+        let ws = scratch.join(behind.to_string());
+        let lakefile = "name = \"small\"\ndefaultTargets = [\"M\"]\n\n[[lean_lib]]\nname = \"M\"\n";
+        write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+        write(&ws.join("lakefile.toml"), lakefile)?;
+        let mut all = String::new();
+        for (layer, k) in (0..LAYERS).flat_map(|l| (0..MODULES).map(move |k| (l, k))) {
+            let below =
+                |q: usize| format!("import M.L{}_{}\n", layer - 1, (k * 7 + q * 13) % MODULES);
+            let imports: String = (0..3).filter(|_| layer > 0).map(below).collect();
+            let text = format!(
+                "{imports}def x{layer}_{k} : Nat := {k}\ntheorem t{layer}_{k} : x{layer}_{k} = {k} := rfl\n"
+            );
+            write(&ws.join(format!("M/L{layer}_{k}.lean")), &text)?;
+            all += &format!("import M.L{layer}_{k}\n");
+        }
+        write(&ws.join("M.lean"), &all)?;
+        let build = |args: &[&str]| {
+            Command::new(lake)
+                .args(args)
+                .current_dir(&ws)
+                .envs([("SLEAN_CDN", "0"), ("LEAN_SYSROOT", sysroot)])
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(|e| e.to_string())
+        };
+        let one = build(&["build"])?;
+        std::thread::sleep(std::time::Duration::from_millis(behind));
+        let other = build(&["build"])?;
+        // (and nothing is left to do then)
+        let ends = [
+            ("the first", ended("the first", one)?),
+            ("the second", ended("the second", other)?),
+            (
+                "one behind them",
+                ended("one behind them", build(&["build", "--no-build"])?)?,
+            ),
+        ];
+        let failed = ends.into_iter().filter(|(_, o)| o.code != 0);
+        let says = |(what, o): (&str, Outcome)| {
+            let errors: Vec<&str> = o
+                .out
+                .lines()
+                .filter(|l| l.starts_with("error"))
+                .take(5)
+                .collect();
+            format!(
+                "{what} of two builds of {} small modules, {behind} ms apart: exit {}\n{}\n{}",
+                MODULES * LAYERS,
+                o.code,
+                errors.join("\n"),
+                o.err
+            )
+        };
+        Ok(failed.map(says).collect())
+    };
+    let pair = &pair;
+    let all: Vec<Result<Vec<String>, String>> = slean_base::sync::scope(|s| {
+        let all = BEHIND_MS.map(|behind| s.spawn(move || pair(behind)));
+        let ended = |t: slean_base::thread::ScopedJoinHandle<'_, _>| {
+            t.join().unwrap_or_else(|_| Err("a thread ended".into()))
+        };
+        all.into_iter().map(ended).collect()
+    });
+    Ok(all.into_iter().collect::<Result<Vec<_>, _>>()?.concat())
+}
+
 /// What is wrong with the builds by `lake`, whose toolchain is at `sysroot`.
 pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let mut wrong = made_again(&scratch.join("again"), lake, sysroot)?;
     wrong.extend(of_their_own(&scratch.join("own"), lake, sysroot)?);
+    wrong.extend(of_small_modules(&scratch.join("small"), lake, sysroot)?);
     let rest = std::env::var("PATH").unwrap_or_default();
     for time in 0..TIMES {
         let ws = scratch.join(time.to_string());
@@ -258,16 +350,6 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, sysroot: &str) -> Result<Vec<St
                 .stderr(Stdio::piped())
                 .spawn()
                 .map_err(|e| e.to_string())
-        };
-        let ended = |what: &str, child: std::process::Child| -> Result<Outcome, String> {
-            let o = child
-                .wait_with_output()
-                .map_err(|e| format!("{what}: {e}"))?;
-            Ok(Outcome {
-                code: o.status.code().unwrap_or(-1),
-                out: String::from_utf8_lossy(&o.stdout).into_owned(),
-                err: String::from_utf8_lossy(&o.stderr).into_owned(),
-            })
         };
         let one = build(&["build", "Uses"])?;
         std::thread::sleep(std::time::Duration::from_millis(LATER_MS * time));

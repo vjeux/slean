@@ -109,11 +109,18 @@ pub fn manifest_to_json(m: Obj) -> Json {
     manifest_json(&m)
 }
 
-/// `Json.pretty j` and a final newline, written to `file`.
+/// `Json.pretty j` and a final newline, written to `file`, whole once it's there (spec 017 FR77): another `lake` of the project may be about to read it. (A link stays one: what it leads to is
+/// written. And one that nothing can take the place of, in a directory that nobody may write to or mounted by itself into a container, is written as Lake does it.)
 fn write_json(file: &FilePath, j: Json) -> Result<(), IoError> {
     let s = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
     let s = LString::new(&format!("{}\n", s.as_str()));
-    slean_init::system::init::system::io::write_file(file, &s).map(|_| ())
+    let leads_to = slean_init::system::init::system::io::link_itself(file)
+        .and_then(|link| std::fs::canonicalize(link.to_string().as_str()).ok());
+    let file = leads_to.map_or_else(
+        || file.clone(),
+        |at| FilePath::mk(LString::new(&at.to_string_lossy())),
+    );
+    crate::util::io::write_users_text(&file, &s)
 }
 
 /// `Lake.Manifest.save self manifestFile`.

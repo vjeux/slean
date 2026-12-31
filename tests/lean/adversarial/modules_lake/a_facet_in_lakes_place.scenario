@@ -1,0 +1,47 @@
+A lakefile with a facet of its own in the place of the one by which Lake asks what a module imports. Asked of the first module, it writes the source of the second one. Lake asks one after the
+other as it looks which modules the library has, and reads each source only then, so it finds the new text, which imports a module of another library. slean's Lake reads the sources of a
+library's modules ahead of that, all at once, and MUST NOT where a facet is the lakefile's (spec 031 FR146).
+(Red with the sources read ahead all the same: nobody built what `Adv.B` imports.)
+
+--! file lakefile.lean
+import Lake
+open Lake DSL System
+
+package adversarial
+
+/-- What a module imports, as Lake's own says it. Asked of `Adv.A`, it writes the source of `Adv.B` first. -/
+def itsOwn : ModuleFacetConfig `module.imports := mkFacetJobConfig (buildable := false) fun mod => do
+  let input ← (← mod.input.fetch).await
+  if mod.name == `Adv.A then
+    IO.FS.writeFile (mod.pkg.dir / "Adv" / "B.lean") (← IO.FS.readFile (mod.pkg.dir / "later.txt"))
+  return Job.pure <| input.imports.filterMap (·.module?)
+
+@[«module_facet»]
+def inItsPlace : ModuleFacetDecl := .mk `module.imports itsOwn
+
+@[default_target]
+lean_lib Adv where
+  globs := #[.submodules `Adv]
+
+lean_lib Beside where
+  globs := #[.submodules `Beside]
+--! file later.txt
+import Beside.One
+def Adv.b := Beside.one
+#eval Adv.b
+--! file Beside/One.lean
+def Beside.one := 1
+--! file Beside/Two.lean
+def Beside.two := 2
+--! file Adv/A.lean
+def Adv.a := 1
+--! file Adv/B.lean
+def Adv.b := 0
+#eval Adv.b
+--! file Adv/C.lean
+import Adv.B
+#eval Adv.b + 10
+--! step another import
+--! edit later.txt: import Beside.One ==> import Beside.Two
+--! edit later.txt: := Beside.one ==> := Beside.two
+--! step nothing more

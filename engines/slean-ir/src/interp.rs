@@ -132,6 +132,8 @@ pub struct Evaluations {
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
     /// Doesn't return where it leaves the innermost evaluation.
     pub leave: fn() -> bool,
+    /// Doesn't return where this thread only tried something ahead of who may need it.
+    pub gives_up_a_try: fn(),
 }
 
 static EVALUATIONS: OnceLock<Evaluations> = OnceLock::new();
@@ -155,6 +157,7 @@ thread_local! {
 /// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
 /// unwinds, and a release ends the process, reported; the run alone, where a file can't be read.
 fn raise(msg: String, kind: ErrorKind) -> ! {
+    EVALUATIONS.get().inspect(|e| (e.gives_up_a_try)());
     // A stack overflow's error passes every `catch`, up to the one of Lean's shell (C++'s `catch (throwable & ex)`), and
     // nothing takes it on another thread (spec 010 FR112).
     let passes_all =
@@ -421,9 +424,9 @@ pub mod cxx {
     }
 }
 
-/// The functions an interpreter resolved, by id: their code and whether it calls native code
-/// for them ([`Env::jit_compile`]).
-pub type KnownCodes = crate::code::FxMap<FnId, (Arc<Code>, bool)>;
+/// Of a function, by the id that its caller's code has for it: its code, and whether native code is called for it. None
+/// for one that the interpreter hasn't resolved ([`Env::jit_compile`]).
+pub type KnownCodes<'a> = dyn Fn(FnId) -> Option<(Arc<Code>, bool)> + 'a;
 
 /// What the interpreter needs from Lean's environment (`ir_interpreter.cpp` calls these Lean
 /// functions through `@[export]`s). For heartbeat parity with Lean, an environment over Lean
@@ -461,9 +464,9 @@ pub trait Env {
     }
 
     /// spec 015 FR78: the function `f` by a name that says whose it is, where an import has it: the same one in every
-    /// environment.
-    fn whose(&self, f: FnId) -> FnId {
-        f
+    /// environment. (No number is given to that: whoever asks looks for few of them, among all that a program has.)
+    fn whose(&self, f: FnId) -> Name {
+        name_of(f).clone()
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
@@ -589,7 +592,7 @@ pub trait Env {
     /// to native code (setting their [`Code::jit`]), if this environment can (the JIT, on unless
     /// `SLEAN_JIT=0`). `known`: the functions the interpreter resolved, the only ones the
     /// compiler looks up.
-    fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
+    fn jit_compile(&self, _code: &Code, _known: &KnownCodes<'_>) {}
 
     /// spec 015 FR9: whether the program's constant of code `code` has one value for good ([`crate::fixed::is_fixed_within`]). `None` where this
     /// environment can't say it, or not yet, or not at the cost of `most`.
@@ -1599,7 +1602,7 @@ impl Agreed {
             let Ok(body) = its.body() else {
                 return false;
             };
-            todo.extend(body.into_iter().flat_map(Body::callees));
+            todo.extend(body.into_iter().flat_map(Body::names).map(|(f, _)| f));
             // (a closure over it is over its boxed version, a declaration of its own)
             if name_of(f).last_str() != Some("_boxed") {
                 todo.push(intern(&name_of(f).str("_boxed")));
@@ -2061,13 +2064,6 @@ impl SlotTable {
             .iter()
             .flatten()
             .flat_map(|p| p.iter().flatten().map(|s| &**s))
-    }
-
-    fn iter_mut(&mut self) -> impl Iterator<Item = &mut Slot> {
-        self.pages
-            .iter_mut()
-            .flatten()
-            .flat_map(|p| p.iter_mut().flatten().map(|s| &mut **s))
     }
 }
 
@@ -3163,7 +3159,7 @@ impl Interp {
     pub fn eval_body(&self, f: FnId) -> IResult<u64> {
         let (code, _) = self.slot(f)?;
         let bp = self.st().stack.len();
-        self.invoke(code, bp)
+        self.invoke(f, code, bp)
     }
 
     /// Whether `f` returns an object (rather than an unboxed scalar).
@@ -3276,7 +3272,7 @@ impl Interp {
                 let v = arg(i);
                 self.st().stack.push(v);
             }
-            self.invoke(code, new_bp)
+            self.invoke(f, code, new_bp)
         }
     }
 
@@ -3374,34 +3370,26 @@ impl Interp {
             // The functions this interpreter resolved, the only ones the compiler may look up:
             // looking another up can wait for environment state that the running code itself
             // has yet to produce (spec 015 FR10).
-            let known: KnownCodes = self
-                .st()
-                .slots
-                .iter()
-                .map(|s| (s.code.id, (s.code.clone(), s.native.is_some())))
-                .collect();
+            // (It has resolved thousands of them by then, and compiles hundreds of times: each is asked for by itself, and finds its
+            // compiled code at its next call, [`Interp::invoke`].)
+            let known = |f: FnId| {
+                let s = self.st().slots.get(f)?;
+                Some((s.code.clone(), s.native.is_some()))
+            };
             // spec 015 FR2: Lean compiles nothing here
             abi::without_heartbeats(|| self.env.jit_compile(code, &known));
-            // Calls from now on, in this interpreter, go to the native code compiled.
-            for s in self.st().slots.iter_mut() {
-                if s.native.is_none()
-                    && let Some(n) = self.jit_native(&s.code)
-                {
-                    s.native = Some(n);
-                }
-            }
         }
     }
 
-    /// Runs `code` in a new frame at `new_bp` whose parameters were pushed: its native code
-    /// once it was compiled just in time (a stub closure, or a slot resolved before), else its
-    /// body.
-    fn invoke(&self, code: &Code, new_bp: usize) -> IResult<u64> {
+    /// Runs `code`, which is called as `f`, in a new frame at `new_bp` whose parameters were pushed:
+    /// its native code once it was compiled just in time (a stub closure, or a slot resolved before),
+    /// else its body.
+    fn invoke(&self, f: FnId, code: &Code, new_bp: usize) -> IResult<u64> {
         if jit_enabled() {
             self.note_run(code);
             if let Some(nat) = self.jit_native(code) {
                 // (the next call finds it with the function)
-                if let Some(s) = self.st().slots.get_mut(code.id) {
+                if let Some(s) = self.st().slots.get_mut(f) {
                     s.native = Some(nat);
                 }
                 let n = code.params.len();
@@ -3553,7 +3541,7 @@ impl Interp {
         let bp = self.st().stack.len();
         // (one of Lean's own library is a variable in stock Lean's: its value stays)
         let is_leans = code.is_leans();
-        let value = || self.invoke(code, bp);
+        let value = || self.invoke(f, code, bp);
         let said = slean_rt_core::panics::said();
         // spec 015 FR2: what Lean runs as C has its constants before anything counts
         let is_asked = self.st().slots.get(f).is_some_and(|s| s.anew == Anew::Asks);
@@ -3825,11 +3813,11 @@ impl Interp {
                 self.st().stack.push(*a as u64);
             }
             if !is_asked {
-                return Ok(self.invoke(&code, bp)? as Obj);
+                return Ok(self.invoke(code.id, &code, bp)? as Obj);
             }
             let runs = self.st().frames.len() + 1;
             let before = std::mem::replace(&mut self.st().asked, runs);
-            let r = self.invoke(&code, bp);
+            let r = self.invoke(code.id, &code, bp);
             self.st().asked = before;
             Ok(r? as Obj)
         }
@@ -3851,7 +3839,7 @@ impl Interp {
         }
         let bp = self.st().stack.len();
         self.st().stack.extend(args.iter().map(|a| *a as u64));
-        Ok(self.invoke(code, bp)? as Obj)
+        Ok(self.invoke(code.id, code, bp)? as Obj)
     }
 }
 

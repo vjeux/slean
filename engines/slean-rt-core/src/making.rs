@@ -7,13 +7,18 @@
 //! **Why that's enough:** a thread is on the file's list before it makes anything of it. All that an object of a file holds is of the same file and was made before it, and it was found before anybody
 //! looks at the list. So whoever made a part of it has closed that by then, or is on the list with a number that isn't higher than the last one, and is waited for.
 //!
-//! **Why nobody waits for ever:** a thread is on a list in [`crate::alloc::persistent`] and in a [`Making`] alone. There it calls nobody who waits here, and doesn't wait for anybody who does. And
+//! **Nor does anybody store into a row's place any more that's handed out.** Two threads may make one row at once: the first one's object stays, and the other one's store changes nothing. But who has
+//! a reference into the table reads that place as he reads any other memory. A thread looks whether a row is there and stores it while it's on the list. So one that found none before the row was
+//! handed out has stored it by then, or is waited for; and one that comes to the list later finds the row (for that the two fences here). So who's asked for one thing by itself, once an import is
+//! done, is on the list as well ([`makes`]), though nobody can write into what he makes from the moment on when it has its address ([`crate::for_good`]).
+//!
+//! **Why nobody waits for ever:** a thread is on a list in [`makes`] and in a [`Making`] alone. There it calls nobody who waits here, and doesn't wait for anybody who does. And
 //! a thread that would stay where it is for good while it's on a list ends the process (`stop`).
 
 use crate::alloc::{close, thread_id};
 use slean_base::sync::{Condvar, Holding, Mutex, MutexGuard, comes_soon, holding, wait_until};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst, fence};
 
 /// Those who make something of one file.
 struct Makers {
@@ -58,6 +63,8 @@ impl Makers {
         // (on the list before the number is told: whoever sees that finds this one there)
         self.note_first(&all);
         self.last.store(mine, SeqCst);
+        // (who hands out something without waiting for this one had put it there before: it's seen from here on)
+        fence(SeqCst);
     }
 
     fn leave(&self) {
@@ -70,8 +77,10 @@ impl Makers {
         }
     }
 
-    /// Waits until all who are on the list now have closed what they made.
+    /// Waits until all who are on the list now have closed what they made, and stored it.
     fn are_done(&self) {
+        // (who comes to the list after this look sees all that's there now)
+        fence(SeqCst);
         let last = self.last.load(SeqCst);
         let are_done = || self.first.load(SeqCst) > last;
         if are_done() {
@@ -85,7 +94,7 @@ impl Makers {
     }
 }
 
-/// How many lists there are: the first one for what's of no file, the others for the files, by their keys. (Two files may have one list. Then somebody waits who needn't, and no answer depends on it.)
+/// How many lists there are, for the files, by their keys. (Two files may have one list. Then somebody waits who needn't, and no answer depends on it.)
 const MANY: usize = 256;
 static MAKERS: [Makers; MANY] = [const { Makers::new() }; MANY];
 
@@ -94,13 +103,10 @@ static MAKERS: [Makers; MANY] = [const { Makers::new() }; MANY];
 pub struct Of(u8);
 
 impl Of {
-    /// Of none.
-    pub const NO_FILE: Of = Of(0);
-
     /// The file with the key `key`: any number that it has as long as the process runs, all of whose bits are as good as chance.
-    pub fn file(key: u64) -> Of {
+    pub const fn file(key: u64) -> Of {
         // fits: below `MANY`
-        Of((1 + key % (MANY as u64 - 1)) as u8)
+        Of((key % MANY as u64) as u8)
     }
 
     fn makers(self) -> &'static Makers {
@@ -146,10 +152,19 @@ pub(crate) fn is_done() {
     }
 }
 
-/// Whether the calling thread has something that isn't closed. For a signal's handler, too.
+/// Whether the calling thread makes something, or has something that isn't closed: whoever hands out what's of the same file waits for it. For a signal's handler, too.
 pub(crate) fn makes_here() -> bool {
     ON.try_with(|on| on.get() != Lists::default())
         .unwrap_or(false)
+}
+
+/// The calling thread is about to store something where other threads find it. (A debug build ends where it's on no list for that.)
+#[inline]
+pub fn stores() {
+    debug_assert!(
+        makes_here(),
+        "it's stored where threads find it, and whoever hands it out doesn't wait for that (spec 003 FR33)"
+    );
 }
 
 /// Whether somebody waits for something that the calling thread has made.
@@ -157,7 +172,7 @@ fn is_waited_for() -> bool {
     each_of(ON.get()).any(|its| its.waiting.load(SeqCst) != 0)
 }
 
-/// A call of `persistent`. What the outermost one made is closed when it ends, or with the [`Making`] that it's in, if nobody waits for it.
+/// A call of [`makes`]. What the outermost one made is closed when it ends, or with the [`Making`] that it's in, if nobody waits for it.
 struct Call(#[allow(dead_code)] Holding);
 
 impl Call {
@@ -177,8 +192,9 @@ impl Drop for Call {
     }
 }
 
-/// `f`, which makes objects of `of` that are never freed: see [`crate::alloc::persistent`].
-pub(crate) fn makes<R>(of: Of, f: impl FnOnce() -> R) -> R {
+/// `f`, which makes objects of `of` that are never freed, and stores them where other threads find them. They lie in [`crate::alloc::persistent`], which calls this, or each goes by itself to where nobody can
+/// write ([`crate::for_good`]): whoever hands out what's of `of` waits until it's stored.
+pub fn makes<R>(of: Of, f: impl FnOnce() -> R) -> R {
     let _call = Call::new(of);
     f()
 }
@@ -191,14 +207,6 @@ pub struct Making(#[allow(dead_code)] Holding);
 pub fn making() -> Making {
     SCOPES.set(SCOPES.get() + 1);
     Making(holding())
-}
-
-/// Between two things that the calling thread makes, where much else may lie between them: what it has made is closed now, if somebody waits for that.
-#[inline]
-pub fn breathes() {
-    if CALLS.get() == 0 && is_waited_for() {
-        close();
-    }
 }
 
 impl Default for Making {

@@ -5,19 +5,25 @@
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
+pub mod descriptors;
+pub mod fault;
 pub mod files;
 pub mod fork;
 pub mod late;
 pub mod lend;
+pub mod next;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
 pub mod pages;
 #[cfg(windows)]
 pub mod places;
+pub mod programs;
 pub mod room;
+pub mod shared;
 pub mod start;
 pub mod twice;
+pub mod wake;
 
 use core::time::Duration;
 
@@ -44,6 +50,101 @@ pub fn flush_stdout() {
     }
 }
 
+/// The end of a process that can't go on: by the C library's `abort`, which asks before who's to be told of it ([`fault::before_the_end`]), on each system. (Rust's own asks nobody on Windows.)
+pub fn abort() -> ! {
+    // SAFETY: it takes nothing, and doesn't return.
+    unsafe { libc::abort() }
+}
+
+/// The variables that a new program is to have, as Windows wants them: each `NAME=value` with a zero behind it, by the order of their names, and one zero more. (Its own functions look no further than to where a name
+/// would be.)
+#[cfg(windows)]
+pub fn as_one_block(
+    variables: impl IntoIterator<Item = (impl AsRef<std::ffi::OsStr>, impl AsRef<std::ffi::OsStr>)>,
+) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt as _;
+    let mut all: Vec<_> = variables.into_iter().collect();
+    // (of two that are one to Windows, the first stays the first)
+    all.sort_by(|(a, _), (b, _)| in_order(a.as_ref(), b.as_ref()));
+    let mut block = Vec::new();
+    for (name, value) in all {
+        block.extend(name.as_ref().encode_wide().chain([u16::from(b'=')]));
+        block.extend(value.as_ref().encode_wide().chain([0]));
+    }
+    let zeros = if block.is_empty() { 2 } else { 1 };
+    block.extend(core::iter::repeat_n(0, zeros));
+    block
+}
+
+/// The number by which a process is known to have ended that somebody else ended, whatever it was at: of a signal, or the exit code that Windows' own programs give it then.
+pub const KILLED: i32 = if cfg!(windows) { 1 } else { 9 };
+
+/// By which such number the process ended that ended with `status`; none for one that ended by itself. (On Windows both have an exit code, and one that's well is 0.)
+pub fn ended_by(status: &std::process::ExitStatus) -> Option<i32> {
+    #[cfg(unix)]
+    return std::os::unix::process::ExitStatusExt::signal(status);
+    #[cfg(windows)]
+    return status.code().filter(|code| *code != 0);
+}
+
+/// The calling thread sleeps from now on, for good, and no signal's handler runs on it any more. It takes no lock and no memory.
+pub fn sleeps_for_good() -> ! {
+    // SAFETY: the calling thread's own signal mask, from a set that's filled here.
+    #[cfg(unix)]
+    unsafe {
+        let mut all: libc::sigset_t = core::mem::zeroed();
+        libc::sigfillset(&mut all);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &all, core::ptr::null_mut());
+    }
+    loop {
+        // SAFETY: waits for a signal, and none comes.
+        #[cfg(unix)]
+        unsafe {
+            libc::pause()
+        };
+        // SAFETY: a number.
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::Threading::{INFINITE, Sleep};
+            Sleep(INFINITE)
+        };
+    }
+}
+
+/// Writes `text` to the process's standard error, for a thread that may take no lock: another one may have been stopped in the middle of a write by a stream.
+pub fn says(text: &[u8]) {
+    // SAFETY: the bytes of a slice.
+    #[cfg(unix)]
+    unsafe {
+        libc::write(2, text.as_ptr().cast(), text.len())
+    };
+    // SAFETY: as above. (fits: a message of a few lines. It's nowhere where the process has no such stream.)
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Storage::FileSystem::WriteFile;
+        use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
+        let (to, mut wrote) = (GetStdHandle(STD_ERROR_HANDLE), 0);
+        let len = text.len() as u32;
+        WriteFile(to, text.as_ptr(), len, &mut wrote, core::ptr::null_mut())
+    };
+}
+
+/// Whether a process that ends by the C library's `abort` writes what its streams still hold: macOS' does, as POSIX has it, and the other two leave it.
+pub const ABORT_WRITES_STREAMS: bool = cfg!(target_vendor = "apple");
+
+/// Whether the system's own archiver, `ar`, reads from a file which files it's to take (`@list`): macOS' doesn't.
+pub const AR_READS_A_LIST: bool = cfg!(not(target_vendor = "apple"));
+
+/// How many bytes the arguments of a command can have, a zero and an address for each among them, whatever its variables are: a quarter of what the system lets both have together. (Windows: half of the letters that a line has.)
+pub fn room_for_arguments() -> usize {
+    // SAFETY: a question to the system.
+    #[cfg(unix)]
+    return usize::try_from(unsafe { libc::sysconf(libc::_SC_ARG_MAX) })
+        .map_or(1 << 16, |room| room / 4);
+    #[cfg(windows)]
+    return 1 << 14;
+}
+
 /// Whether the environment has `name`, looked up where the C library keeps it: `slean_base::env` asks for a process
 /// that has no memory to read it into.
 pub fn has_variable(name: &core::ffi::CStr) -> bool {
@@ -56,17 +157,21 @@ pub fn is_one_variable(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     #[cfg(unix)]
     return a == b;
     #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt as _;
-        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
-        let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
-        let long = |name: &[u16]| i32::try_from(name.len()).ok();
-        let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
-            return a == b;
-        };
-        // SAFETY: two texts with their lengths.
-        unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1) == CSTR_EQUAL }
-    }
+    return in_order(a, b).is_eq();
+}
+
+/// How the names `a` and `b` stand to each other for Windows.
+#[cfg(windows)]
+fn in_order(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> core::cmp::Ordering {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+    let [a, b] = [a, b].map(|name| Vec::from_iter(name.encode_wide()));
+    let long = |name: &[u16]| i32::try_from(name.len()).ok();
+    let (Some(of_a), Some(of_b)) = (long(&a), long(&b)) else {
+        return a.cmp(&b);
+    };
+    // SAFETY: two texts with their lengths.
+    unsafe { CompareStringOrdinal(a.as_ptr(), of_a, b.as_ptr(), of_b, 1).cmp(&CSTR_EQUAL) }
 }
 
 /// How many files [`allow_many_open_files`] lets a process have open at the most.
@@ -107,6 +212,26 @@ fn raise(noted: impl FnOnce(libc::rlim_t)) -> bool {
         noted(limit.rlim_cur);
         limit.rlim_cur = most;
         libc::setrlimit(libc::RLIMIT_NOFILE, &limit) == 0
+    }
+}
+
+/// From now on a crash of this process, or of a program that it starts, leaves nothing behind: no core file, which has all of its memory, and on Windows no report and no window that asks somebody.
+pub fn leaves_nothing_when_it_crashes() {
+    #[cfg(unix)]
+    // SAFETY: a limit of this process's own, from a plain C struct.
+    unsafe {
+        // (1, not 0: Linux gives the memory to a program that takes core files, `core_pattern` with a `|`, at a limit of 0 as well)
+        let one = libc::rlimit {
+            rlim_cur: 1,
+            rlim_max: 1,
+        };
+        libc::setrlimit(libc::RLIMIT_CORE, &one);
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug as debug;
+        // SAFETY: a setting of the process, a number.
+        unsafe { debug::SetErrorMode(debug::GetErrorMode() | debug::SEM_NOGPFAULTERRORBOX) };
     }
 }
 
@@ -200,6 +325,36 @@ fn rest_of_stack(most: usize) -> Option<(usize, usize)> {
     (from < to).then_some((from, to))
 }
 
+/// Gives back the memory that the calling thread's stack has from `low`, its lowest address, up to `end`. The thread may come there again, and has new memory then. For a signal's handler, too.
+///
+/// # Safety
+/// Whole pages of the calling thread's own stack. Nobody reads what's there any more, and the frames that are in use, those of the next calls among them, are above it.
+pub unsafe fn give_back_stack(low: usize, end: usize) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        #[cfg(unix)]
+        pages::anew(low, end - low);
+        #[cfg(windows)]
+        windows_stack::gives_back(low, end);
+    }
+}
+
+/// The calling thread goes on at `top` of its own stack, with `f`, and never comes back to where it was: nobody needs what's below `top`, nor the stack that a signal's handler runs on, if it was on that.
+///
+/// # Safety
+/// `top` lies in the calling thread's own stack, where that has memory or gets it by itself; what's below it nobody reads any more; and nothing that lies between here and the thread's first frame has to be dropped.
+pub unsafe fn goes_on_at(top: usize, f: extern "C" fn() -> !) -> ! {
+    // (as a call finds it: on a multiple of 16, with the 32 bytes above it that belong to who's called on Windows)
+    let top = (top & !15) - 64;
+    // SAFETY: the caller's contract; `f` never returns.
+    unsafe {
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov rsp, {}", "xor ebp, ebp", "call {}", "ud2", in(reg) top, in(reg) f, options(noreturn));
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("mov sp, {}", "mov x29, xzr", "blr {}", "brk #1", in(reg) top, in(reg) f, options(noreturn));
+    }
+}
+
 /// The calling thread's stack ends `most` bytes below here from now on, until [`whole_stack`]: what's below isn't there, takes no memory, and whoever gets there
 /// has run over the stack. The lowest address that's left; none where the system can't do that, or where there isn't more anyway.
 pub fn end_stack_below(most: usize) -> Option<usize> {
@@ -209,7 +364,7 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
         // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there
         // nobody reads.
         let is_gone = unsafe {
-            libc::madvise(from as *mut _, to - from, libc::MADV_DONTNEED);
+            pages::anew(from, to - from);
             libc::mprotect(from as *mut _, to - from, libc::PROT_NONE) == 0
         };
         is_gone.then_some(to)
@@ -285,6 +440,40 @@ mod windows_stack {
         unsafe { IsThreadAFiber() != 0 }
     }
 
+    /// The calling thread's stack is as one that has grown down to `from` and no further: the page below that tells the system, those below that one have no memory, and the record says so. (Where it hasn't grown that far it stays as it is.) Whether
+    /// that's so.
+    ///
+    /// # Safety
+    /// `low` is the stack's lowest address and `from` a page's in it, more than two above that; nobody reads what's below any more, and the frames that are in use, those of the next calls among them, are above it.
+    unsafe fn has_grown_to(from: usize, low: usize) -> bool {
+        if read(HAS_FROM) >= from {
+            return true;
+        }
+        let page = super::page_size();
+        let tells = from - page;
+        let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
+        // SAFETY: whole pages of the calling thread's own stack (the caller's word), and what the system goes by from then on.
+        unsafe {
+            if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
+                return false;
+            }
+            write(HAS_FROM, from);
+            VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+        }
+        true
+    }
+
+    /// [`super::give_back_stack`]. (A fiber's stack, too: its record is the thread's while it runs.)
+    ///
+    /// # Safety
+    /// As there.
+    pub unsafe fn gives_back(low: usize, end: usize) {
+        if end - low > 2 * super::page_size() {
+            // SAFETY: the caller's contract.
+            unsafe { has_grown_to(end, low) };
+        }
+    }
+
     /// [`super::end_stack_below`].
     pub fn ends(most: usize) -> Option<usize> {
         if is_a_fiber() {
@@ -300,18 +489,10 @@ mod windows_stack {
         if to <= low {
             return None;
         }
-        let has_from = to + ABOVE * page;
-        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads. Where the
-        // stack has grown further than that, it's as one that has grown up to there alone: the page below tells the system, those below that have no memory, and the record says so.
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there nobody reads.
         unsafe {
-            if read(HAS_FROM) < has_from {
-                let tells = has_from - page;
-                let (how, mut was) = (PAGE_READWRITE | PAGE_GUARD, 0);
-                if VirtualProtect(tells as *const c_void, page, how, &mut was) == 0 {
-                    return None;
-                }
-                write(HAS_FROM, has_from);
-                VirtualFree(low as *mut c_void, tells - low, MEM_DECOMMIT);
+            if !has_grown_to(to + ABOVE * page, low) {
+                return None;
             }
             write(ENDS_AT, to);
         }
@@ -976,6 +1157,23 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 044 FR51: what a program on Windows is given for its variables is in the order in which Windows looks for them, whatever order they came in; of two names that are one to it the first stays first.
+    #[test]
+    #[cfg(windows)]
+    fn a_program_s_variables_are_in_order() {
+        let given = [
+            ("windir", "w"),
+            ("_b", "1"),
+            ("Path", "p"),
+            ("PATH", "q"),
+            ("a", ""),
+            ("SLEAN", "s"),
+        ];
+        let block = String::from_utf16(&super::as_one_block(given)).unwrap();
+        assert_eq!(block, "a=\0Path=p\0PATH=q\0SLEAN=s\0windir=w\0_b=1\0\0");
+        assert_eq!(super::as_one_block([("", ""); 0]), [0, 0]);
+    }
+
     /// spec 010 FR116: a processor that a thread of this process is at isn't one that has nothing to do, on every system.
     #[test]
     fn a_processor_with_a_thread_at_it_has_something_to_do() {

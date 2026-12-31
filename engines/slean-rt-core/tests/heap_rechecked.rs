@@ -5,11 +5,12 @@ use slean_rt_core::alloc::{close, lean_alloc_object, persistent};
 use slean_rt_core::lean::{
     LeanArray, LeanExternal, LeanPromise, LeanRef, LeanThunk, lean_set_non_heap_header,
 };
+use slean_rt_core::making::Of;
 
 /// Whether a thread can close memory that has an object of the kind `tag`, among others.
 fn closes(tag: u8) -> bool {
     let make = move || {
-        persistent(|| {
+        persistent(Of::file(0), || {
             for tag in [0, LeanArray, tag, LeanThunk] {
                 // SAFETY: a fresh object of the header's size, which nobody reads or frees.
                 unsafe { lean_set_non_heap_header(lean_alloc_object(24), 24, tag.into(), 0) }

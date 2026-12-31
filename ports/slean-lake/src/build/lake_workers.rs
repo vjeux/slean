@@ -108,17 +108,14 @@ fn not_again() -> Ran {
     }
 }
 
-/// spec 031 FR125: a signal ends the build: from now on it starts nothing ([`wait_if_ending`]), and
+/// spec 031 FR125: a signal ends the build, or a module's run has broken its process (spec 044 FR40): from now on it starts nothing ([`wait_if_ending`]), and
 /// the processes running its modules are killed. Called once more right before the process ends,
 /// for one that was starting.
-#[cfg(unix)]
 pub fn abandon() {
-    use nix::sys::signal::{Signal, kill};
     ENDING.store(true, Ordering::Release);
     let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
-    for &pid in all.keys() {
-        let _ = kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
-    }
+    // (nobody has waited for one of these: its number is its own)
+    all.keys().for_each(|&pid| slean_os::programs::kill(pid));
     SLOT_FREED[Kind::Lean as usize].notify_all();
 }
 
@@ -917,9 +914,9 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let file = module_file(args);
     match slean_rt::runs::before(file) {
         // as its `lean` ends
-        Some(Before::Crashed(signal)) => {
+        Some(Before::Crashed(code)) => {
             return Some(Ran {
-                exit: 128 + signal.unsigned_abs(),
+                exit: code.cast_unsigned(),
                 stdout: Vec::new(),
                 stderr: Vec::new(),
             });
@@ -1065,21 +1062,15 @@ mod muxed {
 
     static POOL: Mutex<Option<Pool>> = Mutex::new(None);
 
-    /// Whether this build's `lean` has the worker: slean-driver runs `--lake-worker` with slean's
-    /// runtime on Linux only. Elsewhere each module runs in a `lean` of its own from the start,
-    /// as when a worker declines. GitHub #2: on macOS every `lake build` asked a worker of a `lean`
-    /// that has none, which printed its usage.
-    const WORKERS: bool = cfg!(target_os = "linux");
-
     #[cfg(test)]
     mod tests {
         /// spec 031 FR66: a `lean` that is no worker (one that answers anything but `ready`:
-        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own; off Linux
-        /// none is asked (GitHub #2).
+        /// nothing, its usage, `unsupported`) leaves each module to a `lean` of its own.
         #[test]
         fn a_lean_that_is_no_worker_runs_each_module_by_itself() {
-            assert_eq!(super::WORKERS, cfg!(target_os = "linux"));
-            for not_a_worker in ["true", "echo", "/nonexistent/lean"] {
+            // (two programs that end at once, whatever they're asked: Windows' `where` says that it doesn't know that)
+            let ends_at_once = if cfg!(windows) { "where" } else { "true" };
+            for not_a_worker in [ends_at_once, "hostname", "/nonexistent/lean"] {
                 assert!(
                     super::start(not_a_worker, &[], 64, 1).is_none(),
                     "{not_a_worker}"
@@ -1185,9 +1176,6 @@ mod muxed {
         max_workers: usize,
         at_once: usize,
     ) -> Option<Place> {
-        if !WORKERS {
-            return None;
-        }
         let mut g = lock(&POOL);
         loop {
             let pool = g.get_or_insert_with(Pool::default);
@@ -1282,10 +1270,10 @@ mod muxed {
             .arg(rss_budget_mib.to_string())
             .arg(at_once.to_string())
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
-            .envs(slean_rt::runs::worker_variable())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
+        slean_rt::runs::goes_along_with_a_worker(command);
         let mut child = slean_base::starts::spawn(command).ok()?;
         let stdin = child.stdin.take()?;
         let mut stdout = BufReader::new(child.stdout.take()?);

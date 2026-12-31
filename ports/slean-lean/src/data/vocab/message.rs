@@ -371,7 +371,7 @@ pub fn message_of_name(n: Name) -> MessageData {
 #[lean_obj::lean_export("Lean.MessageData.bracket")]
 pub fn message_bracket(l: LString, f: MessageData, r: LString) -> MessageData {
     let (l, r) = (&l, &r);
-    let len = Nat::small(l.as_str().chars().count());
+    let len = Nat::small(l.utf8_len());
     let inner = cat(
         cat(of_format(Format::text(l.clone())), f),
         of_format(Format::text(r.clone())),

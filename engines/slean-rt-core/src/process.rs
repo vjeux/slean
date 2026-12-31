@@ -55,6 +55,13 @@ fn exit_code(status: c_int) -> u32 {
 struct ProcessHandle(std::os::windows::io::OwnedHandle);
 
 #[cfg(windows)]
+impl Drop for ProcessHandle {
+    fn drop(&mut self) {
+        crate::runs::is_let_go(std::os::windows::io::AsRawHandle::as_raw_handle(&self.0));
+    }
+}
+
+#[cfg(windows)]
 impl crate::frame::External for ProcessHandle {
     fn class() -> *mut lean_external_class {
         static CLASS: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
@@ -78,6 +85,7 @@ fn end_of(child: Borrowed<'_>, waited: bool) -> Result<Option<u32>, c_int> {
         GetExitCodeProcess, INFINITE, WaitForSingleObject,
     };
     let (handle, at_most) = (handle_of(child), if waited { INFINITE } else { 0 });
+    crate::runs::before_reaping(handle, waited);
     let mut code = 0;
     // SAFETY: a process's open handle, and a place for its exit code.
     unsafe {
@@ -280,10 +288,8 @@ fn cstring_of_path(p: &std::path::Path) -> CString {
 
 /// spec 044 FR7: the standard streams a child inherits from the bound session, each by its C stream;
 /// `None` for the process's.
-#[cfg(unix)]
 type SessionStreams = [Option<core::ptr::NonNull<libc::FILE>>; 3];
 
-#[cfg(unix)]
 fn session_streams() -> SessionStreams {
     let session = crate::session::current();
     std::array::from_fn(|i| session.as_ref().and_then(|s| s.file(i)))
@@ -464,6 +470,7 @@ unsafe fn posix_spawn_child(
     own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
+    keeps: Option<c_int>,
 ) -> Option<Pid> {
     if cfg!(not(target_os = "linux")) && do_setsid {
         return None;
@@ -473,8 +480,8 @@ unsafe fn posix_spawn_child(
     let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
-    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised)
-    if slean_os::start::needs_its_limit_back() {
+    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised. And it has no way to let a program have an open file that no other one gets.)
+    if keeps.is_some() || slean_os::start::needs_its_limit_back() {
         use slean_os::start::{Start, Stream, start};
         let stream = |target: usize| match (&pipes[target], modes[target], own[target]) {
             (Some(p), ..) => Stream::Of(if target == 0 { p.read } else { p.write }),
@@ -495,6 +502,7 @@ unsafe fn posix_spawn_child(
             streams: std::array::from_fn(stream),
             directory: cwd.as_deref(),
             leads_a_session: do_setsid,
+            keeps,
         };
         // SAFETY: `argv` and `envp` are null-terminated texts that outlive the call, and end with a null.
         return unsafe { start(&it) }.ok();
@@ -623,6 +631,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             }
         }
     };
+    // spec 044 FR41: a module's own process notes what it changes outside in the build's table
+    let keeps = crate::runs::goes_along(&a.env);
     let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
     seen.is(|| slean_base::observe::Event::Spawn {
         argv: &argv_b,
@@ -636,7 +646,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     // handles, and the `Child` cell it returns is fresh, with every field set.
     unsafe {
         if modes[0] == INHERIT {
-            libc::fflush(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
+            crate::io::flushes(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
         }
         // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes).
         // It cannot reproduce a failed child: a program that does not run, a directory that
@@ -653,6 +663,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
                 &own,
                 &cwd_c,
                 do_setsid,
+                keeps,
             );
             match spawned.unwrap_or_else(|| libc::fork()) {
                 -1 => Err(std::io::Error::last_os_error()),
@@ -696,6 +707,9 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             }
             if do_setsid && libc::setsid() < 0 {
                 child_fail(&own, &[b"setsid failed\n"]);
+            }
+            if let Some(file) = keeps {
+                slean_os::start::goes_along(file);
             }
             // (spec 031 FR149; last of all, as this process has all of its parent's files)
             slean_os::start::give_the_limit_back();
@@ -801,14 +815,16 @@ type Started = (
 #[cfg(windows)]
 fn start_batch_file(
     a: &SpawnArgs,
+    own: &SessionStreams,
     dir: Option<&std::ffi::OsStr>,
     variables: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 ) -> std::io::Result<Started> {
     use std::process::{Command, Stdio};
-    let to_stdio = |m: u8| match m {
-        PIPED => Stdio::piped(),
-        INHERIT => Stdio::inherit(),
-        _ => Stdio::null(),
+    let to_stdio = |n: usize| match (a.modes[n], own[n]) {
+        (PIPED, _) => Ok(Stdio::piped()),
+        (INHERIT, Some(own)) => inherited(own).map(Stdio::from),
+        (INHERIT, None) => Ok(Stdio::inherit()),
+        _ => Ok(Stdio::null()),
     };
     let here = crate::session::getcwd().ok();
     let there = here.and_then(|here| in_directory(&here, &a.cmd));
@@ -819,8 +835,10 @@ fn start_batch_file(
     if let Some(dir) = dir {
         c.current_dir(dir);
     }
-    let [input, output, error] = a.modes.map(to_stdio);
-    let mut child = slean_base::starts::spawn(c.stdin(input).stdout(output).stderr(error))?;
+    c.stdin(to_stdio(0)?)
+        .stdout(to_stdio(1)?)
+        .stderr(to_stdio(2)?);
+    let mut child = slean_base::starts::spawn(&mut c)?;
     let ours = [
         child.stdin.take().map(Into::into),
         child.stdout.take().map(Into::into),
@@ -855,6 +873,15 @@ fn variables(a: &SpawnArgs) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
     all.retain(|(n, _)| !given.iter().any(|(name, _)| name == n));
     all.extend(given.into_iter().filter_map(|(n, value)| Some((n, value?))));
     all
+}
+
+/// spec 044 FR7: one of the session's own standard streams, `own`, for a program that's to have it for its own.
+#[cfg(windows)]
+fn inherited(
+    own: core::ptr::NonNull<libc::FILE>,
+) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+    // SAFETY: a C stream that the session's handle object keeps open while the session lives.
+    slean_os::descriptors::to_inherit(unsafe { crate::io::fd_of(own.as_ptr()) })
 }
 
 /// One of the child's three standard streams, the `n`th, as `mode` says: what the child gets, which it may inherit, and this process's end where it's a pipe.
@@ -961,16 +988,7 @@ fn create_process(
     let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain([0]).collect() };
     let mut line = wide(&crate::io::os_str(line));
     let (at, dir) = (at.map(|at| wide(at.as_os_str())), dir.map(wide));
-    // (each `NAME=value` with a zero behind it, and one zero more)
-    let mut block = Vec::new();
-    for (name, value) in variables {
-        block.extend(name.encode_wide().chain([u16::from(b'=')]));
-        block.extend(value.encode_wide().chain([0]));
-    }
-    block.extend(core::iter::repeat_n(
-        0,
-        if block.is_empty() { 2 } else { 1 },
-    ));
+    let block = slean_os::as_one_block(variables.iter().map(|(name, value)| (name, value)));
     let handles = streams.map(|s| s.map_or(null_mut(), |s| s.as_raw_handle()));
     let may: Vec<_> = handles.into_iter().filter(|h| !h.is_null()).collect();
     let mut size = 0;
@@ -1024,6 +1042,7 @@ fn create_process(
 #[cfg(windows)]
 fn start_program(
     a: &SpawnArgs,
+    own: &SessionStreams,
     dir: Option<&std::ffi::OsStr>,
     variables: &[(std::ffi::OsString, std::ffi::OsString)],
 ) -> std::io::Result<Started> {
@@ -1041,7 +1060,10 @@ fn start_program(
     let start = || {
         let mut streams = [const { [const { None::<OwnedHandle> }; 2] }; 3];
         for (n, stream) in streams.iter_mut().enumerate() {
-            *stream = stream_of_child(n, a.modes[n])?;
+            *stream = match (a.modes[n], own[n]) {
+                (INHERIT, Some(own)) => [Some(inherited(own)?), None],
+                (mode, _) => stream_of_child(n, mode)?,
+            };
         }
         let theirs = [&streams[0][0], &streams[1][0], &streams[2][0]].map(Option::as_ref);
         let child = create_process(&line, at.as_deref(), variables, dir, theirs)?;
@@ -1054,17 +1076,15 @@ fn start_program(
 /// process.cpp's `spawn` on Windows.
 #[cfg(windows)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
+    use slean_os::descriptors::Descriptor;
     // (no plan is kept on Windows, spec 031 FR106; and `setsid` is for Unix alone)
     drop((seen, a.setsid));
-    use std::os::windows::io::IntoRawHandle as _;
-    unsafe extern "C" {
-        fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
-        fn _fdopen(fd: c_int, mode: *const core::ffi::c_char) -> *mut libc::FILE;
-    }
-    const O_BINARY: c_int = 0x8000;
+    let own = session_streams();
     if a.modes[0] == INHERIT {
-        // SAFETY: the C library's own stream.
-        unsafe { libc::fflush(crate::io::stdio_out()) };
+        // SAFETY: a stream that's open: the session's, or the C library's own.
+        unsafe {
+            crate::io::flushes(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()))
+        };
     }
     // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd` in it), once the session set one.
     let given = a.cwd.as_deref().map(|dir| crate::io::os_str(dir));
@@ -1075,37 +1095,26 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     };
     let (dir, variables) = (dir.as_deref(), variables(a));
     let started = match is_a_batch_file(&a.cmd) {
-        true => start_batch_file(a, dir, variables),
-        false => start_program(a, dir, &variables),
+        true => start_batch_file(a, &own, dir, variables),
+        false => start_program(a, &own, dir, &variables),
     };
     let (ours, child) = match started {
         Ok(started) => started,
         Err(e) => return Ok(not_started(&e)),
     };
-    let modes = [c"wb", c"rb", c"rb"];
-    let mut fields = Vec::new();
-    for (end, mode) in ours.into_iter().zip(modes) {
-        let Some(end) = end.map(|end| end.into_raw_handle()) else {
-            fields.push(Owned::boxed(0));
-            continue;
-        };
-        // SAFETY: this process's end becomes a descriptor, then a C stream that a fresh handle owns; it's closed where either fails.
-        fields.push(unsafe {
-            let fd = _open_osfhandle(end as isize, O_BINARY);
-            if fd < 0 {
-                windows_sys::Win32::Foundation::CloseHandle(end);
-                fields.push(Owned::boxed(0));
-                continue;
-            }
-            let fp = _fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                libc::close(fd);
-                fields.push(Owned::boxed(0));
-                continue;
-            }
-            Owned::from_raw(io_wrap_handle(fp))
-        });
+    if a.modes[1] == PIPED || a.modes[2] == PIPED {
+        crate::runs::needs(std::os::windows::io::AsRawHandle::as_raw_handle(&child));
     }
+    // (one for which the C library has no room is as none)
+    let modes = [c"wb", c"rb", c"rb"].into_iter();
+    let handle = |(end, mode): (Option<_>, _)| {
+        let handle = crate::io::handle_of(Descriptor::of(end?), mode);
+        handle.ok()
+    };
+    let handles = ours.into_iter().zip(modes).map(handle);
+    let mut fields: Vec<Owned> = handles
+        .map(|h| h.unwrap_or_else(|| Owned::boxed(0)))
+        .collect();
     fields.push(Owned::external(ProcessHandle(child)));
     Ok(Owned::io_ok(Owned::ctor(0, fields, &[])))
 }

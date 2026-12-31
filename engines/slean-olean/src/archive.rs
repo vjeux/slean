@@ -320,7 +320,7 @@ impl AsRef<[u8]> for ReadOnlyMap {
 /// validated-record index, read by every process, binary-searched over a few of its pages.
 pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     let file = std::fs::File::open(path).ok()?;
-    let place = crate::file::place_of(&file, &file.metadata().ok()?).ok()?;
+    let place = crate::file::place_of(&file).ok()?;
     map_file(&file, place).ok()
 }
 
@@ -435,13 +435,6 @@ impl Drop for PrivateDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
-}
-
-/// A new empty file in memory, opened to read and write, which goes with its last descriptor.
-#[cfg(target_os = "linux")]
-pub fn memory_file() -> std::io::Result<std::fs::File> {
-    use nix::sys::memfd::{MFdFlags, memfd_create};
-    Ok(memfd_create("slean", MFdFlags::MFD_CLOEXEC)?.into())
 }
 
 /// `file`, opened to read and write, mapped shared and writable, whole: how a file changes without a write that somebody could see, which tests of who reads files ask for. (slean itself writes

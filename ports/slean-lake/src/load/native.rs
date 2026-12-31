@@ -614,8 +614,10 @@ mod tests {
         };
         let dep = materialize(&mut n, &entry, &ws.to_string_lossy(), ".lake/packages")
             .unwrap_or_else(|why| panic!("left to Lake's load: {why}"));
-        assert_eq!(path_str(field(&dep, 0)), ws.join("dep").to_string_lossy());
-        assert!(n.log.is_empty() && n.inputs.contains(&Input::Dir(ws.join("dep"))));
+        // (by its real path, as Lake has it: on Windows a directory may have a short name besides)
+        let real = resolve(&ws.join("dep").to_string_lossy()).expect("it's there");
+        assert_eq!(path_str(field(&dep, 0)), real);
+        assert!(n.log.is_empty() && n.inputs.contains(&Input::Dir(real.into())));
         let _ = std::fs::remove_dir_all(&ws);
     }
 }

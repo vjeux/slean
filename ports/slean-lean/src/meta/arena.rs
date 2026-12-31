@@ -638,10 +638,10 @@ fn meta_exception(
 }
 
 /// What was `known` of metavariables at some place, on Lean's terms by `on_lean`, but for those that have none.
-fn known_of<'a>(
-    chk: &slean_meta_arena::Checker<'a, MetaCtx<'a>>,
+fn known_of<'a, 'c>(
+    chk: &slean_meta_arena::Checker<'a, MetaCtx<'c>>,
     known: &slean_meta_arena::error::Known,
-    mut on_lean: impl FnMut(&slean_meta_arena::Checker<'a, MetaCtx<'a>>, ExprId) -> Option<Expr>,
+    mut on_lean: impl FnMut(&slean_meta_arena::Checker<'a, MetaCtx<'c>>, ExprId) -> Option<Expr>,
 ) -> Shown {
     let mvar_id = |m| {
         let TExprView::MVar(n) = chk.st.expr_view(m) else {
@@ -1239,6 +1239,16 @@ impl slean_kernel_lean::nbe_bridge::MetaConstants for Constants<'_> {
         let env = self.0.borrow();
         env.as_ref()
             .is_some_and(|env| crate::env::environment::has_itself(env, n))
+    }
+
+    fn has(&self, c: &Obj) -> bool {
+        use lean_types::lean::declaration::{ConstantInfo, ConstantValApi as _};
+        // (which constants are kept is this thread's affair, and none of Lean's)
+        let _off = OffTheCount::from_here();
+        let n = crate::env::environment::constant_val_ref(ConstantInfo::cast_ref(c)).name();
+        let env = self.0.borrow();
+        env.as_ref()
+            .is_some_and(|env| crate::env::environment::holds_now(env, n, c))
     }
 }
 
@@ -2593,6 +2603,7 @@ fn store_name(
 }
 
 impl ReduceCtx for MetaCtx<'_> {
+    type Object = Obj;
     const FOREIGN_FVARS: bool = true;
     const MVARS: bool = true;
 
@@ -3074,8 +3085,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let kind = with_const_facts(chk, c, |f, env| f.kind(env));
         let info = if kind == Some(ConstantKind::Defn) {
             // (The environment has it: one that can't be read is an error, not a constant to leave alone.)
-            chk.ensure(c)?;
-            chk.find_const(c)
+            chk.constant(c)?
         } else {
             chk.ctx.called(slean_meta_arena::beats::LOOK_UP);
             None
@@ -6164,7 +6174,6 @@ fn shadow_at(
             shared,
             kept: known,
             synth_memo,
-            meta_locals,
             spare_mctx,
         } = &mut *persist;
         let shared = &*shared;
@@ -6196,7 +6205,6 @@ fn shadow_at(
             synth_shadow::LazyLeanTiers::of(m),
         ));
         let fallback = ctx.constants();
-        let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
             &kenv,
             &fallback,
@@ -6238,7 +6246,6 @@ fn shadow_at(
                 out
             },
         );
-        drop((_locals_guard, fallback));
         put_persist(persist, left);
         out
     };
@@ -6362,9 +6369,6 @@ struct SessionTables {
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// Lean's names by object (kept alive: the address is the key), as the checker's names.
     name_ids: RefCell<FxHashMap<usize, (Obj, NameId)>>,
-    /// This file's constants the session loaded, with the objects they were decoded from
-    /// ([`continue_session`]).
-    session_locals: RefCell<FxHashMap<NameId, Obj>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers (`(c, unfold_dite)`, [`reduce_matcher`]).
@@ -6382,7 +6386,6 @@ impl SessionTables {
             facts: self.facts.take().into(),
             said: self.said.take().into(),
             sunfold_values: self.sunfold_values.take().into(),
-            session_locals: self.session_locals.take().into(),
             name_ids: self.name_ids.take().into(),
         }
     }
@@ -6396,7 +6399,6 @@ impl SessionTables {
         self.facts.swap(&t.facts);
         self.said.swap(&t.said);
         self.sunfold_values.swap(&t.sunfold_values);
-        self.session_locals.swap(&t.session_locals);
         self.name_ids.swap(&t.name_ids);
     }
 }
@@ -6473,11 +6475,11 @@ fn session_env(ctx: &mut MetaCtx<'_>) -> std::rc::Rc<SessionEnv> {
 
 /// What a question's checker loaded, for the next question, and where that and the thread's
 /// [`SessionTables`] hold.
-type LeftSession = (slean_meta_arena::Session, std::rc::Rc<SessionEnv>);
+type LeftSession = (slean_meta_arena::Session<Obj>, std::rc::Rc<SessionEnv>);
 
 /// A session put aside: its tables ([`SessionTables`]), what the checker loaded, and where both hold.
 struct GlueSession {
-    kernel: slean_meta_arena::Session,
+    kernel: slean_meta_arena::Session<Obj>,
     tables: SessionTables,
     at: std::rc::Rc<SessionEnv>,
 }
@@ -6486,7 +6488,7 @@ struct GlueSession {
 enum Entered {
     /// Its own environment's parts.
     Same,
-    /// Another's: what it knew of attributes is forgotten, and the constants that aren't the same there.
+    /// Another's: what it knew of attributes is forgotten, and each constant that isn't the same there once it's needed.
     Other,
     /// Another's, which shows the constants from the other side: the session doesn't hold there.
     OtherSide,
@@ -6511,11 +6513,11 @@ impl GlueSession {
 
 /// Takes the question's session, found in the environment `at`, into the one the question is in. In
 /// another than its own, what it decoded holds for each of this file's constants that is the same
-/// object there. One that was declared again, as after backtracking, is another, and one that a task
-/// has yet to add (a theorem's proof on a thread of its own declares it) isn't waited for: the session
-/// forgets both and loads them again when a question asks. Attributes (reducibility, classes) are asked
-/// again. A step that lists what it asks (spec 027 FR75) asks for each of this file's constants itself: what it finds here is what the
-/// imports say.
+/// object there: that's asked when a question next needs one ([`slean_meta_arena::Checker::enter`]). One
+/// that was declared again, as after backtracking, is another, and one that a task has yet to add (a
+/// theorem's proof on a thread of its own declares it) isn't waited for: both are loaded again then.
+/// Attributes (reducibility, classes) are asked again. A step that lists what it asks (spec 027 FR75)
+/// asks for each of this file's constants itself: what it finds here is what the imports say.
 fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &SessionEnv) -> Entered {
     use lean_types::lean::environment::LeanEnvironmentApi as _;
     let (env, asks_itself) = (&chk.ctx.env, !at.is_known_now());
@@ -6531,34 +6533,8 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
     if !asks_itself && at.base.ptr_eq(env.base().as_obj()) && at.same_realizations(env) {
         return Entered::Same;
     }
-    // Each constant's name from the session's own names when it has it: rebuilding each name
-    // for each constant was a fifth of this check.
+    chk.enter(asks_itself);
     let t = chk.ctx.tables();
-    let names = t.names.borrow();
-    let mut gone = slean_meta_arena::FxHashSet::default();
-    t.session_locals.borrow_mut().retain(|&n, o| {
-        // The constant's own name, else the session's name for its id: an id of the
-        // session's overlay may be one this checker's overlay does not hold (a new session
-        // drops the overlay's ids).
-        let name = || match names.get(&n) {
-            Some(name) => name.clone(),
-            None => {
-                use lean_types::lean::declaration::ConstantValApi as _;
-                let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
-                crate::env::environment::constant_val_ref(c).name().clone()
-            }
-        };
-        let same = !asks_itself && crate::env::environment::holds_now(env, &name(), o);
-        if !same {
-            gone.insert(n);
-        }
-        same
-    });
-    drop(names);
-    if !gone.is_empty() {
-        chk.forget_consts(&gone);
-    }
-    chk.forget_missing();
     t.unfold.take();
     t.classes.take();
     t.facts.take();
@@ -6601,7 +6577,6 @@ fn in_realization<'c, T>(
                 max_synth_pending_depth: opts.max_synth_pending_depth.into(),
                 ..config.with_meta_defaults()
             });
-            let locals = slean_kernel_lean::nbe_bridge::swap_meta_locals(Vec::new());
             let kept = chk.ctx.imported.borrow_mut().realizations[local as usize].take();
             let (prev, known) = kept.unzip();
             let prev = prev.map(|p| {
@@ -6616,8 +6591,6 @@ fn in_realization<'c, T>(
             let r = chk.with_own_depth(crate::meta::realize::MAX_REC_DEPTH, k);
             chk.ctx.arena.leave(here);
             let own = GlueSession::take(chk);
-            let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
-            own.tables.session_locals.borrow_mut().extend(loaded);
             keep_facts(chk, &mut known);
             let kept = (own, known);
             chk.ctx.imported.borrow_mut().realizations[local as usize] = Some(kept);
@@ -6676,8 +6649,6 @@ fn same_side(
     if at.is_exporting == chk.ctx.env.is_exporting() {
         return Some((kernel, at));
     }
-    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
-    shared.tables.session_locals.borrow_mut().extend(loaded);
     let left = GlueSession {
         kernel,
         tables: shared.tables.take(),
@@ -6695,11 +6666,9 @@ fn continue_session(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     session: Option<LeftSession>,
 ) -> bool {
-    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
     if let Some((kernel, at)) = session
         && at.reader == slean_record::reader()
     {
-        chk.ctx.tables().session_locals.borrow_mut().extend(loaded);
         chk.put_session(kernel);
         let entered = enter_session(chk, &at);
         chk.ctx.last_env = Some(at);
@@ -6721,8 +6690,6 @@ fn enter_env(
     env: lean_types::lean::environment::LeanEnvironment,
 ) {
     let at = session_env(&mut chk.ctx);
-    let loaded = slean_kernel_lean::nbe_bridge::take_meta_locals();
-    chk.ctx.tables().session_locals.borrow_mut().extend(loaded);
     chk.ctx.env = env;
     let entered = enter_session(chk, &at);
     if matches!(entered, Entered::OtherSide) {
@@ -6774,32 +6741,9 @@ pub struct Persist {
     kept: KeptFacts,
     /// Decoded instance-tree memo tied strictly to this `Persist`'s `arena` overlay.
     synth_memo: Option<synth_shadow::SynthMemo>,
-    /// Overlay-local constants loaded into this `Persist`'s `arena` (`nbe_bridge::META_LOCALS`),
-    /// swapped into the thread-local only while this `Persist` is active so nested overlays on
-    /// the same thread never cross-contaminate [`SessionTables::session_locals`]' `NameId`s.
-    meta_locals: Vec<(NameId, Obj)>,
     /// Reusable `MCtx` buffer kept warm across questions so `start`/`leaving` avoid allocating
     /// and freeing 36 `Vec`/`FxHashMap` fields on every `isDefEq`/`whnf` call.
     spare_mctx: slean_meta_arena::MCtx,
-}
-
-/// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
-/// buffer on creation and restores the enclosing overlay's buffer on drop (even on unwind).
-pub(super) struct PersistLocalsGuard<'a> {
-    slot: &'a mut Vec<(NameId, Obj)>,
-    outer: Vec<(NameId, Obj)>,
-}
-
-impl Drop for PersistLocalsGuard<'_> {
-    fn drop(&mut self) {
-        *self.slot =
-            slean_kernel_lean::nbe_bridge::swap_meta_locals(std::mem::take(&mut self.outer));
-    }
-}
-
-pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLocalsGuard<'_> {
-    let outer = slean_kernel_lean::nbe_bridge::swap_meta_locals(std::mem::take(slot));
-    PersistLocalsGuard { slot, outer }
 }
 
 /// What a question knew that lasts ([`slean_meta_arena::Facts`]), for the next questions on the same terms while
@@ -6852,7 +6796,6 @@ pub fn take_persist(
                 shared: Shared::default(),
                 kept: KeptFacts::default(),
                 synth_memo: None,
-                meta_locals: Vec::new(),
                 spare_mctx: slean_meta_arena::MCtx::default(),
             })
         })

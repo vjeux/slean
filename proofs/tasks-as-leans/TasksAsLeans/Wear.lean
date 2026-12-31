@@ -59,11 +59,6 @@ theorem wear_tellsEarly (d : Bool) : (s.wear A).tellsEarly d = (s.tellsEarly d).
     | none => rfl
     | some h => simp only [Option.map_some, show (({ s with threads := fun j => (s.threads j).map fun h => { h with asked := A j } } : LSt M L V).has) = s.has from rfl]; split <;> rfl
   · rfl
-theorem wear_gives : (s.wear A).gives = s.gives.wear A := by
-  unfold LSt.gives; simp only [wear]; congr 1; funext j
-  unfold wearTh; cases s.threads j with
-  | none => rfl
-  | some h => simp only [Option.map_some]; split <;> rfl
 theorem wear_begins {t : Tid} : (s.wear A).begins t = (s.begins t).map fun (s, l) => (s.wear A, l) := by
   unfold LSt.begins
   rw [show (s.wear A).tasks = s.tasks from rfl]
@@ -275,7 +270,7 @@ theorem step_wear (g : s.GoodAt P [] loc) (hA : ∀ t, s.threads (t + 1) = none 
                     | none => rfl
                     | some x =>
                       simp only [Option.bind_some]
-                      rw [wear_goes ha, wear_gives]; rfl
+                      rw [wear_goes ha]; rfl
             | cancel t k =>
               simp only
               cases s.tasks t with
@@ -302,8 +297,7 @@ theorem step_wear (g : s.GoodAt P [] loc) (hA : ∀ t, s.threads (t + 1) = none 
                     | none => rfl
                     | some x2 =>
                       simp only [Option.bind_some]
-                      refine congrArg some (Eq.trans ?_ (wear_gives (A := A)))
-                      exact congrArg gives (wear_goes (s := ({ (s.locked.setTask t _) with tasks := _ } : LSt M L V)) ha _)
+                      exact congrArg some (wear_goes (s := ({ (s.locked.setTask t _) with tasks := _ } : LSt M L V)) ha _)
             | ret v => cases c with
               | none => exact congrArg some (wear_goes ha _)
               | some t =>
@@ -328,7 +322,7 @@ theorem step_wear (g : s.GoodAt P [] loc) (hA : ∀ t, s.threads (t + 1) = none 
               rw [lk]
               have e1 : (({ (s.locked.wear A) with shut := true } : LSt M L V).goes i (.runs c k :: fs)) = (({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)).wear A := wear_goes (s := ({ s.locked with shut := true } : LSt M L V)) ha _
               have th : ∀ j, j ≠ i → ((({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs))).threads j = s.locked.threads j := fun j n => by simp only [LSt.goes, goesAs, upd, n, ↓reduceIte]
-              rw [e1, wear_starts (fun t a => ?_) (fun t n => ?_), wear_gives]
+              rw [e1, wear_starts (fun t a => ?_) (fun t n => ?_)]
               · rfl
               · have q := g2.has_thread (t := t) a
                 have n : t + 1 ≠ i := fun e => by rw [e, hi2] at q; cases q.1
@@ -349,7 +343,7 @@ theorem step_wear (g : s.GoodAt P [] loc) (hA : ∀ t, s.threads (t + 1) = none 
                 unfold wearTh; cases s.locked.threads j <;> rfl
               rw [e, show (s.locked.wear A).made = s.locked.made from rfl, show (s.locked.wear A).back = s.locked.back from rfl]
               split
-              · rw [wear_goes ha, wear_gives]; rfl
+              · rw [wear_goes ha]; rfl
               · rfl
 
 /-! ## The other movers -/
@@ -389,16 +383,21 @@ theorem moves_wear (gi : s.Inv P) (hA : ∀ t, s.threads (t + 1) = none → A (t
     | cons e es =>
       simp only [Option.map_some, Option.some.injEq]
       exact wear_works1 g hA hl
-  | gives =>
+  | gives i =>
     simp only [Line.moves]
     unfold Line.ends
-    have e1 : (s.wear A).due = s.due := by
-      unfold due count
-      congr 2; funext j; exact wearTh_any (fun h => h.told && h.lends) (fun _ _ => rfl) j _
-    rw [e1, wear_gives, show (s.wear A).line = s.line from rfl]
-    split
-    · rfl
-    · rfl
+    rw [show (s.wear A).threads i = (s.threads i).map fun h => { h with asked := A i } from rfl]
+    cases hi : s.threads i with
+    | none => rfl
+    | some h =>
+      simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+      split
+      · refine congrArg some ?_
+        simp only [setThread, wear]; congr 1; funext j
+        simp only [upd]; split
+        · next e => subst e; rfl
+        · rfl
+      · rfl
 
 end Tasks.LSt
 

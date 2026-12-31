@@ -3,7 +3,7 @@
 //! imports it again. So each value is kept with the build of the constant's module, and with the initializer that gave it: an
 //! import that has another one runs that, and each environment reads what its own build's gave.
 
-use crate::code::{Code, FnId, FxMap, FxSet, HERE, World, has_all_of, intern, name_of};
+use crate::code::{Code, FnId, FxMap, FxSet, HERE, World, has_all_of, intern};
 use crate::interp::Env;
 use crate::name::{Name, Owner};
 use crate::own;
@@ -43,12 +43,12 @@ struct Ran {
 /// The initializers that ran in a session (spec 044 FR5), or outside any, by the constant that each is for, whose name says its module ([`Env::whose`]): the last one last. Nothing where
 /// none did, which costs whoever asks no lock.
 #[derive(Default)]
-pub(crate) struct Its(OnceLock<RwLock<FxMap<FnId, Vec<Arc<Ran>>>>>);
+pub(crate) struct Its(OnceLock<RwLock<FxMap<Name, Vec<Arc<Ran>>>>>);
 
 impl Its {
     /// Those that ran for the constant whose name is `whose`, if any did.
-    fn of(&self, whose: FnId) -> Option<Vec<Arc<Ran>>> {
-        self.0.get()?.read().unwrap().get(&whose).cloned()
+    fn of(&self, whose: &Name) -> Option<Vec<Arc<Ran>>> {
+        self.0.get()?.read().unwrap().get(whose).cloned()
     }
 }
 
@@ -57,7 +57,7 @@ struct Constant<'a> {
     env: &'a dyn Env,
     code: &'a Code,
     /// Its name, which says its module.
-    whose: FnId,
+    whose: Name,
     /// Its module; `None` for one of Lean's own library, which is the same in every environment.
     home: Option<FnId>,
 }
@@ -66,7 +66,7 @@ impl<'a> Constant<'a> {
     /// `None` for one of the module being elaborated, and for a loaded library's, which has its value there.
     fn of(env: &'a dyn Env, code: &'a Code) -> Option<Constant<'a>> {
         let whose = env.whose(code.id);
-        let home = match name_of(whose).owner() {
+        let home = match whose.owner() {
             Some(Owner::Library) => None,
             Some(Owner::Module(m)) if code.world > HERE => Some(m),
             _ => return None,
@@ -81,7 +81,7 @@ impl<'a> Constant<'a> {
 
     /// The initializers that ran for it in the bound session, or, when none did, outside any.
     fn ran(&self) -> Vec<Arc<Ran>> {
-        own::find(|own| own.ran.of(self.whose)).unwrap_or_default()
+        own::find(|own| own.ran.of(&self.whose)).unwrap_or_default()
     }
 
     /// Whether `r` is what initializes it here: in the same build of its module, or one whose initializer for it is the same
@@ -126,7 +126,7 @@ impl<'a> Constant<'a> {
             if before.is_shared(&f) || now.is_shared(&g) {
                 return false;
             }
-            let m = match name_of(self.env.whose(intern(&g))).owner() {
+            let m = match self.env.whose(intern(&g)).owner() {
                 Some(Owner::Library) => return f == g,
                 Some(Owner::Module(m)) => m,
                 _ => return false,
@@ -243,7 +243,7 @@ pub(crate) fn note(env: &dyn Env, code: &Code, by: &Name, gave: Result<usize, St
     };
     own::with(|own| {
         let mut ran = own.ran.0.get_or_init(Default::default).write().unwrap();
-        let of = ran.entry(c.whose).or_default();
+        let of = ran.entry(c.whose.clone()).or_default();
         // (one that failed outside any session stays there)
         if let Some(failed) = its {
             of.retain(|r| !Arc::ptr_eq(r, failed));
@@ -256,7 +256,7 @@ pub(crate) fn note(env: &dyn Env, code: &Code, by: &Name, gave: Result<usize, St
 mod tests {
     use super::*;
     use crate::abi;
-    use crate::code::{ReadFrom, SeenModule, compile, worlds};
+    use crate::code::{ReadFrom, SeenModule, compile, name_of, worlds};
     use crate::interp::{forget_session, session_stub_tests::bind};
     use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, IrType, LitVal, Nat, Terminal};
 
@@ -399,12 +399,12 @@ mod tests {
             code.world = self.worlds()[at];
             Some(Arc::new(code))
         }
-        fn whose(&self, f: FnId) -> FnId {
+        fn whose(&self, f: FnId) -> Name {
             let plain = name_of(f);
-            match self.0.iter().find(|m| m.has(&plain).is_some()) {
-                Some(m) => intern(&plain.of(Owner::Module(intern(&name(m.name))))),
-                None if name("lean").is_prefix_of(&plain) => intern(&plain.of(Owner::Library)),
-                None => f,
+            match self.0.iter().find(|m| m.has(plain).is_some()) {
+                Some(m) => plain.of(Owner::Module(intern(&name(m.name)))),
+                None if name("lean").is_prefix_of(plain) => plain.of(Owner::Library),
+                None => plain.clone(),
             }
         }
         fn builds(&self) -> Option<Arc<dyn Builds>> {

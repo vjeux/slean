@@ -279,24 +279,23 @@ impl Replay<'_> {
     /// a block of inductive types, or of the quotient package, which it was told the types' names and types of. An
     /// error where it isn't.
     fn as_made(&self, n: &Name) -> Result<(), IoError> {
-        use ::lean_types::lean::declaration as d;
         use ConstantInfoView::{CtorInfo, InductInfo, QuotInfo, RecInfo};
-        type Rt = crate::data::derive_rt::Rt;
         let Some(given) = self.lookup(n) else {
             return Err(user_error(format!("replay: missing constant {n}")));
         };
         let made = crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
-        let same = match (made.get().map(|x| x.view()), given.view()) {
-            (Some(InductInfo { val: a }), InductInfo { val: b }) => Some(inductive_val_beq(a, b)),
-            (Some(CtorInfo { val: a }), CtorInfo { val: b }) => {
-                Some(d::lean_inst_beq_constructor_val_beq::<Rt>(a, b))
-            }
-            (Some(RecInfo { val: a }), RecInfo { val: b }) => {
-                Some(d::lean_inst_beq_recursor_val_beq::<Rt>(a, b))
-            }
-            (Some(QuotInfo { val: a }), QuotInfo { val: b }) => Some(quot_val_beq(a, b)),
-            _ => None,
+        // (`None` where the kernel has none of that kind; what else it's asked for it doesn't make)
+        let is_made = |a: &&ConstantInfo| match (a.view(), given.view()) {
+            (InductInfo { .. }, InductInfo { .. })
+            | (CtorInfo { .. }, CtorInfo { .. })
+            | (RecInfo { .. }, RecInfo { .. })
+            | (QuotInfo { .. }, QuotInfo { .. }) => true,
+            _ => false,
         };
+        let same = made
+            .get()
+            .filter(is_made)
+            .map(|a| constant_info_beq(a, &given));
         let what = match given.view() {
             InductInfo { .. } => "inductive type",
             CtorInfo { .. } => "constructor",
@@ -310,6 +309,31 @@ impl Replay<'_> {
             None => "No such",
         };
         Err(user_error(format!("{why} {what} {}", n)))
+    }
+}
+/// Whether two constants are the same in every field: v4.33.1 derives no `BEq` for `ConstantInfo`.
+pub fn constant_info_beq(a: &ConstantInfo, b: &ConstantInfo) -> bool {
+    use ::lean_types::lean::declaration as d;
+    use ConstantInfoView::{
+        AxiomInfo, CtorInfo, DefnInfo, InductInfo, OpaqueInfo, QuotInfo, RecInfo, ThmInfo,
+    };
+    type Rt = crate::data::derive_rt::Rt;
+    match (a.view(), b.view()) {
+        (AxiomInfo { val: a }, AxiomInfo { val: b }) => d::lean_inst_beq_axiom_val_beq::<Rt>(a, b),
+        (DefnInfo { val: a }, DefnInfo { val: b }) => {
+            d::lean_inst_beq_definition_val_beq::<Rt>(a, b)
+        }
+        (ThmInfo { val: a }, ThmInfo { val: b }) => d::lean_inst_beq_theorem_val_beq::<Rt>(a, b),
+        (OpaqueInfo { val: a }, OpaqueInfo { val: b }) => {
+            d::lean_inst_beq_opaque_val_beq::<Rt>(a, b)
+        }
+        (QuotInfo { val: a }, QuotInfo { val: b }) => quot_val_beq(a, b),
+        (InductInfo { val: a }, InductInfo { val: b }) => inductive_val_beq(a, b),
+        (CtorInfo { val: a }, CtorInfo { val: b }) => {
+            d::lean_inst_beq_constructor_val_beq::<Rt>(a, b)
+        }
+        (RecInfo { val: a }, RecInfo { val: b }) => d::lean_inst_beq_recursor_val_beq::<Rt>(a, b),
+        _ => false,
     }
 }
 /// Whether two inductive types are the same in every field: v4.33.1 derives no `BEq` for them.

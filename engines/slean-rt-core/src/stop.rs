@@ -24,29 +24,37 @@
 //!   ([`crate::ending::process_exit`]).
 
 use crate::session::{Ended, Session};
-use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use slean_base::desks::{self, Kind};
 use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How a session was stopped: as a process that exits with a status, or one a signal kills.
+/// How a session was stopped: as a process that exits with a status, or one a signal kills. (On Windows it's one that ends with this number, an exception's.)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
     Exit(u8),
-    Signal(u8),
+    Signal(i32),
 }
 
-/// As `abort` ends a process: killed by `SIGABRT`.
-pub(crate) const ABORTED: Stop = Stop::Signal(6);
+/// As `abort` ends a process.
+pub const ABORTED: Stop = Stop::Signal(slean_os::fault::ABORT);
 
 impl Stop {
     /// The exit code a shell shows for it.
     pub fn code(self) -> i32 {
         match self {
             Stop::Exit(code) => i32::from(code),
-            Stop::Signal(signal) => slean_base::exit_code::of_signal(i32::from(signal)),
+            Stop::Signal(signal) => slean_base::exit_code::of_signal(signal),
+        }
+    }
+
+    /// Whether a process that ends so writes what its C streams still hold.
+    pub(crate) fn writes_streams(self) -> bool {
+        match self {
+            Stop::Exit(_) => true,
+            Stop::Signal(_) => self == ABORTED && slean_os::ABORT_WRITES_STREAMS,
         }
     }
 }
@@ -54,8 +62,10 @@ impl Stop {
 /// How a session ends, as the thread that waits for it sees it.
 pub(crate) struct State {
     /// 0 while the session runs; [`OVER`] once its run was over, [`LEFT`] once it left; or how it was
-    /// stopped before that: 1 + the status, or 257 + the signal. Written once.
-    how: AtomicU32,
+    /// stopped before that: 1 + the status, or 257 + the signal ([`as_a_number`]). Written once.
+    how: AtomicU64,
+    /// Whether the session has ended by an exit, and what it had printed is written ([`State::exits`]).
+    exited: AtomicBool,
     /// Whether a thread of the session has said why it ends, or is saying it.
     said: AtomicBool,
     /// Whether a thread of the session stays where it is for good, with what it holds.
@@ -67,9 +77,17 @@ pub(crate) struct State {
 }
 
 /// [`State::how`]: the run ended by itself, or by its exit.
-const OVER: u32 = u32::MAX;
+const OVER: u64 = u64::MAX;
 /// [`State::how`]: the run starts over in another process ([`crate::session::leave`]).
-const LEFT: u32 = u32::MAX - 1;
+const LEFT: u64 = u64::MAX - 1;
+
+/// What [`State::how`] is for a session stopped so.
+fn as_a_number(how: Stop) -> u64 {
+    match how {
+        Stop::Exit(code) => 1 + u64::from(code),
+        Stop::Signal(signal) => 257 + u64::from(signal.cast_unsigned()),
+    }
+}
 /// [`State::main`]: the thread ended.
 const DONE: u8 = 1;
 /// [`State::main`]: the thread is one that stays where it is.
@@ -78,7 +96,8 @@ const LOST: u8 = 2;
 impl State {
     pub(crate) const fn new() -> State {
         State {
-            how: AtomicU32::new(0),
+            how: AtomicU64::new(0),
+            exited: AtomicBool::new(false),
             said: AtomicBool::new(false),
             stuck: AtomicBool::new(false),
             main: AtomicU8::new(0),
@@ -92,13 +111,13 @@ impl State {
             0 | OVER | LEFT => None,
             // fits: written from a `u8`
             n @ 1..=256 => Some(Stop::Exit((n - 1) as u8)),
-            // fits: written from a `u8`
-            n => Some(Stop::Signal((n - 257) as u8)),
+            // fits: written from an `i32`
+            n => Some(Stop::Signal(((n - 257) as u32).cast_signed())),
         }
     }
 
     /// Writes how the session ended, unless it had ended: how it did.
-    fn end(&self, how: u32) -> u32 {
+    fn end(&self, how: u64) -> u64 {
         let set = self
             .how
             .compare_exchange(0, how, Ordering::AcqRel, Ordering::Acquire);
@@ -108,6 +127,14 @@ impl State {
     /// The session's run is over: `false` when it was stopped before.
     pub(crate) fn set_over(&self) -> bool {
         self.end(OVER) == OVER
+    }
+
+    /// The session is over by its exit ([`crate::session::end_by_exit`]), and what it had printed is written: whoever waits for it goes on, whatever its threads still do.
+    pub(crate) fn exits(&self) {
+        self.exited.store(true, Ordering::Release);
+        if let Some(runner) = self.runner.get() {
+            runner.unpark();
+        }
     }
 
     /// The session's run starts over in another process, unless it ended before.
@@ -120,8 +147,8 @@ impl State {
 
     /// The process that stands for the session's ended of `signal`: so does the session, unless it had
     /// ended.
-    pub(crate) fn killed(&self, signal: u8) {
-        self.end(257 + u32::from(signal));
+    pub(crate) fn killed(&self, signal: i32) {
+        self.end(as_a_number(Stop::Signal(signal)));
         if let Some(runner) = self.runner.get() {
             runner.unpark();
         }
@@ -209,7 +236,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     };
     if !ends_alone(&s) {
         // (it returns where no build goes on)
-        crate::runs::fatal(6, true);
+        crate::runs::fatal(slean_os::fault::ABORT, true);
         return;
     }
     let state = s.stop();
@@ -227,7 +254,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     let is_over = matches!(state.how.load(Ordering::Acquire), OVER | LEFT);
     let is_first = !is_over && !state.said.swap(true, Ordering::AcqRel);
     if is_first {
-        s.last_words(message, matches!(how, Stop::Exit(_)));
+        s.last_words(message, how.writes_streams());
         // (a process prints nothing after its end: the thread that runs the session goes on once it's told, and says that its run
         // failed)
         s.drop_output();
@@ -235,49 +262,27 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     // (How it ended is known before this thread, which may be the one that runs the session, is lost. The first says it
     // in a moment, unless it can't: nobody reads its standard error, or its stack ended as it said it, and it's this
     // very thread.)
-    let mut waits = if is_first { 0 } else { 2000 };
-    while waits > 0 && state.how.load(Ordering::Acquire) == 0 {
-        std::thread::sleep(std::time::Duration::from_millis(1));
-        waits -= 1;
+    let begun = std::time::Instant::now();
+    while !is_first && !state.gone() && begun.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(1));
     }
-    state.end(match how {
-        Stop::Exit(code) => 1 + u32::from(code),
-        Stop::Signal(signal) => 257 + u32::from(signal),
-    });
+    state.end(as_a_number(how));
     if MAIN.try_with(Cell::get).unwrap_or(false) {
         state.main.store(LOST, Ordering::Release);
     }
     runner.unpark();
-    #[cfg(target_os = "linux")]
-    crate::stack_overflow::give_back_stack();
-    stay()
+    crate::stack_overflow::leave()
 }
 
 /// Leaves the calling thread where it is, for good.
 pub(crate) fn stay() -> ! {
-    // SAFETY: the calling thread's own signal mask, from a set filled here: no handler runs on this
-    // thread any more.
-    #[cfg(unix)]
-    unsafe {
-        let mut all: libc::sigset_t = core::mem::zeroed();
-        libc::sigfillset(&mut all);
-        libc::pthread_sigmask(libc::SIG_SETMASK, &all, core::ptr::null_mut());
-    }
-    loop {
-        // SAFETY: waits for a signal, and none comes.
-        #[cfg(unix)]
-        unsafe {
-            libc::pause()
-        };
-        #[cfg(not(unix))]
-        std::thread::park();
-    }
+    slean_os::sleeps_for_good()
 }
 
 /// spec 044 FR10, spec 010 FR116: runs `f` with `s` bound as a piece of work that one of slean's threads does from the bottom of its stack, ends the session there
 /// ([`Session::end`]), its tasks canceled when it failed or exited, and waits for both: what `f` returned, or how the session ended early. When
-/// the session is stopped ([`stop`]), on that thread or on one of its tasks', this returns although that thread never does. (Another thread has this
-/// one's place while it waits.) `Err` when no thread could begin it.
+/// the session is stopped ([`stop`]), on that thread or on one of its tasks', or has exited there ([`crate::session::end_by_exit`]), this returns whatever that thread still does, which may never
+/// come back. (Another thread has this one's place while it waits.) `Err` when no thread could begin it.
 pub fn run_apart<R: Send + 'static>(
     s: &Arc<Session>,
     f: impl FnOnce() -> R + Send + 'static,
@@ -293,9 +298,6 @@ pub fn run_apart<R: Send + 'static>(
             is_begun.store(true, Ordering::Release);
             MAIN.set(true);
             let r = crate::init::on_a_runs_stack(|| s.run(f));
-            if r.is_err() || s.exit_code().is_some() {
-                s.interrupt();
-            }
             *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
             s.run_over();
             MAIN.set(false);
@@ -317,11 +319,16 @@ pub fn run_apart<R: Send + 'static>(
                 s.end_stopped();
                 return Ok(Err(Ended::Stopped(how)));
             }
-            if state.left() {
-                // the piece ends by itself, its work canceled; nobody waits for it
+            let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
+            let has_left = state.left();
+            if has_left || main != LOST && state.exited.load(Ordering::Acquire) {
+                // the piece ends by itself, its work canceled; nobody waits for it, and what it gives counts for nothing
                 s.as_a_run().gives_its_places();
                 s.end_without_its_thread();
-                return Ok(Err(Ended::Left));
+                return Ok(match has_left {
+                    true => Err(Ended::Left),
+                    false => exit(),
+                });
             }
             if main == DONE {
                 let _ = piece.try_get();
@@ -332,8 +339,8 @@ pub fn run_apart<R: Send + 'static>(
                 watch();
                 s.as_a_run().is_lost();
                 crate::task::end_session(s);
-                let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
-                return Ok(result().unwrap_or_else(exit));
+                let given = result().filter(|_| s.exit_code().is_none());
+                return Ok(given.unwrap_or_else(exit));
             }
             if is_refused {
                 return Err(std::io::Error::other(slean_base::thread::REFUSED));
@@ -380,8 +387,7 @@ pub(crate) fn watch() {
 }
 
 /// spec 010 FR91: the end of the process where the system refuses a thread that nothing goes on without, in stock Lean's
-/// words, which ends so for any that's refused. A panic would end one session, and leave the others waiting for what its thread holds:
-/// the task manager's lock.
+/// words, which ends so for any that's refused. A panic would end one session, and leave the others waiting for what its thread was at.
 pub(crate) fn no_thread(e: &std::io::Error) -> ! {
     // (the system's words, without the number that Rust adds)
     let e = e.to_string();
@@ -393,46 +399,39 @@ pub(crate) fn no_thread(e: &std::io::Error) -> ! {
 fn end_process(why: &str) -> ! {
     fatal();
     let why = format!("{why}\n");
-    // SAFETY: writes the bytes of a live string. (Not through a stream: a stopped thread may hold its lock.)
-    unsafe { libc::write(2, why.as_ptr().cast(), why.len() as _) };
-    // SIGABRT, as `abort` raises it
-    crate::runs::fatal(6, false);
-    std::process::abort()
+    // (not through a stream: a stopped thread may hold its lock)
+    slean_os::says(why.as_bytes());
+    // (as `abort` raises it)
+    crate::runs::fatal(slean_os::fault::ABORT, false);
+    slean_os::abort()
 }
 
 /// The code of the libraries the process started with, the C library's first of all: where each part
 /// begins and ends.
-static SYSTEM_CODE: [[AtomicUsize; 2]; 32] =
-    [const { [AtomicUsize::new(0), AtomicUsize::new(0)] }; 32];
+static SYSTEM_CODE: slean_base::sync::OnceLock<Vec<core::ops::Range<usize>>> =
+    slean_base::sync::OnceLock::new();
 
 /// Whether the instruction at `pc` is one of [`SYSTEM_CODE`]'s: a thread there may hold a lock that
-/// [`watch`] can't see others wait for (`malloc`'s, a C stream's).
+/// [`watch`] can't see others wait for (`malloc`'s, a C stream's). For a signal handler, too.
 pub(crate) fn in_system_code(pc: usize) -> bool {
-    SYSTEM_CODE
-        .iter()
-        .any(|[from, to]| from.load(Ordering::Relaxed) <= pc && pc < to.load(Ordering::Relaxed))
+    let all = SYSTEM_CODE.get();
+    all.is_some_and(|all| all.iter().any(|part| part.contains(&pc)))
 }
 
 /// Notes [`SYSTEM_CODE`]: the code of all but the process's program and the object with this one.
-#[cfg(target_os = "linux")]
 fn note_system_code() {
     let here = note_system_code as *const () as usize;
     let others = slean_os::objects::objects().into_iter().skip(1);
     let code = others.filter(|o| !o.has(here)).flat_map(|o| o.code);
-    for ([from, to], part) in SYSTEM_CODE.iter().zip(code) {
-        from.store(part.start, Ordering::Relaxed);
-        to.store(part.end, Ordering::Relaxed);
-    }
+    let _ = SYSTEM_CODE.set(code.collect());
 }
 
 /// Sets up a process that will run sessions, before it runs one.
 pub(crate) fn prepare() {
-    #[cfg(target_os = "linux")]
     note_system_code();
     // A setting read by the first thread that needs it would keep the others waiting for good, were
     // that thread stopped then.
     crate::alloc::read_settings();
-    #[cfg(unix)]
     crate::open_files::prepare();
     slean_base::panic::set_session_end(slean_base::panic::SessionEnd {
         report,

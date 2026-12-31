@@ -11,7 +11,11 @@ use slean_rt_core::alloc::{
     HeapUse, alloc_small, collect_all_free, free_small, heap_stats, persistent,
 };
 use slean_rt_core::lean::lean_object;
+use slean_rt_core::making::Of;
 use std::sync::Once;
+
+/// A file, of which the objects here are.
+const FILE: Of = Of::file(0);
 
 /// A process that runs one module after another, each of whose threads has two heaps. (Before that there's one place for all.)
 fn begins() {
@@ -113,8 +117,8 @@ fn a_thread_goes_back_to_what_it_did() {
         let broke = std::panic::catch_unwind(|| for_the_process(|| panic!("on purpose")));
         assert!(broke.is_err() && !is_for_the_process());
         // Lean's objects that never go are neither one's nor the other's
-        let kept = persistent(|| for_the_process(before));
-        let kept_too = for_the_process(|| persistent(before));
+        let kept = persistent(FILE, || for_the_process(before));
+        let kept_too = for_the_process(|| persistent(FILE, before));
         let again = before();
         let (first_s, stays_s) = (pages(&first), pages(&stays));
         assert!(first_s.is_disjoint(&stays_s));

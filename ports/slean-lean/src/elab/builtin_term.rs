@@ -86,27 +86,9 @@ fn term_with_erased_fvars<T>(
 /// `pushScope` (or `popScope`) at `TermElabM`: each registered scoped extension's scope pushed
 /// (or popped), through `MetaM`'s `modifyEnv`.
 fn term_push_pop_scope(m: &mut TermM<'_>, push: bool) {
-    let exts = lean_obj::monad::LeanRef::<lean_obj::LArray<lean_obj::Obj>>::new(
-        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("scopedEnvExtensionsRef: an IO.Ref")
-    .get();
-    for ext in exts.iter() {
-        let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
-            lean_obj::Obj,
-            lean_obj::Obj,
-            lean_obj::Obj,
-        >::from_obj(ext.clone());
-        crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| {
-            if push {
-                crate::env::scoped_env_extension::push_scope(ext, env)
-            } else {
-                crate::env::scoped_env_extension::pop_scope(ext, env)
-            }
-        });
-    }
+    use crate::env::scoped_env_extension::{over_all, pop_scope, push_scope};
+    let one = if push { push_scope } else { pop_scope };
+    crate::elab::port_util::meta_modify_env(m.inner_mut(), |env| over_all(env, one));
 }
 
 static WAIT_FOR_EXPECTED_TYPE: LeanLazy<Name> =

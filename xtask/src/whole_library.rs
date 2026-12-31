@@ -137,7 +137,9 @@ pub fn complete(
         }
         there.extend(names);
         crate::stdlib::build_win_symtab(cc, &dir, &[], &there, &BTreeSet::new())?;
-        crate::win_dll::link_set(linker, &again, &dir.join("win_symtab.txt"), &data, &made)?;
+        let leans = crate::win_dll::leans(&leans_names(host)?)?;
+        let table = dir.join("win_symtab.txt");
+        crate::win_dll::link_set(linker, &again, (&table, &data), &leans, &dir)?;
     } else {
         let status = Command::new(linker).args(&again).status();
         let status = status.map_err(|e| format!("{linker}: {e}"))?;
@@ -322,6 +324,23 @@ fn by(host: &Path) -> Result<Option<String>, String> {
     let digest = |file: &PathBuf| Ok(slean_pack::cdn::digest_file(file)?.1);
     let of: Vec<String> = of.iter().map(digest).collect::<Result<_, String>>()?;
     Ok(Some(of.join("\n")))
+}
+
+/// What official Lean's shared libraries have, as `host`'s `lean` says it of the modules in its library ([`slean_ir::jit::leans::listed`]).
+fn leans_names(host: &Path) -> Result<String, String> {
+    let lean = format!("lean{}", std::env::consts::EXE_SUFFIX);
+    let lean = host.join("bin").join(lean);
+    let mut lean = slean_oracle::toolchain::users_command(lean);
+    lean.arg("--slean-library-names").arg(host.join("lib/lean"));
+    let said = lean.stderr(std::process::Stdio::inherit()).output();
+    let said = said.map_err(|e| format!("{}: {e}", host.display()))?;
+    match said.status.success() {
+        true => String::from_utf8(said.stdout).map_err(|e| e.to_string()),
+        false => Err(format!(
+            "spec 035 FR10: the names of official Lean's libraries: {}",
+            said.status
+        )),
+    }
 }
 
 /// The object files, in `dir`, of what the names `there` lack of `Init` and `Std`, compiled by `host`'s `lean` from its library.

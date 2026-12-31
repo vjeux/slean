@@ -121,7 +121,7 @@ fn built(dir: &Path) -> BTreeSet<String> {
             if p.is_dir() {
                 walk(top, &p, out);
             } else {
-                out.insert(p.strip_prefix(top).unwrap_or(&p).display().to_string());
+                out.insert(crate::util::in_lean(p.strip_prefix(top).unwrap_or(&p)));
             }
         }
     }
@@ -167,7 +167,13 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
     let mut wrong = Vec::new();
     let (code, text) = run()?;
     let named = text.lines().any(|l| {
-        l.contains("Crash.lean: a module's run ended this build (signal 11). It isn't started over")
+        let how = match cfg!(windows) {
+            true => "exception 0xc0000005",
+            false => "signal 11",
+        };
+        l.contains(&format!(
+            "Crash.lean: a module's run ended this build ({how}). It isn't started over"
+        ))
     });
     if code != Some(1) || !named {
         wrong.push(format!("the first build: exit {code:?}: {text}"));

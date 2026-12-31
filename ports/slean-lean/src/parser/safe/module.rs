@@ -309,31 +309,30 @@ fn opt_tk(stx: &Syntax) -> Option<Syntax> {
     b::node_args(stx).get(0).cloned()
 }
 
+/// A header, where the parser stands behind it, and what it says of it.
+pub type HeaderRead = Prod<Syntax, Prod<ModuleParserState, MessageLog>>;
+
 /// `parseHeader inputCtx : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
 /// (src/Lean/Parser/Module.lean): the header parsed in an empty environment with the header's
 /// tokens, its errors, and the import modifiers that need `module`.
 #[lean_obj::lean_export("Lean.Parser.parseHeader", io, boxed)]
 pub fn parse_header(
     c: InputContext,
-) -> Result<
-    Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
-    lean_types::init::system::io_error::Error,
-> {
+) -> Result<HeaderRead, lean_types::init::system::io_error::Error> {
     let dummy_env = crate::env::environment::mk_empty_environment(0)?;
     let tokens = crate::parser::safe::extension::get_token_table(&dummy_env);
     header_by(c, dummy_env, tokens)
 }
 
-/// [`parse_header`] once more: what `c`'s header is, read with the tokens it was read with (Lean's own), in
-/// the environment `env`, of which it takes nothing. A new one would run each extension's `mkInitial` again, a
-/// package's too: an `IO` action, which `lean` runs once.
-pub(crate) fn parse_header_again(
+/// [`parse_header`], with the tokens that it reads with (Lean's own), in the environment `env`, of which it takes nothing: for whoever has one. A new one would run each extension's
+/// `mkInitial` again, a package's too: an `IO` action, which `lean` runs once.
+pub fn parse_header_in(
     c: InputContext,
     env: lean_types::lean::environment::LeanEnvironment,
-) -> Result<Syntax, lean_types::init::system::io_error::Error> {
+) -> Result<HeaderRead, lean_types::init::system::io_error::Error> {
     let tokens = super::extension::parser_extension_mk_initial()?;
     let tokens = lean_types::lean::parser::extension::StateApi::tokens(&tokens).clone();
-    Ok(header_by(c, env, tokens)?.fst().clone())
+    header_by(c, env, tokens)
 }
 
 /// What [`parse_header`] gives, by the tokens `tokens` and the header's.
@@ -341,10 +340,7 @@ fn header_by(
     c: InputContext,
     env: lean_types::lean::environment::LeanEnvironment,
     tokens: Trie<LString>,
-) -> Result<
-    Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
-    lean_types::init::system::io_error::Error,
-> {
+) -> Result<HeaderRead, lean_types::init::system::io_error::Error> {
     use lean_types::ProdApi as _;
     let tokens = update_tokens(tokens);
     let pmctx = ParserModuleContext::mk(

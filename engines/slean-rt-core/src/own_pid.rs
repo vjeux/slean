@@ -6,19 +6,19 @@
 
 use crate::session::{Session, SessionLocal};
 use slean_base::sync::{Arc, OnceLock};
-use std::process::{ChildStdin, Command, Stdio};
+use slean_os::descriptors::Descriptor;
+use std::process::{Command, Stdio};
 
 /// The bound session's idle process: it reads its input, which ends when this is dropped, or with
 /// the process that runs the session.
 struct Idle {
     id: u32,
-    input: ChildStdin,
+    input: Descriptor,
 }
 
 impl Drop for Idle {
     fn drop(&mut self) {
-        #[cfg(unix)]
-        crate::open_files::forget(std::os::fd::AsRawFd::as_raw_fd(&self.input));
+        crate::open_files::forget(self.input.number());
     }
 }
 
@@ -54,11 +54,9 @@ pub(crate) fn id() -> u32 {
     }
 }
 
-/// The process id that [`id`] told the code running here; before it asked, this process's.
-pub(crate) fn told() -> u32 {
-    let of = |idle: &OnceLock<Option<Idle>>| idle.get()?.as_ref().map(|idle| idle.id);
-    let own = crate::session::bound().then(|| IDLE.with(of)).flatten();
-    own.unwrap_or_else(std::process::id)
+/// The process id that [`id`] told the run here, which shares its process with others, once it has asked. (The id of the process that they share is another one's to it: its parent's.)
+pub(crate) fn told() -> Option<u32> {
+    IDLE.with(|idle| idle.get()?.as_ref().map(|idle| idle.id))
 }
 
 /// The run `s` ends as if its process had been killed: no process could be started for it, so there is no
@@ -66,8 +64,7 @@ pub(crate) fn told() -> u32 {
 fn without_id(s: &Session, e: &std::io::Error) {
     let said = format!("no process could be started whose id this file's would be: {e}\n");
     s.last_words(said.as_bytes(), true);
-    const KILL: u8 = 9;
-    s.stop().killed(KILL);
+    s.stop().killed(slean_os::KILLED);
 }
 
 fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
@@ -78,27 +75,19 @@ fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     let mut idle = slean_base::starts::spawn(command)?;
-    let input = idle.stdin.take().expect("a pipe");
+    let input = Descriptor::of(idle.stdin.take().expect("a pipe"))?;
     // (it ends with the session, FR46)
-    #[cfg(unix)]
-    crate::open_files::note(
-        std::os::fd::AsRawFd::as_raw_fd(&input),
-        core::ptr::null_mut(),
-    );
+    crate::open_files::note(input.number(), core::ptr::null_mut());
     let id = idle.id();
     let s = Arc::downgrade(s);
     // The run that kills its process ends as that would.
     let watch = move || {
-        #[cfg(unix)]
         if let Ok(ended) = idle.wait()
-            && let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&ended)
+            && let Some(by) = slean_os::ended_by(&ended)
             && let Some(s) = s.upgrade()
         {
-            // fits: a signal's number
-            s.stop().killed(signal as u8);
+            s.stop().killed(by);
         }
-        #[cfg(not(unix))]
-        drop((idle.wait(), s));
     };
     let _ = slean_base::thread::Builder::new()
         .name("own-pid".into())

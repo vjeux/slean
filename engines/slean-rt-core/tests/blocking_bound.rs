@@ -30,13 +30,10 @@ extern "C" fn wait_for_go(_unit: *mut lean_object) -> *mut lean_object {
     lean_box(0)
 }
 
-/// A `/proc/self/status` field's number (`Threads`, or `VmRSS` in KiB).
-fn status(field: &str) -> u64 {
-    let s = std::fs::read_to_string("/proc/self/status").unwrap();
-    s.lines()
-        .find_map(|l| l.strip_prefix(field)?.strip_prefix(':'))
-        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
-        .unwrap()
+/// How many threads the process has, where the system says it (Linux), and what it has in memory, in bytes.
+fn held() -> (Option<usize>, usize) {
+    let threads = slean_os::threads_and_most_mappings().map(|(threads, _)| threads);
+    (threads, slean_test_env::in_memory())
 }
 
 /// spec 010 FR47: 20,000 pool tasks waiting in `blocking` on a manager of 4 workers: at most 4
@@ -46,7 +43,7 @@ fn status(field: &str) -> u64 {
 #[test]
 fn blocking_lends_at_most_the_managers_workers() {
     lean_init_task_manager_using(WORKERS);
-    let (threads0, rss0) = (status("Threads"), status("VmRSS"));
+    let (threads0, held0) = held();
     let tasks: Vec<*mut lean_object> = (0..TASKS)
         // SAFETY: a fresh closure of arity 1 over `wait_for_go`, moved into the task.
         .map(|_| unsafe {
@@ -59,7 +56,7 @@ fn blocking_lends_at_most_the_managers_workers() {
         .collect();
     // The workers take every task they can meanwhile.
     std::thread::sleep(Duration::from_millis(500));
-    let (threads1, rss1) = (status("Threads"), status("VmRSS"));
+    let (threads1, held1) = held();
     GO.store(true, Ordering::SeqCst);
     for t in tasks {
         // SAFETY: a task spawned above, its value a scalar.
@@ -70,12 +67,13 @@ fn blocking_lends_at_most_the_managers_workers() {
         most <= 2 * WORKERS as usize,
         "{most} tasks waited in blocking at once"
     );
+    // (each has a worker of its own while it waits)
     assert!(
-        threads1 <= threads0 + 2 * WORKERS as u64,
-        "threads: {threads0} before, {threads1} while the tasks waited"
+        threads1 <= threads0.map(|t| t + 2 * WORKERS as usize),
+        "threads: {threads0:?} before, {threads1:?} while the tasks waited"
     );
     assert!(
-        rss1 < rss0 + 500 * 1024,
-        "resident memory: {rss0} KiB before, {rss1} KiB while the tasks waited"
+        held1 < held0 + (500 << 20),
+        "memory: {held0} bytes before, {held1} while the tasks waited"
     );
 }

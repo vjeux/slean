@@ -2,10 +2,13 @@
 //! Not in a `memcheck` build, whose objects are as any other.
 #![cfg(not(feature = "memcheck"))]
 
-use slean_rt_core::alloc::{close, lean_alloc_object, persistent, persistent_of};
-use slean_rt_core::making::{Of, breathes, closed_of, closed_of_each, making};
+use slean_rt_core::alloc::{close, lean_alloc_object, persistent};
+use slean_rt_core::making::{Of, closed_of, closed_of_each, makes, making, stores};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
+
+/// A file, of which the objects here are.
+const FILE: Of = Of::file(0);
 
 /// The threads of one test are all that there are.
 static ONE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -53,7 +56,7 @@ fn who_hands_out_waits_for_who_makes() {
     let (began, ends) = (AtomicBool::new(false), AtomicBool::new(false));
     std::thread::scope(|s| {
         s.spawn(|| {
-            persistent(|| {
+            persistent(FILE, || {
                 made.store(object(), SeqCst);
                 wait_for(&goes_on);
             });
@@ -62,7 +65,7 @@ fn who_hands_out_waits_for_who_makes() {
             std::thread::yield_now();
         }
         let hands_out = s.spawn(|| {
-            closed_of(Of::NO_FILE);
+            closed_of(FILE);
             is_over.store(true, SeqCst);
             assert!(!writable(made.load(SeqCst)));
         });
@@ -70,7 +73,7 @@ fn who_hands_out_waits_for_who_makes() {
         assert!(!is_over.load(SeqCst) && writable(made.load(SeqCst)));
         // (one that begins later)
         s.spawn(|| {
-            persistent(|| {
+            persistent(FILE, || {
                 object();
                 began.store(true, SeqCst);
                 wait_for(&ends);
@@ -92,7 +95,7 @@ fn who_hands_out_waits_for_the_file_s_makers_alone() {
     let (made, goes_on) = (AtomicUsize::new(0), AtomicBool::new(false));
     std::thread::scope(|s| {
         s.spawn(|| {
-            persistent_of(one, || {
+            persistent(one, || {
                 made.store(object(), SeqCst);
                 wait_for(&goes_on);
             });
@@ -101,7 +104,7 @@ fn who_hands_out_waits_for_the_file_s_makers_alone() {
             std::thread::yield_now();
         }
         closed_of(other);
-        closed_of(Of::NO_FILE);
+        closed_of(FILE);
         assert!(writable(made.load(SeqCst)));
         s.spawn(|| {
             std::thread::sleep(Duration::from_millis(20));
@@ -112,35 +115,59 @@ fn who_hands_out_waits_for_the_file_s_makers_alone() {
     });
 }
 
+/// Whoever hands out something waits, too, for a thread that puts what it makes where nobody can write (`for_good`), until it has stored that.
+#[test]
+fn who_hands_out_waits_until_all_is_stored() {
+    let _one = ONE_TEST.lock().unwrap_or_else(|e| e.into_inner());
+    let of = Of::file(3);
+    let (begun, goes_on, stored) = [(); 3].map(|()| AtomicBool::new(false)).into();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            // (who's on no list, and stores something all the same)
+            let ended = || std::panic::catch_unwind(stores).is_err();
+            assert_eq!(ended(), cfg!(debug_assertions));
+            makes(of, || {
+                stores();
+                begun.store(true, SeqCst);
+                wait_for(&goes_on);
+                stored.store(true, SeqCst);
+            });
+            assert_eq!(ended(), cfg!(debug_assertions));
+        });
+        wait_for(&begun);
+        s.spawn(|| {
+            std::thread::sleep(Duration::from_millis(20));
+            goes_on.store(true, SeqCst);
+        });
+        closed_of(of);
+        assert!(stored.load(SeqCst));
+    });
+}
+
 /// Who makes many things one after the other closes them once somebody waits, between two of them, and else all at the end.
 #[test]
 #[cfg(target_os = "linux")]
 fn who_makes_many_closes_them_for_who_waits() {
     let _one = ONE_TEST.lock().unwrap_or_else(|e| e.into_inner());
-    for by_making in [true, false] {
-        let (made, is_over) = (AtomicUsize::new(0), AtomicBool::new(false));
-        std::thread::scope(|s| {
-            s.spawn(|| {
-                let _making = making();
-                let first = persistent(object);
-                assert!(writable(first));
-                made.store(first, SeqCst);
-                // (it never comes to its end before the other one is through)
-                while !is_over.load(SeqCst) {
-                    match by_making {
-                        true => drop(persistent(object)),
-                        false => breathes(),
-                    }
-                }
-            });
-            while made.load(SeqCst) == 0 {
-                std::thread::yield_now();
+    let (made, is_over) = (AtomicUsize::new(0), AtomicBool::new(false));
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let _making = making();
+            let first = persistent(FILE, object);
+            assert!(writable(first));
+            made.store(first, SeqCst);
+            // (it never comes to its end before the other one is through)
+            while !is_over.load(SeqCst) {
+                persistent(FILE, object);
             }
-            closed_of(Of::NO_FILE);
-            is_over.store(true, SeqCst);
-            assert!(!writable(made.load(SeqCst)));
         });
-    }
+        while made.load(SeqCst) == 0 {
+            std::thread::yield_now();
+        }
+        closed_of(FILE);
+        is_over.store(true, SeqCst);
+        assert!(!writable(made.load(SeqCst)));
+    });
 }
 
 /// Threads that make, wait and hand out all the time: each comes to its end, and what's handed out can't be written.
@@ -156,13 +183,13 @@ fn threads_that_make_and_wait_come_to_their_ends() {
                 let _making = (t % 4 == 0).then(making);
                 for i in 0..table.len() {
                     if table[i].load(SeqCst) == 0 {
-                        persistent(|| {
+                        persistent(FILE, || {
                             let mine = object();
                             let _ = table[i].compare_exchange(0, mine, SeqCst, SeqCst);
                         });
                     }
                     if i % 16 == t {
-                        closed_of(Of::NO_FILE);
+                        closed_of(FILE);
                     }
                     if i % 400 == t {
                         let some = [i, i / 2, i / 3].map(|i| table[i].load(SeqCst));
@@ -183,7 +210,7 @@ fn a_process_that_came_out_of_this_one_waits_for_nobody() {
     let (made, goes_on) = (AtomicUsize::new(0), AtomicBool::new(false));
     std::thread::scope(|s| {
         s.spawn(|| {
-            persistent(|| {
+            persistent(FILE, || {
                 made.store(object(), SeqCst);
                 wait_for(&goes_on);
             });
@@ -196,8 +223,8 @@ fn a_process_that_came_out_of_this_one_waits_for_nobody() {
         if child == 0 {
             // SAFETY: as said.
             unsafe { libc::alarm(60) };
-            let mine = persistent(object);
-            closed_of(Of::NO_FILE);
+            let mine = persistent(FILE, object);
+            closed_of(FILE);
             // SAFETY: as said.
             unsafe { libc::_exit(i32::from(writable(mine))) };
         }

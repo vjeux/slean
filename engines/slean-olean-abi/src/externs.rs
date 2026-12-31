@@ -450,6 +450,10 @@ unsafe fn save_region(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
+        if let Err(why) = slean_rt::runs::asks_to_write(path.as_ref()) {
+            lean_dec(handle);
+            return io_error(&why);
+        }
         seen.is(|| slean_base::observe::Event::Mutate {
             what: "write",
             path: path.as_bytes(),

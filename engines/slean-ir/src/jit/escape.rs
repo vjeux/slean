@@ -9,11 +9,12 @@
 //! and C's, promise nothing.
 
 use crate::code::{FxMap, FxSet};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use super::stack_alloc::fits_frame;
 use crate::name::Name;
-use crate::opt::own::{self, Sigs};
+use crate::opt::own::{self, Sig, Sigs};
 use crate::types::{Arg, Decl, Expr, FnBody, Instr, Param, Terminal, VarId};
 
 /// Per function compiled together, per parameter: whether it leaves what it is given untouched.
@@ -43,9 +44,9 @@ impl Promises {
         loop {
             p.0.retain(|_, ks| ks.contains(&true));
             let told = |f: &Name| {
-                let mut s = sigs(f)?;
+                let mut s = Sig::clone(&*sigs(f)?);
                 s.untouched = p.of_function(f);
-                Some(s)
+                Some(Rc::new(s))
             };
             let none = FxSet::default();
             let kept = |f: &Name| own::certify(at[f], &none, &told).is_ok();
@@ -237,16 +238,19 @@ mod tests {
         };
         let sigs = |g: &Name| {
             let known = g.to_string().starts_with("M.");
-            known.then(|| own::Sig {
-                params: vec![one(1, *g != named("M.owned"))],
-                untouched: Vec::new(),
-                c: false,
-                ret: IrType::Object,
-                held: Vec::new(),
-                held_ret: false,
-                element: None,
-                on_array: None,
-                counted: false,
+            known.then(|| {
+                Rc::new(own::Sig {
+                    params: vec![one(1, *g != named("M.owned"))],
+                    untouched: Vec::new(),
+                    c: false,
+                    ret: IrType::Object,
+                    held: Vec::new(),
+                    held_ret: false,
+                    element: None,
+                    on_array: None,
+                    c_fn: None,
+                    counted: false,
+                })
             })
         };
         let made = |d: &Arc<Decl>| {

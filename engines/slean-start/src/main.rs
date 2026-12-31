@@ -8,6 +8,9 @@
 //! - its exit code;
 //! - Ctrl+C and Ctrl+Break are `lean.exe`'s to answer, and this program ends after it;
 //! - ending this program ends `lean.exe`, and nothing that `lean.exe` started.
+//!
+//! `lake.exe` does one thing more (spec 044 FR51). A module can break the process of the `lake build` that runs it, which goes on in a new one then. On Linux and macOS the process
+//! becomes that; here it asks this program for it as it ends ([`slean_os::next`]), and gets the next one, whose exit code is this program's then.
 
 #[cfg(windows)]
 fn main() {
@@ -22,9 +25,14 @@ fn main() {
 
 #[cfg(windows)]
 mod windows {
+    use slean_os::next::{Starter, VARIABLE, variables_and};
+    use std::ffi::OsString;
     use std::os::windows::ffi::OsStrExt as _;
     use std::path::{Path, PathBuf};
-    use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    use windows_sys::Win32::Foundation::{
+        HANDLE, HANDLE_FLAG_INHERIT, STATUS_CONTROL_C_EXIT, SetHandleInformation,
+    };
     use windows_sys::Win32::System::Console::{
         CTRL_BREAK_EVENT, CTRL_C_EVENT, GetConsoleCP, GetStdHandle, STD_ERROR_HANDLE,
         STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleCtrlHandler,
@@ -36,9 +44,9 @@ mod windows {
         JobObjectExtendedLimitInformation, SetInformationJobObject,
     };
     use windows_sys::Win32::System::Threading::{
-        CreateProcessW, DETACHED_PROCESS, GetExitCodeProcess, GetStartupInfoW, INFINITE,
-        PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES, STARTUPINFOW, Sleep,
-        WaitForSingleObject,
+        CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DETACHED_PROCESS, GetExitCodeProcess,
+        GetStartupInfoW, INFINITE, PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES,
+        STARTUPINFOW, Sleep, WaitForSingleObject,
     };
 
     /// Runs the `lean.exe` beside this program and gives its exit code, or says why it did not
@@ -46,22 +54,48 @@ mod windows {
     pub fn start() -> i32 {
         let own = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("slean"));
         let lean = own.with_file_name("lean.exe");
-        match run(&lean) {
+        let tool = own.file_stem().unwrap_or_default().to_string_lossy();
+        // Before `lean.exe` runs: a Ctrl+C from then on is its to answer.
+        // SAFETY: the handler is a function of this program, which lives as long as the process.
+        unsafe { SetConsoleCtrlHandler(Some(on_console_event), 1) };
+        match run(&lean, tool.eq_ignore_ascii_case("lake")) {
             Ok(code) => code as i32,
             Err(e) => {
-                let tool = own.file_stem().unwrap_or_default().to_string_lossy();
                 eprintln!("{tool}: cannot start {}: {e}", lean.display());
                 1
             }
         }
     }
 
-    fn run(lean: &Path) -> std::io::Result<u32> {
+    /// Runs `lean`, and where it `may_go_on`, each next one that it asks for: the last one's exit code.
+    fn run(lean: &Path, may_go_on: bool) -> std::io::Result<u32> {
+        // (Without that memory it runs all the same, and can't ask.)
+        let starter = may_go_on.then(Starter::new).flatten();
+        let told = starter
+            .as_ref()
+            .map(|its| (VARIABLE.into(), its.name().into()));
+        let mut more: Vec<(OsString, OsString)> = told.into_iter().collect();
+        loop {
+            RUNS.store(true, SeqCst);
+            let code = once(lean, &more);
+            RUNS.store(false, SeqCst);
+            let code = code?;
+            let Some((name, value)) = starter.as_ref().and_then(Starter::wants_a_next_one) else {
+                return Ok(code);
+            };
+            if INTERRUPTED.load(SeqCst) {
+                return Ok(STATUS_CONTROL_C_EXIT as u32);
+            }
+            more.retain(|(its, _)| *its != name);
+            more.push((name, value));
+        }
+    }
+
+    /// Runs `lean` once, with this process's variables and these.
+    fn once(lean: &Path, more: &[(OsString, OsString)]) -> std::io::Result<u32> {
+        let variables = variables_and(more);
         let program: Vec<u16> = lean.as_os_str().encode_wide().chain([0]).collect();
         let mut line = command_line();
-        // Before `lean.exe` runs: a Ctrl+C from then on is its to answer.
-        // SAFETY: the handler is a function of this program, which lives as long as the process.
-        unsafe { SetConsoleCtrlHandler(Some(on_console_event), 1) };
         let info = startup_info();
         // SAFETY: a structure of numbers and handles, for which zero is a value.
         let mut child: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
@@ -71,8 +105,8 @@ mod windows {
             0 => DETACHED_PROCESS,
             _ => 0,
         };
-        // SAFETY: `program` and `line` are NUL-terminated and outlive the call, which may write to
-        // `line` (its own copy); null attributes, environment and directory mean this process's;
+        // SAFETY: `program`, `line` and `variables` end with zeros and outlive the call, which may write to
+        // `line` (its own copy); null attributes and directory mean this process's;
         // `info` holds pointers Windows gave this process, or null; `child` receives the result.
         let started = unsafe {
             CreateProcessW(
@@ -81,8 +115,8 @@ mod windows {
                 std::ptr::null(),
                 std::ptr::null(),
                 1,
-                flags,
-                std::ptr::null(),
+                flags | CREATE_UNICODE_ENVIRONMENT,
+                variables.as_ptr().cast(),
                 std::ptr::null(),
                 &info,
                 &mut child,
@@ -162,11 +196,19 @@ mod windows {
         }
     }
 
+    /// Whether a `lean.exe` runs, or is being started.
+    static RUNS: AtomicBool = AtomicBool::new(false);
+    /// Whether Ctrl+C or Ctrl+Break came between two of them.
+    static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
     /// Ctrl+C and Ctrl+Break reach every program of the console: `lean.exe` answers, and this one
-    /// goes on waiting for it. When the console closes or the user logs off, `lean.exe` has the few
+    /// goes on waiting for it; where there's none at that moment, there's no next one. When the console closes or the user logs off, `lean.exe` has the few
     /// seconds Windows gives to finish: this program would take it along by ending first, so it
     /// waits too (`run` ends it once `lean.exe` has ended).
     unsafe extern "system" fn on_console_event(event: u32) -> windows_sys::core::BOOL {
+        if !RUNS.load(SeqCst) {
+            INTERRUPTED.store(true, SeqCst);
+        }
         if event != CTRL_C_EVENT && event != CTRL_BREAK_EVENT {
             // SAFETY: takes a number; blocks this handler's own thread.
             unsafe { Sleep(INFINITE) };

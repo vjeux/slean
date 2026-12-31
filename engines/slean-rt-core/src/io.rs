@@ -7,8 +7,9 @@ use crate::abi;
 use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of, uv_errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
-use slean_base::file::FileId;
+use slean_base::file::Seen;
 use slean_base::observe::Event;
+use slean_os::descriptors::Descriptor;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -107,8 +108,6 @@ unsafe extern "C" {
     fn getc_unlocked(f: *mut libc::FILE) -> c_int;
     fn _fileno(f: *mut libc::FILE) -> c_int;
     fn _get_osfhandle(fd: c_int) -> isize;
-    fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
-    fn _fdopen(fd: c_int, mode: *const c_char) -> *mut libc::FILE;
     fn _ftelli64(f: *mut libc::FILE) -> i64;
     fn _chsize_s(fd: c_int, size: i64) -> c_int;
     fn _setmode(fd: c_int, mode: c_int) -> c_int;
@@ -518,10 +517,23 @@ fn handle_class() -> *mut lean_external_class {
 unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
     // SAFETY: IO2: the dead handle's own stream, closed once.
     unsafe {
-        #[cfg(unix)]
         crate::open_files::forget_file(h as *mut libc::FILE);
         libc::fclose(h as *mut libc::FILE)
     };
+}
+
+/// The descriptor under the C stream `f`.
+///
+/// # Safety
+/// `f` is an open C stream.
+pub(crate) unsafe fn fd_of(f: *mut libc::FILE) -> c_int {
+    // SAFETY: the function's contract.
+    unsafe {
+        #[cfg(unix)]
+        return libc::fileno(f);
+        #[cfg(windows)]
+        return _fileno(f);
+    }
 }
 
 /// Whether the external object `o` is an `IO.FS.Handle`.
@@ -539,7 +551,6 @@ unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg)
 ///
 /// # Safety
 /// `f` is an open C stream that nothing else closes.
-#[cfg(unix)]
 pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
     unsafe { lean_stream_of_handle(io_wrap_handle(f)) }
@@ -731,9 +742,18 @@ pub fn flush_std_streams() {
     }
     // SAFETY: the C library's own `stdout` and `stderr` streams, open for the process.
     unsafe {
-        libc::fflush(stdio_out());
-        libc::fflush(stdio_err());
+        flushes(stdio_out());
+        flushes(stdio_err());
     }
+}
+
+/// Writes what the C stream `f` holds, however long that takes.
+///
+/// # Safety
+/// `f` is an open C stream.
+pub(crate) unsafe fn flushes(f: *mut libc::FILE) {
+    // SAFETY: the function's contract.
+    slean_os::descriptors::uses(unsafe { fd_of(f) }, || unsafe { libc::fflush(f) });
 }
 
 /// Writes out what the C library's `stdout` buffers, on a path that may wait for no lock
@@ -741,30 +761,7 @@ pub fn flush_std_streams() {
 /// it, say).
 pub(crate) fn flush_stdout_without_waiting() {
     // SAFETY: the C library's own `stdout`, open for the process.
-    unsafe { flush_without_waiting(stdio_out()) }
-}
-
-/// [`flush_stdout_without_waiting`] of the C stream `out`.
-///
-/// # Safety
-/// `out` is an open C stream.
-pub(crate) unsafe fn flush_without_waiting(out: *mut libc::FILE) {
-    // SAFETY: an open stream (the caller's contract), released only when taken here.
-    unsafe {
-        #[cfg(unix)]
-        {
-            unsafe extern "C" {
-                fn ftrylockfile(f: *mut libc::FILE) -> core::ffi::c_int;
-                fn funlockfile(f: *mut libc::FILE);
-            }
-            if ftrylockfile(out) == 0 {
-                libc::fflush(out);
-                funlockfile(out);
-            }
-        }
-        #[cfg(windows)]
-        libc::fflush(out);
-    }
+    unsafe { slean_os::descriptors::flush(stdio_out().cast()) }
 }
 
 pub(crate) unsafe fn initialize_io() {
@@ -775,7 +772,8 @@ pub(crate) unsafe fn initialize_io() {
         // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
         #[cfg(windows)]
         for f in [stdio_out(), stdio_err(), stdio_in()] {
-            _setmode(_fileno(f), O_BINARY);
+            // (`_O_BINARY`)
+            _setmode(_fileno(f), 0x8000);
         }
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
         lean_mark_persistent(STREAM_STDOUT);
@@ -805,63 +803,39 @@ pub(crate) unsafe fn c_path(s: b_lean_obj_arg) -> Option<*const c_char> {
     }
 }
 
-/// `O_BINARY` (Windows' C library): a descriptor without newline translation.
-#[cfg(windows)]
-const O_BINARY: c_int = 0x8000;
-
-/// A fresh handle owning `file` as a C stream opened with `mode` (`fdopen`; on Windows
-/// `_open_osfhandle` with `win_oflags`, then `_fdopen`): the `errno` of a failure, which closes the
-/// file.
-fn handle_of(
-    file: std::fs::File,
+/// A C stream over `own`, opened with `mode`, a literal: the `errno` of a failure, which closes it.
+pub(crate) fn stream_over(
+    own: Descriptor,
     mode: &core::ffi::CStr,
-    win_oflags: c_int,
+) -> Result<*mut libc::FILE, c_int> {
+    // SAFETY: IO2: a descriptor that this call owns becomes a C stream.
+    let f = unsafe { libc::fdopen(own.number(), mode.as_ptr()) };
+    if f.is_null() {
+        return Err(errno());
+    }
+    own.into_number();
+    Ok(f)
+}
+
+/// A fresh handle with a C stream over `own` ([`stream_over`]), if there is one, which the bound session has open from now on (spec 044 FR46).
+pub(crate) fn handle_of(
+    own: std::io::Result<Descriptor>,
+    mode: &core::ffi::CStr,
 ) -> Result<Owned, c_int> {
-    #[cfg(unix)]
-    {
-        let _ = win_oflags;
-        let fd = std::os::fd::IntoRawFd::into_raw_fd(file);
-        // SAFETY: IO2: a descriptor this call owns becomes a C stream with a literal mode, owned by a
-        // fresh handle; closed when that fails.
-        unsafe {
-            let fp = libc::fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                let e = errno();
-                libc::close(fd);
-                return Err(e);
-            }
-            crate::open_files::note(fd, fp);
-            Ok(Owned::from_raw(io_wrap_handle(fp)))
-        }
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::io::IntoRawHandle;
-        let raw = file.into_raw_handle();
-        // SAFETY: IO2: an OS handle this call owns becomes a descriptor, then a C stream with a
-        // literal mode, owned by a fresh handle; closed when either fails.
-        unsafe {
-            let fd = _open_osfhandle(raw as isize, win_oflags);
-            if fd == -1 {
-                let e = errno();
-                windows_sys::Win32::Foundation::CloseHandle(raw);
-                return Err(e);
-            }
-            let fp = _fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                let e = errno();
-                libc::close(fd);
-                return Err(e);
-            }
-            Ok(Owned::from_raw(io_wrap_handle(fp)))
-        }
-    }
+    let own = own.map_err(|e| errno_of(&e))?;
+    let fd = own.number();
+    let f = stream_over(own, mode)?;
+    crate::open_files::note(fd, f);
+    // SAFETY: IO2: the stream is the handle's from now on.
+    Ok(unsafe { Owned::from_raw(io_wrap_handle(f)) })
 }
 
 /// spec 044 FR39: the error of an effect outside the process that a session which is over asks for
-/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it.
+/// ([`crate::session::over`]): a `lean` process of its own would be gone, and would not have it. A run that changes nothing outside here (spec 044 FR62) leaves now,
+/// before the effect, and is over.
 pub(crate) fn refused() -> Option<Owned> {
-    crate::session::over().then(|| Owned::io_user_error("the run of this file is over"))
+    crate::session::leaves_before("a change outside");
+    crate::session::over().then(|| Owned::io_user_error(crate::runs::IS_OVER))
 }
 
 /// spec 031 FR106: what opening `name` in Lean's `mode` saw or did, `opened` being what came of it: a
@@ -876,6 +850,7 @@ fn saw_open(
     if !crate::observe::is_heard() {
         return seen.known();
     }
+    let read = |is| Event::Read { path: name, is };
     match opened {
         Ok(_) if mode != 0 => seen.is(|| Event::Mutate {
             what: "write",
@@ -884,18 +859,12 @@ fn saw_open(
         }),
         Ok(f) => {
             // (the opened file's own metadata, `fstat`)
-            if let Ok(md) = f.metadata() {
-                seen.is(|| Event::Read {
-                    path: name,
-                    stamp: Some(FileId::of(&md)),
-                });
+            if let Ok((_, id)) = slean_base::file::of_open(f) {
+                seen.is(|| read(Seen::There(id)));
             }
         }
         Err(e) if mode == 0 && e.kind() == std::io::ErrorKind::NotFound => {
-            seen.is(|| Event::Read {
-                path: name,
-                stamp: None,
-            });
+            seen.is(|| read(Seen::Nothing));
         }
         // (nothing where the file would be made)
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -984,9 +953,8 @@ fn wide_name(path: &std::path::Path) -> Vec<u16> {
 /// `Handle.mk (filename : @& String) (mode : FS.Mode) : IO Handle`
 #[abi(frame)]
 pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
-    // a mode that creates or truncates the file
+    // (one to read and write, too, though that alone changes nothing: a run that has left, or leaves for this, goes no further than here, and what comes below would keep its thread for good)
     if mode != 0
-        && mode != 3
         && let Some(e) = refused()
     {
         return e;
@@ -1025,28 +993,14 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
         Ok(f) => f,
         Err(e) => return Owned::io_os_error(errno_of(&e), Some(&filename)),
     };
-    #[cfg(unix)]
-    let (fp_mode, oflags) = (
-        match mode {
-            0 => c"r",
-            1 | 2 => c"w",
-            3 => c"r+",
-            _ => c"a",
-        },
-        0,
-    );
-    #[cfg(windows)]
-    let (fp_mode, oflags) = (
-        match mode {
-            0 => c"rb",
-            1 | 2 => c"wb",
-            3 => c"r+b",
-            _ => c"ab",
-        },
-        // `_O_RDONLY` (0) for reading, `_O_APPEND` (8) for appending
-        O_BINARY | if mode == 4 { 0x0008 } else { 0 },
-    );
-    match handle_of(file, fp_mode, oflags) {
+    // (`b` says something to Windows alone)
+    let handle = match mode {
+        0 => handle_of(Descriptor::of(file), c"rb"),
+        1 | 2 => handle_of(Descriptor::of(file), c"wb"),
+        3 => handle_of(Descriptor::of(file), c"r+b"),
+        _ => handle_of(Descriptor::to_append(file), c"ab"),
+    };
+    match handle {
         Ok(h) => Owned::io_ok(h),
         Err(e) => Owned::io_os_error(e, Some(&filename)),
     }
@@ -1127,21 +1081,24 @@ impl<'a> Stream<'a> {
     /// Its file descriptor.
     fn fd(self) -> c_int {
         // SAFETY: IO2: the handle's open stream.
-        unsafe {
-            #[cfg(unix)]
-            {
-                libc::fileno(self.0)
-            }
-            #[cfg(windows)]
-            {
-                _fileno(self.0)
-            }
-        }
+        unsafe { fd_of(self.0) }
     }
 
     /// The file locked, shared or `exclusive`: waiting for it, or (`wait` false) whether it was
     /// free (`flock`; `LockFileEx` on Windows, over the whole file).
     fn lock(self, exclusive: bool, wait: bool) -> Result<bool, c_int> {
+        // (the number for one that isn't open, `ERROR_INVALID_HANDLE`)
+        const NOT_OPEN: c_int = if cfg!(windows) { 6 } else { libc::EBADF };
+        let got = self.calls(|| self.asks_for_the_lock(exclusive, wait));
+        if got == Some(Ok(true)) && crate::session::over() {
+            // spec 044 FR46: a run that's over has none, and it may be taken on what the session's end put in the file's place
+            let _ = self.unlock();
+            return Err(NOT_OPEN);
+        }
+        got.unwrap_or(Err(NOT_OPEN))
+    }
+
+    fn asks_for_the_lock(self, exclusive: bool, wait: bool) -> Result<bool, c_int> {
         #[cfg(unix)]
         {
             let op = if exclusive {
@@ -1151,11 +1108,6 @@ impl<'a> Stream<'a> {
             } | if wait { 0 } else { libc::LOCK_NB };
             // SAFETY: a lock request on the open stream's descriptor.
             if unsafe { libc::flock(self.fd(), op) } == 0 {
-                if crate::session::over() {
-                    // spec 044 FR46: taken on what the session's end put in the file's place
-                    let _ = self.unlock();
-                    return Err(libc::EBADF);
-                }
                 return Ok(true);
             }
             let e = errno();
@@ -1249,13 +1201,17 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// `f`, one call of the C library's that reads, writes or locks here, and takes no memory; `None`, and nothing is done, once the session of the code here is over, whose files lead nowhere then (spec 044 FR46).
+    fn calls<R>(self, f: impl FnOnce() -> R) -> Option<R> {
+        slean_os::descriptors::uses(self.fd(), || (!crate::session::over()).then(f))
+    }
+
     /// Its buffered output written (`fflush`).
     fn flush(self) -> Result<(), c_int> {
         // SAFETY: IO2: the handle's open stream.
-        if unsafe { libc::fflush(self.0) } == 0 {
-            Ok(())
-        } else {
-            Err(errno())
+        match self.calls(|| unsafe { libc::fflush(self.0) }) {
+            None | Some(0) => Ok(()),
+            Some(_) => Err(errno()),
         }
     }
 
@@ -1317,12 +1273,11 @@ impl<'a> Stream<'a> {
             let mut n = 0usize;
             loop {
                 let cap = lean_sarray_capacity(res);
-                let got = libc::fread(
-                    lean_sarray_cptr(res).add(n) as *mut c_void,
-                    1,
-                    cap - n,
-                    self.0,
-                );
+                let (to, room) = (lean_sarray_cptr(res).add(n), cap - n);
+                let Some(got) = self.calls(|| libc::fread(to.cast(), 1, room, self.0)) else {
+                    // (as at the end of the file)
+                    return Ok(Owned::from_raw(res));
+                };
                 n += got;
                 lean_sarray_set_size(res, n);
                 if n < cap || n == nbytes {
@@ -1357,33 +1312,50 @@ impl<'a> Stream<'a> {
     /// `bytes` written, all of them.
     fn write(self, bytes: &[u8]) -> Result<(), c_int> {
         // SAFETY: IO2, IO3: the slice's bytes go to the handle's open stream.
-        let m = unsafe { libc::fwrite(bytes.as_ptr() as *const c_void, 1, bytes.len(), self.0) };
-        if m == bytes.len() {
-            Ok(())
-        } else {
-            Err(errno())
+        let wrote =
+            self.calls(|| unsafe { libc::fwrite(bytes.as_ptr().cast(), 1, bytes.len(), self.0) });
+        match wrote {
+            None => Err(libc::EBADF),
+            Some(n) if n == bytes.len() => Ok(()),
+            Some(_) => Err(errno()),
         }
     }
 
     /// The bytes up to and including the next newline (all that is left before the end of the file
-    /// when none), read under the stream's lock.
+    /// when none), read under the stream's lock, on Windows piece by piece, as Lean's runtime does it.
     fn get_line(self) -> Result<Vec<u8>, c_int> {
-        let mut line = Vec::new();
-        // SAFETY: IO2: the handle's open stream, read under its own lock (`flockfile`) with the
+        let (mut line, mut piece) = (Vec::new(), [0u8; 4096]);
+        // SAFETY: IO2: the handle's open stream, read under its own lock (`flockfile`), which a thread can have more than once, with the
         // unlocked `getc`.
         unsafe {
-            flockfile(self.0);
+            // (a thread that has that lock and is stopped as it takes memory keeps it for good. On Linux and macOS whoever ends the session sees that, and leaves it; Windows' C library doesn't say it: `calls`)
+            let is_whole = cfg!(unix);
+            if is_whole {
+                flockfile(self.0);
+            }
             loop {
-                let c = getc_unlocked(self.0);
-                if c == libc::EOF {
-                    break;
-                }
-                line.push(c as u8);
-                if c == b'\n' as c_int {
+                let (mut n, mut ends) = (0, false);
+                let reads = || {
+                    flockfile(self.0);
+                    while n < piece.len() && !ends {
+                        let c = getc_unlocked(self.0);
+                        if c != libc::EOF {
+                            piece[n] = c as u8;
+                            n += 1;
+                        }
+                        ends = c == libc::EOF || c == b'\n' as c_int;
+                    }
+                    funlockfile(self.0);
+                };
+                let is_over = self.calls(reads).is_none();
+                line.extend_from_slice(&piece[..n]);
+                if ends || is_over {
                     break;
                 }
             }
-            funlockfile(self.0);
+            if is_whole {
+                funlockfile(self.0);
+            }
             if libc::ferror(self.0) != 0 {
                 return Err(errno());
             }
@@ -1489,6 +1461,7 @@ pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
     s.is_read();
+
     match s.waiting(|| s.read(nbytes)) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
@@ -1510,6 +1483,7 @@ pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
     s.is_read();
+
     match s.waiting(|| s.get_line()) {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),
@@ -1835,7 +1809,7 @@ fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&std::path::Path>
         seen.is(|| Event::Stat {
             path: path.as_os_str().as_encoded_bytes(),
             follow: false,
-            stamp: None,
+            is: Seen::Nothing,
         });
     }
 }
@@ -1927,11 +1901,20 @@ pub fn set_virtual_bytes_hook(hook: VirtualBytesHook) {
 fn virtual_open(path: &[u8]) -> Option<std::io::Result<std::fs::File>> {
     use std::io::{Seek as _, Write as _};
     let bytes = VIRTUAL_BYTES_HOOK.get()?(path)?;
-    Some(unnamed_file().and_then(|mut file| {
+    // (where a system has it among the temporary files, among the run's)
+    let dir = crate::uv::sys::tmpdir().ok();
+    let dir = dir.as_deref().map(os_str);
+    let unnamed = slean_os::files::unnamed(dir.as_deref().map(std::path::Path::new));
+    Some(unnamed.and_then(|mut file| {
         file.write_all(&bytes)?;
         file.rewind()?;
         Ok(file)
     }))
+}
+
+/// Whether slean serves something at `path`, for whoever looks there and the file system has nothing ([`VirtualFile`]).
+pub fn is_served(path: &std::path::Path) -> bool {
+    virtual_file(path.as_os_str().as_encoded_bytes(), false).is_some()
 }
 
 /// Tells a recorder that what a run saw of a file slean serves was no file's: no file's stamp or
@@ -1979,18 +1962,22 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
         return Err(std::io::ErrorKind::NotFound.into());
     };
     #[cfg(windows)]
-    let md = found(&at, true).map(|found| match found {
-        Found::File(md, _) | Found::Link(md, ..) => Some(md),
-        Found::Null => None,
-    });
+    let is = match found(&at, true) {
+        Ok(Found::File(is, _) | Found::Link(is, ..)) => Ok(is),
+        // (it's there always)
+        Ok(Found::Null) => {
+            seen.known();
+            return Ok(());
+        }
+        Err(e) => Err(e),
+    };
     #[cfg(not(windows))]
-    let md = std::fs::metadata(at).map(Some);
-    seen.is(|| Event::Stat {
+    let is = slean_base::file::look(&at, true);
+    seen.is(|| Event::Kind {
         path,
-        follow: true,
-        stamp: md.as_ref().ok().and_then(|md| md.as_ref().map(FileId::of)),
+        is: Seen::of(&is),
     });
-    md.map(|_| ())
+    is.map(|_| ())
 }
 
 /// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
@@ -2027,7 +2014,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         }
     };
     // `realpath` on Unix (std's `canonicalize`); any failure is the file's absence, as Lean's
-    let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
+    let real = slean_base::toolchain::real_path(path.as_ref()).or_else(|e| {
         // spec 017 FR45: a file slean serves, the file system lacking it.
         (e.kind() == std::io::ErrorKind::NotFound)
             .then(|| virtual_realpath(path.as_os_str().as_encoded_bytes()))
@@ -2036,11 +2023,6 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     });
     match real {
         Ok(real) => {
-            // Windows: without the verbatim prefix `canonicalize` adds
-            #[cfg(windows)]
-            let real = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
-                &real.to_string_lossy(),
-            ));
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
                 real: Some(real.as_os_str().as_encoded_bytes()),
@@ -2049,7 +2031,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         }
         // (what can be opened and has no path, such as `NUL`, keeps the name that it was asked by)
         #[cfg(windows)]
-        Err(_) if opened_to_ask(&path, true).is_ok() => Owned::io_ok(filename),
+        Err(_) if slean_os::files::open_to_ask(&path, true).is_ok() => Owned::io_ok(filename),
         Err(_) => {
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
@@ -2096,12 +2078,10 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     if slean_base::observe::on() {
         // Lean code gets the entries in the directory's order, which an entry removed and made again
         // changes, and the names alone do not tell: the directory's stamp does.
-        let stamp = std::fs::metadata(path.as_ref()).ok();
-        let stamp = stamp.as_ref().map(FileId::of);
         slean_base::observe::emit(&Event::Stat {
             path: of,
             follow: true,
-            stamp,
+            is: Seen::at(path.as_ref(), true),
         });
     }
     let served = served_in(of);
@@ -2148,15 +2128,6 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     Owned::io_ok(Owned::array(names.iter().map(entry).collect()))
 }
 
-#[cfg(windows)]
-fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
-    const EPOCH_DIFF_100NS: i128 = 116_444_736_000_000_000;
-    let delta = ft_100ns as i128 - EPOCH_DIFF_100NS;
-    let sec = delta.div_euclid(10_000_000) as i64;
-    let nsec = (delta.rem_euclid(10_000_000) * 100) as i64;
-    (in_a_long(sec), nsec)
-}
-
 /// The seconds of a file's time as libuv has them: in C's `long`, which is of 32 bits on Windows.
 #[cfg(windows)]
 fn in_a_long(seconds: i64) -> i64 {
@@ -2173,7 +2144,8 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::*;
     let md = std::fs::symlink_metadata(path).map_err(|e| {
         // (what libuv asks of a file to remove is a wrong argument to that device)
-        let is_null = opened_to_ask(path, false).is_ok_and(|file| is_null(&file));
+        let opened = slean_os::files::open_to_ask(path, false);
+        let is_null = opened.is_ok_and(|file| is_null(&file));
         let wrong = windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER as i32;
         match is_null {
             true => std::io::Error::from_raw_os_error(wrong),
@@ -2211,61 +2183,27 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::remove_file(path)
 }
 
-/// The file at `path` open for what it is alone, which every user may ask of it, and of a directory too: the one that a link there leads to, if it's to be
-/// followed (`follow`).
-#[cfg(windows)]
-fn opened_to_ask(path: &std::path::Path, follow: bool) -> std::io::Result<std::fs::File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    };
-    let link = if follow {
-        0
-    } else {
-        FILE_FLAG_OPEN_REPARSE_POINT
-    };
-    let mut how = std::fs::File::options();
-    let how = how.access_mode(0);
-    how.custom_flags(FILE_FLAG_BACKUP_SEMANTICS | link)
-        .open(path)
-}
-
 /// What lies at a path of Windows'.
 #[cfg(windows)]
 enum Found {
-    /// A file or a directory, and how many names it has.
-    File(std::fs::Metadata, u64),
-    /// A link, how many names it has, and of how many bytes the one is that it leads to.
-    Link(std::fs::Metadata, u64, u64),
+    /// A file or a directory, what's said of it and which one it is, and how many names it has.
+    File((std::fs::Metadata, slean_base::file::FileId), u64),
+    /// The same of a link, and of how many bytes the one is that it leads to.
+    Link((std::fs::Metadata, slean_base::file::FileId), u64, u64),
     /// `NUL`.
     Null,
 }
 
-/// What lies at `path`, of one opening: what `std::fs::metadata` says of it, or `symlink_metadata` unless a link is to be followed (`follow`).
+/// What lies at `path`, of one opening, as [`slean_base::file::look`] says it: the one that a link leads to, if it's to be followed (`follow`).
 #[cfg(windows)]
 fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
-    use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
     use std::os::windows::fs::MetadataExt as _;
     use std::os::windows::io::AsRawHandle as _;
     use windows_sys::Win32::Storage::FileSystem::*;
-    // (as libuv's `fs__stat_prepare_path`: a file may have a slash behind its name)
-    let mut name: Vec<u16> = path.as_os_str().encode_wide().collect();
-    let [slash, backslash, colon] = [b'/', b'\\', b':'].map(u16::from);
-    if let [.., before, last] = name[..]
-        && [slash, backslash].contains(&last)
-        && before != colon
-    {
-        name.pop();
-    }
-    let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&name));
-    let Ok(file) = opened_to_ask(&path, follow) else {
-        // (one that nobody else may open: `std` asks its directory)
-        let of = if follow {
-            std::fs::metadata
-        } else {
-            std::fs::symlink_metadata
-        };
-        return of(&path).map(|md| Found::File(md, 1));
+    let path = slean_os::files::as_libuv_reads(path);
+    let Ok(file) = slean_os::files::open_to_ask(&path, follow) else {
+        // (one that nobody else may open: its directory says something of it)
+        return slean_base::file::look(&path, follow).map(|is| Found::File(is, 1));
     };
     let mut of = BY_HANDLE_FILE_INFORMATION::default();
     // SAFETY: the file is open for the calls, the second of which writes the structure that it's given.
@@ -2287,12 +2225,12 @@ fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
         true => u64::from(of.nNumberOfLinks),
         false => 1,
     };
-    let md = file.metadata()?;
-    if follow || md.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
-        return Ok(Found::File(md, names));
+    let is = slean_base::file::of_open(&file)?;
+    if follow || is.0.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+        return Ok(Found::File(is, names));
     }
     match leads_to(&file) {
-        Some(bytes) => Ok(Found::Link(md, names, bytes)),
+        Some(bytes) => Ok(Found::Link(is, names, bytes)),
         None => found(&path, true),
     }
 }
@@ -2407,9 +2345,9 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         }
     };
     #[cfg(windows)]
-    let (md, names, leads_to) = match found(path.as_ref(), follow) {
-        Ok(Found::File(md, names)) => (Ok(md), names, None),
-        Ok(Found::Link(md, names, bytes)) => (Ok(md), names, Some(bytes)),
+    let (is, names, leads_to) = match found(path.as_ref(), follow) {
+        Ok(Found::File(is, names)) => (Ok(is), names, None),
+        Ok(Found::Link(is, names, bytes)) => (Ok(is), names, Some(bytes)),
         // (libuv says nothing of it but that it's one)
         Ok(Found::Null) => {
             seen.known();
@@ -2418,19 +2356,20 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         Err(e) => (Err(e), 1, None),
     };
     #[cfg(not(windows))]
-    let md = match follow {
-        true => std::fs::metadata(path.as_ref()),
-        false => std::fs::symlink_metadata(path.as_ref()),
-    };
+    let is = slean_base::file::look(path.as_ref(), follow);
     let name = filename.str_bytes().unwrap_or_default();
-    let stat = |stamp| Event::Stat {
-        path: name,
-        follow,
-        stamp,
+    let alone = crate::observe::told_alone().filter(|_| follow);
+    let stat = |is| match alone {
+        Some(_) => Event::Kind { path: name, is },
+        None => Event::Stat {
+            path: name,
+            follow,
+            is,
+        },
     };
-    let (accessed, modified, size, nlink, ty) = match md {
-        Ok(md) => {
-            seen.is(|| stat(Some(FileId::of(&md))));
+    let (accessed, modified, size, nlink, ty) = match is {
+        Ok((md, id)) => {
+            seen.is(|| stat(Seen::There(id)));
             let ft = md.file_type();
             // (what's a link on Windows, `found` says; a directory is of no bytes to libuv there, however many its list takes)
             #[cfg(windows)]
@@ -2450,20 +2389,15 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 3
             };
             #[cfg(unix)]
-            let (a, nlink) = {
-                use std::os::unix::fs::MetadataExt;
-                ((md.atime(), md.atime_nsec()), md.nlink())
-            };
+            let nlink = std::os::unix::fs::MetadataExt::nlink(&md);
             #[cfg(windows)]
-            let (a, nlink) = {
-                use std::os::windows::fs::MetadataExt;
-                (filetime_to_unix(md.last_access_time()), names)
-            };
-            let (s, ns) = FileId::of(&md).written_at();
-            #[cfg(windows)]
-            let s = in_a_long(s);
-            let m = (s, i64::from(ns));
+            let nlink = names;
+            let a = slean_base::file::read_at(&md);
             crate::observe::accessed(name, follow, a);
+            let (s, ns) = id.written_at();
+            let m = (s, i64::from(ns));
+            #[cfg(windows)]
+            let (a, m) = ((in_a_long(a.0), a.1), (in_a_long(m.0), m.1));
             (a, m, size, nlink, ty)
         }
         Err(e) => {
@@ -2478,8 +2412,8 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                     (t, t, v.size, nlink, ty)
                 }
                 None => {
-                    if absent {
-                        seen.is(|| stat(None));
+                    if absent || alone == Some(crate::observe::Told::Kind) {
+                        seen.is(|| stat(Seen::nothing(&e)));
                     }
                     return Owned::io_uv_error(-uv_errno_of(&e), Some(&filename));
                 }
@@ -2762,34 +2696,6 @@ fn win_temp_candidate() -> Result<std::path::PathBuf, c_int> {
     Ok(std::path::Path::new(&*os_str(&dir)).join(name))
 }
 
-#[cfg(target_os = "linux")]
-use crate::os::unnamed_file;
-
-/// A new empty file, open for reading and writing, that goes with its last handle: in the temporary
-/// directory, its name removed at once, or by Windows when it closes the file.
-#[cfg(all(unix, not(target_os = "linux")))]
-fn unnamed_file() -> std::io::Result<std::fs::File> {
-    use std::os::unix::ffi::OsStrExt as _;
-    let mut path = temp_template().map_err(|e| std::io::Error::from_raw_os_error(-e))?;
-    let file = crate::os::make_temp_file(&mut path).map_err(std::io::Error::from_raw_os_error)?;
-    std::fs::remove_file(std::ffi::OsStr::from_bytes(&path[..path.len() - 1]))?;
-    Ok(file)
-}
-
-/// As the other platforms'.
-#[cfg(windows)]
-fn unnamed_file() -> std::io::Result<std::fs::File> {
-    use std::os::windows::fs::OpenOptionsExt as _;
-    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
-    let path = win_temp_candidate().map_err(|_| std::io::ErrorKind::NotFound)?;
-    std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create_new(true)
-        .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
-        .open(path)
-}
-
 /// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
 /// empty, without `=`.
 pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
@@ -2814,7 +2720,7 @@ pub fn lean_io_create_tempfile() -> Owned {
             Ok(f) => f,
             Err(e) => return Owned::io_uv_error(-e, None),
         };
-        match handle_of(file, c"r+", 0) {
+        match handle_of(Descriptor::of(file), c"r+b") {
             Ok(h) => {
                 crate::runs::made_temporary((*os_str(&path[..path.len() - 1])).as_ref());
                 let name = Owned::string(&path[..path.len() - 1]);
@@ -2838,7 +2744,7 @@ pub fn lean_io_create_tempfile() -> Owned {
             {
                 Ok(f) => {
                     crate::runs::made_temporary(&path);
-                    return match handle_of(f, c"r+b", O_BINARY) {
+                    return match handle_of(Descriptor::of(f), c"r+b") {
                         Ok(h) => {
                             let name = Owned::string(path.to_string_lossy().as_bytes());
                             Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
@@ -3478,7 +3384,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                     }
                     LeanExternal => return fail(root, "external objects cannot be copied"),
                     LeanThunk => {
-                        let v = (*lean_to_thunk(src))
+                        let v = (*lean_to_thunk(crate::session::thunk_of(src)))
                             .m_value
                             .load(core::sync::atomic::Ordering::Acquire);
                         if v.is_null() {

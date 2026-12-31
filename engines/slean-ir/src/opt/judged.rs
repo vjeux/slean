@@ -7,12 +7,15 @@
 //! module makes one.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
+use super::early;
 use super::held_more;
 use super::loops::{self, Unpacked};
-use super::own::{self, Granted, Meets, Sig, Sigs, Site};
+use super::own::{self, Granted, Meets, Placed, Sig, Sigs};
 use super::reuse::{Reused, second_check};
+use super::slot;
 use super::take;
 use crate::code::{FxMap, FxSet};
 use crate::jit::JitEnv;
@@ -92,7 +95,7 @@ impl Judged {
     /// changed. Its count is 1 there, whatever the index is, so what runs in such a call's place needs not ask for it. Of the
     /// function as it is, not of what a pass makes of it.
     pub fn once(&self, sigs: &Sigs) -> FxSet<VarId> {
-        let told = |f: &Name| sigs(f).map(own::Sig::reading);
+        let told = |f: &Name| sigs(f).map(|s| Rc::new(own::Sig::clone(&s).reading()));
         let once = own::once(&self.decl, &self.frame, &told);
         if once.is_empty() {
             return once;
@@ -107,48 +110,69 @@ impl Judged {
         }
     }
 
-    /// spec 015 FR124: this function with the fields taken out of its objects that it never reads again, and the places; and why the others stay. The check (spec
-    /// 048 FR22) says of which that changes nothing. If not of all together, it's asked of each, beside those that it has said yes to; but not where there are too
-    /// many ways for it: with one place there are hardly fewer.
-    pub fn fields_taken(&self, sigs: &Sigs) -> Option<(Option<(Judged, Vec<Site>)>, Vec<String>)> {
+    /// spec 015 FR124, FR126, FR127: this function with the lengths of its arrays asked for before it gives those away; with the fields taken out of its objects that it never reads
+    /// again, if `fields` says so; and with the slots of its arrays emptied whose elements it changes and puts back; and the places; and why others stay. The check (spec 048 FR22) says of
+    /// which that changes nothing.
+    pub fn taken_out(&self, sigs: &Sigs, fields: bool) -> Option<Tried> {
         // (whoever looks for the places and whoever checks them ask of the same functions, time and again)
-        let known: RefCell<FxMap<Name, Option<Sig>>> = RefCell::default();
+        let known: RefCell<FxMap<Name, Option<Rc<Sig>>>> = RefCell::default();
         let sigs: &Sigs = &|f| {
             let mut known = known.borrow_mut();
             known.entry(f.clone()).or_insert_with(|| sigs(f)).clone()
         };
-        let taken = |may: &dyn Fn(u32) -> bool| {
-            let (new, places) = take::take(&self.decl, sigs, may)?;
-            let judged = self.taken(Arc::new(new), &places.sites, sigs);
-            Some((judged.map(|new| (new, places.sites)), places.counts))
-        };
         self.no_frame().ok()?;
-        let (all, counts) = taken(&|_| true)?;
-        match all {
-            Ok(all) => return Some((Some(all), Vec::new())),
-            Err(why) if why.ends_with(own::TOO_MANY_WAYS) => return Some((None, vec![why])),
-            Err(_) => {}
-        }
-        let (mut now, mut right, mut why) = (None, FxSet::default(), Vec::new());
-        for k in counts {
-            right.insert(k);
-            match taken(&|k| right.contains(&k)) {
-                Some((Ok(new), _)) => now = Some(new),
-                Some((Err(e), _)) => {
-                    right.remove(&k);
-                    why.push(e);
-                }
-                None => _ = right.remove(&k),
+        let judged = |new: Decl, places: Placed| {
+            let new = self.taken(Arc::new(new), &places, sigs)?;
+            Ok((new, places))
+        };
+        // (one pass after the other, each on what the last one made; and each time the check compares the whole with this function)
+        let (mut now, mut why, mut tried): (Option<(Judged, Placed)>, _, _) = (None, vec![], false);
+        type Made = Option<(Decl, Placed, Vec<u32>)>;
+        let mut then = |pass: &dyn Fn(&Arc<Decl>, Placed, &dyn Fn(u32) -> bool) -> Made| {
+            let (was, placed) = match &now {
+                Some((d, places)) => (d.decl().clone(), places.clone()),
+                None => (self.decl.clone(), Placed::default()),
+            };
+            let made = as_many(&|may| {
+                let (new, places, at) = pass(&was, placed.clone(), may)?;
+                Some((judged(new, places), at))
+            });
+            if let Some((new, more)) = made {
+                (tried, now) = (true, new.or(now.take()));
+                why.extend(more);
             }
+        };
+        then(&|was, _, may| {
+            let (new, places) = early::asked(was, sigs, may)?;
+            let (early, at): (Vec<_>, _) = places.into_iter().unzip();
+            let early = early.concat();
+            let places = Placed {
+                early,
+                ..Placed::default()
+            };
+            Some((new, places, at))
+        });
+        if fields {
+            then(&|was, mut placed, may| {
+                let (new, places) = take::take(was, sigs, may)?;
+                placed.fields = places.sites;
+                Some((new, placed, places.counts))
+            });
         }
-        Some((now, why))
+        then(&|was, mut placed, may| {
+            let (new, places) = slot::emptied(was, sigs, may)?;
+            let (slots, at) = places.into_iter().unzip();
+            placed.slots = slots;
+            Some((new, placed, at))
+        });
+        tried.then_some((now, why))
     }
 
-    /// spec 048 FR22: `new`, which takes fields out at the places `sites` and does what this function does.
-    fn taken(&self, new: Arc<Decl>, sites: &[Site], sigs: &Sigs) -> Result<Judged, String> {
+    /// spec 048 FR22: `new`, which takes fields out and empties slots at these places, and does what this function does.
+    fn taken(&self, new: Arc<Decl>, places: &Placed, sigs: &Sigs) -> Result<Judged, String> {
         self.no_frame()?;
         self.same_signature(&new)?;
-        own::taken(&self.decl, &new, sites, sigs).0?;
+        own::taken(&self.decl, &new, places, sigs).0?;
         Ok(Judged {
             decl: new,
             frame: FxSet::default(),
@@ -278,6 +302,63 @@ impl Judged {
     }
 }
 
+/// What's left of a function whose places were tried, with those that the check says yes to, if any; and why not to the others.
+pub type Tried<T = (Judged, Placed)> = (Option<T>, Vec<String>);
+
+/// How often [`as_many`] asks the check about one function, at most: enough to find 4 places that are refused among 1,000, or to ask for each of 32 alone.
+const QUESTIONS: usize = 64;
+
+/// What `made` gives with all of its places, which it numbers. If the check doesn't say yes to all together, it's asked for each half, beside those places that it has said yes to, and so on
+/// down to a single one; but not where there are too many ways for it, if the places are few: with one of them there are hardly fewer. `None`: there's no place.
+fn as_many<T>(
+    made: &dyn Fn(&dyn Fn(u32) -> bool) -> Option<(Result<T, String>, Vec<u32>)>,
+) -> Option<Tried<T>> {
+    let (all, numbers) = made(&|_| true)?;
+    let mut said = match all {
+        Ok(all) => return Some((Some(all), Vec::new())),
+        Err(why) if why.ends_with(own::TOO_MANY_WAYS) && numbers.len() < QUESTIONS => {
+            return Some((None, vec![why]));
+        }
+        Err(why) => Some(why),
+    };
+    let (mut now, mut why) = (None, Vec::new());
+    let mut right: FxSet<u32> = FxSet::default();
+    // (those that are still to be asked for, the next ones last)
+    let mut todo = vec![&numbers[..]];
+    let mut asked = 1;
+    while let Some(these) = todo.pop() {
+        let refused = match said.take() {
+            Some(why) => Some(why),
+            None if asked == QUESTIONS => {
+                why.push(format!("{} places not asked for", these.len()));
+                continue;
+            }
+            None => {
+                asked += 1;
+                right.extend(these);
+                match made(&|k| right.contains(&k)) {
+                    Some((Ok(new), _)) => {
+                        now = Some(new);
+                        continue;
+                    }
+                    Some((Err(e), _)) => Some(e),
+                    None => None,
+                }
+            }
+        };
+        these.iter().for_each(|k| _ = right.remove(k));
+        match these {
+            [] => {}
+            [_] => why.extend(refused),
+            _ => {
+                let (first, then) = these.split_at(these.len() / 2);
+                todo.extend([then, first]);
+            }
+        }
+    }
+    Some((now, why))
+}
+
 /// What the comparison of two codes says, and the pairs of blocks where it stopped, as Lean's version reads them: for the two to
 /// say the same (spec 048 FR8).
 pub struct Verdict {
@@ -331,6 +412,56 @@ mod tests {
             borrow,
             ty: IrType::Object,
         }
+    }
+
+    /// spec 015 FR126: where the check refuses some places of many, it's asked for the others by halves, so a few more times than there are refused ones, and never more than
+    /// [`QUESTIONS`]; and each that it says yes to is in what's left.
+    #[test]
+    fn the_places_that_are_refused_are_found_by_halves() {
+        let tried = |n: u32, wrong: &[u32], too_many: bool| {
+            let asked = std::cell::Cell::new(0);
+            let made = |may: &dyn Fn(u32) -> bool| {
+                asked.set(asked.get() + 1);
+                let these: Vec<u32> = (0..n).filter(|k| may(*k)).collect();
+                let refused = these.iter().find(|k| wrong.contains(k));
+                let said = match refused {
+                    Some(_) if too_many => Err(format!("here: {}", own::TOO_MANY_WAYS)),
+                    Some(k) => Err(format!("place {k}")),
+                    None => Ok(these.clone()),
+                };
+                (!these.is_empty()).then_some((said, these))
+            };
+            let (now, why) = as_many(&made)?;
+            Some((now, why, asked.get()))
+        };
+        let but = |n: u32, wrong: &[u32]| (0..n).filter(|k| !wrong.contains(k)).collect();
+        assert_eq!(tried(0, &[], false), None);
+        assert_eq!(tried(9, &[], false), Some((Some(but(9, &[])), vec![], 1)));
+        assert_eq!(
+            tried(1, &[0], false),
+            Some((None, vec!["place 0".into()], 1))
+        );
+        let (now, why, asked) = tried(500, &[7, 311], false).expect("places");
+        assert_eq!(now, Some(but(500, &[7, 311])));
+        assert_eq!(
+            (why, asked <= 40),
+            (vec!["place 7".into(), "place 311".into()], true),
+            "{asked}"
+        );
+        // (all of them, more than are asked for)
+        let all: Vec<u32> = (0..500).collect();
+        let (now, why, asked) = tried(500, &all, false).expect("places");
+        assert_eq!((now, asked), (None, QUESTIONS));
+        assert!(
+            why.iter().any(|w| w.ends_with("places not asked for")),
+            "{why:?}"
+        );
+        // few places aren't what makes too many ways; many may be
+        assert_eq!(tried(9, &[8], true).map(|t| (t.0, t.2)), Some((None, 1)));
+        assert_eq!(
+            tried(500, &[499], true).map(|t| t.0),
+            Some(Some(but(500, &[499])))
+        );
     }
 
     fn pair() -> CtorInfo {
@@ -417,7 +548,7 @@ mod tests {
                 _ => 1,
             };
             let (array, default) = (1, None);
-            Some(own::Sig {
+            Some(Rc::new(own::Sig {
                 params: vec![one; takes],
                 untouched: vec![f == "M.read"],
                 c: false,
@@ -426,8 +557,9 @@ mod tests {
                 held_ret: false,
                 element: (f == "M.element").then_some(Element { array, default }),
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let was = Judged::test(d.clone());
         was.changed(d, FxSet::from_iter([3, 4]), &sigs).map(drop)
@@ -849,7 +981,7 @@ mod tests {
         };
         // `M.f (x_1 : ◾) (x_2 : Object)`; `M.none` and `M.two` take the same
         let sigs = |_: &Name| {
-            Some(own::Sig {
+            Some(Rc::new(own::Sig {
                 params: vec![erased(1), param(2, false)],
                 untouched: vec![],
                 held: vec![],
@@ -858,8 +990,9 @@ mod tests {
                 ret: IrType::Object,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let with = |instrs: Vec<Instr>, term: Terminal| {
             let body = FnBody { instrs, term };
