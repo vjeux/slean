@@ -713,3 +713,45 @@ fn udp_sockets_send_and_receive() {
         }
     }
 }
+
+/// spec 036 FR3: `getProcessTitle` gives a title back whole, one of 512 bytes and more too, for which it failed before v4.37 (`uv/system.cpp`; Lean's own test of it is
+/// `tests/async/compile/uv_process_title_long.lean`). On Linux and macOS a title has the room of the command line, here 2,005 bytes and a zero.
+#[test]
+fn a_title_of_any_length_comes_back() {
+    use slean_rt_core::uv::system::{lean_uv_get_process_title, lean_uv_set_process_title};
+    let line = [&b"lean\0"[..], &[b'A'; 2000], &[0]].concat().leak();
+    let [program, argument] = [0, 5].map(|at| line[at..].as_mut_ptr().cast());
+    let args = vec![program, argument, std::ptr::null_mut()].leak();
+    // SAFETY: two arguments one behind the other and a null pointer, as the system lays them out, for the rest of the process.
+    unsafe { slean_rt_core::uv::sys::setup_args(2, args.as_mut_ptr()) };
+    // SAFETY: an entry's result, which is an `IO String`'s or an `IO Unit`'s and the caller's.
+    let answer = |r: *mut lean_object| unsafe {
+        let its = lean_ctor_get(r, 0);
+        let text = lean_io_result_is_ok(r).then(|| match lean_is_scalar(its) {
+            true => Vec::new(),
+            false => std::ffi::CStr::from_ptr(lean_string_cstr(its).cast())
+                .to_bytes()
+                .to_vec(),
+        });
+        lean_dec(r);
+        text
+    };
+    for n in [100, 511, 512, 1000, 5000] {
+        let title = vec![b'T'; n];
+        // SAFETY: the text's bytes; the entry borrows the string.
+        let set = unsafe {
+            let t = lean_mk_string_from_bytes(title.as_ptr().cast(), n);
+            let set = lean_uv_set_process_title(t);
+            lean_dec(t);
+            answer(set)
+        };
+        if cfg!(windows) && set.is_none() {
+            continue; // (without a console, as in wine, nobody can set one)
+        }
+        let whole = n.min(if cfg!(windows) { n } else { 2005 });
+        // SAFETY: an entry without arguments.
+        let said = answer(unsafe { lean_uv_get_process_title() });
+        assert_eq!(said.as_ref().map(Vec::len), Some(whole), "{n}");
+        assert_eq!(said.unwrap(), title[..whole]);
+    }
+}

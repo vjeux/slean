@@ -11,7 +11,7 @@ engines/slean-rt-core/src/process.rs	_fdopen	161966981698	the same function with
 engines/slean-rt-core/src/process.rs	_fdopen	72b3170a8493	the same
 engines/slean-rt-core/src/process.rs	_fdopen	53b3ee90cc99	the same: a pipe for which the C library has no room is as none (`handle_of`)
 engines/slean-rt-core/src/process.rs	_fdopen	82261904fade	the same: the three handles by `handle_of`, then `Proc::watched`
-engines/slean-rt-core/src/uv/sys.rs	get_process_title	01c15beb3307	the same rule (v4.37's: no 512 bytes): only the title is the session's own now (80bfc4b34c)
+engines/slean-rt-core/src/uv/sys.rs	get_process_title	01c15beb3307	the same rule, only the title is the session's own now (80bfc4b34c); and v4.37 has no 512 bytes in `system.rs`' `title` either
 ports/slean-ir-capi/src/lib.rs	imports	e358456ba398	meant: `main`'s way to what an import's modules are, by `sees_imports` (4ea8b53711), without the parsers' places, which this version hasn't got
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	5b7fbd862ee2	meant: the same panic, at this version's line 1687, in `bumped` (d227852138)
 ports/slean-lean/src/env/scoped_env_extension.rs	modify_scopes	343f2c8f3823	meant: a scope's operation goes by `modify_local`, which logs nothing, as `.unlogged` did (d227852138)
