@@ -11,7 +11,7 @@ package grind_states
 target reader.o pkg : FilePath := do
   let o := pkg.buildDir / "c" / "reader.o"
   let src ← inputTextFile <| pkg.dir / "reader.c"
-  buildO o src #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc"
+  buildLeanO o src #[] #["-fPIC", "-DLEAN_EXPORTING"]
 
 extern_lib libreader pkg := do
   let o ← reader.o.fetch

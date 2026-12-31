@@ -1,5 +1,4 @@
 #include <lean/lean.h>
-#include <string.h>
 /* What each gives is another thing than what Lean's does. */
 LEAN_EXPORT lean_object *l_Array_range(lean_object *n) {
   lean_dec(n);
@@ -13,7 +12,7 @@ LEAN_EXPORT lean_object *lean_io_error_to_string(lean_object *e) {
 LEAN_EXPORT lean_object *l_ByteSlice_empty;
 __attribute__((constructor)) static void set(void) {
   lean_object *bytes = lean_alloc_sarray(1, 3, 3), *slice = lean_alloc_ctor(0, 3, 0);
-  memset(lean_sarray_cptr(bytes), 7, 3);
+  for (int i = 0; i < 3; i++) lean_sarray_cptr(bytes)[i] = 7;
   lean_ctor_set(slice, 0, bytes);
   lean_ctor_set(slice, 1, lean_box(0));
   lean_ctor_set(slice, 2, lean_box(3));

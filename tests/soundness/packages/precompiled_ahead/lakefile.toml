@@ -1,0 +1,19 @@
+# A precompiled library calls, by its C name, a function of another one that imports it: nobody has it when the first
+# one is linked, and the process has it by the time that it's called.
+#
+# `soundness-corpus` leaves the package out on Windows, and says so: there a library names the one that has what it
+# calls, so stock Lean's doesn't link.
+name = "precompiled_ahead"
+defaultTargets = ["Upper"]
+
+[[lean_lib]]
+name = "Lower"
+precompileModules = true
+
+[[lean_lib]]
+name = "Upper"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAhead"]
