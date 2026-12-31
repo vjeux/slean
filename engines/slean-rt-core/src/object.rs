@@ -525,8 +525,11 @@ unsafe fn lean_del_core_other(
                 crate::alloc::dealloc(o, lean_closure_byte_size(o));
             }
             LeanArray => {
-                let it = lean_array_cptr(o);
-                for i in 0..lean_array_size(o) {
+                let (it, n) = (lean_array_cptr(o), lean_array_size(o));
+                if n >= LARGE {
+                    return free_large(o, todo);
+                }
+                for i in 0..n {
                     dec_todo(*it.add(i), &mut todo);
                 }
                 crate::alloc::dealloc(o, lean_array_byte_size(o));
@@ -2013,6 +2016,68 @@ unsafe fn large_array_with_room(a: *mut lean_object, cap: usize, count: i32) -> 
     }
 }
 
+/// From how many elements on an array is large: its numbers are looked at in groups then (spec 010 FR123). Nearly all arrays are shorter, and nothing of this may cost them anything: they
+/// go one by one, and what's for the large ones is code of its own.
+const LARGE: usize = 512;
+
+/// How many of these `n` elements come before the first group that has an object in it: numbers, which nobody counts, so whoever counts an array's elements, or lets go of them, goes on
+/// behind these.
+///
+/// # Safety
+/// `elements` points to `n` of them.
+#[inline(always)]
+unsafe fn numbers_first(elements: *const *mut lean_object, n: usize) -> usize {
+    const GROUP: usize = 8;
+    let mut k = 0;
+    while n - k >= GROUP {
+        // SAFETY: a whole group is left (the caller's `n`); an element is a word.
+        let group = unsafe { &*elements.add(k).cast::<[usize; GROUP]>() };
+        // (a number's lowest bit is set, an object's not)
+        if group.iter().fold(1, |all, x| all & x) == 0 {
+            break;
+        }
+        k += GROUP;
+    }
+    k
+}
+
+/// Copies the `n` elements of a [`LARGE`] array, each object among them counted once more.
+///
+/// # Safety
+/// `src` points to `n` elements that somebody holds, and `dst`, which is somewhere else, has room for them.
+#[cold]
+#[inline(never)]
+unsafe fn copy_large(src: *const *mut lean_object, dst: *mut *mut lean_object, n: usize) {
+    // SAFETY: the caller's; O2: the copy holds each of its objects once.
+    unsafe {
+        let numbers = numbers_first(src, n);
+        core::ptr::copy_nonoverlapping(src, dst, numbers);
+        for i in numbers..n {
+            let x = *src.add(i);
+            lean_inc(x);
+            *dst.add(i) = x;
+        }
+    }
+}
+
+/// Lets go of what the dead [`LARGE`] array `o` holds, by the worklist `todo`, which it returns, and gives its block back.
+///
+/// # Safety
+/// O4: `o` is a dead array.
+#[cold]
+#[inline(never)]
+unsafe fn free_large(o: *mut lean_object, mut todo: *mut lean_object) -> *mut lean_object {
+    // SAFETY: O1, O4: its elements go to the worklist, but for numbers, and its block to its allocator.
+    unsafe {
+        let (it, n) = (lean_array_cptr(o), lean_array_size(o));
+        for i in numbers_first(it, n)..n {
+            dec_todo(*it.add(i), &mut todo);
+        }
+        crate::alloc::dealloc(o, lean_array_byte_size(o));
+    }
+    todo
+}
+
 /// [`array_with_room`] in a new block.
 ///
 /// # Safety
@@ -2060,10 +2125,14 @@ impl Owned {
                 }
                 let src = lean_array_cptr(a);
                 let dst = lean_array_cptr(r);
-                for i in 0..sz {
-                    let x = *src.add(i);
-                    lean_inc(x);
-                    *dst.add(i) = x;
+                if sz >= LARGE {
+                    copy_large(src, dst, sz);
+                } else {
+                    for i in 0..sz {
+                        let x = *src.add(i);
+                        lean_inc(x);
+                        *dst.add(i) = x;
+                    }
                 }
                 lean_dec(a);
                 r
