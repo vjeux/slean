@@ -624,6 +624,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
         " --alone --worker -: ended by a signal: a segmentation fault",
     ),
     ("crate-tests", " --alone --worker -: stack overflow: "),
+    // The recursion without an end that a file leaves behind in a stream's worker: that gets no more files, and the test asks that the next ones have another (spec 033 FR15).
+    (
+        "crate-tests",
+        " --slean-command check --jobs 2 --timeout-ms 3000 --worker -: stack overflow: ",
+    ),
     // A block without a type, given to the kernel whose rule that a block has one is broken on purpose (spec 040 FR108): its first
     // type isn't there. With no rule broken that check asks for every answer, and `oracle kernel-fuzz` for a whole kernel's.
     (
