@@ -1136,6 +1136,33 @@ pub fn trim_heap() {
     }
 }
 
+/// The calling thread's own number, never 0, which no other thread has as long as any of this one's code runs: where the system keeps what it knows of the thread. (The address of a thread-local variable is
+/// another thread's before that on macOS, which frees them while the last of a thread's code is still to run: what's called for its keys' values.)
+///
+/// Whoever frees a block asks for it: so it's no call.
+#[inline(always)]
+pub fn this_thread() -> usize {
+    let its: usize;
+    // SAFETY: each reads a register, or a word that the system has written before the thread runs any code, and writes nothing.
+    unsafe {
+        // the thread control block's own address (the x86-64 TLS ABI)
+        #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+        core::arch::asm!("mov {}, qword ptr fs:[0]", out(reg) its, options(nostack, readonly, preserves_flags, pure));
+        #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+        core::arch::asm!("mrs {}, tpidr_el0", out(reg) its, options(nostack, nomem, preserves_flags, pure));
+        // what `pthread_self` gives, which is the first of the values that a thread has by its keys
+        #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+        core::arch::asm!("mov {}, qword ptr gs:[0]", out(reg) its, options(nostack, readonly, preserves_flags, pure));
+        // where these values are (the lowest three bits can say on which processor the thread runs: dyld's code for a thread-local variable takes them off, too)
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        core::arch::asm!("mrs {0}, tpidrro_el0", "and {0}, {0}, #-8", out(reg) its, options(nostack, nomem, preserves_flags, pure));
+        // `NtCurrentTeb`
+        #[cfg(all(windows, target_arch = "x86_64"))]
+        core::arch::asm!("mov {}, qword ptr gs:[0x30]", out(reg) its, options(nostack, readonly, preserves_flags, pure));
+    }
+    its
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]
@@ -1157,6 +1184,33 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// spec 010 FR29: a thread has its number until the last of its code has run: also in what's called with its keys' values at its end, when macOS has given the memory of its thread-local variables back. And no
+    /// other one has it meanwhile.
+    #[cfg(unix)]
+    #[test]
+    fn a_thread_has_its_number_until_its_end() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+        static AT_THE_END: AtomicUsize = AtomicUsize::new(0);
+        extern "C" fn ends(_: *mut libc::c_void) {
+            AT_THE_END.store(super::this_thread(), Ordering::SeqCst);
+        }
+        let runs = || {
+            let mut key = 0;
+            // SAFETY: a key of this test's own, which stays, and a value that nobody reads.
+            unsafe {
+                assert_eq!(libc::pthread_key_create(&mut key, Some(ends)), 0);
+                assert_eq!(libc::pthread_setspecific(key, (&raw const key).cast()), 0);
+            }
+            let its = super::this_thread();
+            assert_eq!(its, core::hint::black_box(super::this_thread()));
+            its
+        };
+        let its = std::thread::spawn(runs).join().unwrap();
+        assert_ne!(its, 0);
+        assert_ne!(its, super::this_thread());
+        assert_eq!(AT_THE_END.load(Ordering::SeqCst), its);
+    }
+
     /// spec 044 FR51: what a program on Windows is given for its variables is in the order in which Windows looks for them, whatever order they came in; of two names that are one to it the first stays first.
     #[test]
     #[cfg(windows)]
