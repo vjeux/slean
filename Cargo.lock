@@ -1489,7 +1489,11 @@ dependencies = [
  "lean-types",
  "slean-base",
  "slean-init",
+ "slean-kernel-lean",
  "slean-lean",
+ "slean-olean",
+ "slean-olean-abi",
+ "slean-pack",
  "slean-record",
  "slean-rt",
 ]

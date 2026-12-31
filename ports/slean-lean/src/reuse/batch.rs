@@ -4,11 +4,15 @@
 
 use crate::reuse::shift::Shift;
 use lean_obj::session::SessionLocal;
-use lean_obj::{Obj, Value};
+use lean_obj::{LString, Obj};
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{PosRaw, Syntax};
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::State as CmdState;
+use lean_types::lean::elab::frontend::IncrSnapshot;
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::SnapshotTask;
 use lean_types::lean::language::lean::LeanProcessingContext;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
@@ -24,8 +28,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Makes the task of the command after those that are given back, given where it starts.
 pub type Next<'a> = dyn FnMut(&PosRaw) -> SnapshotTask<CommandParsedSnapshot> + 'a;
 
-/// Who decides which of the commands below an edit are given back (`slean-reuse`): its functions, each for the one here of that name.
+/// What a snapshot's file holds beside the snapshot.
+pub struct BesideIt<'a> {
+    /// What the kernel says of the environments in it (spec 014 FR98).
+    pub environments: &'a [u8],
+    /// The commands' recordings ([`encode`]).
+    pub recordings: Option<Vec<u8>>,
+}
+
+/// Who decides which of the commands below an edit are given back, and reads and writes snapshots (`slean-reuse`): its functions, each for the one here of that name.
 pub struct CutOff {
+    pub load: fn(&FilePath, Option<&[String]>) -> Result<Option<IncrSnapshot>, IoError>,
+    pub save: fn(&FilePath, &LeanEnvironment, &IncrSnapshot, BesideIt<'_>) -> Result<(), IoError>,
     pub reset: fn(),
     pub arm: fn(&HeaderParsedSnapshot, &str),
     pub arm_kept:
@@ -47,6 +61,37 @@ static CUT_OFF: OnceLock<CutOff> = OnceLock::new();
 /// Whoever `it` is decides from here on, once a process.
 pub fn is_done_by(it: CutOff) {
     let _ = CUT_OFF.set(it);
+}
+
+/// Why the snapshot `path` isn't read.
+pub fn not_read(path: &FilePath, why: impl std::fmt::Display) -> IoError {
+    let path = path.to_string();
+    let path = path.as_str();
+    IoError::user_error(LString::new(&format!("failed to read '{path}': {why}")))
+}
+
+/// spec 043 FR25: the snapshot at `path`, for a run that has the precompiled libraries `lists` in memory, `None` where it loads a shared one: `None` where such a run starts from nothing, as it was
+/// saved by a run with others (spec 015 FR77). An error where Lean's `loadIncrSnapshot` has one, in its words, and where it isn't what this user's slean saved.
+pub(crate) fn load(
+    path: &FilePath,
+    lists: Option<&[String]>,
+) -> Result<Option<IncrSnapshot>, IoError> {
+    let it = CUT_OFF.get();
+    let it = it.ok_or_else(|| not_read(path, "this program has no snapshots"))?;
+    (it.load)(path, lists)
+}
+
+/// Saves `snapshot`, the state that a run over `env` leaves, at `path`, with what's `beside` it.
+pub(crate) fn save(
+    path: &FilePath,
+    env: &LeanEnvironment,
+    snapshot: &IncrSnapshot,
+    beside: BesideIt<'_>,
+) -> Result<(), IoError> {
+    match CUT_OFF.get() {
+        Some(it) => (it.save)(path, env, snapshot, beside),
+        None => Ok(()),
+    }
 }
 
 /// spec 043 FR1: arms the cut-off of a run that loaded the snapshot `old_snap` to process `new_text`, when the snapshot holds its recordings and the edit has later commands.
@@ -87,7 +132,7 @@ pub(crate) fn save_allowed() -> bool {
     CUT_OFF.get().is_none_or(|it| (it.save_allowed)())
 }
 
-/// spec 043 FR4: the text the run processed and its commands' recordings, as bytes for the snapshot that `--incr-save` writes ([`wrap_root`]).
+/// spec 043 FR4: the text the run processed and its commands' recordings, as bytes for the snapshot that `--incr-save` writes .
 pub(crate) fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>> {
     (CUT_OFF.get()?.encode)(text, snap)
 }
@@ -181,7 +226,6 @@ pub fn reset(record: bool) {
     if let Some(it) = CUT_OFF.get() {
         (it.reset)();
     }
-    drop(loaded());
     STASH
         .get()
         .lock()
@@ -209,56 +253,6 @@ pub fn with_stash<R>(f: impl FnOnce(&mut Vec<CollectedCommand>) -> R) -> R {
     f(&mut stash)
 }
 
-/// The tag of a snapshot region's root that holds the recordings ([`wrap_root`]).
-const ROOT_TAG: &str = "slean-incr-recordings-2";
-
-/// The root a snapshot region is saved with: Lean's `IncrSnapshot` `snapshot` and, when there are
-/// any, the recordings `bytes` ([`encode`]), beside it.
-pub fn wrap_root(snapshot: Obj, bytes: Option<Vec<u8>>) -> Obj {
-    match bytes {
-        None => snapshot,
-        Some(b) => beside_root(
-            snapshot,
-            ROOT_TAG,
-            lean_obj::LByteArray::from_slice(&b).into_obj(),
-        ),
-    }
-}
-
-/// The `IncrSnapshot` of a snapshot region's root, its recordings kept for [`arm`] when it has
-/// any ([`wrap_root`]).
-pub fn unwrap_root(root: Obj) -> Obj {
-    match split_root(&root, ROOT_TAG) {
-        Some((snapshot, bytes)) => {
-            let b = lean_obj::LByteArray::cast_ref(&bytes).as_slice().to_vec();
-            *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
-            snapshot
-        }
-        None => root,
-    }
-}
-
-/// The root `(root, (tag, more))`: `more` beside a snapshot region's `root`.
-pub fn beside_root(root: Obj, tag: &str, more: Obj) -> Obj {
-    let more = lean_types::Prod::<lean_obj::LString, Obj>::new(lean_obj::LString::new(tag), more);
-    lean_types::Prod::<Obj, Obj>::new(root, more.into_obj()).into_obj()
-}
-
-/// The root and what [`beside_root`] put beside it under `tag`; `None` where nothing is. An `IncrSnapshot`'s second field
-/// is an array of numbers, never a pair whose first field is a string.
-pub fn split_root(root: &Obj, tag: &str) -> Option<(Obj, Obj)> {
-    let c = root.ctor()?;
-    let [inner, more] = c.fields() else {
-        return None;
-    };
-    let c = more.ctor()?;
-    let [its, more] = c.fields() else {
-        return None;
-    };
-    let is = its.is_string() && lean_obj::LString::cast_ref(its).as_str() == tag;
-    is.then(|| (inner.clone(), more.clone()))
-}
-
 /// spec 043 FR8: whether the commands this run elaborates keep minimal snapshots
 /// (`internal.cmdlineSnapshots`) though the loaded snapshot's commands, which keep full ones, say
 /// otherwise in their options: a run that loads a snapshot and saves none elaborates as a run
@@ -275,18 +269,6 @@ pub fn set_minimal_snapshots(on: bool) {
 /// ([`set_minimal_snapshots`]).
 pub fn minimal_snapshots() -> bool {
     MINIMAL.with(|m| m.load(std::sync::atomic::Ordering::Relaxed))
-}
-
-/// The recordings of the snapshot `--incr-load` read ([`unwrap_root`]).
-static LOADED: SessionLocal<Mutex<Option<Vec<u8>>>> = SessionLocal::new();
-
-/// These, for whoever arms the cut-off: nobody else gets them.
-pub fn loaded() -> Option<Vec<u8>> {
-    LOADED
-        .get()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .take()
 }
 
 /// A version's commands' recordings, by where each command starts.

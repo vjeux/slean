@@ -289,7 +289,6 @@ number-cut	ports/slean-lean/src/elab/command_linters.rs	2
 number-cut	ports/slean-lean/src/elab/config_eval/derive_eval_expr.rs	1
 number-cut	ports/slean-lean/src/elab/config_eval/util.rs	1
 number-cut	ports/slean-lean/src/elab/frontend.rs	1
-number-cut	ports/slean-lean/src/elab/frontend/snapshot.rs	1
 number-cut	ports/slean-lean/src/elab/html_syntax.rs	5
 number-cut	ports/slean-lean/src/elab/language/lean/main.rs	1
 number-cut	ports/slean-lean/src/elab/let_rec.rs	1
@@ -514,6 +513,7 @@ number-cut	ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	19
 number-cut	ports/slean-leanobj/src/term_data.rs	2
 number-cut	ports/slean-meta-arena/src/offset.rs	1
 number-cut	ports/slean-reuse/src/rebase.rs	1
+number-cut	ports/slean-reuse/src/snapshot.rs	1
 number-cut	ports/slean-reuse/src/splice.rs	2
 number-zero	engines/slean-driver/src/check.rs	2
 number-zero	engines/slean-ir/src/jit/damage.rs	1

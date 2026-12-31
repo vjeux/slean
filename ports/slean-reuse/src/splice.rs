@@ -53,6 +53,7 @@ const MAGIC: &[u8; 8] = b"SLINCR04";
 /// Forgets what's armed.
 pub(crate) fn reset() {
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    drop(crate::snapshot::loaded());
 }
 
 /// The recording collected for a command starting at `pos` whose syntax has the fingerprint
@@ -110,7 +111,7 @@ pub fn save_allowed() -> bool {
 }
 
 /// spec 043 FR4: the text the run processed and its commands' recordings, as bytes for the
-/// snapshot `--incr-save` writes: they go in its region, beside the snapshot ([`wrap_root`]), not
+/// snapshot `--incr-save` writes: they go in its region, beside the snapshot ([`crate::snapshot::save`]), not
 /// in a file of their own.
 pub fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>> {
     let Some(recs) = recordings(text, snap) else {
@@ -135,7 +136,7 @@ pub fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>> {
 
 /// The text and the recordings the loaded snapshot holds.
 fn load() -> Option<(String, Recordings)> {
-    parse(&slean_lean::reuse::batch::loaded()?)
+    parse(&crate::snapshot::loaded()?)
 }
 
 /// The text and the recordings of a snapshot's recordings section ([`encode`]).

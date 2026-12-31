@@ -1410,7 +1410,7 @@ pub(crate) fn code_files_of(olean: &std::path::Path) -> Option<LArray<FilePath>>
     let files = Part::CODE.map(|part| part_beside(&olean, part));
     on_disk(&files[0]).then(|| LArray::from_vec(files.into()))
 }
-pub(crate) fn user_error(msg: &str) -> IoError {
+pub fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
 

@@ -1960,7 +1960,7 @@ pub fn names_taken(
 }
 
 /// Notes `taken` as the names that [`names_taken`] gives for `env`, which no import of this process made.
-pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<slean_olean_abi::import::Taken>) {
+pub fn note_names_taken(env: &LeanEnvironment, taken: Vec<slean_olean_abi::import::Taken>) {
     let const2mod = env.base().private().const2_mod_idx().as_obj().addr();
     slean_olean_abi::import::note_taken(const2mod, taken);
 }

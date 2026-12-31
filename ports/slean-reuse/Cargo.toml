@@ -15,6 +15,10 @@ lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-base = { path = "../../engines/slean-base" }
 slean-init = { path = "../slean-init" }
+slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-lean = { path = "../slean-lean" }
+slean-olean = { path = "../../engines/slean-olean" }
+slean-olean-abi = { path = "../../engines/slean-olean-abi" }
+slean-pack = { path = "../../engines/slean-pack" }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 slean-rt = { path = "../../engines/slean-rt" }

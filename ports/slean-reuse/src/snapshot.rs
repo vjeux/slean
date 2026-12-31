@@ -5,10 +5,7 @@
 //! whose functions its closures can be over (spec 015 FR77). One rename puts all of it in place. [`load`] is the one way
 //! to it. The region also holds which names several of the modules have ([`with_names_taken`]), as an import notes them.
 
-use super::{
-    header_env, read_module_artifact_regions, region_imports, regions_to_module_artifacts,
-};
-use crate::reuse::batch::{beside_root, split_root};
+use lean_obj::session::SessionLocal;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
@@ -16,14 +13,29 @@ use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::elab::frontend::{IncrSnapshot, IncrSnapshotApi};
-use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::setup::ModuleArtifacts;
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
 use slean_base::json::Tree;
+use slean_base::sync::Mutex;
+use slean_lean::elab::frontend::{
+    bases, header_env, read_module_artifact_regions, regions_to_module_artifacts,
+};
+use slean_lean::reuse::batch::{BesideIt, not_read};
 use slean_olean::seal;
 use slean_olean_abi::import::Taken;
 use slean_olean_abi::reader;
+
+mod region_imports {
+    lean_obj::import! {
+        /// spec 043 FR25: a snapshot's region saved at `fname`, over `dep_regions`, its seal saying `also` too, one thing a
+        /// line: the compactor.
+        pub fn snapshot_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, also: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_snapshot_region_save";
+        /// `CompactedRegion.read fname depRegions` of the snapshot with the seal `seal`.
+        pub fn snapshot_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, seal: &lean_obj::LString) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "slean_snapshot_region_read";
+    }
+}
 
 /// What the seal of a snapshot says besides what its region holds.
 #[derive(Default)]
@@ -78,11 +90,66 @@ impl Said {
     }
 }
 
-/// Why the snapshot `path` isn't read.
-pub(super) fn not_read(path: &FilePath, why: impl std::fmt::Display) -> IoError {
-    let path = path.to_string();
-    let path = path.as_str();
-    IoError::user_error(LString::new(&format!("failed to read '{path}': {why}")))
+/// The tag of a snapshot region's root that holds the recordings ([`wrap_root`]).
+const ROOT_TAG: &str = "slean-incr-recordings-2";
+
+/// The root a snapshot region is saved with: Lean's `IncrSnapshot` `snapshot` and, when there are
+/// any, the recordings `bytes` ([`encode`]), beside it.
+pub fn wrap_root(snapshot: Obj, bytes: Option<Vec<u8>>) -> Obj {
+    match bytes {
+        None => snapshot,
+        Some(b) => beside_root(
+            snapshot,
+            ROOT_TAG,
+            lean_obj::LByteArray::from_slice(&b).into_obj(),
+        ),
+    }
+}
+
+/// The `IncrSnapshot` of a snapshot region's root, its recordings kept for [`arm`] when it has
+/// any ([`wrap_root`]).
+pub fn unwrap_root(root: Obj) -> Obj {
+    match split_root(&root, ROOT_TAG) {
+        Some((snapshot, bytes)) => {
+            let b = lean_obj::LByteArray::cast_ref(&bytes).as_slice().to_vec();
+            *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
+            snapshot
+        }
+        None => root,
+    }
+}
+
+/// The root `(root, (tag, more))`: `more` beside a snapshot region's `root`.
+pub fn beside_root(root: Obj, tag: &str, more: Obj) -> Obj {
+    let more = lean_types::Prod::<lean_obj::LString, Obj>::new(lean_obj::LString::new(tag), more);
+    lean_types::Prod::<Obj, Obj>::new(root, more.into_obj()).into_obj()
+}
+
+/// The root and what [`beside_root`] put beside it under `tag`; `None` where nothing is. An `IncrSnapshot`'s second field
+/// is an array of numbers, never a pair whose first field is a string.
+pub fn split_root(root: &Obj, tag: &str) -> Option<(Obj, Obj)> {
+    let c = root.ctor()?;
+    let [inner, more] = c.fields() else {
+        return None;
+    };
+    let c = more.ctor()?;
+    let [its, more] = c.fields() else {
+        return None;
+    };
+    let is = its.is_string() && lean_obj::LString::cast_ref(its).as_str() == tag;
+    is.then(|| (inner.clone(), more.clone()))
+}
+
+/// The recordings of the snapshot `--incr-load` read ([`unwrap_root`]).
+static LOADED: SessionLocal<Mutex<Option<Vec<u8>>>> = SessionLocal::new();
+
+/// These, for whoever arms the cut-off: nobody else gets them.
+pub fn loaded() -> Option<Vec<u8>> {
+    LOADED
+        .get()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
 }
 
 /// The tag of what [`with_names_taken`] puts beside a region's root.
@@ -94,7 +161,7 @@ type TakenName = Prod<Nat, Prod<Nat, Name>>;
 /// spec 015 FR73, FR78: the root `root` of a region with the names beside it that several modules have which `env` imports,
 /// where there are any. An import notes them, and the environment itself doesn't say.
 fn with_names_taken(root: &Obj, env: &LeanEnvironment) -> Obj {
-    let taken = crate::env::environment::names_taken(env);
+    let taken = slean_lean::env::environment::names_taken(env);
     if taken.is_empty() {
         return root.clone();
     }
@@ -114,14 +181,9 @@ const ENVIRONMENTS: &str = "slean-environments-1";
 
 /// spec 014 FR98: the root `root` of a region with what the kernel says of the environments in it
 /// ([`slean_kernel_lean::environment::taken_over`]), a run's after each command and within a proof among them.
-pub(super) fn with_environments(root: Obj, said: &[u8]) -> Obj {
+pub(crate) fn with_environments(root: Obj, said: &[u8]) -> Obj {
     let said = lean_obj::LByteArray::from_slice(said);
     beside_root(root, ENVIRONMENTS, said.into_obj())
-}
-
-/// The environments of `env`, a header's: what a `module` has of its imports, and what it shows of them.
-pub(super) fn bases(env: &LeanEnvironment) -> [&KernelEnvironment; 2] {
-    [env.base().private(), env.base().public()]
 }
 
 /// The root and the names that [`with_names_taken`] made one of.
@@ -146,26 +208,33 @@ fn deps_file(path: &FilePath) -> FilePath {
 /// The module files that `regions` were read of, each with its region's root: those built from a pack's rows left out,
 /// which the seal says apart.
 fn files_of(regions: &LArray<CompactedRegion>) -> Vec<(String, usize)> {
-    let read = crate::elab::import::read_from(regions).into_iter();
+    let read = slean_lean::elab::import::read_from(regions).into_iter();
     read.filter(|(.., pack)| pack.is_none())
         .map(|(path, root, _)| (path, root))
         .collect()
 }
 
-/// Saves `root`, the state that a run over `env` leaves, at `path`. `F.deps` is there first: until the region is too, a load
+/// Saves `snapshot`, the state that a run over `env` leaves, at `path`, with what's `beside` it. `F.deps` is there first: until the region is too, a load
 /// finds the snapshot that was there before.
-pub(super) fn save(path: &FilePath, env: &LeanEnvironment, root: &Obj) -> Result<(), IoError> {
-    let header = crate::env::environment::header(env);
+pub(crate) fn save(
+    path: &FilePath,
+    env: &LeanEnvironment,
+    snapshot: &IncrSnapshot,
+    beside: BesideIt<'_>,
+) -> Result<(), IoError> {
+    let root = wrap_root(snapshot.clone().into_obj(), beside.recordings);
+    let root = &with_environments(root, beside.environments);
+    let header = slean_lean::env::environment::header(env);
     let (regions, packs) = (header.regions(), packs_of(env));
-    let deps = crate::data::data::json_from_to::array_to_json(
+    let deps = slean_lean::data::data::json_from_to::array_to_json(
         ::lean_obj::retype(
-            crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
+            slean_lean::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
                 .get()
                 .clone(),
         ),
         ::lean_obj::retype(regions_to_module_artifacts(regions)),
     );
-    let deps = crate::data::data::json::compress(deps);
+    let deps = slean_lean::data::data::json::compress(deps);
     let mut said = vec![line("deps", "", deps.as_str())];
     said.extend(modules_said(regions));
     said.extend(
@@ -173,12 +242,12 @@ pub(super) fn save(path: &FilePath, env: &LeanEnvironment, root: &Obj) -> Result
             .iter()
             .map(|(p, id)| line("pack", &content_id(id), &p.to_string_lossy())),
     );
-    let libraries = crate::compiler_ir::compiler::init_attr::load_lists();
+    let libraries = slean_lean::compiler_ir::compiler::init_attr::load_lists();
     said.extend(libraries.iter().map(|l| line("library", "", l)));
 
     write_deps(&deps_file(path), &deps)?;
     // (the objects built from the packs are referred to by their rows)
-    let _packs = crate::env::pack_read::snapshot_packs(&packs);
+    let _packs = slean_lean::env::pack_read::snapshot_packs(&packs);
     let key = Name::str(Name::anonymous(), LString::new("_snap"));
     let (root, said) = (with_names_taken(root, env), LString::new(&said.join("\n")));
     let compactor = region_imports::snapshot_region_save(path, &key, &root, regions, &said)?;
@@ -190,7 +259,7 @@ pub(super) fn save(path: &FilePath, env: &LeanEnvironment, root: &Obj) -> Result
 fn write_deps(path: &FilePath, text: &LString) -> Result<(), IoError> {
     let file = path.to_string();
     let may = slean_rt::runs::asks_to_write(file.as_str().as_ref());
-    may.map_err(|why| crate::env::module_data::user_error(&why))?;
+    may.map_err(|why| slean_lean::env::module_data::user_error(&why))?;
     let written = slean_base::replace::New::at(file.as_str().as_ref()).and_then(|mut new| {
         std::io::Write::write_all(&mut *new, text.as_bytes())?;
         new.put()
@@ -224,7 +293,7 @@ impl From<IoError> for No {
 /// one: `None` where such a run starts from nothing, as it was saved by a run with others (spec 015 FR77). An error where
 /// Lean's `loadIncrSnapshot` has one, in its words, and where it isn't what this user's slean saved, or its modules or packs
 /// aren't what they were.
-pub(super) fn load(
+pub(crate) fn load(
     path: &FilePath,
     lists: Option<&[String]>,
 ) -> Result<Option<IncrSnapshot>, IoError> {
@@ -280,13 +349,13 @@ fn read(
         );
         return Ok(None);
     }
-    let _packs = crate::env::pack_read::snapshot_packs(&packs);
+    let _packs = slean_lean::env::pack_read::snapshot_packs(&packs);
     let r = {
         let _making = slean_rt::making::making();
         region_imports::snapshot_region_read(path, &regions, &LString::new(seal))
     };
     // (what it refers to is made of rows that others may be making as well)
-    crate::env::pack_read::packs_closed(&packs);
+    slean_lean::env::pack_read::packs_closed(&packs);
     let r = r?;
     let (root, taken) = split_names_taken(r.fst().clone());
     let (root, environments) = match split_root(&root, ENVIRONMENTS) {
@@ -294,16 +363,16 @@ fn read(
         None => (root, lean_obj::LByteArray::from_slice(&[])),
     };
     // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
-    let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(root));
+    let incr: IncrSnapshot = Value::from_obj(unwrap_root(root));
     // Its environment's modules were read from those packs: a snapshot saved after it names them.
     if let Some(env) = header_env(incr.snap()) {
         // (spec 014 FR98, FR105: an environment after a later command can have other imported constants than the header's)
         let said = environments.as_slice();
-        let header = crate::env::environment::header(&env);
+        let header = slean_lean::env::environment::header(&env);
         let read = std::sync::Arc::new(slean_kernel_lean::headers::ImportRead::by(&header));
         slean_kernel_lean::environment::note_snapshot(&bases(&env), &read, said);
-        crate::env::environment::note_names_taken(&env, taken);
-        crate::env::pack_read::note_packs_read(header.regions(), &packs);
+        slean_lean::env::environment::note_names_taken(&env, taken);
+        slean_lean::env::pack_read::note_packs_read(header.regions(), &packs);
     }
     Ok(Some(incr))
 }
@@ -342,9 +411,9 @@ fn check_modules(
 /// The modules that `text`, the snapshot's file `deps`, names (Lean's `loadIncrSnapshot`).
 fn modules_named(deps: &FilePath, text: LString) -> Result<LArray<ModuleArtifacts>, IoError> {
     use lean_types::init::prelude::{Except, ExceptView};
-    let parsed = match crate::data::data::json_parse::parse(text).view() {
-        ExceptView::Ok { a0 } => crate::data::data::json_from_to::array_from_json_q_as(
-            crate::lean_globals::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
+    let parsed = match slean_lean::data::data::json_parse::parse(text).view() {
+        ExceptView::Ok { a0 } => slean_lean::data::data::json_from_to::array_from_json_q_as(
+            slean_lean::lean_globals::lean::setup::INST_FROM_JSON_MODULE_ARTIFACTS
                 .get()
                 .clone(),
             a0.clone(),
@@ -435,10 +504,10 @@ fn read_modules(module_arts: LArray<ModuleArtifacts>) -> Result<LArray<Compacted
 /// for a workspace: links to one file) is there once for each path, as each can come to be another.
 fn packs_of(env: &LeanEnvironment) -> Vec<(std::path::PathBuf, slean_pack::raw::Key)> {
     let mut seen = slean_base::hash::table::FxHashSet::default();
-    let regions = crate::env::environment::header(env).regions().clone();
-    let read = crate::elab::import::module_files(env);
+    let regions = slean_lean::env::environment::header(env).regions().clone();
+    let read = slean_lean::elab::import::module_files(env);
     let pack = |(r, read): (&CompactedRegion, _)| match read {
-        Some(crate::elab::import::ReadFrom::Pack(id)) => {
+        Some(slean_pack::made_of::ReadFrom::Pack(id)) => {
             let path = r.file_path().to_string();
             Some((std::path::PathBuf::from(path.as_str()), id))
         }
@@ -461,7 +530,7 @@ fn read_packs(
     said: &Said,
 ) -> Result<Vec<(std::path::PathBuf, slean_pack::raw::Key)>, IoError> {
     let pack = |(id, pack): &(String, String)| {
-        let now = crate::env::pack_read::pack_id(pack.as_ref());
+        let now = slean_lean::env::pack_read::pack_id(pack.as_ref());
         let now = now.filter(|now| content_id(now) == *id);
         let changed = || not_read(path, format!("'{pack}' changed since it was saved"));
         Ok((pack.into(), now.ok_or_else(changed)?))

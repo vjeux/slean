@@ -1034,7 +1034,7 @@ impl ReadNow {
 /// Mathlib` from its loose files); `None` when that isn't known (a part file made in memory from a
 /// pack that holds it, spec 017 FR57; a file of which another import has read another version since).
 /// No `stat`: a one-shot process pays nothing for keeping its import.
-pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
+pub fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
     let read = |(path, root, pack): (String, usize, _)| match pack {
         Some(id) => Some(ReadFrom::Pack(id)),
         None => slean_olean_abi::reader::file_of(&path, root).map(ReadFrom::File),
@@ -1115,7 +1115,7 @@ impl FilesRead {
 }
 
 /// [`regions_of`] of a list of regions.
-pub(crate) fn read_from(
+pub fn read_from(
     regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
 ) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;

@@ -2522,7 +2522,7 @@ static KEPT: Shares<PartKey, (lean_obj::Persistent<Parts>, bool)> = Shares::new(
 
 /// Which pack is at `path`: what a process's built parts and open packs are kept by, so that a pack replaced since (a
 /// rebuilt module, an updated toolchain) is read again.
-pub(crate) fn pack_id(path: &Path) -> Option<Key> {
+pub fn pack_id(path: &Path) -> Option<Key> {
     crate::env::fs_view::pack(path).ok().map(|pack| pack.key())
 }
 

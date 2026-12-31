@@ -30,8 +30,12 @@ use slean_rt::containers::asked;
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
 use crate::env::fs_view::Whose;
 
-mod snapshot;
-use snapshot::bases;
+/// The environments of `env`, a header's: what a `module` has of its imports, and what it shows of them.
+pub fn bases(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> [&lean_types::lean::environment::KernelEnvironment; 2] {
+    [env.base().private(), env.base().public()]
+}
 
 /// A typed snapshot task's value (`t.get`), waiting for it.
 fn task_get<T: Value>(t: &SnapshotTask<T>) -> T {
@@ -418,11 +422,6 @@ mod region_imports {
     lean_obj::import! {
         /// `CompactedRegion.read fname depRegions` (unsafe in Lean: the root's type is the caller's).
         pub fn compacted_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
-        /// spec 043 FR25: a snapshot's region saved at `fname`, over `dep_regions`, its seal saying `also` too, one thing a
-        /// line: the compactor.
-        pub fn snapshot_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, also: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_snapshot_region_save";
-        /// `CompactedRegion.read fname depRegions` of the snapshot with the seal `seal`.
-        pub fn snapshot_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, seal: &lean_obj::LString) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "slean_snapshot_region_read";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
         pub fn compacted_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_obj::Obj, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
     }
@@ -503,7 +502,7 @@ fn libraries_in_memory(
 }
 
 /// spec 015 FR77: loads the precompiled libraries `lists`, with the plugins `plugins` among them, for the environments of
-/// `incr`, which was saved with them ([`snapshot::load`]).
+/// `incr`, which was saved with them ([`crate::reuse::batch::load`]).
 fn load_snapshot_libraries(
     incr: &lean_types::lean::elab::frontend::IncrSnapshot,
     lists: &[String],
@@ -531,12 +530,13 @@ pub fn load_incr_snapshot(
     fname: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
     // (nothing of precompiled libraries is known here)
-    let other = || snapshot::not_read(&fname, "a run with precompiled libraries saved it");
-    snapshot::load(&fname, Some(&[]))?.ok_or_else(other)
+    let other =
+        || crate::reuse::batch::not_read(&fname, "a run with precompiled libraries saved it");
+    crate::reuse::batch::load(&fname, Some(&[]))?.ok_or_else(other)
 }
 
 /// The environment `snap`'s header made, when it was read without an error.
-fn header_env(
+pub fn header_env(
     snap: &HeaderParsedSnapshot,
 ) -> Option<lean_types::lean::environment::LeanEnvironment> {
     let parsed = snap.result_q().get()?;
@@ -941,7 +941,8 @@ pub(crate) fn run_frontend_with_c(
     // spec 043 FR8: a snapshot that can't be read ends the run, as in stock Lean.
     let read = |f: &FilePath| {
         let libraries = libraries_in_memory(&setup_q, &plugins_given)?;
-        let incr = snapshot::load(f, libraries.as_ref().map(|(lists, _)| &**lists))?;
+        let lists = libraries.as_ref().map(|(lists, _)| &**lists);
+        let incr = crate::reuse::batch::load(f, lists)?;
         if let (Some(incr), Some((lists, plugins))) = (&incr, libraries) {
             load_snapshot_libraries(incr, &lists, plugins)?;
         }
@@ -1115,9 +1116,11 @@ pub(crate) fn run_frontend_with_c(
             crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&given),
         );
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
-        let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
-        let root = snapshot::with_environments(root, environments);
-        snapshot::save(incr_file, &given, &root)
+        let beside = crate::reuse::batch::BesideIt {
+            environments,
+            recordings,
+        };
+        crate::reuse::batch::save(incr_file, &given, &to_save, beside)
     };
     // The header alone, as its import left it: without what the commands had worked out for the constants it imports, which
     // can have states of extensions registered since.
