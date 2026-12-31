@@ -3379,7 +3379,7 @@ impl<'t, T: TermsMut> Enc<'t, T> {
         if let Some(recs) = crate::stored_recursor::stored_recursors(env, d, elim_level) {
             self.stored_recs = recs;
         }
-        self.keep_if_checked(generated, slean_leanobj::expr_eq::expr_equal);
+        self.keep_if_checked(generated, slean_leanobj::expr_eq::all_equal);
     }
 
     /// Drops what [`Enc::stored_as_lean`] made for the constants `generated` unless every term of it is the
@@ -3387,9 +3387,11 @@ impl<'t, T: TermsMut> Enc<'t, T> {
     /// beside the check, and what goes into the environment is what later checks rely on: that has to be
     /// what was checked. (Lean's kernel compares nothing here: this thread's heartbeats are left as they
     /// were.)
-    fn keep_if_checked(&mut self, generated: &[ConstantInfo], same: fn(&Expr, &Expr) -> bool) {
+    fn keep_if_checked(&mut self, generated: &[ConstantInfo], same: fn(&[(Expr, Expr)]) -> bool) {
         let heartbeats = slean_leanobj::abi::heartbeats();
-        let checked = generated.iter().all(|c| self.is_checked(c, same));
+        let kept = generated.iter().map(|c| self.kept_for(c));
+        let kept: Option<Vec<_>> = kept.collect();
+        let checked = kept.is_some_and(|kept| same(&kept.concat()));
         slean_leanobj::abi::set_heartbeats(heartbeats);
         if !checked {
             self.stored.clear();
@@ -3397,14 +3399,14 @@ impl<'t, T: TermsMut> Enc<'t, T> {
         }
     }
 
-    /// Whether what is kept for the constant `c` is what the checker made of it.
-    fn is_checked(&mut self, c: &ConstantInfo, same: fn(&Expr, &Expr) -> bool) -> bool {
+    /// Each term that is kept for the constant `c`, with what the checker made of it. `None`: not as many.
+    fn kept_for(&mut self, c: &ConstantInfo) -> Option<Vec<(Expr, Expr)>> {
         let n = self.name(c.cval().name);
         let mut kept: Vec<(Expr, ExprId)> = Vec::new();
         if let ConstantInfo::Rec(v) = c {
             if let Some(r) = self.stored_recs.iter().find(|r| r.name == n) {
                 if r.rhs.len() != v.rules.len() {
-                    return false;
+                    return None;
                 }
                 kept.push((r.ty.clone(), v.cval.ty));
                 kept.extend(r.rhs.iter().cloned().zip(v.rules.iter().map(|r| r.rhs)));
@@ -3412,8 +3414,8 @@ impl<'t, T: TermsMut> Enc<'t, T> {
         } else if let Some((_, t)) = self.stored.iter().find(|(k, _)| *k == n) {
             kept.push((t.clone(), c.cval().ty));
         }
-        kept.into_iter()
-            .all(|(t, e)| self.expr(e).is_some_and(|e| same(&t, &e)))
+        let of = |(t, e)| Some((t, self.expr(e)?));
+        kept.into_iter().map(of).collect()
     }
 }
 
@@ -4438,9 +4440,9 @@ mod tests {
                 rhs,
             }];
             let heartbeats = slean_leanobj::abi::heartbeats();
-            enc.keep_if_checked(&generated, |a, b| {
+            enc.keep_if_checked(&generated, |pairs| {
                 slean_leanobj::abi::add_heartbeats(1);
-                text(a) == text(b)
+                pairs.iter().all(|(a, b)| text(a) == text(b))
             });
             assert_eq!(slean_leanobj::abi::heartbeats(), heartbeats);
             (enc.stored.len(), enc.stored_recs.len())

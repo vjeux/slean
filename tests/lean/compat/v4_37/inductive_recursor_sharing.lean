@@ -13,7 +13,12 @@ module took one fresh name fewer than stock.
 Each block is declared once more, as `Vec'` for `Vec`, from terms that share all they can: so both
 kernels are given the same objects, whatever the elaborator shared. For each recursor made of them this
 prints the distinct objects and the visits of a walk that enters each object once, for its type and each
-rule's right-hand side, and the same for `casesOn`'s type.
+rule's right-hand side, and the same for `casesOn`'s type; and a hash of which place has which object.
+
+The types of the binders that all recursors and rules of a block have in common (its parameters, motives and
+minor premises) are made once for the block, where Lean's kernel makes them for each. The blocks at the end
+are for that: what two minor premises share, or a premise and the term under all binders, whether a parameter
+is in it, a motive or neither.
 -/
 
 open Lean
@@ -44,10 +49,37 @@ structure P (α : Type u) where
   y : Nat := 3
   h : y = y := by rfl
 
-unsafe def stats (e : Expr) : Nat × Nat := Id.run do
-  let mut seen : Std.HashSet USize := {}
+mutual
+/-- Two types with a parameter each constructor uses, indices, and fields that are functions into either. -/
+inductive Tree (α : Type u) (f : α → α) : Nat → α → Type u
+  | leaf (a : α) (h : f (f a) = f a) : Tree α f 0 (f (f a))
+  | node {n : Nat} (a : α) (t : Tree α f n (f (f a))) (l : Nat → Forest α f n (f (f a))) : Tree α f (n + 1) (f (f a))
+inductive Forest (α : Type u) (f : α → α) : Nat → α → Type u
+  | nil (a : α) : Forest α f 0 (f (f a))
+  | cons {n : Nat} (a : α) (g : (b : α) → f b = b → Tree α f n (f (f b))) (l : Forest α f n (f (f a))) : Forest α f (n + 1) (f (f a))
+end
+
+/-- Rules as a grammar has them: many premises, in which the same terms come again. -/
+inductive Rule (I : List Nat) : List String → Nat → Prop
+  | num {a : Nat} {s : List String} : I[a]? = some a → Rule I (["(", "num"] ++ s ++ [")"]) a
+  | add {a b : Nat} {s t : List String} : Rule I (["("] ++ s ++ [")"]) a → Rule I (["("] ++ t ++ [")"]) b → I[a]? = some a →
+      Rule I (["(", "add"] ++ (["("] ++ s ++ [")"]) ++ (["("] ++ t ++ [")"]) ++ [")"]) (a + b)
+  | sub {a b : Nat} {s t : List String} : Rule I (["("] ++ s ++ [")"]) a → Rule I (["("] ++ t ++ [")"]) b → I[a]? = some a →
+      Rule I (["(", "sub"] ++ (["("] ++ s ++ [")"]) ++ (["("] ++ t ++ [")"]) ++ [")"]) (a - b)
+  | many {as : List Nat} {ss : List (List String)} : (∀ a ∈ as, ∀ s ∈ ss, Rule I (["("] ++ s ++ [")"]) a) → Rule I ss.flatten as.length
+
+/-- No parameters, and terms that no variable of the block's is in. -/
+inductive Closed : (Nat → Nat) → Prop
+  | one : Closed (fun n => n + (n + (n + 1)))
+  | two (h : Closed (fun n => n + (n + (n + 1)))) : Closed (fun n => n + (n + (n + 2)))
+  | three (g : ∀ k : Nat, Closed (fun n => n + (n + (n + k)))) (h : Closed (fun n => n + (n + (n + 1)))) : Closed (fun n => n + (n + (n + 1)))
+
+/-- The number of objects, the visits, and a hash of the numbers that the objects have, in the order in which they're met. -/
+unsafe def stats (e : Expr) : Nat × Nat × UInt64 := Id.run do
+  let mut seen : Std.HashMap USize Nat := {}
   let mut stack := [e]
   let mut visits := 0
+  let mut places : UInt64 := 7
   while true do
     match stack with
     | [] => break
@@ -55,15 +87,17 @@ unsafe def stats (e : Expr) : Nat × Nat := Id.run do
       stack := rest
       visits := visits + 1
       let p := ptrAddrUnsafe x
-      if seen.contains p then continue
-      seen := seen.insert p
+      if let some n := seen[p]? then
+        places := mixHash places (hash n)
+        continue
+      seen := seen.insert p seen.size
       match x with
       | .app f a => stack := f :: a :: stack
       | .lam _ t b _ | .forallE _ t b _ => stack := t :: b :: stack
       | .letE _ t v b _ => stack := t :: v :: b :: stack
       | .mdata _ b | .proj _ _ b => stack := b :: stack
       | _ => pure ()
-  return (seen.size, visits)
+  return (seen.size, visits, places)
 
 /-- Declares the block `ns` again, `n'` for `n`, from maximally shared terms. -/
 def again (ns : List Name) : CoreM Unit := do
@@ -101,3 +135,6 @@ unsafe def report (ns : List Name) : CoreM Unit := do
 #eval! report [``Even, ``Odd]
 #eval! report [``P]
 #eval! report [``Eq]
+#eval! report [``Tree, ``Forest]
+#eval! report [``Rule]
+#eval! report [``Closed]

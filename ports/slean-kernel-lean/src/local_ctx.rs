@@ -8,6 +8,7 @@ use lean_types::lean::local_context::{
     LocalContext, LocalDecl as LDecl, LocalDeclKind, LocalDeclView,
 };
 use lean_types::prelude::*;
+use slean_leanobj::replace::ReplaceRec;
 
 lean_obj::import! {
     fn lean_mk_empty_local_ctx(u: Obj) -> Obj = "lean_mk_empty_local_ctx";
@@ -194,6 +195,14 @@ impl LocalCtx {
             .map(|d| LocalDecl(d.clone()))
     }
 
+    /// The declaration of the free variable `x`.
+    pub(crate) fn find_fvar(&self, x: &Expr) -> Option<LocalDecl> {
+        let ExprView::Fvar { fvar_id } = x.view() else {
+            return None;
+        };
+        self.find_local_decl(lean_obj::retype_ref(fvar_id))
+    }
+
     /// `get_local_decl(n)`.
     pub(crate) fn get_local_decl(&self, n: &Name) -> crate::exception::R<LocalDecl> {
         match self.find_local_decl(n) {
@@ -253,25 +262,48 @@ fn abstract_range(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
     if !e.has_fvar() {
         return e.clone();
     }
-    slean_leanobj::replace::replace(e, |m, offset| {
-        if !m.has_fvar() {
-            return Some(m.clone());
+    slean_leanobj::replace::replace(e, |m, offset| bound(m, offset, &subst[..n]))
+}
+
+/// What `abstract` puts in the place of `m`, which stands under `offset` binders: nothing, where its parts have to be looked at.
+fn bound(m: &Expr, offset: u32, subst: &[Expr]) -> Option<Expr> {
+    if !m.has_fvar() {
+        return Some(m.clone());
+    }
+    let ExprView::Fvar { fvar_id } = m.view() else {
+        return None;
+    };
+    let is_it = |x: &Expr| matches!(x.view(), ExprView::Fvar { fvar_id: s } if s == fvar_id);
+    let i = subst.iter().rposition(is_it)?;
+    let idx = lean_obj::Nat::from_u64(u64::from(offset) + (subst.len() - i - 1) as u64);
+    Some(Expr::bvar(idx))
+}
+
+type Bound<'a> = Box<dyn FnMut(&Expr, u32) -> Option<Expr> + 'a>;
+
+/// `abstract` of terms that are parts of one: what two of them share, the answers share as those of the whole term would.
+pub(crate) struct Abstract<'a> {
+    walk: ReplaceRec<Bound<'a>>,
+    /// The terms so far. The walk knows them by their addresses.
+    held: Vec<Expr>,
+}
+
+impl<'a> Abstract<'a> {
+    pub(crate) fn new(fvars: &'a [Expr]) -> Self {
+        let bound: Bound<'a> = Box::new(|m, offset| bound(m, offset, fvars));
+        Abstract {
+            walk: ReplaceRec::new(bound, true),
+            held: Vec::new(),
         }
-        if let ExprView::Fvar { fvar_id } = m.view() {
-            let mut i = n;
-            while i > 0 {
-                i -= 1;
-                if let ExprView::Fvar { fvar_id: s } = subst[i].view()
-                    && s == fvar_id
-                {
-                    let idx = lean_obj::Nat::from_u64(u64::from(offset) + (n - i - 1) as u64);
-                    return Some(Expr::bvar(idx));
-                }
-            }
-            return None;
-        }
-        None
-    })
+    }
+
+    /// The part `e`, which stands under `offset` binders there.
+    pub(crate) fn part(&mut self, e: Expr, offset: usize) -> Expr {
+        let offset = u32::try_from(offset).expect("fewer than 2^32 binders");
+        let r = self.walk.apply(&e, offset);
+        self.held.push(e);
+        r
+    }
 }
 
 /// `name_generator`.
