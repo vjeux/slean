@@ -134,6 +134,7 @@ engines/slean-os/src/objects.rs	elf::each	libc::dl_iterate_phdr	process	the libr
 engines/slean-os/src/objects.rs	find_in	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	first	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	last_error	libc::dlerror	process	the calling thread's own
+engines/slean-os/src/objects.rs	load_unseen	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	open	libc::dlopen	process	a library that a program names, loaded where no other session is (FR41)
 engines/slean-os/src/objects.rs	open_named	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	pe	extern "system" fn LdrEnumerateLoadedModules	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
