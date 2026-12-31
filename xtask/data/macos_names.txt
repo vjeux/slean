@@ -299,6 +299,7 @@ libSystem _pthread_create
 libSystem _pthread_detach
 libSystem _pthread_get_stackaddr_np
 libSystem _pthread_get_stacksize_np
+libSystem _pthread_getspecific
 libSystem _pthread_join
 libSystem _pthread_key_create
 libSystem _pthread_key_delete
