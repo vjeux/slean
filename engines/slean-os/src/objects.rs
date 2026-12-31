@@ -56,6 +56,11 @@ impl Object {
 /// An object that is not unloaded meanwhile.
 pub struct Held(*mut c_void);
 
+// SAFETY: a handle of the loader's, which any thread may use and close.
+unsafe impl Send for Held {}
+// SAFETY: as `Send`'s: what's asked by it, any number of threads may ask at once.
+unsafe impl Sync for Held {}
+
 /// Where a name leads that an object's code uses ([`Held::bound`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Leads {
@@ -1137,6 +1142,19 @@ pub fn load(path: &CStr, now: bool) -> Result<*mut c_void, String> {
     match handle.is_null() {
         true => Err(last_error().unwrap_or_default()),
         false => Ok(handle),
+    }
+}
+
+/// Loads the library `path`, whose names nobody finds by [`symbol`] until [`load`] has loaded it, too.
+#[cfg(target_vendor = "apple")]
+pub fn load_unseen(path: &std::path::Path) -> Result<Held, String> {
+    at_first();
+    let path = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: a NUL-terminated path. The library's own initializers run, as whoever names one wants.
+    let handle = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+    match handle.is_null() {
+        true => Err(last_error().unwrap_or_default()),
+        false => Ok(Held(handle)),
     }
 }
 

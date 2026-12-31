@@ -501,8 +501,20 @@ pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
         "lake_",
         "llvm_",
     ];
+    begin_with(path, &OURS)
+}
+
+/// The same, and what C code calls besides that was compiled with stock Lean's headers: mimalloc's functions, by which it makes and frees a small object, and
+/// a few of Lean's in C++.
+pub fn called_by_c(path: &Path) -> Result<BTreeSet<String>, String> {
+    let mut names = exported(path)?;
+    names.extend(begin_with(path, &["mi_", "_ZN4lean"])?);
+    Ok(names)
+}
+
+fn begin_with(path: &Path, of: &[&str]) -> Result<BTreeSet<String>, String> {
     // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
-    let is_ours = |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
+    let is_ours = |n: &String| of.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
     Ok(all_exported(path)?.into_iter().filter(is_ours).collect())
 }
 
