@@ -38,7 +38,6 @@ use slean_base::names;
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::Mutex;
 use slean_lean::data::data::lsp_utf16::Positions;
-use slean_lean::env::extra_mod_uses::noted_between;
 use slean_lean::env::journal::{kept_list, nothing_yet, without};
 use slean_lean::reuse::batch;
 use slean_lean::reuse::beside::GivenBack;
@@ -162,8 +161,8 @@ struct Was {
     open: Option<Open>,
     /// What's otherwise by now.
     changed: Changed,
-    /// The modules whose use only one of the two runs noted, each time with the state of that table as it was then. `None`: nobody can say which.
-    uses: Vec<(Option<HashSet<Fp>>, Shared<Obj>)>,
+    /// The modules whose use only one of the two runs noted, each time that they were compared. `None`: nobody can say which.
+    uses: Vec<Option<HashSet<Fp>>>,
     /// The quotation contexts that the commands before `at` had taken.
     contexts: HashSet<rl::QuotContext>,
     /// What the linters of those had put into the cells, as plain data; and what lay there before the file's first command.
@@ -917,14 +916,10 @@ impl Was {
         let uses = slean_record::keyed::ext_fp(&lean_types::names::of(MOD_USES));
         let is_noted = |read: &Read| match *read {
             Read::ExtKey { ext, key } | Read::OwnExtKey { ext, key } if ext == uses => {
-                let here = state_of(state.env(), MOD_USES);
-                here.is_some_and(|here| {
-                    let of = |(changed, then): &(Option<HashSet<Fp>>, Shared<Obj>)| {
-                        changed.as_ref().is_some_and(|its| !its.contains(&key))
-                            || changed.is_some() && noted_between(then.get(), &here, key, changed)
-                    };
-                    self.uses.iter().all(of)
-                })
+                let is_no_other = |changed: &Option<HashSet<Fp>>| {
+                    changed.as_ref().is_some_and(|its| !its.contains(&key))
+                };
+                self.uses.iter().all(is_no_other)
             }
             _ => false,
         };
@@ -1213,11 +1208,9 @@ impl Was {
             keys.clone_from(&effects.uses);
         }
         let of_uses = effects.changed.exts.contains_key(&uses);
-        if (of_uses || whole.contains(&uses))
-            && let Some(then) = state_of(now.env(), MOD_USES)
-        {
+        if of_uses || whole.contains(&uses) {
             let known = effects.uses.clone().filter(|_| !whole.contains(&uses));
-            self.uses.push((known, Shared::new(then)));
+            self.uses.push(known);
         }
         self.changed.add(effects.changed);
         // (what the old ones had left there isn't what they leave there now: these are others in any case)
@@ -1312,14 +1305,6 @@ fn column(text: &str, at: usize) -> Option<usize> {
     let blanks = before.iter().rev().take_while(|b| **b == b' ').count();
     let begins = at == blanks || before[at - blanks - 1] == b'\n';
     begins.then_some(blanks)
-}
-
-/// The state that the environment's checked side has of Lean's own extension `name`.
-fn state_of(env: &LeanEnvironment, name: slean_base::names::NameLit) -> Option<Obj> {
-    let exts = slean_lean::env::environment::env_extensions();
-    let is = |e: &&_| lean_types::names::is(&lean_types::compat::env_ext_name(*e), name);
-    let at = exts.iter().find(is)?.idx().to_small()?;
-    env.checked().get().extensions().get(at).cloned()
 }
 
 /// The state `left` of a command that's given back, as its linters get it. (They take their fresh names from where the command itself had taken its last one: the one behind
