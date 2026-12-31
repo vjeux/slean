@@ -205,6 +205,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The key of a binder's or a `let`'s value: the first met of its term, found by the term's hash
     /// among those met, then compared with it in full.
+    #[inline(never)]
     fn closure_key(&mut self, v: V) -> R<V> {
         stat!(self.key_closures);
         let h = self.hash_value(v, &mut Binders::default(), 0)?;

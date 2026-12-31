@@ -141,6 +141,15 @@ pub fn check_export(
     result.map(|()| decls.len())
 }
 
+/// spec 014 FR115: this program's exit code where nothing is found out: a declaration that the kernel gives no verdict of, a file that can't be read, no memory left.
+const GIVEN_UP: i32 = 2;
+
+/// The exit code where the system gives no file to read, which is said.
+fn cannot_be_read(why: &dyn std::fmt::Display) -> i32 {
+    println!("declined: {why}");
+    GIVEN_UP
+}
+
 /// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
 /// its documentation), which runs it with the plain `slean` build's allocator.
 pub fn main() -> i32 {
@@ -148,6 +157,7 @@ pub fn main() -> i32 {
     // its start). slean-rt-core is a dependency on Linux only.
     #[cfg(target_os = "linux")]
     slean_rt_core::alloc::tune_system_heap(slean_rt_core::alloc::CHECKER_MMAP_THRESHOLD_KIB);
+    slean_rt_core::ending::gives_up_with(GIVEN_UP);
     run().unwrap_or_else(|wrong| {
         eprintln!(
             "usage: slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{wrong}"
@@ -218,8 +228,11 @@ fn run() -> Result<i32, String> {
         progress,
     };
     let export = slean_olean::ndjson::ExportFile::open(std::path::Path::new(&file));
-    let export = export.map_err(|e| format!("{file}: {e}"));
-    let export = match export.and_then(|file| read_export(&file, &run)) {
+    let export = match export {
+        Ok(export) => export,
+        Err(e) => return Ok(cannot_be_read(&format_args!("{file}: {e}"))),
+    };
+    let export = match read_export(&export, &run) {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");

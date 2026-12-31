@@ -2622,7 +2622,7 @@ fn write_number(mut n: usize) {
 }
 
 /// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
-/// straight to file descriptor 2, then the process ends at once: with status 1 after what `stdout`
+/// straight to file descriptor 2, then the process ends at once: with status 1 (or what its program says that this is: [`crate::ending::gives_up_with`]) after what `stdout`
 /// buffers is written, as the `exit` of Lean's runtime writes it (what the program had printed was
 /// lost), or by an abort under `LEAN_ABORT_ON_PANIC`. Nothing on this path allocates, waits for a
 /// lock or unwinds: an allocation that fails while a lock is held (the task manager's; std's
@@ -2657,7 +2657,7 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
         }
         crate::io::flush_stdout_without_waiting();
     }
-    crate::ending::force_exit(1)
+    crate::ending::force_exit(crate::ending::gives_up())
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -2674,7 +2674,7 @@ fn internal_panic(msg: &[u8]) -> ! {
         write_stderr(b"INTERNAL PANIC: ");
         write_stderr(msg);
         write_stderr(b"\n");
-        crate::ending::after_streams(1)
+        crate::ending::after_streams(crate::ending::gives_up())
     }
 }
 

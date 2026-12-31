@@ -2604,6 +2604,7 @@ slean-rt-core	making::knows_of_forks	ARE_CALLED	atomic	immutable	set once, befor
 slean-rt-core	making::knows_of_forks	LOCKED	thread-local	thread	the lists' locks, while this thread forks the process (spec 003 FR33)
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
+slean-rt-core	ending	GIVES_UP	atomic	process	the exit code of a process that can't go on, set by its program before it does anything (spec 014 FR115): 1, or 2 for `slean-kcheck`, which runs no session
 slean-rt-core	ending	DONE	atomic	process	whether the process has nothing to do any more but to exit (spec 044 FR53): no session does, which ends alone
 slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said why the process ends: no session does, which ends alone (spec 044 FR10)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag

@@ -66,8 +66,9 @@ The functions that this is about, as they were when it was last read against the
 | `known`: an unfolding that has it | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_with` | `93470107` |
 | `known`: a form in full, unfolding after unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_to_succ` | `4fe38481` |
 | `step`: beta | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::beta` | `64a13f5c` |
-| `step`: a recursor's rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `a7bb0c7f` |
-| `step`: a quotient's | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_quot` | `16a1b715` |
+| `step`: a recursor's rule: the form of its major premise | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `f407351f` |
+| the same: what it gives with that form | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::with_major` | `945d2e14` |
+| `step`: a quotient's | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_quot` | `9de739a2` |
 | where a state comes from: an unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_miss` | `3d8adc32` |
 | the check made again | `engines/slean-kernel/src/nbe/decl.rs` `Vk::with_lean_s_depth` | `8047e57b` |
 | `Cut.here`: a question that's left | `engines/slean-kernel/src/nbe/closed.rs` `Vk::may_be_left` | `dd18cf42` |
