@@ -541,6 +541,7 @@ pub(crate) fn wrote_cells(stx: &Syntax, linter: &names::Name, cells: &[u64]) {
 pub(crate) fn speaks(stx: &Syntax) {
     let at = stx.as_obj().addr();
     told(|told| told.speak.insert(at));
+    log("a command runs: some of its linters, which ran alone, say something or look at its terms");
     if told(|told| told.once.contains(&at)) {
         ends_now("a linter speaks, beside one that uses a reference cell");
     }
@@ -1289,10 +1290,14 @@ impl Was {
         let contexts = contexts.fold(state.used_quot_ctxts().clone(), |all, name| {
             all.insert(quick_cmp, name.clone())
         });
+        // (it says nothing: what's in `state` is what the command before it said, and its own linters would take that for this one's)
         Ok(state
             .clone()
             .with_env(env)
             .with_messages(slean_lean::lean_globals::lean::message::EMPTY.get().clone())
+            .with_trace_state(slean_lean::elab::language::basic::trace_state_default())
+            .with_snapshot_tasks(LArray::new())
+            .with_code_quality_entry_tasks(LArray::new())
             .with_ngen(left.fresh.get().clone())
             .with_next_macro_scope(left.scope.get().clone())
             .with_aux_decl_n_gen(left.aux.get().clone())

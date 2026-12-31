@@ -775,7 +775,7 @@ mod leftover_paps {
 }
 
 /// The empty trace state (`{}`).
-pub(crate) fn trace_state_default() -> TraceState {
+pub fn trace_state_default() -> TraceState {
     use lean_types::lean::util::trace::TraceStateApi;
     TraceState::mk(
         0,
