@@ -17,6 +17,7 @@
 //!
 //! **Where it isn't done,** everything is made at the import: [`Region::open`] says why.
 
+mod by_row;
 #[cfg(target_os = "linux")]
 mod cuts;
 #[cfg(target_os = "linux")]
@@ -37,6 +38,8 @@ mod words;
 pub use memory::with_pages_of;
 #[cfg(target_os = "linux")]
 pub use region::{Region, made, same};
+
+pub use by_row::{ByRow, Place};
 
 #[cfg(not(target_os = "linux"))]
 mod elsewhere;

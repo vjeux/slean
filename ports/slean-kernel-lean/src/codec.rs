@@ -1,7 +1,7 @@
 //! Lean's terms made of a store's, and a store's of Lean's: the one place that does it, one function for both ways,
 //! for the kernel and for `Meta` (spec 014 FR95).
 //!
-//! It reads the one form and builds the other through [`Form`], children first, without recursion: a term may nest
+//! It reads the one form ([`Nodes`]) and builds the other ([`Form`]), children first, without recursion: a term may nest
 //! deeper than a thread's stack is. Who asks is a [`Carry`]: it remembers what it has met, and says what a variable, a
 //! metavariable and metadata are over there, the parts that aren't the same for everybody. Whatever a store can't
 //! hold as Lean has it is an [`Unfit`], never another value.
@@ -9,14 +9,33 @@
 use crate::names::Unfit;
 use lean_obj::{LString, Nat, Shared};
 use slean_base::hash::table::FxHashMap;
-use slean_term::form::{Form, LevelView, View, ViewOf};
+use slean_term::form::{Form, LevelView, NodeOf, Nodes, View, ViewOf};
 use slean_term::{NatValue, Natural, StrId, Terms, TermsMut};
 use smallvec::SmallVec;
+use std::convert::Infallible;
 
-/// Who has terms of the form `F` made into the form `G`.
-pub trait Carry<F: Form, G: Form> {
+/// What gives up on a term gives up on one with a node that can't be read, too: why it can't be is `Why`.
+pub trait Unread<Why> {
+    fn unread(why: Why) -> Self;
+}
+
+/// Objects and a store's rows can always be read.
+impl<Stop> Unread<Infallible> for Stop {
+    fn unread(never: Infallible) -> Stop {
+        match never {}
+    }
+}
+
+impl Unread<slean_pack::raw::Error> for slean_pack::raw::Error {
+    fn unread(why: Self) -> Self {
+        why
+    }
+}
+
+/// Who has the terms `F` made into the form `G`.
+pub trait Carry<F: Nodes, G: Form> {
     /// Why it gives up on a term. `Infallible`: it never does.
-    type Stop;
+    type Stop: Unread<F::Unread>;
 
     /// What `e` is there, if that's known.
     fn known(&mut self, f: &F, g: &mut G, e: F::Expr) -> Option<G::Expr>;
@@ -34,7 +53,7 @@ pub trait Carry<F: Form, G: Form> {
     /// The name `n` there.
     fn name(&mut self, f: &F, g: &mut G, n: F::Name) -> Result<G::Name, Self::Stop>;
     /// The term has the constant, or the structure type, `n`, which is `to` there.
-    fn names(&mut self, _n: F::Name, _to: G::Name) {}
+    fn names(&mut self, _f: &F, _n: F::Name, _to: G::Name) {}
     /// The bound variable `i` there.
     fn bvar(&mut self, g: &mut G, i: F::Index) -> Result<G::Index, Self::Stop>;
     /// The field `i` of a projection there.
@@ -60,22 +79,22 @@ pub trait Carry<F: Form, G: Form> {
 }
 
 /// A term whose subterms are being carried: the first `n` are done.
-struct Open<F: Form, G: Form> {
+struct Open<F: Nodes, G: Form> {
     e: F::Expr,
-    v: ViewOf<F>,
+    v: NodeOf<F>,
     done: [Option<G::Expr>; 3],
     n: usize,
 }
 
-impl<F: Form, G: Form> Open<F, G> {
+impl<F: Nodes, G: Form> Open<F, G> {
     #[inline(always)]
-    fn new(f: &F, e: F::Expr) -> Self {
-        Open {
+    fn new(f: &F, e: F::Expr) -> Result<Self, F::Unread> {
+        Ok(Open {
             e,
-            v: f.view(e),
+            v: f.node(e)?,
             done: [None; 3],
             n: 0,
-        }
+        })
     }
 
     /// The first subterm that isn't done.
@@ -101,7 +120,7 @@ impl<F: Form, G: Form> Open<F, G> {
 
 /// `root` in the other form.
 #[inline]
-pub fn expr<F: Form, G: Form, C: Carry<F, G>>(
+pub fn expr<F: Nodes, G: Form, C: Carry<F, G>>(
     f: &F,
     g: &mut G,
     root: F::Expr,
@@ -114,7 +133,7 @@ pub fn expr<F: Form, G: Form, C: Carry<F, G>>(
 }
 
 /// [`expr`] of a term that isn't known.
-pub fn new_expr<F: Form, G: Form, C: Carry<F, G>>(
+pub fn new_expr<F: Nodes, G: Form, C: Carry<F, G>>(
     f: &F,
     g: &mut G,
     root: F::Expr,
@@ -124,7 +143,7 @@ pub fn new_expr<F: Form, G: Form, C: Carry<F, G>>(
     let mut open: SmallVec<[Open<F, G>; 16]> = SmallVec::new();
     let mut e = root;
     'down: loop {
-        let mut at = Open::new(f, e);
+        let mut at = Open::new(f, e).map_err(C::Stop::unread)?;
         let mut x = match finish(f, g, &mut at, c)? {
             Ok(x) => x,
             Err(below) => {
@@ -150,7 +169,7 @@ pub fn new_expr<F: Form, G: Form, C: Carry<F, G>>(
 
 /// The term of `at` in the other form, or the first of its subterms that is neither done nor known.
 #[inline(always)]
-fn finish<F: Form, G: Form, C: Carry<F, G>>(
+fn finish<F: Nodes, G: Form, C: Carry<F, G>>(
     f: &F,
     g: &mut G,
     at: &mut Open<F, G>,
@@ -173,7 +192,7 @@ fn finish<F: Form, G: Form, C: Carry<F, G>>(
 
 /// The node of `at` in the other form, its subterms done.
 #[inline(always)]
-fn node<F: Form, G: Form, C: Carry<F, G>>(
+fn node<F: Nodes, G: Form, C: Carry<F, G>>(
     f: &F,
     g: &mut G,
     at: &Open<F, G>,
@@ -189,9 +208,10 @@ fn node<F: Form, G: Form, C: Carry<F, G>>(
         }
         View::Const(n, ls) => {
             let to = c.name(f, g, n)?;
-            c.names(n, to);
+            c.names(f, n, to);
             let mut us: SmallVec<[G::Level; 4]> = SmallVec::new();
-            for l in f.levels(ls) {
+            for l in f.levels_of(ls) {
+                let l = l.map_err(C::Stop::unread)?;
                 us.push(level(f, g, l, c)?);
             }
             View::Const(to, g.mk_levels(&us))
@@ -208,14 +228,14 @@ fn node<F: Form, G: Form, C: Carry<F, G>>(
         },
         View::Proj(s, i, _) => {
             let to = c.name(f, g, s)?;
-            c.names(s, to);
+            c.names(f, s, to);
             View::Proj(to, c.field(g, i)?, done(0))
         }
     }))
 }
 
 /// The level `root` in the other form.
-pub fn level<F: Form, G: Form, C: Carry<F, G>>(
+pub fn level<F: Nodes, G: Form, C: Carry<F, G>>(
     f: &F,
     g: &mut G,
     root: F::Level,
@@ -232,7 +252,8 @@ pub fn level<F: Form, G: Form, C: Carry<F, G>>(
         let mut x = match c.known_level(g, at) {
             Some(x) => x,
             None => {
-                let v = match f.level_view(at) {
+                let v = f.level_node(at).map_err(C::Stop::unread)?;
+                let v = match v {
                     v @ (LevelView::Succ(a) | LevelView::Max(a, _) | LevelView::IMax(a, _)) => {
                         above.push((at, v, None));
                         at = a;

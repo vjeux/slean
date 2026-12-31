@@ -10,6 +10,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::environment::ModuleDataApi as _;
 use lean_types::prelude::*;
+use slean_kernel_lean::nbe_bridge::read_both_ways;
 use std::path::{Path, PathBuf};
 
 /// Terms with text and numbers in them, binders of all kinds, `let`s, projections, metadata and levels of each form.
@@ -465,12 +466,46 @@ fn child_compares_every_kind() {
         let (all, any) = (ours.iter().all(all_late), ours.iter().any(any_late));
         assert_eq!(all, any);
         println!("late: {all}");
+        // (as the kernel reads them: first by their rows, where nobody has read them yet)
+        let each: Vec<ConstantInfo> = ours.iter().cloned().collect();
+        let [by_rows, by_objects] = read_both_ways(&each, || assert_eq!(slean_pages::made(), 0));
+        assert_eq!(by_rows, by_objects);
         assert_eq!(ours.len(), theirs.len());
         for (ours, theirs) in ours.iter().zip(theirs.iter()) {
             // (each by itself: what two of them share is looked at in both)
             let mut same = std::collections::HashSet::new();
             assert_eq!(difference(ours.as_obj(), theirs.as_obj(), &mut same), None);
             assert!(same.len() > 500, "{} objects", same.len());
+        }
+    });
+}
+
+/// spec 014 FR95: the kernel reads the terms of a constant that nobody has read yet by the rows of its file, a library's or a module's own: they come back from its store as stock
+/// Lean's, and no page is made for them. (Every kind of term: [`every_kind_of_term_is_leans`].)
+#[test]
+fn the_kernel_reads_by_rows_what_leans_file_has() {
+    for packed in [Packed::new("kernel"), Packed::own("kernel-own")] {
+        let (code, said) = packed.unwrap().run("child_reads_for_the_kernel", "", "");
+        assert_eq!(code, Some(0), "{said}");
+    }
+}
+
+#[test]
+#[ignore = "started by the_kernel_reads_by_rows_what_leans_file_has, in a process of its own"]
+fn child_reads_for_the_kernel() {
+    with_stack(|| {
+        let (ours, theirs) = (constants(), in_leans_files());
+        assert_eq!(ours.len(), theirs.len());
+        let mut back = Vec::new();
+        slean_kernel_lean::nbe_bridge::there_and_back(ours.iter(), |_, _, c| {
+            back.push(c.expect("terms that a store holds").1);
+        });
+        assert_eq!(slean_pages::made(), 0);
+        let mut same = std::collections::HashSet::new();
+        for (i, (back, theirs)) in back.iter().zip(&theirs).enumerate() {
+            // (by what it says: the object of a large number has another size in a file than one that the process makes)
+            let back = back.as_ref().expect("a constant of Lean's");
+            assert!(crate::kernel_codec::same(back, theirs, &mut same), "{i}");
         }
     });
 }
@@ -817,7 +852,7 @@ fn a_users_program_has_every_term_from_the_start() {
 }
 
 /// A pack that somebody has changed on purpose, and made its ids right again: whoever reads a term of it that can't be ends with
-/// the file's name, in the import or later, and no process crashes. (Which terms are other ones, but could be, nobody can tell but the
+/// the file's name, in the import or later, and no process crashes. And of what can be read the kernel has the same by the rows as by the objects. (Which terms are other ones, but could be, nobody can tell but the
 /// kernel: spec 017 FR74.)
 #[test]
 fn a_changed_pack_with_right_ids_crashes_nobody() {
@@ -873,10 +908,11 @@ fn child_reads_all() {
                 }
             };
             for part in parts.iter() {
-                for c in part.fst().constants().iter() {
-                    for t in terms(c) {
-                        walk.fingerprint(t);
-                    }
+                let its: Vec<ConstantInfo> = part.fst().constants().iter().cloned().collect();
+                let [by_rows, by_objects] = read_both_ways(&its, || ());
+                assert!(by_rows == by_objects);
+                for t in its.iter().flat_map(terms) {
+                    walk.fingerprint(t);
                 }
             }
         }

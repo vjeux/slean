@@ -1238,6 +1238,7 @@ dependencies = [
  "slean-meta-arena",
  "slean-olean",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-rt",
  "slean-term",
