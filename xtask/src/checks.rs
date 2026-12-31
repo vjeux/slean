@@ -703,6 +703,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle slean-tests",
         " Unseen.lean: a check of slean's own failed: libc++abi: ",
     ),
+    // The build of evaluated_as_it_comes.scenario in which a parser runs a function that nobody has the code of. Stock Lean's process ends there, too, and what
+    // both say of it is compared.
+    (
+        "oracle slean-tests",
+        " native implementation of external declaration 'nobodys'",
+    ),
     // The modules that end in the middle (its `one_ends`) and by their own `unsafe` code, and two that evaluate what Lake's own
     // session alone has set (its `names_of_lake`).
     ("lake-slean-check", "/one-ends/"),
@@ -4614,6 +4620,15 @@ pub(crate) mod tests {
             "Rust panic",
         ];
         assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
+        // (a function that nobody has the code of, which one scenario has a parser run: not another one that a program calls)
+        let unprovided = |f: &str| {
+            let left = format!(
+                "7 in /r/eager/evaluated_as_it_comes/w: /t/bin/lake build: {abi}: terminating due to uncaught exception of type lean::exception: Could not find \
+                 native implementation of external declaration '{f}' (symbols 'lp_adversarial_{f}___boxed' or 'lp_adversarial_{f}').\n"
+            );
+            crashes("oracle slean-tests --strict --filter (.slean,", &left).len()
+        };
+        assert_eq!(["nobodys", "deep"].map(unprovided), [0, 1]);
         // (a program that reads what it has freed is what `oracle freed` looks for)
         let freed = |how: &str| {
             let left = format!(
