@@ -33,19 +33,19 @@ the task waits for a thread whose own has ended.
 
 | here | in the code | as read |
 |---|---|---|
-| `Workers.takes`, `leaves`: what a thread that asks is told | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `5aa44208` |
-| `Workers.leaves`, `leavesForAnother` | `engines/slean-rt-core/src/task_workers.rs` `Pool::leaves_for_good` | `28593594` |
+| `Workers.takes`, `leaves`: what a thread that asks is told | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `00fbf233` |
+| `Workers.leaves`, `leavesForAnother` | `engines/slean-rt-core/src/task_workers.rs` `Pool::leaves_for_good` | `a4727bb4` |
 | `Workers.owes` | `engines/slean-rt-core/src/task_workers.rs` `Pool::sees_to_pockets` | `cee26708` |
-| `Workers.owes`: all pockets, before one that finds nothing leaves | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties` | `ae168be7` |
-| `Workers.ends`, for each one that has asked by then: what it `had` in its pocket is owed | `engines/slean-rt-core/src/task_workers.rs` `Pool::answers` | `d9eea161` |
-| `Workers.goesOn` | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `fd87881b` |
-| `Workers.looks` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_in` | `1dc004b4` |
+| `Workers.owes`: all pockets, before one that finds nothing leaves | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties` | `22f96cb2` |
+| `Workers.ends`, for each one that has asked by then: what it `had` in its pocket is owed | `engines/slean-rt-core/src/task_workers.rs` `Pool::answers` | `f9338d0e` |
+| `Workers.goesOn` | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `cc09d0d2` |
+| `Workers.looks` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_in` | `56e822c2` |
 | `Workers.takes`, `leaves`: once the end has begun, nothing is held back | `engines/slean-rt-core/src/task_workers.rs` `All::next` | `6c74ba77` |
 | `Workers.ends`: the worker of Lean's whose task has ended takes a queued one | `engines/slean-rt-core/src/task_queue.rs` `Queue::hands` | `fc4fae25` |
 | `Workers.ends`: for whom queued tasks are; none is made any more | `engines/slean-rt-core/src/task_queue.rs` `Queue::claims` | `5a5ea388` |
 | `Workers.Start.busy`; whoever has no task has left | `engines/slean-rt-core/src/task_queue.rs` `Queue::ends` | `1ffe3933` |
 | `Workers.Start.busy` | `engines/slean-rt-core/src/task_queue.rs` `Queue::is_over` | `fe0f005b` |
-| `Workers.Start.served` | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `bf05a656` |
+| `Workers.Start.served` | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `da1b17f3` |
 | a thread asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3fd0e17a` |
 | the end goes by `alive` | `engines/slean-rt-core/src/task_workers.rs` `Pool::waits_for_all` | `d5ae7e2b` |
 | the end | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `77b29a34` |

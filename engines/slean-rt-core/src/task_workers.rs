@@ -5,10 +5,13 @@
 
 use crate::task_queue::{Apart, Claim, Queue, SC, lock};
 use slean_base::hash::table::FxHashMap;
+use slean_base::slots::Slots;
 use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering, fence};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::atomic::{
+    AtomicBool, AtomicI64, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering, fence,
+};
 use std::time::{Duration, Instant};
 
 /// A thread for tasks: a standard worker.
@@ -25,7 +28,10 @@ pub(crate) struct Worker {
     since: AtomicU64,
     /// When it looks again though nobody has told it anything.
     until: Mutex<Option<Instant>>,
-    pocket: Apart<Pocket>,
+    /// Where it sleeps among the others ([`All::sleepers`]).
+    rank: AtomicI64,
+    /// Which one is its pocket, and 1 more. (0: none, as it has no task that computes.)
+    has: AtomicU32,
     asks: Apart<Asks>,
 }
 
@@ -52,6 +58,9 @@ enum Says {
 /// spec 010 FR96: one claim that the worker's task has let begin for others, and that no thread has yet. The worker goes on with it when its task ends,
 /// unless somebody with nothing to do has taken it by then. It's full only while such a one is on its way ([`All::coming`]), or while its worker is about
 /// to ask for one ([`Pool::wakes_if_owed`]).
+///
+/// A worker has one from its task's begin to its end, but not while that waits. So there are never more than tasks that compute at once, however many threads there are, and
+/// whoever looks into all of them ([`Pool::pockets`]) goes through no more than that.
 #[derive(Default)]
 struct Pocket {
     /// How often it was filled and emptied: odd while it's full. So the same number twice is the same claim.
@@ -174,19 +183,21 @@ struct All {
     coming: usize,
     /// Since when nothing that's owed was taken.
     held_since: Option<Instant>,
+    /// How many of the pockets may be full: those that somebody has are among so many first ones ([`Pool::pockets`]).
+    pockets: u32,
+    /// Those of them that nobody has.
+    unused: BTreeSet<u32>,
     workers: Vec<Option<Arc<Worker>>>,
-    /// The same, for whoever looks into their pockets without the lock; none once they have changed.
-    seen: Option<Arc<[Arc<Worker>]>>,
     /// The numbers of those that have left.
     free: Vec<usize>,
     /// What each of them runs.
     runs: Vec<Option<Run>>,
-    /// spec 010 FR37: those that sleep, by rank: the last one had a task most recently.
-    sleepers: Vec<(i64, Arc<Worker>)>,
+    /// spec 010 FR37: those that sleep, by rank, which is each one's own: the last one had a task most recently.
+    sleepers: BTreeMap<i64, Arc<Worker>>,
     /// The ranks of the warmest and of the coldest that ever slept.
     ranks: (i64, i64),
-    /// The one that looks by the clock, and when.
-    watcher: Option<(usize, Instant)>,
+    /// The one that looks by the clock, by its rank, and when.
+    watcher: Option<(i64, Instant)>,
     alive: usize,
     is_over: bool,
     /// Queues that the caller lets go of without the lock: the last owner of one frees tasks.
@@ -291,6 +302,7 @@ impl All {
             true => Seat::Over,
             false => Seat::Taken,
         };
+        self.has_a_pocket(me);
         let claim = self.count(&queue, None, Some(seat), |row| {
             row.round = round;
             row.claims.pop_front().expect("it's there").1
@@ -399,12 +411,31 @@ impl All {
     }
 
     /// The worker sleeps no more. Whether it did.
-    fn gets_up(&mut self, w: usize) -> bool {
-        self.watcher.take_if(|x| x.0 == w);
-        // (it's the last one nearly always)
-        let at = self.sleepers.iter().rposition(|(_, s)| s.me == w);
-        at.map(|i| *lock(&self.sleepers.remove(i).1.until) = None)
-            .is_some()
+    fn gets_up(&mut self, w: &Worker) -> bool {
+        let rank = w.rank.load(Ordering::Relaxed);
+        self.watcher.take_if(|x| x.0 == rank);
+        let it = self.sleepers.remove(&rank);
+        it.map(|w| *lock(&w.until) = None).is_some()
+    }
+
+    /// The worker has a pocket from now on, the first that nobody has: so whoever looks into all goes no further than the most that somebody had at once lately.
+    fn has_a_pocket(&mut self, w: &Worker) {
+        if w.has.load(Ordering::Relaxed) == 0 {
+            let number = self.unused.pop_first().unwrap_or(self.pockets);
+            self.pockets = self.pockets.max(number + 1);
+            w.has.store(number + 1, Ordering::Relaxed);
+        }
+    }
+
+    /// It has none any more. (There's nothing in it.)
+    fn has_no_pocket(&mut self, w: &Worker) {
+        if let Some(number) = w.has.swap(0, Ordering::Relaxed).checked_sub(1) {
+            self.unused.insert(number);
+            while self.unused.last().is_some_and(|n| n + 1 == self.pockets) {
+                self.unused.pop_last();
+                self.pockets -= 1;
+            }
+        }
     }
 
     /// These are claimed for whoever comes.
@@ -434,6 +465,10 @@ pub(crate) struct Pool {
     owed: Apart<AtomicUsize>,
     /// [`All::coming`], for the same.
     coming: Apart<AtomicUsize>,
+    /// The pockets, by their numbers ([`Worker::has`]).
+    pockets: Slots<Apart<Pocket>, 5>,
+    /// [`All::pockets`], for who looks on.
+    so_many: Apart<AtomicU32>,
     /// The last one that has asked and isn't answered yet ([`Asks::before`]).
     asked: Apart<AtomicUsize>,
     /// How many seats no task that computes has ([`crate::task::workers_left`]).
@@ -504,6 +539,8 @@ impl Pool {
             all: Mutex::default(),
             owed: Apart(AtomicUsize::new(0)),
             coming: Apart(AtomicUsize::new(0)),
+            pockets: Slots::new(),
+            so_many: Apart(AtomicU32::new(0)),
             asked: Apart(AtomicUsize::new(0)),
             left: Apart(AtomicUsize::new(seats as usize)),
             is_tight: Apart(AtomicBool::new(false)),
@@ -551,6 +588,9 @@ impl Pool {
         if self.coming.0.load(Ordering::Relaxed) != all.coming {
             self.coming.0.store(all.coming, SC);
         }
+        if self.so_many.0.load(Ordering::Relaxed) != all.pockets {
+            self.so_many.0.store(all.pockets, SC);
+        }
         let left = self.seats.saturating_sub(all.taken + all.long);
         if self.left.0.load(Ordering::Relaxed) != left {
             self.left.0.store(left, Ordering::Relaxed);
@@ -565,17 +605,23 @@ impl Pool {
         }
     }
 
-    /// All workers, for whoever looks into their pockets without the lock.
-    fn seen(all: &mut All) -> Arc<[Arc<Worker>]> {
-        let its = || all.workers.iter().flatten().cloned().collect();
-        all.seen.get_or_insert_with(its).clone()
+    /// The worker's pocket, if it has one.
+    fn pocket_of(&self, w: &Worker) -> Option<&Pocket> {
+        let number = w.has.load(Ordering::Relaxed).checked_sub(1)?;
+        Some(&self.pockets.slot(number).0)
     }
 
-    /// (Without the lock.) The calling thread was on its way and isn't any more ([`All::coming`]): whoever has filled a pocket meanwhile has relied on it. So
-    /// it looks there now. (Each of the two says first what it has done and reads what the other one says after that: so one of them sees the other.)
-    fn looks_after(&self, seen: &[Arc<Worker>], starts: Starts<'_>) {
+    /// The `n` first pockets. (Where `n` is what [`All::pockets`] was in a hold of the lock in which somebody said that he doesn't come any more, those are all that may be full
+    /// by relying on him: one that has a higher number has got it after that, and what it asks then is who comes besides.)
+    fn first(&self, n: u32) -> impl Iterator<Item = &Pocket> {
+        (0..n).map(|number| &self.pockets.slot(number).0)
+    }
+
+    /// (Without the lock.) The calling thread was on its way and isn't any more ([`All::coming`]), in a hold of the lock in which there were `n` pockets: whoever has filled one meanwhile
+    /// has relied on it. So it looks there now. (Each of the two says first what it has done and reads what the other one says after that: so one of them sees the other.)
+    fn looks_after(&self, n: u32, starts: Starts<'_>) {
         fence(SC);
-        if self.coming.0.load(SC) == 0 && seen.iter().any(|w| w.pocket.0.is_full()) {
+        if self.coming.0.load(SC) == 0 && self.first(n).any(Pocket::is_full) {
             self.sees_to_pockets(lock(&self.all), starts);
         }
     }
@@ -601,13 +647,13 @@ impl Pool {
     fn empties(&self, all: &mut All) {
         self.says(all);
         fence(SC);
-        for w in Self::seen(all).iter() {
-            Self::empties_one(all, w);
+        for pocket in self.first(all.pockets) {
+            Self::empties_one(all, pocket);
         }
     }
 
-    fn empties_one(all: &mut All, w: &Worker) {
-        if let Some((queue, its)) = w.pocket.0.takes() {
+    fn empties_one(all: &mut All, pocket: &Pocket) {
+        if let Some((queue, its)) = pocket.takes() {
             all.claims_one(&queue, its);
         }
     }
@@ -616,8 +662,8 @@ impl Pool {
     /// has by that end itself, has begun later, or in the same step. That one lies in the pocket then.
     pub(crate) fn goes_on_with(&self, own: Option<Claim>, now: Instant) -> Option<Since> {
         ME.with_borrow(|me| {
-            let pocket = &me.as_ref()?.pocket.0;
-            let Some((queue, first)) = pocket.takes() else {
+            let pocket = self.pocket_of(me.as_ref()?);
+            let Some((pocket, (queue, first))) = pocket.and_then(|p| Some((p, p.takes()?))) else {
                 return own.map(|own| (now, own));
             };
             if let Some(own) = own {
@@ -628,27 +674,14 @@ impl Pool {
         })
     }
 
-    /// One that has nothing to do looks on, one at a time (spec 010 FR96): as long as pockets are filled, and for a moment after that. It takes a claim that
-    /// it finds there at two looks: that one's worker has more to do before it comes to it.
-    fn looks_on(&self, seen: &[Arc<Worker>]) {
-        let mut before = vec![0; seen.len()];
+    /// One that has nothing to do looks on, one at a time (spec 010 FR96): as long as pockets are filled, and for a moment after that, unless it finds one to take.
+    fn looks_on(&self) {
+        let mut before = Vec::new();
         let mut since = Instant::now();
         while self.owed.0.load(Ordering::Relaxed) == 0 {
-            let mut is_any = false;
-            for (w, before) in seen.iter().zip(&mut before) {
-                let turn = w.pocket.0.turn.load(Ordering::Relaxed);
-                if turn % 2 == 0 {
-                    continue;
-                }
-                is_any = true;
-                if core::mem::replace(before, turn) == turn
-                    && let Some((queue, its)) = w.pocket.0.takes()
-                {
-                    let mut all = lock(&self.all);
-                    all.claims_one(&queue, its);
-                    return self.says(&all);
-                }
-            }
+            let Some(is_any) = self.looks_once(&mut before) else {
+                return;
+            };
             let now = Instant::now();
             if is_any {
                 since = now;
@@ -657,6 +690,31 @@ impl Pool {
             }
             (0..64).for_each(|_| core::hint::spin_loop());
         }
+    }
+
+    /// One look into all pockets that there are now: whether something lies there. None: it lay there at the look before, too, so that one's worker has more to do before it comes to
+    /// it, and it's owed from now on. `before`: each one's turn at that look. (There can be more pockets each time: a task that doesn't wait any more gets one, and what it lets begin
+    /// relies on who looks on, too.)
+    fn looks_once(&self, before: &mut Vec<u64>) -> Option<bool> {
+        let n = self.so_many.0.load(SC);
+        before.resize(before.len().max(n as usize), 0);
+        let mut is_any = false;
+        for (pocket, before) in self.first(n).zip(before) {
+            let turn = pocket.turn.load(Ordering::Relaxed);
+            if turn % 2 == 0 {
+                continue;
+            }
+            is_any = true;
+            if core::mem::replace(before, turn) == turn
+                && let Some((queue, its)) = pocket.takes()
+            {
+                let mut all = lock(&self.all);
+                all.claims_one(&queue, its);
+                self.says(&all);
+                return None;
+            }
+        }
+        Some(is_any)
     }
 
     fn looks_in(&self, all: &mut All, is_any: bool) -> Act {
@@ -677,16 +735,16 @@ impl Pool {
                 return Act::Nothing;
             }
             let w = match all.watcher {
-                Some((w, _)) => all.sleepers.iter().find(|s| s.1.me == w),
-                None => all.sleepers.first(),
+                Some((rank, _)) => all.sleepers.get_key_value(&rank),
+                None => all.sleepers.first_key_value(),
             };
-            if let Some(w) = w.map(|s| s.1.clone()) {
+            if let Some((rank, w)) = w.map(|(rank, w)| (*rank, w.clone())) {
                 *lock(&w.until) = Some(until);
-                all.watcher = Some((w.me, until));
+                all.watcher = Some((rank, until));
                 return Act::Unparks(w);
             }
-        } else if let Some((_, w)) = all.sleepers.last().cloned() {
-            all.gets_up(w.me);
+        } else if let Some(w) = all.sleepers.last_key_value().map(|s| s.1.clone()) {
+            all.gets_up(&w);
             all.coming += 1;
             w.woken.store(COMES, SC);
             return Act::Unparks(w);
@@ -705,11 +763,11 @@ impl Pool {
             is_long: AtomicBool::new(false),
             since: AtomicU64::new(0),
             until: Mutex::new(None),
-            pocket: Apart(Pocket::default()),
+            rank: AtomicI64::new(0),
+            has: AtomicU32::new(0),
             asks: Apart(Asks::default()),
         });
         all.workers[me] = Some(w.clone());
-        all.seen = None;
         all.alive += 1;
         all.coming += 1;
         Act::Starts(w, is_alone)
@@ -751,9 +809,7 @@ impl Pool {
                 Err(_) => {
                     let mut all = lock(&self.all);
                     all.coming -= 1;
-                    all.alive -= 1;
-                    all.workers[w.me] = None;
-                    all.seen = None;
+                    self.is_gone(&mut all, w.me);
                     all.free.push(w.me);
                     // (who has filled a pocket by now has relied on that thread)
                     self.empties(&mut all);
@@ -774,9 +830,9 @@ impl Pool {
         if claims.len() == 1 && !self.is_tight.0.load(Ordering::Relaxed) {
             let put = |claim| {
                 // (the place that a claim has says something in its own queue alone, and that's where its worker looks for it)
-                ME.with_borrow(|me| match me {
-                    Some(me) if crate::task::serves(queue) => {
-                        me.pocket.0.puts(queue, claim, Instant::now())
+                ME.with_borrow(|me| match me.as_ref().and_then(|me| self.pocket_of(me)) {
+                    Some(pocket) if crate::task::serves(queue) => {
+                        pocket.puts(queue, claim, Instant::now())
                     }
                     _ => Err(claim),
                 })
@@ -801,8 +857,8 @@ impl Pool {
     fn wakes(&self, starts: Starts<'_>) {
         // (after it was put there: [`Pool::looks_after`])
         fence(SC);
-        let is_full = || ME.with_borrow(|me| me.as_ref().is_some_and(|w| w.pocket.0.is_full()));
-        if self.coming.0.load(SC) == 0 && is_full() {
+        let its = |me: &Option<Arc<Worker>>| self.pocket_of(me.as_ref()?).map(Pocket::is_full);
+        if self.coming.0.load(SC) == 0 && ME.with_borrow(its) == Some(true) {
             self.sees_to_pockets(lock(&self.all), starts);
         } else if self.owed.0.load(SC) > 0 {
             let act = self.looks(lock(&self.all));
@@ -883,15 +939,16 @@ impl Pool {
                 unreachable!("it has asked")
             };
             all.ends(w.me, claim);
-            Self::empties_one(&mut all, &w);
+            self.leaves_its_own(&mut all, &w);
             let is_told = w.told.load(SC) & SWEEPS != 0 && !all.is_over;
             let next = match is_told {
                 true => None,
                 false => all.next(self.seats, now).ok(),
             };
             let next = next.map(|id| all.takes(&w, id, now));
-            if next.is_some() {
-                self.begins(&w, now);
+            match next {
+                Some(_) => self.begins(&w, now),
+                None => all.has_no_pocket(&w),
             }
             let act = self.looks_in(&mut all, false);
             self.says(&all);
@@ -933,20 +990,21 @@ impl Pool {
                 all.coming -= 1;
                 was_coming = true;
             }
-            let seen = was_coming.then(|| Self::seen(&mut all));
             if let Some((queue, claim)) = ended.take() {
                 all.ends(me.me, claim);
-                Self::empties_one(&mut all, me);
+                self.leaves_its_own(&mut all, me);
+                all.has_no_pocket(me);
                 (mine.is_warm, mine.has_looked) = (true, false);
                 all.past.push(queue);
             }
+            let pockets = all.pockets;
             let told = me.told.load(SC);
             if told & SWEEPS != 0 && !all.is_over {
                 me.told.store(0, SC);
                 let act = self.looks(all);
                 self.does(act, starts, false);
-                if let Some(seen) = &seen {
-                    self.looks_after(seen, starts);
+                if was_coming {
+                    self.looks_after(pockets, starts);
                 }
                 return Next::Told(told);
             }
@@ -964,8 +1022,8 @@ impl Pool {
                 self.begins(me, now);
                 let act = self.looks(all);
                 self.does(act, starts, false);
-                if let Some(seen) = &seen {
-                    self.looks_after(seen, starts);
+                if was_coming {
+                    self.looks_after(pockets, starts);
                 }
                 return Next::Runs(queue, claim);
             }
@@ -980,8 +1038,8 @@ impl Pool {
                 me.told.store(0, SC);
                 let act = self.looks(all);
                 self.does(act, starts, false);
-                if let Some(seen) = &seen {
-                    self.looks_after(seen, starts);
+                if was_coming {
+                    self.looks_after(pockets, starts);
                 }
                 return Next::Told(told);
             }
@@ -990,9 +1048,8 @@ impl Pool {
                 mine.has_looked = true;
                 mine.is_counted = true;
                 all.coming += 1;
-                let seen = Self::seen(&mut all);
                 let _nothing = self.looks(all);
-                self.looks_on(&seen);
+                self.looks_on();
                 continue;
             }
             // it sleeps
@@ -1008,20 +1065,15 @@ impl Pool {
                 }
             };
             mine.rank = Some(rank);
+            me.rank.store(rank, Ordering::Relaxed);
             me.woken.store(0, SC);
-            let at = all.sleepers.partition_point(|s| s.0 < rank);
-            all.sleepers.insert(at, (rank, me.clone()));
+            all.sleepers.insert(rank, me.clone());
             let act = self.looks(all);
             self.does(act, starts, false);
             if core::mem::take(&mut was_coming) {
                 // (once more, now that it's on the list and nobody relies on it)
                 fence(SC);
-                let is_any = || {
-                    seen.iter()
-                        .flat_map(|s| s.iter())
-                        .any(|w| w.pocket.0.is_full())
-                };
-                if self.coming.0.load(SC) == 0 && is_any() {
+                if self.coming.0.load(SC) == 0 && self.first(pockets).any(Pocket::is_full) {
                     let mut all = lock(&self.all);
                     if all.coming == 0 {
                         // (it's on its way again, whether it slept or was told something meanwhile: so it looks there once more whatever it finds first. With no seat for
@@ -1029,7 +1081,7 @@ impl Pool {
                         if !self.has_one_free(&all) {
                             self.empties(&mut all);
                         }
-                        all.gets_up(me.me);
+                        all.gets_up(me);
                         (mine.has_looked, mine.is_counted) = (false, true);
                         all.coming += 1;
                         self.says(&all);
@@ -1053,7 +1105,7 @@ impl Pool {
                     Some(at) if at > now => std::thread::park_timeout(at - now),
                     Some(_) => {
                         // (somebody may just have woken it)
-                        if !lock(&self.all).gets_up(me.me) {
+                        if !lock(&self.all).gets_up(me) {
                             continue;
                         }
                         if mine.idle_at.is_some_and(|at| at <= now) {
@@ -1073,13 +1125,19 @@ impl Pool {
         mut all: MutexGuard<'_, All>,
         starts: Starts<'_>,
     ) -> Next {
-        all.alive -= 1;
-        all.workers[me.me] = None;
-        all.seen = None;
-        self.gone.notify_all();
+        self.is_gone(&mut all, me.me);
         let act = self.looks(all);
         self.does(act, starts, false);
         Next::Ends
+    }
+
+    /// There's no worker of that number any more. The last one is told to who waits for that.
+    fn is_gone(&self, all: &mut All, w: usize) {
+        all.alive -= 1;
+        all.workers[w] = None;
+        if all.alive == 0 {
+            self.gone.notify_all();
+        }
     }
 
     /// The worker's thread, which has left, does nothing of Lean's any more: its number is the next one's.
@@ -1090,10 +1148,14 @@ impl Pool {
     /// The task of the worker `w` waits for another one from now on. How it ran before.
     pub(crate) fn waits(&self, w: usize, starts: Starts<'_>) -> Option<Seat> {
         let mut all = lock(&self.all);
-        self.leaves_its_own(&mut all, w);
-        let its = all.runs.get(w).and_then(Option::as_ref).map(|r| r.seat);
+        let its = all.runs.get(w).and_then(Option::as_ref);
+        let its = its.map(|r| (r.who.clone(), r.seat));
+        if let Some((who, _)) = &its {
+            self.leaves_its_own(&mut all, who);
+            all.has_no_pocket(who);
+        }
         let from = match its {
-            None | Some(Seat::Gets | Seat::Over) => None,
+            None | Some((_, Seat::Gets | Seat::Over)) => None,
             Some(_) => all.sits(w, Seat::Gets),
         };
         let act = self.looks(all);
@@ -1104,12 +1166,14 @@ impl Pool {
     /// It goes on as it ran before, unless its session has ended. (More may compute than there are seats, until some end.)
     pub(crate) fn goes_on(&self, w: usize, before: Seat, starts: Starts<'_>) {
         let mut all = lock(&self.all);
-        let is_over = |r: &Run| r.seat == Seat::Over;
-        if all.runs[w].as_ref().is_some_and(|r| !is_over(r)) {
-            if before == Seat::Taken
-                && let Some(r) = &all.runs[w]
-            {
-                self.begins(&r.who, Instant::now());
+        let is_over = |r: &&Run| r.seat == Seat::Over;
+        let its = all.runs[w].as_ref().filter(|r| !is_over(r));
+        if let Some(who) = its.map(|r| r.who.clone()) {
+            if before == Seat::Taken {
+                self.begins(&who, Instant::now());
+            }
+            if before.computes() {
+                all.has_a_pocket(&who);
             }
             all.sits(w, before);
         }
@@ -1127,23 +1191,30 @@ impl Pool {
         starts: Starts<'_>,
     ) -> (bool, bool) {
         let mut all = lock(&self.all);
-        self.leaves_its_own(&mut all, w);
+        let who = all.runs.get(w).and_then(Option::as_ref);
+        let who = who.map(|r| r.who.clone());
+        if let Some(who) = &who {
+            self.leaves_its_own(&mut all, who);
+        }
         let is_free = to != Seat::Lends || however_many || all.lent < self.seats;
         let has_one = |all: &All| {
             let r = all.runs.get(w).and_then(Option::as_ref);
             r.is_some_and(|r| r.seat == Seat::Taken)
         };
         let gives = is_free && has_one(&all) && all.sits(w, to).is_some();
+        if let Some(who) = who.filter(|_| gives) {
+            all.has_no_pocket(&who);
+        }
         let has_one = has_one(&all);
         let act = self.looks(all);
         self.does(act, starts, false);
         (gives, has_one)
     }
 
-    /// What lies in the pocket of the worker `w`, whose task is about to wait, is in the list from now on.
-    fn leaves_its_own(&self, all: &mut All, w: usize) {
-        if let Some(w) = all.workers.get(w).cloned().flatten() {
-            Self::empties_one(all, &w);
+    /// What lies in the pocket of the worker `w`, whose task has ended or is about to wait, is in the list from now on.
+    fn leaves_its_own(&self, all: &mut All, w: &Worker) {
+        if let Some(pocket) = self.pocket_of(w) {
+            Self::empties_one(all, pocket);
         }
     }
 
@@ -1157,7 +1228,7 @@ impl Pool {
                     continue;
                 };
                 w.told.fetch_or(what, SC);
-                if all.gets_up(w.me) {
+                if all.gets_up(&w) {
                     w.woken.store(IS_TOLD, SC);
                     woken.push(w);
                 }
@@ -1203,12 +1274,12 @@ impl Pool {
         all.is_over = true;
         let sleepers = core::mem::take(&mut all.sleepers);
         all.watcher = None;
-        for (_, w) in &sleepers {
+        for w in sleepers.values() {
             w.woken.store(IS_TOLD, SC);
         }
         let act = self.looks(all);
         self.does(act, starts, false);
-        for (_, w) in sleepers {
+        for w in sleepers.into_values() {
             w.thread.get().expect("it has slept").unpark();
         }
     }
@@ -1299,13 +1370,48 @@ mod tests {
             drop(all);
             self.pool.wakes(&|me, _| self.starts(me));
         }
-        fn worker(&self, n: usize) -> Arc<Worker> {
-            lock(&self.pool.all).workers[n].clone().expect("it's there")
+        /// The pocket of the worker `n`, which has a task that computes.
+        fn pocket(&self, n: usize) -> &Pocket {
+            let its = lock(&self.pool.all).workers[n].clone();
+            let pocket = self.pool.pocket_of(&its.expect("it's there"));
+            pocket.expect("its task computes")
         }
     }
 
-    /// spec 010 FR96: what lay in a worker's pocket gets a thread when its task begins to wait, also where that one gives up no seat (here it waits already, and its code
-    /// waits for something else in between): one that was on its way may have said that it isn't any more, and finds the pocket empty when it looks there.
+    /// spec 010 FR96: only a task that computes has a pocket. So whoever looks into all of them goes past no more than that, though thousands wait. (Each theorem by `decide +kernel` is a task that waits
+    /// for the one before it: 20,000 of them in a build of 100 modules, whose threads all went past each other's pockets, one after the other, for half a minute.)
+    #[test]
+    fn only_a_task_that_computes_has_a_pocket() {
+        let tried = Tried::new(64, |_, _, _, _, _| ());
+        let (pool, queue) = (&tried.pool, Queue::new(1, 64));
+        let starts = |me: Arc<Worker>, _: bool| tried.starts(me);
+        let pockets = || {
+            let all = lock(&pool.all);
+            (all.pockets, all.unused.iter().copied().collect::<Vec<_>>())
+        };
+        for n in 0..40 {
+            tried.owes(&queue, n);
+            comes_true("it runs", || {
+                tried.has_got(n) && pool.coming.0.load(SC) == 0
+            });
+            assert_eq!(pockets(), (1, vec![]), "{n}");
+            assert_eq!(pool.waits(n, &starts), Some(Seat::Taken));
+            assert_eq!(pockets(), (0, vec![]), "{n}");
+        }
+        for n in 10..13 {
+            pool.goes_on(n, Seat::Taken, &starts);
+        }
+        assert_eq!(pockets(), (3, vec![]));
+        pool.waits(10, &starts);
+        assert_eq!(pockets(), (3, vec![0]));
+        pool.goes_on(20, Seat::Taken, &starts);
+        assert_eq!(pockets(), (3, vec![]));
+        pool.waits(12, &starts);
+        assert_eq!(pockets(), (2, vec![]));
+    }
+
+    /// spec 010 FR96: what lay in a worker's pocket gets a thread when its task begins to wait, and what it lets begin while it waits goes to no pocket. (Its code may wait for something else in between:
+    /// it gives up no seat then, having none.)
     #[test]
     fn what_lay_in_the_pocket_of_one_who_waits_gets_a_thread() {
         let tried = Tried::new(2, |_, _, _, _, _| ());
@@ -1315,11 +1421,49 @@ mod tests {
             tried.has_got(0) && pool.coming.0.load(SC) == 0
         });
         let starts = |me: Arc<Worker>, _: bool| tried.starts(me);
-        assert_eq!(pool.waits(0, &starts), Some(Seat::Taken));
-        let put = (tried.worker(0).pocket.0).puts(&queue, Claim::Urgent(1), Instant::now());
+        let put = (tried.pocket(0)).puts(&queue, Claim::Urgent(1), Instant::now());
         put.expect("it was empty");
-        assert_eq!(pool.lends(0, Seat::Lends, false, &starts), (false, false));
+        assert_eq!(pool.waits(0, &starts), Some(Seat::Taken));
         comes_true("the one from the pocket runs", || tried.has_got(1));
+        assert_eq!(pool.lends(0, Seat::Lends, false, &starts), (false, false));
+        let its = lock(&pool.all).workers[0].clone().expect("it's there");
+        assert!(pool.pocket_of(&its).is_none());
+        pool.goes_on(0, Seat::Taken, &starts);
+        assert!(pool.pocket_of(&its).is_some_and(|p| !p.is_full()));
+    }
+
+    /// spec 010 FR96: one that has nothing to do looks on for as long as another worker has one small task after the other, each of which lets something begin that it does itself. Meanwhile a task
+    /// that has waited goes on, gets a later pocket than all that there were, and lets something begin, too: it relies on the one that looks on, who finds it there. (By as many pockets as there were
+    /// when it began to look, it lay there until that task ended: 32 ms beside a chain of tiny ones, and 9 µs now.)
+    #[test]
+    fn who_looks_on_finds_what_lies_in_a_later_pocket() {
+        let tried = Tried::new(8, |_, _, _, _, _| ());
+        let (pool, queue) = (&tried.pool, Queue::new(1, 8));
+        let starts = |me: Arc<Worker>, _: bool| tried.starts(me);
+        for n in 0..2 {
+            tried.owes(&queue, n);
+            comes_true("it runs", || {
+                tried.has_got(n) && pool.coming.0.load(SC) == 0
+            });
+        }
+        assert_eq!(pool.waits(1, &starts), Some(Seat::Taken));
+        let puts = |w, n| (tried.pocket(w)).puts(&queue, Claim::Urgent(n), Instant::now());
+        let mut before = Vec::new();
+        let mut looks = |n| {
+            // (the first one's next small task: what lay there it did itself)
+            tried.pocket(0).takes();
+            puts(0, n).expect("just emptied");
+            pool.looks_once(&mut before)
+        };
+        assert_eq!([looks(10), looks(11), looks(12)], [Some(true); 3]);
+        pool.goes_on(1, Seat::Taken, &starts);
+        puts(1, 7).expect("it's a new one");
+        assert_eq!([looks(13), looks(14)], [Some(true), None]);
+        let mut all = lock(&pool.all);
+        let id = all.next(pool.seats, Instant::now()).expect("one is owed");
+        let row = all.rows.get_mut(&id).expect("that's its queue");
+        let its: Vec<Claim> = row.claims.drain(..).map(|c| c.1).collect();
+        assert!(matches!(its[..], [Claim::Urgent(7)]));
     }
 
     /// spec 010 FR96: a worker is on its way for a claim, and another one, whose task goes on for long, relies on it for what lies in its pocket. The task that it came for goes on for long,
@@ -1344,7 +1488,7 @@ mod tests {
         drop(all);
         pool.wakes(&late);
         let me = lock(&comes).take().expect("one is started");
-        let put = (tried.worker(0).pocket.0).puts(&queue, Claim::Urgent(2), Instant::now());
+        let put = (tried.pocket(0)).puts(&queue, Claim::Urgent(2), Instant::now());
         put.expect("it was empty");
         let starts = |me: Arc<Worker>, _: bool| tried.starts(me);
         assert_eq!(pool.coming.0.load(SC), 1, "nobody else is asked for");
@@ -1364,7 +1508,8 @@ mod tests {
         let tried = Tried::new(1, |tried, me, mine, queue, _| {
             // (with one seat it gets all of them itself)
             let early = Instant::now() - Duration::from_millis(1);
-            let put = (me.pocket.0).puts(&queue, Claim::Urgent(1), early);
+            let pocket = tried.pool.pocket_of(me).expect("its task computes");
+            let put = pocket.puts(&queue, Claim::Urgent(1), early);
             put.expect("it was empty");
             // (somebody else's: he asks for himself who comes)
             {
@@ -1375,7 +1520,7 @@ mod tests {
             let mut next = tried
                 .pool
                 .goes_on_with(Some(Claim::Urgent(3)), Instant::now());
-            assert!(matches!(next, Some((_, Claim::Urgent(1)))) && me.pocket.0.is_full());
+            assert!(matches!(next, Some((_, Claim::Urgent(1)))) && pocket.is_full());
             let starts = |me: Arc<Worker>, _| tried.starts(me);
             for _ in 1..=3 {
                 let ended = Some((queue.clone(), next.take()));
@@ -1441,7 +1586,8 @@ mod tests {
         // the first one's queues a task, and relies on that one
         let first = lock(&pool.all).workers[0].clone().expect("it's there");
         assert!(!pool.is_tight.0.load(SC));
-        let put = (first.pocket.0).puts(&one, Claim::Urgent(3), Instant::now());
+        let first = pool.pocket_of(&first).expect("its task computes");
+        let put = first.puts(&one, Claim::Urgent(3), Instant::now());
         put.expect("it was empty");
         pool.wakes(&starts);
         // the second one's goes on, and now that one comes
@@ -1455,6 +1601,6 @@ mod tests {
         assert!(took < Duration::from_millis(100), "{took:?} in 500 ms");
         // and both claims are there for whoever ends a task
         assert_eq!((pool.owed.0.load(SC), pool.is_tight.0.load(SC)), (2, true));
-        assert!(!first.pocket.0.is_full());
+        assert!(!first.is_full());
     }
 }

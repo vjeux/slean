@@ -33,36 +33,36 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `looks` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_in` | `1dc004b4` |
+| `looks` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_in` | `56e822c2` |
 | `looks`: at the end of a hold | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks` | `31bf6f94` |
-| `Step.gives`, `refuses`, `refusedWaits`, `refusedLooks`, `refusedMine`; whom `looks` has chosen is woken or started | `engines/slean-rt-core/src/task_workers.rs` `Pool::does` | `874d00ce` |
-| `Does`, `Step.comes`, `other`: `takes`, `sleeps`, `told`; `looksOn`; `getsUp`: its time is over; `findsSomeAsleep` | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `5aa44208` |
-| `findsOne`, `findsNothing`, `findsSome` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_after` | `1cba8faa` |
-| `Round.next`: a round | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `5aa44208` |
+| `Step.gives`, `refuses`, `refusedWaits`, `refusedLooks`, `refusedMine`; whom `looks` has chosen is woken or started | `engines/slean-rt-core/src/task_workers.rs` `Pool::does` | `66f426db` |
+| `Does`, `Step.comes`, `other`: `takes`, `sleeps`, `told`; `looksOn`; `getsUp`: its time is over; `findsSomeAsleep` | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `00fbf233` |
+| `findsOne`, `findsNothing`, `findsSome` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_after` | `76b9cbe8` |
+| `Round.next`: a round | `engines/slean-rt-core/src/task_workers.rs` `Pool::gets` | `00fbf233` |
 | `Round.free`; `isFree` | `engines/slean-rt-core/src/task_workers.rs` `Pool::has_one_free` | `cb0a517a` |
 | `seesTo` | `engines/slean-rt-core/src/task_workers.rs` `Pool::sees_to_pockets` | `cee26708` |
 | `seesTo`: `is_any` says that something lies in a pocket | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_for` | `b4a59a02` |
-| `empties` | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties` | `ae168be7` |
-| `empties`, of one worker's | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties_one` | `aeba0a61` |
-| `isTaken` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_on` | `51518781` |
-| `goesOn`, and `puts`: its next one, where it had something in its pocket | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `fd87881b` |
+| `empties` | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties` | `22f96cb2` |
+| `empties`, of one worker's | `engines/slean-rt-core/src/task_workers.rs` `Pool::empties_one` | `110c11d5` |
+| `isTaken` | `engines/slean-rt-core/src/task_workers.rs` `Pool::looks_once` | `e6f16221` |
+| `goesOn`, and `puts`: its next one, where it had something in its pocket | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `cc09d0d2` |
 | `puts` | `engines/slean-rt-core/src/task_workers.rs` `Pocket::puts` | `116a062f` |
 | `goesOn`, `isTaken`, `empties` | `engines/slean-rt-core/src/task_workers.rs` `Pocket::takes` | `0966d406` |
 | `Step.turns`: a task has ended, and its worker gets its next one by the lock | `engines/slean-rt-core/src/task_workers.rs` `Pool::asks` | `b913fb7a` |
-| the same, for all who have asked by then | `engines/slean-rt-core/src/task_workers.rs` `Pool::answers` | `d9eea161` |
-| `Does.leaves` | `engines/slean-rt-core/src/task_workers.rs` `Pool::leaves_for_good` | `28593594` |
-| `Step.changes`: claims come in; `puts` | `engines/slean-rt-core/src/task_workers.rs` `Pool::owes` | `82f9af9f` |
-| `Step.asks`, `relies`, `seesToIt` | `engines/slean-rt-core/src/task_workers.rs` `Pool::wakes` | `e403c34c` |
-| `Step.turns`: a task begins to wait | `engines/slean-rt-core/src/task_workers.rs` `Pool::waits` | `83942e23` |
-| `Step.turns`: it goes on | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on` | `e757e5b5` |
-| `Step.turns`: a seat is given up for another wait, or not | `engines/slean-rt-core/src/task_workers.rs` `Pool::lends` | `4f710d09` |
+| the same, for all who have asked by then | `engines/slean-rt-core/src/task_workers.rs` `Pool::answers` | `f9338d0e` |
+| `Does.leaves` | `engines/slean-rt-core/src/task_workers.rs` `Pool::leaves_for_good` | `a4727bb4` |
+| `Step.changes`: claims come in; `puts` | `engines/slean-rt-core/src/task_workers.rs` `Pool::owes` | `fe460270` |
+| `Step.asks`, `relies`, `seesToIt` | `engines/slean-rt-core/src/task_workers.rs` `Pool::wakes` | `238ac595` |
+| `Step.turns`: a task begins to wait | `engines/slean-rt-core/src/task_workers.rs` `Pool::waits` | `28773e4d` |
+| `Step.turns`: it goes on | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on` | `926a954f` |
+| `Step.turns`: a seat is given up for another wait, or not | `engines/slean-rt-core/src/task_workers.rs` `Pool::lends` | `e43796a3` |
 | `Step.turns`: a session's claims are the caller's, and its tasks have no seats | `engines/slean-rt-core/src/task_workers.rs` `Pool::lets_go_of` | `b9ba62c9` |
-| `Step.getsUp`: it's told something | `engines/slean-rt-core/src/task_workers.rs` `Pool::tells` | `8d571142` |
-| `watches`: whoever gets up isn't the one that looks by the clock any more | `engines/slean-rt-core/src/task_workers.rs` `All::gets_up` | `40d9579f` |
-| `owed`, `busy`: a claim is a worker's | `engines/slean-rt-core/src/task_workers.rs` `All::takes` | `5ced38ef` |
+| `Step.getsUp`: it's told something | `engines/slean-rt-core/src/task_workers.rs` `Pool::tells` | `73246129` |
+| `watches`: whoever gets up isn't the one that looks by the clock any more | `engines/slean-rt-core/src/task_workers.rs` `All::gets_up` | `56e315e1` |
+| `owed`, `busy`: a claim is a worker's | `engines/slean-rt-core/src/task_workers.rs` `All::takes` | `ccebf725` |
 | `owed`, `busy`: a task has ended | `engines/slean-rt-core/src/task_workers.rs` `All::ends` | `ba58ecbb` |
 | `may` | `engines/slean-rt-core/src/task_workers.rs` `All::next` | `6c74ba77` |
-| `Numbers.isTight` | `engines/slean-rt-core/src/task_workers.rs` `Pool::says` | `7771ef41` |
+| `Numbers.isTight` | `engines/slean-rt-core/src/task_workers.rs` `Pool::says` | `36a5e23c` |
 | `Numbers.noSeat`; `may`; `Its.saysNo` | `engines/slean-rt-core/src/task_workers.rs` `All::has_seat` | `5e343c94` |
 | `Its.sit` | `engines/slean-rt-core/src/task_workers.rs` `All::count` | `c325f3c5` |
 | `Its.running` | `engines/slean-rt-core/src/task_queue.rs` `Queue::running` | `cbdaf6db` |
@@ -227,6 +227,9 @@ inductive Step : State → State → Prop where
   | refusedLooks {s} (o : 0 < s.others) (l : 0 < s.lookers) (n : Nat) (m : May) : Step s (looks { empties s n with others := s.others - 1, lookers := s.lookers - 1, may := m })
   /-- Or it was for one who'd leave, as another thread would have a larger stack (FR21): that one stays, and comes back. -/
   | refusedMine {s} (l : 0 < s.lookers) (o : 0 < s.others) (n : Nat) : Step s { empties s n with lookers := s.lookers - 1 }
+  /-- With the lock the worker gets this pocket, in which nothing lies, as its task begins or goes on after a wait (`has_a_pocket`). Whoever has said by then that he isn't on his way any more goes by how many pockets there were as he said it: so `n` of
+  those that have yet to look do look into this one, and the others pass it over. -/
+  | isGiven {s} (p : s.pocket = .nothing) (n : Nat) (some : n ≤ s.lookers) : Step s { s with lookers := n }
   /-- The worker puts a claim into its pocket (`owes`, `goes_on_with`), without the lock. -/
   | puts {s} (p : s.pocket = .nothing) : Step s { s with pocket := .new }
   /-- It asks after that who comes (`wakes`). Somebody does; -/
@@ -235,7 +238,7 @@ inductive Step : State → State → Prop where
   | seesToIt {s} (p : Lies) (is : p = s.pocket ∨ s.pocket = .new ∧ p = .relied) (isFree : Bool) (n : Nat) (m : May) : Step s (seesTo { s with pocket := p } isFree n m)
   /-- Its task has ended, and it goes on with what lies there (`goes_on_with`). -/
   | goesOn {s} : Step s { s with pocket := .nothing }
-  /-- One that looks on takes what lies there, and is on its way to the lock (`looks_on`). -/
+  /-- One that looks on takes what lies there, and is on its way to the lock (`looks_once`). -/
   | isTaken {s} (c : 0 < s.coming) (p : s.pocket ≠ .nothing) : Step s { s with pocket := .nothing, owed := s.owed + 1 }
   /-- One that was on its way looks after that whether anybody comes (`looks_after`). Somebody does; -/
   | findsOne {s} (l : 0 < s.lookers) (c : 0 < s.coming) : Step s { s with lookers := s.lookers - 1 }
@@ -287,6 +290,7 @@ theorem somebody_sees_to_it {s : State} (h : Reachable s) : Seen s ∧ PocketSee
     | refusedWaits _ _ r b z => exact ⟨.inr (.inr (.inr (.inr (.inr ⟨r, b, z⟩)))), .inl (by simp [empties])⟩
     | refusedLooks => exact ⟨looks_sees _, PocketSeen.looks (.inl (by simp [empties]))⟩
     | refusedMine _ o => exact ⟨.inr (.inr (.inl o)), .inl (by simp [empties])⟩
+    | isGiven p => exact ⟨owed, .inl (by simp [p])⟩
     | puts => exact ⟨owed, .inl (by simp)⟩
     | relies _ c => exact ⟨owed, .inr (.inl c)⟩
     | seesToIt => exact seesTo_sees _ _ _
@@ -359,6 +363,11 @@ theorem bug_says_it_after_the_pockets_were_emptied :
   have h := Reachable.start.step (.changes 0 0 0 .never .nothing (.inl rfl))
   have h := h.step (.looksOn (by decide) rfl rfl)
   exact ⟨_, _, _, h, by decide, .puts rfl, .relies rfl (by decide), by simp [PocketSeen, empties]⟩
+
+/-- **Control.** If whoever was on his way went by how many pockets there were before that hold of the lock, when he was asked for say, he would pass one over that was given out since and whose worker has relied on him: nobody else would look there. -/
+theorem bug_counts_the_pockets_before_it_says_so : ∃ s, Reachable s ∧ 0 < s.lookers ∧ ¬ PocketSeen { s with lookers := s.lookers - 1 } := by
+  have h := relied_on_one.step (.comes (by decide) (.sleeps (.inl rfl)))
+  exact ⟨_, h, by decide, by simp [PocketSeen, looks]⟩
 
 /-- **Control.** And if one that lies on the list of those that sleep, and finds something in a pocket, got up only where nobody had told it anything meanwhile (as was written first), that would lie there: it has done with its look, and what it
 was told is something else. -/

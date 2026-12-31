@@ -18,11 +18,11 @@ The functions that this is about, as they were when it was last read against the
 | `change`, `at_` | `engines/slean-rt-core/src/task_workers.rs` `All::changes` | `7521516c` |
 | `change`: how many compute | `engines/slean-rt-core/src/task_workers.rs` `All::count` | `c325f3c5` |
 | `change`: how one sits from now on | `engines/slean-rt-core/src/task_workers.rs` `All::sits` | `36a08f5b` |
-| `change`, `takes`: a claim is a worker's, and that's its row's turn | `engines/slean-rt-core/src/task_workers.rs` `All::takes` | `5ced38ef` |
+| `change`, `takes`: a claim is a worker's, and that's its row's turn | `engines/slean-rt-core/src/task_workers.rs` `All::takes` | `ccebf725` |
 | `change`: a task has ended | `engines/slean-rt-core/src/task_workers.rs` `All::ends` | `ba58ecbb` |
 | `change`: claims come in | `engines/slean-rt-core/src/task_workers.rs` `All::claims` | `1b3c4aa7` |
 | `inPlace` | `engines/slean-rt-core/src/task_workers.rs` `Row::puts` | `b93c4243` |
-| `t` of `inPlace`, for a worker's next one: when it was put into the pocket, or its task ended | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `fd87881b` |
+| `t` of `inPlace`, for a worker's next one: when it was put into the pocket, or its task ended | `engines/slean-rt-core/src/task_workers.rs` `Pool::goes_on_with` | `cc09d0d2` |
 | `change`, `inPlace`: one comes in that was in a pocket | `engines/slean-rt-core/src/task_workers.rs` `All::claims_one` | `c016fb93` |
 | `t` of `inPlace`: when it was put into the pocket | `engines/slean-rt-core/src/task_workers.rs` `Pocket::puts` | `116a062f` |
 | `first_is_the_next`: the first of the set | `engines/slean-rt-core/src/task_workers.rs` `All::next` | `6c74ba77` |

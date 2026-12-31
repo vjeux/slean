@@ -21,6 +21,7 @@ const SLOTS: usize = 1 << 12;
 
 /// On a line of the processors' caches of its own.
 #[repr(align(128))]
+#[derive(Default)]
 pub(crate) struct Apart<X>(pub X);
 
 struct Slot {

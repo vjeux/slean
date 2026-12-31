@@ -59,7 +59,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `Act.resolve`, of a promise that nobody holds any more | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
 | `Act.shut`, `Act.join` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `77b29a34` |
-| `Act.shut`: that it ends is said in the queue's step | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `bf05a656` |
+| `Act.shut`: that it ends is said in the queue's step | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `da1b17f3` |
 -/
 
 namespace Tasks

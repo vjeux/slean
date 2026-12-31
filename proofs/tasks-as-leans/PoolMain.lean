@@ -83,6 +83,8 @@ def byHand : List (String × Prog) := [
   ("a worker is told something while another one relies on it", { main := [.queue 2, .queue 0, .tells false], tasks := #[{ ops := [.queue 1, .forever] }, {}, {}] }),
   ("a session ends, whose task has the only seat, and one of another session waits for that", { main := [.queue 0, .until_ 0, .queue 1, .leaves 1], tasks := #[{ queue := 1, ops := [.forever] }, {}], seats := 1, most := #[1, 1] }),
   ("a session ends while something of its lies in a pocket", { main := [.queue 0, .queue 2, .leaves 1], tasks := #[{ queue := 1, ops := [.queue 1, .forever] }, { queue := 1 }, {}], most := #[1, 2] }),
+  -- the second one waits, and has no pocket then; it gets one again while somebody is on his way for what the first one has queued, and puts there what it queues
+  ("one comes back from a wait while another one is asked for, and relies on that one", { main := [.queue 0, .resolve 3], tasks := #[{ ops := [.queue 1, .queue 2, .forever] }, { ops := [.wait 3, .queue 4, .forever] }, { ops := [.forever] }, {}, {}], seats := 4, most := #[4] }),
   ("an end sets two free", { main := [.queue 0], tasks := #[{ frees := [1, 2] }, { ops := [.until_ 2] }, { ops := [.until_ 1] }] }),
   ("two ends set two free each", { main := [.queue 0, .queue 1], tasks := #[{ frees := [2, 3] }, { frees := [4] }, { ops := [.until_ 3] }, { ops := [.until_ 2] }, {}], seats := 2, most := #[2] })]
 
@@ -103,6 +105,7 @@ def forms : List (String × Form) := [
   ("control: whoever ends a session asks nobody who comes for its seats", { letsGoInSilence := true }),
   ("control: a worker that finds nothing as the process ends looks into no pocket before it leaves", { leavesPockets := true }),
   ("control: one that lies on the list and was told something meanwhile forgets the pocket", { forgetsIfTold := true }),
+  ("control: who has come goes by how many pockets there were when it was asked for", { countsEarly := true }),
   ("nobody asks for its turn where a claim waits for a seat", { neverAsks := true }),
   ("control: the same, and pockets are counted as claims", { neverAsks := true, countsPockets := true })]
 
@@ -120,7 +123,7 @@ def main (args : List String) : IO UInt32 := do
   for (name, f) in forms do
     if let some o := only then if (name.splitOn o).length < 2 then continue
     let t ← IO.monoMsNow
-    let rs := each ps fun n p => Pool.search p f (if n.startsWith "chance" then most else max most 700000)
+    let rs := each ps fun n p => Pool.search p f (if n.startsWith "chance" then most else max most 800000)
     if args.contains "sizes" then for (n, _, r) in rs do if !n.startsWith "chance" then IO.println s!"    {(r.map (·.all)).elim "too many" toString}: {n}"
     let judged : List (String × Prog × Pool.Found) := rs.filterMap fun (n, p, r) => r.map fun r => (n, p, r)
     let bad := judged.filter fun x => x.2.2.left.isSome || x.2.2.rounds.isSome
@@ -130,4 +133,8 @@ def main (args : List String) : IO UInt32 := do
       if args.contains "state" then IO.println s!"      {(repr (r.left.map (·.2))).pretty (width := 400)}\n      {(repr r.rounds).pretty (width := 400)}"
     let isControl := name.startsWith "control"
     if !isControl && !bad.isEmpty || isControl && from_ = 0 && bad.isEmpty then code := 1
+    -- (one of those written by hand that has more states than are looked at says nothing)
+    for (n, _, r) in rs do if name = "as it is" && r.isNone && !n.startsWith "chance" then
+      IO.println s!"    not judged: {n}"
+      code := 1
   return code
