@@ -620,8 +620,12 @@ impl Worker<'_> {
         self.git(&["checkout", "-q", "-f", "--detach", &point.commit])?;
         for culprit in point.without.iter().rev() {
             let who = ["-c", "user.name=cycle", "-c", "user.email=cycle@localhost"];
-            let revert = [&who[..], &["revert", "--no-edit", culprit]].concat();
-            if let Err(e) = self.git(&revert) {
+            // (a merge brings what it has beside the commit of `main` before it; of one that `main` has taken out itself there's nothing left; and no file that came
+            // since is another one renamed)
+            let revert = ["revert", "--no-commit", "-Xno-renames", "-m", "1", culprit];
+            let text = format!("without {culprit}");
+            let commit = [&who[..], &["commit", "-q", "--allow-empty", "-m", &text]].concat();
+            if let Err(e) = self.git(&revert).and_then(|_| self.git(&commit)) {
                 // (a revert that stands still there conflicts: no machine can do it, and this one is well)
                 let conflicts = self.git(&["rev-parse", "-q", "--verify", "REVERT_HEAD"]);
                 let _ = self.git(&["revert", "--abort"]);
@@ -959,6 +963,28 @@ mod tests {
             panic!("no end: {}", state.shown(clock()));
         }
 
+        /// How `row` ends on `commit` without `culprit`, asked of the machine `m1`.
+        fn without(&self, row: &str, commit: &str, culprit: &str) -> Vec<Ended> {
+            let point = search::Point {
+                commit: commit.into(),
+                without: vec![culprit.into()],
+            };
+            let job = Job::Try {
+                row: row.into(),
+                seed: None,
+                point,
+                times: 1,
+            };
+            let given = Given {
+                id: 1,
+                machine: "m1".into(),
+                job,
+                heard: 0,
+            };
+            let found = self.at("m1").runs(&given, &Mutex::new(None)).unwrap();
+            found.iter().map(|(_, said)| said.ended).collect()
+        }
+
         /// What was to be told of. (There's no program to tell it to, and so it's in the state no more.)
         fn told(&self, name: &str) -> BTreeSet<String> {
             self.at(name).store.read().unwrap().told
@@ -1044,25 +1070,34 @@ mod tests {
         let last = m.repo.at("main");
         let expected = ["lints", DEPTHS].map(|row| Machines::wrong(row, &both, &last));
         assert_eq!(m.told("m1"), BTreeSet::from_iter(expected.concat()));
-        let point = search::Point {
-            commit: last,
-            without: vec![both],
-        };
-        let job = Job::Try {
-            row: "lints".into(),
-            seed: None,
-            point,
-            times: 1,
-        };
-        let given = Given {
-            id: 1,
-            machine: "m1".into(),
-            job,
-            heard: 0,
-        };
-        let found = m.at("m1").runs(&given, &Mutex::new(None)).unwrap();
-        let ended: Vec<Ended> = found.iter().map(|(_, said)| said.ended).collect();
-        assert_eq!(ended, [Ended::Nothing]);
+        assert_eq!(m.without("lints", &last, &both), [Ended::Nothing]);
+    }
+
+    /// spec 004 FR89: a culprit that `main` has taken out itself is out, and so is a merge that brought the mistake: what the check says without them is asked.
+    #[test]
+    fn a_culprit_that_is_out_or_a_merge_can_be_taken_out() {
+        let m = Machines::new("cycle-out");
+        m.work(&["m1"]);
+        let git = |args: &[&str]| crate::commits::tests::git(&m.repo.dir(), args);
+        let push = || crate::git::out(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]);
+        let lint = m.lands("bad-lint");
+        git(&["revert", "--no-edit", "HEAD"]);
+        let depth = m.lands("bad-depth");
+        m.work(&["m1"]);
+        let last = m.repo.at("main");
+        assert_eq!(m.without("lints", &last, &lint), [Ended::Right]);
+        assert_eq!(m.without(DEPTHS, &last, &lint), [Ended::Wrong]);
+        assert_eq!(m.without(DEPTHS, &last, &depth), [Ended::Right]);
+
+        git(&["checkout", "-q", "-b", "side", "HEAD~1"]);
+        m.repo.commit("bad-lint", "a line\n", "on another branch");
+        git(&["checkout", "-q", "-"]);
+        git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
+        push().unwrap();
+        m.work(&["m1"]);
+        let merge = m.repo.at("main");
+        assert_eq!(m.without("lints", &merge, &merge), [Ended::Right]);
+        assert_eq!(m.without(DEPTHS, &merge, &merge), [Ended::Wrong]);
     }
 
     /// spec 004 FR89: what a landing's record in the store says isn't run again, and a commit reverted on `main` makes its check right.
