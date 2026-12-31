@@ -216,6 +216,49 @@ pub(crate) fn definition(symbol: &str) -> Result<usize, String> {
     Ok(led[symbol])
 }
 
+/// spec 035 FR10: where code is led to by `symbol`, the name in C of a function of Lean's own library, or of an initializer: to slean's own function of
+/// that name, unless it's one of a package that this tool hides, and else to what runs as its definition says. For the libraries by Lean's names
+/// that a user's libraries are linked with on Windows and on macOS ([`super::leans`]): each name is asked once, and any thread may ask.
+pub fn function(symbol: &str) -> Result<usize, String> {
+    // (one that initializes a module of such a package was linked with that, and brings it along: [`came_along`])
+    if let Some(m) = initialized_by(symbol).filter(|_| abi::is_a_tools(symbol)) {
+        abi::reveal_package_of(&m);
+    }
+    match sleans_own(symbol) {
+        Some(at) => Ok(at),
+        None => definition(symbol),
+    }
+}
+
+/// Where slean's own program, or its library, has `symbol`; `None` too of a function or a constant of a package that this tool hides.
+pub(super) fn sleans_own(symbol: &str) -> Option<usize> {
+    if abi::is_a_tools(symbol) && initialized_by(symbol).is_none() {
+        return None;
+    }
+    let p = slean_os::objects::symbol_of_own(&std::ffi::CString::new(symbol).ok()?);
+    (!p.is_null()).then(|| p.expose_provenance())
+}
+
+/// spec 035 FR10: the value of `symbol`, a constant of Lean's own library, as native code reads its variable: its address, and how many bytes it
+/// has there. It's slean's own variable, unless the constant is of a package that this tool hides; and `None` of one that nobody has set by now
+/// (`[init]`, in a module of such a package).
+pub fn constant(symbol: &str) -> Result<Option<(usize, usize)>, String> {
+    let leans = Library::leans()?;
+    let (c, _) = declared(&leans, symbol)
+        .or_else(|| Some((leans.env.exported_as(symbol).ok()??, true)))
+        .ok_or_else(|| format!("Lean's library has no constant `{symbol}`"))?;
+    let d = leans.env.signature(&c);
+    let d = d.ok_or_else(|| format!("Lean's library has no `{c}`"))?;
+    let bytes = super::aot::size_of(d.result_type());
+    if let Some(own) = sleans_own(symbol) {
+        return Ok(Some((own, bytes)));
+    }
+    match leans.env.has_init_attr(&c) {
+        true => Ok(None),
+        false => Ok(Some((variable(&leans, &c)?, bytes))),
+    }
+}
+
 /// What a library's code runs or reads by the symbol of a function or a constant of a package that this tool hides
 /// ([`definitions`]).
 static LED: slean_base::sync::Mutex<std::collections::BTreeMap<String, usize>> =

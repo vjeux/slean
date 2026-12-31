@@ -6,6 +6,7 @@
 //! its declarations: each function has one, and each constant that isn't a closed term.
 
 use super::aot::size_of;
+use super::plugin;
 use super::shim::LEANS_LIBRARIES;
 use crate::code::{FxMap, FxSet};
 use crate::fileenv::FileEnv;
@@ -145,6 +146,46 @@ pub fn listed(search_path: &[PathBuf]) -> Result<String, String> {
         format!("{} {is} {}\n", LEANS_LIBRARIES[e.library], e.symbol)
     };
     Ok(exported(search_path)?.into_iter().map(line).collect())
+}
+
+/// spec 035 FR10: asks for each of [`exported`]'s names as a user's library does ([`plugin::function`], [`plugin::constant`]). Says how many there are of each kind, which slean
+/// has itself and what took how long; an error where one has no answer.
+pub fn asked(search_path: &[PathBuf]) -> Result<String, String> {
+    let all = exported(search_path)?;
+    let mut said = String::new();
+    let mut none: Vec<String> = Vec::new();
+    for (what, is_function) in [("functions", true), ("constants", false)] {
+        let names = || {
+            all.iter()
+                .filter(|e| (e.is == Is::Function) == is_function)
+                .map(|e| e.symbol.as_str())
+        };
+        let sleans = names().filter(|s| plugin::sleans_own(s).is_some()).count();
+        let start = std::time::Instant::now();
+        let mut unset = 0;
+        for symbol in names() {
+            let answer = match is_function {
+                true => plugin::function(symbol).map(|_| ()),
+                false => {
+                    plugin::constant(symbol).map(|value| unset += usize::from(value.is_none()))
+                }
+            };
+            none.extend(answer.err().map(|why| format!("{symbol}: {why}")));
+        }
+        let took = start.elapsed().as_secs_f64();
+        let count = names().count();
+        said += &format!(
+            "{count} {what}, {sleans} of them slean's own, {unset} not set yet: {took:.2} s\n"
+        );
+    }
+    match none.first() {
+        None => Ok(said),
+        Some(_) => Err(format!(
+            "{said}{} without an answer:\n{}",
+            none.len(),
+            none.join("\n")
+        )),
+    }
 }
 
 #[cfg(test)]

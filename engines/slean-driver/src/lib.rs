@@ -154,6 +154,17 @@ fn set_up_a_program(frontend: fn()) {
     });
 }
 
+/// Writes what a command of xtask's has `said`, or why it couldn't. Its exit code.
+fn said(said: Result<String, String>) -> i32 {
+    match said {
+        Ok(all) => i32::from(std::io::stdout().write_all(all.as_bytes()).is_err()),
+        Err(e) => {
+            eprintln!("slean: {e}");
+            1
+        }
+    }
+}
+
 /// `--slean-library-objects DIR THERE SEARCH` (spec 035 FR50): see [`main`].
 fn library_objects(args: &[String]) -> Result<(), String> {
     let [dir, there, search] = args else {
@@ -323,16 +334,13 @@ fn run() -> i32 {
         }
         // spec 035 FR10 (`cargo xtask slean`): `--slean-library-names SEARCH`, the names that official Lean's shared libraries have of the modules in SEARCH.
         Some("--slean-library-names") if args.len() == 3 => {
-            return match slean_ir::jit::leans::listed(&[args[2].clone().into()]) {
-                Ok(all) => {
-                    use std::io::Write as _;
-                    i32::from(std::io::stdout().write_all(all.as_bytes()).is_err())
-                }
-                Err(e) => {
-                    eprintln!("slean: {e}");
-                    1
-                }
-            };
+            return said(slean_ir::jit::leans::listed(&[args[2].clone().into()]));
+        }
+        // `--slean-library-asked SEARCH`: that each of them has an answer, as a user's library asks for it: `Lean`'s modules are initialized then, `Lake`'s aren't.
+        #[cfg(feature = "slean-runtime")]
+        Some("--slean-library-asked") if args.len() == 3 => {
+            let asked = || slean_ir::jit::leans::asked(&[args[2].clone().into()]);
+            return said(slean_rt::startup::init_runtime().and_then(|()| asked()));
         }
         // spec 007 FR9: every cache under its budget now, and what no version reads removed.
         Some("gc") => {
