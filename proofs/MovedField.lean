@@ -23,8 +23,8 @@ results that are the same. So whoever learns something of a count read the field
   and neither variable moves. `Controls.another_structure`: of an object that holds no number there, nobody is told, nor of one that holds a number which
   wasn't taken. `Controls.not_noted`: were a count in an object that nobody took, two runs would end otherwise untold.
 
-The byte that a command begins at goes by the same (spec 043 FR35: `cmdPos`, which a program's `withRef` copies with the rest of its command's context): every number is one there, taken or not,
-so `State.counts` has all of them from the start.
+The byte that a command begins at goes by the same (spec 043 FR35: `cmdPos`, which a program's `withRef` copies with the rest of its command's context): every number but 0 is one there, taken or
+not, so `State.counts` has all of these from the start. (Byte 0 is the file's first command's, which is elaborated again once it moves: so where the first run has a 0, the second one has it, too.)
 
 Not here: that a function that's called does the same with the same arguments and heaps, and takes a count before it puts that somewhere (`World.call`; it's another
 function of the same kind, or Lean's own, which is watched by itself: one that goes through an object whatever it is has every field of it, and tells of that,
