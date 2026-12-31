@@ -225,10 +225,37 @@ def closed_ (F : Fun_ O) (e : Nat) (env : List Nat) (c : Now) : Res F (.value (.
     | _ => .error s!"no closed term at {c.pc}"
   else .error s!"the term {e} isn't closed"
 
+/-- What a part of the maker's comes to, but for its last instruction if that's a call: it's written as one (`commit`), or as the function's end. -/
+inductive Last (F : Fun_ O) (a : Look_) (ctx : List Frame) (c : Now) where
+  | set (o : Out F (.value a ctx) c)
+  | fn (f : Nat) (xs : List Nat) (d : Now) (mono : c.left = true → d.left = true) (ok : F.Stays d → F.Mk (.fn a ctx f xs) c d)
+  | app (y : Nat) (xs : List Nat) (d : Now) (mono : c.left = true → d.left = true) (ok : F.Stays d → F.Mk (.app a ctx y xs) c d)
+
+def Last.commit {a : Look_} {ctx : List Frame} {c : Now} : Last F a ctx c → Res F (.value a ctx) c
+  | .set o => .ok o
+  | .fn f xs d mono ok => do
+    let ⟨h⟩ ← F.puts d (.call d.n f xs)
+    .ok ⟨d.n, d.done, mono, fun st => .call (ok st) (h st).1 (h st).2⟩
+  | .app y xs d mono ok => do
+    let ⟨h⟩ ← F.puts d (.apply d.n y xs)
+    .ok ⟨d.n, d.done, mono, fun st => .apply (ok st) (h st).1 (h st).2⟩
+
+def Last.to {a : Look_} {ctx ctx' : List Frame} {c : Now} (l : Last F a ctx c) (h : ctx = ctx') : Last F a ctx' c := h ▸ l
+
+/-- The same after some steps, which write nothing. -/
+def Last.after {a a' : Look_} {ctx ctx' : List Frame} {c d : Now} (w : Walk F.B.E F.named a ctx (c.S.up F.B.t) a' ctx' (d.S.up F.B.t)) (here : d.pc = c.pc ∧ d.n = c.n ∧ d.left = c.left)
+    (l : Last F a' ctx' d) : Last F a ctx c :=
+  have e : d.place F.B.t = { pc := c.pc, n := c.n, S := d.S.up F.B.t } := by simp only [Now.place, here.1, here.2.1]
+  match l with
+  | .set o => .set ⟨o.x, o.d, fun h => o.mono (here.2.2 ▸ h), fun st => by have m := o.ok st; simp only [Fun_.Mk, e] at m; exact Mk.walk w m⟩
+  | .fn f xs d' mono ok => .fn f xs d' (fun h => mono (here.2.2 ▸ h)) fun st => by have m := ok st; simp only [Fun_.Mk, e] at m; exact Mk.walkFn w m
+  | .app y xs d' mono ok => .app y xs d' (fun h => mono (here.2.2 ▸ h)) fun st => by have m := ok st; simp only [Fun_.Mk, e] at m; exact Mk.walkApp w m
+
 /-- What the parts of the maker call one another by. -/
 structure Makers (F : Fun_ O) where
   var : (s : Nat) → (c : Now) → Res F (.var s) c
-  now : (e : Nat) → (env : List Nat) → (c : Now) → Res F (.value (.term (F.B.t.tm e) env) []) c
+  /-- `isLast`: this is what the function gives, so nobody looks at a slot behind it. (Its last call isn't written yet: it can be the function's own.) -/
+  now : (isLast : Bool) → (e : Nat) → (env : List Nat) → (c : Now) → Err (Last F (.term (F.B.t.tm e) env) [] c)
 
 /-- The variables of some slots, one after the other (`vars`). -/
 def varsBy (M : Makers F) : (ss : List Nat) → (c : Now) → Err (Outs F ss c)
@@ -263,7 +290,7 @@ def lift_ (M : Makers F) (e lams : Nat) (env : List Nat) (c : Now) : Err (Lifted
 /-- The variable of a slot where it's looked at now (`var_now`). -/
 def varNow (M : Makers F) (s : Nat) (c : Now) : Res F (.var s) c := match h : c.S.vals[s]? with
   | some (.term e env) => do
-    let o ← M.now e env c
+    let o ← (← M.now false e env c).commit
     .ok ⟨o.x, o.d.know s (.var o.x), fun h => by rw [know_left]; exact o.mono h, fun st => by
       have st' : F.Stays o.d := ⟨st.1, by rw [← know_left o.d s (.var o.x)]; exact st.2⟩
       show Rules.Mk ..
@@ -296,7 +323,7 @@ def later_ (M : Makers F) (e : Nat) (env : List Nat) (c : Now) : Res F (.value (
       .ok ⟨o.x, o.d, o.mono, fun st => w (o.ok st)⟩
     else if (F.B.idle b).isSome then F.one c (.word c.n .hole) fun h l => Rules.Mk.hole (p := c.place F.B.t) h l
     else if isAnObject F.B b && c.parts > 0 then do
-      let o ← M.now b env c
+      let o ← (← M.now false b env c).commit
       .ok ⟨o.x, o.d, o.mono, fun st => w (o.ok st)⟩
     else do
       let l ← lift_ M b 0 env c
