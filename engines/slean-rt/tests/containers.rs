@@ -367,6 +367,40 @@ fn tree_map_matches_a_model() {
     );
 }
 
+/// spec 043 FR39: of two sets, one made of the other by whatever was put into it and taken out, `added_since` tells the keys that one has and the other hasn't, in their order, each once.
+#[test]
+fn what_a_set_has_more_is_told() {
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    use slean_rt::containers::TreeSetExt;
+    let keys = |s: &TreeSet<K>| {
+        s.foldl(BTreeSet::new(), |mut all, k| {
+            all.insert(k.obj().unbox().expect("a small number"));
+            all
+        })
+    };
+    let mut all = vec![TreeSet::<K>::empty()];
+    let mut s = TreeSet::<K>::empty();
+    for (i, (ins, k, _)) in ops(12, 3000, 400).into_iter().enumerate() {
+        s = match ins {
+            true => s.insert(by_value, key(k)),
+            false => s.erase(by_value, &key(k)),
+        };
+        if i % 100 == 0 || i > 2990 {
+            all.push(s.clone());
+        }
+    }
+    for was in &all {
+        for now in &all {
+            let mut more = Vec::new();
+            now.added_since(by_value, was, |k| {
+                more.push(k.obj().unbox().expect("a small number"));
+            });
+            let expected: Vec<usize> = keys(now).difference(&keys(was)).copied().collect();
+            assert_eq!(more, expected);
+        }
+    }
+}
+
 /// spec 003 FR8: an update of a multi-threaded tree map through its only reference (an
 /// `IO.Ref`'s map, taken out of the reference) reuses its nodes in place, which become
 /// single-threaded with the value inserted; a shared map is copied, the other holder's unchanged.

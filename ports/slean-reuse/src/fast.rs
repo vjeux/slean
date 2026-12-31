@@ -101,6 +101,12 @@ impl Changed {
 
     /// Notes what `more` has beside.
     pub fn add(&mut self, more: Changed) {
+        // (a constant is a branch's alone only where it was each time that something was otherwise of it)
+        let is_a_branch_s =
+            |of: &Changed, name: &Fp| !of.consts.contains_key(name) || of.nested.contains(name);
+        let both = self.nested.union(&more.nested).copied();
+        let nested = both.filter(|n| is_a_branch_s(self, n) && is_a_branch_s(&more, n));
+        let nested: HashSet<Fp> = nested.collect();
         more.consts
             .iter()
             .for_each(|(name, part)| self.constant(*name, *part));
@@ -118,7 +124,7 @@ impl Changed {
                 _ => *all = None,
             }
         }
-        self.nested.extend(more.nested);
+        self.nested = nested;
         self.branches.extend(more.branches);
         self.realized.extend(more.realized);
         self.answers.extend(more.answers);
@@ -219,6 +225,10 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Source | Read::IoFile { .. } | Read::Volatile => true,
         // [`slean_record::cells::moved`] looks at the cells.
         Read::Global { .. } => false,
+        // Asked where nobody has any ([`super::given`]).
+        Read::InfoTrees => false,
+        // (`Volatile` is noted with it)
+        Read::Whole => false,
     }
 }
 

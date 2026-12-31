@@ -41,7 +41,7 @@ unsafe extern "C-unwind" fn until_canceled(_: *mut lean_object) -> *mut lean_obj
 /// The one of a builtin initializer's that's no registry.
 static CACHE: AtomicUsize = AtomicUsize::new(0);
 
-/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `W`: a registry; `S`: shared in a context); `a`, `c`, `t` or
+/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `R`, `W`: a registry; `S`: shared in a context); `a`, `c`, `t` or
 /// `f` (asked for its state, changed, taken, freed; the letter in capitals: of a task made in a context).
 static TOLD: Mutex<Vec<(char, usize)>> = Mutex::new(Vec::new());
 
@@ -78,7 +78,7 @@ fn quiet(r: *mut lean_object) {
 #[test]
 fn shared_cells_are_told_of() {
     set_hooks(Hooks {
-        read: |c| tell('r', c),
+        read: |c, registry| tell(if registry { 'R' } else { 'r' }, c),
         written: |c, registry| tell(if registry { 'W' } else { 'w' }, c),
         is_a_cache: |c| c == CACHE.load(Relaxed),
         shared: |c| tell(if CONTEXT.get() == 0 { 's' } else { 'S' }, c),
@@ -144,10 +144,14 @@ fn shared_cells_are_told_of() {
             a_builtin_made(value);
         }
     }
-    for (cell, writes) in [(registry, 'W'), (held, 'W'), (cache, 'w')] {
+    for (cell, [read, writes]) in [
+        (registry, ['R', 'W']),
+        (held, ['R', 'W']),
+        (cache, ['r', 'w']),
+    ] {
         compiled(cell);
         let writes = [(writes, id(cell)); 3];
-        assert_eq!(told(), [&[('r', id(cell))][..], &writes].concat());
+        assert_eq!(told(), [&[(read, id(cell))][..], &writes].concat());
         quiet(cell);
         assert_eq!(told(), writes[1..]);
     }

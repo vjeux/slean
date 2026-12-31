@@ -1,5 +1,5 @@
 -- lsp-edits: module ByOtherWays
--- spec 043 FR41: a command changes the environment by one of Lean's functions that no step of the journal is for. What comes of it is in the environment, and nobody can do it again.
+-- spec 043 FR39, FR41: a command changes the environment by one of Lean's functions that no step of the journal is for. What comes of it is in the environment, and nobody can do it again.
 import Lean
 open Lean Elab Command Meta
 unsafe def lakesImpl (env : Environment) (c : ConstantInfo) : CoreM Environment := do

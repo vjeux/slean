@@ -71,6 +71,8 @@ pub struct PackMat {
     at_import: u32,
     /// Whether it's a thread's own ([`own_pack`]), and not an import's.
     is_own: bool,
+    /// Whether its objects are those of the run that reads it, as if that had made them itself: a program may write into them, and nobody closes them.
+    is_the_runs: bool,
 }
 
 /// spec 017 FR83: the region of the pack at `path`, the process's one. `None`: its terms are all made at the import, and the log says why.
@@ -221,6 +223,26 @@ type Sizes = [usize; 10];
 const VALUES: usize = 5;
 
 impl Memo {
+    /// One whose objects are the run's own, for a pack with so many rows.
+    fn of_the_run(sizes: Sizes) -> Memo {
+        fn table<T: Value>(len: usize) -> Table<T> {
+            Table::Run(Lazy::new(len))
+        }
+        Memo {
+            strs: table(sizes[0]),
+            nats: table(sizes[1]),
+            names: table(sizes[2]),
+            levels: table(sizes[3]),
+            exprs: table(sizes[4]),
+            values: table(sizes[VALUES]),
+            consts: table(sizes[6]),
+            level_lists: table(sizes[7]),
+            mdatas: table(sizes[8]),
+            syntax: table(sizes[9]),
+            ..Memo::default()
+        }
+    }
+
     /// Empties it, and lets go of every reference that it held without releasing it.
     fn clear(&mut self) {
         self.strs.clear();
@@ -1071,6 +1093,8 @@ pub fn first_entry(entries: LArray<Obj>) -> Option<Obj> {
 enum Table<T: lean_obj::Value> {
     Local(Lazy<T>),
     Shared(Arc<Shared<T>>),
+    /// The run's own ([`PackMat::is_the_runs`]): its objects stay in the memory where they were made.
+    Run(Lazy<T>),
 }
 
 impl<T: lean_obj::Value> Default for Table<T> {
@@ -1083,7 +1107,7 @@ impl<T: lean_obj::Value> Table<T> {
     #[inline(always)]
     fn get(&self, i: usize) -> Option<T> {
         match self {
-            Table::Local(l) => l.get(i).and_then(|s| s.as_ref()).cloned(),
+            Table::Local(l) | Table::Run(l) => l.get(i).and_then(|s| s.as_ref()).cloned(),
             Table::Shared(s) => s.get(i),
         }
     }
@@ -1091,7 +1115,7 @@ impl<T: lean_obj::Value> Table<T> {
     #[inline(always)]
     fn has(&self, i: usize) -> bool {
         match self {
-            Table::Local(l) => l.get(i).is_some_and(Option::is_some),
+            Table::Local(l) | Table::Run(l) => l.get(i).is_some_and(Option::is_some),
             Table::Shared(s) => s.0.get(i).is_some(),
         }
     }
@@ -1099,29 +1123,31 @@ impl<T: lean_obj::Value> Table<T> {
     /// Row `i`'s object `v` stored, persistent: the object the row holds now (a shared table's row another
     /// thread stored first keeps that thread's).
     fn set(&mut self, i: usize, v: T) -> T {
-        match self {
-            Table::Local(l) => {
-                let v = T::from_obj(v.into_obj().kept());
-                if let Some(slot) = l.get_mut(i) {
-                    *slot = Some(v.clone());
-                }
-                v
+        let (l, v) = match self {
+            Table::Local(l) => (l, T::from_obj(v.into_obj().kept())),
+            Table::Shared(s) => return s.set(i, v),
+            Table::Run(l) => {
+                v.as_obj().mark_persistent();
+                (l, v)
             }
-            Table::Shared(s) => s.set(i, v),
+        };
+        if let Some(slot) = l.get_mut(i) {
+            *slot = Some(v.clone());
         }
+        v
     }
 
     /// `f(row, address)` for each row whose object it holds (spec 017 FR54).
     fn for_each_built(&self, f: impl FnMut(usize, usize)) {
         match self {
-            Table::Local(l) => l.for_each_built(f),
+            Table::Local(l) | Table::Run(l) => l.for_each_built(f),
             Table::Shared(s) => s.built_in(0..s.0.chunks(), f),
         }
     }
 
     /// ([`Lazy::clear`]; a shared one is for whoever has it still.)
     fn clear(&mut self) {
-        if let Table::Local(l) = self {
+        if let Table::Local(l) | Table::Run(l) = self {
             l.clear();
         }
     }
@@ -1556,6 +1582,7 @@ impl PackMat {
             region,
             at_import,
             is_own: !allow_shared,
+            is_the_runs: false,
         })
     }
 
@@ -1571,6 +1598,9 @@ impl PackMat {
             built: Vec::new(),
             vscratch: Default::default(),
         };
+        if self.is_the_runs {
+            return f(&mut b);
+        }
         let of = made_of(&self.pack.key());
         if self.is_own && slean_rt::for_good::is_there() {
             return slean_rt::making::makes(of, || f(&mut b));
@@ -1845,6 +1875,27 @@ pub fn read_code(path: &Path, count: usize) -> Option<Result<Parts, IoError>> {
         Ok(parts)
     };
     is_pack_file(path).then(read)
+}
+
+/// spec 043 FR39: what `slean_olean_abi::externs::beside_a_module` made `pack` of.
+pub fn beside_a_module(pack: Pack) -> Result<ModuleData, Error> {
+    let pack = Arc::new(pack);
+    // (it's in no file of its own, and its terms are all made now, in the run's own memory: nobody could write into pages that are made when somebody reads them, or where a pack's
+    // rows go for good)
+    let mat = PackMat::with_region(Path::new(""), pack, false, None.into());
+    let mut mat = mat.map_err(|e| {
+        let why = slean_init::system::init::system::io_error::to_string(e);
+        bad(why.as_str().to_owned())
+    })?;
+    mat.is_the_runs = true;
+    mat.memo = std::cell::RefCell::new(Memo::of_the_run(sizes_of(&mat.pack)?));
+    let parts = mat.parts_of(0, false, 1);
+    Rc::new(mat).done();
+    let parts = parts?;
+    let first = parts
+        .get(0)
+        .ok_or_else(|| bad("nothing is kept there".into()))?;
+    Ok(first.fst().clone())
 }
 
 /// The parts of the one module in the pack at `path`, one of `profile`.
@@ -2147,6 +2198,10 @@ impl Builder<'_> {
 
     /// Whether the entries of the extension that name `n` of the pack names wait (memoized by id).
     fn waits(&mut self, n: u32) -> Result<bool, Error> {
+        if self.of.is_the_runs {
+            // (another builder would make them, for whoever reads them)
+            return Ok(false);
+        }
         if let Some(&waits) = self.m.waits.get(&n) {
             return Ok(waits);
         }

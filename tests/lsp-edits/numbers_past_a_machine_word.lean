@@ -1,4 +1,4 @@
--- spec 043 FR41: a type that says a number from 2^64 on, and one over a definition that unfolds to another type now. What the kernel makes of either is known again.
+-- spec 043 FR39: a type that says a number from 2^64 on, and one over a definition that unfolds to another type now. What the kernel makes of either is known again.
 def Over (α : Type) : Type := α
 theorem between : 1 = 1 := rfl
 inductive Big : Nat → Type where

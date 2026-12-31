@@ -3,7 +3,8 @@
 //! A run records what each of its commands reads. Slean-lean's elaborator asks here, once it's through the edited commands, which of those below them read nothing that's otherwise now ([`splice`]).
 //! These are given back as the earlier run left them, moved onto the new text ([`rebase`]). What `--incr-save` keeps for that is a file of its own ([`snapshot`]).
 //!
-//! What each command did to the environment is also written down where it's asked for ([`check`]), as calls that can be made again ([`journal`]).
+//! `lake build` has another run's results in the module's own file alone ([`file`]), in which nothing has an address: there a command is given back by doing again what it did to the environment
+//! ([`journal`]), whose constants the kernel checks as it checks any other ([`given`]).
 //!
 //! And there are the proofs that an earlier run found, for whoever asks for that ([`proofs`], spec 017 FR48).
 
@@ -11,9 +12,12 @@
 #![forbid(unsafe_code)]
 
 mod answers;
+pub mod cells;
 mod check;
 pub mod fast;
 pub mod fast_report;
+mod file;
+mod given;
 mod journal;
 pub mod lean;
 pub mod left;
@@ -44,11 +48,25 @@ pub fn install() {
     });
     commands::is_done_by({
         use check::{compares, ends, is_compared, writes_down};
+        use given::*;
         commands::Keeper {
+            begins,
             ends,
+            is_kept,
+            is_through,
+            nobody_goes_on,
             writes_down,
             is_compared,
             compares,
+            given,
+            goes_on_here,
+            lints,
+            runs_behind,
+            wrote_cells,
+            looks_at_trees,
+            has_looked_at_trees,
+            speaks,
         }
     });
+    slean_rt::runs::before_an_effect(given::before_an_effect);
 }

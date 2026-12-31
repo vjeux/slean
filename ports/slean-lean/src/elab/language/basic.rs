@@ -393,6 +393,14 @@ impl<'a> Report<'a, '_> {
     /// The snapshot at this place: none where the end comes before.
     fn waits_for(&mut self, task: &'a LTask<SnapshotTree>) -> Option<&'a SnapshotTree> {
         if self.last.is_none() {
+            // (spec 043 FR39: a run that keeps its commands has their linters wait for each other, and one of them may do what a proof further up waits for)
+            if crate::reuse::commands::is_kept() {
+                while task
+                    .get_to_report_while_somebody_goes_on(&self.reporting)
+                    .is_none()
+                    && crate::reuse::commands::nobody_goes_on()
+                {}
+            }
             if let Some(there) = task.get_to_report(&self.reporting) {
                 return Some(there);
             }
@@ -775,7 +783,7 @@ mod leftover_paps {
 }
 
 /// The empty trace state (`{}`).
-pub(crate) fn trace_state_default() -> TraceState {
+pub fn trace_state_default() -> TraceState {
     use lean_types::lean::util::trace::TraceStateApi;
     TraceState::mk(
         0,

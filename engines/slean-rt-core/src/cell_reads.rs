@@ -20,11 +20,12 @@ use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-/// Who is told of the accesses: each gets the cell's address.
+/// Who is told of the accesses: each gets the cell's address, and `read` and `written` whether it is a registry, one that a builtin
+/// initializer made ([`a_builtin_made`]) and slean's ports read.
 pub struct Hooks {
     /// The cell is about to be read.
-    pub read: fn(usize),
-    /// The cell was written; whether it is a registry, one that a builtin initializer made ([`a_builtin_made`]) and slean's ports read.
+    pub read: fn(usize, bool),
+    /// The cell was written.
     pub written: fn(usize, bool),
     /// Whether the cell of a builtin initializer's, by the address that the program has for it, is no registry: it keeps what somebody has worked out.
     pub is_a_cache: fn(usize) -> bool,
@@ -74,7 +75,7 @@ pub(crate) unsafe fn read(r: b_lean_obj_arg) {
         unsafe {
             let cell = crate::session::cell_of(r);
             if ref_maybe_mt(cell) && !crate::task_reads::in_port() {
-                (hooks.read)(cell as usize);
+                (hooks.read)(cell as usize, is_a_registry(r, hooks));
             }
         }
     }

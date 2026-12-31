@@ -14,7 +14,7 @@
 //! that it cancels, a lock that it takes, a SAT solver. Its state is the cell's value.
 
 use crate::{CURRENT, Fp, OWN, PerSession, Read, Recording, record, record_with, unwrote, wrote};
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt_core::cell_reads::Stateful;
 
 /// What was written of the cells no command being recorded made, in a session.
@@ -25,6 +25,8 @@ struct Cells {
     /// The number of the last frame made when a builtin registry (which slean's ports read,
     /// telling no one) was last written.
     registries: u64,
+    /// Those of the builtin initializers that compiled code read or wrote.
+    builtin: FxHashSet<u64>,
     /// How many of these writes commands being recorded made.
     by_commands: u64,
     /// Whose each cell is: the number of the frame it became shared in ([`shared`]).
@@ -33,6 +35,8 @@ struct Cells {
     written_by_others: FxHashMap<u64, u64>,
     /// How often each frame (0: none) has taken a lock more than it freed it, where that isn't 0 ([`lock`]).
     taken: FxHashMap<(u64, u64), i64>,
+    /// `written` as the initializers left it, before the file's first command ([`begin_file`]).
+    before: FxHashMap<u64, u64>,
 }
 
 static CELLS: PerSession<Cells> = PerSession::new();
@@ -65,10 +69,19 @@ pub fn shared(cell: usize) {
 
 /// Compiled code is about to read the cell: a read of the command's, unless it made the cell. (Also
 /// where the reads of an extension's state are off, [`crate::unrecorded`]: whoever turned them off
-/// records those itself, and knows nothing of what the code it runs does with cells.)
-pub fn read(cell: usize) {
+/// records those itself, and knows nothing of what the code it runs does with cells.) `builtin`: whether it's one of the
+/// builtin initializers'.
+pub fn read(cell: usize, builtin: bool) {
     if !its_commands(cell) {
-        record_with(key(cell), || times_written(cell as u64));
+        let times = || {
+            CELLS.with(|c| {
+                if builtin {
+                    c.builtin.insert(cell as u64);
+                }
+                c.written.get(&(cell as u64)).copied().unwrap_or(0)
+            })
+        };
+        record_with(key(cell), || times() as Fp);
     }
 }
 
@@ -92,7 +105,10 @@ fn its_commands(cell: usize) -> bool {
 pub fn written(cell: usize, registry: bool) {
     let by_command = write(cell, false);
     if registry && by_command.is_some() {
-        CELLS.with(|c| c.registries = crate::frames_made());
+        CELLS.with(|c| {
+            c.registries = crate::frames_made();
+            c.builtin.insert(cell as u64);
+        });
     }
 }
 
@@ -155,7 +171,7 @@ pub fn asked(o: Stateful) {
     {
         match o.task {
             true => record(Read::Volatile, 0),
-            false => read(o.address),
+            false => read(o.address, false),
         }
     }
 }
@@ -185,6 +201,40 @@ pub fn lock(o: Stateful, taken: bool) {
     if (before == 0) != (now == 0) {
         write(o.address, now == 0);
     }
+}
+
+/// The initializers of the file's imports have run, and its first command is about to.
+pub fn begin_file() {
+    CELLS.with(|c| c.before.clone_from(&c.written));
+}
+
+/// How often the file's commands have written the cell by now.
+pub fn written_since(cell: u64) -> u64 {
+    CELLS.with(|c| {
+        let of = |all: &FxHashMap<u64, u64>| all.get(&cell).copied().unwrap_or(0);
+        of(&c.written).wrapping_sub(of(&c.before))
+    })
+}
+
+/// Whether one that `of` says yes to was written since then.
+pub fn any_written_since(of: impl Fn(u64) -> bool) -> bool {
+    let written: Vec<u64> = CELLS.with(|c| {
+        let before = |cell| c.before.get(cell).copied().unwrap_or(0);
+        let written = c.written.iter().filter(|(cell, n)| before(cell) != **n);
+        written.map(|(cell, _)| *cell).collect()
+    });
+    written.into_iter().any(of)
+}
+
+/// Whether the cell is one that a builtin initializer made.
+pub fn is_builtin(cell: u64) -> bool {
+    CELLS.with(|c| c.builtin.contains(&cell))
+}
+
+/// How often they had when `times` was read there ([`Read::Global`]).
+pub fn times_since(cell: u64, times: Fp) -> u64 {
+    let before = CELLS.with(|c| c.before.get(&cell).copied().unwrap_or(0));
+    (times as u64).wrapping_sub(before)
 }
 
 fn times_written(cell: u64) -> Fp {
@@ -257,9 +307,9 @@ mod tests {
             let (mine, theirs) = (0x1000_usize, 0x2000_usize);
             let ((), reader) = crate::recording(|| {
                 shared(mine);
-                read(mine);
+                read(mine, false);
                 written(mine, false);
-                read(theirs);
+                read(theirs, false);
             });
             assert_eq!(reader.reads, [(key(theirs), 0)]);
             assert!(!reader.wrote_a_cell());
@@ -270,7 +320,7 @@ mod tests {
             assert!(moved(&reader, false).is_some());
             // Another process's recording, now that a command of this one wrote a cell.
             assert!(moved(&reader, true).is_some());
-            let ((), again) = crate::recording(|| read(theirs));
+            let ((), again) = crate::recording(|| read(theirs, false));
             assert_eq!(moved(&again, false), None);
             // It read what a write left there, which this process never saw.
             assert_eq!(
@@ -283,10 +333,10 @@ mod tests {
             // The inner frame's own cell is the outer's too, and the outer's is another's to the inner.
             let (inner, outer) = crate::recording(|| {
                 crate::recording(|| shared(0x3000));
-                read(0x3000);
+                read(0x3000, false);
                 shared(mine);
-                let ((), inner) = crate::recording(|| read(mine));
-                read(mine);
+                let ((), inner) = crate::recording(|| read(mine, false));
+                read(mine, false);
                 inner
             });
             assert!(outer.reads.is_empty());
@@ -294,7 +344,7 @@ mod tests {
             // Reads of an extension's state being off does not hide a cell's.
             let ((), rec) = crate::recording(|| {
                 crate::unrecorded(|| {
-                    read(theirs);
+                    read(theirs, false);
                     written(theirs, false);
                 });
             });

@@ -1,0 +1,95 @@
+-- lsp-edits: module ByModifyGet
+-- `modifyGet`, `modify` and `swap` read a cell as `get` does: a command and a linter that go by nothing else than what they give.
+import Lean
+open Lean Elab Command
+initialize seen : IO.Ref Nat ← IO.mkRef 0
+initialize names : IO.Ref (Array Name) ← IO.mkRef #[]
+def third : Linter where
+  name := `third
+  run := fun stx => do
+    if stx.getKind == ``Parser.Command.declaration then
+      let n ← seen.modifyGet fun n => (n + 1, n + 1)
+      if n % 3 == 0 then logInfoAt stx m!"number {n}"
+initialize addLinter third
+initialize count : IO.Ref Nat ← IO.mkRef 0
+elab "counts" : command => do let n ← count.modifyGet fun n => (n + 1, n + 1); logInfo m!"{n} so far"
+elab "adds " n:num : command => count.modify (· + n.getNat)
+elab "swaps " n:num : command => do logInfo m!"it was {← count.swap n.getNat}"
+elab "defines " x:ident : command => do
+  let n ← count.modifyGet fun n => (n, n)
+  elabCommand (← `(def $x : Nat := $(quote n)))
+elab "noted " n:num : command => do
+  for _ in [0:20000] do
+    if (← seen.get) ≥ n.getNat then return
+    IO.sleep 1
+  throwError "nobody notes {n.getNat}"
+-- lsp-edits: first version
+import ByModifyGet
+-- lsp-edits: after the same edits
+theorem a1 : 1 = 1 := rfl
+noted 1
+theorem a2 : 1 = 1 := rfl
+noted 2
+theorem a3 : 1 = 1 := rfl
+noted 3
+theorem a4 : 1 = 1 := rfl
+noted 4
+theorem a5 : 1 = 1 := rfl
+noted 5
+theorem a6 : 1 = 1 := rfl
+adds 1
+counts
+swaps 5
+defines d
+#print d
+-- lsp-edits: next version
+import ByModifyGet
+-- lsp-edits: after the same edits
+theorem a1 : 1 = 1 := rfl
+noted 1
+theorem a2 : 1 = 1 := rfl
+noted 2
+theorem a4 : 1 = 1 := rfl
+noted 3
+theorem a5 : 1 = 1 := rfl
+noted 4
+theorem a6 : 1 = 1 := rfl
+adds 2
+counts
+swaps 5
+defines d
+#print d
+-- lsp-edits: next version
+import ByModifyGet
+-- lsp-edits: after the same edits
+theorem a1 : 1 = 1 := rfl
+noted 1
+theorem a2 : 1 = 1 := rfl
+noted 2
+theorem a4 : 1 = 1 := rfl
+noted 3
+theorem a5 : 1 = 1 := rfl
+noted 4
+theorem a6 : 1 = 1 := rfl
+adds 2
+counts
+swaps 7
+defines d
+#print d
+-- lsp-edits: next version
+import ByModifyGet
+-- lsp-edits: after the same edits
+theorem a1 : 1 = 1 := rfl
+noted 1
+theorem a4 : 1 = 1 := rfl
+noted 2
+theorem a5 : 1 = 1 := rfl
+noted 3
+theorem a6 : 1 = 1 := rfl
+adds 2
+counts
+adds 3
+swaps 7
+adds 1
+defines d
+#print d

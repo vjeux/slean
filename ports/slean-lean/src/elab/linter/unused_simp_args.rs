@@ -45,6 +45,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
     {
         return Ok(());
     }
+    crate::env::raw_fields::looked_at_info_trees();
     let pa_trees = m.with_state(|st| st.info_state().trees().clone());
     // spec 023 FR8: read `UnusedSimpArgsInfo` entries from the shared single-pass command summary.
     let summary = crate::elab::linter::info_summary::get_or_build(&pa_trees);
