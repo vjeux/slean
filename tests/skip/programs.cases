@@ -1506,7 +1506,7 @@ run_cmd do logInfo m!"{← System.FilePath.isDir "nowhere"}"
 theorem a2 : True := trivial
 
 --! case a program: whether the directory is there, in which a file is written
---! needn't
+--! kept
 --! file A.lean
 theorem a : True := trivial
 --! file B.lean

@@ -2,7 +2,7 @@
 //! thread's `errno` cell, descriptors made close-on-exec and non-blocking, and zero-initialized C
 //! structs.
 
-use core::ffi::{c_int, c_void};
+use core::ffi::c_int;
 
 /// The calling thread's `errno` cell (`__errno_location` on Linux, `__error` on Darwin, `_errno`
 /// on Windows UCRT).
@@ -114,20 +114,6 @@ pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int
     Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
 }
 
-/// A new empty file, open for reading and writing, that no path names and that goes with its last
-/// descriptor: in memory on Linux (`memfd_create`), so that neither a full disk nor a temporary
-/// directory that cannot be written stops it.
-#[cfg(target_os = "linux")]
-pub(crate) fn unnamed_file() -> std::io::Result<std::fs::File> {
-    // SAFETY: a NUL-terminated literal, for the file's name in /proc; no other memory passes.
-    let fd = unsafe { libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: a fresh descriptor nothing else owns.
-    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
-}
-
 /// A new directory named after `template` (as [`make_temp_file`]'s; `mkdtemp`): the `errno` of a
 /// failure.
 #[cfg(unix)]
@@ -150,12 +136,12 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
         let rest = &mut buf[done..];
         #[cfg(target_os = "linux")]
         // SAFETY: `getrandom` writes at most `rest.len()` bytes, into `rest`.
-        let n = unsafe { libc::getrandom(rest.as_mut_ptr() as *mut c_void, rest.len(), 0) };
+        let n = unsafe { libc::getrandom(rest.as_mut_ptr().cast(), rest.len(), 0) };
         #[cfg(target_os = "macos")]
         let n = {
             let k = rest.len().min(256);
             // SAFETY: `getentropy` writes `k` (at most 256) bytes, into `rest`.
-            if unsafe { libc::getentropy(rest.as_mut_ptr() as *mut c_void, k) } == 0 {
+            if unsafe { libc::getentropy(rest.as_mut_ptr().cast(), k) } == 0 {
                 k as isize
             } else {
                 -1

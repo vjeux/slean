@@ -435,7 +435,7 @@ pub(crate) fn write_entry(
     }
     let contents = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
     if overwrite {
-        slean_init::system::init::system::io::write_file(&file, &contents).map(|_| ())
+        crate::util::io::write_text(&file, &contents)
     } else {
         crate::util::io::write_file_if_new(&file, &contents)
     }
@@ -2665,10 +2665,7 @@ pub fn download_revision_outputs_q(
             return Ok(LOption::none());
         };
         lg.io(crate::util::io::create_parent_dirs(p.clone()))?;
-        lg.io(slean_init::system::init::system::io::write_file(
-            &p,
-            &LString::new(&contents),
-        ))?;
+        lg.io(crate::util::io::write_text(&p, &LString::new(&contents)))?;
         load(&lg, &p)
     })();
     lio_ret(r)

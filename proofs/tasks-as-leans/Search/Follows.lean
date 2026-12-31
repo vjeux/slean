@@ -30,24 +30,24 @@ def follows (n : Nat) (ops : List Op) (most : Nat) (search : Nat := 4000) : Opti
   let s := slean n ops
   let mut seen : Std.HashSet String := {}
   let mut todo := #[s]
-  seen := seen.insert (keyLine s)
+  seen := seen.insert (keyRing s)
   let mut at_ := 0
   let mut (steps, bad, longest) := (0, 0, 0)
   let mut first := none
   while h : at_ < todo.size do
     let s := todo[at_]
     at_ := at_ + 1
-    if overLine s then continue
-    let a := s.abs prog
+    if overRing s then continue
+    let a := s.s.abs prog
     for (_, s') in nexts s do
       steps := steps + 1
-      let b := s'.abs prog
+      let b := s'.s.abs prog
       match related a b search with
       | some n => longest := max longest n
       | none =>
         bad := bad + 1
-        if first.isNone then first := some (keyLine s, keyLine s', key a ++ "  ->  " ++ key b)
-      let k := keyLine s'
+        if first.isNone then first := some (keyRing s, keyRing s', key a ++ "  ->  " ++ key b)
+      let k := keyRing s'
       if !seen.contains k then
         if seen.size ≥ most then return none
         seen := seen.insert k

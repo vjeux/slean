@@ -167,6 +167,9 @@ pub trait ReduceCtx: Sized {
     /// fact is cached by its terms alone and no question declines on one.
     const MVARS: bool = false;
 
+    /// What the loader decodes a constant from ([`crate::checker::Loads`]): nothing where there's none.
+    type Object;
+
     /// What the reductions go by, all of it: the key of what is kept of them ([`crate::facts::FactKey`]).
     fn rules(&self) -> crate::facts::Rules;
 

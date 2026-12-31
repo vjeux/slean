@@ -18,7 +18,7 @@ pub fn char_quote(c: char) -> LString {
 /// `String.quote s`: `s` as a string literal.
 #[lean_obj::lean_export("String.quote")]
 pub fn string_quote(s: LString) -> LString {
-    LString::new(&quote::string(s.as_str()))
+    LString::new(&quote::string(&slean_rt::string::read(&s)))
 }
 
 /// `Nat.reprFast n`: the decimal digits of `n`, those of 0 to 127 from Lean's own table of them.
@@ -265,10 +265,10 @@ pub fn prod_repr(
     use crate::core_data::init::data::format::basic::bracket;
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::{List, ListApi as _, ProdApi as _};
-    let first = repr_with(repr_a.as_obj(), p.fst().clone());
+    let (a, b) = p.into_pair();
+    let first = repr_with(repr_a.as_obj(), a);
     let init = lean_obj::Obj::new_ctor(1, [first, lean_obj::Obj::boxed(0)], 0).finish();
-    let parts =
-        lean_obj::closure::Closure::cast_ref(tuple_b.as_obj()).apply2(p.snd().clone(), init);
+    let parts = lean_obj::closure::Closure::cast_ref(tuple_b.as_obj()).apply2(b, init);
     let parts: Vec<Format> = List::<Format>::from_obj(parts).iter().cloned().collect();
     let sep = Format::append(Format::text(LString::new(",")), Format::line());
     let mut it = parts.into_iter().rev();

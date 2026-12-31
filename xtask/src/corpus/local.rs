@@ -1,8 +1,10 @@
 //! spec 040 FR113: packages built from what this machine has. Their sources come from Git repositories on its disks, and
-//! Mathlib as the reference built it there. Nothing is fetched.
+//! Mathlib as the reference built it there. Nothing is fetched, but by [`mirror`], on a machine with a network for one without.
 
+use super::manifest::{Package, sanitize};
 use super::prepare::{cow_copy, remove};
 use crate::release::git;
+use crate::util::par_map;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -121,6 +123,78 @@ pub fn kept(dir: &Path, commit: &str) -> (Vec<PathBuf>, Option<PathBuf>) {
     (there("repositories").into_iter().collect(), mathlib)
 }
 
+/// The commits wanted of each repository, by its URL.
+type Wanted = BTreeMap<String, Vec<String>>;
+
+fn wanted(commits: impl IntoIterator<Item = (String, String)>) -> Wanted {
+    let mut by_url = Wanted::new();
+    for (url, rev) in commits {
+        let revs = by_url.entry(url).or_default();
+        if !revs.contains(&rev) {
+            revs.push(rev);
+        }
+    }
+    by_url
+}
+
+/// Where [`mirror`] puts the repository at `url` in `dir`.
+fn mirrored(dir: &Path, url: &str) -> PathBuf {
+    let place = url.split_once("://").map_or(url, |(_, place)| place);
+    dir.join(sanitize(place.trim_start_matches('/')))
+}
+
+/// Fetches those of `wanted` into `dir` that aren't there, each commit without its history.
+fn fetch_into(dir: &Path, wanted: &Wanted, jobs: usize) -> Result<(), String> {
+    let of_one = |(url, revs): &(&String, &Vec<String>)| -> Result<(), String> {
+        let at = mirrored(dir, url);
+        std::fs::create_dir_all(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        git(&at, &["init", "--quiet", "--bare"])?;
+        let lacks =
+            |rev: &&String| git(&at, &["cat-file", "-e", &format!("{rev}^{{commit}}")]).is_err();
+        let lacking: Vec<&str> = revs.iter().filter(lacks).map(String::as_str).collect();
+        if lacking.is_empty() {
+            return Ok(());
+        }
+        let fetch = ["fetch", "--quiet", "--depth", "1", url];
+        git(&at, &[&fetch[..], &lacking].concat()).map(drop)
+    };
+    let all: Vec<(&String, &Vec<String>)> = wanted.iter().collect();
+    par_map(&all, jobs, of_one).into_iter().collect()
+}
+
+/// Fetches into `dir` what `packages` need, for a machine that has no network ([`kept`]): each one's own commit, and those of the packages that its `lake-manifest.json` names. Without
+/// Mathlib, which such a machine has as the reference built it. Returns how many commits these are.
+pub fn mirror(packages: &[Package], dir: &Path, jobs: usize) -> Result<usize, String> {
+    let own = wanted(packages.iter().map(|p| (p.url.clone(), p.rev.clone())));
+    fetch_into(dir, &own, jobs)?;
+    let mut named = Vec::new();
+    for p in packages {
+        let at = mirrored(dir, &p.url);
+        let manifest = Path::new(p.subdir.as_deref().unwrap_or("")).join("lake-manifest.json");
+        let manifest = manifest.to_string_lossy();
+        if git(&at, &["ls-tree", "--name-only", &p.rev, "--", &manifest])?.is_empty() {
+            continue;
+        }
+        let text = git(&at, &["show", &format!("{}:{manifest}", p.rev)])?;
+        let v: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{}: {manifest}: {e}", p.name))?;
+        for q in v["packages"].as_array().into_iter().flatten() {
+            let field = |k: &str| q[k].as_str().map(str::to_string);
+            if let (Some(url), Some(rev)) = (field("url"), field("rev"))
+                && q["name"] != "mathlib"
+            {
+                named.push((url, rev));
+            }
+        }
+    }
+    let named = wanted(named);
+    fetch_into(dir, &named, jobs)?;
+    let both = own.into_iter().chain(named);
+    let all =
+        wanted(both.flat_map(|(url, revs)| revs.into_iter().map(move |rev| (url.clone(), rev))));
+    Ok(all.values().map(Vec::len).sum())
+}
+
 /// Adds the Git repository at `dir`, or those up to `depth` directories below it, to `out`.
 fn repositories_in(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if dir.join(".git").exists() || (dir.join("HEAD").is_file() && dir.join("objects").is_dir()) {
@@ -153,6 +227,65 @@ mod tests {
         std::fs::create_dir_all(&mathlib).unwrap();
         assert_eq!(kept(&d, &one), (vec![repositories.clone()], Some(mathlib)));
         assert_eq!(kept(&d, &other), (vec![repositories], None));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 040 FR113: what a machine with a network fetches for one without: each package's commit and those that its manifest names, but
+    /// Mathlib's. What's there already is asked of nobody, and a run finds its sources there.
+    #[test]
+    fn a_mirror_has_what_packages_need() {
+        let d = std::env::temp_dir().join(format!("slean-corpus-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        // A repository with these files, by its URL, and its commit.
+        let made = |name: &str, files: &[(&str, &str)]| -> (String, String) {
+            let at = d.join("elsewhere").join(name);
+            for (file, text) in files {
+                let file = at.join(file);
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, text).unwrap();
+            }
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            git(&at, &["init", "--quiet"]).unwrap();
+            git(&at, &["add", "."]).unwrap();
+            git(
+                &at,
+                &[&who[..], &["commit", "--quiet", "-m", "one"]].concat(),
+            )
+            .unwrap();
+            let commit = git(&at, &["rev-parse", "HEAD"]).unwrap();
+            (at.to_string_lossy().into_owned(), commit)
+        };
+        let (cli, of_cli) = made("cli", &[("Cli.lean", "")]);
+        let manifest = serde_json::json!({"packages": [
+            {"type": "git", "name": "Cli", "url": cli, "rev": of_cli},
+            {"type": "git", "name": "mathlib", "url": "nowhere", "rev": "1".repeat(40)},
+            {"type": "path", "name": "beside", "dir": "../b"},
+        ]});
+        let files = [
+            ("Mine.lean", ""),
+            ("in/lake-manifest.json", &manifest.to_string()),
+        ];
+        let (mine, of_mine) = made("mine", &files);
+        let package = |subdir: Option<&str>, rev: &str| Package {
+            name: "owner/mine".into(),
+            url: mine.clone(),
+            rev: rev.into(),
+            subdir: subdir.map(str::to_string),
+            ..Default::default()
+        };
+        let (own, below) = (package(None, &of_mine), package(Some("in"), &of_mine));
+        let mirrors = d.join("mirrors");
+        assert_eq!(mirror(std::slice::from_ref(&own), &mirrors, 2), Ok(1));
+        assert_eq!(mirror(&[own, below.clone()], &mirrors, 2), Ok(2));
+        assert!(mirror(&[package(None, &"2".repeat(40))], &mirrors, 2).is_err());
+        std::fs::remove_dir_all(d.join("elsewhere")).unwrap();
+        assert_eq!(mirror(&[below], &mirrors, 2), Ok(2));
+        let local = Local::of(&[mirrors], None).unwrap().unwrap();
+        for (url, commit, file) in [(&mine, &of_mine, "Mine.lean"), (&cli, &of_cli, "Cli.lean")] {
+            let at = d.join("checkouts").join(file);
+            local.checkout(url, commit, &at).unwrap();
+            assert!(at.join(file).is_file(), "{file}");
+        }
         let _ = std::fs::remove_dir_all(&d);
     }
 

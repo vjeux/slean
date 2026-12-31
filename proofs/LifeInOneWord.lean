@@ -28,9 +28,10 @@ counted before anybody can run it, and until it's over: that's the callers' (`Ta
 | `word_ended`, `word_goesOn`, `word_isOver`, `word_refused`, `word_served` | `engines/slean-rt-core/src/session.rs` `Life::changes` | `9915b254` |
 | `word` | `engines/slean-rt-core/src/session.rs` `Life::is` | `85a492b9` |
 | `word_queued`, `Step.queued`, `queuedMine` | `engines/slean-rt-core/src/session.rs` `Session::task_queued` | `821a3792` |
+| `Step.queued` where it hasn't ended, then `Step.ran`: whoever tells it to leave counts as one of its tasks meanwhile | `engines/slean-rt-core/src/session.rs` `Session::is_told_to_leave` | `1bf21093` |
 | `word_ran`, `Step.ran`, `ranMine` | `engines/slean-rt-core/src/session.rs` `Session::task_ran` | `e71770fd` |
 | `word_ended`, `Step.ends`, `endsMine` | `engines/slean-rt-core/src/session.rs` `Session::set_ended` | `a2230816` |
-| `Step.ends`, `endsMine`, `hasLooked` | `engines/slean-rt-core/src/task.rs` `end_session` | `67615b14` |
+| `Step.ends`, `endsMine`, `hasLooked` | `engines/slean-rt-core/src/task.rs` `end_session` | `4a4f3017` |
 | `word_isAllOver`, `Step.hasLooked` | `engines/slean-rt-core/src/session.rs` `Session::all_over` | `b2018a68` |
 | `none_counted`, `Step.looks` | `engines/slean-rt-core/src/session.rs` `Session::active` | `9f416283` |
 | `word_has_ended` | `engines/slean-rt-core/src/session.rs` `Session::has_ended` | `4bee9d7b` |
@@ -39,7 +40,7 @@ counted before anybody can run it, and until it's over: that's the callers' (`Ta
 | `DONE` | `engines/slean-rt-core/src/session.rs` `DONE` | `6293f563` |
 | `REFUSED` | `engines/slean-rt-core/src/session.rs` `REFUSED` | `01974a29` |
 | `A_TASK` | `engines/slean-rt-core/src/session.rs` `A_TASK` | `2182d6a4` |
-| `word_goesOn`, `Step.goesOn` | `engines/slean-rt-core/src/session.rs` `Session::end_without_its_thread` | `210195aa` |
+| `word_goesOn`, `Step.goesOn` | `engines/slean-rt-core/src/session.rs` `Session::end_without_its_thread` | `d8390c61` |
 | `word_isOver`, `Step.isOver` | `engines/slean-rt-core/src/session.rs` `Session::run_over` | `ed3a85cf` |
 | `Step.says`, `saysMine`, `tells` | `engines/slean-rt-core/src/session.rs` `Session::says_what_is_left` | `7899539c` |
 | `word_refused`, `Step.refused` | `engines/slean-rt-core/src/session.rs` `Work::is_refused` | `2918296c` |

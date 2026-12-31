@@ -50,6 +50,7 @@ const NO_TESTS: &[&str] = &[
     "lean-glue",
     "slean-lean-capi",
     "slean-leanexport",
+    "slean-reuse",
     "slean-rt-static",
     "slean-shared",
     "slean-start",

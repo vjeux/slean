@@ -182,7 +182,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 17;
+const THEOREMS: usize = 18;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -539,10 +539,45 @@ fn inlined_as_expected(path: &str, log: &Path, t: Result<Tied, String>) -> Resul
 /// The fewest functions of `Init` that take fields out of objects (35 when this was written), and the fewest damaged copies of them.
 const TAKEN: [usize; 2] = [25, 6_000];
 
-/// The comparison of the checks on functions that take fields out of objects, and on damaged copies (`log` has `take nothing: ` for each function as it is):
-/// the two agree, on yes for each function that is compiled so. No damage of the new code alone is accepted, or of the old one; where both have the same
-/// (`in both, `), they may still do the same.
-fn taken_as_expected(log: &Path, t: Result<Tied, String>) -> Result<String, String> {
+/// A program whose functions have places of a kind that `Init` has none of.
+struct Places {
+    name: &'static str,
+    source: &'static str,
+    /// The fewest functions that have some, and the fewest damaged copies of them.
+    least: [usize; 2],
+    /// Damage of one code alone that changes nothing at such a place.
+    harmless: &'static [&'static str],
+}
+
+/// The one that empties slots of arrays (22 functions when this was written, with 25 slots), and the one that asks for lengths early (17 functions, 24 lengths): there the old code may
+/// let go of the array at any time behind the call, and two lengths may be asked for in any order.
+const PLACES: [Places; 2] = [
+    Places {
+        name: "slots_emptied.lean",
+        source: include_str!("../../tests/lean/adversarial/ir/slots_emptied.lean"),
+        least: [15, 2_000],
+        harmless: &[],
+    },
+    Places {
+        name: "lengths_early.lean",
+        source: include_str!("../../tests/lean/adversarial/ir/lengths_early.lean"),
+        least: [12, 1_500],
+        harmless: &[
+            "a call after what follows it",
+            "in the old code, a release after what follows it",
+        ],
+    },
+];
+
+/// The comparison of the checks on functions that take fields out of objects, empty slots of arrays or ask for lengths early, and on damaged copies (`log` has `take nothing: ` for each
+/// function as it is): the two agree, on yes for each function that is compiled so. No damage of the new code alone is accepted, or of the old one, but the `harmless`; where both have the
+/// same (`in both, `), they may still do the same. `least`: the fewest functions and copies.
+fn taken_as_expected(
+    log: &Path,
+    t: Result<Tied, String>,
+    least: [usize; 2],
+    harmless: &[&str],
+) -> Result<String, String> {
     let text = std::fs::read_to_string(log)
         .map_err(|e| format!("no field was taken out: {}: {e}", log.display()))?;
     let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
@@ -551,7 +586,7 @@ fn taken_as_expected(log: &Path, t: Result<Tied, String>) -> Result<String, Stri
         let l = l
             .strip_prefix("take ")
             .and_then(|l| l.strip_suffix(": yes"));
-        l.is_some_and(|l| l != "nothing" && !l.starts_with("in both, "))
+        l.is_some_and(|l| l != "nothing" && !l.starts_with("in both, ") && !harmless.contains(&l))
     };
     if let Some(l) = text.lines().find(wrong) {
         return Err(format!("the check of fields taken out accepts damage: {l}"));
@@ -559,12 +594,12 @@ fn taken_as_expected(log: &Path, t: Result<Tied, String>) -> Result<String, Stri
     let t = t?;
     let damaged = t.takes.checked_sub(functions);
     match damaged {
-        Some(d) if functions == right && functions >= TAKEN[0] && d >= TAKEN[1] => Ok(format!(
-            "{functions} functions take fields out of objects; the two versions of the check agree on these and on {d} damaged copies, {} accepted",
+        Some(d) if functions == right && functions >= least[0] && d >= least[1] => Ok(format!(
+            "{functions} functions take fields out of objects, empty slots or ask for lengths early; the two versions of the check agree on these and on {d} damaged copies, {} accepted",
             t.takes_yes - functions
         )),
         _ => Err(format!(
-            "{functions} functions take fields out of objects, {right} of them accepted, and of {t:?} damaged copies the wrong number is accepted"
+            "{functions} functions take fields out of objects, empty slots or ask for lengths early, {right} of them accepted, and of {t:?} damaged copies the wrong number is accepted"
         )),
     }
 }
@@ -651,6 +686,40 @@ fn check(checker: &Path, dump: &Path, dir: &Path) -> Result<Said, String> {
     Ok(said)
 }
 
+/// The comparison on the functions of `p`, a module that stock Lean compiles and `slean_ir` lowers for an executable.
+fn places_as_expected(
+    p: &Places,
+    stock: &Path,
+    slean_ir: &Path,
+    checkers: &Checkers,
+    dir: &Path,
+) -> Result<String, String> {
+    let at = dir.join(p.name);
+    std::fs::create_dir_all(&at).map_err(|e| e.to_string())?;
+    std::fs::write(at.join("Places.lean"), p.source).map_err(|e| e.to_string())?;
+    let taken = at.join("taken");
+    let mut lean = users_command(&stock.join("bin").join("lean"));
+    // (with this the `#eval` of the one that panics has nothing to do)
+    lean.args(["-o", "Places.olean", "Places.lean"])
+        .current_dir(&at)
+        .env("LEAN_BACKTRACE", "0");
+    let mut lower = Command::new(slean_ir);
+    lower
+        .args(["lower", "exe", "Places"])
+        .env("LEAN_SYSROOT", stock)
+        .env("LEAN_PATH", &at)
+        .env("SLEAN_LOG", format!("ir-take={}", taken.display()));
+    for (cmd, what) in [(lean, "lean"), (lower, "slean-ir lower")] {
+        let (code, out) = run_capture(cmd, &at.join("log"), LIMIT, false)?;
+        if code != 0 {
+            return Err(format!("{}: {what} ended with {code}:\n{out}", p.name));
+        }
+    }
+    let said = taken_as_expected(&taken, tie(checkers, &taken, &at), p.least, p.harmless);
+    said.map(|told| format!("{}: {told}", p.name))
+        .map_err(|e| format!("{}: {e}", p.name))
+}
+
 /// Runs the command with stock's toolchain `stock`.
 pub fn run(stock: &Path) -> Result<(), String> {
     let t0 = Instant::now();
@@ -701,6 +770,13 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
+    let slean_ir = target.join("release").join("slean-ir");
+    for p in &PLACES {
+        match places_as_expected(p, stock, &slean_ir, &checkers, &dir) {
+            Ok(told) => println!("ir-ownership: {told}"),
+            Err(e) => red.push(e),
+        }
+    }
     // (the passes that the proved checks watch are an executable's, spec 048 FR6)
     for (name, path) in [("lib", "lib"), ("exe", "exe"), ("jit", "told")] {
         let dump = dir.join(format!("{name}.dump"));
@@ -708,7 +784,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
         let promises = dir.join(format!("{name}.promises"));
         let inlined = dir.join(format!("{name}.inlined"));
         let taken = dir.join(format!("{name}.taken"));
-        let mut cmd = Command::new(target.join("release").join("slean-ir"));
+        let mut cmd = Command::new(&slean_ir);
         let jit = dir.join(format!("{name}.log"));
         let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
         log += &format!(",ir-inline={}", inlined.display());
@@ -753,7 +829,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
             let compared = [
                 passes_as_expected(&damage, tie(&checkers, &damage, &dir)),
                 promises_as_expected(tie(&checkers, &promises, &dir)),
-                taken_as_expected(&taken, tie(&checkers, &taken, &dir)),
+                taken_as_expected(&taken, tie(&checkers, &taken, &dir), TAKEN, &[]),
             ];
             for c in compared {
                 match c {
@@ -968,7 +1044,7 @@ mod tests {
                  fields taken out: {asked} asked, {} yes, 3 refused by slean alone; {differ} differ\n",
                 right + 1
             );
-            taken_as_expected(&file, tied(&out))
+            taken_as_expected(&file, tied(&out), TAKEN, &["a jump too many"])
         };
         let [n, copies] = TAKEN;
         let both = "in both, a count one more";
@@ -984,6 +1060,7 @@ mod tests {
             damage.contains("accepts damage: take a count left out"),
             "{damage}"
         );
+        assert!(with(n, 0, n + copies, 0, "a jump too many").is_ok());
         assert!(with(n - 1, 0, n - 1 + copies, 0, both).is_err());
         assert!(with(n, 0, n + copies - 1, 0, both).is_err());
         assert!(with(n, 1, n + 1 + copies, 0, both).is_err());

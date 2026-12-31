@@ -834,6 +834,60 @@ pub(crate) fn make<'c, 'x>(roots: &[(Obj, Asked)], cx: &'c Cx<'x>) -> Ahead<'c, 
     ahead
 }
 
+/// The sources of a library's modules, read before Lake's walk that looks which modules the library has (`recCollectLocalModules`): it reads one after the other, and waits for each.
+///
+/// That walk waits for nothing else, so nothing that it waits for can write a source, and each is as it would read it. (Not so where a lakefile's facet stands for what a module imports:
+/// that one can do anything.) And the walk alone says which modules there are: the store gets what was read of one as it comes to that, and not before.
+pub(crate) struct Sources<'c, 'x> {
+    cx: &'c Cx<'x>,
+    /// By the module: the job that has read it, if the store hadn't got it.
+    read: FxHashMap<Key, Shared<Obj>>,
+}
+
+impl<'c, 'x> Sources<'c, 'x> {
+    /// Those of the modules `mods`, and of those of the library that's called `lib` which these import.
+    pub(crate) fn of(mods: &LArray<Obj>, lib: &Name, cx: &'c Cx<'x>) -> Sources<'c, 'x> {
+        let mut read = FxHashMap::default();
+        let facets = [&infos::MODULE_INPUT, &infos::MODULE_IMPORTS];
+        if !may_begin() || !facets.iter().all(|f| fetch::is_lakes(f.get(), cx.ctx)) {
+            return Sources { cx, read };
+        }
+        let (pass, all) = (
+            Arc::new(Pass::new(cx.store, known_of(cx.store))),
+            shared(cx),
+        );
+        let is_its = |m: &Shared<Obj>| {
+            lean_types::externs::init::prelude::name_beq(
+                Name::cast_ref(field(field(m.get(), 0), 1)),
+                lib,
+            )
+        };
+        let mut met: FxHashSet<Key> = FxHashSet::default();
+        let mut new: Vec<_> = mods.iter().map(|m| Shared::new(m.clone())).collect();
+        while !new.is_empty() {
+            new.retain(|m| met.insert(module_key(m.get())));
+            let headers = desks::each(new.len(), |i| {
+                all.with_cx(|cx| at_it(&pass, || header_of(new[i].get(), cx)).0)
+            });
+            let mut below = Vec::new();
+            for (m, header) in new.into_iter().zip(headers) {
+                read.extend(header.input.map(|job| (module_key(m.get()), job)));
+                below.extend(header.imports.into_iter().filter(is_its));
+            }
+            new = below;
+        }
+        slean_base::logln!("lake-ahead", "{} sources read ahead", read.len());
+        Sources { cx, read }
+    }
+
+    /// Lake's walk comes to the module `m`.
+    pub(crate) fn comes_to(&self, m: &Obj) {
+        if let Some(job) = self.read.get(&module_key(m)) {
+            fetch::gives(self.cx.store, &infos::input(m.clone()), job.get());
+        }
+    }
+}
+
 /// The jobs `made` are in the store's map from here on, all at once. (Who looked for one of them meanwhile found it beside: [`Known::job`].)
 fn into_the_store(made: Vec<Made>, cx: &Cx<'_>) {
     let jobs = made.into_iter();

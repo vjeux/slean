@@ -1,8 +1,6 @@
 //! Out of memory ends the process at once (spec 010 FR14): this binary's Rust allocations come
 //! from the runtime's heaps, as slean's do.
 #![cfg(feature = "abi")]
-// resource limits (`setrlimit`) are Unix's
-#![cfg(unix)]
 
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
@@ -15,14 +13,20 @@ static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc
 #[test]
 fn out_of_memory_ends_the_process_at_once() {
     if std::env::var_os("SLEAN_OOM_CHILD").is_some() {
-        // at most 1 GiB of data, then 4 GiB asked for
-        let lim = libc::rlimit {
-            rlim_cur: 1 << 30,
-            rlim_max: 1 << 30,
+        // At most 1 GiB of data, then 4 GiB asked for. (Only Linux keeps such a limit: more than any process can have is asked for on the other two.)
+        #[cfg(target_os = "linux")]
+        let much = {
+            let lim = libc::rlimit {
+                rlim_cur: 1 << 30,
+                rlim_max: 1 << 30,
+            };
+            // SAFETY: a valid limit for this process.
+            assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_DATA, &lim) }, 0);
+            4 << 30
         };
-        // SAFETY: a valid limit for this process.
-        assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_DATA, &lim) }, 0);
-        let v: Vec<u8> = Vec::with_capacity(4 << 30);
+        #[cfg(not(target_os = "linux"))]
+        let much = isize::MAX as usize;
+        let v: Vec<u8> = Vec::with_capacity(much);
         std::hint::black_box(&v);
         unreachable!("allocated past the limit");
     }

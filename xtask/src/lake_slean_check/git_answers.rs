@@ -239,7 +239,7 @@ fn one_changes_another(
     write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     // (Lake loads the last one first)
     let require = ["b", "a"].map(|name| {
-        let url = format!("file://{}", ups.join(name).display());
+        let url = format!("file://{}", crate::util::in_lean(&ups.join(name)));
         format!("[[require]]\nname = \"{name}\"\ngit = \"{url}\"\nrev = \"main\"\n")
     });
     write(

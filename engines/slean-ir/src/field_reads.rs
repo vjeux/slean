@@ -7,9 +7,11 @@
 //!
 //! [`watch`] names the fields and the shapes. The interpreter asks at each read, and just-in-time
 //! code compiled from then on tests the object's header where it reads such a field: the size, the
-//! number of fields and the tag. A pair has the header of many structures, so what one or two of its
-//! fields hold ([`Held`]) is asked next, before anybody is told: a loop whose state is a pair of
-//! numbers goes by. Code that is not compiled here never asks, nor does an object file's: a process
+//! number of fields and the tag. Reads of one object right behind each other are asked about once
+//! ([`of_one`]), and nearly every other shape goes by after one comparison ([`apart`]): a loop reads
+//! two fields of its range at each turn. A pair has the header of many structures, so what one or two
+//! of its fields hold ([`Held`]) is asked next, before anybody is told: a loop whose state is a pair
+//! of numbers goes by. Code that is not compiled here never asks, nor does an object file's: a process
 //! with native code of the kind has nothing left to be made, and records nothing
 //! ([`slean_base::natives::foreign_code`]).
 //!
@@ -164,6 +166,53 @@ pub(crate) fn to_test(i: u32) -> impl Iterator<Item = &'static Watched> {
     // (noted before these are read: `watch` sees the mark, or this sees what's watched)
     COMPILED.fetch_or(1u32.checked_shl(i).unwrap_or(0), Ordering::SeqCst);
     watched(i)
+}
+
+/// How many fields an object with this header has.
+pub(crate) fn fields_of(header: u32) -> u32 {
+    header >> 16 & 0xff
+}
+
+/// A number, and the least that these headers give multiplied by it, 32 bits of each product: nearly every other structure with as many `fields` or more has a header
+/// that gives less. So one multiplication and one comparison, whose answer is nearly always the same, send an object with one of these headers to where it's asked
+/// which it is, and let the others go by, however many headers there are.
+///
+/// Any number is right (proofs/AskedOnce.lean). A few are tried, and the one is taken that lets most go by: structures with few fields before those with many, and
+/// those without scalars first, among them pairs, ranges and slices, of which nearly every loop reads.
+pub(crate) fn apart(headers: &[u32], fields: u32) -> (u32, u32) {
+    let shapes = (fields.max(2)..=12).flat_map(|objs| (0..=2).map(move |words| (objs, words)));
+    // (each with how often one is met: a field more makes it half as often, and a word of scalars an eighth)
+    let shapes = shapes.map(|(objs, words)| {
+        let often = 1 + (1024 >> (objs + 3 * words));
+        (header(0, objs as u8, 8 * words as usize), often)
+    });
+    let others: Vec<(u32, u32)> = shapes.filter(|(h, _)| !headers.contains(h)).collect();
+    // (from here the first few serve the structures well that are watched in every process, of each version)
+    let mut by = 151_127_u32;
+    let tries = (0..64).map(|_| {
+        by = by.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let least = headers.iter().map(|h| h.wrapping_mul(by)).min();
+        let least = least.expect("a header");
+        let stay = others.iter().filter(|(h, _)| h.wrapping_mul(by) >= least);
+        (stay.map(|(_, often)| often).sum::<u32>(), by, least)
+    });
+    let (_, by, least) = tries.min().expect("some tries");
+    (by, least)
+}
+
+/// The reads at the beginning of `instrs` that are all of the object `y`, one right behind the other: each field, and the variable that gets it. (With nothing but loads
+/// between them, whoever is told of each before the first is told what he'd be told at each: proofs/AskedOnce.lean.)
+pub(crate) fn of_one(instrs: &[Instr], y: VarId) -> Vec<(u32, VarId)> {
+    let mut is_y = true;
+    let reads = instrs.iter().map_while(|i| match i {
+        Instr::Vdecl(x, _, Expr::Proj(i, of)) if is_y && *of == y => {
+            // (another object has the name from here on)
+            is_y = *x != y;
+            Some((*i, *x))
+        }
+        _ => None,
+    });
+    reads.collect()
 }
 
 /// In the field's number that code gives [`tell`]: the read is [`Read::Opened`], not [`Read::Whole`].
@@ -559,6 +608,74 @@ mod tests {
         Instr::Vdecl(x, Object, Expr::Ctor(info, vec![Arg::Var(a), Arg::Var(b)]))
     }
 
+    /// spec 043 FR20: an object with one of the headers that are asked for never goes by, whichever these are. And of the structures that are watched in every process, as
+    /// Lean's versions lay them out, each stays alone: an object of up to eight fields without scalars, which has another header, goes by, for else every loop that
+    /// reads of one asks at each turn which it is.
+    #[test]
+    fn what_is_watched_stays_and_what_loops_read_goes_by() {
+        let stays = |(by, least): (u32, u32), h: u32| h.wrapping_mul(by) >= least;
+        let late = header(crate::abi::LeanMaxCtorTag, 3, 0);
+        // (Lean's environment and the kernel's, and a module's data: up to 4.35.0, in 4.36.0, and from 4.37.0 on)
+        for [env, kernel, module] in [[8, 6, 5], [13, 8, 5], [13, 8, 7]] {
+            let [env, kernel, module] = [env, kernel, module].map(|objs| header(0, objs, 1));
+            let constant = header(0, 3, 1);
+            // (who watches the second field, one behind that, and both)
+            for (all, first) in [
+                (vec![constant, env, module, late], 2),
+                (vec![kernel, module], 3),
+                (vec![constant, env, kernel, module, late], 3),
+            ] {
+                for fields in first..=8 {
+                    let its = all.iter().copied().filter(|h| fields_of(*h) >= fields);
+                    let its: Vec<u32> = its.collect();
+                    if its.len() < 2 {
+                        // (compared as it is)
+                        break;
+                    }
+                    let how = apart(&its, fields);
+                    assert!(its.iter().all(|h| stays(how, *h)), "{its:x?} by {how:x?}");
+                    for objs in fields..=8 {
+                        let other = header(0, objs as u8, 0);
+                        assert!(!stays(how, other), "{other:x} beside {its:x?} by {how:x?}");
+                    }
+                }
+            }
+        }
+        let mut next = 1_u32;
+        let mut random = || {
+            next = next.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            next >> 8
+        };
+        for k in 0..2000 {
+            let its: Vec<u32> = (0..1 + k % 12).map(|_| random() << 3).collect();
+            let how = apart(&its, k % 16);
+            assert!(its.iter().all(|h| stays(how, *h)), "{its:x?} by {how:x?}");
+        }
+    }
+
+    /// The same: only what's read of one object, with nothing in between, is asked about at once.
+    #[test]
+    fn reads_of_one_object_right_behind_each_other_are_one_question() {
+        let first = [read(2, 1, 1), read(3, 2, 1)];
+        let reads = |rest: &[Instr]| of_one(&[&first[..], rest].concat(), 1);
+        assert_eq!(reads(&[]), [(1, 2), (2, 3)]);
+        assert_eq!(reads(&[read(4, 0, 1)]), [(1, 2), (2, 3), (0, 4)]);
+        for between in [
+            read(4, 0, 2),
+            count(2, true),
+            count(3, false),
+            Instr::Del(9),
+        ] {
+            assert_eq!(reads(&[between, read(5, 0, 1)]), [(1, 2), (2, 3)]);
+        }
+        // (from the third one on it's another object's name)
+        assert_eq!(
+            reads(&[read(1, 0, 1), read(5, 3, 1)]),
+            [(1, 2), (2, 3), (0, 1)]
+        );
+        assert_eq!(of_one(&first, 2), []);
+    }
+
     /// What the check of ownership says of `reads` in the function `T.f` with these parameters.
     fn whole(params: Vec<Param>, body: &FnBody, reads: &Reads) -> Result<(), String> {
         let d = Decl::Fdecl {
@@ -568,7 +685,7 @@ mod tests {
             body: body.clone(),
             info: DeclInfo::default(),
         };
-        let none = |_: &crate::name::Name| None::<Sig>;
+        let none = |_: &crate::name::Name| None::<std::rc::Rc<Sig>>;
         own::certify(&d, &FxSet::default(), &none).expect("counted right");
         own::whole(&d, &FxSet::default(), reads, &none)
     }

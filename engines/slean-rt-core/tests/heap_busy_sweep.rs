@@ -7,14 +7,7 @@
 
 use slean_rt_core::alloc::{after_declaration, alloc_small, free_small};
 use slean_rt_core::lean::lean_object;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// spec 010 FR18: a thread that freed 128 MiB of small blocks but one per MiB and then keeps
 /// working, a small declaration every 10 ms (a block or two allocated and freed, then
@@ -29,7 +22,7 @@ fn a_busy_thread_gives_free_pages_back() {
     std::thread::spawn(|| {
         const N: usize = 2 * 1024 * 1024;
         const KEEP_EVERY: usize = 16 * 1024;
-        let base = resident();
+        let base = in_memory();
         let mut blocks: Vec<usize> = Vec::with_capacity(N);
         for _ in 0..N {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
@@ -39,7 +32,7 @@ fn a_busy_thread_gives_free_pages_back() {
                 blocks.push(p as usize);
             }
         }
-        let grown = resident() - base;
+        let grown = in_memory() - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
         let kept: Vec<usize> = blocks.iter().copied().step_by(KEEP_EVERY).collect();
         for (i, &p) in blocks.iter().enumerate() {
@@ -57,7 +50,7 @@ fn a_busy_thread_gives_free_pages_back() {
             after_declaration();
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        let after = resident();
+        let after = in_memory();
         assert!(
             after < base + grown / 4,
             "a busy thread kept {} MiB of the {} MiB the blocks made resident",

@@ -286,7 +286,7 @@ pub(crate) fn asks_who_noted(ext_fp: slean_record::Fp, old: &Obj, new: &Obj) {
 
 /// Whether the use `key` is in the kernel's list in either run, since a command between the edited ones, which left `edited`, and the one that finds `here` noted it. That command
 /// doesn't in one of the runs if the file's branch has the use from the edited commands there: those are `own`, `None` where they aren't known.
-pub(crate) fn noted_between(
+pub fn noted_between(
     edited: &Obj,
     here: &Obj,
     key: slean_record::Fp,

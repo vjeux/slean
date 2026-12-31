@@ -1,5 +1,5 @@
 /-!
-# When a task's memory is freed (`engines/slean-rt-core/src/task.rs`, spec 010 FR54, FR86, spec 044 FR39)
+# When a task's memory is freed (`engines/slean-rt-core/src/task.rs`, `task_queue.rs`, spec 010 FR54, FR86, spec 044 FR39)
 
 Every unfinished task has a lock of its own ([`lock_of`]), and several threads can hold the same task at once: one runs it
 or has it in a list or a queue, another drops its last reference, a third ends the task that it waits for. Who of them
@@ -14,10 +14,10 @@ frees it? This file has the protocol as the code has it, for any number of tasks
 
 ## What a step is
 
-The code between taking a task's lock and giving it back is one step: what it reads and writes of a task (`m_closure`,
-`m_head_dep`, `m_deleted`, `m_imp`) is read and written only with that task's lock held (T3 in task.rs). `m_value` is also
-read without it, with `Acquire`; it's stored once, with `Release`, as the last thing that the ending thread does to the
-task. So a thread that finds a value there finds the task finished, and what it does with it, freeing it included, comes after
+The code between taking a task's lock and giving it back is one step: what it reads and writes of a task (`m_head_dep`,
+`m_deleted`, `m_imp`) is read and written only with that task's lock held (T3 in task.rs). A closure is also taken without
+it, by one atomic exchange, as is said below. `m_value` is also read without it, with `Acquire`; it's stored once, with
+`Release`, as the last thing that the ending thread does to the task. So a thread that finds a value there finds the task finished, and what it does with it, freeing it included, comes after
 all that the ending thread did. One that finds none asks again with the lock held: only that second answer decides, and the
 model has only it. Threads aren't named: what a thread is about to do with a task is
 that task's `place`, or `dying`. Two threads at one task are two of these at once.
@@ -33,28 +33,30 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 | `lean_inc_ref`, `lean_dec_ref` of a task, `io_promise_result_opt` | `dup`, `ask`, `drop` |
 | `add_dep`, where `t1` has no value; where it has one | `link`; `linkLate` |
 | the same from `run_one`, with the rest of a `bind` | `linkNested`; `linkNestedLate` |
-| `starts`, `ready_of`, the line, `places`, `queue`, `leave_over`: it's on its way to a queue, or in one | `handOn` |
-| `begin`, for `settles_next` and `run_task`: takes the closure, dead by now or not; the task may stand in the row then (`State::decided`) | `run` |
+| `starts`, `ready_of`, `hands_on`, `Queue::hands`, `leave_over`: it's on its way to a queue, or in one, and whoever draws its place has it | `handOn` |
+| `begin`: takes the closure, dead by now or not | `run` |
 | `step`: takes the closure of a `sync` one, with `BEGINS` in its place; `has_begun` | `begin`; `hasBegun` |
-| `does`, where the system refuses the thread of `run_beside_the_loop` | `givesBack` |
-| `never_runs`, where the closure is gone, or the session is stuck: dead; abandoned | `neverRuns`; `neverRunsAbandoned` |
+| `step`, where the system refuses the thread of `run_beside_the_loop` | `givesBack` |
+| `never_runs`, where the closure is gone, or the session is stuck, or whoever draws the place of one that died there (`was_killed`): dead; abandoned | `neverRuns`; `neverRunsAbandoned` |
 | `take_value` (`task_map_fn`, `task_bind_fn1`, `task_bind_fn2`) | `consume` |
 | `run_one`: what `m_keep_alive` held | `letGo` |
-| `step` with a value: `ends_with`, `ends_first`; dead | `finish`; `finishDead`, `freeRan` |
+| `step` with a value; dead | `finish`; `finishDead`, `freeRan` |
 | `run_one` with a continuation (`BIND_CONT`): kept; dead | `bindOn`; `finishDead`, `freeRan` |
 | `resolve` (`io_promise_resolve`, `deactivate_promise`), by `step` | `resolvePromise` |
 | `deactivate_promise`: its reference to the task | `promiseGone` |
 | the last `lean_dec_ref`: `deactivate_task` begins | `dies` |
 | `deactivate_task`, where there is a value | `dieDone` |
 | `deactivate_task_core`; of an `UNLINKED` one | `dieDead`; `dieUnlinked` |
+| `deactivate_task_core` of a queued task that somebody has claimed (`Queue::kills` says so): its closure stays | `dieClaimed` |
 | the closure that `deactivate_task_core` or `abandon_tasks` took out is released: by `del` (FR102), by the latter | `release` |
 | `deactivate_task_core`: each dependent; an `ABANDONED` one | `bury`; `buryAbandoned` |
 | `abandon_tasks`, never while a task of the session's is being made: the session has ended, none of its tasks is at work, and its own thread is done (LifeInOneWord.lean, `nobody_lets_go_before`) | `abandon` |
 
 A closure is taken without the task's lock where the task is in no list (`begin`): it's one atomic exchange, as is its death's, so one of the two has
 it. That's why `run` and `begin` ask for the closure and not whether the task lives.
-From then until it's run the closure lies in the task's `m_next_dep` (`Begun`), which nobody else reads: the task is in no list, and its death
-takes only what `m_closure` holds.
+From then until it's run the closure lies in the task's second word, `m_next_dep` (`Begun`), and nobody else takes it from there: the task is in no
+list, and its death takes only what `m_closure` holds. Others may still ask there where in its queue it is (`is_where`), and find that it's in none: an
+address has its lowest bits clear.
 
 Not here: the order of the queues and the number of threads (spec 010 FR37, FR47, FR58), a session that is stuck, whose
 tasks stay where they are for good (spec 044 FR10), a process without a task manager, and whether everything ends.
@@ -63,33 +65,39 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `b0cd2364` |
+| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `4b401acb` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `pure` | `engines/slean-rt-core/src/task.rs` `alloc_task_value` | `4b585238` |
-| `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
+| `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
 | `link`, `linkLate`, `linkNested`, `linkNestedLate` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `98bae32b` |
 | `handOn`: a list becomes one of those that can run | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `73e6464e` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `81432186` |
-| `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `088f435c` |
-| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
-| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `70e97c11` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::goes` | `21fa536e` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `85b5ed61` |
+| `handOn`: it's in the queue, and says where | `engines/slean-rt-core/src/task_queue.rs` `Queue::hands` | `fc4fae25` |
+| whoever draws a place has its task: so has each only one | `engines/slean-rt-core/src/task_queue.rs` `Queue::draws` | `60bd4ff6` |
+| the same | `engines/slean-rt-core/src/task_queue.rs` `Queue::read` | `f2f8ed4d` |
+| the same; whoever died there is his to free | `engines/slean-rt-core/src/task_queue.rs` `Queue::takes` | `e741e28b` |
+| `neverRuns`: a dead one's place is drawn, and one thread alone reads it: whoever takes the list of these with the queue's lock held | `engines/slean-rt-core/src/task_queue.rs` `Queue::is_gone` | `e34dab7f` |
+| the same for all that's left there, once nobody has the queue any more | `engines/slean-rt-core/src/task_queue.rs` `Queue::drop` | `2f639275` |
+| `dieDead`, `dieClaimed`: whether it's claimed is asked in the step that takes the closure | `engines/slean-rt-core/src/task_queue.rs` `Queue::kills` | `473687b8` |
+| `neverRuns`: whoever has drawn its place frees it | `engines/slean-rt-core/src/task.rs` `was_killed` | `3abc415e` |
+| `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
+| `runs`: where the closure lies until it's run | `engines/slean-rt-core/src/task.rs` `Begun::new` | `07760446` |
+| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `89f55d32` |
 | `hasBegun` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
-| `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
-| `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_first` | `c584efe3` |
-| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
-| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `c4f9eea6` |
+| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_no_thread` | `cb443ac2` |
+| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `2220134f` |
 | `neverRuns`, `neverRunsAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::never_runs` | `e58be8cd` |
 | `consume` | `engines/slean-rt-core/src/task.rs` `take_value` | `dc62fcfc` |
-| `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `26a7782a` |
-| `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `6cf6b807` |
+| `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `b1a79276` |
+| `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `promiseGone`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
-| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `a4ab5826` |
+| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `05a9d646` |
 | `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
-| `abandon`, `release` | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `d20cc9a5` |
+| `abandon`, `release` | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `3340e558` |
 | `freed` | `engines/slean-rt-core/src/task.rs` `free_dead` | `fbdde803` |
 | `freed` | `engines/slean-rt-core/src/task.rs` `free_task` | `e425ee97` |
 -/
@@ -106,7 +114,7 @@ inductive Place where
   | none
   /-- `map` or `bind` made it and is in `add_dep(p, t)`; the reference that it returns is still its own. -/
   | creating (p : Id)
-  /-- Some thread has it, and is about to queue it or to begin it: new, or out of the list of a task that ended; or it stands in the line. -/
+  /-- Some thread has it, and is about to queue it or to begin it: new, or out of the list of a task that ended. -/
   | hand
   /-- It is in a queue, or a thread is about to `run_task` it. -/
   | ready
@@ -267,6 +275,9 @@ inductive Step (m : Mode) : State → State → Prop where
           dying := false, mark := .dead
           code := if (s t).code = .imp then .loose else (s t).code
           freed := if m.leavesTheDead then (s t).freed else (s t).freed + 1 } .buried)
+  /-- It's queued, and somebody has claimed it before: it has begun by that, so its closure stays, for the thread that comes for it (`Queue::kills`). -/
+  | dieClaimed (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hp : (s t).place = .ready) (hc : (s t).code = .imp) :
+      Step m s (leave s t { s t with dying := false, mark := .dead } .buried)
   | dieUnlinked (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hm : (s t).mark = .unlinked) :
       Step m s (leave s t { s t with dying := false, mark := .dead, freed := (s t).freed + 1 } .buried)
   | release (t : Id) {s} (h : (s t).code = .loose) :
@@ -481,6 +492,10 @@ theorem Own.by_dieDead {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value
     Own { x with dying := false, mark := .dead, code := if x.code = .imp then .loose else x.code } := by
   each_of o by grind
 
+theorem Own.by_dieClaimed {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value = false) (hp : x.place = .ready) :
+    Own { x with dying := false, mark := .dead } := by
+  each_of o by grind
+
 theorem Own.by_dieUnlinked {x : Task} (o : Own x) (h : x.dying = true) (hm : x.mark = .unlinked) :
     Own { x with dying := false, mark := .dead, freed := x.freed + 1 } := by
   each_of o by simp_all
@@ -557,6 +572,9 @@ theorem own_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ i, Own (
   | dieDone t h hv => exact own_set own ((own t).by_dieDone h hv)
   | dieDead t h hv hm =>
     exact own_leave own ((own t).by_dieDead h hv hm) (fun hp => ((own t).by_dieDead h hv hm).toBuried hp (by simp))
+      fun c hc => (own c).toBuried hc (list_of_the_dying I hc h)
+  | dieClaimed t h hv hp hc =>
+    exact own_leave own ((own t).by_dieClaimed h hv hp) (fun hl => ((own t).by_dieClaimed h hv hp).toBuried hl (by simp))
       fun c hc => (own c).toBuried hc (list_of_the_dying I hc h)
   | dieUnlinked t h hv hm =>
     exact own_leave own ((own t).by_dieUnlinked h hm) (fun hp => ((own t).by_dieUnlinked h hm).toBuried hp (by simp))

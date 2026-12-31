@@ -329,7 +329,7 @@ impl Worker {
         let (o, child, pid) = (over.clone(), child.clone(), *pid);
         let watch = move || {
             while !done.load(Ordering::SeqCst) {
-                if crate::verify_batch::own_kb(pid).is_some_and(|kb| kb > limit_kb) {
+                if crate::check::own_kb(pid).is_some_and(|kb| kb > limit_kb) {
                     o.store(true, Ordering::SeqCst);
                     let _ = child.lock().unwrap_or_else(|e| e.into_inner()).kill();
                     return;

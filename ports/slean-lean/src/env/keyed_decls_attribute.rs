@@ -2,6 +2,7 @@
 //! delaborator dispatch (`getEntries`, `getValues`) and `ExtensionState.insert`. Registration,
 //! `erase` and `mkStateOfTable` stay Lean's.
 
+use crate::core::rt::core_m::CoreOps as _;
 use crate::env::scoped_env_extension as scoped;
 use lean_obj::monad::Keeper;
 use lean_obj::{LeanLazy, Obj, Value};
@@ -295,7 +296,7 @@ pub fn kda_add_lam(
     stx: Obj,
     kind: u8,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::core_m::{ContextApi, StateApi};
+    use lean_types::lean::core_m::ContextApi;
     use lean_types::lean::exception::Exception;
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let decl = Name::from_obj(decl);
@@ -308,8 +309,7 @@ pub fn kda_add_lam(
     let key = lean_obj::closure::Closure::from_obj(eval_key)
         .into_call(m, vec![Obj::boxed(0), stx])
         .map_err(Exception::from_obj)?;
-    let env = m.with_state(|s| s.env().clone());
-    if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
+    if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(m.env(), decl.clone())
         .get()
         .is_some()
     {
@@ -330,21 +330,8 @@ pub fn kda_add_lam(
         1 => lean_types::lean::attributes::AttributeKind::Local,
         _ => lean_types::lean::attributes::AttributeKind::Scoped,
     };
-    m.state().update(|s| {
-        use lean_types::lean::core_m::{Cache, CacheApi};
-        use slean_rt::containers::PersistentHashMapExt;
-        let env = scoped::add_core(
-            s.env().clone(),
-            ext.clone(),
-            entry.clone().into_obj(),
-            kind.clone(),
-            ns.clone(),
-        );
-        s.with_env(env).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
-    });
+    let entry = entry.into_obj();
+    m.modify_env(|env| scoped::add_core(env, ext, entry, kind, ns));
     lean_obj::closure::Closure::from_obj(on_added)
         .into_call(m, vec![Obj::boxed(0), decl.into_obj(), key.into_obj()])
         .map_err(Exception::from_obj)
@@ -413,9 +400,8 @@ pub fn kda_erase_lam(
     name: Obj,
     decl: Obj,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::core_m::StateApi;
     let ext_t = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
-    let env = m.with_state(|s| s.env().clone());
+    let env = m.env();
     let mode = ext_t.ext().to_env_extension().async_mode().clone();
     let s = scoped::state_ref(&Inhabited::mk(inh.clone()), &ext_t, &env, &mode);
     let s = extension_state_erase(
@@ -425,15 +411,7 @@ pub fn kda_erase_lam(
         Name::from_obj(decl),
     )?;
     let f = kda_const_lam_pap(s.into_obj()).into_obj();
-    m.state().update(|st| {
-        use lean_types::lean::core_m::{Cache, CacheApi};
-        use slean_rt::containers::PersistentHashMapExt;
-        let env = scoped::modify_state(ext_t.clone(), st.env().clone(), f.clone());
-        st.with_env(env).with_cache(Cache::mk(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
-        ))
-    });
+    m.modify_env(|env| scoped::modify_state(ext_t, env, f));
     Ok(Obj::boxed(0))
 }
 
@@ -589,7 +567,10 @@ pub fn init(
     );
     let ext = scoped::register_scoped_env_extension_unsafe(d)?;
     // (`mkInitial` begins with the table, and `ofOLeanEntry` evaluates what its entry names)
-    crate::env::parallel_import::note_reads(&ext, &[&table_ref]);
+    crate::env::parallel_import::note_reads(&ext, &[&table_ref], |e| {
+        use lean_types::lean::keyed_decls_attribute::{OLeanEntry, OLeanEntryApi as _};
+        Some(OLeanEntry::cast_ref(e).decl_name())
+    });
     let ext = ext.into_obj();
     if !matches!(
         df.builtin_name().view(),

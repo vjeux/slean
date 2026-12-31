@@ -6,14 +6,7 @@
 #![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{after_declaration, alloc_small, free_small, pool_reserve_segments};
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// Allocates `mib` MiB of 64-byte blocks, each written so that its page is resident, then frees
 /// them all.
@@ -42,26 +35,26 @@ fn a_bursts_memory_goes_back_after_its_declaration() {
     std::thread::spawn(|| {
         let reserve = pool_reserve_segments() * (4 << 20);
         // a small declaration: 8 MiB, under the 16 MiB burst size
-        let base = resident();
+        let base = in_memory();
         burst(8);
         after_declaration();
-        let small = resident().saturating_sub(base);
+        let small = in_memory().saturating_sub(base);
         assert!(
             small >= 4 << 20,
             "a small declaration's freed memory stays resident: {} MiB",
             small >> 20
         );
         // a burst: 256 MiB
-        let base = resident();
+        let base = in_memory();
         burst(256);
-        let peak = resident().saturating_sub(base);
+        let peak = in_memory().saturating_sub(base);
         assert!(
             peak >= 200 << 20,
             "the burst was resident: {} MiB",
             peak >> 20
         );
         after_declaration();
-        let after = resident().saturating_sub(base);
+        let after = in_memory().saturating_sub(base);
         assert!(
             after <= reserve + (16 << 20),
             "after the burst's declaration {} MiB stayed resident (reserve {} MiB)",

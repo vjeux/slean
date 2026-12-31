@@ -14,6 +14,7 @@
 
 use crate::code::FxMap;
 use slean_base::name;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use cranelift_codegen::ir::{
@@ -61,6 +62,7 @@ mod given;
 mod inline;
 mod ir_dump;
 mod known_words;
+pub mod leans;
 mod leaves;
 mod moves;
 pub(crate) mod ops;
@@ -329,14 +331,14 @@ fn publish(jit: &Jit, code: &Arc<crate::code::Code>, addr: usize) -> Option<&'st
 pub fn compile_hot(
     env: Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) {
     slean_base::mem::for_the_process(|| compile_hot_there(env, code, known))
 }
 fn compile_hot_there(
     env: Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) {
     let start = std::time::Instant::now();
     let r = hot_batch(&env, code, known);
@@ -399,7 +401,7 @@ fn runs_nothing(env: &dyn JitEnv, f: &Name) -> bool {
 fn hot_batch(
     env: &Arc<dyn JitEnv>,
     code: &crate::code::Code,
-    known: &crate::interp::KnownCodes,
+    known: &crate::interp::KnownCodes<'_>,
 ) -> Result<Option<(usize, usize)>, String> {
     let mut names: Vec<Name> = Vec::new();
     let mut size = 0;
@@ -423,12 +425,12 @@ fn hot_batch(
         let id = intern(&n);
         let mut its_names = code.names;
         if id != code.id {
-            let Some((c, native)) = known.get(&used) else {
+            let Some((c, native)) = known(used) else {
                 continue;
             };
             its_names = c.names;
             // Native code already (Lean's libraries, a plugin's): called directly.
-            if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            if native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
             }
             if c.jit.get().is_some() {
@@ -448,8 +450,8 @@ fn hot_batch(
             continue;
         }
         // Left to the interpreter where compiled code of it means something else ([`entry_slot`]).
-        let its = match known.get(&used) {
-            Some((c, _)) if id != code.id => Some(c.clone()),
+        let its = match known(used) {
+            Some((c, _)) if id != code.id => Some(c),
             _ => env.given(&n),
         };
         if its.is_none_or(|c| entry_slot(&c, &own, &mut agreed).is_none()) {
@@ -506,7 +508,7 @@ fn hot_batch(
             continue;
         }
         // Compiled by a batch that finished since it was looked at.
-        if id != code.id && known.get(&used).is_some_and(|(c, _)| c.jit.get().is_some()) {
+        if id != code.id && known(used).is_some_and(|(c, _)| c.jit.get().is_some()) {
             continue;
         }
         names.push(n.clone());
@@ -628,6 +630,8 @@ fn compile_extern_boxed_there(env: Arc<dyn JitEnv>, code: &crate::code::Code) ->
     if called.in_lean().is_none() {
         native::c_function(&called, code.names)?;
     }
+    // (none of a loaded library's: it has its own)
+    env.body(&code.name)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1107,25 +1111,26 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
 /// (One that's a boxed version itself has none, however many arguments it takes, and nobody is asked for it: whoever
 /// compiles code that other runs find compiled asks a question that they would never ask, spec 043 FR34.)
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
-    let d = env.body(f)?;
+    let d = env.signature(f)?;
     if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
         return None;
     }
+    // (its body names `f` as this does, whose function that is said with it; a signature may leave that out)
+    let is_of = |b: &Name, f: &Name, d: &Signature| env.body(b).is_some_and(|b| boxes(&b, f, d));
     let of = (f.last_str() == Some("_boxed")).then(|| f.prefix());
-    if of.is_some_and(|of| env.body(&of).is_some_and(|of| boxes(&d, &of))) {
+    if of.is_some_and(|of| env.signature(&of).is_some_and(|d| is_of(f, &of, &d))) {
         return None;
     }
     let b = f.str("_boxed");
-    let version = env.body(&b)?;
-    boxes(&version, &d).then_some(b)
+    is_of(&b, f, &d).then_some(b)
 }
 
-/// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
+/// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`, which `b` calls by `name`: it takes objects that it
 /// owns, as the interpreter gives them to it (compiled code hasn't got a `void` parameter), calls `g` with them, each
 /// unboxed where `g` takes a scalar, and returns what that returns, boxed where it is one. (The counts are its
 /// compiler's, and balance.) Its name says nothing: a program may declare a function `g._boxed` too, in the place of the
 /// one that Lean's compiler made.
-pub fn boxes(b: &Decl, g: &Decl) -> bool {
+pub fn boxes(b: &Decl, name: &Name, g: &impl Callable) -> bool {
     let Decl::Fdecl { params, body, .. } = b else {
         return false;
     };
@@ -1143,7 +1148,7 @@ pub fn boxes(b: &Decl, g: &Decl) -> bool {
             Instr::Vdecl(x, t, Expr::Unbox(p)) if called.is_none() => {
                 unboxed.insert(*x, (*p, t));
             }
-            Instr::Vdecl(x, t, Expr::Fap(f, args)) if called.is_none() && f == g.name() => {
+            Instr::Vdecl(x, t, Expr::Fap(f, args)) if called.is_none() && f == name => {
                 let mut each = params.iter().zip(g.params()).zip(args);
                 let passes = each.all(|((p, of), a)| match a {
                     Arg::Var(a) if of.ty.is_scalar() => unboxed.get(a) == Some(&(p.x, &of.ty)),
@@ -1208,9 +1213,13 @@ mod boxes_tests {
         let pairs = boxed.filter_map(|b| Some((b, *by_name.get(&b.name().prefix())?)));
         let pairs: Vec<(&Decl, &Decl)> = pairs.collect();
         for (i, (b, g)) in pairs.iter().enumerate() {
-            assert!(boxes(b, g), "{}", b.name());
+            assert!(boxes(b, g.name(), *g), "{}", b.name());
             let another = pairs[(i + 1) % pairs.len()].1;
-            assert!(pairs.len() < 2 || !boxes(b, another), "{}", b.name());
+            assert!(
+                pairs.len() < 2 || !boxes(b, another.name(), another),
+                "{}",
+                b.name()
+            );
         }
         // Lean makes one of these functions, and of no other.
         for d in decls.iter().filter(|d| !is_boxed(d)) {
@@ -2257,7 +2266,7 @@ impl Jit {
         Ok(at)
     }
 
-    /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
+    /// spec 015 FR23-FR25, FR126: each function of `todo` (a batch compiled together) with slots emptied, inlined, scalar
     /// replaced and planned for stack constructors over the batch, and the placeholders whose
     /// heartbeats are charged.
     fn optimize_batch(&self, todo: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
@@ -2266,7 +2275,14 @@ impl Jit {
             let new = planned.and_then(|(new, frame)| self.judge(&d, Arc::new(new), frame));
             (new.unwrap_or(d), charges)
         };
-        self.all_inlined(todo).into_iter().map(one).collect()
+        // spec 010 FR70: what's marked linear has to be found shared there, wherever Lean's code has counted it once more.
+        let as_counted = slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set();
+        let emptied = |d: &Judged| {
+            let new = (!as_counted).then(|| self.taken_out(d, false)).flatten();
+            new.unwrap_or_else(|| d.clone())
+        };
+        let todo: Vec<Judged> = todo.iter().map(emptied).collect();
+        self.all_inlined(&todo).into_iter().map(one).collect()
     }
 
     /// spec 015 FR23, spec 048 FR10: each of `funcs`, which are compiled together, with the code of small ones in the place of its calls
@@ -2392,23 +2408,28 @@ impl Jit {
         new.ok()
     }
 
-    /// spec 015 FR124: `was` with the fields taken out that it never reads again.
-    fn fields_taken(&self, was: &Judged) -> Option<Judged> {
+    /// spec 015 FR124, FR126: `was` with the slots of its arrays emptied whose elements it changes and puts back; and, if `fields` says so, with the fields taken out
+    /// that it never reads again.
+    fn taken_out(&self, was: &Judged, fields: bool) -> Option<Judged> {
         let sigs = |f: &Name| self.called(f);
-        let (new, refused) = was.fields_taken(&sigs)?;
+        let (new, refused) = was.taken_out(&sigs, fields)?;
         let name = was.decl().name();
         for why in refused {
             slean_base::logln!("jit", "take: {name} refused: {why}");
         }
-        let (new, sites) = new?;
-        let fields: usize = sites.iter().map(|s| s.takes.len()).sum();
-        slean_base::logln!("jit", "take: {name}: {fields} fields");
+        let (new, places) = new?;
+        let fields: usize = places.fields.iter().map(|s| s.takes.len()).sum();
+        let (slots, lengths) = (places.slots.len(), places.early.len());
+        slean_base::logln!(
+            "jit",
+            "take: {name}: {fields} fields, {slots} slots, {lengths} lengths"
+        );
         if let Some(log) = slean_base::log("ir-take") {
             let (old, new) = (was.decl(), new.decl());
             log.write(&ir_dump::damaged_take(
                 old,
                 new,
-                &sites,
+                &places,
                 self.path(),
                 &*self.env,
                 &sigs,
@@ -2756,12 +2777,12 @@ impl Jit {
     }
 
     /// What the ownership checker knows of `f`: its signature, and what it promises.
-    fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
+    fn called(&self, f: &Name) -> Option<Rc<crate::opt::own::Sig>> {
         let mut s = crate::opt::own::sig(&self.env.signature(f)?);
         s.untouched = self.promises.of_function(f);
         // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
         s.counted = !self.is_aot();
-        Some(s)
+        Some(Rc::new(s))
     }
 
     /// `d` with fewer counts ([`crate::opt::rc_opt`]), in an executable: none of the constants `persistent`, which are the unit's
@@ -3710,63 +3731,114 @@ impl Translator<'_, '_> {
         self.asks.none_missed()
     }
 
-    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o`, which gives `x` ([`crate::field_reads`]),
-    /// when `o` has a shape someone watches. No test where the code knows the second half of `o`'s header
-    /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
-    /// was 14% slower with one). Ahead-of-time code has none.
+    /// spec 043 FR20, spec 017 FR72: the function reads these fields of `y`, one right behind the other, each into its variable
+    /// ([`crate::field_reads::of_one`]). Tells whoever watches one, where `y` has a shape that's watched, in this order and before the
+    /// first is read. No test where the code knows the second half of `y`'s header, another's: under a `case` on it, as every loop over
+    /// a tree or a list is (binarytrees was 14% slower with one). Ahead-of-time code has none.
+    ///
+    /// For nearly every other object that's one comparison and a jump that isn't taken ([`crate::field_reads::apart`]), and all else is
+    /// out of the way. (With one comparison for each header, at each read, loops under `lean --run` took up to 1.4 times as long as before
+    /// when five more fields were watched, Dec 29, 2026: in a short loop a jump more, or three instructions, is a tenth of it.)
+    fn tell_reads(&mut self, y: VarId, reads: &[(u32, VarId)]) {
+        if self.jit.is_aot() || self.multi.contains_key(&y) {
+            return;
+        }
+        let known = self.facts.ctors.get(&y).and_then(|known| known.1);
+        let known = known.map(|(header, _)| header);
+        let mut asked: Vec<(Vec<&Watched>, Read)> = Vec::new();
+        for &(i, x) in reads {
+            if self.reads.how(x) == Read::LetGo {
+                continue;
+            }
+            let moves = self.reads.moves(x);
+            let watched = crate::field_reads::to_test(i);
+            let watched =
+                watched.filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !moves));
+            let watched: Vec<&Watched> = watched.collect();
+            if !watched.is_empty() {
+                asked.push((watched, self.looks(x)));
+            }
+        }
+        // (an object has all the fields that are read of it)
+        let fields = reads.iter().map(|(i, _)| i + 1).max().unwrap_or(0);
+        let headers = asked.iter().flat_map(|(watched, _)| watched);
+        let headers = headers.map(|w| w.header);
+        let mut headers: Vec<u32> = headers
+            .filter(|h| crate::field_reads::fields_of(*h) >= fields)
+            .collect();
+        headers.sort_unstable();
+        headers.dedup();
+        if headers.is_empty() {
+            return;
+        }
+        let o = self.get(y);
+        // The header's second half.
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        let may_be_one = match headers[..] {
+            [one] => (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(one)),
+            _ => {
+                let (by, least) = crate::field_reads::apart(&headers, fields);
+                let product = self.b.ins().imul_imm_u(head, i64::from(by));
+                let at_least = IntCC::UnsignedGreaterThanOrEqual;
+                (self.b.ins()).icmp_imm_u(at_least, product, i64::from(least))
+            }
+        };
+        let [ask, read] = [(); 2].map(|()| self.b.create_block());
+        self.b.set_cold_block(ask);
+        self.b.ins().brif(may_be_one, ask, &[], read, &[]);
+        self.b.switch_to_block(ask);
+        self.cold_code(|t| {
+            for (watched, how) in &asked {
+                t.tell_read(o, head, watched, *how);
+            }
+            t.b.ins().jump(read, &[]);
+        });
+        self.b.switch_to_block(read);
+    }
+
+    /// The same, of the read of one field, which these watch: goes on once those of them are told whose object `o` is; `head` is the second half of its header.
     ///
     /// The state of a loop has the shape of a structure that's watched wherever it's a pair, or three or four values: what tells
     /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]) and in one that has run often, and else by who is called.
-    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>, x: VarId) {
-        if self.jit.is_aot() || self.reads.how(x) == Read::LetGo {
+    fn tell_read(&mut self, o: ir::Value, head: ir::Value, watched: &[&Watched], how: Read) {
+        let Some(i) = watched.first().map(|w| w.field) else {
             return;
-        }
-        let watched = crate::field_reads::to_test(i);
-        let watched = watched
-            .filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !self.reads.moves(x)));
-        let watched: Vec<&Watched> = watched.collect();
+        };
         let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
         headers.sort_unstable();
         headers.dedup();
-        let Some((first, others)) = headers.split_first() else {
-            return;
+        let here = self.jit.inline_rc || !self.jit.counts_runs;
+        let like_a_state = |header: &u32| {
+            let fields = crate::field_reads::fields_of(*header);
+            here && (2..=4).contains(&fields) && header >> 24 == 0
         };
-        let how = self.looks(x);
-        let [ask, told, read] = [(); 3].map(|()| self.b.create_block());
-        self.b.set_cold_block(told);
-        // The header's second half.
-        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
-        let is = |t: &mut Self, header: &u32| {
-            (t.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(*header))
+        let (small, others): (Vec<u32>, Vec<u32>) = headers.into_iter().partition(like_a_state);
+        let [told, read] = [(); 2].map(|()| self.b.create_block());
+        let is = |t: &mut Self, header: u32| {
+            (t.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header))
         };
-        let first = is(self, first);
-        let any = others.iter().fold(first, |any, header| {
+        for header in small {
+            let [has, next] = [(); 2].map(|()| self.b.create_block());
             let is = is(self, header);
-            self.b.ins().bor(any, is)
-        });
-        self.b.ins().brif(any, ask, &[], read, &[]);
-        self.b.switch_to_block(ask);
-        let like_a_state = |header: &&u32| {
-            let mut of_so_many = 2..=4;
-            of_so_many.any(|objs| **header == crate::field_reads::header(0, objs, 0))
-        };
-        if self.jit.inline_rc || !self.jit.counts_runs {
-            for header in headers.iter().filter(like_a_state) {
-                let [has, next] = [(); 2].map(|()| self.b.create_block());
-                let is = is(self, header);
-                self.b.ins().brif(is, has, &[], next, &[]);
-                self.b.switch_to_block(has);
-                for w in watched.iter().filter(|w| w.header == *header) {
-                    let not = self.b.create_block();
-                    w.asked(how).for_each(|h| self.go_on_if_held(o, h, not));
-                    self.b.ins().jump(told, &[]);
-                    self.b.switch_to_block(not);
-                }
-                self.b.ins().jump(read, &[]);
-                self.b.switch_to_block(next);
+            self.b.ins().brif(is, has, &[], next, &[]);
+            self.b.switch_to_block(has);
+            for w in watched.iter().filter(|w| w.header == header) {
+                let not = self.b.create_block();
+                w.asked(how).for_each(|h| self.go_on_if_held(o, h, not));
+                self.b.ins().jump(told, &[]);
+                self.b.switch_to_block(not);
             }
+            self.b.ins().jump(read, &[]);
+            self.b.switch_to_block(next);
         }
-        self.b.ins().jump(told, &[]);
+        let any = others.into_iter().fold(None, |any, header| {
+            let is = is(self, header);
+            Some(any.map_or(is, |any| self.b.ins().bor(any, is)))
+        });
+        match any {
+            Some(any) => _ = self.b.ins().brif(any, told, &[], read, &[]),
+            None => _ = self.b.ins().jump(read, &[]),
+        }
         self.b.switch_to_block(told);
         let opened = match how {
             Read::Opened => crate::field_reads::OPENED,
@@ -4035,6 +4107,8 @@ impl Translator<'_, '_> {
         let end = compared.as_ref().map_or(b.instrs.len(), |c| c.at);
         // spec 047 FR17: the counts that an operation before them has emitted
         let mut emitted = 0;
+        // spec 043 FR20: the reads of one object of which the first has told
+        let mut told = 0;
         for (k, instr) in b.instrs[..end].iter().enumerate() {
             if k < emitted {
                 continue;
@@ -4044,6 +4118,13 @@ impl Translator<'_, '_> {
                 Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
                     self.tell_what_it_sees(*x, e, t);
+                    if let Expr::Proj(_, y) = e
+                        && k >= told
+                    {
+                        let reads = crate::field_reads::of_one(&b.instrs[k..], *y);
+                        told = k + reads.len();
+                        self.tell_reads(*y, &reads);
+                    }
                     if let Expr::Fap(c, ys) = e
                         && k + 1 == b.instrs.len()
                         && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == *x)
@@ -5339,11 +5420,6 @@ impl Translator<'_, '_> {
             }
             Expr::Proj(i, y) | Expr::UProj(i, y) => {
                 let o = self.get(*y);
-                if matches!(e, Expr::Proj(..)) {
-                    let known = self.facts.ctors.get(y).and_then(|known| known.1);
-                    let known = known.map(|(header, _)| header);
-                    self.tell_field_read(o, *i, known, x);
-                }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }
             Expr::SProj(n, off, x) => {
@@ -7224,7 +7300,7 @@ mod scoped_root_tests {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let hot = |names| {
             let code = compile_in(names, &decl).unwrap();
-            compile_hot(env.clone(), &code, &Default::default());
+            compile_hot(env.clone(), &code, &|_| None);
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
@@ -7312,7 +7388,7 @@ mod release_order_tests {
     fn compiled(decls: &FxMap<Name, Arc<Decl>>, name: &str) -> usize {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls.clone()));
         let code = env.code(intern(&Name::from_dotted(name))).unwrap();
-        compile_hot(env, &code, &Default::default());
+        compile_hot(env, &code, &|_| None);
         code.jit.get().cloned().flatten().expect("compiled").unboxed
     }
 

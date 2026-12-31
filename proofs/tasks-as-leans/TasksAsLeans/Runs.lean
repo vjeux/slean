@@ -39,7 +39,7 @@ theorem Goes1.tied {s s1 : LSt M L V} {w : Option Line.Who} (h : Goes1 P s s1 w)
     | line =>
       have h : s1.abs P = s.abs P := h
       exact ⟨[], (by rw [h]; exact .nil), (fun j e => by cases e), fun e => by cases e⟩
-    | gives =>
+    | gives _ =>
       have h : Follows P (s.abs P) (s1.abs P) := h
       obtain ⟨l, p, _⟩ := h.piece
       exact ⟨l, p, (fun j e => by cases e), fun e => by cases e⟩

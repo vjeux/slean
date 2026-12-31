@@ -8,8 +8,9 @@ file proves that no program can tell.
 * `same_as_made_at_once`: for any number of imports, of environments made of one another and of threads, in any order of their steps: whatever anybody is given, he's given where each import
   makes everything at once.
 * `stays`: a place that's made is never changed again. So Lean's code, which was given a state once, finds the same in it whenever it reads on, and nobody has to be told of that.
+* `same_with_one_look`: whoever goes through all of a state's places once, and remembers that, gives what he gives who goes through them each time.
 * `Controls`: Lean's code that's given a state nobody has made, and slean's own that looks where nothing is yet, find something else; so does everybody where the function goes by more than the
-  entries, or where the entries are others by the time that it's called.
+  entries, or where the entries are others by the time that it's called; or who remembers an array that's another one by now.
 
 ## What a step is
 
@@ -33,8 +34,11 @@ is any order of all their steps.
 * **The entries are those that the import found** (`Cell.waits`): they're read of the pack that it had open then, which is kept until they're there. Where a module's lie in an `.olean` file, the table
   is made at once (`are_of_packs`): a program can free such a file's region and write over it.
 * **Whoever gets a state is one of these.** Lean's code gets one from the functions in the table below, which are all that there are in `Lean.Environment` and `Lean.EnvExtension`; from the environment's
-  own arrays, of whose reads slean is told (spec 043 FR20); or from native code, before which everything is made. Whether a function is slean's own is asked of it and of all that it holds
+  own arrays, of whose reads slean is told (spec 043 FR20), which is also the way of the private `getStateImpl` and `modifyStateImpl`: they take such an array; or from native code, before which
+  everything is made. Whether a function is slean's own is asked of it and of all that it holds
   (`is_own_through`).
+* **An array that a thread has gone through stays what it is** (`seen`): the thread's memo has it, so nothing else comes to its address, and an object that two have is changed by neither. So an array that nobody
+  else has isn't remembered, but gone through each time. Where the memo forgets one (another array takes its place, the thread rests, a file's region is freed), it's gone through again (`forgets`).
 * Two objects that are made of the same entries are the same to a program but for their address (`ptrEq`), which is another one in each import.
 
 | here | in the code | as read |
@@ -58,18 +62,21 @@ is any order of all their steps.
 | the same: what it's worth | `engines/lean-obj/src/later.rs` `fill` | `1a4a4149` |
 | `asks`: one constant's axioms | `ports/slean-lean/src/env/collect_axioms.rs` `exported_find_q` | `709505c4` |
 | `asks`: a copy of a function | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `find_spec_cache_q` | `49139a41` |
-| `gives`: `PersistentEnvExtension.getState` | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `df32d1e6` |
-| `gives`: `SimplePersistentEnvExtension.getState` | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `c85644f2` |
-| `gives`: `PersistentEnvExtension.modifyState` | `ports/slean-lean/src/env/environment.rs` `pems_lam_0` | `94664e70` |
-| `gives`: `PersistentEnvExtension.addEntry` | `ports/slean-lean/src/env/environment.rs` `pea_lam_0` | `28eae087` |
-| `gives`: the replay of what a task has added | `ports/slean-lean/src/env/environment.rs` `rpeu_replay_lam` | `e12e8308` |
-| `gives`: the kernel's replay | `ports/slean-lean/src/env/environment.rs` `replay_kernel_port` | `de017fb5` |
+| `gives`: `PersistentEnvExtension.getState` | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `ae7118c0` |
+| `gives`: `SimplePersistentEnvExtension.getState` | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `ad8394cc` |
+| `gives`: `PersistentEnvExtension.modifyState` | `ports/slean-lean/src/env/environment.rs` `pems_lam_0` | `8a631c39` |
+| `gives`: `PersistentEnvExtension.addEntry` | `ports/slean-lean/src/env/environment.rs` `pea_lam_0` | `aa0144d6` |
+| `gives`: the replay of what a task has added | `ports/slean-lean/src/env/environment.rs` `rpeu_replay_lam` | `434bce21` |
+| `gives`: the kernel's replay | `ports/slean-lean/src/env/environment.rs` `replay_kernel_port` | `d20fbf73` |
 | `gives`: `exportEntriesFn` | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `19dca591` |
 | `gives`: `statsFn` | `ports/slean-lean/src/env/environment.rs` `display_stats` | `99157273` |
-| `gives`: `EnvExtension.getState`, `modifyState`: with the entries, too | `ports/slean-lean/src/env/pack_read.rs` `build_in_state` | `25559dc2` |
-| `gives`: whether the function that gets it is slean's own | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made_for` | `a9e6ffb1` |
+| `gives`: `EnvExtension.getState`, `modifyState`: the whole state | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `b425be1a` |
+| the same, where a function gets it | `ports/slean-lean/src/env/environment.rs` `on_built_entries` | `44afe4ba` |
+| `World.makeAll`: all places of a state, or of what was made of the entries; `World.stepOnce`: unless this thread has gone through them | `ports/slean-lean/src/env/pack_read.rs` `build_in_state` | `3d3dfee3` |
+| `seen`, by the array that has them | `engines/slean-rt/src/containers/id_memo.rs` `id_memo_peek` | `062bbf9b` |
+| the same: what's remembered, and what's forgotten for it | `engines/slean-rt/src/containers/id_memo.rs` `id_memoized_read` | `023a5cfa` |
+| `gives`: whether the function that gets it is slean's own | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made_for` | `426cd6c2` |
 | the same: of all that it holds | `engines/lean-obj/src/states.rs` `is_own_through` | `083591a0` |
-| `World.makeAll`: all places of a state | `ports/slean-lean/src/env/pack_read.rs` `build_what_it_made` | `e751e00f` |
 | the same: where a table lies in it | `ports/slean-lean/src/env/pack_read.rs` `map_in` | `ff95fef7` |
 | the same: where the entries are what was made | `ports/slean-lean/src/env/pack_read.rs` `handed_on_in` | `814dc710` |
 | `makes`: a field of an environment is read | `ports/slean-lean/src/env/pack_read.rs` `build_in_states` | `9bd518ee` |
@@ -386,6 +393,232 @@ theorem stays (f : E → S) (nothing : S) (atOnce gate : Bool) {w : World E S N}
 /-- And it begins so. -/
 theorem whole_at_first : (World.empty : World E S N).Whole := fun _ _ => rfl
 
+/-! ## One look is enough
+
+Whoever gives Lean's code a whole state has to make all of its places first. He remembers which lists of places he has gone through, and needn't go through one of them again: `same_with_one_look`. In the
+code such a list is the array of all modules' entries, known by its address, which stands for one content as long as somebody has the array (`IdMemo` has it, and an array that others have isn't
+changed). Each thread remembers for itself, and forgets again, so here any step may have forgotten. -/
+
+/-- All of these places are there, and none of them waits. -/
+def World.AllMade (w : World E S N) (ps : List Nat) : Prop := ∀ p ∈ ps, p < w.next ∧ ∀ es, w.cells p ≠ some (.waits es)
+
+/-- The places of all states are there. -/
+def World.Known (w : World E S N) : Prop := ∀ s ∈ w.has, ∀ p ∈ s.places, p < w.next
+
+theorem make_of_made {f : E → S} {w : World E S N} {p : Nat} (h : ∀ es, w.cells p ≠ some (.waits es)) : w.make f p = w := by
+  obtain ⟨cells, next, has⟩ := w
+  simp only [World.make, World.mk.injEq, and_true]
+  funext q
+  split
+  · next e =>
+    subst e
+    match m : cells q with
+    | none => rfl
+    | some (.made s) => rfl
+    | some (.waits es) => exact absurd m (h es)
+  · rfl
+
+theorem makeAll_of_made {f : E → S} (ps : List Nat) : ∀ {w : World E S N}, w.AllMade ps → w.makeAll f ps = w := by
+  induction ps with
+  | nil => exact fun _ => rfl
+  | cons p ps ih =>
+    intro w h
+    have : w.make f p = w := make_of_made (h p (.head _)).2
+    simp only [World.makeAll, List.foldl_cons, this]
+    exact ih fun q m => h q (.tail _ m)
+
+/-- A step takes no place away, and lets none wait again. -/
+structure Goes (w u : World E S N) : Prop where
+  next : w.next ≤ u.next
+  cells : ∀ p, p < w.next → (∀ es, w.cells p ≠ some (.waits es)) → ∀ es, u.cells p ≠ some (.waits es)
+
+theorem Goes.refl (w : World E S N) : Goes w w := ⟨Nat.le_refl _, fun _ _ h => h⟩
+
+theorem Goes.trans {w u v : World E S N} (h : Goes w u) (h' : Goes u v) : Goes w v :=
+  ⟨Nat.le_trans h.next h'.next, fun p b n => h'.cells p (Nat.lt_of_lt_of_le b h.next) (h.cells p b n)⟩
+
+theorem Goes.allMade {w u : World E S N} (h : Goes w u) {ps : List Nat} (m : w.AllMade ps) : u.AllMade ps :=
+  fun p at_ => ⟨Nat.lt_of_lt_of_le (m p at_).1 h.next, h.cells p (m p at_).1 (m p at_).2⟩
+
+theorem goes_add (w : World E S N) (c : Cell E S) : Goes w (w.add c) :=
+  ⟨Nat.le_succ _, fun p b n es => by simpa [World.add, Nat.ne_of_lt b] using n es⟩
+
+theorem goes_addAll (cs : List (Cell E S)) : ∀ w : World E S N, Goes w (w.addAll cs).1 ∧ ∀ p ∈ (w.addAll cs).2, p < (w.addAll cs).1.next := by
+  induction cs with
+  | nil => exact fun w => ⟨.refl w, fun _ m => nomatch m⟩
+  | cons c cs ih =>
+    intro w
+    refine ⟨(goes_add w c).trans (ih _).1, fun p m => ?_⟩
+    rcases List.mem_cons.mp m with rfl | m
+    · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (ih (w.add c)).1.next
+    · exact (ih _).2 p m
+
+theorem goes_make (f : E → S) (w : World E S N) (p : Nat) : Goes w (w.make f p) := by
+  refine ⟨Nat.le_refl _, fun q _ n es => ?_⟩
+  simp only [World.make]
+  split
+  · match w.cells q with
+    | none => simp
+    | some c => simp [Cell.make]
+  · exact n es
+
+theorem goes_makeAll (f : E → S) (ps : List Nat) : ∀ w : World E S N, Goes w (w.makeAll f ps) := by
+  induction ps with
+  | nil => exact .refl
+  | cons p ps ih => exact fun w => (goes_make f w p).trans (ih _)
+
+theorem makeAll_has (f : E → S) (ps : List Nat) : ∀ w : World E S N, (w.makeAll f ps).has = w.has ∧ (w.makeAll f ps).next = w.next := by
+  induction ps with
+  | nil => exact fun _ => ⟨rfl, rfl⟩
+  | cons p ps ih => exact fun w => ih (w.make f p)
+
+/-- Who has gone through them has made them all. -/
+theorem allMade_makeAll (f : E → S) (ps : List Nat) : ∀ {w : World E S N}, (∀ p ∈ ps, p < w.next) → (w.makeAll f ps).AllMade ps := by
+  induction ps with
+  | nil => exact fun _ _ m => nomatch m
+  | cons p ps ih =>
+    intro w b q m
+    rcases List.mem_cons.mp m with rfl | m
+    · refine ⟨(makeAll_has f _ w).2 ▸ b q (.head _), (goes_makeAll f ps (w.make f q)).cells q (b q (.head _)) fun es => ?_⟩
+      simp only [World.make, ite_true]
+      match w.cells q with
+      | none => simp
+      | some c => simp [Cell.make]
+    · exact ih (w := w.make f p) (fun r m => b r (.tail _ m)) q m
+
+theorem goes_place (old : List Nat) (its : List (Nat ⊕ S)) :
+    ∀ w : World E S N, Goes w (w.place old its).1 ∧ ((∀ p ∈ old, p < w.next) → ∀ p ∈ (w.place old its).2, p < (w.place old its).1.next) := by
+  induction its with
+  | nil => exact fun w => ⟨.refl w, fun _ _ m => nomatch m⟩
+  | cons one its ih =>
+    intro w
+    cases one with
+    | inl k =>
+      refine ⟨(ih w).1, fun b p m => ?_⟩
+      rcases List.mem_append.mp m with m | m
+      · have := List.mem_of_getElem? (Option.mem_toList.mp m)
+        exact Nat.lt_of_lt_of_le (b p this) (ih w).1.next
+      · exact (ih w).2 b p m
+    | inr s =>
+      refine ⟨(goes_add w _).trans (ih _).1, fun b p m => ?_⟩
+      rcases List.mem_cons.mp m with rfl | m
+      · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (ih (w.add (.made s))).1.next
+      · exact (ih _).2 (fun q m => Nat.lt_succ_of_lt (b q m)) p m
+
+theorem addAll_has (cs : List (Cell E S)) : ∀ w : World E S N, (w.addAll cs).1.has = w.has := by
+  induction cs with
+  | nil => exact fun _ => rfl
+  | cons c cs ih => exact fun w => ih (w.add c)
+
+theorem place_has (old : List Nat) (its : List (Nat ⊕ S)) : ∀ w : World E S N, (w.place old its).1.has = w.has := by
+  induction its with
+  | nil => exact fun _ => rfl
+  | cons one its ih =>
+    intro w
+    cases one with
+    | inl k => exact ih w
+    | inr s => exact ih (w.add (.made s))
+
+/-- One more state, of places that are there. -/
+theorem Known.more {w u : World E S N} (k : w.Known) (h : Goes w u) (has : u.has = w.has) {s : State N} (b : ∀ p ∈ s.places, p < u.next) :
+    World.Known { u with has := s :: u.has } := by
+  intro t m p at_
+  rcases List.mem_cons.mp m with rfl | m
+  · exact b p at_
+  · exact Nat.lt_of_lt_of_le (k t (has ▸ m) p at_) h.next
+
+theorem goes_step (f : E → S) (nothing : S) (gate : Bool) {w : World E S N} (k : w.Known) (s : Step E S N V) :
+    Goes w (w.step f nothing false gate s).1 ∧ (w.step f nothing false gate s).1.Known := by
+  cases s with
+  | imports entries none_yet =>
+    have := goes_addAll (entries.map fun es => if false then Cell.made (f es) else .waits es) w
+    exact ⟨⟨this.1.next, this.1.cells⟩, Known.more k this.1 (addAll_has _ w) this.2⟩
+  | adds i add =>
+    simp only [World.step]
+    split
+    · exact ⟨.refl w, k⟩
+    · next s at_ => exact ⟨⟨Nat.le_refl _, fun _ _ h => h⟩, Known.more k (.refl w) rfl (k s (List.mem_of_getElem? at_))⟩
+  | asks i j first there =>
+    simp only [World.step]
+    split
+    · exact ⟨.refl w, k⟩
+    · split
+      · exact ⟨.refl w, k⟩
+      · cases gate
+        · exact ⟨.refl w, k⟩
+        · refine ⟨goes_makeAll f _ w, fun t m p at_ => ?_⟩
+          simp only [ite_true] at m ⊢
+          rw [(makeAll_has f _ w).1] at m
+          rw [(makeAll_has f _ w).2]
+          exact k t m p at_
+  | gives i says gives =>
+    simp only [World.step]
+    split
+    · exact ⟨.refl w, k⟩
+    · next s at_ =>
+      have b := k s (List.mem_of_getElem? at_)
+      cases gate
+      · simp only [Bool.false_eq_true, ite_false]
+        have := goes_place s.places (gives s.new (w.look nothing s.places)).2 w
+        exact ⟨⟨this.1.next, this.1.cells⟩, Known.more k this.1 (place_has _ _ w) (this.2 b)⟩
+      · simp only [ite_true]
+        have made := goes_makeAll f s.places w
+        have := goes_place s.places (gives s.new ((w.makeAll f s.places).look nothing s.places)).2 (w.makeAll f s.places)
+        have all := made.trans this.1
+        exact ⟨⟨all.next, all.cells⟩, Known.more k all ((place_has _ _ _).trans (makeAll_has f _ w).1) (this.2 fun p m => Nat.lt_of_lt_of_le (b p m) made.next)⟩
+  | makes p => exact ⟨goes_make f w p, fun t m q at_ => k t m q at_⟩
+
+/-- A step of somebody who remembers which places he has gone through (`seen`), or has forgotten it: he makes those of a state only if he doesn't know them. -/
+def World.stepOnce (f : E → S) (nothing : S) (seen : List (List Nat)) (w : World E S N) (forgets : Bool) (s : Step E S N V) : (World E S N × Option V) × List (List Nat) :=
+  match s with
+  | .gives i says gives =>
+    match w.has[i]? with
+    | none => ((w, none), seen)
+    | some its => (w.step f nothing false (forgets || !seen.contains its.places) (.gives i says gives), its.places :: seen)
+  | s => (w.step f nothing false true s, seen)
+
+def World.runOnce (f : E → S) (nothing : S) (seen : List (List Nat)) (w : World E S N) : List (Bool × Step E S N V) → List (Option V)
+  | [] => []
+  | (forgets, s) :: rest => let its := w.stepOnce f nothing seen forgets s; its.1.2 :: its.1.1.runOnce f nothing its.2 rest
+
+theorem stepOnce_same (f : E → S) (nothing : S) {seen : List (List Nat)} {w : World E S N} (k : w.Known) (m : ∀ ps ∈ seen, w.AllMade ps) (forgets : Bool) (s : Step E S N V) :
+    (w.stepOnce f nothing seen forgets s).1 = w.step f nothing false true s ∧ ∀ ps ∈ (w.stepOnce f nothing seen forgets s).2, (w.step f nothing false true s).1.AllMade ps := by
+  have on := (goes_step f nothing true k s).1
+  cases s with
+  | gives i says gives =>
+    simp only [World.stepOnce]
+    split
+    · next at_ => simp only [World.step, at_]; exact ⟨trivial, m⟩
+    · next s at_ =>
+      have b := k s (List.mem_of_getElem? at_)
+      constructor
+      · cases h : (forgets || !seen.contains s.places)
+        · have : s.places ∈ seen := by
+            simp only [Bool.or_eq_false_iff, Bool.not_eq_false', List.contains_eq_mem, decide_eq_true_eq] at h
+            exact h.2
+          simp only [World.step, at_, Bool.false_eq_true, ite_false, ite_true, makeAll_of_made s.places (m _ this)]
+        · rfl
+      · intro ps at'
+        rcases List.mem_cons.mp at' with rfl | at'
+        · simp only [World.step, at_, ite_true]
+          exact Goes.allMade ⟨(goes_place _ _ _).1.next, (goes_place _ _ _).1.cells⟩ (allMade_makeAll f s.places b)
+        · exact on.allMade (m ps at')
+  | imports | adds | asks | makes => exact ⟨rfl, fun ps at_ => on.allMade (m ps at_)⟩
+
+/-- **Theorem.** Whoever goes through a state's places once is given what he's given who goes through them each time, whatever is forgotten and when. -/
+theorem same_with_one_look (f : E → S) (nothing : S) (steps : List (Bool × Step E S N V)) :
+    World.empty.runOnce f nothing [] steps = World.empty.run f nothing false true (steps.map (·.2)) := by
+  suffices ∀ (seen : List (List Nat)) (w : World E S N), w.Known → (∀ ps ∈ seen, w.AllMade ps) → w.runOnce f nothing seen steps = w.run f nothing false true (steps.map (·.2)) from
+    this [] _ (fun _ m => nomatch m) (fun _ m => nomatch m)
+  induction steps with
+  | nil => exact fun _ _ _ _ => rfl
+  | cons one steps ih =>
+    intro seen w k m
+    obtain ⟨forgets, s⟩ := one
+    have := stepOnce_same f nothing k m forgets s
+    simp only [World.runOnce, World.run, List.map_cons, this.1]
+    rw [ih _ _ (goes_step f nothing true k s).2 this.2]
+
 /-! ## Controls: what would be wrong -/
 
 namespace Controls
@@ -407,10 +640,15 @@ example : ∃ (f : Nat → List Nat → Nat) (es : List Nat), f 0 es ≠ f 1 es 
 /-- A file that's read when somebody asks, and not the one that the import found: a build has replaced it. -/
 example : ∃ (file : Nat → List Nat) (f : List Nat → Nat), f (file 0) ≠ f (file 1) := ⟨fun t => if t = 0 then [5] else [5, 6], List.length, by decide⟩
 
+/-- Who remembers an array by an address where another one lies by now, or one that has been changed since: the two places there are taken for made. -/
+example : (World.empty (E := List Nat) (S := Nat) (N := Unit)).runOnce List.length 0 [[0, 1]] [(false, .imports two ()), (false, .gives 0 (fun _ its => its) fun _ _ => ((), []))] ≠
+    World.empty.run List.length 0 false true [.imports two (), .gives 0 (fun _ its => its) fun _ _ => ((), [])] := by decide
+
 end Controls
 
 #print axioms same_as_made_at_once
 #print axioms stays
 #print axioms whole_at_first
+#print axioms same_with_one_look
 
 end StatesMadeWhenAsked

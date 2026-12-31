@@ -3806,25 +3806,12 @@ fn validate_option_value(
 }
 
 /// `activateScoped ns` (Lean/ScopedEnvExtension.lean) at `DocM`: each registered scoped
-/// extension's entries for `ns` activated (`modifyEnv` per extension, `MetaM`'s).
+/// extension's entries for `ns` activated (`MetaM`'s `modifyEnv`).
 fn activate_scoped(m: &mut DocM<'_>, ns: &Name) {
-    let exts = lean_obj::monad::LeanRef::<LArray<Obj>>::new(
-        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("scopedEnvExtensionsRef: an IO.Ref")
-    .get();
-    for ext in exts.iter() {
-        let ext =
-            lean_types::lean::scoped_env_extension::ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
-                ext.clone(),
-            );
-        crate::meta::imports::meta_modify_env(
-            crate::doc::elab::doc_string::term(m).inner_mut(),
-            |env| crate::env::scoped_env_extension::activate_scoped(ext, env, ns.clone()),
-        );
-    }
+    use crate::env::scoped_env_extension::{activate_scoped, over_all};
+    let meta = crate::doc::elab::doc_string::term(m).inner_mut();
+    let one = |ext, env| activate_scoped(ext, env, ns.clone());
+    crate::meta::imports::meta_modify_env(meta, |env| over_all(env, one));
 }
 
 /// `leanTermContents := whitespace >> (node nullKind (termParser >> optional (symbol ":" >>

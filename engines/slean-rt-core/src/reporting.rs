@@ -107,18 +107,20 @@ impl Reporting {
     }
 
     /// The end comes, and what stands behind the task `t` was there before it: waits for `t`, too, a linter's of a command further up, as
-    /// long as somebody works who may give it its value: whether it has one.
+    /// long as somebody works who may give it its value, and until the session has ended (whoever ends it doesn't wait for ever): whether it has one.
     ///
     /// # Safety
     /// `t` is a live task object.
     pub unsafe fn has_this_yet(&self, t: b_lean_obj_arg) -> bool {
         // SAFETY: a live task (the caller's contract), borrowed for the call.
         let task = unsafe { Borrowed::from_c(t) };
-        let session = self.session.as_deref();
-        let id = session.map_or(0, Session::id);
         loop {
+            if self.has_ended() {
+                return false;
+            }
             // (in this order: a task gives its value before it's done)
-            let work = crate::task::at_work(id) > of(session).ending.load(Ordering::Acquire);
+            let ending = of(self.session.as_deref()).ending.load(Ordering::Acquire);
+            let work = crate::task::at_work(self.session.as_ref()) > ending;
             if task.has_its_value() || !work {
                 return task.has_its_value();
             }
@@ -129,11 +131,17 @@ impl Reporting {
     /// All is said that is to be said before the end: returns once the session has ended. Where it's the process
     /// that ends, it never does.
     pub fn the_end_comes(self) {
-        let session = self.session.clone();
-        drop(self);
-        while !session.as_ref().is_some_and(|s| s.stop().gone()) {
+        // (whoever ends it needn't wait any more)
+        is_done(self.session.as_deref(), &self.one);
+        while !self.has_ended() {
             std::thread::sleep(A_WHILE);
         }
+    }
+
+    /// Whether the session that it's for has ended: what's said from now on goes nowhere.
+    fn has_ended(&self) -> bool {
+        let of = self.session.as_ref();
+        of.is_some_and(|s| s.stop().gone())
     }
 }
 

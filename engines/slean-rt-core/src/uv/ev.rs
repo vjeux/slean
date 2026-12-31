@@ -11,7 +11,7 @@
 use super::net_os::{INVALID_SOCK, RawSock, is_valid_sock};
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 pub const ACTIVE: u32 = 1;
 pub const REF: u32 = 2;
@@ -20,6 +20,8 @@ pub const CLOSED: u32 = 8;
 /// A thread uses the handle's descriptor without the event-loop lock ([`super::stream::write`]). Who closes the handle meanwhile
 /// leaves the descriptor and the last part of closing to that one ([`Loop::close`]).
 pub const IN_USE: u32 = 16;
+/// The session that has the handle is over, and its socket closed with it ([`Loop::closes_the_sockets_of`]); or it's [`IN_USE`], and whoever uses it closes it.
+pub const LET_GO: u32 = 32;
 
 // The events of an IO watcher (libuv's `POLLIN`, ...): epoll's bits on Linux, the same values
 // on Darwin (kqueue) and Windows (`WSAPoll`).
@@ -184,6 +186,8 @@ pub struct Loop {
     active_reqs: u32,
     /// How many of both are each session's, by its number (spec 044 FR44).
     active_of: HashMap<u64, u32>,
+    /// spec 044 FR46: which handles of each session have a socket, by its number.
+    sockets_of: HashMap<u64, HashSet<*mut Handle>>,
     closing: *mut Handle,
     /// Watchers fed to the pending phase (`uv__io_feed`); their callback runs with [`POLLOUT`].
     pending: VecDeque<*mut IoWatcher>,
@@ -247,7 +251,7 @@ fn now_ms() -> u64 {
         };
         // SAFETY: `t` is writable.
         if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
-            std::process::abort();
+            slean_os::abort();
         }
         (t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64) / 1_000_000
     }
@@ -317,6 +321,7 @@ impl Loop {
                 active_handles: 0,
                 active_reqs: 0,
                 active_of: HashMap::new(),
+                sockets_of: HashMap::new(),
                 closing: null_mut(),
                 pending: VecDeque::new(),
                 timers: BTreeMap::new(),
@@ -434,6 +439,54 @@ impl Loop {
             *n.get_mut() -= 1;
             if *n.get() == 0 {
                 n.remove();
+            }
+        }
+    }
+
+    /// The handle `h` has a socket from now on.
+    ///
+    /// # Safety
+    /// `h` is a live handle of this loop, until it's told that it has none ([`Loop::has_no_socket`]).
+    pub unsafe fn has_a_socket(&mut self, h: *mut Handle) {
+        // SAFETY: the function's contract.
+        let of = unsafe { (*h).of };
+        if of != 0 {
+            self.sockets_of.entry(of).or_default().insert(h);
+        }
+    }
+
+    /// The handle `h` has no socket any more.
+    ///
+    /// # Safety
+    /// `h` is a live handle of this loop.
+    pub unsafe fn has_no_socket(&mut self, h: *mut Handle) {
+        use std::collections::hash_map::Entry;
+        // SAFETY: the function's contract.
+        let of = unsafe { (*h).of };
+        if let Entry::Occupied(mut its) = self.sockets_of.entry(of) {
+            its.get_mut().remove(&h);
+            if its.get().is_empty() {
+                its.remove();
+            }
+        }
+    }
+
+    /// spec 044 FR46: closes the sockets of the session `of`, as the system closes a process's at its end. Nobody is told who waits for one of them there: who has the other end finds it gone. (One to which a thread is just writing, without the event-loop
+    /// lock, that one closes as soon as it's back: [`LET_GO`].)
+    ///
+    /// # Safety
+    /// The caller holds the event-loop lock.
+    pub unsafe fn closes_the_sockets_of(&mut self, of: u64) {
+        let all = self.sockets_of.get(&of).into_iter().flatten().copied();
+        // (each goes out of there as it's closed)
+        for h in all.collect::<Vec<*mut Handle>>() {
+            // SAFETY: a live handle, of the kind that it says.
+            unsafe {
+                (*h).flags |= LET_GO;
+                match (*h).kind {
+                    Kind::Tcp => super::stream::close(self, h.cast()),
+                    _ => super::udp_ev::close(self, h.cast()),
+                }
             }
         }
     }

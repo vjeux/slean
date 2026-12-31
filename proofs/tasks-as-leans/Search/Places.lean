@@ -77,9 +77,9 @@ def fine (s : LSt Mem L Unit) : List String :=
       | _, _ => true) ++
     bad "adds" (match h.frames with | .adds t t1 :: _ => decide (t1 < s.nextTask) && task t (·.val.isNone) | .looked t t1 _ :: _ => decide (t1 < s.nextTask) && task t (·.val.isNone) | _ => true)
 
-/-- All states of slean's from here on, and those that aren't fine. -/
+/-- All states of slean's from here on, with the line in between, and those that aren't fine. -/
 def fines (n : Nat) (ops : List Op) (most : Nat) : Nat × List String := Id.run do
-  let s := slean n ops
+  let s := line n ops
   let mut seen : Std.HashSet String := {}
   let mut todo := #[s]
   seen := seen.insert (keyLine s)
@@ -90,7 +90,7 @@ def fines (n : Nat) (ops : List Op) (most : Nat) : Nat × List String := Id.run 
     at_ := at_ + 1
     for b in fine s ++ (fine s.locked).map ("locked: " ++ ·) do
       if !bad.contains b then bad := b :: bad
-    for (_, s') in nexts s do
+    for (_, s') in lineNexts s do
       let k := keyLine s'
       if !seen.contains k && seen.size < most then
         seen := seen.insert k

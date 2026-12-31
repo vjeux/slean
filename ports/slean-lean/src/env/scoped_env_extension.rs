@@ -14,7 +14,10 @@ use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::s_map::SMap;
-use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries};
+use lean_types::lean::environment::{
+    AsyncMode, EnvExtension, LeanEnvironment, OLeanEntries, PersistentEnvExtension,
+    PersistentEnvExtensionState,
+};
 use lean_types::lean::scoped_env_extension::{
     Entry, EntryApi, EntryView, ScopedEntries, ScopedEntriesApi, ScopedEnvExtension,
     ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi, State, StateApi, StateStack,
@@ -165,41 +168,35 @@ fn registered() -> LArray<Obj> {
     LArray::from_obj(exts.expect("scopedEnvExtensionsRef: an IO.Ref").get())
 }
 
-/// A scope operation as a recorded entry: its name and argument.
-fn scope_op(name: &str, arg: Obj) -> Obj {
-    Obj::new_ctor(0, [lean_obj::LString::new(name).into_obj(), arg], 0).finish()
+/// `for ext in (← scopedEnvExtensionsRef.get) do modifyEnv (f ext)`, in one step: `f` goes from an environment to the next, and nobody sees those between.
+pub fn over_all(
+    env: LeanEnvironment,
+    mut f: impl FnMut(Ext, LeanEnvironment) -> LeanEnvironment,
+) -> LeanEnvironment {
+    let all = registered();
+    all.iter()
+        .fold(env, |env, ext| f(Ext::from_obj(ext.clone()), env))
 }
 
-/// `ext.ext.modifyState (asyncMode := .local) env f`, `f` over `held`; the scope operation `op` recorded as the
-/// write.
-fn modify_scopes<H: lean_obj::closure::Held>(
+/// `ext.ext.modifyState (asyncMode := .local) env f`. The scope operation, by its name and argument, versions the write (its effect depends only on the state).
+fn modify_scopes(
     ext: Ext,
     env: LeanEnvironment,
-    op: impl FnOnce() -> Obj,
-    held: H,
-    f: fn(H, Stack) -> Stack,
+    (op, arg): (&str, impl FnOnce() -> Obj),
+    f: impl FnOnce(Stack) -> Stack,
 ) -> LeanEnvironment {
-    let f = Closure::over(held, 1, move |held, mut args| {
-        let s = Stack::from_obj(args.pop().expect("one argument"));
-        f(held, s).into_obj()
+    use crate::env::environment::{modify_local, record_op_write};
+    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.ext().as_obj());
+    let e = EnvExtension::<Obj>::cast_ref(pext.to_env_extension().as_obj());
+    record_op_write(e, &env, own_descr(pext, ext.descr()), || {
+        let op = lean_obj::LString::new(op).into_obj();
+        Obj::new_ctor(0, [op, arg()], 0).finish()
     });
-    let (pext, descr) = (ext.ext().clone(), ext.descr().clone());
-    drop(ext);
-    // The scope operation `op` versions the write (its effect depends only on the state).
-    crate::env::environment::record_op_write(
-        lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-            pext.to_env_extension().as_obj(),
-        ),
-        own_descr(&pext, &descr),
-        op,
-    );
-    crate::env::environment::persistent_modify_state(
-        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pext)),
-        env,
-        f.into_obj(),
-        &AsyncMode::local(),
-        Name::anonymous(),
-    )
+    modify_local(e, env, |s| {
+        PersistentEnvExtensionState::<Obj, Stack>::from_obj(s)
+            .update_state(f)
+            .into_obj()
+    })
 }
 
 /// `ext.ext.getState (asyncMode := .local) env`: the extension's state stack, the default one made only where
@@ -207,9 +204,7 @@ fn modify_scopes<H: lean_obj::closure::Held>(
 fn local_state(ext: &Ext, env: &LeanEnvironment) -> Stack {
     Stack::from_obj(crate::env::environment::persistent_state_ref(
         || default_stack().into_obj(),
-        lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-            ext.ext().as_obj(),
-        ),
+        lean_obj::retype_ref(ext.ext()),
         env,
         &AsyncMode::local(),
         &Name::anonymous(),
@@ -224,24 +219,16 @@ fn default_stack() -> Stack {
 /// `ScopedEnvExtension.pushScope`: the new scope starts as a copy of the current state.
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.pushScope", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn push_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
-    modify_scopes(
-        ext,
-        env,
-        || scope_op("pushScope", Obj::boxed(0)),
-        (),
-        |(), s| {
-            let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
-            let stack = match stack.view() {
-                ListView::Nil => stack,
-                ListView::Cons { head, .. } => {
-                    let top = head.clone().with_delimits_local(true);
-                    let top = top;
-                    List::cons(top, stack)
-                }
-            };
-            s.with_state_stack(stack)
-        },
-    )
+    let op = ("pushScope", || Obj::boxed(0));
+    modify_scopes(ext, env, op, |s| {
+        s.update_state_stack(|stack| match stack.view() {
+            ListView::Nil => stack,
+            ListView::Cons { head, .. } => {
+                let top = head.clone().with_delimits_local(true);
+                List::cons(top, stack)
+            }
+        })
+    })
 }
 
 /// `ScopedEnvExtension.popScope`.
@@ -251,37 +238,32 @@ pub fn pop_scope(ext: Ext, env: LeanEnvironment) -> LeanEnvironment {
     let ListView::Cons { tail, .. } = s.state_stack().view() else {
         return env;
     };
-    let ListView::Cons { .. } = tail.view() else {
+    if tail.iter().next().is_none() {
         return env;
-    };
+    }
     let rest = tail.clone();
     drop(s);
-    modify_scopes(
-        ext,
-        env,
-        || scope_op("popScope", Obj::boxed(0)),
-        rest,
-        |rest, s| s.with_state_stack(rest),
-    )
+    let op = ("popScope", || Obj::boxed(0));
+    modify_scopes(ext, env, op, |s| s.with_state_stack(rest))
 }
 
 /// `ScopedEnvExtension.setDelimitsLocal ext env depth`: `delimitsLocal := false` on the top
 /// `depth` states.
 pub fn set_delimits_local(ext: Ext, env: LeanEnvironment, depth: Nat) -> LeanEnvironment {
-    let given = depth.clone();
-    let op = || scope_op("setDelimitsLocal", given.into_obj());
-    modify_scopes(ext, env, op, depth, |depth, s| {
-        let depth = depth.to_small().unwrap_or(usize::MAX);
-        let (s, stack): (Stack, List<State<Obj>>) = take_field(s, 0);
-        let mut n = 0;
-        s.with_state_stack(map_states(stack, |st| {
-            n += 1;
-            if n <= depth {
-                st.with_delimits_local(false)
-            } else {
-                st
-            }
-        }))
+    fn go(depth: usize, stack: List<State<Obj>>) -> List<State<Obj>> {
+        let (mut top, mut below) = (vec![], stack);
+        while top.len() < depth {
+            let Some((state, rest)) = below.uncons() else {
+                return List::from_vec(top);
+            };
+            top.push(state.with_delimits_local(false));
+            below = rest;
+        }
+        List::from_vec_onto(top, below)
+    }
+    let op = ("setDelimitsLocal", || depth.clone().into_obj());
+    modify_scopes(ext, env, op, |s| {
+        s.update_state_stack(|stack| go(depth.to_small().unwrap_or(usize::MAX), stack))
     })
 }
 
@@ -435,9 +417,9 @@ pub fn activate_scoped(ext: Ext, env: LeanEnvironment, ns: Name) -> LeanEnvironm
         return env;
     }
     let (descr, ns_key) = (ext.descr().clone(), ns.clone().into_obj());
-    let op = || scope_op("activateScoped", ns_key);
+    let op = ("activateScoped", || ns_key);
     // (on the state that nothing else holds, so that what it is made of is changed in place)
-    modify_scopes(ext, env, op, (descr, ns), |(descr, ns), s| {
+    modify_scopes(ext, env, op, |s| {
         let bs = s
             .scoped_entries()
             .map()

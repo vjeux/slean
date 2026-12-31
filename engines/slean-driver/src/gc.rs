@@ -24,7 +24,7 @@ pub fn main(args: &[String]) -> i32 {
         return 2;
     }
     // (where the user has the proofs, which may be elsewhere)
-    slean_lean::elab::proof_cache::gc();
+    slean_reuse::proofs::gc();
     let Some(done) = slean_base::cache::collect() else {
         eprintln!("slean gc: no cache directory (neither XDG_CACHE_HOME nor HOME is set)");
         return 1;

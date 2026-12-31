@@ -118,7 +118,7 @@ def inductOf : Nat → Expr → Name
   | n + 1, .forallE _ _ b _ => inductOf n b
   | _, _ => .anonymous
 
-/-- All that a term leads to is looked up. -/
+/-- All that a term leads to is looked up, in the kernel's own table: before Lean 4.35 `Environment.find?` finds nothing that was put in by hand (`addRaw`). -/
 partial def meet (env : Environment) : List (Nat × Nat) → M Unit
   | [] => return
   | (c, l) :: r => do
@@ -126,7 +126,7 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
     modify fun s => { s with met := s.met.insert (c, l) }
     let s ← get
     let ls := s.lists[l]?.getD []
-    match env.find? (s.names[c]?.getD .anonymous) with
+    match env.toKernelEnv.find? (s.names[c]?.getD .anonymous) with
     | none => meet env r
     | some i =>
       let mut more := r
@@ -142,7 +142,7 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
         let rules ← v.rules.mapM fun ru => return (← name ru.ctor, ru.nfields)
         let ofName := inductOf v.getMajorIdx v.type
         let of ← name ofName
-        if (env.find? ofName).isNone then modify fun s => { s with odd := s.odd.insert c }
+        if (env.toKernelEnv.find? ofName).isNone then modify fun s => { s with odd := s.odd.insert c }
         modify fun s => { s with recs := s.recs.insert c { params := v.numParams, motives := v.numMotives, minors := v.numMinors, indices := v.numIndices, k := v.k, of, rules } }
       | _ => pure ()
       if ls.length = i.levelParams.length then

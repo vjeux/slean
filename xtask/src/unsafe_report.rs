@@ -278,6 +278,8 @@ pub(crate) const FORBID: &[&str] = &[
     // perf-db: the CDN fetcher and the bootstrapper (spec 035).
     "slean-install",
     "slean-lean",
+    // What of a file stays below an edit, over slean-lean's elaborator (spec 043).
+    "slean-reuse",
     "lean-types",
     "slean-rt",
     "slean-oracle",

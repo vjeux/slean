@@ -1306,7 +1306,8 @@ fn repl_messages(out: &str) -> String {
 struct Editor {
     child: std::process::Child,
     to: std::process::ChildStdin,
-    from: std::sync::mpsc::Receiver<serde_json::Value>,
+    /// Each message, and why there are no more once there are none.
+    from: std::sync::mpsc::Receiver<Result<serde_json::Value, String>>,
     /// The files open, by URI, with the version of each one's text.
     open: BTreeMap<String, i64>,
     next_id: i64,
@@ -1329,8 +1330,10 @@ impl Editor {
         let (tx, from) = std::sync::mpsc::channel();
         slean_base::thread::spawn(move || {
             let mut out = std::io::BufReader::new(out);
-            while let Some(m) = read_message(&mut out) {
-                if tx.send(m).is_err() {
+            loop {
+                let m = read_message(&mut out);
+                let is_the_last = m.is_err();
+                if tx.send(m).is_err() || is_the_last {
                     return;
                 }
             }
@@ -1362,10 +1365,11 @@ impl Editor {
         let mut on_the_way = vec![];
         loop {
             let left = until.saturating_duration_since(std::time::Instant::now());
-            let m = self
-                .from
-                .recv_timeout(left)
-                .map_err(|e| format!("the language server did not answer: {e}"))?;
+            let m = match self.from.recv_timeout(left) {
+                Ok(Ok(m)) => m,
+                Ok(Err(why)) => return Err(self.why(&why)),
+                Err(e) => return Err(self.why(&e.to_string())),
+            };
             if m.get("method").is_none() && m["id"] == id {
                 on_the_way.push(m);
                 return Ok(on_the_way);
@@ -1377,6 +1381,23 @@ impl Editor {
                 on_the_way.push(m);
             }
         }
+    }
+
+    /// Why there's no answer, and what's known of the server by then: whether it still runs, how it ended, and the end of what it said on its standard error.
+    fn why(&mut self, why: &str) -> String {
+        let until = std::time::Instant::now() + Duration::from_secs(2);
+        let ended = loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => break format!("it has ended ({status})"),
+                Ok(None) if std::time::Instant::now() < until => {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                Ok(None) => break "it still runs".to_string(),
+                Err(e) => break e.to_string(),
+            }
+        };
+        let said = process::said_by(&self.child);
+        format!("the language server did not answer: {why}; {ended}; on its standard error: {said}")
     }
 
     fn request(
@@ -1487,25 +1508,30 @@ impl Editor {
     }
 }
 
-/// One message of the language server protocol; `None` at the stream's end.
-fn read_message(r: &mut impl std::io::BufRead) -> Option<serde_json::Value> {
+/// One message of the language server protocol, or why there's none any more.
+fn read_message(r: &mut impl std::io::BufRead) -> Result<serde_json::Value, String> {
     let mut len = 0usize;
     loop {
         let mut line = String::new();
-        if r.read_line(&mut line).ok()? == 0 {
-            return None;
+        let read = r.read_line(&mut line);
+        if read.map_err(|e| format!("its output can't be read: {e}"))? == 0 {
+            return Err("its output has ended".to_string());
         }
         let line = line.trim_end();
         if line.is_empty() {
             break;
         }
         if let Some(n) = line.strip_prefix("Content-Length: ") {
-            len = n.parse().ok()?;
+            len = n.parse().map_err(|_| format!("no length: {line:?}"))?;
         }
     }
     let mut body = vec![0; len];
-    r.read_exact(&mut body).ok()?;
-    serde_json::from_slice(&body).ok()
+    let read = r.read_exact(&mut body);
+    read.map_err(|e| format!("its output ends within a message: {e}"))?;
+    serde_json::from_slice(&body).map_err(|e| {
+        let start = String::from_utf8_lossy(&body[..body.len().min(200)]).into_owned();
+        format!("no message: {e}: {start:?}")
+    })
 }
 
 /// The key of the run of `scenario` by `side`, the toolchain `toolchain`, that `written` has gone over. (Which files it wrote is put down as for a
@@ -1989,6 +2015,51 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR93: where a language server gives no answer, the oracle says why it reads no more of it.
+    #[test]
+    fn a_server_without_an_answer_says_why() {
+        let read = |text: &[u8]| read_message(&mut &*text).unwrap_err();
+        assert_eq!(read(b""), "its output has ended");
+        let said = read(b"Content-Length: 9\r\n\r\n{\"id\"");
+        assert!(
+            said.starts_with("its output ends within a message"),
+            "{said}"
+        );
+        let said = read(b"Content-Length: x\r\n\r\n");
+        assert_eq!(said, "no length: \"Content-Length: x\"");
+        let said = read(b"Content-Length: 5\r\n\r\nPANIC");
+        assert!(
+            said.starts_with("no message") && said.ends_with("\"PANIC\""),
+            "{said}"
+        );
+        let whole = read_message(&mut &b"Content-Length: 8\r\n\r\n{\"id\":1}"[..]);
+        assert_eq!(whole.unwrap()["id"], 1);
+    }
+
+    /// spec 040 FR93: and what became of the server by then: that it has ended and how, or that it still runs, and what it said on its standard error.
+    #[test]
+    #[cfg(unix)]
+    fn a_server_that_answers_nothing_is_described() {
+        let dir = std::env::temp_dir();
+        let of = |script: &str| {
+            let spec = Spec::new("sh", &dir).args(["-c", script]);
+            let Err(said) = Editor::start(&spec) else {
+                panic!("it answers");
+            };
+            said
+        };
+        let said = of("read a; echo 'no room' >&2; exit 7");
+        let says = [
+            "its output has ended",
+            "it has ended (exit status: 7)",
+            "\"no room\\n\"",
+        ];
+        assert!(says.iter().all(|what| said.contains(what)), "{said}");
+        let said = of("read a; exec 1>&-; echo 'still here' >&2; sleep 30");
+        let says = ["its output has ended", "it still runs", "\"still here\\n\""];
+        assert!(says.iter().all(|what| said.contains(what)), "{said}");
+    }
 
     const TEXT: &str = "What it is about.\n\n--! file Adv/A.lean\ndef a := 10\n\n--! file Main.lean\nimport Adv.A\n--! probe\n#eval a\n\
         --! step a := 20\n--! edit Adv/A.lean: := 10 ==> := 20\\ndef b := 1\n--! step again\n--! step gone\n--! fails\n--! keep-times\n--! wait 3\n--! toolchain other\n\

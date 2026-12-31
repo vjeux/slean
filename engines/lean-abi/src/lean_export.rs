@@ -149,7 +149,7 @@ fn constant(a: &ExportArgs, sig: &syn::Signature, value: &Tokens) -> syn::Result
                         ::slean_rt::lean::lean_mark_persistent(v);
                         __SAVED = v;
                     }
-                    #symbol = __SAVED;
+                    ::lean_obj::ffi::sets(&raw mut #symbol, __SAVED);
                 }
             },
         ),
@@ -167,7 +167,7 @@ fn constant(a: &ExportArgs, sig: &syn::Signature, value: &Tokens) -> syn::Result
                 quote!(0 as #cty),
                 quote! {
                     // SAFETY: as an object constant's store; a scalar is a plain value.
-                    unsafe { #symbol = #conv; }
+                    unsafe { ::lean_obj::ffi::sets(&raw mut #symbol, #conv); }
                 },
             )
         }
@@ -380,6 +380,25 @@ mod tests {
         assert!(!out.contains("move ||"), "{out}");
         assert!(!out.contains("slean_rt :: lean :: lean_object"), "{out}");
         assert!(out.contains("x0 : :: lean_obj :: ffi :: O"), "{out}");
+    }
+
+    /// spec 002 FR5: a constant's variable in C is set by `sets`, whose write is an atomic one, and by nothing else.
+    #[test]
+    fn a_constants_variable_is_set_by_an_atomic() {
+        for (value, symbol) in [("lean_obj::Obj", "l_Lean_c"), ("bool", "l_Lean_c")] {
+            let t: syn::Type = syn::parse_str(value).unwrap();
+            let f = quote!(
+                pub fn c() -> #t {
+                    todo!()
+                }
+            );
+            let out = expand(quote!("Lean.c", module = "Lean.M"), f)
+                .expect("expands")
+                .to_string();
+            let sets = format!(":: lean_obj :: ffi :: sets (& raw mut {symbol} ,");
+            assert_eq!(out.matches(&sets).count(), 1, "{value}: {out}");
+            assert!(!out.contains(&format!("{symbol} = ")), "{value}: {out}");
+        }
     }
 
     /// spec 016 FR6: an argument that the declaration doesn't have is given by its C entry.

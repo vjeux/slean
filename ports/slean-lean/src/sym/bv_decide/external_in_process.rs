@@ -142,11 +142,13 @@ pub fn sat_query(
         return Ok(None);
     };
     // The binary writes its proof file, whatever the verdict.
+    let mut may = true;
     if !slean_rt::observe::is_nobodys(proof_output.as_bytes()) {
         // (`bv_decide?` leaves it beside the source)
         slean_rt::observe::did_something_outside();
+        may = slean_rt::runs::asks_to_write(proof_output.as_ref()).is_ok();
     }
-    if std::fs::write(proof_output, &proof).is_err() {
+    if !may || std::fs::write(proof_output, &proof).is_err() {
         return Ok(None);
     }
     verdict(m, outcome).map(Some)

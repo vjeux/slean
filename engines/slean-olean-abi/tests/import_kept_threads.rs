@@ -59,8 +59,11 @@ unsafe fn read_module(files: &[PathBuf]) -> *mut lean_object {
 }
 
 /// The desks' threads: their ids, and what the system says of how long and how often each has run. (One that's only woken for something shows there, too: as
-/// long as others sleep, none is started.)
+/// long as others sleep, none is started.) None where the system says nothing of it: on all but Linux.
 fn threads() -> Vec<(String, String)> {
+    if cfg!(not(target_os = "linux")) {
+        return Vec::new();
+    }
     let all = std::fs::read_dir("/proc/self/task").unwrap();
     let of = |e: std::io::Result<std::fs::DirEntry>| {
         let e = e.unwrap();
@@ -185,7 +188,12 @@ fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
     let ([kept, alone_beside_others], before, after) =
         budget_taken(slean_base::concurrency::budget(), || {
             let before = threads_asleep();
-            assert!(!before.is_empty(), "the imports before had helpers");
+            let is_told = cfg!(target_os = "linux");
+            assert_eq!(
+                !before.is_empty(),
+                is_told,
+                "the imports before had helpers"
+            );
             // SAFETY: as above. No place left: on this thread alone.
             let kept = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
             ([kept, beside_others()], before, threads())

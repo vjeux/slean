@@ -21,6 +21,10 @@ module's own jobs ask for. Lake reads each source as its walk comes to the modul
 that the walk comes to. `reads_the_same`: each source as Lake's walk reads it there. The control reads one that comes behind a writing, too, and has the old text (`Controls.too_far`): that's how it was
 until perf-snapshot found it, Dec 29, 2026.
 
+**The modules of a library.** Before that walk Lake looks which modules the library has (`recCollectLocalModules`): it reads the source of one after the other, goes on by what that imports, and waits for
+nothing else. Ours reads them ahead, all at once, and the walk takes what was read of a module as it comes to it. `looks_the_same`: it comes to the same modules in the same order and has the same of each,
+whichever were read ahead, some that it never comes to among them.
+
 **Where a module is below itself there's no order,** and nothing here speaks of it: the walk that looks for one finds that out before the modules above it are made (`Walk::goes`), and Lake's own walk
 says the cycle.
 
@@ -50,6 +54,9 @@ Not here: that what the jobs' functions do besides (reading files, asking the cl
 | the same | `ports/slean-lake/src/build/ahead.rs` `at_it` | `4a4f7c87` |
 | the store: whoever asks finds what was made | `ports/slean-lake/src/build/fetch.rs` `job_in` | `e00e521d` |
 | the same: ahead of Lake's walk | `ports/slean-lake/src/build/ahead.rs` `Pass::job` | `b346060d` |
+| `looks`: Lake's walk over a library's modules | `ports/slean-lake/src/build/library.rs` `collect_go` | `1f4ed267` |
+| `looksBehind`: what was read ahead of it | `ports/slean-lake/src/build/ahead.rs` `Sources::of` | `dc8d5845` |
+| the same: one of its steps | `ports/slean-lake/src/build/ahead.rs` `Sources::comes_to` | `4b2feac3` |
 | `put` | `ports/slean-lake/src/build/fetch.rs` `put_job` | `be02984e` |
 | the same: of many | `ports/slean-lake/src/build/fetch.rs` `put_all` | `b6e5a511` |
 -/
@@ -354,6 +361,39 @@ omit [DecidableEq Mod] in
 theorem and_again (files : Mod → Text) (w : Mod → Option Text) {known : Mod → Option Text} (now : ∀ m t, known m = some t → t = written files w m) (way : List (Does Mod Text)) :
     oursReads (written files w) known way = lakesReads files (.waits w :: way) := reads_the_same now way
 
+/-! ## The modules of a library -/
+
+/-- Lake's walk that looks which modules a library has: it reads the source of each that it comes to, and goes on by what that says. `sources` are the files as they are now, `next` what
+the walk does behind the ones that it has read: the next one, or none. (It waits for nothing else, so no source changes meanwhile.) -/
+def looks (sources : Mod → Text) (next : List (Mod × Text) → Option Mod) : Nat → List (Mod × Text) → List (Mod × Text)
+  | 0, read => read
+  | n + 1, read => match next read with
+    | none => read
+    | some m => looks sources next n (read ++ [(m, sources m)])
+
+/-- The same walk, which takes what was read ahead of a module as it comes to it. -/
+def looksBehind (sources : Mod → Text) (ahead : Mod → Option Text) (next : List (Mod × Text) → Option Mod) : Nat → List (Mod × Text) → List (Mod × Text)
+  | 0, read => read
+  | n + 1, read => match next read with
+    | none => read
+    | some m => looksBehind sources ahead next n (read ++ [(m, (ahead m).getD (sources m))])
+
+omit [DecidableEq Mod] in
+/-- It reads the same of the same modules, in the same order, whichever were read ahead: also some that it doesn't come to. -/
+theorem looks_the_same {sources : Mod → Text} {ahead : Mod → Option Text} (now : ∀ m t, ahead m = some t → t = sources m) (next : List (Mod × Text) → Option Mod) :
+    ∀ n read, looksBehind sources ahead next n read = looks sources next n read
+  | 0, _ => rfl
+  | n + 1, read => by
+    simp only [looks, looksBehind]
+    cases next read with
+    | none => rfl
+    | some m =>
+      have : (ahead m).getD (sources m) = sources m := by cases h : ahead m with
+        | none => rfl
+        | some t => simpa using now m t h
+      simp only [this]
+      exact looks_the_same now next n _
+
 namespace Controls
 
 /-- A walk that waits for a target which writes the source of the module that it comes to next. -/
@@ -393,6 +433,7 @@ end Controls
 #print axioms told_in_order
 #print axioms reads_the_same
 #print axioms and_again
+#print axioms looks_the_same
 #print axioms Controls.too_far
 #print axioms Controls.too_early
 #print axioms Controls.by_who_is_first

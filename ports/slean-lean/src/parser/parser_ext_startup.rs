@@ -81,7 +81,13 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
         at::BUILTIN_PARSER_CATEGORIES_REF.get(),
         at::PARSER_ALIASES_REF.get(),
     ];
-    crate::env::parallel_import::note_reads(&ext, &reads);
+    crate::env::parallel_import::note_reads(&ext, &reads, |e| {
+        use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryView};
+        match OLeanEntry::cast_ref(e).view() {
+            OLeanEntryView::Parser { decl_name, .. } => Some(decl_name),
+            _ => None,
+        }
+    });
     Ok(lean_obj::Value::into_obj(ext))
 }
 

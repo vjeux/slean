@@ -199,11 +199,8 @@ pub fn entry_monad_ring_linear_modify_lam(
     use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{CommRingApi, Ring};
     crate::grind::arith::linear::linear_m::with_ring_m(m, |r| {
         crate::grind::arith::comm_ring::ring_m::modify_comm_ring(r, |cr| {
-            let ring = Ring::from_obj(
-                lean_obj::closure::Closure::from_obj(f)
-                    .into_apply1(cr.to_ring().clone().into_obj()),
-            );
-            cr.with_to_ring(ring)
+            let f = lean_obj::closure::Closure::from_obj(f);
+            cr.update_to_ring(|ring| Ring::from_obj(f.into_apply1(ring.into_obj())))
         });
         Ok(())
     })?;

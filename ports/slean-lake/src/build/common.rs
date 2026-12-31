@@ -652,17 +652,16 @@ pub(crate) fn saved(text: &[u8]) -> std::option::Option<Obj> {
     parse_metadata_fast(std::str::from_utf8(text).ok()?)
 }
 
-/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for the modules that it imports: of the same
-/// text, by the same Lean, with the same options, libraries and targets before it. (`Module.recFetchPreSetup`: `deps` has the hash of
-/// `imports` last.)
-pub(crate) fn same_but_imports(saved: &Obj, dep_trace: &Obj) -> bool {
+/// spec 043 FR34: whether a module whose trace says `saved` was built of what `dep_trace` names, but for two things of which its record says what its run asked: the modules that it imports, and what its library
+/// `needs`. So of the same text, by the same Lean, with the same options and libraries. (`Module.recFetchPreSetup`: `deps` has the trace of the latter first, which is called `needs`, and the hash of `imports` last.)
+pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, needs: &str) -> bool {
     let now = serialize(LArray::cast_ref(trace::fields(dep_trace).1));
     let was = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
-    let imports = |of: &Json| is_named(of, "imports");
+    let is_asked = |of: &Json| is_named(of, "imports") || is_named(of, needs);
     let text = |caption: &LString, value: &Json| {
         let value = match (caption.as_str(), value.view()) {
             ("deps", JsonView::Arr { elems }) => {
-                let elems = elems.iter().filter(|of| !imports(of)).cloned();
+                let elems = elems.iter().filter(|of| !is_asked(of)).cloned();
                 jarr(elems.collect())
             }
             _ => value.clone(),
@@ -784,7 +783,7 @@ pub fn is_cacheable(status: u8) -> bool {
 
 // ----- File hashes.
 
-fn hash_file(file: &FilePath) -> FilePath {
+pub(crate) fn hash_file(file: &FilePath) -> FilePath {
     path(&format!("{}.hash", path_string(file)))
 }
 
@@ -2271,24 +2270,6 @@ pub(crate) fn build_artifact_in(
             |a: &Obj| crate::config::artifact::artifact_descr_to_json(field(a, 0).clone());
         build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD, false)
     };
-    // `setMTime art traceFile`: the trace file's modification time, if it exists.
-    let set_m_time = |m: &mut JobM<'_>, art: Obj| -> Result<Obj, Failed> {
-        match trace::get_file_m_time(&trace_file) {
-            Ok(mtime) => {
-                let mut a = art;
-                a.make_mut().expect("an Artifact").set(3, mtime.into_obj());
-                Ok(a)
-            }
-            Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
-            Err(e) => {
-                let e = slean_init::system::init::system::io_error::to_string(e);
-                Err(m.log.error(&format!(
-                    "failed to retrieve artifact modification time: {}",
-                    e.as_str()
-                )))
-            }
-        }
-    };
     let Some(pkg) = pkg_q.get().cloned() else {
         let s = replay_if_in(m, &ce, &gm, &file_obj, &dep_trace, &saved, &old);
         let art = if is_up_to_date(s) {
@@ -2296,8 +2277,7 @@ pub(crate) fn build_artifact_in(
         } else {
             do_build(m)?
         };
-        m.set_trace(crate::config::artifact::artifact_trace(&art));
-        return set_m_time(m, art);
+        return is_the_jobs(m, art, &trace_file, None);
     };
     let input_hash = trace::fields(&dep_trace).3;
     // `fetchArt? restore`: the cached artifact of the input hash (`XArtifact exe` resolves
@@ -2402,27 +2382,83 @@ pub(crate) fn build_artifact_in(
             None => do_build(m)?,
         }
     };
-    // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
-    // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
-    let ctx = m.ctx.ctor().expect("a BuildContext");
-    let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
-    let ws_idx = Nat::cast_ref(field(&pkg, 0)).clone();
-    if ws_idx == outputs_idx {
-        if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
-            // `ref.insert inputHash art.descr platformIndependent`.
-            let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
-            let map = st_ref_take_c(r);
-            let map = crate::config::cache::cache_map_insert_core(
-                input_hash,
-                descr,
-                lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(map),
-                platform_independent,
-            );
-            let _ = st_ref_put_c(r, map.into_obj());
+    let made_of = (&pkg, input_hash, platform_independent);
+    is_the_jobs(m, art, &trace_file, Some(made_of))
+}
+
+/// The artifact `art`, whose trace is in the file `trace_file`, as what the job gives: its trace is the job's from here on, and its time that of the trace file (`setMTime art traceFile`), if
+/// there's one. `made_of`: the package that it's of, the hash of its inputs, and whether they are the same on every platform.
+fn is_the_jobs(
+    m: &mut JobM<'_>,
+    art: Obj,
+    trace_file: &FilePath,
+    made_of: Option<(&Obj, u64, bool)>,
+) -> Result<Obj, Failed> {
+    if let Some((pkg, input_hash, platform_independent)) = made_of {
+        // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
+        // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
+        let ctx = m.ctx.ctor().expect("a BuildContext");
+        let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
+        let ws_idx = Nat::cast_ref(field(pkg, 0)).clone();
+        if ws_idx == outputs_idx {
+            if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
+                // `ref.insert inputHash art.descr platformIndependent`.
+                let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
+                let map = st_ref_take_c(r);
+                let map = crate::config::cache::cache_map_insert_core(
+                    input_hash,
+                    descr,
+                    lean_types::lean_std::data::hash_map::basic::HashMap::from_obj(map),
+                    platform_independent,
+                );
+                let _ = st_ref_put_c(r, map.into_obj());
+            }
         }
     }
     m.set_trace(crate::config::artifact::artifact_trace(&art));
-    set_m_time(m, art)
+    match trace::get_file_m_time(trace_file) {
+        Ok(mtime) => {
+            let mut a = art;
+            a.make_mut().expect("an Artifact").set(3, mtime.into_obj());
+            Ok(a)
+        }
+        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(art),
+        Err(e) => {
+            let e = slean_init::system::init::system::io_error::to_string(e);
+            Err(m.log.error(&format!(
+                "failed to retrieve artifact modification time: {}",
+                e.as_str()
+            )))
+        }
+    }
+}
+
+/// The artifact `file` of extension `ext` of the package `pkg`, as what the job gives, if it's there with the trace of a build that has made it of inputs with the trace `dep_trace`: that build's log is
+/// replayed, and nothing is written. (A `synthetic` trace is of a file that somebody has fetched.)
+pub(crate) fn built_already(
+    m: &mut JobM<'_>,
+    pkg: &Obj,
+    (file, ext): (&FilePath, &str),
+    dep_trace: &Obj,
+) -> Result<Option<Obj>, Failed> {
+    let trace_file = path(&format!("{}.trace", path_string(file)));
+    // (whoever makes it then reads the trace again, and says what's wrong with it)
+    let mut log = Log::of(LArray::<Obj>::new().into_obj());
+    let read = read_trace(trace_file.clone(), log.take(), false);
+    let Ok(saved) = log.adopt(read.saved) else {
+        return Ok(None);
+    };
+    let input_hash = trace::fields(dep_trace).3;
+    let is_its = saved.ctor().filter(|c| c.tag() == 2).is_some_and(|c| {
+        let data = c.field(0).ctor().expect("a BuildMetadata");
+        data.u64(0) == input_hash && data.u8(8) == 0
+    });
+    if !is_its || !slean_init::system::init::system::io::path_exists(file) {
+        return Ok(None);
+    }
+    replay_cached_in(m, input_hash, &saved);
+    let art = compute_artifact_in(m, file, &LString::new(ext), false)?;
+    is_the_jobs(m, art, &trace_file, Some((pkg, input_hash, false))).map(Some)
 }
 
 lean_obj::import! {

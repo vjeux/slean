@@ -539,7 +539,7 @@ pub fn a_files_text(text: &LString) {
 }
 
 /// The commands of a loaded snapshot are there from now on.
-pub(crate) fn loaded_a_snapshot() {
+pub fn loaded_a_snapshot() {
     there_is_one(|texts| texts.any = true);
 }
 
@@ -910,9 +910,10 @@ fn recovered_errors(o: &Obj) {
     }
 }
 
-/// `cmdPos` of a `Command.Context`: the byte that the command begins at.
+/// `cmdPos` of a `Command.Context`: the byte that the command begins at. (Not 0: nothing but the file's first command begins there, and that one is elaborated again
+/// below each edit that moves it. A scope, `Scope`, has the shape of such a context, and in this place its list of what's open: an empty one is 0, too, and no place.)
 fn command_pos(at: &Obj) {
-    if is_byte(at) {
+    if is_byte(at) && at.unbox() != Some(0) {
         read_of_the_file(Reads::Place);
     }
 }

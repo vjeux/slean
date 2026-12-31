@@ -127,8 +127,12 @@ pub(super) fn undeclared(
 }
 
 impl SynthHost for MetaCtx<'_> {
-    /// This version's environments log no changes (`markRecordingStart` is v4.36.0's).
-    fn query_starts(_chk: &mut slean_meta_arena::Checker<'_, Self>) {}
+    /// This version's environments log no changes (`markRecordingStart` is v4.36.0's), and its searches record no reads.
+    fn query_starts(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
+        false
+    }
+
+    fn query_ends(_chk: &mut slean_meta_arena::Checker<'_, Self>, _recorded: bool) {}
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.

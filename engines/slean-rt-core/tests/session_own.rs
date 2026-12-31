@@ -1,12 +1,15 @@
 //! What a process has one of, for a run that shares its process with others (spec 044 FR7, FR9, FR43, FR44, FR48,
 //! FR49).
 //! Each test is a child process, whose sessions are its own.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
+
+#[path = "in_a_child/others.rs"]
+mod others;
 
 use slean_rt_core::frame::Owned;
 use slean_rt_core::lean::*;
@@ -18,22 +21,49 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// The variable that says that this process is a child, and what for: to do what the test does, or as one of two programs that it starts, [`IDLE`] or [`SLEEPS`].
+const CASE: &str = "SLEAN_OWN_CASE";
+/// It reads its input to the end.
+const IDLE: &str = "idle";
+/// It sleeps for ten minutes.
+const SLEEPS: &str = "sleeps";
+
 /// `test` of this binary, to run as a child.
 fn child(test: &str) -> std::process::Command {
     let mut c = std::process::Command::new(std::env::current_exe().unwrap());
     c.args(["--exact", test, "--nocapture", "--test-threads=1"]);
-    c.env("SLEAN_OWN_CASE", "1");
+    c.env(CASE, "1");
+    c
+}
+
+/// The program `which` of a child's.
+fn program(which: &str) -> std::process::Command {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args(std::env::args_os().skip(1)).env(CASE, which);
+    // (libtest says something first, and nobody reads that)
+    c.stdout(std::process::Stdio::null());
     c
 }
 
 /// Runs `test` of this binary, whose body is `body`, as a child.
 fn in_a_child(test: &str, body: impl FnOnce()) {
-    if std::env::var_os("SLEAN_OWN_CASE").is_some() {
+    if let Ok(case) = std::env::var(CASE) {
+        match case.as_str() {
+            IDLE => std::process::exit(
+                match std::io::copy(&mut std::io::stdin(), &mut std::io::sink()) {
+                    Ok(_) => 0,
+                    Err(_) => 1,
+                },
+            ),
+            SLEEPS => return std::thread::sleep(Duration::from_secs(600)),
+            _ => {}
+        }
+        slean_os::allow_many_open_files();
         // SAFETY: once, before any Lean code runs in this process.
         unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
         session::enable();
         session::freeze();
-        slean_rt_core::own_pid::set_idle(|| std::process::Command::new("cat"));
+        slean_rt_core::own_pid::set_idle(|| program(IDLE));
         slean_rt_core::task::lean_init_task_manager_using(1);
         body();
         println!("all well");
@@ -121,7 +151,7 @@ fn a_run_leaves_while_it_has_changed_nothing() {
         let dir = scratch("leaves");
         let s = sharing(true);
         let captured = std::fs::File::create(scratch("error")).unwrap();
-        s.capture(2, captured.into()).unwrap();
+        s.capture(2, captured).unwrap();
         let gone = Arc::downgrade(&s);
         let late = dir.clone();
         static MADE: AtomicBool = AtomicBool::new(true);
@@ -396,28 +426,28 @@ fn process_id() -> u32 {
 #[test]
 fn a_run_s_process_id_is_its_own() {
     in_a_child("a_run_s_process_id_is_its_own", || {
-        let exists = |id: u32| Path::new(&format!("/proc/{id}")).exists();
         let ids = Mutex::new(Vec::new());
         for _ in 0..3 {
             let s = sharing(false);
-            let id = run_apart(&s, move || (process_id(), exists(process_id())));
+            let id = run_apart(&s, move || (process_id(), others::runs(process_id())));
             let (id, there) = id.unwrap().unwrap();
             assert!(there && id != std::process::id(), "{id}");
             ids.lock().unwrap().push(id);
             // (the session is still held)
-            assert!(wait(|| !exists(id)), "{id} ends with the run");
+            assert!(wait(|| !others::runs(id)), "{id} ends with the run");
         }
         let killed = run_apart(&sharing(false), || {
-            let id = process_id();
-            // SAFETY: a signal to the process that stands for this run.
-            unsafe { libc::kill(id as i32, libc::SIGKILL) };
+            others::kill(process_id());
             std::thread::sleep(Duration::from_secs(600));
         });
-        assert_eq!(killed.unwrap(), Err(Ended::Stopped(Stop::Signal(9))));
+        assert_eq!(killed.unwrap(), Err(KILLED));
         let own = run_apart(&Session::new(), process_id);
         assert_eq!(own.unwrap(), Ok(std::process::id()));
     });
 }
+
+/// How a run ends whose process somebody has killed.
+const KILLED: Ended = Ended::Stopped(Stop::Signal(slean_os::KILLED));
 
 /// spec 044 FR49: a run whose process was killed goes on until its code has returned, as one that left does, and until then its
 /// session keeps what it has: a task that it makes afterwards and that waits for another runs once that one is done. (With no
@@ -434,8 +464,7 @@ fn a_killed_run_keeps_its_tasks_until_its_code_returns() {
             let s = sharing(false);
             let gone = Arc::downgrade(&s);
             let killed = run_apart(&s, || {
-                // SAFETY: a signal to the process that stands for this run.
-                unsafe { libc::kill(process_id() as i32, libc::SIGKILL) };
+                others::kill(process_id());
                 assert!(wait(session::over));
                 for round in 1..=ROUNDS {
                     fn ran() {
@@ -457,7 +486,7 @@ fn a_killed_run_keeps_its_tasks_until_its_code_returns() {
                 }
                 RETURNED.store(true, Ordering::SeqCst);
             });
-            assert_eq!(killed.unwrap(), Err(Ended::Stopped(Stop::Signal(9))));
+            assert_eq!(killed.unwrap(), Err(KILLED));
             drop(s);
             assert!(wait(|| RETURNED.load(Ordering::SeqCst)) || RAN.load(Ordering::SeqCst) == 0);
             assert_eq!(RAN.load(Ordering::SeqCst), ROUNDS);
@@ -475,21 +504,15 @@ fn a_killed_run_keeps_its_tasks_until_its_code_returns() {
 fn the_process_of_a_run_s_id_ends_with_a_killed_build() {
     use std::io::BufRead as _;
     let test = "the_process_of_a_run_s_id_ends_with_a_killed_build";
-    if std::env::var_os("SLEAN_OWN_CASE").is_some() {
-        in_a_child(test, || {
+    if std::env::var_os(CASE).is_some() {
+        return in_a_child(test, || {
             let _ = run_apart(&sharing(false), || {
                 let id = process_id();
-                let other = std::process::Command::new("sleep").arg("600").spawn();
+                let other = program(SLEEPS).spawn();
                 println!("\nprocesses {id} {}", other.unwrap().id());
                 std::thread::sleep(Duration::from_secs(600));
             });
         });
-    }
-    /// Whether the process `id` runs. (One that ended stays until its new parent has asked for it.)
-    fn runs(id: &str) -> bool {
-        let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
-        let state = stat.rsplit_once(") ").and_then(|(_, s)| s.chars().next());
-        state.is_some_and(|s| s != 'Z' && s != 'X')
     }
     let mut build = child(test)
         .stdout(std::process::Stdio::piped())
@@ -501,13 +524,13 @@ fn the_process_of_a_run_s_id_ends_with_a_killed_build() {
         .find_map(|l| Some(l.strip_prefix("processes ")?.to_string()));
     let ids = ids.expect("the run said its id");
     let (id, other) = ids.split_once(' ').unwrap();
-    assert!(runs(id) && runs(other));
+    let [id, other] = [id, other].map(|id| id.parse().unwrap());
+    assert!(others::runs(id) && others::runs(other));
     build.kill().unwrap();
     build.wait().unwrap();
-    assert!(wait(|| !runs(id)), "{id} outlives the build");
-    assert!(runs(other));
-    // SAFETY: a signal to the program started above.
-    unsafe { libc::kill(other.parse().unwrap(), libc::SIGKILL) };
+    assert!(wait(|| !others::runs(id)), "{id} outlives the build");
+    assert!(others::runs(other));
+    others::kill(other);
 }
 
 /// A closure that runs `f` once (its argument the unit value), for a task.
@@ -795,16 +818,14 @@ fn what_a_task_sets_of_its_thread_stays_in_its_session() {
     );
 }
 
-/// spec 044 FR8: a run that has its process to itself, as a file of `verify-batch` has, gives it the priority that it asks for, as stock Lean's `lean` does: the
+/// spec 044 FR8: a run that has its process to itself, as a file of `slean check` has, gives it the priority that it asks for, as stock Lean's `lean` does: the
 /// system's own, which others see. (It was told so, and the system wasn't.)
-#[cfg(unix)]
 #[test]
 fn a_run_alone_in_its_process_gives_it_its_priority() {
     in_a_child("a_run_alone_in_its_process_gives_it_its_priority", || {
         let id = std::process::id();
-        // SAFETY: asks the system for a number.
-        let now = || unsafe { libc::getpriority(libc::PRIO_PROCESS, id as libc::id_t) };
-        let asks = (now() + 3).min(19);
+        let now = || others::priority(id);
+        let asks = (now() + others::LOWER[0]).min(19);
         session::Session::new()
             .run(|| {
                 // SAFETY: two numbers; an owned `IO` result, released.
@@ -819,9 +840,79 @@ fn a_run_alone_in_its_process_gives_it_its_priority() {
     });
 }
 
+/// spec 044 FR8: a run that shares its process has a priority of its own, which the process has that stands for it (FR49). One that a module gave itself was the next modules' too, and on
+/// macOS, where a priority is a whole process's, the build's. With 0 it's the calling thread's on Linux, which goes on with other runs' work, and elsewhere the process's. The process that
+/// they share is the run's parent, whose priority it may ask for and change.
+#[test]
+fn a_run_that_shares_a_process_has_a_priority_of_its_own() {
+    /// `osGetPriority`, and what the system says.
+    fn of(id: u32) -> (i32, i32) {
+        // SAFETY: an owned `IO` result that holds an `Int64`, read and released.
+        let says = unsafe {
+            let r = uv::system::lean_uv_os_getpriority(u64::from(id));
+            assert!(lean_io_result_is_ok(r));
+            let says = lean_unbox_uint64(lean_io_result_get_value(r)) as i32;
+            lean_dec(r);
+            says
+        };
+        let its = if id == 0 { std::process::id() } else { id };
+        (says, others::priority(its))
+    }
+    /// `osSetPriority`: whether it's done.
+    fn set(id: u32, priority: i32) -> bool {
+        // SAFETY: an owned `IO` result, released.
+        unsafe {
+            let r = uv::system::lean_uv_os_setpriority(u64::from(id), i64::from(priority));
+            let is_done = lean_io_result_is_ok(r);
+            lean_dec(r);
+            is_done
+        }
+    }
+    in_a_child(
+        "a_run_that_shares_a_process_has_a_priority_of_its_own",
+        || {
+            const LINUX: bool = cfg!(target_os = "linux");
+            let builds = || (of(0), of(std::process::id()));
+            let before = builds();
+            let (as_it_was, _) = of(0);
+            let [a, b, c] = others::LOWER.map(|n| (as_it_was + n).min(19));
+            for _ in 0..2 {
+                let r = run_apart(&sharing(false), move || {
+                    let id = process_id();
+                    assert_eq!((of(0).0, of(id).0), (as_it_was, as_it_was));
+                    assert!(set(id, a));
+                    assert_eq!(of(id), (a, a));
+                    // out of range: refused, and nothing changes
+                    assert!(!set(id, 40) && of(id).0 == a);
+                    assert_eq!(of(0).0, if LINUX { as_it_was } else { a });
+                    assert!(set(0, b));
+                    assert_eq!(of(0).0, b);
+                    assert_eq!(of(id).0, if LINUX { a } else { b });
+                });
+                r.unwrap().unwrap();
+                assert_eq!(
+                    builds(),
+                    before,
+                    "the process that they share keeps its own"
+                );
+            }
+            // one that may leave asks for its own here, and leaves to change its process's
+            let asks = run_apart(&sharing(true), || (of(0).0, session::may_leave()));
+            assert_eq!(asks.unwrap(), Ok((as_it_was, true)));
+            if !LINUX {
+                let left = run_apart(&sharing(true), move || set(0, a));
+                assert_eq!((left.unwrap(), builds()), (Err(Ended::Left), before));
+            }
+            let parent = std::process::id();
+            let r = run_apart(&sharing(true), move || (set(parent, c), of(parent).0));
+            assert_eq!(r.unwrap(), Ok((true, c)));
+            assert_eq!(of(parent), (c, c));
+        },
+    );
+}
+
 /// spec 044 FR49: a run that shares a process is its child, as Lake's process has started it in stock Lean's
-/// build. Its priority is its own, by the id it was told too, and it is refused a signal to wait for,
-/// whose handler would be every run's.
+/// build, and it is refused a signal to wait for, whose handler would be every run's.
 #[test]
 fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
     in_a_child(
@@ -844,11 +935,9 @@ fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
                     assert_eq!(parent, u64::from(std::process::id()));
                     let id = number(uv::system::lean_uv_os_getpid());
                     assert_eq!(id, u64::from(process_id()));
-                    let before = libc::getpriority(libc::PRIO_PROCESS, 0);
-                    lean_dec(uv::system::lean_uv_os_setpriority(id, 19));
-                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 19);
-                    assert_eq!(libc::getpriority(libc::PRIO_PROCESS, 0), before);
-                    let signal = uv::signal::lean_uv_signal_mk(libc::SIGUSR1 as u32, 0);
+
+                    // (Ctrl+C's)
+                    let signal = uv::signal::lean_uv_signal_mk(libc::SIGINT as u32, 0);
                     assert!(lean_io_result_is_ok(signal));
                     let waits = uv::signal::lean_uv_signal_next(lean_io_result_get_value(signal));
                     assert!(!lean_io_result_is_ok(waits));

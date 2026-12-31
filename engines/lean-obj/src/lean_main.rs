@@ -15,6 +15,7 @@ unsafe extern "C-unwind" {
     fn lean_setup_args(argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char;
     fn lean_io_mark_end_initialization();
     fn lean_init_task_manager();
+    fn lean_init_task_manager_using(num_workers: u32);
     fn lean_finalize_task_manager();
     fn lean_run_main(
         main: unsafe extern "C-unwind" fn(c_int, *mut *mut c_char) -> *mut lean_object,
@@ -96,7 +97,7 @@ pub fn run_lean_main(init: impl FnOnce(u8) -> Obj, main: fn(Obj) -> Result<Obj, 
             }
         })
         .collect();
-    run_lean_main_with_args(cargs, init, main)
+    run_lean_main_with_args(cargs, None, init, main)
 }
 
 /// `main`'s `argv` for the arguments `args`, a null pointer last: its strings lie one after the other, as
@@ -124,9 +125,10 @@ fn command_line(args: &[CString]) -> Vec<*mut c_char> {
 }
 
 /// [`run_lean_main`] over the given command line (the program name first), for a driver that
-/// rewrote its own (`lake`, whose native path can hand over different arguments).
+/// rewrote its own (`lake`, whose native path can hand over different arguments). With `threads`, if it was told a number, for its tasks.
 pub fn run_lean_main_with_args(
     cargs: Vec<CString>,
+    threads: Option<u32>,
     init: impl FnOnce(u8) -> Obj,
     main: fn(Obj) -> Result<Obj, Obj>,
 ) -> i32 {
@@ -144,7 +146,10 @@ pub fn run_lean_main_with_args(
             // SAFETY: the runtime is initialized; `run_main` matches `lean_run_main`'s callback
             // and `argv` is what `lean_setup_args` returned.
             unsafe {
-                lean_init_task_manager();
+                match threads {
+                    Some(n) => lean_init_task_manager_using(n),
+                    None => lean_init_task_manager(),
+                }
                 crate::ffi::from_raw::<Obj>(lean_run_main(run_main, argc, argv))
             }
         }

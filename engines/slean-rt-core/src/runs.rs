@@ -17,103 +17,27 @@
 use slean_base::imported::Says;
 use std::path::{Component, Path, PathBuf};
 
-#[cfg(target_os = "linux")]
-#[path = "runs_linux.rs"]
-pub(crate) mod imp;
+mod end;
+pub(crate) mod noted;
 
-/// Elsewhere every module's run is a process of its own, and no build goes on in a new one: there is no table. A run says itself whether it had effects, to the build that has
-/// started it ([`Says`]).
-#[cfg(not(target_os = "linux"))]
-pub(crate) mod imp {
-    pub(super) const SAYS_IT_ITSELF: bool = true;
-    pub struct Run;
-
-    impl Run {
-        pub fn had_effects(&self) -> bool {
-            false
-        }
-        pub fn variable(&self) -> (&'static str, String) {
-            unreachable!("no run is noted here")
-        }
-        pub fn index(&self) -> usize {
-            0
-        }
-        pub fn is_unknown(&self) {}
-        pub fn notes(&self, _: &crate::session::Session) {}
-    }
-
-    pub(super) fn read_environment() {
-        if super::OWN.says.get().is_some() {
-            super::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
-        }
-    }
-    pub fn run(_: &str, _: Option<&std::path::Path>) -> Option<Run> {
-        None
-    }
-    pub fn before(_: &str) -> Option<super::Before> {
-        None
-    }
-    pub fn targets_run() {}
-    pub struct OfLakes;
-    pub fn repeatable() -> OfLakes {
-        OfLakes
-    }
-    pub fn to_its_end() -> OfLakes {
-        OfLakes
-    }
-    pub(crate) fn of_a_task() -> OfLakes {
-        OfLakes
-    }
-    pub fn goes_to_its_end() -> bool {
-        false
-    }
-    pub(crate) fn note() -> slean_base::scoped::PutBack {
-        slean_base::scoped::PutBack::all([])
-    }
-    pub(crate) fn reads_input() {}
-    pub(crate) struct Starting;
-    pub(crate) fn starting() -> Starting {
-        Starting
-    }
-    pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
-        f()
-    }
-    pub fn worker_variable() -> Option<(&'static str, String)> {
-        None
-    }
-    pub fn note_served(_: &crate::session::Session, _: usize) {}
-    /// spec 044 FR41: this process is about to change something outside (a file, another process, the network), with the system call that follows. Whoever is about to
-    /// do so beside it waits until that's said.
-    pub fn effect() {
-        if let Some(says) = super::OWN.says.get() {
-            says.changes();
-        }
-    }
-    pub fn set_up(_: fn()) {}
-    pub(crate) fn fatal(_: i32, _: bool) {}
-    pub(crate) fn stopped(_: usize) {}
-    #[cfg(unix)]
-    pub(crate) fn needs(_: i32) {}
-    #[cfg(unix)]
-    pub(crate) fn before_reaping(_: i32, _: bool) {}
-}
-
-pub use imp::{
-    OfLakes, Run, before, effect, goes_to_its_end, note_served, repeatable, run, set_up,
-    targets_run, to_its_end, until_traced, worker_variable,
+#[cfg(windows)]
+pub(crate) use end::is_let_go;
+pub use end::set_up;
+pub(crate) use end::{before_reaping, fatal, needs, starting, stopped};
+pub use noted::{
+    OfLakes, Run, before, effect, goes_along, goes_along_with_a_worker, goes_to_its_end,
+    note_served, repeatable, run, targets_run, to_its_end, until_traced,
 };
-#[cfg(unix)]
-pub(crate) use imp::{before_reaping, needs};
-pub(crate) use imp::{fatal, of_a_task, reads_input, starting, stopped};
+pub(crate) use noted::{of_a_task, reads_input};
 
 /// Reads what the build that started this process wants to know of its run, or says of its runs: first thing in `main`, before another thread starts, for it takes the variables that say
 /// so out of the environment, which the programs this process starts inherit.
 pub fn read_environment() {
     let asked = take(slean_base::env::SLEAN_INTERNAL_IMPORTED);
-    if let Some(says) = asked.and_then(|at| Says::new(at.into(), imp::SAYS_IT_ITSELF)) {
+    if let Some(says) = asked.and_then(|at| Says::new(at.into())) {
         let _ = OWN.says.set(says);
     }
-    imp::read_environment();
+    noted::read_environment();
 }
 
 /// spec 031 FR147: the imports of this process's run are there, so many `modules`: it says what they hold where the build that has started it asks.
@@ -133,7 +57,7 @@ fn take(v: slean_base::env::Var) -> Option<String> {
 /// What became of a run in the process whose build this one goes on with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Before {
-    /// It raised this fatal signal, after it had changed something outside: it isn't run again.
+    /// It broke the process, after it had changed something outside: it isn't run again. By itself it would have ended with this exit code.
     Crashed(i32),
     /// It had changed something outside, and was going on, or had ended and wasn't written down, when another broke the
     /// process: it isn't run again.
@@ -199,7 +123,7 @@ impl OwnFiles {
 /// What the process has, when it is a run itself.
 struct Own {
     files: OwnFiles,
-    /// Where it says to the build that has started it what its imports hold, and whether it has changed something ([`read_environment`]).
+    /// Where it says to the build that has started it what its imports hold ([`read_environment`]).
     says: slean_base::sync::OnceLock<Says>,
 }
 
@@ -266,6 +190,9 @@ pub fn too_late(does: &str) -> String {
     }
 }
 
+/// What a run is told that would change something outside, or needs a process of its own, once it's over or has left.
+pub(crate) const IS_OVER: &str = "the run of this file is over";
+
 /// spec 044 FR48: for code that `does` what needs `what` of a process of its own: the error where its run shares one. The run leaves then, to
 /// start over in such a process ([`crate::session::leave`]), or it can't any more ([`too_late`]).
 pub fn own_process(what: &'static str, does: &str) -> Result<(), String> {
@@ -273,7 +200,7 @@ pub fn own_process(what: &'static str, does: &str) -> Result<(), String> {
         return Ok(());
     }
     Err(match crate::session::leave(what) {
-        true => "the run of this file is over".into(),
+        true => IS_OVER.into(),
         false => too_late(does),
     })
 }
@@ -326,4 +253,14 @@ pub(crate) fn effect_on(path: &Path) {
     if !own_files(|own| own.has(path)) {
         effect()
     }
+}
+
+/// spec 044 FR39, FR41, FR62: slean's own code is about to write the file `path` because Lean code asked for it, and not by a function of `IO.FS`: it asks first what each of those asks.
+/// An error where the run changes nothing outside any more, or leaves for this.
+pub fn asks_to_write(path: &Path) -> Result<(), String> {
+    if crate::io::refused().is_some() {
+        return Err(IS_OVER.into());
+    }
+    effect_on(crate::session::resolve(path).as_deref().unwrap_or(path));
+    Ok(())
 }

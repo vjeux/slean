@@ -30,9 +30,9 @@ What's taken for granted, and where it's from:
 | `else_outside` | `engines/slean-ir/src/own.rs` `find` | `632bbdff` |
 | `Does.ends` | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |
 | the same, and the environments whose numbers it had | `engines/slean-ir/src/interp.rs` `forget_session` | `a0022c4a` |
-| `else_outside`: what initializers gave | `engines/slean-ir/src/initialized.rs` `Constant::ran` | `4fd8333d` |
+| `else_outside`: what initializers gave | `engines/slean-ir/src/initialized.rs` `Constant::ran` | `f71c3a37` |
 | the same: whether any ran | `engines/slean-ir/src/initialized.rs` `given` | `a3e0b806` |
-| `Does.at`: what one gave | `engines/slean-ir/src/initialized.rs` `note` | `addae38e` |
+| `Does.at`: what one gave | `engines/slean-ir/src/initialized.rs` `note` | `735d6199` |
 | `Does.at`: a constant's value | `engines/slean-ir/src/interp.rs` `session_const_under` | `20c5a120` |
 | the same: it's asked | `engines/slean-ir/src/interp.rs` `known_session_const` | `891676d2` |
 | `Does.at`, of each key: a run that goes on forgets its constants | `engines/slean-ir/src/interp.rs` `forget_consts` | `4aae604a` |

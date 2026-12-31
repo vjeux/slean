@@ -7,14 +7,15 @@ use crate::abi;
 use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::lean::*;
 use crate::session::Session;
-use core::cell::{Cell, UnsafeCell};
-use core::cmp::Reverse;
+use crate::task_queue::{Claim, Hands, How, Queue, Where};
+use crate::task_workers::{Mine, Next, Pool, SWEEPS, Seat, Worker};
+use core::cell::{Cell, RefCell};
 use core::ffi::c_void;
 use core::ptr::{NonNull, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, Ordering, fence};
 use slean_base::hash::table::{FxBuildHasher, FxHashMap};
-use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::collections::{BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
 /// See `Task.Priority.max`.
@@ -44,47 +45,21 @@ const BESIDE_THE_LOOP_S_NAME: &str = "lean-uv-beside";
 
 thread_local! {
     static CURRENT_TASK: Cell<*mut lean_task_object> = const { Cell::new(null_mut()) };
-    /// The place of this thread among the task manager's standard workers ([`State::running`]), if it is one.
+    /// This thread's number among the task manager's standard workers ([`Pool`]), if it is one.
     static WORKER: Cell<usize> = const { Cell::new(usize::MAX) };
+    /// The queue whose task it runs, if it's one.
+    static SERVES: RefCell<Option<Arc<Queue>>> = const { RefCell::new(None) };
+    /// That task waits in [`blocking`], and its queue has one more worker for it.
+    static LENT: Cell<bool> = const { Cell::new(false) };
     /// spec 010 FR54: the continuation a `Task.bind` closure running on this thread returned null
-    /// for (`task_bind_fn1`: its nested task is unfinished), which `run_task` takes under the
-    /// manager's lock (owned).
+    /// for (`task_bind_fn1`: its nested task is unfinished), which [`TaskManager::run_one`] takes (owned).
     static BIND_CONT: Cell<*mut lean_object> = const { Cell::new(null_mut()) };
 }
 
-// spec 010 FR100: which worker rests, and when one is woken. Each of these chooses between ways that are each right
-// (proofs/TaskWakeups.lean).
-/// A worker whose task has ended rests, though something is there to run, where the manager's lock is crowded, this many others have asked
-/// for their next task and aren't told yet, and its own took less than [`SHORT`]: those run what's there.
-const ENOUGH_ASK: u32 = 4;
-/// Waking a worker takes longer than such a task.
-const SHORT: Duration = Duration::from_micros(50);
-/// How long a settled task is left to the workers that are awake, before one that sleeps gets it ([`State::looker`]).
-const WAITS_FOR: Duration = Duration::from_micros(100);
-/// How often whoever has something to do with the manager's lock finds it taken, in [`ALWAYS`], where it's crowded, so that a worker may
-/// rest: then those that are awake take all that it lets through, and one more would only wait there, too.
-const CROWDED: u32 = ALWAYS / 8 * 7;
-/// And where it's busy: then none is woken for what one that's awake takes soon, if nearly all tasks that ended lately were short, this
-/// many of them in [`ALWAYS`]. (Where they are long, nobody who's awake comes soon.)
-const BUSY: u32 = ALWAYS / 2;
-const MOSTLY: u32 = ALWAYS / 8 * 7;
-const ALWAYS: u32 = 1 << 16;
-
-/// spec 010 FR107: with more than this many entries in the line whoever hands one in waits for the manager's lock ([`Lock::sees_to`]).
-const LONG_LINE: usize = 64;
-
-/// spec 010 FR107: how many times a thread that gives the manager's lock back does first what others have handed in.
-const SERVES: usize = 8;
-
-/// spec 010 FR96: how long a standard worker that has just run a task, and finds none, looks on before it waits: the next one often
-/// comes from the event loop or another worker within microseconds, and waking a thread takes longer. One worker at a time does.
-const LOOKS_ON: Duration = Duration::from_micros(20);
-
 // The `unsafe` blocks of this file rely on these invariants, cited as T1-T5, and on `lean.h`'s
 // object model (object.rs's O1-O4):
-// T1. `TaskManager::state` is read and written only while `mutex` is held: `st()`'s `&mut State`
-//     lives within such a span, never across an unlock. A function taking a `&mut Lock` is
-//     called with it held and returns with it held.
+// T1. A queued task's second word lies where a list has its link (`m_next_dep`): from when it's on its way to a queue until its
+//     closure is run, it's written ([`is_at`], [`Begun`]) and read ([`is_where`]) as an atomic only.
 // T2. `TASK_MANAGER` is set once, by `lean_init_task_manager_using` before any task exists, and
 //     cleared by `lean_finalize_task_manager` after the workers exited. The manager itself is
 //     never freed, so `tm()`'s `&'static` stays valid.
@@ -104,10 +79,9 @@ const LOOKS_ON: Duration = Duration::from_micros(20);
 //     (`free_task`, `free_task_imp`, `deactivate_promise`).
 // T5. A running task's imp stays live while its closure runs; `CURRENT_TASK` names that task on
 //     the thread running it.
-// T6. The manager's lock comes first, then one task's, then the line's ([`TaskManager::line`]): a thread that holds one of them takes
-//     none that comes before it, but for a try at the manager's, which waits for nothing ([`Lock::gets_it`]). Two tasks' locks are held at
-//     once only by [`abandon_tasks`], which takes all of them in their order.
-//     Neither is held where Lean code runs or an object is released, which can end a task ([`Later`]).
+// T6. A thread that holds a task's lock takes no other one's, nor the manager's ([`TaskManager::state`]); a queue's lock and the pool's
+//     come after it. Only [`abandon_tasks`] holds several tasks' locks, which it takes in their order. None is held where Lean
+//     code runs or an object is released, which can end a task.
 // That T3 and T4 hold for every order of the threads' steps is proved in proofs/TaskOwnership.lean, whose table names the
 // functions here: a change of what a lock covers, or of who frees a task, is one of that table, too.
 
@@ -143,7 +117,7 @@ fn lock_at(i: usize) -> MutexGuard<'static, Waiters> {
 
 /// The lock of the task `t`, taken.
 fn lock_of(t: *mut lean_task_object) -> TaskLock {
-    in_order(TASK_S, true);
+    in_order(true);
     TaskLock(lock_at(lock_index(t)))
 }
 
@@ -152,28 +126,21 @@ struct TaskLock(MutexGuard<'static, Waiters>);
 
 impl Drop for TaskLock {
     fn drop(&mut self) {
-        in_order(TASK_S, false);
+        in_order(false);
     }
 }
 
-/// The calling thread takes the manager's lock or a task's, or gives it back: in debug builds, whether it keeps to their order (T6).
+/// The calling thread takes a task's lock, or has given it back: in debug builds, whether it has none (T6).
 #[inline(always)]
-fn in_order(whose: u8, takes: bool) {
+fn in_order(takes: bool) {
     #[cfg(debug_assertions)]
     {
-        thread_local!(static HOLDS: Cell<u8> = const { Cell::new(0) });
-        let holds = HOLDS.get();
-        assert!(
-            !takes || holds < whose,
-            "the manager's lock first, then one task's (T6)"
-        );
-        HOLDS.set(if takes { holds | whose } else { holds & !whose });
+        thread_local!(static HOLDS: Cell<bool> = const { Cell::new(false) });
+        assert!(!takes || !HOLDS.get(), "one task's lock at a time (T6)");
+        HOLDS.set(takes);
     }
-    let _ = (whose, takes);
+    let _ = takes;
 }
-const MANAGER_S: u8 = 1;
-const TASK_S: u8 = 2;
-const LINE_S: u8 = 4;
 
 /// A place where a test holds the calling thread up, so that others do what they rarely do in time.
 #[inline(always)]
@@ -186,19 +153,19 @@ fn at(place: Stop) {
 /// The places of [`at`].
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Stop {
-    /// A thread is about to sleep, for as long as nobody wakes it, and gives the manager's lock back by that: it has looked at the line.
+    /// A thread is about to sleep until one of some tasks has ended, and has looked at all of them.
     Sleeps,
     /// A `sync` task's closure is taken, and the value of the task before it isn't stored.
     Begins,
     /// A `bind` has found that its inner task has no value, and isn't in its list.
     Nests,
-    /// A task's value can be seen, and what its end owes isn't done, nor does it stand in the line.
+    /// A task's value can be seen, and those that it set free are counted, but nobody can take them yet.
     Owes,
     /// A thread is among those that wait for a task, and nobody knows yet that it gives up its seat.
     Waits,
     /// A task's last reference is gone, and its closure is about to be taken, with its lock held.
     Dies,
-    /// The process ends, and the thread that ends it has the manager's lock and has looked at the line.
+    /// The process is about to end.
     Shuts,
 }
 
@@ -213,14 +180,16 @@ struct Begun(Ready);
 impl Begun {
     /// The calling thread has taken the closure (owned) of the task of `ready`.
     unsafe fn new(ready: Ready, closure: *mut lean_object) -> Begun {
-        // SAFETY: T3: the task is in no list, and its link is whose it is.
-        unsafe { (*imp_of(ready.task())).m_next_dep = closure.cast() };
+        // SAFETY: T1, T3: the task is in no list and no queue any more. (Others may still look where it is, and find nothing of that kind:
+        // an address has its lowest bits clear.)
+        unsafe { second(ready.task()) }.store(closure.cast(), Ordering::Release);
         Begun(ready)
     }
     /// The closure (owned), once.
     unsafe fn takes_closure(&self) -> *mut lean_object {
-        // SAFETY: T3, as above.
-        unsafe { core::mem::replace(&mut (*imp_of(self.0.task())).m_next_dep, null_mut()).cast() }
+        // SAFETY: T1, T3, as above.
+        let closure = unsafe { second(self.0.task()) }.swap(null_mut(), Ordering::AcqRel);
+        closure.cast()
     }
 }
 
@@ -260,175 +229,7 @@ impl Iterator for List {
     }
 }
 
-/// spec 010 FR107: a task that has been settled to run next, with its seat: it has begun by that, and runs as soon as a worker has it.
-struct Decided {
-    begun: Begun,
-    running: Running,
-}
-
-/// What a standard worker does next.
-enum Then {
-    /// `slept`: it was given the task while it slept, and is on its way until it says that it's awake ([`Ended::is_here`]).
-    Runs { begun: Begun, slept: bool },
-    /// It gives its memory back for [`collect_all`], and asks again.
-    Sweeps,
-    /// spec 044 FR58: a run has ended that it ran something of. It lets go of what it remembers, gives its memory back if that's
-    /// [`GIVES_BACK`], and asks again.
-    Forgets(u8),
-    /// Its thread ends.
-    Ends,
-}
-
-/// spec 010 FR37: where an idle worker stands among those that sleep.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Place {
-    /// On top: it has just run a task.
-    Warm,
-    /// Where it was: it only gave its memory back for `collect_all`.
-    Keep,
-    /// At the bottom: back from giving its memory back after an idle time, or new.
-    Cold,
-}
-
-/// What a worker says of itself when it asks what it does next.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Asks {
-    /// Its thread is new.
-    New,
-    /// It gave its memory back.
-    Back(Place),
-    /// Its task has ended.
-    Ended,
-    /// So it has, and was a short one ([`SHORT`]).
-    MayRest,
-    /// So it has, and the worker has to give its memory back first, for [`collect_all`].
-    Sweeps,
-    /// So it has, and its thread ends (spec 010 FR21): there is room now for the stack that a task expects, and the next one gets a worker
-    /// that has one.
-    Ends,
-}
-
-/// spec 010 FR107: a standard worker's own place. It asks what it does next by an entry in the line, and whoever does that with the
-/// manager's lock writes the answer here, at once or, if it's to sleep, later: a task that has begun by that, and has its seat. So a worker
-/// needs no lock for it.
-struct Own {
-    me: usize,
-    thread: OnceLock<std::thread::Thread>,
-    /// [`SLEEPS`], [`TOLD`] and [`PARKED`]; 0 from when it asks.
-    state: AtomicU8,
-    /// The answer, which is there while `state` says [`TOLD`].
-    next: UnsafeCell<Option<Then>>,
-    /// When it looks again though nobody has told it anything.
-    until: Mutex<Option<Instant>>,
-    /// Its place among those that sleep ([`State::sleepers`]), with the manager's lock held, which no other has: above 0 for those that
-    /// slept after a task, the last one highest, and below for the others, the last one lowest.
-    rank: Cell<i64>,
-    /// When its task began, and the last [`COLLECT_EPOCH`] that it has seen.
-    since: Cell<Instant>,
-    epoch: Cell<usize>,
-    /// What it was told of a run's end while it was awake ([`FORGETS`], [`GIVES_BACK`]), and sees to before it sleeps. With the manager's lock held.
-    forgets: Cell<u8>,
-}
-// SAFETY: `since` and `epoch` are the worker's own (whoever answers it reads `epoch`, too, while it waits for that); `rank` and `forgets` are
-// used with the manager's lock held; `next` is written by whoever has that lock, before it says `TOLD`, and taken by the worker once it has seen
-// that, before it asks again.
-unsafe impl Sync for Own {}
-/// It's one of [`State::sleepers`].
-const SLEEPS: u8 = 1;
-const TOLD: u8 = 2;
-/// Its thread is parked, or about to be: it has to be woken.
-const PARKED: u8 = 4;
-/// It was put to rest, so more tasks wait than those that are awake get through the lock (spec 010 FR100).
-const RESTS: u8 = 8;
-
-impl Own {
-    fn new(me: usize) -> Arc<Own> {
-        Arc::new(Own {
-            me,
-            thread: OnceLock::new(),
-            state: AtomicU8::new(0),
-            next: UnsafeCell::new(None),
-            until: Mutex::new(None),
-            rank: Cell::new(0),
-            since: Cell::new(Instant::now()),
-            epoch: Cell::new(COLLECT_EPOCH.load(Ordering::Acquire)),
-            forgets: Cell::new(0),
-        })
-    }
-    fn until(&self) -> MutexGuard<'_, Option<Instant>> {
-        self.until.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-    /// What the worker, whose task ends, says of itself.
-    fn asks(&self, now: Instant) -> Asks {
-        if self.epoch.get() != COLLECT_EPOCH.load(Ordering::Acquire) {
-            Asks::Sweeps
-        } else if crate::init::would_get_more_stack() {
-            Asks::Ends
-        } else if now.saturating_duration_since(self.since.get()) < SHORT {
-            Asks::MayRest
-        } else {
-            Asks::Ended
-        }
-    }
-    fn is_told(&self) -> bool {
-        self.state.load(Ordering::Acquire) & TOLD != 0
-    }
-    /// The worker is told what it does next, by whoever has the manager's lock.
-    fn tells(self: &Arc<Own>, lock: &mut Lock, next: Then) {
-        // SAFETY: the worker reads it only once it's told.
-        unsafe { *self.next.get() = Some(next) };
-        if self.state.swap(TOLD, Ordering::AcqRel) & PARKED != 0 {
-            lock.later(Later::Told(self.clone()));
-        }
-    }
-    /// The worker, which sleeps, looks again at `until`.
-    fn looks_again(&self, until: Instant) {
-        *self.until() = Some(until);
-        if let Some(thread) = self.thread.get() {
-            thread.unpark();
-        }
-    }
-    /// The answer, for which the worker waits if it has to, until its time is over ([`Own::until`]) or that of `idle`, which
-    /// `for_long` gives when it goes to sleep: none then.
-    fn told(
-        &self,
-        m: &TaskManager,
-        idle: &mut Option<Instant>,
-        for_long: impl Fn() -> Option<Instant>,
-    ) -> Option<Then> {
-        // (somebody is about to answer: [`Lock::sees_to`])
-        let answered = || self.state.load(Ordering::Acquire) != 0;
-        let _ = slean_base::sync::comes_soon(answered);
-        // spec 010 FR96: the next task often comes within microseconds, from the event loop or another task, and waking a worker that
-        // sleeps takes longer than that: one of those that have none looks a little longer
-        let may_look_on = self.state.load(Ordering::Relaxed) & (TOLD | RESTS) == 0;
-        if may_look_on && !m.looks_on.swap(true, Ordering::Relaxed) {
-            let since = Instant::now();
-            while !self.is_told() && since.elapsed() < LOOKS_ON {
-                (0..16).for_each(|_| core::hint::spin_loop());
-            }
-            m.looks_on.store(false, Ordering::Relaxed);
-        }
-        while !self.is_told() {
-            if self.state.fetch_or(PARKED, Ordering::AcqRel) & TOLD != 0 {
-                break;
-            }
-            *idle = idle.or_else(&for_long);
-            let until = *self.until();
-            match (*idle).into_iter().chain(until).min() {
-                None => std::thread::park(),
-                Some(until) => match until.checked_duration_since(Instant::now()) {
-                    Some(left) if !left.is_zero() => std::thread::park_timeout(left),
-                    _ => return None,
-                },
-            }
-        }
-        // SAFETY: it's told.
-        unsafe { (*self.next.get()).take() }
-    }
-}
-
-/// A task that can run, with its session, which counts it as queued: looked up before the manager's lock is taken, which many wait for.
+/// A task that can run, with its session, which counts it as queued.
 #[derive(Clone)]
 struct Ready {
     task: NonNull<lean_task_object>,
@@ -454,53 +255,6 @@ impl Ready {
 // SAFETY: T3: a task that can run belongs to whoever has this.
 unsafe impl Send for Ready {}
 
-/// spec 010 FR107: what a task's end does with the manager's lock held in Lean's runtime, handed in before its value can be seen: whoever
-/// has that lock next does it, before anything else ([`TaskManager::work_off`]).
-struct Ended {
-    /// The tasks that can run now, in their order.
-    ready: List,
-    /// The standard worker whose task it was, by its number, or that is there and has none, and what it says of itself: it's told what it
-    /// does next. It asked at that time.
-    worker: Option<(usize, Asks, Instant)>,
-    /// spec 010 FR96: a standard worker that was given a task while it slept is awake now ([`State::coming`]).
-    is_here: bool,
-    /// This standard worker's task waits for another one from now on, and gives up its seat for that.
-    waits: Option<Arc<Waiter>>,
-    /// Those that waited for it and have a seat to get back.
-    waiters: Vec<Arc<Waiter>>,
-    rare: Option<Box<Rare>>,
-}
-
-impl Ended {
-    fn of(ready: List) -> Ended {
-        Ended {
-            ready,
-            worker: None,
-            is_here: false,
-            waits: None,
-            waiters: Vec::new(),
-            rare: None,
-        }
-    }
-}
-
-/// spec 010 FR107: what has been handed in, in the order in which the values were stored, and those that waited for a task that has its
-/// value, but whose end isn't through, and that have a seat to get back: they go on at the next end of any task that is.
-#[derive(Default)]
-struct HandedIn {
-    ended: Vec<Ended>,
-    waited: Vec<Arc<Waiter>>,
-}
-
-/// What an [`Ended`] seldom has, one of these at most.
-enum Rare {
-    /// The rest of a `bind` whose inner task ended just before it waited for that. Lean's runtime queues it without asking whether it's
-    /// dead by now, so a worker may be made for it (spec 010 FR110), and it stands before those of `ready`.
-    Late(Ready),
-    /// What the event loop's thread has for the session of this number.
-    Beside(u64, Beside),
-}
-
 /// spec 044 FR44: a `sync` task that the event loop's thread would run ([`TaskManager::run_beside_the_loop`]), and those that can run
 /// after it: they're handed on when it has run.
 struct Beside {
@@ -508,74 +262,14 @@ struct Beside {
     rest: Vec<List>,
 }
 
+/// What the manager's own lock guards: what seldom happens.
+#[derive(Default)]
 struct State {
-    std_workers: Vec<slean_base::thread::JoinHandle<()>>,
-    /// How many of them are past their last task.
-    std_workers_past: usize,
-    /// What each standard worker runs.
-    running: Vec<Option<Running>>,
-    /// Each standard worker's own place.
-    owns: Vec<Arc<Own>>,
-    /// spec 010 FR96: how many standard workers are on their way: threads that start and haven't asked for a task yet, and those that were
-    /// given one while they slept and haven't said yet that they're awake. While there's one, nobody else is woken for what is queued; that
-    /// none of it is left lying so is proved (proofs/TaskWakeups.lean).
-    coming: u32,
-    /// How many standard workers give their memory back, and ask for a task after that.
-    away: u32,
-    /// The standard workers the manager was made with (`LEAN_NUM_THREADS`), and how many of the running tasks
-    /// count among those ([`Seat::Taken`]).
-    seats: u32,
-    seats_taken: u32,
-    num_dedicated_workers: u32,
-    /// How many tasks are queued ([`OfSession::lines`]).
-    queues_size: u32,
-    /// spec 010 FR83: by priority, the lines of all sessions that one more task may run of, by whose turn it is: the first one's first
-    /// task is the next to run. Where a line stands goes by what its session's tasks do, so it's kept as that changes
-    /// ([`State::change`]): looked for among a hundred modules' for each task, it was half of the time that the manager's lock was held.
-    turns: [BTreeMap<Turn, Whose>; LEAN_MAX_PRIO as usize + 1],
-    /// The modules' tasks that have a seat, by since when: the first one has run the longest ([`State::next`]).
-    seated: BTreeSet<(Instant, usize)>,
-    /// How many of the modules' tasks run without a seat because they took too long ([`Seat::Long`]).
-    long: u32,
-    /// How many tasks were ever queued.
-    queued: u64,
-    /// spec 010 FR110: which entry of the line is being done, or what else is done with the lock held ([`TaskManager::entry_ends`]).
-    entry: u64,
-    /// Whether Lean's runtime makes no more workers: the process ends.
-    is_over: bool,
-    /// spec 010 FR83: the round of the task taken last.
-    round: u64,
-    /// What the tasks of each session do that has any running or queued, by its number.
-    of_sessions: hashbrown::HashMap<u64, OfSession>,
-    /// The sleeping standard worker that looks again by itself.
-    looker: Option<Looker>,
-    /// How many tasks have left the row [`State::decided`] so far.
-    given: u64,
-    /// Whether a task has given up its seat in this hold of the lock: its worker doesn't come soon.
-    one_waits: bool,
-    /// spec 010 FR100: how often whoever has something to do with the manager's lock finds it taken, in [`ALWAYS`]: the last thirty-two or
-    /// so count.
-    crowd: u32,
-    /// spec 010 FR100: how many of the tasks that ended lately were short ([`SHORT`]), in [`ALWAYS`]: the last thirty-two or so count.
-    short: u32,
-    /// spec 010 FR37: the standard workers that have nothing to run, by their ranks ([`Own::rank`]): the last one had a task most recently.
-    sleepers: VecDeque<Arc<Own>>,
-    /// The ranks of the hottest and of the coldest worker that ever slept.
-    sleepers_ranks: (i64, i64),
-    /// spec 010 FR47: the tasks that wait in [`blocking`] without a seat, at most `seats`.
-    lent: u32,
-    /// spec 010 FR77: how many workers stock Lean has for the tasks of no session, when they are a `lean`'s.
-    own_workers: Option<u32>,
-    /// Since when what runs holds back the queued tasks: since the last one was taken, or the first one queued.
-    held_back_since: Instant,
+    /// How many tasks have a thread of their own now.
+    dedicated: usize,
     /// spec 044 FR39: the queued tasks of sessions that ended, which `leftover_threads` threads of their
     /// own run ([`TaskManager::leave_over`]).
     leftovers: VecDeque<Ready>,
-    /// (the memory for the line's entries while they're done)
-    done: Vec<Ended>,
-    /// spec 010 FR107: what has been settled to run next, with its seat, and no worker has yet, the first to be settled first. The next
-    /// worker that asks gets the first of them, and while there's one, a worker is on its way or has asked ([`TaskManager::gives_out`]).
-    decided: VecDeque<Decided>,
     leftover_threads: u32,
     /// spec 044 FR44: what each session, by its number, still has to run in place of the event loop's
     /// thread, and what the process's own code has, by 0; a thread for each does
@@ -583,898 +277,53 @@ struct State {
     beside_the_loop: Vec<(u64, VecDeque<Beside>)>,
 }
 
-/// [`State::looker`]: when the clock may allow one more of the queued tasks ([`State::next`]), or, where a worker was put to rest (spec 010
-/// FR100), once, [`WAITS_FOR`] after that.
-struct Looker {
-    me: usize,
-    until: Instant,
-    /// [`State::long`] when `until` was worked out: it's sooner when there are fewer.
-    long: u32,
-    /// The latter, with how many had been taken out of the row by then ([`State::given`]).
-    of_rest: Option<u64>,
-}
-
 /// A thread that waits for a task ([`TaskManager::wait_for`]).
 struct Waiter {
     thread: std::thread::Thread,
-    /// The standard worker that it is, if it's one: its task gives up its seat for the wait.
-    worker: Option<usize>,
-    /// How that task ran before, once it has given up its seat ([`Ended::waits`]).
-    before: Cell<Option<Seat>>,
-    /// The task it waited for is done, and its own runs as before: whoever ended that one said so for it ([`State::back`]).
+    /// It's a standard worker, whose task has given up its place for that.
+    has_a_place: bool,
+    /// The task it waited for is done, and it may go on.
     over: AtomicBool,
 }
-// SAFETY: `before` is used with the manager's lock held.
-unsafe impl Sync for Waiter {}
 
-/// A task that a standard worker runs.
-struct Running {
-    whose: Whose,
-    seat: Seat,
-    /// Since when it has its seat.
-    since: Instant,
-}
-
-/// Whose a task is: the number of its session, 0 for none; and how many workers stock Lean has for the tasks of
-/// that session, when it is a module's: the module's `lean` is a process of its own there, with a
-/// worker for each processor of the machine, or as many as `-j` says. None for a program's tasks and
-/// Lake's own, which the process's workers run in stock Lean too.
-#[derive(Clone, Copy)]
-struct Whose {
-    session: u64,
-    workers: Option<u32>,
-}
-
-/// Whether a running task counts among the `seats` that may run at once.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Seat {
-    Taken,
-    /// It waits for another task (`Task.get`): stock Lean has one more worker for that time.
-    Gets,
-    /// Code of slean's own waits in it ([`blocking`]), which there's nothing like in stock Lean: what it waits for may need a queued task,
-    /// so there's one more worker for that time, too.
-    Lends,
-    /// It waits for something else ([`waiting`]).
-    Waits,
-    /// spec 010 FR77: it held back the queued ones for too long ([`State::next`]).
-    Long,
-    /// spec 044 FR39: its session ended.
-    Over,
-}
-
-/// What a session's tasks do, on standard workers and in the queues. (Changed by [`State::change`].)
-#[derive(Default)]
-struct OfSession {
-    /// Those that run and don't wait for another task.
-    workers: u32,
-    /// Those that compute: they have a seat, or none as they took too long.
-    compute: u32,
-    /// spec 010 FR110: the workers that Lean's runtime would have made for these tasks by now. It never goes down.
-    made: u32,
-    /// Those that have one of them: all that have begun and haven't ended.
-    busy: u32,
-    /// Those of them for each of which there's room for one worker more ([`Seat::Gets`], [`Seat::Lends`]).
-    raises: u32,
-    /// How many are queued.
-    queued: u32,
-    /// How many of those `made` had nothing to do when the entry of this number began ([`State::entry`]).
-    idle: u32,
-    of_entry: u64,
-    /// The first round that none of its queued tasks has.
-    next_round: u64,
-    /// Since when none of a module's tasks computes, which one did before ([`KEPT_FOR`]).
-    idle_since: Option<Instant>,
-    /// Those that are queued.
-    lines: Vec<Line>,
-    /// Whose work they are, by which others know how many are at work ([`OfSession::says`]).
-    run: Option<Arc<slean_base::desks::Run>>,
-}
-
-impl OfSession {
-    /// Another number of them compute, or are queued: that's told to those who ask it without the manager's lock (`slean_base::desks`).
-    fn says(&self) {
-        if let Some(run) = &self.run {
-            run.has_tasks((self.compute + self.queued) as usize);
-        }
-    }
-
-    /// spec 010 FR77, FR110: whether Lean's runtime, which makes `workers` at most for these tasks, or `seats`, would have one for one more
-    /// of them.
-    fn has_worker_left(&self, workers: Option<u32>) -> bool {
-        // (the worker that asks runs none)
-        workers.is_none_or(|n| self.busy - self.raises < n) && self.busy < self.made
-    }
-
-    /// spec 010 FR110: the entry number `entry` is about to change something of these tasks, for which Lean's runtime makes `limit` workers
-    /// at most: how many of those that it has made have nothing to do is asked before that.
-    fn looks(&mut self, entry: u64, limit: u32) {
-        if self.of_entry != entry {
-            // (modules share their seats: a queued task that lacks only that has its worker in Lean's runtime)
-            let places = (limit + self.raises).saturating_sub(self.busy);
-            let free = self.made.saturating_sub(self.busy);
-            self.idle = free.saturating_sub(self.queued.min(places));
-            self.of_entry = entry;
-        }
-    }
-
-    /// When it's the turn of its line `l`, if one more of that may run.
-    fn turn(&self, l: &Line) -> Option<Turn> {
-        let first = l.tasks.front()?;
-        self.has_worker_left(l.workers).then_some(Turn {
-            compute: self.compute,
-            round: first.round,
-            number: first.number,
-        })
-    }
-}
-
-/// spec 010 FR83: when it's a line's turn: that of the session with the fewest tasks that compute comes first, and among those the one
-/// whose first task has the lowest round, and was queued first. (No two tasks have one number, so no two lines have one turn.)
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Turn {
-    compute: u32,
-    round: u64,
-    number: u64,
-}
-
-/// A task in a queue.
-struct Queued {
-    ready: Ready,
-    /// spec 010 FR83: when it's its turn. A session has one task in each round.
-    round: u64,
-    /// Its number among all that were ever queued.
-    number: u64,
-}
-
-/// The queued tasks of a session, of one priority, in order, with how many workers stock Lean had for them when they were queued
-/// ([`Whose`]): a module's shell starts before its code queues any, so that number doesn't change while they wait.
-struct Line {
-    prio: usize,
-    workers: Option<u32>,
-    /// (never none)
-    tasks: VecDeque<Queued>,
-}
-
-/// A queued task: the first of a line, by its priority and whose it is.
-struct Next {
-    prio: usize,
-    whose: Whose,
-}
-
-/// spec 010 FR83: how long a seat is kept for a module none of whose tasks computes any more.
-const KEPT_FOR: Duration = Duration::from_millis(100);
-
-/// spec 010 FR77: how long the queued tasks are held back until one more runs than there are seats, at first and at
-/// most.
-const HELD_BACK: Duration = Duration::from_secs(1);
-const HELD_BACK_AT_MOST: Duration = Duration::from_secs(60);
-
-impl State {
-    /// One with `seats` for tasks, and none yet.
-    fn new(seats: u32) -> State {
-        State {
-            std_workers: Vec::new(),
-            std_workers_past: 0,
-            running: Vec::new(),
-            owns: Vec::new(),
-            coming: 0,
-            away: 0,
-            seats,
-            seats_taken: 0,
-            num_dedicated_workers: 0,
-            queues_size: 0,
-            turns: Default::default(),
-            seated: Default::default(),
-            long: 0,
-            queued: 0,
-            entry: 0,
-            is_over: false,
-            round: 0,
-            of_sessions: hashbrown::HashMap::new(),
-            looker: None,
-            given: 0,
-            one_waits: false,
-            crowd: 0,
-            short: 0,
-            sleepers: VecDeque::new(),
-            sleepers_ranks: (0, 0),
-            lent: 0,
-            own_workers: None,
-            held_back_since: Instant::now(),
-            leftovers: VecDeque::new(),
-            beside_the_loop: Vec::new(),
-            done: Vec::new(),
-            decided: VecDeque::new(),
-            leftover_threads: 0,
-        }
-    }
-
-    /// `f` changes what the tasks of `session` do, and its lines go where they stand by that ([`State::turns`]).
-    fn change<R>(&mut self, session: u64, f: impl FnOnce(&mut OfSession) -> R) -> R {
-        let its = self.of_sessions.entry(session).or_default();
-        for l in &its.lines {
-            if let Some(turn) = its.turn(l) {
-                self.turns[l.prio].remove(&turn);
-            }
-        }
-        let r = f(its);
-        its.says();
-        for l in &its.lines {
-            if let Some(turn) = its.turn(l) {
-                let workers = l.workers;
-                self.turns[l.prio].insert(turn, Whose { session, workers });
-            }
-        }
-        r
-    }
-
-    /// `task`, of `whose`, is queued behind the others of its session's: in the round after theirs, or in this one.
-    fn queue(&mut self, prio: usize, whose: Whose, ready: Ready) {
-        let Whose { session, workers } = whose;
-        let its = self.of_sessions.entry(session).or_default();
-        its.run.get_or_insert_with(|| {
-            let run = ready.session.as_ref().map(|s| s.as_a_run().clone());
-            run.unwrap_or_else(slean_base::desks::nobodys)
-        });
-        let round = its.next_round.max(self.round);
-        its.next_round = round + 1;
-        let queued = Queued {
-            ready,
-            round,
-            number: self.queued,
-        };
-        self.queued += 1;
-        self.queues_size += 1;
-        // spec 010 FR110
-        let limit = workers.unwrap_or(self.seats);
-        its.looks(self.entry, limit);
-        its.queued += 1;
-        its.says();
-        if its.idle == 0 && its.made < limit + its.raises && !self.is_over {
-            self.change(session, |its| its.made += 1);
-        }
-        let its = self.of_sessions.get_mut(&session).expect("made above");
-        let is_its = |l: &&mut Line| l.prio == prio && l.workers == workers;
-        match its.lines.iter_mut().find(is_its) {
-            // (the line's turn goes by its first)
-            Some(line) => line.tasks.push_back(queued),
-            None => self.change(session, |its| {
-                its.lines.push(Line {
-                    prio,
-                    workers,
-                    tasks: VecDeque::from([queued]),
-                });
-            }),
-        }
-    }
-
-    /// spec 010 FR83: whether there's a seat for one more task of `session`. If not, how long until there is one, though
-    /// nothing changes. A module one of whose tasks computes leaves a seat for each other one whose last task has just
-    /// ended: that one may be about to queue the next, and what computes now may do so for minutes.
-    fn has_seat(&self, session: u64) -> Result<(), Option<Duration>> {
-        let taken = self.seats_taken;
-        if taken >= self.seats {
-            return Err(None);
-        }
-        // fits: the sessions of a process
-        if taken + (self.of_sessions.len() as u32) < self.seats {
-            return Ok(());
-        }
-        if self
-            .of_sessions
-            .get(&session)
-            .is_none_or(|its| its.compute == 0)
-        {
-            return Ok(());
-        }
-        let now = Instant::now();
-        let kept_for = |its: &OfSession| {
-            let left = KEPT_FOR.checked_sub(now.saturating_duration_since(its.idle_since?))?;
-            (!left.is_zero()).then_some(left)
-        };
-        let kept = self.of_sessions.values().filter_map(kept_for);
-        let (kept, first) = kept.fold((0, None), |(n, first), left| {
-            (n + 1, Some(first.map_or(left, |f: Duration| f.min(left))))
-        });
-        match taken + kept < self.seats {
-            true => Ok(()),
-            false => Err(first),
-        }
-    }
-
-    /// The queued task that a standard worker runs next, by priority, among those that stock Lean would have a worker for.
-    /// One whose module has its workers already waits where it is: in stock Lean it holds up no other module's tasks, and
-    /// none of Lake's.
-    ///
-    /// spec 010 FR83: of one priority, one of the session that has the fewest computing, and among those the one whose round
-    /// comes first. In stock Lean each module has a queue and workers of its own, and what one queues doesn't keep the
-    /// others' next tasks. In order, a chain of small tasks, each queued when the last one ends, waited behind all that
-    /// the other modules had queued, each time.
-    fn first(&self) -> Option<Next> {
-        self.first_of(false)
-    }
-
-    /// [`State::first`], of a module's tasks alone when `modules` is true.
-    fn first_of(&self, modules: bool) -> Option<Next> {
-        let first_at = |prio: usize| {
-            let mut whose = self.turns[prio].values();
-            let whose = *whose.find(|w| !modules || w.workers.is_some())?;
-            Some(Next { prio, whose })
-        };
-        (0..self.turns.len()).rev().find_map(first_at)
-    }
-
-    /// [`State::first`] as the process ends, when Lean's runtime holds no worker back any more: each that has nothing to do takes what's
-    /// queued, however many run by then.
-    fn first_at_the_end(&self) -> Option<Next> {
-        let its = self.of_sessions.iter();
-        let its = its.filter(|(_, its)| its.busy < its.made);
-        let lines =
-            its.flat_map(|(&session, its)| its.lines.iter().map(move |l| (session, its, l)));
-        let (session, _, l) = lines.min_by_key(|(_, its, l)| {
-            let first = &l.tasks[0];
-            (Reverse(l.prio), its.compute, first.round, first.number)
-        })?;
-        let (prio, workers) = (l.prio, l.workers);
-        Some(Next {
-            prio,
-            whose: Whose { session, workers },
-        })
-    }
-
-    /// The process ends, and those of the workers of Lean's runtime that have found nothing queued have left for good.
-    fn idle_ones_leave(&mut self) {
-        let all: Vec<u64> = self.of_sessions.keys().copied().collect();
-        for session in all {
-            self.change(session, |its| its.made = its.busy);
-        }
-    }
-
-    /// spec 010 FR77: the task that a standard worker runs now. If none, how long it waits before it asks again
-    /// (none: until something changes). As many run at once as there are seats, besides those that
-    /// wait. But a module's task may never end, and what is queued has to run all the same: when none was
-    /// taken for some time, the module's task that has run the longest has no seat any more, or,
-    /// where Lake's own tasks hold them all, a module's task runs beside those. That time doubles
-    /// for each such task: what computes without an end holds up the others for a moment, and a
-    /// build whose tasks take minutes each doesn't run ever more of them, each with its memory.
-    fn next(&mut self) -> Result<Next, Option<Duration>> {
-        let next = self.first().ok_or(None)?;
-        let kept_for = match self.has_seat(next.whose.session) {
-            Ok(()) => return Ok(next),
-            Err(kept_for) => kept_for,
-        };
-        let longest = self.seated.first().map(|&(_, w)| w);
-        // (Lake's own tasks keep their seats, as its process's workers in stock Lean: a module's
-        // task runs beside them in the end, where its own process would have run it all along)
-        let next = match longest {
-            Some(_) => next,
-            None => self.first_of(true).ok_or(kept_for)?,
-        };
-        let times = 2u32.saturating_pow(self.long);
-        let after = HELD_BACK.saturating_mul(times).min(HELD_BACK_AT_MOST);
-        match after.checked_sub(self.held_back_since.elapsed()) {
-            Some(left) if !left.is_zero() => Err(Some(kept_for.map_or(left, |k| k.min(left)))),
-            _ => {
-                // (one that is kept for a module is free)
-                if let Some(longest) = longest.filter(|_| self.seats_taken >= self.seats) {
-                    self.leave_seat(longest, Seat::Long);
-                }
-                Ok(next)
-            }
-        }
-    }
-
-    /// The queued task `next` leaves the queue, with a seat, at the time `now`.
-    fn take(&mut self, next: &Next, now: Instant) -> Ready {
-        let &Next { prio, whose } = next;
-        let first = |its: &mut OfSession| {
-            let is_its = |l: &Line| l.prio == prio && l.workers == whose.workers;
-            let at = its.lines.iter().position(is_its).expect("its line");
-            let first = its.lines[at].tasks.pop_front();
-            if its.lines[at].tasks.is_empty() {
-                its.lines.swap_remove(at);
-            }
-            its.queued -= 1;
-            first.expect("a queued task")
-        };
-        let queued = self.count(whose, None, Some(Seat::Taken), first);
-        self.queues_size -= 1;
-        self.round = self.round.max(queued.round);
-        self.held_back_since = now;
-        queued.ready
-    }
-
-    /// The standard worker `w`, idle until now, runs what `running` says.
-    fn begins(&mut self, w: usize, running: Running) {
-        if running.seat == Seat::Taken && running.whose.workers.is_some() {
-            self.seated.insert((running.since, w));
-        }
-        self.running[w] = Some(running);
-    }
-
-    /// Whether nothing is there for a standard worker.
-    fn is_empty(&self) -> bool {
-        self.queues_size == 0 && self.decided.is_empty()
-    }
-
-    /// What `running` says never runs.
-    fn never_begins(&mut self, running: Running) {
-        self.count(running.whose, Some(running.seat), None, |_| ());
-    }
-
-    /// A task of `whose` that ran with the seat `from` (none: it didn't run) runs with the seat `to` now, or ended. `f` does what else that
-    /// changes of its session.
-    fn count<R>(
-        &mut self,
-        whose: Whose,
-        from: Option<Seat>,
-        to: Option<Seat>,
-        f: impl FnOnce(&mut OfSession) -> R,
-    ) -> R {
-        let change = |n: &mut u32, had: bool, has: bool| *n = *n - u32::from(had) + u32::from(has);
-        let takes = |s: Option<Seat>| s == Some(Seat::Taken);
-        change(&mut self.seats_taken, takes(from), takes(to));
-        let long = |s: Option<Seat>| s == Some(Seat::Long) && whose.workers.is_some();
-        change(&mut self.long, long(from), long(to));
-        let (round, entry, is_over) = (self.round, self.entry, self.is_over);
-        let limit = whose.workers.unwrap_or(self.seats);
-        let raises = |s: Option<Seat>| matches!(s, Some(Seat::Gets | Seat::Lends));
-        let (r, over) = self.change(whose.session, |its| {
-            // spec 010 FR110
-            its.looks(entry, limit);
-            if raises(to) && !raises(from) && its.idle == 0 && !is_over {
-                its.made += 1;
-            }
-            change(&mut its.raises, raises(from), raises(to));
-            change(&mut its.busy, from.is_some(), to.is_some());
-            let works = |s: Option<Seat>| s.is_some_and(|s| s != Seat::Gets);
-            change(&mut its.workers, works(from), works(to));
-            let computes = |s: Option<Seat>| matches!(s, Some(Seat::Taken | Seat::Long));
-            let computed = its.compute;
-            change(&mut its.compute, computes(from), computes(to));
-            if its.compute > 0 {
-                its.idle_since = None;
-            } else if computed > 0 && whose.workers.is_some() && to != Some(Seat::Over) {
-                its.idle_since = Some(Instant::now());
-            }
-            // (none runs, and if one is queued now, it's as if it were the session's first)
-            let is_new =
-                its.workers == 0 && its.idle_since.is_none() && its.next_round <= round + 1;
-            if is_new {
-                its.next_round = 0;
-            }
-            // (what Lean's runtime has made stays as long as the session, or the process)
-            (f(its), is_new && its.lines.is_empty() && its.made == 0)
-        });
-        if over {
-            self.of_sessions.remove(&whose.session);
-        }
-        r
-    }
-
-    /// The task of the standard worker `w` runs with the seat `to` from now on. How it ran before; none when `w` runs none.
-    fn sits(&mut self, w: usize, to: Seat) -> Option<Seat> {
-        let r = self.running.get_mut(w).and_then(Option::as_mut)?;
-        let (whose, from) = (r.whose, core::mem::replace(&mut r.seat, to));
-        if from == Seat::Taken {
-            self.seated.remove(&(r.since, w));
-            self.one_waits |= to != Seat::Taken;
-        }
-        if to == Seat::Taken && whose.workers.is_some() {
-            r.since = Instant::now();
-            self.seated.insert((r.since, w));
-        }
-        self.count(whose, Some(from), Some(to), |_| ());
-        Some(from)
-    }
-
-    /// How the task of the standard worker `w` runs, if it runs one.
-    fn seat(&self, w: usize) -> Option<Seat> {
-        Some(self.running.get(w)?.as_ref()?.seat)
-    }
-
-    /// The task of the standard worker `w` gives up its seat, as `seat` says. Whether it had one:
-    /// one that runs without a seat keeps the reason it has none, whatever it waits for next.
-    fn leave_seat(&mut self, w: usize, seat: Seat) -> bool {
-        self.seat(w) == Some(Seat::Taken) && self.sits(w, seat).is_some()
-    }
-
-    /// The task of the standard worker `w` waits for another task (`Task.get`): stock Lean counts
-    /// it against neither the seats nor its module's workers, however it ran until now. How it
-    /// ran, for [`State::back`]; none when this thread runs no standard task, or its session
-    /// ended.
-    fn gets(&mut self, w: usize) -> Option<Seat> {
-        match self.seat(w)? {
-            Seat::Gets | Seat::Over => None,
-            _ => self.sits(w, Seat::Gets),
-        }
-    }
-
-    /// The task of the standard worker `w`, whose wait is over, goes on as it ran before it
-    /// (`before`), unless its session ended meanwhile. More seats may be taken than there are,
-    /// until tasks end, as in stock Lean.
-    fn back(&mut self, w: usize, before: Seat) {
-        if self.seat(w).is_some_and(|s| s != Seat::Over) {
-            self.sits(w, before);
-        }
-    }
-
-    /// The task of the standard worker `w` ended.
-    fn ends(&mut self, w: usize) {
-        if let Some(r) = self.running[w].take() {
-            self.seated.remove(&(r.since, w));
-            self.count(r.whose, Some(r.seat), None, |_| ());
-        }
-    }
-
-    /// The standard worker `w` has nothing to run and sleeps, at its place `at`.
-    fn sleeps(&mut self, w: usize, at: Place, how: u8) {
-        let own = self.owns[w].clone();
-        match at {
-            Place::Warm => {
-                self.sleepers_ranks.0 += 1;
-                own.rank.set(self.sleepers_ranks.0);
-            }
-            Place::Keep if own.rank.get() != 0 => {}
-            Place::Keep | Place::Cold => {
-                self.sleepers_ranks.1 -= 1;
-                own.rank.set(self.sleepers_ranks.1);
-            }
-        }
-        own.state.fetch_or(how, Ordering::AcqRel);
-        let i = self
-            .sleepers
-            .partition_point(|o| o.rank.get() < own.rank.get());
-        self.sleepers.insert(i, own);
-    }
-
-    /// Somebody who had something to do with the manager's lock found it `taken`, or free.
-    fn finds_it(&mut self, taken: bool) {
-        self.crowd = self.crowd - self.crowd / 32 + if taken { ALWAYS / 32 } else { 0 };
-    }
-
-    /// The first of the tasks that are settled ([`State::decided`]) leaves the row.
-    fn first_settled(&mut self) -> Option<Decided> {
-        let first = self.decided.pop_front();
-        self.given += u64::from(first.is_some());
-        first
-    }
-
-    /// How many tasks compute. (Those that have been settled to run next have seats, and don't compute yet.)
-    fn computing(&self) -> u32 {
-        let settled = self.decided.iter();
-        let settled = settled.filter(|d| d.running.seat == Seat::Taken).count();
-        // fits: a part of the seats
-        self.seats_taken - settled as u32 + self.long
-    }
-
-    /// The standard worker `own` sleeps no more. Whether it did.
-    fn is_up(&mut self, own: &Own) -> bool {
-        if self.looker.as_ref().is_some_and(|l| l.me == own.me) {
-            self.looker = None;
-            *own.until() = None;
-        }
-        let rank = |o: &Arc<Own>| o.rank.get();
-        let at = self.sleepers.binary_search_by_key(&own.rank.get(), rank);
-        at.is_ok_and(|i| self.sleepers.remove(i).is_some())
-    }
-
-    /// spec 044 FR39: takes out what is queued of the session `id`, which has ended: its tasks, by priority and in order.
-    fn end_lines(&mut self, id: u64) -> Vec<Ready> {
-        let mut lines = self.change(id, |its| {
-            its.queued = 0;
-            core::mem::take(&mut its.lines)
-        });
-        lines.sort_by_key(|l| l.prio);
-        let tasks = lines.into_iter().flat_map(|l| l.tasks);
-        let tasks: Vec<_> = tasks.map(|q| q.ready).collect();
-        // fits: a part of `queues_size`
-        self.queues_size -= tasks.len() as u32;
-        tasks
-    }
-
-    /// spec 044 FR39: the session `id` ended, and has none queued: its tasks go on without seats.
-    fn session_ends(&mut self, id: u64) {
-        if let Some(its) = self.of_sessions.get_mut(&id) {
-            // (nothing of it is queued any more, so it needs none of Lean's workers)
-            (its.next_round, its.idle_since, its.made) = (0, None, 0);
-            if its.busy == 0 {
-                self.of_sessions.remove(&id);
-            }
-        }
-        for w in 0..self.running.len() {
-            if self.running[w]
-                .as_ref()
-                .is_some_and(|r| r.whose.session == id)
-            {
-                self.sits(w, Seat::Over);
-            }
-        }
-        // (and those that have been settled to run next)
-        for i in 0..self.decided.len() {
-            let r = &mut self.decided[i].running;
-            if r.whose.session == id {
-                let (whose, from) = (r.whose, core::mem::replace(&mut r.seat, Seat::Over));
-                self.count(whose, Some(from), Some(Seat::Over), |_| ());
-            }
-        }
+impl Waiter {
+    fn goes_on(&self) {
+        self.over.store(true, Ordering::Release);
+        self.thread.unpark();
     }
 }
 
 pub(crate) struct TaskManager {
-    mutex: Mutex<()>,
-    state: UnsafeCell<State>,
-    /// Set at shutdown with the lock and that of the line held; read anywhere (`IO.checkCanceled` reads it without them).
+    /// The standard workers. Each session has its own queue for them ([`queue_of`]).
+    pool: Pool,
+    state: Mutex<State>,
+    /// The process ends (`IO.checkCanceled`).
     shutting_down: AtomicBool,
     /// spec 010 FR77: whether a `lean` runs here, a module's or a plain one, whose tasks give up their seats.
     lean_runs: AtomicBool,
-    /// spec 010 FR96: whether a worker that has nothing to run looks on ([`LOOKS_ON`]).
-    looks_on: AtomicBool,
-    /// spec 010 FR100: how many standard workers ask what they do next, and aren't told yet. Each counts itself before it does, and is off
-    /// the count with the lock held: while there's one, nobody is woken for what is queued.
-    back: AtomicU32,
     /// How many threads are blocked in `wait_any`, on `task_finished_cv` and with the manager's lock, woken at every
     /// task's end.
     any_waiters: AtomicU32,
-    /// Whether there are any in [`HandedIn::waited`].
-    waited: AtomicBool,
-    /// spec 010 FR107: a value is stored with this lock held, and with it what its end has to do is written down.
-    line: Mutex<HandedIn>,
-    /// Whether anything stands in the line, set and cleared with its lock held.
-    more: AtomicBool,
-    /// How many of its workers had no task that computes when its lock was given back last ([`workers_left`]).
-    left: AtomicU32,
-    /// Whether the one that has the manager's lock is doing what an end that can be seen owes. Only that one writes it: it's set before the
-    /// entry leaves the line, or before the value can be seen that never had one there ([`TaskManager::ends_first`]), or the process's end.
-    doing: AtomicBool,
-    /// Whether whoever has the manager's lock doesn't look at the line once more after he has given it back ([`Lock::others_wait`]): then
-    /// whoever hands something in waits for the lock himself ([`Lock::sees_to`]).
-    they_wait: AtomicBool,
+    /// spec 010 FR107: those that waited for a task that has its value, but whose end isn't through, and that have a place to get back:
+    /// they go on at the next end of any task that is. And whether there are any.
+    waited: Mutex<Vec<Arc<Waiter>>>,
+    has_waited: AtomicBool,
     task_finished_cv: Condvar,
     dedicated_finished_cv: Condvar,
 }
 
-// SAFETY: T1: the only non-`Sync` field, `state`, is accessed only under `mutex`.
-unsafe impl Sync for TaskManager {}
-
-/// What a thread does once it has given the manager's lock back. None of it frees an object or runs Lean code: the thread may have its next
-/// task already, which others wait for ([`Own`]).
-enum Later {
-    /// This session has ended, and its last task ran: it lets go of what it holds (spec 044 FR39).
-    Release(Arc<Session>),
-    /// The task that it waited for has its value.
-    GoesOn(Arc<Waiter>),
-    /// The standard worker sleeps, and is told what it runs next.
-    Told(Arc<Own>),
-}
-
-impl Later {
-    /// spec 010 FR107: with the manager's lock held, right before it's given back: whoever waited for a task counts as before the wait. Not
-    /// earlier: a worker that has ended that task takes its next one first, which may be one that the other goes on to wait for.
-    fn before_unlock(&self, st: &mut State) {
-        if let Later::GoesOn(waiter) = self
-            && let Some(w) = waiter.worker
-            && let Some(before) = waiter.before.take()
-        {
-            st.back(w, before);
-        }
-    }
-
-    /// Whether it lets another thread go on, which comes before what may take longer.
-    fn is_for_another(&self) -> bool {
-        matches!(self, Later::GoesOn(_) | Later::Told(_))
-    }
-
-    fn now(self) {
-        match self {
-            Later::Release(s) => s.release(),
-            Later::GoesOn(waiter) => {
-                waiter.over.store(true, Ordering::Release);
-                waiter.thread.unpark();
-            }
-            Later::Told(own) => own.thread.get().expect("it has asked").unpark(),
-        }
-    }
-}
-
-/// The task manager's lock for a thread that takes it and gives it back, like C++'s `unique_lock`.
-struct Lock {
-    m: &'static TaskManager,
-    g: Option<MutexGuard<'static, ()>>,
-    /// spec 010 FR107: the standard worker that runs its tasks with it, and whether it hasn't asked yet what comes after this one.
-    own: Option<Arc<Own>>,
-    runs: bool,
-    /// What that worker does next, if the lock was free when its task ended: it's told right there.
-    then: Option<Then>,
-    /// What its thread does when it's given back.
-    later: Vec<Later>,
-    /// spec 010 FR107: this thread runs a `sync` task that the end of another one set free, which may have been one itself, and so on:
-    /// what's left of the list of each of them, the last one's last ([`TaskManager::step`]). It can run once this one is over.
+/// What a thread that runs tasks has to do after the one that it runs.
+#[derive(Default)]
+struct Turn {
+    /// It's a standard worker, and hasn't asked yet what comes after its task; and what does, once it has.
+    asks: bool,
+    claim: Option<Claim>,
+    /// spec 010 FR107: it runs a `sync` task that the end of another one set free, which may have been one itself, and so on: what's
+    /// left of the list of each of them, the last one's last ([`TaskManager::step`]). It can run once this one is over.
     rest: Vec<List>,
 }
 
-impl Lock {
-    /// One that is free.
-    fn free(m: &'static TaskManager) -> Lock {
-        Lock {
-            m,
-            g: None,
-            own: None,
-            runs: false,
-            then: None,
-            later: Vec::new(),
-            rest: Vec::new(),
-        }
-    }
-    fn new(m: &'static TaskManager) -> Lock {
-        let mut lock = Lock::free(m);
-        lock.lock();
-        lock
-    }
-    fn is_held(&self) -> bool {
-        self.g.is_some()
-    }
-    /// Gives it back. Those who hand something in don't wait for the lock where somebody has it, so that one does it for them: before he
-    /// gives it back, and if somebody came in between, after that. (Not without an end, though what he does may start threads that hand in
-    /// more: after [`SERVES`] looks at the line they wait for the lock, he looks once more, and what comes after that is theirs to do.)
-    fn unlock(&mut self) {
-        let mut looked = 0;
-        while self.is_held() {
-            self.m.entry_ends(self);
-            while looked < SERVES && !self.m.owes_nothing() {
-                self.m.work_off(self, false);
-                looked += 1;
-            }
-            let is_last = looked >= SERVES;
-            if is_last {
-                self.others_wait();
-                self.m.work_off(self, false);
-                self.m.owes_nothing();
-            }
-            self.m.gives_out(self);
-            let is_later = !self.later.is_empty();
-            if is_later {
-                // SAFETY: T1: the lock is held.
-                let st = unsafe { self.m.st() };
-                self.later.iter().for_each(|it| it.before_unlock(st));
-            }
-            // (what the next one does with the lock is another entry)
-            self.m.locked(self).entry += 1;
-            self.says_what_is_left();
-            self.g = None;
-            in_order(MANAGER_S, false);
-            // (who waited goes on now, and the rest may take longer)
-            if is_later {
-                for it in self.later.extract_if(.., |it| it.is_for_another()) {
-                    it.now();
-                }
-            }
-            if is_last {
-                break;
-            }
-            fence(Ordering::SeqCst);
-            if self.m.more.load(Ordering::Relaxed) {
-                looked += 1;
-                self.tries(false);
-            }
-        }
-        if !self.later.is_empty() {
-            self.later.drain(..).for_each(Later::now);
-        }
-    }
-    fn lock(&mut self) {
-        in_order(MANAGER_S, true);
-        self.g = Some(self.m.mutex.lock().unwrap_or_else(|e| e.into_inner()));
-        self.begins(false);
-    }
-    /// Whoever hands something in from now on waits for the lock, unless the calling thread, which has it, finds that when it looks at the
-    /// line next: that's the last time, and it doesn't look again once it has given the lock back.
-    fn others_wait(&self) {
-        self.m.they_wait.store(true, Ordering::Relaxed);
-        fence(Ordering::SeqCst);
-    }
-    /// The thread has the lock from here on. `one_is_ours`: [`TaskManager::work_off`].
-    fn begins(&mut self, one_is_ours: bool) {
-        self.looks_again();
-        self.m.work_off(self, one_is_ours);
-    }
-    /// The thread that has the lock looks at the line once more after it has given it back, so nobody has to wait for it
-    /// ([`Lock::others_wait`]).
-    fn looks_again(&self) {
-        if self.m.they_wait.load(Ordering::Relaxed) {
-            self.m.they_wait.store(false, Ordering::Release);
-        }
-    }
-    /// Takes it, unless it's held.
-    fn takes(&mut self) {
-        if !self.is_held() {
-            self.lock();
-        }
-    }
-    /// Takes it if it's free, and does what stands in the line, of which one is the calling thread's or none.
-    fn tries(&mut self, one_is_ours: bool) {
-        if self.gets_it() {
-            in_order(MANAGER_S, true);
-            self.begins(one_is_ours);
-        }
-    }
-    /// Whether it was free, and is the calling thread's now.
-    fn gets_it(&mut self) -> bool {
-        self.g = match self.m.mutex.try_lock() {
-            Ok(g) => Some(g),
-            Err(TryLockError::Poisoned(e)) => Some(e.into_inner()),
-            Err(TryLockError::WouldBlock) => None,
-        };
-        self.is_held()
-    }
-    /// What the calling thread has handed in, `waiting` entries with it, is done, or whoever has the lock does it: he looks at the line
-    /// before he gives it back and once more after that, unless he goes to sleep ([`Lock::may_sleep`]). (If many wait there, this one
-    /// waits, too, so that they don't get ever more.)
-    fn sees_to(&mut self, waiting: usize) {
-        if self.is_held() {
-            return;
-        }
-        // (a fence lies between the entry and this: `ends_with`, `hands_in`)
-        match self.m.they_wait.load(Ordering::Acquire) || waiting > LONG_LINE {
-            true => self.lock(),
-            false => self.tries(true),
-        }
-    }
-    /// `it` is done when the lock is given back: now, if it's free. (Called without a task's lock. A waiter that has a seat to get back
-    /// comes with the lock held.)
-    fn later(&mut self, it: impl Into<Option<Later>>) {
-        let Some(it) = it.into() else { return };
-        match self.is_held() {
-            true => self.later.push(it),
-            false => it.now(),
-        }
-    }
-    /// The lock goes back: for those who ask without it ([`workers_left`]).
-    fn says_what_is_left(&mut self) {
-        let st = self.m.locked(self);
-        let left = st.seats.saturating_sub(st.seats_taken + st.long);
-        self.m.left.store(left, Ordering::Relaxed);
-    }
-    /// Whether nothing is left to do for the calling thread, which gives the lock back by going to sleep. If something was, it's done, and
-    /// whoever calls this looks again.
-    fn may_sleep(&mut self) -> bool {
-        self.m.entry_ends(self);
-        self.m.gives_out(self);
-        self.m.locked(self).entry += 1;
-        if self.later.is_empty() {
-            self.others_wait();
-            if self.m.owes_nothing() {
-                self.says_what_is_left();
-                return true;
-            }
-        }
-        // (others get the lock in between, so each hold of it ends)
-        self.unlock();
-        self.lock();
-        false
-    }
-    /// Waits for `cv`, or returns at once if there was something to do without the lock: whoever calls it looks again.
-    fn wait(&mut self, cv: &Condvar) {
-        if !self.may_sleep() {
-            return;
-        }
-        at(Stop::Sleeps);
-        let g = self.g.take().unwrap();
-        self.g = Some(cv.wait(g).unwrap_or_else(|e| e.into_inner()));
-        self.begins(false);
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        self.unlock();
-    }
-}
-
 static TASK_MANAGER: AtomicPtr<TaskManager> = AtomicPtr::new(null_mut());
-
-/// Bumped by [`collect_all`]: each standard worker that sees a new value collects its heap.
-static COLLECT_EPOCH: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 /// spec 010 FR16: gives back what the heaps of the calling thread and of every standard task manager
 /// worker no longer use (`alloc::collect_all_free`: with FR18, every free page's memory now, not
@@ -1491,10 +340,8 @@ pub fn collect_all() {
     crate::heap_sites::report("collect_all");
     run_idle_hooks();
     crate::alloc::collect_all_free();
-    COLLECT_EPOCH.fetch_add(1, Ordering::AcqRel);
     if let Some(m) = tm() {
-        let mut lock = Lock::new(m);
-        m.sleepers_sweep(&mut lock);
+        m.pool.tells_all(SWEEPS);
     }
     crate::alloc::trim_system_heap();
 }
@@ -1568,11 +415,151 @@ unsafe fn imp_of(t: *mut lean_task_object) -> *mut lean_task_imp {
     unsafe { (*t).m_imp.load(Ordering::Relaxed) }
 }
 
+/// In a closure's word: the task is on its way to the queue, or there.
+const MARKED: usize = 1;
+
+fn unmarked(c: *mut lean_object) -> *mut lean_object {
+    c.map_addr(|a| a & !MARKED)
+}
+
+/// A queued task's second word (T1): where it is.
+unsafe fn second(t: *mut lean_task_object) -> &'static AtomicPtr<lean_task_object> {
+    // SAFETY: T1, T3: an unfinished task's imp lives.
+    unsafe { AtomicPtr::from_ptr(&raw mut (*imp_of(t)).m_next_dep) }
+}
+pub(crate) fn is_at(t: *mut lean_task_object, w: Where) {
+    // SAFETY: a queued task.
+    unsafe { second(t) }.store(w.word() as *mut lean_task_object, Ordering::Release);
+}
+pub(crate) fn is_where(t: *mut lean_task_object) -> Where {
+    // SAFETY: as above.
+    Where::of(unsafe { second(t) }.load(Ordering::Acquire).addr())
+}
+/// An end's value can be seen.
+pub(crate) fn owes() {
+    at(Stop::Owes);
+}
+/// It died while it was queued, and its place is drawn, or its queue is gone.
+pub(crate) fn was_killed(t: *mut lean_task_object) {
+    // (whoever killed it took its closure first, and says a moment later that it's dead)
+    let mut waits = slean_base::sync::Spinning::new();
+    // SAFETY: T3: whoever drew its place has it; its imp is read with its lock held.
+    unsafe {
+        loop {
+            let its = lock_of(t);
+            if (*imp_of(t)).m_deleted != 0 {
+                break;
+            }
+            drop(its);
+            waits.pause();
+        }
+        TaskManager::never_runs(t);
+    }
+}
+
+/// Some of what's handed in at once: what one session's queue gets.
+struct Part<'a> {
+    queue: &'a Arc<Queue>,
+    ordinary: Vec<*mut lean_task_object>,
+    urgent: Vec<(u32, *mut lean_task_object)>,
+    dead: i64,
+}
+
+impl<'a> Part<'a> {
+    fn of(queue: &'a Arc<Queue>) -> Part<'a> {
+        let (ordinary, urgent) = (Vec::new(), Vec::new());
+        Part {
+            queue,
+            ordinary,
+            urgent,
+            dead: 0,
+        }
+    }
+}
+
+/// What seldom is so of what's handed in.
+#[derive(Clone, Copy)]
+struct Few {
+    /// The rest of a `bind` whose inner task ended just before it waited for that. Lean's runtime queues it without asking whether it's dead
+    /// by now, so a worker may be made for it (spec 010 FR110).
+    late: *mut lean_task_object,
+    /// spec 010 FR91: the system has refused threads of their own for these: they take their turn before the others.
+    has_no_thread: bool,
+}
+const NONE_OF_THESE: Few = Few {
+    late: null_mut(),
+    has_no_thread: false,
+};
+
+/// What's left to do of what was handed in, once no lock is held any more.
+#[derive(Default)]
+struct AfterThat {
+    /// Dead by now: they never run.
+    dead: Vec<Ready>,
+    /// Those that have a thread of their own, above the highest priority.
+    threads: Vec<Ready>,
+    /// spec 044 FR39: those of a session that has ended.
+    left: Vec<Ready>,
+}
+
+/// Where a task that can run goes.
+enum Goes {
+    Queued(u32),
+    Never,
+    OnItsOwn,
+    LeftOver,
+}
+
+fn hand_parts(
+    pool: &Pool,
+    parts: &[Part<'_>],
+    ends: Option<&Arc<Queue>>,
+    is_end: bool,
+    stores: &mut dyn FnMut(),
+) -> Option<Claim> {
+    let Some((first, rest)) = parts.split_first() else {
+        stores();
+        return None;
+    };
+    let how = match ends.is_some_and(|q| Arc::ptr_eq(q, first.queue)) {
+        true => How::Ends,
+        false => How::Queues,
+    };
+    let its = Hands {
+        ordinary: &first.ordinary,
+        urgent: &first.urgent,
+        dead: first.dead,
+        is_end,
+    };
+    let mut inner = None;
+    let own = first.queue.hands(pool, &its, how, || {
+        inner = hand_parts(pool, rest, ends, is_end, stores)
+    });
+    own.or(inner)
+}
+
 impl TaskManager {
-    #[allow(clippy::mut_from_ref)]
-    unsafe fn st(&self) -> &mut State {
-        // SAFETY: T1: the caller holds the lock and keeps the borrow within that span.
-        unsafe { &mut *self.state.get() }
+    fn state(&self) -> MutexGuard<'_, State> {
+        // (T6: the calling thread holds no task's lock)
+        in_order(true);
+        in_order(false);
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The queue for the tasks of the session `s`, or for those of none.
+    fn queue_of<'a>(&'a self, s: Option<&'a Arc<Session>>) -> &'a Arc<Queue> {
+        let Some(s) = s else { return &self.pool.own };
+        s.queue.get_or_init(|| {
+            let workers = s.workers();
+            // fits: made from a `u32`
+            let queue = Queue::new(s.id(), workers.unwrap_or(self.pool.seats() as u32));
+            queue.is_a_leans.store(workers.is_some(), Ordering::Relaxed);
+            // (the run may outlast the session, and whoever frees a queue frees tasks)
+            let its = Arc::downgrade(&queue);
+            s.as_a_run()
+                .has_tasks(move || its.upgrade().map_or(0, |q| q.tasks()));
+            queue
+        })
     }
 
     /// The new task `t`, which waits for nothing, can run: a `sync` one runs here at once, one above the highest priority on a thread of
@@ -1580,7 +567,6 @@ impl TaskManager {
     unsafe fn starts(&'static self, t: *mut lean_task_object) {
         // SAFETY: T3: `t` is in no list and no queue: this thread's.
         unsafe {
-            let mut lock = Lock::free(self);
             let ready = {
                 let _its = lock_of(t);
                 let session = crate::session::of_task(t as usize);
@@ -1589,92 +575,55 @@ impl TaskManager {
                 }
                 Ready::new(t, session)
             };
-            if ready.prio() == LEAN_SYNC_PRIO {
-                if let Some(begun) = self.step(&mut lock, None, Some(ready)) {
-                    self.run_begun(&mut lock, begun);
-                }
-            } else {
-                // (whoever finds the lock free does it at once, behind what stands in the line)
-                if lock.gets_it() {
-                    in_order(MANAGER_S, true);
-                    lock.begins(false);
-                    self.st().finds_it(false);
-                    self.places(&mut lock, [ready], true);
-                } else {
-                    let waiting = self.hands_in(Ended::of(Some(ready).into()));
-                    lock.sees_to(waiting);
-                }
+            let mut turn = Turn::default();
+            if ready.prio() != LEAN_SYNC_PRIO {
+                let its = List::from(Some(ready));
+                let after = self.hands_on(&mut turn, its, None, false, NONE_OF_THESE, &mut || ());
+                self.after_that(after);
+            } else if let Some(begun) = self.step(&mut turn, None, Some(ready)) {
+                self.run_begun(&mut turn, begun);
             }
-        }
-    }
-
-    /// The task of `ready` is queued, or goes to those that are left over if its session has ended.
-    unsafe fn queue(&'static self, ready: Ready) {
-        // SAFETY: T1: called with the lock held; T3: this thread's task.
-        unsafe {
-            let prio = ready.prio().min(LEAN_MAX_PRIO);
-            // (its end takes out what is queued, with the lock held)
-            if ready.session.as_ref().is_some_and(|s| s.has_ended()) {
-                return self.leave_over(ready);
-            }
-            let st = self.st();
-            if st.queues_size == 0 {
-                st.held_back_since = Instant::now();
-            }
-            let whose = ready.session.as_ref().map_or(
-                Whose {
-                    session: 0,
-                    workers: st.own_workers,
-                },
-                |s| Whose {
-                    session: s.id(),
-                    workers: s.workers(),
-                },
-            );
-            st.queue(prio as usize, whose, ready);
         }
     }
 
     /// spec 044 FR44: a `sync` task that the event loop's thread would run here and now, of the
     /// session `id` or, for 0, of the process's own code (a lakefile's): that thread is every session's,
     /// so another one runs what the loop has for `id`, one after the other. It's given back where the system refuses that thread.
-    unsafe fn run_beside_the_loop(&'static self, id: u64, beside: Beside) -> Option<Beside> {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
+    fn run_beside_the_loop(&'static self, id: u64, beside: Beside) -> Option<Beside> {
+        let mut st = self.state();
         if let Some((_, tasks)) = st.beside_the_loop.iter_mut().find(|(of, _)| *of == id) {
             tasks.push_back(beside);
             return None;
         }
         st.beside_the_loop.push((id, VecDeque::from([beside])));
         let run = move || {
-            let mut lock = Lock::new(self);
-            loop {
-                let its = &mut self.locked(&mut lock).beside_the_loop;
-                let Some(i) = its.iter().position(|(of, _)| *of == id) else {
-                    break;
+            while let Some(Beside { begun, rest }) = self.next_beside_the_loop(id) {
+                let mut turn = Turn {
+                    rest,
+                    ..Turn::default()
                 };
-                match its[i].1.pop_front() {
-                    Some(Beside { begun, rest }) => {
-                        lock.unlock();
-                        lock.rest = rest;
-                        // SAFETY: T3: a task that has begun, for this thread, and the list that came along.
-                        unsafe { self.run_begun(&mut lock, begun) };
-                        lock.takes();
-                    }
-                    None => {
-                        its.swap_remove(i);
-                    }
-                }
+                // SAFETY: T3: a task that has begun, for this thread, and the list that came along.
+                unsafe { self.run_begun(&mut turn, begun) };
             }
-            lock.unlock();
             crate::init::lean_finalize_thread();
         };
         if crate::init::spawn_or_wait(Some(BESIDE_THE_LOOP_S_NAME), None, run, false).is_ok() {
             return None;
         }
         let its = st.beside_the_loop.iter().position(|(of, _)| *of == id)?;
-        // (it was the only one)
+        // (it was the only one: the lock was held since)
         st.beside_the_loop.swap_remove(its).1.pop_front()
+    }
+
+    /// The next one of `id`. With none left its thread ends, and says so by that.
+    fn next_beside_the_loop(&self, id: u64) -> Option<Beside> {
+        let its = &mut self.state().beside_the_loop;
+        let i = its.iter().position(|(of, _)| *of == id)?;
+        let next = its[i].1.pop_front();
+        if next.is_none() {
+            its.swap_remove(i);
+        }
+        next
     }
 
     /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure, the caller's to release, and its
@@ -1715,526 +664,314 @@ impl TaskManager {
         }
     }
 
-    /// The state, the lock `lock` holds standing for T1 (checked: held, and this manager's).
-    fn locked<'a>(&'a self, lock: &'a mut Lock) -> &'a mut State {
-        assert!(lock.g.is_some() && core::ptr::eq(lock.m, self));
-        // SAFETY: T1: the manager's lock is held (checked above) and borrowed mutably for as long as
-        // the state is.
-        unsafe { &mut *self.state.get() }
-    }
-
-    /// A new standard worker comes and asks for a task, unless the system refuses the thread, or none starts any more. Whether one does.
-    unsafe fn spawn_worker(&'static self) -> bool {
-        // SAFETY: the caller's contract.
-        !self.shutting_down.load(Ordering::Relaxed) && unsafe { self.starts_worker() }
-    }
-
-    /// [`TaskManager::spawn_worker`], also for the hold of the lock in which the end of the process begins.
-    unsafe fn starts_worker(&'static self) -> bool {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        let me = st.running.len();
-        let alone = st.computing() + st.coming == 0;
-        let own = Own::new(me);
-        st.running.push(None);
-        st.owns.push(own.clone());
-        st.coming += 1;
-        // spec 010 FR91: when the system refuses a thread, the queued task has to wait for a worker that computes. With none
-        // of those it's waited for, and if there's none in the end, that's an error, as in stock Lean.
-        let run = move || self.worker_main(own);
-        match crate::init::spawn_or_wait(Some(WORKER_S_NAME), None, run, alone) {
-            Ok(h) => {
-                st.std_workers.push(h);
-                true
-            }
-            Err(e) => {
-                st.running.truncate(me);
-                st.owns.truncate(me);
-                st.coming -= 1;
-                if alone {
-                    crate::stop::no_thread(&e);
-                }
-                false
-            }
-        }
-    }
-
-    /// The queued task that comes next, if one may run now, else as [`State::next`]: it leaves the queue with its seat, and has begun by
-    /// that. Its place is behind those that are settled already ([`State::decided`]).
-    #[inline(always)]
-    unsafe fn settles_next(
-        &'static self,
-        lock: &mut Lock,
-        now: Instant,
-    ) -> Result<Decided, Option<Duration>> {
-        // SAFETY: T1: called with the lock held.
-        unsafe {
-            loop {
-                let st = self.st();
-                let next = match st.is_over {
-                    true => st.first_at_the_end().ok_or(None)?,
-                    false => st.next()?,
-                };
-                let ready = st.take(&next, now);
-                let running = Running {
-                    whose: next.whose,
-                    seat: Seat::Taken,
-                    since: now,
-                };
-                match Self::begin(lock, ready) {
-                    Some(begun) => return Ok(Decided { begun, running }),
-                    None => self.st().never_begins(running),
-                }
-            }
-        }
-    }
-
-    /// spec 010 FR107: the standard worker `w` asks what it does next, for which it isn't counted among [`TaskManager::back`] any more. The
-    /// queued task that comes next is settled, as Lean's worker takes it in the hold in which its last one ended, and the worker gets the
-    /// first of those that are. With none, it sleeps, as it does where the lock is crowded and enough others have asked and are answered
-    /// after it (spec 010 FR100): they get what is there. The answer is none then.
-    unsafe fn settle(
-        &'static self,
-        lock: &mut Lock,
-        w: usize,
-        asks: Asks,
-        now: Instant,
-    ) -> Option<Then> {
-        // SAFETY: T1: called with the lock held. The worker's own `epoch` is this thread's to read while it waits for the answer.
-        unsafe {
-            let st = self.st();
-            let at = match asks {
-                Asks::New => {
-                    st.coming -= 1;
-                    Place::Cold
-                }
-                Asks::Back(at) => {
-                    st.away -= 1;
-                    at
-                }
-                _ => {
-                    st.ends(w);
-                    let is_short = asks == Asks::MayRest;
-                    st.short = st.short - st.short / 32 + if is_short { ALWAYS / 32 } else { 0 };
-                    Place::Warm
-                }
+    /// Where the task of `r` goes, which is the calling thread's. If it's queued, it says so from here on.
+    unsafe fn goes(r: &Ready, few: Few) -> Goes {
+        let (t, prio) = (r.task(), r.prio());
+        // SAFETY: T3: as said.
+        let closure = unsafe { &(*imp_of(t)).m_closure };
+        if prio > LEAN_MAX_PRIO && !few.has_no_thread {
+            return match closure.load(Ordering::Acquire).is_null() {
+                true => Goes::Never,
+                false => Goes::OnItsOwn,
             };
-            let others = self.back.load(Ordering::Relaxed);
-            let is_over = st.is_over;
-            let rests = asks == Asks::MayRest
-                && others >= ENOUGH_ASK
-                && st.crowd >= CROWDED
-                && !is_over
-                && st.owns[w].forgets.get() == 0;
-            // (nearly always it goes to who asks right away)
-            let is_its =
-                st.decided.is_empty() && !rests && !matches!(asks, Asks::Sweeps | Asks::Ends);
-            let mut settled = self.settles_next(lock, now).ok();
-            let st = self.st();
-            if !is_its {
-                st.decided.extend(settled.take());
-            }
-            if asks == Asks::Sweeps && !is_over {
-                self.st().away += 1;
-                return Some(Then::Sweeps);
-            }
-            if asks == Asks::Ends && !is_over {
-                let st = self.st();
-                let is_free = st.decided.is_empty() || others + st.coming > 0;
-                if is_free || !st.sleepers.is_empty() || self.spawn_worker() {
-                    return Some(self.lets_go());
-                }
-            }
-            let st = self.st();
-            if rests {
-                st.sleeps(w, at, SLEEPS | RESTS);
-                return None;
-            }
-            if let Some(Decided { begun, running }) = settled.or_else(|| st.first_settled()) {
-                st.begins(w, running);
-                return Some(Then::Runs {
-                    begun,
-                    slept: false,
-                });
-            }
-            if is_over {
-                return Some(self.lets_go());
-            }
-            if st.owns[w].epoch.get() != COLLECT_EPOCH.load(Ordering::Acquire) {
-                st.away += 1;
-                return Some(Then::Sweeps);
-            }
-            let told = st.owns[w].forgets.take();
-            if told != 0 {
-                st.away += 1;
-                return Some(Then::Forgets(told));
-            }
-            st.sleeps(w, at, SLEEPS);
-            None
+        }
+        if r.session.as_ref().is_some_and(|s| s.has_ended()) {
+            return Goes::LeftOver;
+        }
+        // (first where it is, then that it's there: whoever drops it may take its closure until then)
+        is_at(t, Where::OnItsWay);
+        let mark = |c: *mut lean_object| (!c.is_null()).then(|| c.map_addr(|a| a | MARKED));
+        let (ok, no) = (Ordering::AcqRel, Ordering::Acquire);
+        match closure.try_update(ok, no, mark) {
+            Ok(_) => Goes::Queued(prio.min(LEAN_MAX_PRIO)),
+            Err(_) => Goes::Never,
         }
     }
 
-    /// The thread of a standard worker, which has nothing to run, ends.
-    unsafe fn lets_go(&'static self) -> Then {
-        // SAFETY: T1: called with the lock held.
-        unsafe { self.st() }.std_workers_past += 1;
-        self.dedicated_finished_cv.notify_all();
-        Then::Ends
-    }
-
-    /// spec 010 FR96, FR107: called at the end of each hold of the lock, with nothing left in the line. If a queued task may run now, or
-    /// one is settled, and no standard worker is on its way or has asked, one that sleeps gets it, the one that slept last (spec 010 FR37:
-    /// its heap is warm, and the others stay idle long enough to give their memory back), or a new one comes. One at a time: that one says
-    /// when it's awake, and the end of that hold looks again.
-    ///
-    /// spec 010 FR77: where a `lean` runs, and the clock may let one more of the queued tasks run later on, one that sleeps looks again by
-    /// then.
-    fn gives_out(&'static self, lock: &mut Lock) {
-        // SAFETY: T1: called with the lock held.
-        unsafe {
-            loop {
-                let st = self.st();
-                if st.is_over {
-                    // (what may begin has: [`TaskManager::entry_ends`]. What's settled is for those that sleep, and for the threads that
-                    // [`TaskManager::shutdown`] has started for the rest)
-                    let Some(own) = st.sleepers.back().cloned() else {
-                        return;
-                    };
-                    if !self.gives_to(lock, &own) {
-                        self.st().is_up(&own);
-                        let ends = self.lets_go();
-                        own.tells(lock, ends);
-                    }
+    /// These are queued, each in its session's queue, `stores` is done, and then they lie there for whoever takes them: one step for everybody
+    /// else. `ends`: the queue of the standard worker whose task ends by this, and which gets its next one ([`Turn::claim`]).
+    unsafe fn hands_on(
+        &'static self,
+        turn: &mut Turn,
+        mut ready: List,
+        ends: Option<&Arc<Queue>>,
+        is_end: bool,
+        few: Few,
+        stores: &mut dyn FnMut(),
+    ) -> AfterThat {
+        let mut after = AfterThat::default();
+        // (nearly always it's none, or one of the same queue)
+        if ready.more.is_empty()
+            && let (Some(queue), first) = match (&ready.first, ends) {
+                (Some(r), _) if few.late == r.task() => (None, None),
+                (Some(r), None) => (Some(self.queue_of(r.session.as_ref())), Some(r)),
+                (Some(r), Some(q)) => {
+                    let its = self.queue_of(r.session.as_ref());
+                    (Some(q).filter(|q| Arc::ptr_eq(q, its)), Some(r))
+                }
+                (None, _) => (ends, None),
+            }
+        {
+            let how = match ends {
+                Some(_) => How::Ends,
+                None => How::Queues,
+            };
+            // SAFETY: T3: the task is this thread's.
+            let goes = first.map(|r| (r.task(), unsafe { Self::goes(r, few) }));
+            let (mut ordinary, mut urgent) = (None, None);
+            match goes {
+                Some((t, Goes::Queued(0))) => ordinary = Some(t),
+                Some((t, Goes::Queued(prio))) => urgent = Some((prio, t)),
+                _ => {}
+            }
+            let its = Hands {
+                ordinary: ordinary.as_slice(),
+                urgent: urgent.as_slice(),
+                dead: 0,
+                is_end,
+            };
+            turn.claim = queue.hands(&self.pool, &its, how, stores);
+            match (goes.map(|(_, goes)| goes), ready.first.take()) {
+                (Some(Goes::Never), Some(r)) => after.dead.push(r),
+                (Some(Goes::OnItsOwn), Some(r)) => after.threads.push(r),
+                (Some(Goes::LeftOver), Some(r)) => after.left.push(r),
+                _ => {}
+            }
+            return after;
+        }
+        let all: Vec<Ready> = ready.collect();
+        let mut parts: Vec<Part<'_>> = ends.into_iter().map(Part::of).collect();
+        for r in &all {
+            // SAFETY: T3: the task is this thread's.
+            let goes = unsafe { Self::goes(r, few) };
+            let is_late = few.late == r.task();
+            if !matches!(goes, Goes::Queued(_)) {
+                match goes {
+                    Goes::OnItsOwn => after.threads.push(r.clone()),
+                    Goes::LeftOver => after.left.push(r.clone()),
+                    _ => after.dead.push(r.clone()),
+                }
+                if !(is_late && matches!(goes, Goes::Never)) {
                     continue;
                 }
-                if st.is_empty() || st.coming + self.back.load(Ordering::Relaxed) > 0 {
-                    return;
-                }
-                let lean_runs = self.lean_runs.load(Ordering::Relaxed);
-                let is_seen_to = |l: &Looker| l.of_rest.is_some() || l.long == st.long;
-                let is_seen_to = st.looker.as_ref().is_some_and(is_seen_to);
-                let is_full = st.seats_taken >= st.seats;
-                let one_waits = core::mem::take(&mut st.one_waits);
-                if !(is_full && (is_seen_to || !lean_runs)) {
-                    let held_back = self.settles_all(lock);
-                    // (sooner than whoever looks by then, if one does)
-                    if let Some(left) = held_back.filter(|_| lean_runs) {
-                        self.looks_again(left);
-                    }
-                }
-                let st = self.st();
-                if st.decided.is_empty() {
-                    return;
-                }
-                if st.crowd >= BUSY && st.short >= MOSTLY && !one_waits && st.computing() > 0 {
-                    // (the next one that asks gets it; if none does, one that sleeps)
-                    return self.looks_after_the_row();
-                }
-                let Some(own) = st.sleepers.back().cloned() else {
-                    self.spawn_worker();
-                    return;
-                };
-                self.gives_to(lock, &own);
             }
-        }
-    }
-
-    /// Each queued task that may run now is settled, behind those that are. If the clock may allow one more later on, in how long.
-    unsafe fn settles_all(&'static self, lock: &mut Lock) -> Option<Duration> {
-        let now = Instant::now();
-        loop {
-            // SAFETY: T1: called with the lock held.
-            match unsafe { self.settles_next(lock, now) } {
-                Ok(next) => self.locked(lock).decided.push_back(next),
-                Err(left) => return left,
-            }
-        }
-    }
-
-    /// spec 010 FR110: what Lean's runtime does in one hold of its lock is over, an entry of the line or what the calling thread has done
-    /// itself: those of its workers that have nothing to do take what's queued, in its order, as many of them as may run. So that has begun
-    /// before anything else is done.
-    fn entry_ends(&'static self, lock: &mut Lock) {
-        let st = self.locked(lock);
-        // (where all seats are taken, only the clock may allow one: [`TaskManager::gives_out`])
-        if st.queues_size > 0 && (st.seats_taken < st.seats || st.is_over) {
-            // SAFETY: T1: with the lock held.
-            unsafe { self.settles_all(lock) };
-        }
-        let st = self.locked(lock);
-        if st.is_over {
-            st.idle_ones_leave();
-        }
-        st.entry += 1;
-    }
-
-    /// The time of the standard worker `own`, which sleeps, is over: it looks. (What the clock allows now is given out at the end of this
-    /// hold.)
-    unsafe fn looks(&'static self, lock: &mut Lock, own: &Arc<Own>) {
-        *own.until() = None;
-        // SAFETY: T1: called with the lock held.
-        unsafe {
-            let st = self.st();
-            let its = st.looker.take_if(|l| l.me == own.me);
-            if let Some(given) = its.and_then(|l| l.of_rest) {
-                // (where nobody has taken one for that long, the lock isn't crowded any more; and where it's so in part, the first one has
-                // waited long enough)
-                let is_late = |d: &Decided| d.running.since.elapsed() >= WAITS_FOR;
-                let is_late = st.crowd < CROWDED && st.decided.front().is_some_and(is_late);
-                if st.given == given {
-                    st.crowd = 0;
-                }
-                if st.given == given || is_late {
-                    self.gives_to(lock, own);
-                }
-            }
-        }
-    }
-
-    /// One of the sleeping standard workers looks in [`WAITS_FOR`] whether anybody has taken what is settled now, or a new one comes for
-    /// it.
-    unsafe fn looks_after_the_row(&'static self) {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        if st.looker.as_ref().is_some_and(|l| l.of_rest.is_some()) {
-            return;
-        }
-        if let Some(l) = st.looker.take() {
-            *st.owns[l.me].until() = None;
-        }
-        let Some(own) = st.sleepers.front() else {
-            // SAFETY: as above.
-            unsafe { self.spawn_worker() };
-            return;
-        };
-        let until = Instant::now() + WAITS_FOR;
-        own.looks_again(until);
-        st.looker = Some(Looker {
-            me: own.me,
-            until,
-            long: st.long,
-            of_rest: Some(st.given),
-        });
-    }
-
-    /// The standard worker `own`, which sleeps, gets the first of the tasks that are settled. Whether there's one.
-    unsafe fn gives_to(&'static self, lock: &mut Lock, own: &Arc<Own>) -> bool {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        let Some(Decided { begun, running }) = st.first_settled() else {
-            return false;
-        };
-        st.is_up(own);
-        st.begins(own.me, running);
-        st.coming += 1;
-        own.tells(lock, Then::Runs { begun, slept: true });
-        true
-    }
-
-    /// One of the sleeping standard workers looks again in `left`, or a new one, which is told so then.
-    unsafe fn looks_again(&'static self, left: Duration) {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        let until = Instant::now() + left;
-        let long = st.long;
-        if let Some(l) = st.looker.as_mut() {
-            l.long = long;
-            if until < l.until {
-                l.until = until;
-                st.owns[l.me].looks_again(until);
-            }
-        } else if let Some(own) = st.sleepers.front() {
-            own.looks_again(until);
-            let me = own.me;
-            st.looker = Some(Looker {
-                me,
-                until,
-                long,
-                of_rest: None,
+            let queue = self.queue_of(r.session.as_ref());
+            let at = parts.iter().position(|p| Arc::ptr_eq(p.queue, queue));
+            let at = at.unwrap_or_else(|| {
+                parts.push(Part::of(queue));
+                parts.len() - 1
             });
-        } else if st.away == 0 {
-            // SAFETY: as above.
-            unsafe { self.spawn_worker() };
+            match goes {
+                Goes::Queued(0) => parts[at].ordinary.push(r.task()),
+                Goes::Queued(prio) => parts[at].urgent.push((prio, r.task())),
+                _ => parts[at].dead += 1,
+            }
+        }
+        // (two queues' locks are taken in this order)
+        parts.sort_by_key(|p| p.queue.id);
+        turn.claim = hand_parts(&self.pool, &parts, ends, is_end, stores);
+        after
+    }
+
+    /// What's left to do of that, and whoever has begun by it gets a thread. (Without any lock.)
+    unsafe fn after_that(&'static self, after: AfterThat) {
+        // (first of all: what comes after it may take its time)
+        self.wakes_one();
+        // SAFETY: T3: the tasks are this thread's.
+        unsafe {
+            let mut refused = List::default();
+            for r in after.threads {
+                if !self.spawn_dedicated_worker(&r) {
+                    refused.push(r);
+                }
+            }
+            if !refused.is_empty() {
+                self.has_no_thread(refused);
+            }
+            after.left.into_iter().for_each(|r| self.leave_over(r));
+            for r in after.dead {
+                Self::never_runs(r.task());
+                Self::task_ran(r.session);
+            }
         }
     }
 
-    /// spec 010 FR16: each standard worker that sleeps gives its memory back now ([`collect_all`]).
-    fn sleepers_sweep(&'static self, lock: &mut Lock) {
-        let all = core::mem::take(&mut self.locked(lock).sleepers);
-        for own in all {
-            let st = self.locked(lock);
-            st.is_up(&own);
-            st.away += 1;
-            own.tells(lock, Then::Sweeps);
+    /// spec 010 FR91: the system refuses these their own threads: they're queued, before the others.
+    unsafe fn has_no_thread(&'static self, these: List) {
+        let few = Few {
+            has_no_thread: true,
+            ..NONE_OF_THESE
+        };
+        // SAFETY: T3: the tasks are this thread's.
+        unsafe {
+            let its = self.hands_on(&mut Turn::default(), these, None, false, few, &mut || ());
+            self.after_that(its);
         }
     }
 
-    /// A standard worker's thread. From when a task is given to it until that runs, it runs nothing of Lean's and frees no object, which
-    /// can run anything: others may wait for that task.
-    fn worker_main(&'static self, own: Arc<Own>) {
-        WORKER.with(|w| w.set(own.me));
-        let _ = own.thread.set(std::thread::current());
-        // spec 010 FR16: a worker idle for `COLLECT_AFTER` after running tasks gives back what its
-        // heap no longer uses (blocks other threads freed into it, empty pages and segments),
-        // once per idle spell: otherwise each worker kept the memory of the heaviest work it had
-        // ever done (a server or daemon with many workers grew with every request). spec 010
-        // FR18: what was freed too recently to go back to the system then goes back after the
-        // purge delay, if the worker is still idle. So does one that is held back: tasks that wait in the queue are not
-        // work that it may run, and in a build they kept every worker past the seats from ever collecting: a cold
-        // Mathlib with sixteen files at once held 28.5 GB at its peak, and 19.9 to 21.1 GB with them collecting.
+    fn wakes_one(&'static self) {
+        self.pool
+            .wakes_if_owed(&|me, waits| self.starts_one(me, waits));
+    }
+
+    fn starts_one(
+        &'static self,
+        me: Arc<Worker>,
+        waits: bool,
+    ) -> std::io::Result<slean_base::thread::JoinHandle<()>> {
+        let run = move || {
+            // (where a check of slean's own fails here and nothing has ended the process for it yet, as in a test: what this worker had begun would
+            // be left lying, and nobody would hear of it)
+            let serves = std::panic::AssertUnwindSafe(|| self.serves(&me));
+            std::panic::catch_unwind(serves).unwrap_or_else(|_| slean_base::panic::abort());
+        };
+        crate::init::spawn_or_wait(Some(WORKER_S_NAME), None, run, waits)
+    }
+
+    /// A standard worker's thread.
+    fn serves(&'static self, me: &Arc<Worker>) {
+        // spec 010 FR16: a worker idle for `COLLECT_AFTER` after running tasks gives back what its heap no longer uses, once per idle spell, and
+        // at most once in `COLLECT_EVERY`: one of a busy process goes idle for that long many times a second. FR18: what was freed too recently
+        // to go back to the system goes back after the purge delay, if it's still idle.
         const COLLECT_AFTER: Duration = Duration::from_millis(100);
-        // and at most once a second: a worker of a busy process (sessions' tasks in bursts)
-        // went idle for 100 ms many times a second, and each collect swept its whole heap
-        // (`sweep_heap`: 0.9% of a cold Mathlib cone's cycles in a lake worker of 8 sessions)
         const COLLECT_EVERY: Duration = Duration::from_secs(1);
         let purge_after = Duration::from_millis(crate::alloc::purge_delay_ms() as u64 + 50);
+        WORKER.with(|w| w.set(Pool::number(me)));
+        let starts = |me, waits| self.starts_one(me, waits);
+        let mut mine = Mine::new();
         let mut collected = Instant::now();
-        // how long to stay idle before collecting (none: nothing to collect)
-        let mut collect_in: Option<Duration> = None;
-        let mut lock = Lock::free(self);
-        lock.own = Some(own.clone());
-        // (none: its task's end has asked)
-        let mut asks = Some(Asks::New);
+        let mut turn = Turn::default();
+        // (what it goes on with, or what it has to ask with)
+        let (mut next, mut ended) = (None, None);
+        let mut now = collected;
         loop {
-            if let Some(asks) = asks.take() {
-                own.state.store(0, Ordering::Relaxed);
-                self.back.fetch_add(1, Ordering::Relaxed);
-                let mut ended = Ended::of(List::default());
-                ended.worker = Some((own.me, asks, Instant::now()));
-                let waiting = self.hands_in(ended);
-                lock.sees_to(waiting);
-            }
-            lock.unlock();
-            let at_once = lock.then.is_some();
-            let mut idle = None;
-            let for_long = || {
-                collect_in.map(|after| {
-                    let since = collected.elapsed();
-                    Instant::now() + after.max(COLLECT_EVERY.saturating_sub(since))
-                })
-            };
-            let then = loop {
-                if let Some(then) = lock.then.take() {
-                    break Some(then);
-                }
-                if let Some(then) = own.told(self, &mut idle, for_long) {
-                    break Some(then);
-                }
-                let mut lock = Lock::new(self);
-                let st = self.locked(&mut lock);
-                let now = Instant::now();
-                if own.is_told() {
-                    continue;
-                }
-                if own.until().is_some_and(|until| until <= now) {
-                    // SAFETY: T1: with the lock held.
-                    unsafe { self.looks(&mut lock, &own) };
-                    continue;
-                }
-                if idle.is_some_and(|idle| idle <= now) && st.is_up(&own) {
-                    st.away += 1;
-                    break None;
-                }
-            };
-            match then {
-                Some(Then::Runs { begun, slept }) => {
-                    if slept {
-                        // (whoever is woken next is, as soon as this one is awake)
-                        let mut ended = Ended::of(List::default());
-                        ended.is_here = true;
-                        let waiting = self.hands_in(ended);
-                        lock.sees_to(waiting);
-                        lock.unlock();
+            let claim = match next.take() {
+                Some((_, claim)) => claim,
+                None => match self.pool.gets(me, &mut mine, ended.take(), &starts) {
+                    Next::Runs(queue, claim) => {
+                        SERVES.replace(Some(queue));
+                        now = Instant::now();
+                        claim
                     }
-                    let now = match at_once {
-                        true => own.since.get(),
-                        false => Instant::now(),
-                    };
-                    if !slept {
-                        // spec 010 FR18: a worker that's never idle gives back what it freed, too
-                        crate::alloc::collect_if_due(now);
+                    Next::Told(what) => {
+                        if what & !SWEEPS != 0 {
+                            crate::session::forget_the_ended();
+                        }
+                        if what & SWEEPS != 0 {
+                            run_idle_hooks();
+                        }
+                        if what & (GIVES_BACK | SWEEPS) != 0 {
+                            // (what a deep task used of the stack)
+                            crate::stack_overflow::give_back_stack();
+                            let pending = crate::alloc::collect_all_free();
+                            collected = Instant::now();
+                            if what & SWEEPS != 0 {
+                                mine.idle_at = pending.then(|| collected + purge_after);
+                            }
+                        }
+                        continue;
                     }
-                    collect_in = Some(COLLECT_AFTER);
-                    lock.runs = true;
-                    own.since.set(now);
-                    // SAFETY: T3: a task that has begun, and was given to this worker.
-                    unsafe { self.run_begun(&mut lock, begun) };
-                }
-                Some(Then::Sweeps) => {
-                    own.epoch.set(COLLECT_EPOCH.load(Ordering::Acquire));
-                    run_idle_hooks();
-                    // (`collect_all`: every free page's memory goes back now)
-                    let pending = crate::alloc::collect_all_free();
-                    collected = Instant::now();
-                    collect_in = pending.then_some(purge_after);
-                    // spec 010 FR37: it goes back to where it was: the worker that ran the last request's heaviest work, whose heap takes
-                    // the longest to sweep, went back last, on top of every other one, or below all of them
-                    asks = Some(Asks::Back(Place::Keep));
-                }
-                Some(Then::Forgets(told)) => {
-                    // (what's due once it was idle for long stays due: it may have run something of another run since)
-                    crate::session::forget_the_ended();
-                    if told & GIVES_BACK != 0 {
-                        crate::alloc::collect_all_free();
+                    Next::Idle => {
+                        run_idle_hooks();
+                        crate::stack_overflow::give_back_stack();
+                        let pending = crate::alloc::collect();
                         collected = Instant::now();
+                        mine.idle_at = pending.then(|| collected + purge_after);
+                        mine.is_cold();
+                        continue;
                     }
-                    asks = Some(Asks::Back(Place::Keep));
+                    Next::Ends => break,
+                },
+            };
+            self.pool.begins(me, now);
+            // spec 010 FR18: one that's never idle gives back what it freed, too
+            crate::alloc::collect_if_due(now);
+            turn.asks = true;
+            // SAFETY: T3: whoever draws a task's place has it; no lock is held.
+            unsafe {
+                let its = |q: &Option<Arc<Queue>>| q.as_ref().expect("it serves one").takes(claim);
+                let t = SERVES.with_borrow(its);
+                let session = crate::session::of_task(t as usize);
+                self.run_task(&mut turn, Ready::new(t, session));
+                if core::mem::take(&mut turn.asks) {
+                    // (it never ran: its session is stuck)
+                    self.ends_a_task(&mut turn, List::default(), true, NONE_OF_THESE, &mut || ());
+                    self.wakes_one();
                 }
-                None => {
-                    run_idle_hooks();
-                    let pending = crate::alloc::collect();
-                    collected = Instant::now();
-                    collect_in = pending.then_some(purge_after);
-                    asks = Some(Asks::Back(Place::Cold));
-                }
-                Some(Then::Ends) => break,
+            }
+            now = Instant::now();
+            next = self.pool.goes_on_with(turn.claim.take(), now);
+            self.wakes_one();
+            if next.is_none() || !self.pool.may_go_on(me) {
+                let since = now.saturating_duration_since(collected);
+                mine.idle_at = Some(now + COLLECT_AFTER.max(COLLECT_EVERY.saturating_sub(since)));
+                let queue = SERVES.take().expect("it served one");
+                ended = Some((queue, next.take()));
             }
         }
-        // The thread's end (`thread_main` in thread.cpp); shutdown joins it without the lock.
-        lock.unlock();
         crate::init::lean_finalize_thread();
+        self.pool.is_through(me);
+    }
+
+    /// [`TaskManager::hands_on`] for the end of what this thread runs: a standard worker that `asks` gets its next task by it.
+    unsafe fn ends_a_task(
+        &'static self,
+        turn: &mut Turn,
+        ready: List,
+        asks: bool,
+        few: Few,
+        stores: &mut dyn FnMut(),
+    ) -> AfterThat {
+        // SAFETY: as there.
+        unsafe {
+            match asks {
+                true => SERVES.with_borrow(|queue| {
+                    self.hands_on(turn, ready, queue.as_ref(), true, few, stores)
+                }),
+                false => self.hands_on(turn, ready, None, true, few, stores),
+            }
+        }
     }
 
     /// Runs the task of `ready` on a thread of its own. Whether the system gave one.
     unsafe fn spawn_dedicated_worker(&'static self, ready: &Ready) -> bool {
-        // SAFETY: T1: called with the lock held; the thread takes it before it touches the state again. T3: the task is
-        // that thread's.
-        unsafe {
-            self.st().num_dedicated_workers += 1;
-            let its = ready.clone();
-            let run = move || {
-                let its = its;
-                self.run_task(&mut Lock::free(self), its);
-                // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
-                crate::init::lean_finalize_thread();
-                let _lock = Lock::new(self);
-                self.st().num_dedicated_workers -= 1;
-                self.dedicated_finished_cv.notify_all();
-            };
-            let of = ready.session.as_deref();
-            let started = crate::init::spawn_for_a_task_of(of, DEDICATED_S_NAME, run).is_ok();
-            if !started {
-                self.st().num_dedicated_workers -= 1;
-            }
-            started
+        self.state().dedicated += 1;
+        let is_gone = || {
+            self.state().dedicated -= 1;
+            self.dedicated_finished_cv.notify_all();
+        };
+        let its = ready.clone();
+        let run = move || {
+            let its = its;
+            // SAFETY: T3: the task is this thread's.
+            unsafe { self.run_task(&mut Turn::default(), its) };
+            // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
+            crate::init::lean_finalize_thread();
+            is_gone();
+        };
+        let of = ready.session.as_deref();
+        let started = crate::init::spawn_for_a_task_of(of, DEDICATED_S_NAME, run).is_ok();
+        if !started {
+            is_gone();
         }
+        started
     }
 
     /// The task of `ready` begins: its closure is the caller's to run ([`Self::run_begun`]). None if it's dead or its session is stuck.
     /// Whoever takes the closure first decides whether it runs: this one, or its death ([`Self::deactivate_task_core`]). So this needs no
     /// lock of the task's, which somebody else may have who hasn't got a processor now.
-    unsafe fn begin(lock: &mut Lock, ready: Ready) -> Option<Begun> {
+    unsafe fn begin(ready: Ready) -> Option<Begun> {
         // SAFETY: T3: this thread's task, in no list and no queue.
         unsafe {
             let t = ready.task();
             if !Self::is_stuck(ready.session.as_ref()) {
                 let closure = (*imp_of(t)).m_closure.swap(null_mut(), Ordering::AcqRel);
                 if !closure.is_null() {
-                    return Some(Begun::new(ready, closure));
+                    return Some(Begun::new(ready, unmarked(closure)));
                 }
             }
             Self::never_runs(t);
-            Self::task_ran(lock, ready.session);
+            Self::task_ran(ready.session);
             None
         }
     }
@@ -2257,29 +994,27 @@ impl TaskManager {
     }
 
     /// Runs a task that can run ([`Self::run_begun`]).
-    unsafe fn run_task(&'static self, lock: &mut Lock, ready: Ready) {
+    unsafe fn run_task(&'static self, turn: &mut Turn, ready: Ready) {
         // SAFETY: the caller's contract.
         unsafe {
-            if let Some(begun) = Self::begin(lock, ready) {
-                self.run_begun(lock, begun);
+            if let Some(begun) = Self::begin(ready) {
+                self.run_begun(turn, begun);
             }
         }
     }
 
     /// Runs a task that has begun, and after it the `sync` ones that its end sets free, theirs, and so on, each before what stands behind
-    /// it in the list that it was in: in the order in which Lean's runtime runs them, one inside the other. `lock` is free, and held
-    /// afterwards where something was queued or somebody goes on.
-    unsafe fn run_begun(&'static self, lock: &mut Lock, begun: Begun) {
+    /// it in the list that it was in: in the order in which Lean's runtime runs them, one inside the other.
+    unsafe fn run_begun(&'static self, turn: &mut Turn, begun: Begun) {
         let mut next = Some(begun);
         while let Some(begun) = next {
             // SAFETY: the caller's contract, and `run_one`'s for the next.
-            next = unsafe { self.run_one(lock, begun) };
+            next = unsafe { self.run_one(turn, begun) };
         }
     }
 
     /// Runs a task that has begun: the `sync` one that's this thread's to run next, which has begun, too.
-    unsafe fn run_one(&'static self, lock: &mut Lock, begun: Begun) -> Option<Begun> {
-        debug_assert!(!lock.is_held(), "Lean code runs without it (T6)");
+    unsafe fn run_one(&'static self, turn: &mut Turn, begun: Begun) -> Option<Begun> {
         // SAFETY: T3: this thread's task.
         let c = unsafe { begun.takes_closure() };
         let Begun(ready) = begun;
@@ -2293,14 +1028,17 @@ impl TaskManager {
             // (a task that runs in the middle of an evaluation: left with it, the task has ended, without a
             // value)
             let if_left = crate::second_stack::evaluates().then(|| {
-                let (session, rest) = (session.clone(), lock.rest.clone());
+                let (session, rest) = (session.clone(), turn.rest.clone());
                 slean_base::scoped::if_left(move || {
                     // (what this thread was to hand on after it is for others)
-                    let mut lock = Lock::new(self);
                     let mut ready = List::default();
                     rest.into_iter().rev().flatten().for_each(|r| ready.push(r));
-                    self.does(&mut lock, &mut Ended::of(ready));
-                    Self::task_ran(&mut lock, session)
+                    let its = Turn::default();
+                    let its =
+                        self.hands_on(&mut { its }, ready, None, true, NONE_OF_THESE, &mut || ());
+                    self.those_that_waited_go_on();
+                    self.after_that(its);
+                    Self::task_ran(session)
                 })
             });
             let ctx = crate::task_context::enter(t as usize);
@@ -2328,7 +1066,7 @@ impl TaskManager {
             let cont = BIND_CONT.with(|b| b.replace(null_mut()));
             let next = if !v.is_null() {
                 debug_assert!(cont.is_null());
-                self.step(lock, Some((t, v)), None)
+                self.step(turn, Some((t, v)), None)
             } else {
                 // `bind` task has not finished yet, re-added as a dependency of the nested task. Once the lock is
                 // given back, a deactivation may take the continuation from the imp and free it, with the
@@ -2360,78 +1098,85 @@ impl TaskManager {
                     lean_dec_ref(nested);
                     ready
                 };
-                self.step(lock, None, runs_on)
+                self.step(turn, None, runs_on)
             };
-            Self::task_ran(lock, session);
+            Self::task_ran(session);
             next
         }
     }
 
     /// spec 044 FR39: a task of `session` ran: the last one of a session that ended releases what the session holds.
-    fn task_ran(lock: &mut Lock, session: Option<Arc<Session>>) {
+    fn task_ran(session: Option<Arc<Session>>) {
         if let Some(s) = session
             && s.task_ran()
         {
-            lock.later(Later::Release(s));
+            s.release();
         }
     }
 
     /// spec 044 FR39: `t`, a task that can run of a session that has ended, runs on a thread for such
     /// tasks: nobody waits for it, it may never end, and the standard workers are the other
     /// sessions'. (Where the system refuses that thread, it runs beside the next one that is left over.)
-    unsafe fn leave_over(&'static self, ready: Ready) {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        st.leftovers.push_back(ready);
-        if st.leftover_threads < LEFT_OVER_AT_ONCE && !self.shutting_down() {
-            st.leftover_threads += 1;
-            let run = move || self.leftover_main();
-            if crate::init::spawn_or_wait(Some(LEFT_OVER_S_NAME), None, run, false).is_err() {
-                st.leftover_threads -= 1;
+    fn leave_over(&'static self, ready: Ready) {
+        {
+            let mut st = self.state();
+            st.leftovers.push_back(ready);
+            if st.leftover_threads >= LEFT_OVER_AT_ONCE || self.shutting_down() {
+                return;
             }
+            st.leftover_threads += 1;
+        }
+        let run = move || self.leftover_main();
+        if crate::init::spawn_or_wait(Some(LEFT_OVER_S_NAME), None, run, false).is_err() {
+            self.state().leftover_threads -= 1;
         }
     }
 
     /// A thread of [`TaskManager::leave_over`]: runs the tasks left over while there are any.
     fn leftover_main(&'static self) {
-        let mut lock = Lock::new(self);
-        loop {
-            let st = self.locked(&mut lock);
-            let Some(ready) = st.leftovers.pop_front() else {
-                st.leftover_threads -= 1;
-                break;
-            };
-            lock.unlock();
+        let next = || {
+            let mut st = self.state();
+            let next = st.leftovers.pop_front();
+            st.leftover_threads -= u32::from(next.is_none());
+            next
+        };
+        while let Some(ready) = next() {
             // SAFETY: T3: a task that can run, taken off the one queue it was in.
-            unsafe { self.run_task(&mut lock, ready) };
-            lock.takes();
+            unsafe { self.run_task(&mut Turn::default(), ready) };
         }
-        lock.unlock();
         crate::init::lean_finalize_thread();
+    }
+
+    /// spec 010 FR107: those that waited for a task that had its value, but whose end wasn't through.
+    fn those_that_waited_go_on(&self) {
+        // (a fence lies between a value's store and this)
+        if self.has_waited.load(Ordering::Relaxed) {
+            let all = {
+                let mut waited = self.waited.lock().unwrap_or_else(PoisonError::into_inner);
+                self.has_waited.store(false, Ordering::Relaxed);
+                core::mem::take(&mut *waited)
+            };
+            all.iter().for_each(|w| w.goes_on());
+        }
     }
 
     /// spec 010 FR107: the task `t` of `ends` has the value `v` (owned, marked multi-threaded) from now on, unless it's dead or has one:
     /// the one place where a task gets its value, whoever gives it. All that waited for it can run now, or go on. Without `ends`, that of
     /// `ready` can run, if there's one.
     ///
-    /// These stand before what's left of the lists around ([`Lock::rest`]), and of all of them the calling thread runs the first `sync` one
+    /// These stand before what's left of the lists around ([`Turn::rest`]), and of all of them the calling thread runs the first `sync` one
     /// that lives, which is the answer; what's before it is queued, and what's behind it waits until it has ended. (The event loop's thread
     /// leaves all that to another, [`Self::run_beside_the_loop`].)
     ///
-    /// Whoever sees the value may queue another task, and that one stands behind all that this end has queued; and he finds that `sync`
-    /// task running. So that one begins before the value is stored, which only needs its closure, and the value is stored together with
-    /// what is to be done with the manager's lock ([`TaskManager::line`]): one step for everybody else. That is done before anything else
-    /// by whoever has that lock next; somebody has it, or the calling thread takes it.
-    ///
-    /// The lock is free where there's a next one. Else it's held if it was needed: those that waited and have a seat go on when it's given
-    /// back ([`Later::GoesOn`]).
+    /// Whoever sees the value may queue another task, and that one stands behind all that this end has queued; he finds the `sync` task
+    /// running, and the one that this worker takes next. So these have begun, and the others are queued and counted, before the value is stored
+    /// ([`Queue::hands`]). Who asks for a task without a value finds its lock taken from before that until the value is there, and waits.
     unsafe fn step(
         &'static self,
-        lock: &mut Lock,
+        turn: &mut Turn,
         ends: Option<(*mut lean_task_object, lean_obj_arg)>,
         ready: Option<Ready>,
     ) -> Option<Begun> {
-        debug_assert!(!lock.is_held());
         // SAFETY: T3: `t` is this thread's, which ran it, or its promise's. With its lock held `m_imp` is cleared and the value published
         // last. The imp and the list of dependents are this thread's then: their links are its to read. A task of a list lives, and its
         // priority never changes.
@@ -2475,12 +1220,15 @@ impl TaskManager {
                 }
             }
             // What comes before the `sync` one that begins now: of `t`'s list, and of those around that are over by that.
-            let mut ended = Ended::of(List::default());
+            let (mut front, mut few) = (List::default(), NONE_OF_THESE);
             // (without `ends` it's a new one, which lives, or the rest of a `bind`)
             if let Some(it) = ready {
                 match it.prio() == LEAN_SYNC_PRIO {
                     true => list.push(it),
-                    false => ended.rare = Some(Box::new(Rare::Late(it))),
+                    false => {
+                        few.late = it.task();
+                        front.push(it);
+                    }
                 }
             }
             let mut never = Vec::new();
@@ -2493,7 +1241,7 @@ impl TaskManager {
                 while let Some(it) = list.next() {
                     let imp = imp_of(it.task());
                     if (*imp).m_prio != LEAN_SYNC_PRIO {
-                        ended.ready.push(it);
+                        front.push(it);
                         continue;
                     }
                     let closure = match Self::is_stuck(it.session.as_ref()) {
@@ -2518,108 +1266,75 @@ impl TaskManager {
                 let is_a_task_s = !own || has_front;
                 if next.is_some() {
                     if is_a_task_s {
-                        lock.rest.push(list);
+                        turn.rest.push(list);
                     }
                     break;
                 }
                 is_through |= is_a_task_s;
                 own = false;
-                match lock.rest.pop() {
+                match turn.rest.pop() {
                     Some(outer) => list = outer,
                     None => break,
                 }
             }
+            let mut beside = None;
             if crate::session::enabled() && crate::uv::event_loop::here() {
-                let rest = core::mem::take(&mut lock.rest);
+                let rest = core::mem::take(&mut turn.rest);
                 if let Some(begun) = next.take() {
                     let id = begun.0.session.as_ref().map_or(0, |s| s.id());
-                    ended.rare = Some(Box::new(Rare::Beside(id, Beside { begun, rest })));
+                    beside = Some((id, Beside { begun, rest }));
                 }
             }
-            // Those without a seat go on once the value is there: nobody can tell them from one that asks for it a moment later. The others
-            // give their workers' places back when this end is through, and until then what `t` set free may need those.
-            let mut waited = Vec::new();
-            let mut others = Vec::new();
-            if !waiters.is_empty() {
-                let seated;
-                (seated, others) = waiters.into_iter().partition(|w| w.worker.is_some());
-                match is_through {
-                    true => ended.waiters = seated,
-                    false => waited = seated,
+            // Those without a place go on once the value is there: nobody can tell them from one that asks for it a moment later. The others
+            // take theirs back when this end is through, and until then what `t` set free may need those.
+            let is_put_off = |w: &mut Arc<Waiter>| w.has_a_place && !is_through;
+            let mut waited: Vec<_> = waiters.extract_if(.., is_put_off).collect();
+            let mut stores = || {
+                if let Some((t, v)) = to_end {
+                    (*t).m_value.store(v, Ordering::Release);
                 }
-            }
-            let asks = match &lock.own {
-                Some(own) if next.is_none() && core::mem::take(&mut lock.runs) => {
-                    let now = Instant::now();
-                    // (before anybody can answer)
-                    own.state.store(0, Ordering::Relaxed);
-                    Some((own.me, own.asks(now), now))
+                if !waited.is_empty() {
+                    let mut all = self.waited.lock().unwrap_or_else(PoisonError::into_inner);
+                    all.append(&mut waited);
+                    self.has_waited.store(true, Ordering::Relaxed);
                 }
-                _ => None,
+                begun.into_iter().for_each(|t| Self::has_begun(t));
             };
-            let to_do = !ended.ready.is_empty()
-                || asks.is_some()
-                || ended.rare.is_some()
-                || !ended.waiters.is_empty();
             if begun.is_some() {
                 at(Stop::Begins);
             }
-            let is_first = to_do && lock.gets_it() && self.ends_first(to_end, begun, &mut waited);
-            if is_first {
-                drop(its);
-                at(Stop::Owes);
-                in_order(MANAGER_S, true);
-                lock.looks_again();
-                self.st().finds_it(false);
-                self.does(lock, &mut ended);
-                if let Some((w, asks, now)) = asks {
-                    lock.then = self.settle(lock, w, asks, now);
-                    if let Some(own) = &lock.own {
-                        // (its next one begins now)
-                        own.since.set(now);
-                    }
-                }
-            } else {
-                if asks.is_some() {
-                    self.back.fetch_add(1, Ordering::Relaxed);
-                    ended.worker = asks;
-                }
-                let ended = Some(ended).filter(|_| to_do);
-                let waiting = match to_end {
-                    Some((t, v)) => self.ends_with(t, v, begun, ended, waited),
-                    None => {
-                        begun.into_iter().for_each(|t| Self::has_begun(t));
-                        ended.map_or(0, |ended| self.hands_in(ended))
-                    }
-                };
-                drop(its);
-                if lock.is_held() {
-                    in_order(MANAGER_S, true);
-                    lock.begins(true);
-                } else if to_do {
-                    lock.sees_to(waiting);
-                }
+            let asks = next.is_none() && core::mem::take(&mut turn.asks);
+            let after = match to_end.is_some() || asks {
+                true => self.ends_a_task(turn, front, asks, few, &mut stores),
+                false => self.hands_on(turn, front, None, false, few, &mut stores),
+            };
+            fence(Ordering::SeqCst);
+            drop(its);
+            waiters.iter().for_each(|w| w.goes_on());
+            if is_through {
+                self.those_that_waited_go_on();
             }
-            for waiter in others {
-                Later::GoesOn(waiter).now();
+            self.after_that(after);
+            if let Some((id, beside)) = beside
+                && let Some(Beside { begun, rest }) = self.run_beside_the_loop(id, beside)
+            {
+                // spec 010 FR91: where the system refuses that thread, it takes its turn before the others, and so do those after it.
+                let closure = begun.takes_closure();
+                let Begun(ready) = begun;
+                let its = &(*imp_of(ready.task())).m_closure;
+                its.store(closure, Ordering::Release);
+                let mut these = List::from(Some(ready));
+                rest.into_iter().rev().flatten().for_each(|r| these.push(r));
+                self.has_no_thread(these);
             }
             for it in never {
                 Self::never_runs(it.task());
-                Self::task_ran(lock, it.session);
+                Self::task_ran(it.session);
             }
-            // (a fence lies between the value's store and these loads: `wait_any` adds itself, and then looks at the values)
-            if is_through && self.waited.load(Ordering::Relaxed) {
-                lock.takes();
-                for waiter in self.takes_waited() {
-                    lock.later(Later::GoesOn(waiter));
-                }
-            }
+            // (a fence lies between the value's store and this: `wait_any` adds itself, and then looks at the values)
             if to_end.is_some() && self.any_waiters.load(Ordering::Relaxed) != 0 {
-                lock.takes();
+                drop(self.state());
                 self.task_finished_cv.notify_all();
-            }
-            if next.is_some() {
-                lock.unlock();
             }
             next
         }
@@ -2655,251 +1370,10 @@ impl TaskManager {
         session.is_some_and(|s| s.stop().stuck())
     }
 
-    /// spec 010 FR107: `t` has the value `v` from now on, and what its end has to do with the manager's lock stands in the line, if there's
-    /// anything, as do those that waited for it and don't go on yet: one step for everybody else, by which `next` runs, too. The one place
-    /// where a value is stored. How many entries stand there with it.
-    #[must_use]
-    unsafe fn ends_with(
-        &self,
-        t: *mut lean_task_object,
-        v: lean_obj_arg,
-        next: Option<*mut lean_task_object>,
-        ended: Option<Ended>,
-        mut waited: Vec<Arc<Waiter>>,
-    ) -> usize {
-        // SAFETY: T3: the caller has `t`'s lock, and `t` no value; `next` is the caller's, and nobody else's until the line's lock is free.
-        let store = || unsafe {
-            (*t).m_value.store(v, Ordering::Release);
-            next.into_iter().for_each(|t| Self::has_begun(t));
-        };
-        if ended.is_none() && waited.is_empty() {
-            // (it sets nothing free, so nothing goes by when it was)
-            store();
-            fence(Ordering::SeqCst);
-            return 0;
-        }
-        in_order(LINE_S, true);
-        let waiting = {
-            let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(ended) = ended {
-                line.ended.push(ended);
-                self.more.store(true, Ordering::Relaxed);
-            }
-            if !waited.is_empty() {
-                line.waited.append(&mut waited);
-                self.waited.store(true, Ordering::Relaxed);
-            }
-            store();
-            line.ended.len()
-        };
-        in_order(LINE_S, false);
-        fence(Ordering::SeqCst);
-        waiting
-    }
-
-    /// [`TaskManager::ends_with`] for a thread that has the manager's lock, if nothing stands in the line: whether that's so. Then nothing
-    /// is written down: what the end owes comes before all that's handed in from now on, and the calling thread does it at once, as
-    /// [`TaskManager::doing`] says.
-    #[must_use]
-    unsafe fn ends_first(
-        &self,
-        ends: Option<(*mut lean_task_object, lean_obj_arg)>,
-        next: Option<*mut lean_task_object>,
-        waited: &mut Vec<Arc<Waiter>>,
-    ) -> bool {
-        in_order(LINE_S, true);
-        let is_first = {
-            let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-            let is_first = line.ended.is_empty();
-            if is_first {
-                self.doing.store(true, Ordering::Relaxed);
-                if !waited.is_empty() {
-                    line.waited.append(waited);
-                    self.waited.store(true, Ordering::Relaxed);
-                }
-                // SAFETY: as in `ends_with`.
-                unsafe {
-                    if let Some((t, v)) = ends {
-                        (*t).m_value.store(v, Ordering::Release);
-                    }
-                    next.into_iter().for_each(|t| Self::has_begun(t));
-                }
-            }
-            is_first
-        };
-        in_order(LINE_S, false);
-        is_first
-    }
-
     /// The task `t`, which begins ([`BEGINS`]), runs for everybody.
     unsafe fn has_begun(t: *mut lean_task_object) {
         // SAFETY: T3: the calling thread's task, whose imp lives as long as it's unfinished.
         unsafe { (*imp_of(t)).m_closure.store(null_mut(), Ordering::Release) };
-    }
-
-    /// `ended` stands in the line: whoever has the manager's lock next does what it says.
-    /// How many entries that makes ([`Lock::sees_to`]).
-    #[must_use]
-    fn hands_in(&self, ended: Ended) -> usize {
-        in_order(LINE_S, true);
-        let waiting = {
-            let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-            line.ended.push(ended);
-            self.more.store(true, Ordering::Relaxed);
-            line.ended.len()
-        };
-        in_order(LINE_S, false);
-        fence(Ordering::SeqCst);
-        waiting
-    }
-
-    /// Those of [`HandedIn::waited`].
-    fn takes_waited(&self) -> Vec<Arc<Waiter>> {
-        in_order(LINE_S, true);
-        let waited = {
-            let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-            self.waited.store(false, Ordering::Relaxed);
-            core::mem::take(&mut line.waited)
-        };
-        in_order(LINE_S, false);
-        waited
-    }
-
-    /// Whether some end can be seen whose work with the manager's lock isn't done. (In this order: what leaves the line is being done
-    /// before that.)
-    fn owes(&self) -> bool {
-        self.more.load(Ordering::Acquire) || self.doing.load(Ordering::Acquire)
-    }
-
-    /// Whether the calling thread, which has the manager's lock and is about to give it back, has done all that the ends that can be seen
-    /// owe: nothing stands in the line.
-    fn owes_nothing(&self) -> bool {
-        if self.more.load(Ordering::Relaxed) {
-            return false;
-        }
-        if self.doing.load(Ordering::Relaxed) {
-            self.doing.store(false, Ordering::Release);
-        }
-        true
-    }
-
-    /// spec 010 FR107: every end that the calling thread has seen is through when this returns: a task that it set free has its place, and
-    /// the one that its worker takes next has begun.
-    fn see_ends_through(&'static self) {
-        if self.owes() {
-            drop(Lock::new(self));
-        }
-    }
-
-    /// Does what has been handed in, with the lock held. `one_is_ours`: the calling thread handed in one of them, and found the lock free.
-    fn work_off(&'static self, lock: &mut Lock, one_is_ours: bool) {
-        // (whoever has seen a value has seen this before it)
-        if self.more.load(Ordering::Acquire) {
-            self.empties_the_line(lock, one_is_ours, || ());
-        }
-    }
-
-    /// [`TaskManager::work_off`], and `with_it` is done in the step in which all that stands in the line leaves it: whoever has handed something
-    /// in by then has done so before that, and whoever does later finds what `with_it` has written.
-    fn empties_the_line(&'static self, lock: &mut Lock, one_is_ours: bool, with_it: impl FnOnce()) {
-        self.doing.store(true, Ordering::Relaxed);
-        in_order(LINE_S, true);
-        let mut all = core::mem::take(&mut self.locked(lock).done);
-        {
-            let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
-            core::mem::swap(&mut line.ended, &mut all);
-            self.more.store(false, Ordering::Release);
-            with_it();
-        }
-        in_order(LINE_S, false);
-        let mut is_free = one_is_ours;
-        for mut ended in all.drain(..) {
-            self.locked(lock).finds_it(!core::mem::take(&mut is_free));
-            // SAFETY: they were taken out of the line, with the lock held, the first to end first.
-            unsafe { self.does(lock, &mut ended) };
-            self.entry_ends(lock);
-        }
-        self.locked(lock).done = all;
-    }
-
-    /// Does what `ended` says, with the lock held: what was set free is queued, its worker's next task settled, and those that waited
-    /// go on when the lock is given back.
-    unsafe fn does(&'static self, lock: &mut Lock, ended: &mut Ended) {
-        // SAFETY: T1: with the lock held. T3: the lists, their links and the tasks in them are this thread's; each is looked at with its
-        // own lock held.
-        unsafe {
-            let mut beside = None;
-            match ended.rare.take().map(|rare| *rare) {
-                Some(Rare::Late(it)) => self.places(lock, [it], false),
-                Some(Rare::Beside(id, its)) => beside = Some((id, its)),
-                None => {}
-            }
-            self.places(lock, &mut ended.ready, true);
-            if let Some((id, beside)) = beside
-                && let Some(Beside { begun, rest }) = self.run_beside_the_loop(id, beside)
-            {
-                // spec 010 FR91: where the system refuses that thread, it takes its turn before the others, and so do those after it.
-                let closure = begun.takes_closure();
-                let Begun(ready) = begun;
-                (*imp_of(ready.task()))
-                    .m_closure
-                    .store(closure, Ordering::Release);
-                self.places(lock, [ready], true);
-                self.places(lock, rest.into_iter().rev().flatten(), true);
-            }
-            if let Some(waiter) = &ended.waits {
-                self.begins_to_wait(waiter);
-            }
-            if ended.is_here {
-                self.st().coming -= 1;
-            }
-            if let Some((w, asks, now)) = ended.worker {
-                self.back.fetch_sub(1, Ordering::Relaxed);
-                if let Some(then) = self.settle(lock, w, asks, now) {
-                    let own = self.st().owns[w].clone();
-                    own.tells(lock, then);
-                }
-            }
-        }
-        for waiter in ended.waiters.drain(..) {
-            lock.later(Later::GoesOn(waiter));
-        }
-    }
-
-    /// The task of the standard worker of `waiter` waits for another one, and gives up its seat for that.
-    unsafe fn begins_to_wait(&self, waiter: &Waiter) {
-        // SAFETY: T1: called with the lock held.
-        let st = unsafe { self.st() };
-        waiter.before.set(waiter.worker.and_then(|w| st.gets(w)));
-    }
-
-    /// Each task of `all`, which its session counts as queued, gets a thread of its own or its place in the queue. One that has died is
-    /// freed, and no worker is made for it, where Lean's runtime asks for that (`is_asked`): of what an end sets free. The rest of a `bind`
-    /// that comes late is queued there all the same, and found dead when its turn comes ([`Rare::Late`]).
-    unsafe fn places(
-        &'static self,
-        lock: &mut Lock,
-        all: impl IntoIterator<Item = Ready>,
-        is_asked: bool,
-    ) {
-        for ready in all {
-            // SAFETY: T1: with the lock held. T3: the tasks are this thread's.
-            unsafe {
-                let (t, prio) = (ready.task(), ready.prio());
-                let is_dead = (*imp_of(t)).m_closure.load(Ordering::Relaxed).is_null();
-                if is_dead && (is_asked || prio > LEAN_MAX_PRIO) {
-                    Self::never_runs(t);
-                    Self::task_ran(lock, ready.session);
-                    continue;
-                }
-                // (spec 010 FR91: where the system refuses that thread, the task takes its turn before the others)
-                let has_its_own = prio > LEAN_MAX_PRIO && prio != LEAN_SYNC_PRIO;
-                if has_its_own && self.spawn_dedicated_worker(&ready) {
-                    continue;
-                }
-                self.queue(ready);
-            }
-        }
     }
 
     unsafe fn wait_any_check(task_list: lean_obj_arg) -> *mut lean_object {
@@ -2930,9 +1404,9 @@ impl TaskManager {
                 return;
             }
             lean_mark_mt(v);
-            let mut lock = Lock::free(self);
-            if let Some(begun) = self.step(&mut lock, Some((t, v)), None) {
-                self.run_begun(&mut lock, begun);
+            let mut turn = Turn::default();
+            if let Some(begun) = self.step(&mut turn, Some((t, v)), None) {
+                self.run_begun(&mut turn, begun);
             }
         }
     }
@@ -2958,8 +1432,8 @@ impl TaskManager {
 
     /// Waits until `t` has its value, or `told` says to go on without it, whose thread is unparked then: whether it has one.
     unsafe fn wait_for(&'static self, t: *mut lean_task_object, told: Option<&AtomicBool>) -> bool {
-        // SAFETY: T1, T3, T5: the value is read atomically; the state (worker count) is touched with the manager's lock
-        // held, the waiters with the task's; the current task's imp is live while it runs.
+        // SAFETY: T1, T3, T5: the value is read atomically; the waiters are touched with the task's lock held; the current task's imp is live
+        // while it runs.
         unsafe {
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return true;
@@ -2973,59 +1447,54 @@ impl TaskManager {
                     false,
                 );
             }
-            // spec 010 FR107: `t` has no value, this thread gives up its seat and waits: that stands in the line before the end of `t`,
-            // which needs the lock of `t`, too, and so whoever ends `t` finds both done. It parks without a lock: an unpark before that
-            // only makes it return at once.
+            // spec 010 FR107: `t` has no value, and this thread's task gives up its place, with the lock of `t`, which its end needs, too: so whoever
+            // ends `t` finds both done. It parks without a lock: an unpark before that only makes it return at once.
             let w = WORKER.with(Cell::get);
+            // (one that runs a `sync` task keeps its place, as in Lean's runtime)
+            let queue = match prio != Some(LEAN_SYNC_PRIO) {
+                true => SERVES.with_borrow(Clone::clone),
+                false => None,
+            };
             let me = Arc::new(Waiter {
                 thread: std::thread::current(),
-                // (one that runs a `sync` task keeps its seat, as in Lean's runtime)
-                worker: Some(w).filter(|&w| w != usize::MAX && prio != Some(LEAN_SYNC_PRIO)),
-                before: Cell::new(None),
+                has_a_place: queue.is_some(),
                 over: AtomicBool::new(false),
             });
-            let mut lock = Lock::free(self);
             let mut its = lock_of(t);
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return true;
             }
             its.0.entry(t as usize).or_default().push(me.clone());
             at(Stop::Waits);
-            if me.worker.is_none() {
-                drop(its);
-            } else if lock.gets_it() && self.ends_first(None, None, &mut Vec::new()) {
-                drop(its);
-                in_order(MANAGER_S, true);
-                lock.looks_again();
-                self.st().finds_it(false);
-                self.begins_to_wait(&me);
-            } else {
-                let mut ended = Ended::of(List::default());
-                ended.waits = Some(me.clone());
-                let waiting = self.hands_in(ended);
-                drop(its);
-                if lock.is_held() {
-                    in_order(MANAGER_S, true);
-                    lock.begins(true);
-                } else {
-                    lock.sees_to(waiting);
-                }
+            // (one that waits in `blocking` has given it up already)
+            let place = queue.as_ref().filter(|_| !LENT.with(Cell::get));
+            if let Some(queue) = place {
+                queue.begins_to_wait(&self.pool);
             }
-            drop(lock);
+            drop(its);
+            let starts = |me, waits| self.starts_one(me, waits);
+            let before = queue.as_ref().and_then(|_| self.pool.waits(w, &starts));
+            let mut has_it = true;
             while !me.over.load(Ordering::Acquire) {
                 let is_told = told.is_some_and(|told| told.load(Ordering::Acquire));
-                if is_told && self.waits_no_longer(t, &me) {
-                    return false;
+                if is_told && Self::waits_no_longer(t, &me) {
+                    has_it = false;
+                    break;
                 }
                 std::thread::park();
             }
-            true
+            if let Some(queue) = place {
+                queue.wait_is_over();
+            }
+            if let Some(before) = before {
+                self.pool.goes_on(w, before, &starts);
+            }
+            has_it
         }
     }
 
-    /// The thread of `me` doesn't wait for the live task `t` any more, and goes on as it ran before. `false` where `t` has just ended,
-    /// and whoever ended it is about to say so.
-    fn waits_no_longer(&'static self, t: *mut lean_task_object, me: &Arc<Waiter>) -> bool {
+    /// The thread of `me` doesn't wait for the live task `t` any more. `false` where `t` has just ended, and whoever ended it is about to say so.
+    fn waits_no_longer(t: *mut lean_task_object, me: &Arc<Waiter>) -> bool {
         let mut its = lock_of(t);
         let mut waits = false;
         if let Some(all) = its.0.get_mut(&(t as usize)) {
@@ -3038,15 +1507,22 @@ impl TaskManager {
                 its.0.remove(&(t as usize));
             }
         }
-        drop(its);
-        if waits {
-            let mut lock = Lock::free(self);
-            if me.worker.is_some() {
-                lock.lock();
-            }
-            lock.later(Later::GoesOn(me.clone()));
-        }
         waits
+    }
+
+    /// Whoever finds no value in a task waits until no end of it is under way: what that sets free may have begun by then.
+    unsafe fn no_end_is_under_way(task_list: lean_obj_arg) {
+        // SAFETY: O1: as in `wait_any_check`.
+        unsafe {
+            let mut it = task_list;
+            while !lean_is_scalar(it) {
+                let t = lean_to_task(lean_ctor_get(it, 0));
+                if (*t).m_value.load(Ordering::Acquire).is_null() {
+                    drop(lock_of(t));
+                }
+                it = lean_ctor_get(it, 1);
+            }
+        }
     }
 
     unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
@@ -3056,7 +1532,8 @@ impl TaskManager {
             if !t.is_null() {
                 return t;
             }
-            let mut lock = Lock::new(self);
+            Self::no_end_is_under_way(task_list);
+            let mut st = self.state();
             self.any_waiters.fetch_add(1, Ordering::Relaxed);
             let t = loop {
                 // (a task that ends from now on finds this thread among the waiters, or this thread its value)
@@ -3065,7 +1542,9 @@ impl TaskManager {
                 if !t.is_null() {
                     break t;
                 }
-                lock.wait(&self.task_finished_cv);
+                at(Stop::Sleeps);
+                let waits = self.task_finished_cv.wait(st);
+                st = waits.unwrap_or_else(PoisonError::into_inner);
             };
             self.any_waiters.fetch_sub(1, Ordering::Relaxed);
             t
@@ -3082,9 +1561,6 @@ impl TaskManager {
             // writes nothing to the task after its value ([`TaskManager::step`]).
             let mut v = (*t).m_value.load(Ordering::Acquire);
             if v.is_null() {
-                // spec 010 FR107: one that hasn't begun may have, by an end that can be seen, and it runs then all the same. (The question
-                // for that comes first: once nothing is owed, the closure says whether it has.)
-                let mut owes = self.owes();
                 let mut waits = slean_base::sync::Spinning::new();
                 loop {
                     let its = lock_of(t);
@@ -3093,19 +1569,35 @@ impl TaskManager {
                         break;
                     }
                     let closure = &raw const (*imp_of(t)).m_closure;
-                    if core::mem::take(&mut owes) && !(*closure).load(Ordering::Acquire).is_null() {
-                        drop(its);
-                        self.see_ends_through();
-                        continue;
-                    }
                     at(Stop::Dies);
                     // Who begins it doesn't take its lock, so whether it does is asked in the step that takes the closure. This thread can tell
                     // that the task before it has no value yet, and in Lean's runtime one that dies then never runs: so it goes on once that
                     // one has its value.
-                    let takes = |c| (c != BEGINS).then_some(null_mut());
+                    let takes = |c: *mut lean_object| {
+                        (c != BEGINS && c.addr() & MARKED == 0).then_some(null_mut())
+                    };
                     let (ok, no) = (Ordering::AcqRel, Ordering::Acquire);
-                    if let Ok(c) = (*closure).try_update(ok, no, takes) {
-                        return Self::deactivate_task_core(its, t, c);
+                    let c = match (*closure).try_update(ok, no, takes) {
+                        Ok(c) => return Self::deactivate_task_core(its, t, c),
+                        Err(c) => c,
+                    };
+                    if c != BEGINS {
+                        // (It's queued, and whether anybody has claimed it is asked there. With its own lock held it doesn't end meanwhile.)
+                        let session = crate::session::of_task(t as usize);
+                        let queue = self.queue_of(session.as_ref());
+                        let prio = (*imp_of(t)).m_prio.min(LEAN_MAX_PRIO);
+                        let mut taken = null_mut();
+                        let takes = || taken = (*closure).swap(null_mut(), Ordering::AcqRel);
+                        let never_runs = queue.kills(t, prio as usize, takes);
+                        let c = Self::deactivate_task_core(its, t, unmarked(taken));
+                        if never_runs {
+                            if prio > 0 {
+                                // (it's in no list any more, and has no place that anybody draws)
+                                Self::never_runs(t);
+                            }
+                            Self::task_ran(session);
+                        }
+                        return c;
                     }
                     drop(its);
                     waits.pause();
@@ -3128,14 +1620,14 @@ impl TaskManager {
         }
     }
 
-    /// Whether the process ends. Whoever finds that, and then asks for a task, finds what the end has let begin ([`TaskManager::owes`]).
+    /// Whether the process ends. Whoever finds that, and then asks for a task, finds what the end has let begin ([`Pool::ends`]).
     fn shutting_down(&self) -> bool {
         self.shutting_down.load(Ordering::Acquire)
     }
 
     unsafe fn get_task_state(&'static self, t: *mut lean_task_object) -> u8 {
         // SAFETY: a live task (the caller's); as `cancel`; the imp is there while the lock is held and the task has no value (T3).
-        let state = || unsafe {
+        unsafe {
             let mut waits = slean_base::sync::Spinning::new();
             loop {
                 let its = lock_of(t);
@@ -3144,24 +1636,24 @@ impl TaskManager {
                     return LEAN_TASK_STATE_FINISHED;
                 }
                 let c = (*imp).m_closure.load(Ordering::Acquire);
-                if c.is_null() {
-                    return LEAN_TASK_STATE_RUNNING;
-                }
-                if c != BEGINS {
-                    return LEAN_TASK_STATE_WAITING;
+                let has_begun = match c {
+                    _ if c.is_null() => Some(true),
+                    // (the end of the one before it is under way)
+                    BEGINS => None,
+                    _ if c.addr() & MARKED == 0 => Some(false),
+                    _ => {
+                        let session = crate::session::of_task(t as usize);
+                        self.queue_of(session.as_ref()).has_begun(t)
+                    }
+                };
+                match has_begun {
+                    Some(true) => return LEAN_TASK_STATE_RUNNING,
+                    Some(false) => return LEAN_TASK_STATE_WAITING,
+                    None => {}
                 }
                 drop(its);
                 waits.pause();
             }
-        };
-        // spec 010 FR107: one that waits may have begun by an end that can be seen (asked first, as in `deactivate_task`)
-        let owes = self.owes();
-        match state() {
-            LEAN_TASK_STATE_WAITING if owes => {
-                self.see_ends_through();
-                state()
-            }
-            state => state,
         }
     }
 
@@ -3169,47 +1661,18 @@ impl TaskManager {
     /// spec 044 FR39: `false`, without waiting, while tasks of a session that ended still run: nobody
     /// waits for those, and the process's end ends them, as it ends a `lean` process's.
     fn shutdown(&'static self) -> bool {
-        {
-            let mut lock = Lock::new(self);
-            at(Stop::Shuts);
-            // In one step for everybody else, as in Lean's runtime: what has been handed in by now comes before the end, and whoever hands
-            // something in later finds that it has begun (`IO.checkCanceled`).
-            let begins = || self.shutting_down.store(true, Ordering::Release);
-            self.empties_the_line(&mut lock, false, begins);
-            self.locked(&mut lock).is_over = true;
-            // spec 010 FR110: what the workers of Lean's runtime take now begins, and each of these tasks gets its thread, too: one that
-            // sleeps, at the end of this hold ([`TaskManager::gives_out`], which lets the others go), or a new one. None starts after that,
-            // and otherwise they come one after the other.
-            self.entry_ends(&mut lock);
-            let st = self.locked(&mut lock);
-            let missing = st.decided.len().saturating_sub(st.sleepers.len());
-            // SAFETY: T1: with the lock held.
-            (0..missing).all(|_| unsafe { self.starts_worker() });
-        }
+        at(Stop::Shuts);
+        let says = || self.shutting_down.store(true, Ordering::Release);
+        self.pool
+            .ends(&|me, waits| self.starts_one(me, waits), says);
         if crate::session::left_over() {
             return false;
         }
-        let workers = {
-            let mut lock = Lock::new(self);
-            core::mem::take(&mut self.locked(&mut lock).std_workers)
-        };
-        if crate::ending::is_work_done() {
-            // (they end their tasks, but what their thread-locals hold, a module's whole environment for one, goes with the process)
-            let mut lock = Lock::new(self);
-            while self.locked(&mut lock).std_workers_past < workers.len() {
-                lock.wait(&self.dedicated_finished_cv);
-            }
-            // (a handle that is dropped waits for a thread past its work)
-            core::mem::forget(workers);
-        } else {
-            for w in workers {
-                let _ = w.join();
-            }
-        }
-        let mut lock = Lock::new(self);
-        // SAFETY: T1: with the lock held (`wait` gives it back before returning).
-        while unsafe { self.st().num_dedicated_workers } != 0 {
-            lock.wait(&self.dedicated_finished_cv);
+        self.pool.waits_for_all();
+        let mut st = self.state();
+        while st.dedicated != 0 {
+            let waits = self.dedicated_finished_cv.wait(st);
+            st = waits.unwrap_or_else(PoisonError::into_inner);
         }
         true
     }
@@ -3227,22 +1690,18 @@ fn start_task_manager(num_workers: u32) {
         return;
     }
     let m = Box::new(TaskManager {
-        mutex: Mutex::new(()),
-        state: UnsafeCell::new(State::new(num_workers)),
+        pool: Pool::new(num_workers),
+        state: Mutex::default(),
         shutting_down: AtomicBool::new(false),
         lean_runs: AtomicBool::new(false),
-        looks_on: AtomicBool::new(false),
-        back: AtomicU32::new(0),
         any_waiters: AtomicU32::new(0),
-        waited: AtomicBool::new(false),
-        line: Mutex::new(HandedIn::default()),
-        more: AtomicBool::new(false),
-        left: AtomicU32::new(num_workers),
-        doing: AtomicBool::new(false),
-        they_wait: AtomicBool::new(false),
+        waited: Mutex::default(),
+        has_waited: AtomicBool::new(false),
         task_finished_cv: Condvar::new(),
         dedicated_finished_cv: Condvar::new(),
     });
+    // (whichever manager there is when somebody asks)
+    slean_base::desks::nobodys().has_tasks(|| tm().map_or(0, |m| m.pool.own.tasks()));
     TASK_MANAGER.store(Box::into_raw(m), Ordering::Release);
 }
 
@@ -3251,7 +1710,7 @@ fn start_task_manager(num_workers: u32) {
 /// that moment, so that `LEAN_NUM_THREADS=16 lake build` ran up to 176 tasks at once. Otherwise one with
 /// `num_workers` is made.
 ///
-/// spec 010 FR77: the tasks of the bound session, or those of none, are a `lean`'s from now on ([`Whose`]).
+/// spec 010 FR77: the tasks of the bound session, or those of none, are a `lean`'s from now on ([`Queue::is_a_leans`]).
 /// `asked` says whether the command line gave `-j` or `--threads`: its number is the module's
 /// then, `-j0` included, and without one the module has a worker for each processor of the
 /// machine. The number alone doesn't say which, since `-j` may name the processors this process
@@ -3280,15 +1739,9 @@ pub fn keep_or_init_task_manager(num_workers: u32, asked: bool) {
     };
     match crate::session::current() {
         Some(s) => s.set_workers(workers),
-        None => m.locked(&mut Lock::new(m)).own_workers = Some(workers),
+        None => m.pool.own.may_have(workers),
     }
-    let mut lock = Lock::new(m);
     m.lean_runs.store(true, Ordering::Relaxed);
-    // (the end of this hold looks whether the clock may allow one more)
-    let st = m.locked(&mut lock);
-    if let Some(l) = st.looker.take_if(|l| l.of_rest.is_none()) {
-        *st.owns[l.me].until() = None;
-    }
 }
 
 #[abi]
@@ -3320,25 +1773,12 @@ pub(crate) const FORGETS: u8 = 1;
 pub(crate) const GIVES_BACK: u8 = 2;
 
 /// spec 044 FR58: a run has ended, or what it left is freed, and `its` are the workers that ran something of it. Each one that sleeps wakes and lets
-/// go of what it remembers and of its free memory ([`Then::Forgets`]); one that's awake does so before it sleeps. Work goes to who slept last, so a
+/// go of what it remembers and of its free memory ([`Next::Told`]); one that's awake does so before it sleeps. Work goes to who slept last, so a
 /// worker of a build's busiest moment may never run anything again: it kept the environment of its last run for as long as the build took, and
 /// what others freed into its heap (a build of 124,600 modules had 126 GiB in the end, with one module at work).
 pub(crate) fn tell_workers(its: &BTreeSet<usize>, what: u8) {
-    let Some(m) = tm().filter(|_| !its.is_empty()) else {
-        return;
-    };
-    let mut lock = Lock::new(m);
-    for &w in its {
-        let st = m.locked(&mut lock);
-        let Some(own) = st.owns.get(w).cloned() else {
-            continue;
-        };
-        if st.is_up(&own) {
-            st.away += 1;
-            own.tells(&mut lock, Then::Forgets(what));
-        } else {
-            own.forgets.set(own.forgets.get() | what);
-        }
+    if let Some(m) = tm().filter(|_| !its.is_empty()) {
+        m.pool.tells(its.iter().copied(), what);
     }
 }
 
@@ -3352,34 +1792,26 @@ pub(crate) fn end_session(s: &Arc<Session>) {
         }
         return;
     };
-    let mut lock = Lock::new(m);
     let Some(active) = s.set_ended() else {
         return;
     };
-    if active == 0 {
-        m.locked(&mut lock).session_ends(s.id());
-        lock.unlock();
-        if s.all_over() {
-            s.release();
+    let queue = m.queue_of(Some(s));
+    let starts = |me, waits| m.starts_one(me, waits);
+    for claim in queue.leaves(&m.pool, &starts) {
+        let t = queue.takes(claim);
+        if s.stop().stuck() {
+            s.task_ran(); // it never runs
+        } else {
+            // SAFETY: T3: whoever draws a task's place has it.
+            m.leave_over(unsafe { Ready::new(t, Some(s.clone())) });
         }
-        return;
     }
-    // SAFETY: T1, T3: the queues and the workers' counts are read and written with the lock held; the queued
-    // tasks are unfinished.
-    unsafe {
-        let its = m.st().end_lines(s.id());
-        for ready in its {
-            if s.stop().stuck() {
-                s.task_ran(); // it never runs
-            } else {
-                m.leave_over(ready);
-            }
-        }
-        m.st().session_ends(s.id());
+    if active > 0 {
+        // one that still runs may stop, holding what others wait for
+        crate::stop::watch();
+    } else if s.all_over() {
+        s.release();
     }
-    lock.unlock();
-    // one that still runs may stop, holding what others wait for
-    crate::stop::watch();
 }
 
 /// spec 044 FR39: the unfinished tasks of the session `s`, which ended and has none queued or running:
@@ -3406,7 +1838,7 @@ pub(crate) fn abandon_tasks(s: &Arc<Session>) -> Option<Vec<usize>> {
                     continue; // dead: the list it is in frees it
                 }
                 (*imp).m_deleted = ABANDONED;
-                let c = (*imp).m_closure.swap(null_mut(), Ordering::AcqRel);
+                let c = unmarked((*imp).m_closure.swap(null_mut(), Ordering::AcqRel));
                 // (the closure's one reference, or the task's own to itself, which its run would release)
                 if !c.is_null() {
                     held.push(c as usize);
@@ -3469,6 +1901,9 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
         }
         crate::task_context::created(t as usize);
         crate::session::task_created(t as usize);
+        if crate::session::tracking() {
+            crate::session::note_unshared("a task");
+        }
         t
     }
 }
@@ -3518,21 +1953,20 @@ pub unsafe fn task_value(t: b_lean_obj_arg) -> b_lean_obj_res {
         .obj()
 }
 
+/// Whether this thread is a standard worker that runs a task of that queue now.
+pub(crate) fn serves(queue: &Arc<Queue>) -> bool {
+    SERVES.with_borrow(|its| its.as_ref().is_some_and(|q| Arc::ptr_eq(q, queue)))
+}
+
 /// Whether this thread is one that runs the queued tasks.
 pub(crate) fn on_a_worker() -> bool {
     WORKER.with(Cell::get) != usize::MAX
 }
 
-/// How many tasks of the session `session` (0: of none) are queued, or run and don't wait for another one. (A task's worker counts until
+/// How many tasks of `session` (none: of no session) are queued, or run and don't wait for another one. (A task's worker counts until
 /// those that waited for the task are queued or go on.)
-pub(crate) fn at_work(session: u64) -> usize {
-    let Some(m) = tm() else { return 0 };
-    let mut lock = Lock::new(m);
-    let st = m.locked(&mut lock);
-    st.of_sessions.get(&session).map_or(0, |its| {
-        let queued = its.lines.iter().map(|l| l.tasks.len());
-        queued.sum::<usize>() + its.workers as usize
-    })
+pub(crate) fn at_work(session: Option<&Arc<Session>>) -> usize {
+    tm().map_or(0, |m| m.queue_of(session).busy())
 }
 
 /// The value of the finished task `t` (owned, released), with a reference of its own, for the
@@ -3717,6 +2151,9 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
         // the promise owns one task token
         (*lean_to_promise(p)).m_result = t;
         crate::cell_reads::made(<Borrowed<'_> as crate::frame::FromC>::from_c(o));
+        if crate::session::tracking() {
+            crate::session::note_unshared("a promise");
+        }
         p
     }
 }
@@ -3831,7 +2268,7 @@ pub fn has_workers() -> bool {
 /// spec 014 FR107: how many of the workers have no task that computes now, or a moment ago: for what computes beside the tasks and takes no worker from them, but only as many threads as they
 /// leave. (A task that waits leaves its worker's, and one that has taken so long that another one runs beside it doesn't: [`Seat`].) None without a task manager.
 pub fn workers_left() -> Option<usize> {
-    tm().map(|m| m.left.load(Ordering::Relaxed) as usize)
+    tm().map(|m| m.pool.seats_left())
 }
 
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).
@@ -3861,47 +2298,49 @@ enum Lends {
 }
 
 fn lending<R>(lends: Lends, f: impl FnOnce(bool) -> R) -> R {
-    let me = WORKER.with(Cell::get);
-    let Some(tm) = tm().filter(|_| me != usize::MAX) else {
+    let (Some(m), Some(queue)) = (tm(), SERVES.with_borrow(Clone::clone)) else {
         return f(false);
     };
+    let me = WORKER.with(Cell::get);
+    let starts = |me, waits| m.starts_one(me, waits);
+    let (gives, has_one) = match lends {
+        Lends::Modules if !queue.is_a_leans.load(Ordering::Relaxed) => (false, true),
+        Lends::Modules => m.pool.lends(me, Seat::Waits, true, &starts),
+        _ => (m.pool).lends(me, Seat::Lends, lends == Lends::Always, &starts),
+    };
+    if !gives {
+        return f(has_one);
+    }
     /// Takes a seat again when `f` returns or unwinds.
     struct Back {
-        tm: &'static TaskManager,
+        m: &'static TaskManager,
+        queue: Arc<Queue>,
         me: usize,
-        lent: u32,
+        is_lent: bool,
     }
     impl Drop for Back {
         fn drop(&mut self) {
-            let mut lock = Lock::new(self.tm);
-            let st = self.tm.locked(&mut lock);
-            st.lent -= self.lent;
-            st.back(self.me, Seat::Taken);
+            if self.is_lent {
+                LENT.with(|l| l.set(false));
+                self.queue.wait_is_over();
+            }
+            let starts = |me, waits| self.m.starts_one(me, waits);
+            self.m.pool.goes_on(self.me, Seat::Taken, &starts);
         }
     }
-    let (back, holds) = {
-        let mut lock = Lock::new(tm);
-        let st = tm.locked(&mut lock);
-        let its = |r: &Running| match lends {
-            Lends::Some => st.lent < st.seats,
-            Lends::Modules => r.whose.workers.is_some(),
-            Lends::Always => true,
-        };
-        let to = match lends {
-            Lends::Modules => Seat::Waits,
-            Lends::Some | Lends::Always => Seat::Lends,
-        };
-        let left = st.running[me].as_ref().is_some_and(its) && st.leave_seat(me, to);
-        let lent = u32::from(left && lends != Lends::Modules);
-        st.lent += lent;
-        let holds = st.running[me]
-            .as_ref()
-            .is_some_and(|r| r.seat == Seat::Taken);
-        (left.then(|| Back { tm, me, lent }), holds)
+    let is_lent = lends != Lends::Modules;
+    if is_lent {
+        LENT.with(|l| l.set(true));
+        queue.begins_to_wait(&m.pool);
+        m.wakes_one();
+    }
+    let _back = Back {
+        m,
+        queue,
+        me,
+        is_lent,
     };
-    let r = f(holds);
-    drop(back);
-    r
+    f(false)
 }
 
 /// spec 010 FR24: functions that release what the calling thread keeps for itself (per-thread
@@ -4423,9 +2862,8 @@ pub fn lean_io_promise_new() -> Owned {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use slean_base::random::Random;
 
     /// Where a thread is to be held up ([`at`]), and where one is.
     static STOPS: Mutex<[Vec<Stop>; 2]> = Mutex::new([Vec::new(), Vec::new()]);
@@ -4479,6 +2917,11 @@ mod tests {
 
     /// Runs `body` as the test `name` alone in a process of its own: the task manager is the process's.
     fn alone(name: &str, body: impl FnOnce()) {
+        alone_in("task", name, body);
+    }
+
+    /// The same for one of another module.
+    pub(crate) fn alone_in(module: &str, name: &str, body: impl FnOnce()) {
         let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
         if alone.is_set() {
             return body();
@@ -4486,7 +2929,7 @@ mod tests {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                &format!("task::tests::{name}"),
+                &format!("{module}::tests::{name}"),
                 "--nocapture",
                 "--test-threads=1",
             ])
@@ -4520,11 +2963,11 @@ mod tests {
         unsafe { lean_task_spawn_core(closure(f), 0, false) }
     }
 
-    /// spec 010 FR107: a thread that waits for one of two tasks has looked at the line, and is about to sleep, when another thread queues a
-    /// task. That one must not leave it to the first, which doesn't look again.
+    /// spec 010 FR107: a thread that waits for the first of some tasks has looked at all of them, and is about to sleep with the task manager's lock, when
+    /// another thread queues a task. That one runs meanwhile: nothing that's queued waits for whoever holds that lock.
     #[test]
-    fn what_is_handed_in_to_one_who_falls_asleep_is_done() {
-        alone("what_is_handed_in_to_one_who_falls_asleep_is_done", || {
+    fn what_is_queued_beside_one_who_falls_asleep_runs() {
+        alone("what_is_queued_beside_one_who_falls_asleep_runs", || {
             lean_init_task_manager_using(1);
             // SAFETY: a fresh promise and its task, resolved once; a list of that; owned tasks, whose values are read when they're there.
             unsafe {
@@ -4546,21 +2989,11 @@ mod tests {
                     },
                     || {
                         let queued = slean_base::thread::spawn(|| a_task(|| 2) as usize);
-                        // (it has handed it in by then, and waits for the lock)
-                        std::thread::sleep(Duration::from_millis(100));
+                        let queued = queued.join().unwrap() as *mut lean_object;
+                        lean_task_get(queued);
                         queued
                     },
                 );
-                let second = second.join().unwrap() as *mut lean_object;
-                let since = Instant::now();
-                while (*lean_to_task(second))
-                    .m_value
-                    .load(Ordering::Acquire)
-                    .is_null()
-                {
-                    assert!(since.elapsed() < Duration::from_secs(5), "nobody runs it");
-                    std::thread::sleep(Duration::from_millis(1));
-                }
                 lean_dec(second);
                 let promise = promise as *mut lean_object;
                 lean_dec(lean_io_promise_resolve(lean_box(1), promise));
@@ -4639,7 +3072,7 @@ mod tests {
         );
     }
 
-    /// spec 010 FR110: a task is queued as the process's end begins: the thread that ends it has the lock, and has looked at the line. Whoever
+    /// spec 010 FR110: a task is queued as the process's end begins: the thread that ends it is about to say so. Whoever
     /// has queued it finds that the process doesn't end yet (`IO.checkCanceled`): so it was before the end, and runs, as with official Lean.
     #[test]
     fn what_is_queued_before_the_end_runs() {
@@ -5060,117 +3493,5 @@ mod tests {
                 }
             }
         });
-    }
-
-    /// spec 010 FR83, FR106: whose turn it is, looked for among all lines of all sessions.
-    fn looked_for(st: &State, modules: bool) -> Option<(usize, u64)> {
-        let lines = st.of_sessions.iter().flat_map(|(_, its)| {
-            let may_run = move |l: &&Line| {
-                its.has_worker_left(l.workers) && (!modules || l.workers.is_some())
-            };
-            let turn = move |l: &Line| (l.prio, its.compute, l.tasks[0].round, l.tasks[0].number);
-            its.lines.iter().filter(may_run).map(turn)
-        });
-        let first = lines.min_by_key(|&(prio, compute, round, number)| {
-            (core::cmp::Reverse(prio), compute, round, number)
-        });
-        first.map(|(prio, .., number)| (prio, number))
-    }
-
-    /// spec 010 FR106: the task whose turn it is stands first in its order whatever the sessions' tasks do: queued, taken, waiting for a
-    /// task or for something else, going on, too long, ended, and with their session at its end.
-    #[test]
-    fn the_first_in_order_is_the_one_that_is_looked_for() {
-        const WORKERS: usize = 24;
-        let mut random = Random::new(0x5ea75);
-        let (mut asked, mut of_many) = (0, 0);
-        for _ in 0..40 {
-            let mut st = State::new(8);
-            st.running.resize_with(WORKERS, || None);
-            let sessions = 1 + random.below(12) as u64;
-            // (0: of no session, which a `lean`'s shell gives workers later on)
-            let workers = |session: u64, late: bool| match session {
-                0 => late.then_some(3),
-                n => (n % 4 != 0).then_some(1 + (n % 3) as u32),
-            };
-            for step in 0..2000 {
-                let whose = {
-                    let session = random.below(sessions as usize + 1) as u64;
-                    let workers = workers(session, step > 1000);
-                    Whose { session, workers }
-                };
-                let w = random.below(WORKERS);
-                let seats = [
-                    Seat::Gets,
-                    Seat::Lends,
-                    Seat::Waits,
-                    Seat::Long,
-                    Seat::Taken,
-                ];
-                match random.below(16) {
-                    0..5 => {
-                        let prio = [0, 0, 0, 1, 8][random.below(5)];
-                        let ready = Ready {
-                            task: NonNull::dangling(),
-                            session: None,
-                        };
-                        st.queue(prio, whose, ready);
-                    }
-                    5..11 => {
-                        if let (None, Some(next)) = (st.seat(w), st.first()) {
-                            let first = looked_for(&st, false);
-                            let of = |st: &State| {
-                                let its = st.of_sessions.values().flat_map(|its| &its.lines);
-                                its.flat_map(|l| &l.tasks).map(|q| q.number).collect()
-                            };
-                            let before: BTreeSet<u64> = of(&st);
-                            let now = Instant::now();
-                            st.take(&next, now);
-                            let running = Running {
-                                whose: next.whose,
-                                seat: Seat::Taken,
-                                since: now,
-                            };
-                            st.begins(w, running);
-                            let taken = before.difference(&of(&st)).next().copied();
-                            assert_eq!(first.map(|(_, number)| number), taken);
-                        }
-                    }
-                    11..13 => {
-                        if st.seat(w).is_some_and(|s| s != Seat::Over) {
-                            st.sits(w, seats[random.below(5)]);
-                        }
-                    }
-                    13..15 => {
-                        if st.seat(w).is_some() {
-                            st.ends(w);
-                        }
-                    }
-                    _ if whose.session > 0 && random.below(20) == 0 => {
-                        st.end_lines(whose.session);
-                        st.session_ends(whose.session);
-                    }
-                    _ => {}
-                }
-                for modules in [false, true] {
-                    let first = st.first_of(modules).map(|n| {
-                        let its = &st.of_sessions[&n.whose.session];
-                        let is_its = |l: &&Line| l.prio == n.prio && l.workers == n.whose.workers;
-                        (
-                            n.prio,
-                            its.lines.iter().find(is_its).unwrap().tasks[0].number,
-                        )
-                    });
-                    assert_eq!(first, looked_for(&st, modules));
-                    asked += usize::from(first.is_some());
-                }
-                let lines = st.of_sessions.values().map(|its| its.lines.len());
-                of_many += usize::from(lines.sum::<usize>() > 5);
-                let queued = st.of_sessions.values().flat_map(|its| &its.lines);
-                let queued: usize = queued.map(|l| l.tasks.len()).sum();
-                assert_eq!(queued, st.queues_size as usize);
-            }
-        }
-        assert!(asked > 50_000 && of_many > 20_000, "{asked}, {of_many}");
     }
 }

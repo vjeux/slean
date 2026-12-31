@@ -127,6 +127,7 @@ mod tests {
     use crate::name::Name;
     use crate::opt::own::{self, Sig};
     use crate::types::{DeclInfo, IrType, Param};
+    use std::rc::Rc;
 
     /// spec 048 FR22: whichever objects are held once more, they are released again on every way, never before they're counted or after they have been given away; nothing is
     /// done behind a call right before the return. Another function's code holds others, and the same code the same.
@@ -157,7 +158,7 @@ mod tests {
             info: DeclInfo::default(),
         };
         let sigs = |_: &Name| {
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params: vec![param(1), param(2)],
                 untouched: Vec::new(),
                 c: false,
@@ -166,8 +167,9 @@ mod tests {
                 held_ret: false,
                 element: None,
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let certified = |d: &Decl| own::certify(d, &FxSet::default(), &sigs).map(drop);
         let mut held = std::collections::BTreeSet::new();

@@ -161,7 +161,7 @@ fn builds_wrong(
         let log = std::fs::read_to_string(log(&dir)).unwrap_or_default();
         let mut left: Vec<&str> = log
             .lines()
-            .filter_map(|l| l.split_once(".lean: ")?.0.rsplit('/').next())
+            .filter_map(|l| l.split_once(".lean: ")?.0.rsplit(['/', '\\']).next())
             .collect();
         left.sort_unstable();
         if left != workspace.1 {

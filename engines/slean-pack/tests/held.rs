@@ -879,7 +879,7 @@ fn what_says_that_stock_lake_was_there_is_observed() {
     static SEEN: Mutex<Vec<(&str, PathBuf)>> = Mutex::new(Vec::new());
     fn see(e: &Event<'_>) {
         let (what, path) = match e {
-            Event::Stat { path, .. } => ("asked", path),
+            Event::Stat { path, .. } | Event::Kind { path, .. } => ("asked", path),
             Event::Read { path, .. } => ("read", path),
             _ => return,
         };

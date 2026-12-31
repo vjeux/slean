@@ -29,7 +29,7 @@ def each {α : Type} (ps : List (String × Nat × List Op)) (f : Nat → List Op
   ((List.range 64).map fun k => Task.spawn (prio := .dedicated) fun _ => (ps.zipIdx.filter (·.2 % 64 = k)).map fun ((name, n, p), _) => (name, n, f n p)).flatMap (·.get)
 
 def officialEnds (n : Nat) (p : List Op) (most : Nat) := ends (·.mem) key over officialNexts (official n p) most
-def sleanEnds (n : Nat) (p : List Op) (most : Nat) := ends (·.mem) keyLine overLine nexts (slean n p) most
+def sleanEnds (n : Nat) (p : List Op) (most : Nat) := ends (·.s.mem) keyRing overRing nexts (slean n p) most
 
 /-- What slean's manager does and official Lean's can't: hang where that never does, or end with another memory. -/
 def differs : Option (Nat × Nat × List Mem) → Option (Nat × Nat × List Mem) → Option String
@@ -76,18 +76,19 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     let some (n, p) := program | IO.println "no such program"; return 1
     let some (_, stuck, last) := officialEnds n p 300000 | IO.println "too big for official Lean's model"; return 1
-    let some (states, before) := reach keyLine overLine nexts (slean n p) 1000000 | IO.println "too big for slean's model"; return 1
-    let good := canEnd (states.map fun (s, _) => overLine s) before
-    let some i := (List.range states.size).find? fun i => states[i]?.any (fun (s, _) => overLine s && !last.contains s.mem) || stuck = 0 && !good[i]! | IO.println "nothing is wrong"; return 0
+    let some (states, before) := reach keyRing overRing nexts (slean n p) 1000000 | IO.println "too big for slean's model"; return 1
+    let good := canEnd (states.map fun (r, _) => overRing r) before
+    let some i := (List.range states.size).find? fun i => states[i]?.any (fun (r, _) => overRing r && !last.contains r.s.mem) || stuck = 0 && !good[i]! | IO.println "nothing is wrong"; return 0
     let mut (out, at_) := ([], some i)
     while let some j := at_ do
-      let some (s, from_) := states[j]? | break
+      let some (r, from_) := states[j]? | break
+      let s := r.s
       let by_ := match from_.map (·.2) with
-        | some (.thread i) => s!"thread {i}" | some .back => "back" | some .line => "line" | some .gives => "gives" | none => "start"
+        | some (.thread i) => s!"thread {i}" | some .back => "back" | some (.gives i) => s!"{i} takes its place back" | none => "start"
       let threads := (List.range (s.nextTask + 1)).filterMap fun i => (s.threads i).map fun h => (i, h.frames.map fun
         | .runs t l => s!"runs {t}: {(l.ops.head?.map fun o => (repr o).pretty.take 60).getD "its end"}" | .hands r => s!"hands on {r}" | .looked t t1 _ => s!"{t} got {t1}"
         | .adds t t1 => s!"{t} waits for {t1} now" | .starts t => s!"{t} starts", if h.lends then "lends" else "", if h.told then "told" else "")
-      out := s!"{by_}: memory {s.mem} queue {[8, 0].map s.queue} line {s.line.map fun e => (e.free, e.settle, e.waits, e.places)} made {s.made} busy {s.busy}\n    {threads}" :: out
+      out := s!"{by_}: memory {s.mem} queue {[8, 0].map s.queue} queued {r.c.queued} above {r.c.above} idle {r.c.idle} places {r.c.places}\n    {threads}" :: out
       at_ := from_.map (·.1)
     for l in out do IO.println l
     return 1

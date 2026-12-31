@@ -7,15 +7,16 @@
 //! What the bytes were made into is kept for as long as the file is what it was, which its identity alone doesn't
 //! always say: slean-olean's `file::open` asks the kernel too.
 
+use std::fs::{File, Metadata};
+use std::io::Result;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// A time of the file system's: seconds and nanoseconds since 1970.
 pub type Time = (i64, u32);
 
-/// What `stat` says of a file, enough to tell that it was written again or replaced: its kind, size, the times of its
-/// last modification and of its last change, its device and its number there. On Windows a file has no change time, and
-/// its number is not in what is asked: the time it was made stands for the one, and zeros for the other.
+/// What the system says of a file, enough to tell that it was written again or replaced: its kind, size, the times of its last modification and of its last change, its device and its number
+/// there. On Unix `stat` says all of it, and on Windows the open file alone ([`look`], [`of_open`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FileId {
     kind: Kind,
@@ -37,9 +38,46 @@ pub enum Kind {
     Other,
 }
 
+/// What the system says of the open file `file`, and which one it is by that.
+pub fn of_open(file: &File) -> Result<(Metadata, FileId)> {
+    let md = file.metadata()?;
+    #[cfg(unix)]
+    let id = FileId::of(&md);
+    #[cfg(windows)]
+    let id = FileId::of(&md, slean_os::files::changed_and_numbers(file));
+    Ok((md, id))
+}
+
+/// The same of the file at `path`, of one look at it (`follow`: through a symbolic link, as `stat`; else of the link itself, as `lstat`). No recorder hears of it ([`crate::observe::look`]).
+pub fn look(path: &Path, follow: bool) -> Result<(Metadata, FileId)> {
+    let look = || match follow {
+        true => std::fs::metadata(path),
+        false => std::fs::symlink_metadata(path),
+    };
+    #[cfg(unix)]
+    return look().map(|md| {
+        let id = FileId::of(&md);
+        (md, id)
+    });
+    #[cfg(windows)]
+    {
+        let opened = slean_os::files::open_to_ask(path, follow);
+        // (one that nobody may open std knows by its directory, which has no number for it)
+        let by_its_directory = || {
+            let md = look()?;
+            let id = FileId::of(&md, None);
+            Ok((md, id))
+        };
+        match opened.and_then(|file| of_open(&file)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(e),
+            of => of.or_else(|_| by_its_directory()),
+        }
+    }
+}
+
 impl FileId {
-    /// The identity in `md`.
-    pub fn of(md: &std::fs::Metadata) -> FileId {
+    /// The identity in `md`, and, on Windows, in what an open file says beside it: when it was changed last, its disk and its number. A disk that keeps no such time has when it was made in its place.
+    fn of(md: &Metadata, #[cfg(windows)] beside: Option<(i64, u64, u64)>) -> FileId {
         let ty = md.file_type();
         let kind = match () {
             () if ty.is_file() => Kind::File,
@@ -59,25 +97,27 @@ impl FileId {
                 number: md.ino(),
             }
         }
-        #[cfg(not(unix))]
-        FileId {
-            kind,
-            size: md.len(),
-            modified: written(md).map_or((0, 0), time_of),
-            changed: md.created().map_or((0, 0), time_of),
-            device: 0,
-            number: 0,
+        #[cfg(windows)]
+        {
+            let (changed, device, number) = beside.unwrap_or_default();
+            FileId {
+                kind,
+                size: md.len(),
+                modified: written_at(md),
+                changed: match changed {
+                    0 => md.created().map_or((0, 0), time_of),
+                    changed => in_steps_since_1601(changed),
+                },
+                device,
+                number,
+            }
         }
     }
 
     /// The identity of the file at `path` (`follow`: through a symbolic link, as `stat`; else of the link itself, as
     /// `lstat`), or `None` when there is none. No recorder hears of it ([`crate::observe::file_id`]).
     pub fn at(path: &Path, follow: bool) -> Option<FileId> {
-        let md = match follow {
-            true => std::fs::metadata(path),
-            false => std::fs::symlink_metadata(path),
-        };
-        md.ok().map(|md| FileId::of(&md))
+        look(path, follow).ok().map(|(_, id)| id)
     }
 
     pub fn kind(&self) -> Kind {
@@ -93,7 +133,7 @@ impl FileId {
         self.modified
     }
 
-    /// When it was last changed, its modification time included, which no program can set.
+    /// When it was last changed, its modification time included, which no program can set (on Windows by one call, which nobody comes to by setting another time).
     pub fn changed_at(&self) -> Time {
         self.changed
     }
@@ -132,6 +172,47 @@ impl FileId {
     }
 }
 
+/// What one look at a path says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seen {
+    There(FileId),
+    /// The system says that there's nothing.
+    Nothing,
+    /// It says something else: that nobody may look there, or that a file stands where a directory would have to.
+    Refused,
+}
+
+impl Seen {
+    /// What `looked` says ([`look`], [`of_open`]).
+    pub fn of<T>(looked: &Result<(T, FileId)>) -> Seen {
+        match looked {
+            Ok((_, id)) => Seen::There(*id),
+            Err(e) => Seen::nothing(e),
+        }
+    }
+
+    /// What `e` says, by which one failed.
+    pub fn nothing(e: &std::io::Error) -> Seen {
+        match e.kind() {
+            std::io::ErrorKind::NotFound => Seen::Nothing,
+            _ => Seen::Refused,
+        }
+    }
+
+    /// The same of one look at `path` now ([`look`]), as libuv reads the name.
+    pub fn at(path: &Path, follow: bool) -> Seen {
+        Seen::of(&look(&slean_os::files::as_libuv_reads(path), follow))
+    }
+
+    /// The file or the directory that's there.
+    pub fn there(self) -> Option<FileId> {
+        match self {
+            Seen::There(id) => Some(id),
+            Seen::Nothing | Seen::Refused => None,
+        }
+    }
+}
+
 /// All of it, in text, for what is kept of it in text.
 impl std::fmt::Display for FileId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -158,34 +239,50 @@ pub struct Place {
 }
 
 impl Place {
-    /// The place in `md`, or `None` where the system doesn't say it there: on Windows, where an open file is asked
-    /// (slean-olean's `file::place_of`, by [`Place::numbered`]).
-    pub fn of(md: &std::fs::Metadata) -> Option<Place> {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt as _;
-            Some(Place::numbered(md.dev(), md.ino(), md))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = md;
-            None
-        }
-    }
-
-    /// The place of the file of number `number` on `device`, `md` saying when it was made.
-    pub fn numbered(device: u64, number: u64, md: &std::fs::Metadata) -> Place {
-        Place {
-            device,
-            number,
+    /// The place of the file of which one look said `md` and `id` ([`look`], [`of_open`]). `None` where the system said nothing of its disk and its number.
+    pub fn of((md, id): &(Metadata, FileId)) -> Option<Place> {
+        let is_said = (id.device, id.number) != (0, 0);
+        is_said.then(|| Place {
+            device: id.device,
+            number: id.number,
             made: md.created().ok(),
-        }
+        })
+    }
+}
+
+/// When the file of `md` was last read, which no identity says. (Reading a file moves it, or doesn't, as the disk is mounted.)
+pub fn read_at(md: &Metadata) -> (i64, i64) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        (md.atime(), md.atime_nsec())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        // fits: 100 ns since 1601, for 29,000 years
+        let (s, ns) = in_steps_since_1601(md.last_access_time() as i64);
+        (s, ns.into())
     }
 }
 
 /// When the file of `md` was last written: for how old it is or which of two is newer, never for whether it's the same.
-pub fn written(md: &std::fs::Metadata) -> std::io::Result<SystemTime> {
+pub fn written(md: &Metadata) -> Result<SystemTime> {
     md.modified()
+}
+
+/// The same as a [`Time`], 0 where the system doesn't say it.
+pub fn written_at(md: &Metadata) -> Time {
+    written(md).map_or((0, 0), time_of)
+}
+
+/// `n` steps of 100 ns since 1601, as Windows counts them, since 1970.
+#[cfg(any(windows, test))]
+fn in_steps_since_1601(n: i64) -> Time {
+    const A_SECOND: i64 = 10_000_000;
+    let (s, rest) = (n.div_euclid(A_SECOND), n.rem_euclid(A_SECOND));
+    // fits: less than a second
+    (s - 11_644_473_600, rest as u32 * 100)
 }
 
 /// `t` in seconds and nanoseconds since 1970 (a time before it has negative seconds).
@@ -213,6 +310,21 @@ impl FileId {
         now.checked_sub(SETTLED).is_some_and(|t| time_of(t) > last)
     }
 
+    /// spec 031 FR129: whether this, of the file at `path`, which was read, tells what the file holds: not a device's, a pipe's or a socket's, nor that of a file which the kernel makes up as it's
+    /// read (`/proc`). (A directory that's opened gives no bytes.)
+    pub fn tells_content(&self, path: &Path) -> bool {
+        self.tells_content_where(|| slean_os::files::keeps_times(path))
+    }
+
+    /// The same, `keeps_times` saying whether the file's disk keeps its files' times.
+    pub fn tells_content_where(&self, keeps_times: impl FnOnce() -> bool) -> bool {
+        match self.kind {
+            Kind::Dir => true,
+            Kind::File => keeps_times(),
+            Kind::Link | Kind::Other => false,
+        }
+    }
+
     /// Whether the file last changed before the step `now` of the clock that dates its changes: the next one has
     /// another time.
     pub fn changed_before(&self, now: Time) -> bool {
@@ -236,24 +348,27 @@ mod tests {
         }
     }
 
-    /// spec 011 FR32: other bytes of the same size written into a file, with the modification time it had: another
+    /// spec 011 FR33: other bytes of the same size written into a file, with the modification time it had: another
     /// file, though its device, number, size and modification time are what they were.
-    #[cfg(unix)]
     #[test]
     fn a_file_with_other_bytes_and_its_old_time_is_another() {
         let file = std::env::temp_dir().join(format!("slean-file-id-{}", std::process::id()));
         std::fs::write(&file, "one").unwrap();
-        let (id, md) = (FileId::at(&file, true), std::fs::metadata(&file).unwrap());
-        assert!(id.is_some());
+        let is = look(&file, true).unwrap();
+        let (md, id) = &is;
+        assert_eq!(FileId::at(&file, true), Some(*id));
         // (a clock tick, at the coarsest a file system keeps in nanoseconds)
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(&file, "two").unwrap();
         let f = std::fs::File::options().write(true).open(&file).unwrap();
-        f.set_modified(written(&md).unwrap()).unwrap();
-        let now = FileId::at(&file, true);
-        assert_eq!(now.map(|i| i.written_at()), id.map(|i| i.written_at()));
-        assert_ne!(now, id);
-        assert_eq!(Place::of(&f.metadata().unwrap()), Place::of(&md));
+        f.set_modified(written(md).unwrap()).unwrap();
+        let now = of_open(&f).unwrap();
+        assert_eq!(now.1, look(&file, true).unwrap().1);
+        assert_eq!(now.1.written_at(), id.written_at());
+        assert!(now.1.changed_at() > id.changed_at() && now.1 != *id);
+        assert!(Place::of(&is).is_some());
+        assert_eq!(Place::of(&now), Place::of(&is));
+        drop(f);
         std::fs::remove_file(&file).unwrap();
         assert_eq!(FileId::at(&file, true), None);
     }
@@ -279,6 +394,24 @@ mod tests {
         assert_eq!(id.to_string(), "0 60 70 10 20.000000030 40.000000050");
     }
 
+    /// spec 031 FR129: the identity of a file on a disk stands for its content; a device's does not, nor that
+    /// of a file the kernel makes up as it is read, which is a regular file by its identity.
+    #[cfg(unix)]
+    #[test]
+    fn a_made_up_file_s_identity_says_nothing_of_it() {
+        let tells = |p: &Path| {
+            let id = FileId::at(p, true).expect("a file");
+            (id.kind(), id.tells_content(p))
+        };
+        assert_eq!(tells(&std::env::current_exe().unwrap()), (Kind::File, true));
+        assert_eq!(tells(&std::env::temp_dir()), (Kind::Dir, true));
+        assert_eq!(tells(Path::new("/dev/null")), (Kind::Other, false));
+        #[cfg(target_os = "linux")]
+        for made_up in ["/proc/uptime", "/proc/self/stat"] {
+            assert_eq!(tells(Path::new(made_up)), (Kind::File, false), "{made_up}");
+        }
+    }
+
     /// spec 011 FR32: a time before 1970 and one after, in seconds and nanoseconds.
     #[test]
     fn times_are_counted_from_1970() {
@@ -288,6 +421,11 @@ mod tests {
         let before = |ms| UNIX_EPOCH - Duration::from_millis(ms);
         assert_eq!(time_of(before(1_000)), (-1, 0));
         assert_eq!(time_of(before(1_500)), (-2, 500_000_000));
+        // (as Windows counts them, from 1601 on)
+        const TO_1970: i64 = 116_444_736_000_000_000;
+        assert_eq!(in_steps_since_1601(0), (-11_644_473_600, 0));
+        assert_eq!(in_steps_since_1601(TO_1970 - 1), (-1, 999_999_900));
+        assert_eq!(in_steps_since_1601(TO_1970 + 15_000_000), (1, 500_000_000));
     }
 
     /// spec 011 FR32: a file's identity tells most of its later changes once its last one is a while back.

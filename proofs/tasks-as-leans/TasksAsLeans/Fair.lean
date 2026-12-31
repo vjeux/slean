@@ -54,25 +54,13 @@ theorem thread_hides {s : LSt M L V} {h : LTh L} {H : Thread L} {T : Table L V} 
   | true => simp only [q, ↓reduceIte] at e; cases e; cases hH
   | false => simpa using q
 
-/-! ## Those who have been told get their places back -/
+/-! ## One that has been told gets its place back -/
 
-theorem gives_can {s : LSt M L V} (g : s.Inv P) {i : Thr} {h : LTh L} (hi : s.threads i = some h) (ht : h.told = true) (hl : h.lends = true) :
-    (Line.moves P s .gives).isSome = true := by
-  obtain ⟨loc, gg⟩ := g.good
-  have il : i ≤ s.nextTask := Nat.le_of_not_lt fun q => by rw [gg.threads i q] at hi; cases hi
-  have q : 0 < s.due := by
-    unfold LSt.due LSt.count
-    exact List.length_pos_of_mem (List.mem_filter.mpr ⟨List.mem_range.mpr (Nat.lt_succ_of_le il), by rw [hi]; simp [ht, hl]⟩)
+theorem gives_can {s : LSt M L V} {i : Thr} {h : LTh L} (hi : s.threads i = some h) (ht : h.told = true) (hl : h.lends = true) :
+    (Line.moves P s (.gives i)).isSome = true := by
   simp only [Line.moves]
   unfold Line.ends
-  rw []; simp [q]
-
-theorem gives_is_gives {s s1 : LSt M L V} (e : Line.moves P s .gives = some s1) : s1 = s.comeBack := by
-  simp only [Line.moves] at e
-  unfold Line.ends at e
-  split at e
-  · cases e; rfl
-  · cases e
+  simp [hi, ht, hl]
 
 section
 variable {ours : Run (LSt M L V) Line.Who S (Line.moves P)} {c : Chain (Official.moves P)}
@@ -118,18 +106,16 @@ theorem Both.no_rest (B : Both P ours c) (fair : ours.Fair) {i : Thr} {n0 : Nat}
       have tb1 := a1 told1
       exact ⟨_, e1, tb1, noPlace m _ (Nat.le_trans lk1 l) e1 w1 tb1⟩
     -- but then it gets it back
-    obtain ⟨m, lm, em⟩ := fair .gives (fun n => by
+    obtain ⟨m, lm, em⟩ := fair (.gives i) (fun n => by
       obtain ⟨y, hy, ty, ly⟩ := all (max n (k + 1)) (by omega)
-      exact ⟨max n (k + 1), by omega, gives_can (B.inv _) hy ty ly⟩) (k + 1)
+      exact ⟨max n (k + 1), by omega, gives_can hy ty ly⟩) (k + 1)
     have go := ours.goes m
     rw [em] at go
-    have go := gives_is_gives (P := P) go
-    obtain ⟨y, hy, ty, ly⟩ := all m lm
+    obtain ⟨y, _, _, _, go⟩ := ends_is go
     obtain ⟨z, hz, tz, lz⟩ := all (m + 1) (Nat.le_succ_of_le lm)
     rw [go] at hz
-    have hz : ((ours.at_ m).threads i).map _ = some z := hz
-    rw [hy] at hz
-    simp only [Option.map_some, ty, ↓reduceIte, Option.some.injEq] at hz
+    have hz : upd (ours.at_ m).threads i (some { y with lends := false }) i = some z := hz
+    simp only [upd, ↓reduceIte, Option.some.injEq] at hz
     rw [← hz] at lz; cases lz
   | none =>
     have R := step_reason hH hw q

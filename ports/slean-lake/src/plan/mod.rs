@@ -17,7 +17,6 @@ use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
 mod check;
-mod files;
 mod git;
 pub mod obs;
 mod record;

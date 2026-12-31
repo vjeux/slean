@@ -15,6 +15,7 @@ use crate::rename::Numbers;
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Param, Terminal, VarId,
 };
+use slean_base::name;
 
 /// What gives a variable its value.
 #[derive(Clone, Copy)]
@@ -35,7 +36,7 @@ struct Var<'a> {
 
 /// A function's variables and its join points, each by its number.
 #[derive(Default)]
-struct Names<'a> {
+pub(super) struct Names<'a> {
     vars: FxMap<VarId, Var<'a>>,
     /// The code of each join point, and where that begins. On the way to a jump, what's in scope at the join point too is what began before it.
     points: FxMap<JoinPointId, (&'a [Param], &'a FnBody, u32)>,
@@ -43,7 +44,7 @@ struct Names<'a> {
 }
 
 impl<'a> Names<'a> {
-    fn of(params: &'a [Param], b: &'a FnBody) -> Names<'a> {
+    pub(super) fn of(params: &'a [Param], b: &'a FnBody) -> Names<'a> {
         let mut to = Names::default();
         to.params(params);
         to.body(b);
@@ -104,7 +105,7 @@ impl<'a> Names<'a> {
         })
     }
 
-    fn get(&self, j: &JoinPointId) -> Option<(&'a [Param], &'a FnBody)> {
+    pub(super) fn get(&self, j: &JoinPointId) -> Option<(&'a [Param], &'a FnBody)> {
         self.points.get(j).map(|(ps, b, _)| (*ps, *b))
     }
 
@@ -125,13 +126,13 @@ impl<'a> Names<'a> {
 }
 
 /// A place in a body: what's left of its instructions, and its end.
-type At<'a> = (&'a [Instr], &'a Terminal);
+pub(super) type At<'a> = (&'a [Instr], &'a Terminal);
 
-fn at(b: &FnBody) -> At<'_> {
+pub(super) fn at(b: &FnBody) -> At<'_> {
     (&b.instrs, &b.term)
 }
 
-fn is_obj(t: &IrType) -> bool {
+pub(super) fn is_obj(t: &IrType) -> bool {
     matches!(t, IrType::Object | IrType::TObject)
 }
 
@@ -217,7 +218,7 @@ fn passes(ps: &[Param], ys: &[Arg], f: &mut dyn FnMut(Use, VarId)) {
 
 /// What's known at a place: of each variable that is an object's field, which one of whom; and how many references the function holds under each name.
 #[derive(Clone, Default, PartialEq)]
-struct Known {
+pub(super) struct Known {
     fields: FxMap<VarId, (VarId, u32)>,
     own: FxMap<VarId, u64>,
 }
@@ -245,13 +246,18 @@ impl Known {
         self.fields.retain(|_, (of, _)| *of != x);
     }
 
-    fn params(&mut self, ps: &[Param]) {
+    /// The names under which the function holds references.
+    pub(super) fn owned(&self) -> impl Iterator<Item = VarId> {
+        self.own.keys().copied()
+    }
+
+    pub(super) fn params(&mut self, ps: &[Param]) {
         let own = ps.iter().filter(|p| !p.borrow && is_obj(&p.ty));
         self.own.extend(own.map(|p| (p.x, 1)));
     }
 
     /// What's known behind `i`.
-    fn step(&mut self, i: &Instr, sigs: &Sigs) {
+    pub(super) fn step(&mut self, i: &Instr, sigs: &Sigs) {
         uses(i, sigs, &mut |u, x| {
             if u == Use::Gives {
                 self.less(x, 1);
@@ -293,6 +299,22 @@ struct Entries<'a> {
     names: &'a Names<'a>,
     sigs: &'a Sigs<'a>,
     at: FxMap<JoinPointId, Known>,
+}
+
+/// What's known where each join point of `b`, a function's body, is entered, where `known` is at its start.
+pub(super) fn entries(
+    names: &Names,
+    sigs: &Sigs,
+    b: &FnBody,
+    known: Known,
+) -> FxMap<JoinPointId, Known> {
+    let mut to = Entries {
+        names,
+        sigs,
+        at: FxMap::default(),
+    };
+    to.walk(b, known);
+    to.at
 }
 
 impl Entries<'_> {
@@ -542,7 +564,12 @@ impl Taking<'_> {
                 let (j, f) = (self.numbers.jp(), self.numbers.var());
                 out.push(Instr::Jdecl(j, Vec::new(), rest));
                 out.push(Instr::Vdecl(f, IrType::UInt8, Expr::IsShared(x)));
-                let term = asks(j, f, x, &takes, counts);
+                let jump = |instrs| FnBody {
+                    instrs,
+                    term: Terminal::Jmp(j, Vec::new()),
+                };
+                let alone = takes.iter().map(|t| Instr::Set(x, t.i, Arg::Erased));
+                let term = asks(f, jump(alone.collect()), jump(counts.to_vec()));
                 self.places.sites.push(Site { j, x, takes });
                 return FnBody { instrs: out, term };
             }
@@ -576,27 +603,25 @@ impl Taking<'_> {
     }
 }
 
-/// `case f of | false → set x[i] := ◾ …; jmp j | true → inc y …; jmp j`.
-fn asks(j: JoinPointId, f: VarId, x: VarId, takes: &[Take], counts: &[Instr]) -> Terminal {
-    let way = |name: &str, cidx, instrs: Vec<Instr>| {
+/// `case x of | false → no | true → yes`.
+pub(super) fn asks(x: VarId, no: FnBody, yes: FnBody) -> Terminal {
+    let way = |name, cidx, b| {
         let bit = CtorInfo {
-            name: Name::from_dotted(name),
+            name: Name::from(name),
             cidx,
             size: 0,
             usize: 0,
             ssize: 0,
         };
-        let term = Terminal::Jmp(j, Vec::new());
-        Alt::Ctor(bit, FnBody { instrs, term })
+        Alt::Ctor(bit, b)
     };
-    let alone = takes.iter().map(|t| Instr::Set(x, t.i, Arg::Erased));
     Terminal::Case {
         tid: answer(),
-        x: f,
+        x,
         x_ty: IrType::UInt8,
         alts: vec![
-            way("Bool.false", 0, alone.collect()),
-            way("Bool.true", 1, counts.to_vec()),
+            way(name!("Bool.false"), 0, no),
+            way(name!("Bool.true"), 1, yes),
         ],
     }
 }
@@ -634,15 +659,10 @@ pub fn take(d: &Decl, sigs: &Sigs, may: &dyn Fn(u32) -> bool) -> Option<(Decl, P
     }
     let mut known = Known::default();
     known.params(params);
-    let mut entries = Entries {
-        names: &code,
-        sigs,
-        at: FxMap::default(),
-    };
-    entries.walk(body, known.clone());
+    let entries = entries(&code, sigs, body, known.clone());
     let mut t = Taking {
         sigs,
-        entries: entries.at,
+        entries,
         numbers: Numbers::after(params, body),
         may: &|k| counts.found.contains(&k) && may(k),
         before: 0,

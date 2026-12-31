@@ -886,8 +886,13 @@ fn platform_version_and_io_error_entries_answer() {
         ] {
             kind(of, 19, Some(b"f.txt"), "Unknown system error -8");
         }
+        // (macOS has a number for that, and libuv no other there)
+        #[cfg(target_os = "macos")]
+        let of_no_such_type = -libc::EFTYPE;
+        #[cfg(not(target_os = "macos"))]
+        let of_no_such_type = -4028;
         kind(
-            lean_decode_uv_error(-4028, name),
+            lean_decode_uv_error(of_no_such_type, name),
             7,
             None,
             "inappropriate file type or format",

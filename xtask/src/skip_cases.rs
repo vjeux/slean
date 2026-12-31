@@ -45,9 +45,11 @@ pub const USAGE: &str = "  skip-cases [--toolchain DIR] [--stock DIR] [--filter 
       modules kept wrongly.
 ";
 
-/// How often stock Lean runs a module again that's said to vary by itself, until it says something else ([`Comes::Varies`]). (Once was too few: on Dec 30, 2026, three of five
-/// checks were wrong by that, two beside others and one alone.)
+/// How often stock Lean runs a module again that's said to vary by itself, until it says something else ([`Comes::Varies`]); and how often slean's Lake builds it to see. (Once was too few: on
+/// Dec 30, 2026, three of five checks were wrong by that, two beside others and one alone.)
 const TRIES: usize = 20;
+/// Such a module came out as before, so nothing could be found.
+const SAME: &str = "it says the same each time, so it shows nothing";
 
 /// What comes of the last module.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -241,6 +243,11 @@ fn differs(before: &Left, now: &Left) -> Option<String> {
     }
 }
 
+/// Whether slean gives a program the file at `path`, one of a module's, where the disk has none of that name.
+pub(crate) fn is_served(path: &Path) -> bool {
+    slean_pack::adapter::held_part_pack(path).is_some()
+}
+
 /// Why the last module of the case, which slean has built in `slean`'s directory, runs again after the edit, if it
 /// does.
 fn why_again(
@@ -294,7 +301,7 @@ fn why_again(
         Some(callers.back_from(changed, is_it).is_err())
     };
     let given = slean.a_lean();
-    let moved = || record.moved(&slean.dir, &|name| given.variable(name));
+    let moved = || record.moved(&slean.dir, &|name| given.variable(name), &is_served);
     Ok(changes::why_again(&record, below, elsewhere, comes_to).or_else(moved))
 }
 
@@ -410,6 +417,8 @@ pub(crate) struct Package<'a> {
     pub requires: &'a [(&'a str, String)],
     /// Whether its builds write Lake's artifact cache, and if they do, whether each module gets all of its files back from there (`restoreAllArtifacts`).
     pub cache: Option<bool>,
+    /// A directory that the library `needs`, if it does.
+    pub needs: Option<&'a str>,
 }
 
 impl Package<'_> {
@@ -421,10 +430,14 @@ impl Package<'_> {
         let requires = (self.requires.iter())
             .map(|(name, dir)| format!("\n[[require]]\nname = \"{name}\"\npath = \"{dir}\"\n"));
         let Package { name, lib, .. } = self;
+        let needs = self.needs.map(|dir| {
+            format!("needs = [\"needed\"]\n\n[[input_dir]]\nname = \"needed\"\npath = \"{dir}\"\ntext = true\n")
+        });
         format!(
-            "name = \"{name}\"\ndefaultTargets = [\"{lib}\"]\nallowImportAll = true\n{}\n[[lean_lib]]\nname = \"{lib}\"\nroots = [{}]\n{}",
+            "name = \"{name}\"\ndefaultTargets = [\"{lib}\"]\nallowImportAll = true\n{}\n[[lean_lib]]\nname = \"{lib}\"\nroots = [{}]\n{}{}",
             cache.unwrap_or_default(),
             roots.join(", "),
+            needs.unwrap_or_default(),
             requires.collect::<String>()
         )
     }
@@ -438,7 +451,7 @@ const NEVER: &str = "none-again";
 const NEXT: &str = "--- the next build";
 
 /// The lakefile of `of` in Lean, with a script that builds it several times in one process: each argument is a directory whose files it puts in the
-/// place of the project's before it builds.
+/// place of the project's before it builds. (In the directory that the library needs there's nothing else then.)
 pub(crate) fn lakefile_in_lean(of: &Package<'_>) -> String {
     let cache = (of.cache)
         .map(|all| format!("\n  enableArtifactCache := true\n  restoreAllArtifacts := {all}"))
@@ -448,6 +461,14 @@ pub(crate) fn lakefile_in_lean(of: &Package<'_>) -> String {
         .map(|(name, dir)| format!("require «{name}» from \"{dir}\"\n"))
         .collect::<String>();
     let Package { name, lib, .. } = of;
+    let dir = of.needs.unwrap_or("nothing");
+    let (needed, needs) = match of.needs {
+        Some(dir) => (
+            format!("input_dir needed where\n  path := \"{dir}\"\n  text := true\n"),
+            "\n  needs := #[needed]",
+        ),
+        None => (String::new(), ""),
+    };
     format!(
         "import Lake
 open Lake DSL System
@@ -456,10 +477,10 @@ package «{name}» where
   allowImportAll := true{cache}
 
 {requires}
-
+{needed}
 @[default_target]
 lean_lib «{lib}» where
-  roots := #[{}]
+  roots := #[{}]{needs}
 
 script builds (dirs) do
   let some lib ← findLeanLib? `{lib} | return 1
@@ -470,8 +491,13 @@ script builds (dirs) do
       unless ← file.isDir do
         let to : FilePath := (file.toString.drop (dir.length + 1)).toString
         let text ← IO.FS.readFile file
-        unless (← to.pathExists) && (← IO.FS.readFile to) == text do
+        let is_so ← if ← to.pathExists then pure ((← IO.FS.readFile to) == text) else pure false
+        unless is_so do
           IO.FS.writeFile to text
+    if ← FilePath.pathExists \"{dir}\" then
+      for file in ← FilePath.walkDir \"{dir}\" do
+        unless ← (FilePath.mk dir / file).pathExists do
+          IO.FS.removeFile file
     built ← try discard <| runBuild lib.leanArts.fetch; pure true catch _ => pure false
   return if built then 0 else 1
 ",
@@ -702,10 +728,12 @@ fn outputs(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(all)
 }
 
-/// The files of the project's modules in `dir` that are in the making, or were when their build was stopped.
+/// The files of the project's modules in `dir` that are in the making, or were when their build was stopped: a module's old pack among them, which is
+/// aside while the new one is made (`X.slean.last`). A build that's stopped right after it has put the new one in place leaves that; nobody goes by it, and the
+/// module's next build takes it away. (1.29.0 of Lean 4.34.1: one of 1,287 builds.)
 fn in_the_making(dir: &Path) -> Result<BTreeSet<String>, String> {
     let mut files = outputs(dir)?;
-    files.retain(|f, _| slean_pack::made_of::is_in_the_making(f));
+    files.retain(|f, _| slean_pack::made_of::is_in_the_making(f) || f.ends_with(".slean.last"));
     Ok(files.into_keys().collect())
 }
 
@@ -764,6 +792,7 @@ fn wrong_in_lake(
         roots: &modules,
         requires: &[],
         cache,
+        needs: None,
     };
     std::fs::write(dir.join("lakefile.toml"), package.lakefile()).map_err(|e| at(dir, e))?;
     let [lake, cached] = [".lake", "cache"].map(|d| dir.join(d));
@@ -838,6 +867,7 @@ fn wrong_in_one_process(case: &Case, slean: &Path, dir: &Path) -> Result<Option<
         roots: &modules,
         requires: &[],
         cache: None,
+        needs: None,
     };
     std::fs::write(dir.join("lakefile.lean"), lakefile_in_lean(&package))
         .map_err(|e| at(dir, e))?;
@@ -886,6 +916,7 @@ fn wrong_over_a_pack(case: &Case, slean: &Path, dir: &Path) -> Result<Option<Str
             roots: &roots,
             requires: &requires,
             cache: None,
+            needs: None,
         };
         let to = dir.join(name);
         std::fs::create_dir_all(&to).map_err(|e| at(&to, e))?;
@@ -936,6 +967,7 @@ fn wrong_where_it_is_seen_to(
         roots: &modules,
         requires: &[],
         cache: None,
+        needs: None,
     };
     std::fs::write(dir.join("lakefile.toml"), package.lakefile()).map_err(|e| at(dir, e))?;
     let write = |files: &Files| {
@@ -991,7 +1023,7 @@ fn wrong_where_it_is_seen_to(
         Some(m) if counts && !found && varies(m) => None,
         _ if case.comes == Comes::Varies => match (found, another) {
             (true, _) => Some(format!("LAKE CALLS IT WRONG that it varies: {}", back.said)),
-            (false, None) => Some("it says the same each time, so it shows nothing".to_string()),
+            (false, None) => Some(SAME.to_string()),
             (false, Some(_)) => None,
         },
         Some(m) if !found => Some(format!(
@@ -1031,6 +1063,7 @@ fn wrong_where_many_share(
         roots: &roots,
         requires: &[],
         cache: None,
+        needs: None,
     };
     let same = dir.join("Same");
     std::fs::create_dir_all(&same).map_err(|e| at(&same, e))?;
@@ -1183,7 +1216,17 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let seen_to = par_map(&all, jobs, |(i, case)| {
         let dir = out.join(format!("{i}/seen-to"));
-        let wrong = || wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some);
+        let once = || {
+            let _ = std::fs::remove_dir_all(&dir);
+            wrong_where_it_is_seen_to(case, &slean, &dir).unwrap_or_else(Some)
+        };
+        // (by a project from nothing each time: once a module was seen to vary, its record says so, and it's never compared again)
+        let wrong = || {
+            (0..TRIES)
+                .map(|_| once())
+                .find(|how| how.as_deref() != Some(SAME))
+        };
+        let wrong = || wrong().unwrap_or_else(|| Some(SAME.to_string()));
         (!args.has("blind")).then(wrong).flatten()
     });
     let sharing = par_map(&all, jobs, |(i, case)| {
@@ -1242,13 +1285,14 @@ mod tests {
             }
         };
         let new = of(&["M.slean"]);
-        let made = "M.slean.1191094db1ac6342.part";
-        let its = of(&["M.slean", made]);
-        let left = in_the_making(&dir).unwrap();
+        for made in ["M.slean.1191094db1ac6342.part", "M.slean.last"] {
+            let its = of(&["M.slean", made]);
+            let left = in_the_making(&dir).unwrap();
+            assert_eq!(left, BTreeSet::from([format!("lib/lean/P/{made}")]));
+            assert!(its.differs(&new, &[], true).is_some());
+            assert_eq!(its.without(&left).differs(&new, &[], true), None);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(left, BTreeSet::from([format!("lib/lean/P/{made}")]));
-        assert!(its.differs(&new, &[], true).is_some());
-        assert_eq!(its.without(&left).differs(&new, &[], true), None);
     }
 
     /// spec 043 FR34: a file's cases, each with its modules and its edit.

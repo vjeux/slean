@@ -15,6 +15,7 @@ use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name, initialized_by};
 use crate::types::{Callable, Decl};
+use cranelift_object::object::read::ExportTarget;
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
@@ -42,8 +43,51 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// The names in C that the DLL `path` has from those DLLs whose names `of` is true of.
+#[cfg(windows)]
+pub fn imported(path: &Path, of: impl Fn(&str) -> bool) -> Result<BTreeSet<String>, String> {
+    use object::read::{NameOrOrdinal, Object as _};
+    let why = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let data = slean_olean::archive::map_readonly(path).ok_or_else(|| why(&"cannot be mapped"))?;
+    let file = object::File::parse(&*data).map_err(|e| why(&e))?;
+    let mut names = BTreeSet::new();
+    for import in file.imports().map_err(|e| why(&e))? {
+        let import = import.map_err(|e| why(&e))?;
+        if let NameOrOrdinal::Name(name) = import.name()
+            && std::str::from_utf8(import.library()).is_ok_and(&of)
+            && let Ok(name) = std::str::from_utf8(name)
+        {
+            names.insert(name.to_string());
+        }
+    }
+    Ok(names)
+}
+
 /// The names in C, those that `wanted` is true of, under which others find something in the shared library `path`.
 pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    exports(path, |name, _| {
+        if wanted(name) {
+            names.push(name.to_string());
+        }
+    })?;
+    Ok(names)
+}
+
+/// The name in C under which others find what's at `at` in the shared library `path`: an address there as its file has them.
+pub fn name_at(path: &Path, at: usize) -> Result<String, String> {
+    let mut found = None;
+    let at = ExportTarget::Address { address: at as u64 };
+    exports(path, |name, is| {
+        if is == at {
+            found = Some(name.to_string());
+        }
+    })?;
+    found.ok_or_else(|| format!("{}: nothing has a name at {at:?}", path.display()))
+}
+
+/// Tells `each` of the names in C under which others find something in the shared library `path`, with where that is.
+fn exports(path: &Path, mut each: impl FnMut(&str, ExportTarget<'_>)) -> Result<(), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{NameOrOrdinal, Object};
     let of = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
@@ -54,7 +98,6 @@ pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec
         // (the dynamic linker needs no section's header, and this does)
         return Err(of(&"nothing says which names it has"));
     }
-    let mut names = Vec::new();
     for e in file.exports().map_err(|e| of(&e))? {
         let e = e.map_err(|e| of(&e))?;
         if let NameOrOrdinal::Name(name) = e.name()
@@ -64,12 +107,10 @@ pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec
                 BinaryFormat::MachO => name.strip_prefix('_').unwrap_or(name),
                 _ => name,
             };
-            if wanted(name) {
-                names.push(name.to_string());
-            }
+            each(name, e.target());
         }
     }
-    Ok(names)
+    Ok(())
 }
 
 /// The modules a plugin's code comes from, read from the module initializers it calls
@@ -90,7 +131,7 @@ fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> 
 }
 
 fn and_all_of_leans(modules: &mut Vec<Name>, search_path: &[PathBuf]) {
-    let there = crate::name::LEANS.map(Name::from).into_iter();
+    let there = crate::name::all_of_leans();
     modules.extend(there.filter(|m| FileEnv::has_module(search_path, m)));
     modules.sort_by_cached_key(Name::to_string);
     modules.dedup();
@@ -296,6 +337,13 @@ fn initialized_modules(
 /// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
 pub const EXE_SHIM: &str = "SleanExeShim";
 
+/// Whether `file` is a program's shim, or its import library, by its name, which goes by what's in it.
+pub fn is_an_exe_shim(file: &Path) -> bool {
+    let name = file.file_name().unwrap_or_default().as_encoded_bytes();
+    let of_it = name.strip_prefix(EXE_SHIM.as_bytes());
+    of_it.is_some_and(|more| more.starts_with(b"_"))
+}
+
 /// The linker argument of an executable's shim library `file`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`), the file's
 /// name, which the executable needs beside it (spec 035 FR7, FR10).
 pub fn exe_shim_link_args(file: &str) -> Vec<String> {
@@ -344,7 +392,6 @@ pub fn build_exe_shim(
     };
     let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
     let lib = beside.join(&file);
-    slean_base::observe::mutate("write", &lib);
     let work = slean_olean::archive::PrivateDir::new();
     let work = work.map_err(|e| format!("a directory for {what}'s objects: {e}"))?;
     let mut extra = if cfg!(windows) {
@@ -354,6 +401,10 @@ pub fn build_exe_shim(
     };
     extra.extend(link.iter().cloned());
     let objects = compile_objects(undefined, what, search_path, has, &name, work.path())?;
+    if objects.is_empty() {
+        return Ok(None);
+    }
+    slean_base::observe::mutate("write", &lib);
     // Linked there, and put beside the program where it's another one than stands there: a program that runs has its shim open, and
     // Windows lets nobody replace that.
     let made = work.path().join(&file);
@@ -426,6 +477,7 @@ fn lacked(
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
 /// whole (spec 035 FR10). A constant of the shim's own is data, which has its value before anything runs: nothing initializes a shim.
+/// None where nothing of what's lacked is of Lean's library: a library of the link that nobody read here can have it, and what none has the linker names.
 pub fn compile_objects(
     undefined: &[String],
     what: &str,
@@ -437,8 +489,9 @@ pub fn compile_objects(
     let (wanted, inits) = lacked(undefined, has);
     let roots = searched_modules(undefined, &wanted, search_path);
     if roots.is_empty() {
+        let all: Vec<_> = wanted.iter().chain(&inits).collect();
         return Err(format!(
-            "{what}: imports {wanted:?}, but no module the search path has"
+            "{what}: imports {all:?}, but no module of Lean's is in {search_path:?}"
         ));
     }
     let env = FileEnv::open_modules(&roots, search_path)?;
@@ -454,9 +507,7 @@ pub fn compile_objects(
         .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
     if decls.is_empty() && initialized.is_empty() {
-        return Err(format!(
-            "{what}: imports {wanted:?}, none of them the toolchain's"
-        ));
+        return Ok(Vec::new());
     }
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {

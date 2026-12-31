@@ -1,7 +1,7 @@
 //! What Lean code reaches outside Lean, told to those who record it: the command being elaborated (spec 043
 //! FR3, [`set_effect_hook`]) and the plan of a `lake build` (spec 031 FR106, [`Outside`]). Std only.
 
-use slean_base::file::FileId;
+use slean_base::file::Seen;
 use slean_base::observe::Event;
 use std::path::Path;
 
@@ -216,14 +216,14 @@ impl Outside {
     /// What the file at `path` is before the caller reads it by itself, for [`Outside::is_read`]. Nobody is asked if nobody hears of it: an import
     /// reads thousands of files.
     pub fn before_a_read(&self, path: &Path) -> BeforeARead {
-        BeforeARead(self.is_told().then(|| FileId::at(path, true)))
+        BeforeARead(self.is_told().then(|| Seen::at(path, true)))
     }
 
     /// It's the file at `path`, which was read since `before`. (If nobody was to hear of it then, whoever does by now hears that nothing is known.)
     pub fn is_read(self, path: &Path, before: BeforeARead) {
-        if let BeforeARead(Some(stamp)) = before {
+        if let BeforeARead(Some(is)) = before {
             let path = path.as_os_str().as_encoded_bytes();
-            self.is(|| Event::Read { path, stamp });
+            self.is(|| Event::Read { path, is });
         }
     }
 
@@ -231,7 +231,7 @@ impl Outside {
     fn asked() -> Option<&'static Asked> {
         ASKED
             .get()
-            .filter(|_| matches!(OWN.get(), Own::No | Own::ForLean))
+            .filter(|_| matches!(OWN.get(), Own::No | Own::ForLean(_)))
     }
 
     /// It is `event`, which a plan holds.
@@ -256,22 +256,32 @@ impl Outside {
 }
 
 /// What a file was before somebody read it, or that it wasn't asked ([`Outside::before_a_read`]).
-pub struct BeforeARead(Option<Option<FileId>>);
+pub struct BeforeARead(Option<Seen>);
 
 /// The plan hears of something at `at` of which nothing is known.
 fn unknown(at: &'static core::panic::Location<'static>) {
-    if slean_base::observe::on() && OWN.get() == Own::No {
+    if slean_base::observe::on() && matches!(OWN.get(), Own::No | Own::ForLean(_)) {
         slean_base::observe::emit(&Event::Unknown { at });
     }
 }
 
+/// The run is told: nobody knows of what it was that it reached.
 impl Drop for Outside {
     fn drop(&mut self) {
         unknown(self.0);
-        if let Some(asked) = ASKED.get().filter(|_| OWN.get() == Own::No) {
+        if let Some(asked) = Outside::asked() {
             (asked.outside)(None);
         }
     }
+}
+
+/// What slean's own code tells the Lean code that asked it something, of the metadata of a file at which it looks for that: never its times.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Told {
+    /// Whether there's something, and of which kind.
+    Kind,
+    /// The same, and where there's no metadata, the system's word why.
+    KindOrWhy,
 }
 
 /// Whose call this thread's one of a function of the runtime is.
@@ -280,8 +290,8 @@ enum Own {
     /// Lean code's.
     #[default]
     No,
-    /// slean's, for the Lean code that called it ([`for_lean`]).
-    ForLean,
+    /// slean's, for the Lean code that called it, which is told so much of it ([`for_lean`]).
+    ForLean(Told),
     /// slean's ([`own`]).
     Slean,
     /// slean's, about a file that nobody else hears of ([`for_nobody`]).
@@ -304,10 +314,18 @@ pub fn own<T>(f: impl FnOnce() -> T) -> T {
     as_the_call_of(Own::Slean, f)
 }
 
-/// The same for the Lean code that called slean's: what the function says it saw, that code saw. What it does not say,
-/// nobody sees: the time a file was last read, which comes with its metadata (reading the file moves it).
-pub fn for_lean<T>(f: impl FnOnce() -> T) -> T {
-    as_the_call_of(Own::ForLean, f)
+/// The same for the Lean code that called slean's, and that's `told` so much of a file's metadata: what the function says it saw, that code saw, and what it saw
+/// without a word of what it was, as well. (Until Dec 30, 2026 that was dropped here: a module that had tried to read `f/x`, where `f` is a file, had nothing of it in its record, and stayed as it was once `f` was a directory.)
+pub fn for_lean<T>(told: Told, f: impl FnOnce() -> T) -> T {
+    as_the_call_of(Own::ForLean(told), f)
+}
+
+/// What Lean code learns of a file's metadata by the call at hand, if that's not all of it.
+pub(crate) fn told_alone() -> Option<Told> {
+    match OWN.get() {
+        Own::ForLean(told) => Some(told),
+        _ => None,
+    }
 }
 
 /// spec 043 FR3, FR34: `f`, what slean's own code does with a temporary file that it makes and takes away again (a solver's), and of which it tells nobody
@@ -356,8 +374,15 @@ fn as_the_call_of<T>(whose: Own, f: impl FnOnce() -> T) -> T {
 
 /// The time `path` was last read was given to the caller, with the rest of its metadata.
 pub(crate) fn accessed(path: &[u8], follow: bool, at: (i64, i64)) {
-    if slean_base::observe::on() && OWN.get() == Own::No {
-        slean_base::observe::emit(&Event::Accessed { path, follow, at });
+    if OWN.get() != Own::No {
+        return;
+    }
+    let event = Event::Accessed { path, follow, at };
+    if slean_base::observe::on() {
+        slean_base::observe::emit(&event);
+    }
+    if let Some(asked) = Outside::asked() {
+        (asked.outside)(Some(&event));
     }
 }
 

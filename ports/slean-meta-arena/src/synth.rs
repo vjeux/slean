@@ -115,8 +115,12 @@ impl Instance {
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
 pub trait SynthHost: ArenaCtx {
     /// `synthInstanceCore?` starts: `Environment.markRecordingStart`, from which Lean logs the
-    /// changes to declarations an answer may rest on (a definition made reducible, say).
-    fn query_starts(chk: &mut Checker<'_, Self>);
+    /// changes to declarations an answer may rest on (a definition made reducible, say). From here on what's
+    /// read is recorded (`isRecordingDeps`): whether it was before.
+    fn query_starts(chk: &mut Checker<'_, Self>) -> bool;
+
+    /// It ends, however: what's read is recorded as it was before.
+    fn query_ends(chk: &mut Checker<'_, Self>, recorded: bool);
 
     /// `SynthInstance.checkSystem`: an interrupt, or the query's heartbeat budget
     /// (`synthInstance.maxHeartbeats`), its native steps counted deterministically.
@@ -2477,9 +2481,10 @@ pub fn synth_instance_core<C: SynthHost>(
     // it ends (`finally`).
     let outer_reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(0);
-    C::query_starts(chk);
+    let recorded = C::query_starts(chk);
     let ty = inst(chk, ty);
     let r = Query::prepare(chk, ty, max_result_size).and_then(|q| answer(chk, &q));
+    C::query_ends(chk, recorded);
     chk.ctx
         .set_recorded_reads(outer_reads | chk.ctx.recorded_reads());
     r

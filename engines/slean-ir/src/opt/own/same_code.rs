@@ -1852,7 +1852,9 @@ fn compare(
     // (the check says no to an object in the frame)
     let frame = FxSet::default();
     let me = sigs(old.name());
-    let (untouched, held) = me.map_or(Default::default(), |s| (s.untouched, s.held));
+    let (untouched, held) = me.map_or(Default::default(), |s| {
+        (s.untouched.clone(), s.held.clone())
+    });
     let (was, is) = (
         Checker::new(old, &frame, sigs, Second::Are(&frame))?,
         Checker::new(new, &frame, sigs, Second::Are(&frame))?,
@@ -2028,7 +2030,7 @@ mod tests {
                 false => TObject,
             };
             let borrow = !number && f != "C.take";
-            Some(Sig {
+            Some(Rc::new(Sig {
                 params: takes.map(|x| param(x, borrow, ty.clone())).collect(),
                 untouched: Vec::new(),
                 c: false,
@@ -2040,8 +2042,9 @@ mod tests {
                     default: None,
                 }),
                 on_array: None,
+                c_fn: None,
                 counted: false,
-            })
+            }))
         };
         let granted = |f: &Name| Granted {
             alone: f.to_string().starts_with("C."),

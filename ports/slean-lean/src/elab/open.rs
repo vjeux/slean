@@ -34,8 +34,8 @@ type Res<T> = Result<T, Exception>;
 /// `modifyEnv`, `MonadExcept` (which exceptions `try … catch` hands to its handler) and
 /// `MonadResolveName`.
 pub trait OpenDeclM<'a>: LogM<'a> + InfoTreeM {
-    /// `modifyEnv f`, the environment moved out of the state: `f` changes in place what nothing else holds.
-    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment);
+    /// `modifyEnv f`.
+    fn modify_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment);
     /// Whether the monad's `try … catch` hands `ex` to its handler.
     fn catches(&self, ex: &Exception) -> bool;
     fn get_curr_namespace(&mut self) -> Name;
@@ -487,19 +487,9 @@ fn check_ambiguous_open<'a, M: OpenDeclM<'a>>(
 
 /// `activateScoped namespaceName`: every scoped environment extension's entries of the namespace
 /// activated.
-fn activate_scoped<'a, M: OpenDeclM<'a>>(m: &mut M, ns: &Name) -> Res<()> {
-    let exts = lean_obj::monad::LeanRef::<LArray<lean_obj::Obj>>::new(
-        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("scopedEnvExtensionsRef is an IO.Ref")
-    .get();
-    for ext in exts.iter() {
-        let ext = Value::from_obj(ext.clone());
-        m.update_env(|env| crate::env::scoped_env_extension::activate_scoped(ext, env, ns.clone()));
-    }
-    Ok(())
+fn activate_scoped<'a, M: OpenDeclM<'a>>(m: &mut M, ns: &Name) {
+    use crate::env::scoped_env_extension::{activate_scoped, over_all};
+    m.modify_env(|env| over_all(env, |ext, env| activate_scoped(ext, env, ns.clone())));
 }
 
 /// `addConstInfo stx n`: the constant `n` (at its own universe parameters, `getConstVal`) as a
@@ -672,7 +662,7 @@ pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Res<List
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
                 add_open_decl(&mut st, OpenDecl::simple(ns.clone(), List::nil()));
-                activate_scoped(m, ns)?;
+                activate_scoped(m, ns);
             }
         }
     } else if is("openScoped") {
@@ -680,7 +670,7 @@ pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Res<List
             let resolved = resolve_namespace(m, &st, &ns)?;
             check_ambiguous_open(m, &st, &ns, &resolved)?;
             for ns in resolved.iter() {
-                activate_scoped(m, ns)?;
+                activate_scoped(m, ns);
             }
         }
     } else if is("openOnly") {
@@ -699,7 +689,7 @@ pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(m: &mut M, stx: &Syntax) -> Res<List
         let ns_stx = &a(0);
         let ns = resolve_unique_namespace(m, &st, ns_stx)?;
         check_ambiguous_open(m, &st, ns_stx, &List::from_vec(vec![ns.clone()]))?;
-        activate_scoped(m, &ns)?;
+        activate_scoped(m, &ns);
         let ids = args(&a(2));
         for id in &ids {
             let decl_name = resolve_id(m, &st, &ns, id)?;
@@ -762,7 +752,7 @@ pub fn resolve_name_using_namespaces<'a, M: OpenDeclM<'a>>(
 // The callers' monads
 
 impl<'a> OpenDeclM<'a> for CommandM<'a> {
-    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+    fn modify_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
         crate::elab::log::modify_env(self, f);
     }
     fn catches(&self, ex: &Exception) -> bool {
@@ -788,7 +778,7 @@ impl<'a> OpenDeclM<'a> for CommandM<'a> {
 /// `CoreM`'s instances, as Lean lifts them to `TermElabM` and `TacticM`; `modifyEnv` is `MetaM`'s
 /// (its caches reset).
 impl<'a, T: TraceM<'a>> OpenDeclM<'a> for T {
-    fn update_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
+    fn modify_env(&mut self, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
         self.modify_env_m(f);
     }
     fn catches(&self, ex: &Exception) -> bool {

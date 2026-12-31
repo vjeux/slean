@@ -1,15 +1,17 @@
-import TasksAsLeans.Line
+import TasksAsLeans.Ring
 
 /-!
 # What's proved, and what isn't
 
-`AsOfficial`: for any program, any number of workers from one on, and any fair run with slean's task manager (`Line.lean`) there's a fair run with official Lean's (`Official.lean`) that
+`AsOfficial`: for any program, any number of workers from one on, and any fair run with slean's task manager (`Ring.lean`) there's a fair run with official Lean's (`Official.lean`) that
 goes through the same memories in the same order, from the start to the end of the process. All output and every exit code is memory. And the main thread ends in the one if and only
 if it does in the other: so no program hangs with slean's alone (`AsOfficial.ends`). `Theorem.lean` proves it (`as_official`).
 
 **It's proved of two models.** That they do what the two programs do is by reading them side by side: Lean can't check that. So who wants to know whether it's true reads `Official.lean`
-beside Lean's C++, `Line.lean` beside slean's `task.rs`, and this file; all other files are the proof, which Lean checks. `Line.lean` has a table of the functions that it was read
-against, and `cargo xtask proof-check` turns red when one of them changes. `Main.lean` runs both models on small programs, for whoever changes one of them.
+beside Lean's C++; `Line.lean` beside slean's `task.rs`, for what a thread's step does, and `Ring.lean` beside `task_queue.rs`, for what comes of what it hands in; the heads of these, which say what's one step; and
+this file. All other files are the proof, which Lean checks. `Line.lean` and `Ring.lean` have tables of the functions that they were read against, and `cargo xtask proof-check` turns red when one of them changes.
+`Main.lean` runs the models on small programs, for whoever changes one of them, and `RingMain.lean` does that with the queue's single accesses. `PoolMain.lean` does it with those of the workers' pool, which is in neither model: that each task that has begun gets
+a thread is `proofs/TaskWakeups.lean`'s.
 
 **These things aren't in the models, so the theorem says nothing of them:**
 
@@ -51,18 +53,29 @@ def Official.start (n : Nat) (mem : M) (main : L) : State M L V :=
   { mem, max := n, threads := fun i => if i = 0 then some { frames := [.runs none main] } else none }
 def Line.start (n : Nat) (mem : M) (main : L) : LSt M L V :=
   { mem, max := n, threads := fun i => if i = 0 then some { frames := [.runs none main] } else none }
+def Ring.start (n : Nat) (mem : M) (main : L) : RSt M L V := { s := Line.start n mem main, c := { places := n } }
+
+/-- What anybody can see of a state: the memory, and whether the main thread is over. -/
+class Seen (S : Type) (M : outParam Type) where
+  mem : S → M
+  over : S → Prop
+
+instance : Seen (State M L V) M := ⟨fun s => s.mem, fun s => (s.threads 0).isNone⟩
+instance : Seen (LSt M L V) M := ⟨fun s => s.mem, fun s => (s.threads 0).isNone⟩
+instance : Seen (RSt M L V) M := ⟨fun r => r.s.mem, fun r => (r.s.threads 0).isNone⟩
 
 /-- `theirs` goes through the memories that `ours` goes through, in the same order, and through no other ones; and the main thread ends in the one if and only if it does in the other.
-The step `k` of slean's is where official Lean's run has got to at `f k`. -/
-structure Same {P : Prog M L V} {S : LSt M L V} {S' : State M L V} (ours : Run (LSt M L V) Line.Who S (Line.moves P))
-    (theirs : Run (State M L V) Official.Who S' (Official.moves P)) (f : Nat → Nat) : Prop where
+Where `ours` is at the step `k`, `theirs` has got to at `f k`. -/
+structure Same {S S' W W' M : Type} [Seen S M] [Seen S' M] {a : S} {a' : S'} {moves : S → W → Option S} {moves' : S' → W' → Option S'}
+    (ours : Run S W a moves) (theirs : Run S' W' a' moves') (f : Nat → Nat) : Prop where
   begins : f 0 = 0
   order : ∀ k, f k ≤ f (k + 1)
   far : ∀ m, ∃ k, m ≤ f k
-  mem : ∀ k, (theirs.at_ (f k)).mem = (ours.at_ k).mem
-  /-- In between it's the memory before slean's step, and then the one after it. -/
-  between : ∀ k, ∃ m, f k ≤ m ∧ m ≤ f (k + 1) ∧ (∀ n, f k ≤ n → n < m → (theirs.at_ n).mem = (ours.at_ k).mem) ∧ ∀ n, m ≤ n → n ≤ f (k + 1) → (theirs.at_ n).mem = (ours.at_ (k + 1)).mem
-  main : ∀ k, ((theirs.at_ (f k)).threads 0).isNone ↔ ((ours.at_ k).threads 0).isNone
+  mem : ∀ k, Seen.mem (theirs.at_ (f k)) = Seen.mem (ours.at_ k)
+  /-- In between it's the memory before that step, and then the one after it. -/
+  between : ∀ k, ∃ m, f k ≤ m ∧ m ≤ f (k + 1) ∧ (∀ n, f k ≤ n → n < m → Seen.mem (theirs.at_ n) = Seen.mem (ours.at_ k)) ∧
+    ∀ n, m ≤ n → n ≤ f (k + 1) → Seen.mem (theirs.at_ n) = Seen.mem (ours.at_ (k + 1))
+  main : ∀ k, Seen.over (theirs.at_ (f k)) ↔ Seen.over (ours.at_ k)
 
 /-- **slean's manager does nothing that official Lean's couldn't.** For any program, any number of workers but 0 (then there's no manager at all) and any fair run with slean's manager there's
 a fair run with official Lean's that goes through the same memories in the same order (all output and every exit code is memory), and in which the
@@ -70,14 +83,14 @@ main thread ends if and only if it does here.
 
 The same runs, not the same likelihood: there are programs that hang with official Lean's manager only where a task is slow to begin, and slean's may be slow there more often. -/
 def AsOfficial : Prop :=
-  ∀ (M L V : Type) (P : Prog M L V) (n : Nat) (mem : M) (main : L) (ours : Run (LSt M L V) Line.Who (Line.start n mem main) (Line.moves P)), 0 < n → ours.Fair →
+  ∀ (M L V : Type) (P : Prog M L V) (n : Nat) (mem : M) (main : L) (ours : Run (RSt M L V) Ring.Who (Ring.start n mem main) (Ring.moves P)), 0 < n → ours.Fair →
     ∃ (theirs : Run (State M L V) Official.Who (Official.start n mem main) (Official.moves P)) (f : Nat → Nat), theirs.Fair ∧ Same ours theirs f
 
 /-- **No program hangs with slean's alone:** one whose main thread ends in every fair run with official Lean's manager ends in every fair run here. -/
 theorem AsOfficial.ends (h : AsOfficial) (P : Prog M L V) (n : Nat) (mem : M) (main : L) (pos : 0 < n)
     (always : ∀ theirs : Run (State M L V) Official.Who (Official.start n mem main) (Official.moves P), theirs.Fair →
       ∃ N, ∀ m, N ≤ m → ((theirs.at_ m).threads 0).isNone)
-    (ours : Run (LSt M L V) Line.Who (Line.start n mem main) (Line.moves P)) (fair : ours.Fair) : ∃ k, ((ours.at_ k).threads 0).isNone := by
+    (ours : Run (RSt M L V) Ring.Who (Ring.start n mem main) (Ring.moves P)) (fair : ours.Fair) : ∃ k, ((ours.at_ k).s.threads 0).isNone := by
   obtain ⟨theirs, f, fair', same⟩ := h M L V P n mem main ours pos fair
   obtain ⟨N, hN⟩ := always theirs fair'
   obtain ⟨k, hk⟩ := same.far N
@@ -86,8 +99,9 @@ theorem AsOfficial.ends (h : AsOfficial) (P : Prog M L V) (n : Nat) (mem : M) (m
 /-- **And no other memory:** whatever is so of every memory that official Lean's fair runs go through is so here. -/
 theorem AsOfficial.always (h : AsOfficial) (P : Prog M L V) (n : Nat) (mem : M) (main : L) (pos : 0 < n) (p : M → Prop)
     (always : ∀ theirs : Run (State M L V) Official.Who (Official.start n mem main) (Official.moves P), theirs.Fair → ∀ m, p (theirs.at_ m).mem)
-    (ours : Run (LSt M L V) Line.Who (Line.start n mem main) (Line.moves P)) (fair : ours.Fair) (k : Nat) : p (ours.at_ k).mem := by
+    (ours : Run (RSt M L V) Ring.Who (Ring.start n mem main) (Ring.moves P)) (fair : ours.Fair) (k : Nat) : p (ours.at_ k).s.mem := by
   obtain ⟨theirs, f, fair', same⟩ := h M L V P n mem main ours pos fair
-  rw [← same.mem k]; exact always theirs fair' _
+  have e : (theirs.at_ (f k)).mem = (ours.at_ k).s.mem := same.mem k
+  rw [← e]; exact always theirs fair' _
 
 end Tasks

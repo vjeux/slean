@@ -17,13 +17,16 @@ can have an object of which it has no byte. A test was red so, `what_other_threa
 
 | here | in the code | as read |
 |---|---|---|
-| `Taken.take` | `engines/slean-rt-core/src/given.rs` `Stretch::part` | `61233b3c` |
-| `Taken.below` | `engines/slean-rt-core/src/given.rs` `Stretch::taken` | `e8a568f3` |
+| `Taken.take` | `engines/slean-rt-core/src/given.rs` `Taken::next` | `f21c996a` |
+| `Taken.below` | `engines/slean-rt-core/src/given.rs` `Taken::bytes` | `2342ce12` |
+| the same, of memory that's the process's own | `engines/slean-rt-core/src/given.rs` `Stretch::part` | `4c8f92a5` |
+| the same, of what stays as it is once it's there (`for_good`): a new process shares that memory, and takes none of it | `engines/slean-rt-core/src/for_good.rs` `take` | `7b358d69` |
 | `Step.wrote`, `Step.says`, `Step.goes`, `Step.waits`, `Step.is_let` | `engines/slean-rt-core/src/given.rs` `make` | `8001dd21` |
-| `Step.locks`, `Step.flags`, `Step.looks`, `Step.copies` | `engines/slean-rt-core/src/given.rs` `before_a_fork` | `ee455368` |
+| `Step.locks`, `Step.flags`, `Step.looks`, `Step.copies` | `engines/slean-rt-core/src/given.rs` `before_a_fork` | `e61c8aff` |
 | `Step.ends` | `engines/slean-rt-core/src/given.rs` `after_a_fork` | `834f1620` |
 | what the new process has: the copies, each at the place of its own | `engines/slean-rt-core/src/given.rs` `in_the_new_process` | `db6dda1e` |
-| new memory for more: by whoever has the lock, so none comes while the process forks | `engines/slean-rt-core/src/given.rs` `take` | `08cb4610` |
+| new memory for more: by whoever has the lock, so none comes while the process forks | `engines/slean-rt-core/src/given.rs` `take` | `3d51c30c` |
+| these three are called around each `fork`, from before anything is made there on | `engines/slean-rt-core/src/given.rs` `knows_of_forks` | `8e4079a1` |
 
 What's taken for granted: the operations on `NEW` and `FORKING` have one order for all threads (`SeqCst`), and whoever finds in `NEW` what another one put there, or what came after it, has all that this one
 wrote before (each change of `NEW` is a `swap`). A lock is one thread's at a time. The C library calls the three functions around each `fork` (`pthread_atfork`); of a process that's made by a call of the

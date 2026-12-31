@@ -96,15 +96,11 @@ pub fn string_first_diff_pos(a: &LString, b: &LString) -> PosRaw {
 /// count, and a position inside a character counts that character).
 #[lean_obj::lean_export("String.Internal.offsetOfPosImpl", symbol = "lean_string_offsetofpos")]
 pub fn string_offset_of_pos_impl(s: LString, pos: PosRaw) -> Nat {
-    let t = s.as_str();
-    let n = match pos.byte_idx().to_u64() {
-        Some(p) => t
-            .char_indices()
-            .take_while(|&(b, _)| (b as u64) < p)
-            .count(),
-        None => t.chars().count(),
-    };
-    Nat::small(n)
+    let all = rt_string::characters(&s);
+    Nat::small(match pos.byte_idx().to_u64() {
+        Some(p) => all.take_while(|&(b, _)| (b as u64) < p).count(),
+        None => all.count(),
+    })
 }
 
 #[cfg(test)]

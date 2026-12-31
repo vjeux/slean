@@ -838,4 +838,31 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
             assert_eq!(gave.contains(&f.symbol()), not_always, "{}", f.symbol());
         }
     }
+    // spec 048 FR22: a length is told for what those functions take over and change that Lean declares beside it (`Array.size` for `Array.push`, `String.length` not).
+    let beside = |n: &Name| n.to_string().split('.').next().map(str::to_string);
+    let given = |d: &Decl| {
+        let objects = |p: &&Param| matches!(p.ty, IrType::Object | IrType::TObject);
+        d.params()
+            .iter()
+            .filter(objects)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let mut pairs = 0;
+    for (n, f, d) in named.values() {
+        let changes = matches!(f.counts(), Counts::Changes { .. });
+        let taken = given(d).first().is_some_and(|p| !p.borrow);
+        assert!(!changes || f.takes_a_length(), "{n}");
+        assert!(taken || !f.takes_a_length(), "{n}");
+        for (m, l, of) in named.values().filter(|(_, l, _)| l.tells_length()) {
+            assert!(matches!(&given(of)[..], [p] if p.borrow), "{m}");
+            // (one of them has two names, `ByteArray.usize` and `FloatArray.usize`)
+            let mut its = named.values().filter(|(_, k, _)| k == l);
+            let there = its.any(|(m, ..)| beside(m) == beside(n));
+            let tells = l.tells_length_for(*f);
+            assert_eq!(tells, f.takes_a_length() && there, "{m}, {n}");
+            pairs += usize::from(tells);
+        }
+    }
+    assert!(pairs > 30, "{pairs} pairs");
 }

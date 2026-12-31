@@ -278,8 +278,8 @@ impl Round<'_> {
             first.goes_on()?;
             self.more(5)?;
         } else {
-            // (what it was is put aside once that's decided, just before its `lean` runs)
-            let first = self.held("first", "More", "after", "/More.slean.last")?;
+            // (its setup file is written once that's decided, just before its `lean` runs)
+            let first = self.held("first", "More", "after", "/More.setup.json")?;
             self.dep(2)?;
             self.run(&["build", "Dep"])?;
             first.goes_on()?;

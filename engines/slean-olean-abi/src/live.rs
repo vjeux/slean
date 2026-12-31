@@ -77,7 +77,11 @@ pub fn set_catch(catch: Catch) {
 /// `o` is a live thunk.
 unsafe fn thunk_value(o: *mut lean_object) -> Result<*mut lean_object> {
     // SAFETY: the caller's.
-    let value = unsafe { (*lean_to_thunk(o)).m_value.load(Ordering::Acquire) };
+    let value = unsafe {
+        (*lean_to_thunk(slean_rt::session::thunk_of(o)))
+            .m_value
+            .load(Ordering::Acquire)
+    };
     let Some(catch) = CATCH.get().filter(|_| value.is_null()) else {
         // SAFETY: the caller's.
         return Ok(unsafe { lean_thunk_get(o) });
@@ -299,7 +303,8 @@ impl Shared for SeenByAll {
                 // (who hears of it asks for whom this thread works)
                 0..=LeanMaxCtorTag if slean_rt::observe::is_told_of(o) => None,
                 LeanThunk => {
-                    there((*lean_to_thunk(o)).m_value.load(Ordering::Acquire)).map(Node::Thunk)
+                    let its = lean_to_thunk(slean_rt::session::thunk_of(o));
+                    there((*its).m_value.load(Ordering::Acquire)).map(Node::Thunk)
                 }
                 LeanTask => {
                     there((*lean_to_task(o)).m_value.load(Ordering::Acquire)).map(Node::Task)

@@ -44,7 +44,7 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | `taken` | `engines/slean-olean-abi/src/import.rs` `taken` | `37c6fd41` |
 | the same: in order | `engines/slean-olean-abi/src/import.rs` `told` | `28c54e40` |
 | `Map.find` | `engines/slean-olean-abi/src/import.rs` `Map::cell` | `b7110c47` |
-| which entries a map has | `engines/slean-olean-abi/src/import.rs` `build_maps` | `6ca2d481` |
+| which entries a map has | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4ab738db` |
 | the same: of a file that runs beside others | `engines/slean-olean-abi/src/import.rs` `by_names` | `cf9a066e` |
 | the same: a module's constants | `engines/slean-olean-abi/src/import.rs` `constants` | `ffdfcc6d` |
 | the same: what `const2ModIdx` has, a module's constants first | `engines/slean-olean-abi/src/import.rs` `with_ir` | `dda84276` |

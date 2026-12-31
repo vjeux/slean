@@ -1,6 +1,6 @@
 # $100 Soundness Bug Bounty ($2,000 Pool)
 
-I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or anything else that is false, or hide a cheat axiom) when official Lean 4 rejects it — up to **20 distinct bugs ($2,000 total)**. The first 10 are taken; on December 23, 2026, I extended the bounty by another 10.
+I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or anything else that is false, or hide a cheat axiom) when official Lean 4 rejects it — up to **20 distinct bugs ($2,000 total)**. 13 are taken, so 7 are left. (On December 23, 2026, when the first 10 were taken, I extended the bounty by another 10.)
 
 ## How to qualify ($100)
 

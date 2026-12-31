@@ -18,6 +18,7 @@ pub(crate) struct TestCtx {
 }
 
 impl ReduceCtx for TestCtx {
+    type Object = (&'static str, u32);
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = false;
     const META_LEVELS: bool = true;

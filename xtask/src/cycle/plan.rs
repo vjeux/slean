@@ -60,9 +60,9 @@ pub(crate) struct Row {
     pub round: bool,
 }
 
-/// What the checks need that not every machine has: directories of the oracle's, which it would have to download, or that official Lean built; each with the checks that go by
-/// it, by what their names hold.
-pub(crate) const NEEDS: [(&str, &[&str]); 3] = [
+/// What the checks need that not every machine has: directories of the oracle's, which it would have to download, or that official Lean built, and the sources of Rust's own library; each with the checks that
+/// go by it, by what their names hold.
+pub(crate) const NEEDS: [(&str, &[&str]); 4] = [
     (
         "src/mathlib4",
         &[
@@ -74,6 +74,7 @@ pub(crate) const NEEDS: [(&str, &[&str]); 3] = [
     ),
     ("mathlib-modules", &["mathlib-edit-check"]),
     ("src/lean-bench", &["oracle edits", "oracle heartbeats"]),
+    ("rust-src", &["session-stress --tsan"]),
 ];
 
 impl Row {
@@ -1334,7 +1335,12 @@ mod tests {
         for (name, has) in [
             (
                 "m0",
-                &["src/mathlib4", "mathlib-modules", "src/lean-bench"][..],
+                &[
+                    "src/mathlib4",
+                    "mathlib-modules",
+                    "src/lean-bench",
+                    "rust-src",
+                ][..],
             ),
             ("m2", &[]),
             ("m3", &[]),

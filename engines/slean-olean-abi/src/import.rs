@@ -1071,18 +1071,14 @@ pub unsafe fn build_maps(
         }
         // `Raw`: size, buckets.
         let raw = |i: usize| {
-            let made_one = || {
-                let r = lean_alloc_ctor(0, 2, 0);
-                (*r).m_rc = rc;
-                lean_ctor_set(r, 0, lean_usize_to_nat(made.sizes[i]));
-                lean_ctor_set(r, 1, maps[i].lists as Obj);
-                r.addr()
-            };
-            let r = match persistent {
-                true => slean_rt::alloc::persistent(made_one),
-                false => made_one(),
-            };
-            r as Obj
+            let r = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(r, 0, lean_usize_to_nat(made.sizes[i]));
+            lean_ctor_set(r, 1, maps[i].lists as Obj);
+            if persistent {
+                return lean_obj::ffi::into_raw(lean_obj::ffi::from_raw::<Object>(r).kept());
+            }
+            (*r).m_rc = rc;
+            r
         };
         let its = ConstMaps {
             private: raw(0),

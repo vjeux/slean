@@ -1,12 +1,24 @@
 //! What ends a process ends only its session, in a process that runs sessions (spec 044 FR10,
 //! FR42). Each case is a child process, which runs sessions that fail and others beside them.
-#![cfg(all(feature = "abi", target_os = "linux"))]
+#![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
 use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+#[path = "in_a_child/deep_in_c.rs"]
+mod deep_in_c;
+mod in_a_child;
+#[path = "in_a_child/interrupt.rs"]
+mod interrupt;
+#[path = "in_a_child/memory.rs"]
+mod memory;
+#[path = "in_a_child/print.rs"]
+mod print;
+
+use in_a_child::{case, child, start};
+use print::print;
 use slean_rt_core::frame::Owned;
 use slean_rt_core::session::{Ended, Session};
 use slean_rt_core::stop::{Stop, run_apart};
@@ -14,28 +26,27 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-const ABORTED: Stop = Stop::Signal(6);
+const ABORTED: Stop = Stop::Signal(slean_os::fault::ABORT);
 
-/// Runs this test binary's test `test` as a child on `case`: its output, then how it ended.
-fn child(test: &str, case: &str) -> String {
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env("SLEAN_STOP_CASE", case)
-        .env("LEAN_BACKTRACE", "0")
-        .env_remove("LEAN_ABORT_ON_PANIC")
-        .output()
-        .unwrap();
-    format!(
-        "{}{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr),
-        out.status
-    )
+/// How it's said that a process ended by an `abort`, and of an address that isn't there. (The C library that wine has ends a process with 3 where Windows' own does it by an exception.)
+const ABORT: [&str; 2] = match cfg!(windows) {
+    true => ["exit code: 0xc0000409", "exit code: 3"],
+    false => ["signal: 6"; 2],
+};
+const SEGFAULT: [&str; 2] = match cfg!(windows) {
+    true => ["exit code: 0xc0000005"; 2],
+    false => ["signal: 11"; 2],
+};
+
+/// Whether the child that said `out` came to its end, and its process ended well.
+fn is_well(out: &str) -> bool {
+    out.contains("all well") && out.ends_with(": 0")
 }
 
-/// The case this process is to run, when it is a child.
-fn case() -> Option<String> {
-    std::env::var("SLEAN_STOP_CASE").ok()
+/// Whether the process of the child that said `out` ended as one of `these`.
+fn ended(out: &str, these: [&str; 2]) -> bool {
+    let its = out.rsplit('\n').next().unwrap();
+    these.iter().any(|end| its.starts_with(end))
 }
 
 /// A session with its output and error captured in files of their own.
@@ -61,7 +72,7 @@ fn captured() -> Captured {
             .open(&path)
             .unwrap();
         std::fs::remove_file(&path).unwrap();
-        session.capture(i, f.try_clone().unwrap().into()).unwrap();
+        session.capture(i, f.try_clone().unwrap()).unwrap();
         f
     };
     let (out, err) = (file(1), file(2));
@@ -76,36 +87,6 @@ fn text(f: &mut std::fs::File) -> String {
     s
 }
 
-/// Prints `s` on the bound session's standard output, as `IO.print` does.
-fn print(s: &str) {
-    let s = std::ffi::CString::new(s).unwrap();
-    // SAFETY: an owned `Handle` stream's `putStr` applied to a fresh string and the world.
-    unsafe {
-        use slean_rt_core::lean::*;
-        let out = slean_rt_core::io::lean_get_stdout();
-        let put = lean_ctor_get(out, 4);
-        lean_inc(put);
-        lean_dec(out);
-        lean_dec(slean_rt_core::apply::lean_apply_2(
-            put,
-            slean_rt_core::string::lean_mk_string(s.as_ptr()),
-            lean_box(0),
-        ));
-    }
-}
-
-/// As [`deep`], the C library's `snprintf` at every level: the stack ends in that library's code.
-#[inline(never)]
-fn deep_in_c(n: u64) -> i32 {
-    let mut buf = [0u8; 64];
-    // SAFETY: writes at most 64 bytes, a NUL among them.
-    let k = unsafe { libc::snprintf(buf.as_mut_ptr().cast(), 64, c"%.17g".as_ptr(), n as f64) };
-    if n == u64::MAX {
-        return k;
-    }
-    deep_in_c(n + 1) + i32::from(std::hint::black_box(&buf)[0])
-}
-
 #[inline(never)]
 fn deep(n: u64) -> u64 {
     let mut a = [n; 32];
@@ -116,29 +97,8 @@ fn deep(n: u64) -> u64 {
     deep(n + 1) + a[(n % 32) as usize]
 }
 
-/// From now on the system gives the process `more` bytes beside those that it has, and refuses what is over that.
-fn memory_left(more: u64) {
-    // SAFETY: asks for a number.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
-    let has = std::fs::read_to_string("/proc/self/statm").unwrap();
-    let has: u64 = has.split(' ').next().unwrap().parse().unwrap();
-    let limit = libc::rlimit {
-        rlim_cur: has * page + more,
-        rlim_max: libc::RLIM_INFINITY,
-    };
-    // SAFETY: a limit of this process's own, no less than it has: only further mappings are refused.
-    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
-}
-
-/// Lifts what [`memory_left`] set.
-fn memory_again() {
-    let limit = libc::rlimit {
-        rlim_cur: libc::RLIM_INFINITY,
-        rlim_max: libc::RLIM_INFINITY,
-    };
-    // SAFETY: a limit of this process's own.
-    unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
-}
+/// What [`fail`] has taken, so that the system refuses more.
+static TAKEN: std::sync::Mutex<Option<memory::Taken>> = std::sync::Mutex::new(None);
 
 /// Fails as `how` says, on the calling thread.
 fn fail(how: &str) {
@@ -153,8 +113,8 @@ fn fail(how: &str) {
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 60)) };
         }
         "refused" => {
-            // (the process's other threads ask for some memory meanwhile: refused, that ends the process)
-            memory_left(8 << 30);
+            // (nothing smaller: the process's other threads ask for some memory meanwhile, and refused, that ends the process)
+            *TAKEN.lock().unwrap() = Some(memory::refuse(16 << 30));
             // SAFETY: 16 GiB, which the system refuses now.
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(16 << 30)) };
         }
@@ -170,15 +130,6 @@ fn fail(how: &str) {
     }
 }
 
-fn start() {
-    slean_base::panic::install_hook();
-    // SAFETY: once, before any Lean code runs in this process.
-    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
-    slean_rt_core::session::enable();
-    slean_rt_core::session::freeze();
-    slean_rt_core::task::lean_init_task_manager_using(2);
-}
-
 /// Ends the child as a program ends: nothing waits for the threads the stopped sessions left. (Not
 /// through libtest, which waits to replace the panic hook that a thread stopped in it still reads.)
 fn end() -> ! {
@@ -190,7 +141,7 @@ fn end() -> ! {
 /// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 16 GiB the system
 /// refuses, a number that is no size, a Rust panic, a failed check and an error that nothing catches (spec 010 FR112: Lean's shell takes it, on
 /// its thread) each end their session alone, as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
-/// and without what was not written yet, their message on its standard error. The process runs the next session, and a
+/// and without what was not written yet (but on macOS, whose `abort` writes that), their message on its standard error. The process runs the next session, and a
 /// session beside them ends as ever; the exit of the process does not wait for the threads left
 /// behind.
 #[test]
@@ -210,10 +161,7 @@ fn what_ends_a_process_ends_only_its_session() {
         ] {
             let start = Instant::now();
             let out = child("what_ends_a_process_ends_only_its_session", how);
-            assert!(
-                out.contains("all well") && out.ends_with("exit status: 0"),
-                "{how}: {out}"
-            );
+            assert!(is_well(&out), "{how}: {out}");
             assert!(start.elapsed() < Duration::from_secs(60), "{how}");
         }
         return;
@@ -237,23 +185,21 @@ fn what_ends_a_process_ends_only_its_session() {
             fail(&h);
         })
         .unwrap();
-        memory_again();
-        let (stop, message, kept) = match how.as_str() {
-            "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n", false),
-            "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n", true),
-            "memory" | "refused" | "size" => {
-                (Stop::Exit(1), "INTERNAL PANIC: out of memory\n", true)
-            }
-            "abort" => (ABORTED, "", false),
-            "abort-with" => (ABORTED, "a check failed\n", false),
-            "shell" => (Stop::Exit(1), "unreachable code\n", true),
+        drop(TAKEN.lock().unwrap().take());
+        let (stop, message) = match how.as_str() {
+            "overflow" => (ABORTED, "\nStack overflow detected. Aborting.\n"),
+            "internal" => (Stop::Exit(1), "INTERNAL PANIC: boom\n"),
+            "memory" | "refused" | "size" => (Stop::Exit(1), "INTERNAL PANIC: out of memory\n"),
+            "abort" => (ABORTED, ""),
+            "abort-with" => (ABORTED, "a check failed\n"),
+            "shell" => (Stop::Exit(1), "unreachable code\n"),
             "uncaught" => (
                 ABORTED,
                 "libc++abi: terminating due to uncaught exception of type lean::exception: unreachable code\n",
-                false,
             ),
-            _ => (ABORTED, "a Rust panic", false),
+            _ => (ABORTED, "a Rust panic"),
         };
+        let kept = stop != ABORTED || slean_os::ABORT_WRITES_STREAMS;
         assert_eq!(r, Err(Ended::Stopped(stop)), "{how} {round}");
         let (out, err) = (text(&mut c.out), text(&mut c.err));
         if how == "panic" {
@@ -283,10 +229,7 @@ fn a_helper_that_is_lost_ends_its_session_alone() {
         for how in ["inside", "both", "for another"] {
             let start = Instant::now();
             let out = child(test, how);
-            assert!(
-                out.contains("all well") && out.ends_with("exit status: 0"),
-                "{how}: {out}"
-            );
+            assert!(is_well(&out), "{how}: {out}");
             assert!(start.elapsed() < Duration::from_secs(60), "{how}");
         }
         return;
@@ -309,7 +252,8 @@ fn a_helper_that_is_lost_ends_its_session_alone() {
             .unwrap()
         })
     };
-    for round in 0..12 {
+    // (more than there are helpers at once)
+    for round in 0..6 {
         let mut c = captured();
         // whether the session's own thread came to the end of it
         static WENT_ON: AtomicBool = AtomicBool::new(false);
@@ -409,24 +353,26 @@ fn what_may_have_broken_the_process_ends_it() {
     let test = "what_may_have_broken_the_process_ends_it";
     let Some(how) = case() else {
         for (how, end, message) in [
-            ("signal", "signal: 11", ""),
-            #[cfg(target_os = "linux")]
+            ("signal", SEGFAULT, ""),
             (
                 "read-only",
-                "signal: 11",
+                if cfg!(target_os = "macos") {
+                    ["signal: 10"; 2]
+                } else {
+                    SEGFAULT
+                },
                 "What is read of a module's file is read-only",
             ),
-            ("c-abort", "signal: 6", ""),
+            ("c-abort", ABORT, ""),
+            ("deep-in-c", ABORT, "Stack overflow detected. Aborting."),
             (
-                "deep-in-c",
-                "signal: 6",
-                "Stack overflow detected. Aborting.",
+                "machine",
+                ["exit status: 1", "exit code: 1"],
+                "INTERNAL PANIC: out of memory",
             ),
-            ("machine", "exit status: 1", "INTERNAL PANIC: out of memory"),
         ] {
             let out = child(test, how);
-            let status = out.rsplit('\n').next().unwrap();
-            assert!(status.starts_with(end), "{how}: {out}");
+            assert!(ended(&out, end), "{how}: {out}");
             assert!(
                 out.contains(message) && !out.contains("all well"),
                 "{how}: {out}"
@@ -440,18 +386,17 @@ fn what_may_have_broken_the_process_ends_it() {
         "signal" => unsafe { std::ptr::null_mut::<u64>().add(64).write_volatile(1) },
         // SAFETY: a fresh mapping; as above.
         "read-only" => unsafe {
-            let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
-            let p = libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ, flags, -1, 0);
-            assert_ne!(p, libc::MAP_FAILED);
-            assert_eq!((p as *const u64).read_volatile(), 0);
-            (p as *mut u64).write_volatile(1)
+            let p = slean_os::pages::new(slean_os::page_size()).unwrap() as *mut u64;
+            assert!(slean_os::read_only(p.cast(), slean_os::page_size()));
+            assert_eq!(p.read_volatile(), 0);
+            p.write_volatile(1)
         },
-        "c-abort" => std::process::abort(),
+        "c-abort" => slean_os::abort(),
         "deep-in-c" => {
-            std::hint::black_box(deep_in_c(0));
+            std::hint::black_box(deep_in_c::deep_in_c(0));
         }
         "machine" => {
-            memory_left(0);
+            let _taken = memory::refuse(1 << 16);
             // SAFETY: a block of 1 MiB at a time, until the system refuses one.
             loop {
                 unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
@@ -491,14 +436,11 @@ fn failures_at_the_same_time_are_said_once() {
     let test = "failures_at_the_same_time_are_said_once";
     let Some(how) = case() else {
         let out = child(test, "a session's");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         for _ in 0..40 {
             let out = child(test, "a process's");
             assert_eq!(out.matches("INTERNAL PANIC: boom").count(), 1, "{out}");
-            assert!(out.ends_with("exit status: 1"), "{out}");
+            assert!(out.ends_with(": 1"), "{out}");
         }
         return;
     };
@@ -531,22 +473,23 @@ fn failures_at_the_same_time_are_said_once() {
         );
         assert_eq!(text(&mut c.err), "INTERNAL PANIC: boom\n", "{round}");
     }
-    #[cfg(unix)]
-    {
-        use std::os::fd::AsRawFd as _;
-        let (_unread, full) = std::io::pipe().unwrap();
-        // SAFETY: the pipe's own descriptor, and a buffer of its length.
-        unsafe {
-            let fd = full.as_raw_fd();
-            let flags = libc::fcntl(fd, libc::F_GETFL);
-            libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
-            while libc::write(fd, [0u8; 64].as_ptr().cast(), 64) > 0 {}
-            libc::fcntl(fd, libc::F_SETFL, flags);
+    // (a thread writes until there's no room for any more, and waits there)
+    static WRITTEN: AtomicU64 = AtomicU64::new(0);
+    let (_unread, full) = std::io::pipe().unwrap();
+    let mut fills = full.try_clone().unwrap();
+    std::thread::spawn(move || {
+        while std::io::Write::write_all(&mut fills, &[0; 64]).is_ok() {
+            WRITTEN.fetch_add(1, Ordering::Relaxed);
         }
-        let session = Session::new();
-        session.capture(2, full.into()).unwrap();
-        assert_eq!(both(&session), Err(Ended::Stopped(Stop::Exit(1))));
+    });
+    let mut before = u64::MAX;
+    while before != WRITTEN.load(Ordering::Relaxed) || before == 0 {
+        before = WRITTEN.load(Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(200));
     }
+    let session = Session::new();
+    session.capture(2, full).unwrap();
+    assert_eq!(both(&session), Err(Ended::Stopped(Stop::Exit(1))));
     end();
 }
 
@@ -557,24 +500,16 @@ fn nothing_is_said_after_a_stopped_session_s_last_words() {
     let test = "nothing_is_said_after_a_stopped_session_s_last_words";
     if case().is_none() {
         let out = child(test, "last words");
-        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
-        assert!(is_well, "{out}");
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
-    // (whoever ends the session, once it's told, may take its time: it's in a signal's handler here)
-    extern "C" fn slowly(_: i32) {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    static ENDER: AtomicU64 = AtomicU64::new(0);
-    // SAFETY: a handler that only sleeps, and a question about this thread.
-    unsafe {
-        libc::signal(libc::SIGUSR1, slowly as *const () as usize);
-        ENDER.store(libc::pthread_self() as u64, Ordering::Release);
-    }
+    // (whoever ends the session, once it's told, may take its time)
+    static ENDER: std::sync::OnceLock<interrupt::Me> = std::sync::OnceLock::new();
+    assert!(ENDER.set(interrupt::me()).is_ok());
     fn ends() {
-        // SAFETY: the test's thread, which waits for the session's end.
-        unsafe { libc::pthread_kill(ENDER.load(Ordering::Acquire) as _, libc::SIGUSR1) };
+        // (the test's thread, which waits for the session's end)
+        std::thread::spawn(|| interrupt::holds_up(ENDER.get().unwrap()));
         std::thread::sleep(Duration::from_millis(1));
         slean_rt_core::ending::run_exit(3, b"the last words\n")
     }
@@ -612,8 +547,7 @@ fn whoever_waits_for_a_turn_goes_on_however_it_ends() {
     let test = "whoever_waits_for_a_turn_goes_on_however_it_ends";
     if case().is_none() {
         let out = child(test, "turns");
-        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
-        assert!(is_well, "{out}");
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -710,8 +644,7 @@ fn a_turn_that_begins_in_a_stopped_session_holds_nobody_up() {
     let test = "a_turn_that_begins_in_a_stopped_session_holds_nobody_up";
     if case().is_none() {
         let out = child(test, "late turns");
-        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
-        assert!(is_well, "{out}");
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -760,8 +693,7 @@ fn a_turn_of_a_task_that_a_session_left_holds_nobody_up() {
     let test = "a_turn_of_a_task_that_a_session_left_holds_nobody_up";
     if case().is_none() {
         let out = child(test, "left turns");
-        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
-        assert!(is_well, "{out}");
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -811,8 +743,7 @@ fn a_turn_of_a_run_that_left_the_process_holds_nobody_up() {
     let test = "a_turn_of_a_run_that_left_the_process_holds_nobody_up";
     if case().is_none() {
         let out = child(test, "left");
-        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
-        assert!(is_well, "{out}");
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -851,10 +782,7 @@ fn a_task_that_fails_ends_its_session_and_costs_no_worker() {
             "a_task_that_fails_ends_its_session_and_costs_no_worker",
             "tasks",
         );
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -899,10 +827,7 @@ fn a_task_that_fails_ends_its_session_and_costs_no_worker() {
 fn what_stops_after_a_run_is_over_ends_nothing() {
     if case().is_none() {
         let out = child("what_stops_after_a_run_is_over_ends_nothing", "late");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -972,6 +897,89 @@ fn what_stops_after_a_run_is_over_ends_nothing() {
     end();
 }
 
+/// spec 044 FR10: an exit in a task ends its session at once, whatever the thread that runs it does, which asks nobody whether it should stop: `lean`'s process would be gone. What the session printed before that is its
+/// output, and nothing after it; and it's known of the session that something of it runs on, as it is of one that a task goes on in, and not of one that's through.
+#[test]
+fn an_exit_in_a_task_waits_for_nobody() {
+    let test = "an_exit_in_a_task_waits_for_nobody";
+    let Some(how) = case() else {
+        for how in ["one that spins", "a task that spins"] {
+            let out = child(test, how);
+            assert!(is_well(&out), "{how}: {out}");
+        }
+        return;
+    };
+    start();
+    static STOPS: AtomicBool = AtomicBool::new(false);
+    static MINE: AtomicU64 = AtomicU64::new(0);
+    let spins = || {
+        // (whoever waits for it all the same learns that it was too long)
+        let begun = Instant::now();
+        while !STOPS.load(Ordering::Acquire) && begun.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        print("late");
+        MINE.fetch_add(1, Ordering::Release);
+    };
+    let task = |f: fn(), prio: u32| {
+        // SAFETY: an owned closure; the task is released at once, kept alive by the manager.
+        unsafe {
+            use slean_rt_core::lean::*;
+            let t = slean_rt_core::task::lean_task_spawn_core(closure(f), prio, true);
+            lean_dec(t);
+        }
+    };
+    let exits = || {
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(slean_rt_core::session::end_by_exit(3));
+    };
+    let is_through = |s: &Arc<Session>| {
+        let begun = Instant::now();
+        while s.runs_on() && begun.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!s.runs_on());
+    };
+    for (i, prio) in [0, 9].into_iter().cycle().take(20).enumerate() {
+        let mut c = captured();
+        let its_own = how == "one that spins";
+        let (begun, n) = (Instant::now(), MINE.load(Ordering::Acquire));
+        let r = run_apart(&c.session, move || {
+            print("before");
+            match its_own {
+                true => {
+                    task(exits, prio);
+                    spins();
+                }
+                false => {
+                    task(spins, prio);
+                    exits();
+                }
+            }
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Exit(3)), "{i}");
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{i}: {took:?}");
+        assert_eq!(c.session.exit_code(), Some(3));
+        assert_eq!(text(&mut c.out), "before", "{i}");
+        assert!(c.session.runs_on(), "{i}");
+        // (another one beside it has all that it needs)
+        let next = Session::new();
+        assert_eq!(run_apart(&next, || 7).unwrap(), Ok(7));
+        is_through(&next);
+        if i == 19 {
+            // (the process's end doesn't wait for it either)
+            break;
+        }
+        STOPS.store(true, Ordering::Release);
+        is_through(&c.session);
+        STOPS.store(false, Ordering::Release);
+        assert_eq!(MINE.load(Ordering::Acquire), n + 1);
+        assert_eq!(text(&mut c.out), "before", "{i}");
+    }
+    end();
+}
+
 /// Allocates and frees Lean objects and Rust blocks of many sizes until `stop`, some freed by
 /// another thread, checking that each holds what was written to it when it is freed.
 fn churn(seed: u64, stop: &AtomicBool) -> u64 {
@@ -1035,22 +1043,16 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
             "a_session_stopped_at_any_instruction_leaves_the_others_right",
             "anywhere",
         );
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
     // (inside one of the allocator's locks the process would end: a moment later, then)
-    extern "C" fn fails(_: i32) {
+    interrupt::does(|| {
         if !slean_rt_core::alloc::locked_here() {
             slean_base::panic::abort()
         }
-    }
-    // SAFETY: a handler that stops the session bound to the thread it runs on, which takes no lock
-    // and allocates nothing.
-    unsafe { libc::signal(libc::SIGUSR1, fails as *const () as usize) };
+    });
     let stop = Arc::new(AtomicBool::new(false));
     let others: Vec<_> = (0..8)
         .map(|i| {
@@ -1060,31 +1062,30 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
             })
         })
         .collect();
-    static VICTIM: AtomicU64 = AtomicU64::new(0);
+    /// The victim's thread, which never ends: it allocates until it is stopped, and stays where it was then.
+    static VICTIM: std::sync::Mutex<Option<Arc<interrupt::Me>>> = std::sync::Mutex::new(None);
     let mut stopped = 0;
     for i in 0..300u64 {
-        VICTIM.store(0, Ordering::SeqCst);
         let aim = std::thread::spawn(move || {
-            let mut thread = 0;
-            while thread == 0 {
-                thread = VICTIM.load(Ordering::SeqCst);
+            let who = || VICTIM.lock().unwrap().clone();
+            let victim = loop {
+                if let Some(victim) = who() {
+                    break victim;
+                }
                 std::hint::spin_loop();
-            }
+            };
             // up to 200 µs into its work
             let until = Instant::now() + Duration::from_nanos((i * 7919) % 200_000);
             while Instant::now() < until {
                 std::hint::spin_loop();
             }
-            while VICTIM.load(Ordering::SeqCst) != 0 {
-                // SAFETY: the victim's thread, which never ends: it allocates until it is stopped,
-                // and stays where it was then.
-                unsafe { libc::pthread_kill(thread as libc::pthread_t, libc::SIGUSR1) };
+            while who().is_some() {
+                interrupt::interrupts(&victim);
                 std::thread::sleep(Duration::from_micros(50));
             }
         });
         let r = run_apart(&Session::new(), move || {
-            // SAFETY: the calling thread.
-            VICTIM.store(unsafe { libc::pthread_self() } as u64, Ordering::SeqCst);
+            *VICTIM.lock().unwrap() = Some(Arc::new(interrupt::me()));
             let mut live: Vec<Vec<u64>> = Vec::new();
             let mut k = i;
             loop {
@@ -1096,7 +1097,7 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
             }
         });
         assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)), "{i}");
-        VICTIM.store(0, Ordering::SeqCst);
+        *VICTIM.lock().unwrap() = None;
         stopped += 1;
         aim.join().unwrap();
     }
@@ -1118,12 +1119,9 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
     end();
 }
 
-/// The memory the process holds (`RssAnon`), in MiB.
+/// The memory the process holds of its own, in MiB.
 fn held_mib() -> u64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap();
-    let line = status.lines().find(|l| l.starts_with("RssAnon")).unwrap();
-    let kib: u64 = line.split_whitespace().nth(1).unwrap().parse().unwrap();
-    kib / 1024
+    slean_base::mem::held().own >> 20
 }
 
 /// `f` 512 MiB down the calling thread's stack.
@@ -1147,10 +1145,7 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     let test = "a_stopped_thread_s_stack_gives_its_memory_back";
     if case().is_none() {
         let out = child(test, "stacks");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -1164,19 +1159,22 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
         std::thread::sleep(Duration::from_millis(10));
     }
     static STOPPED: AtomicBool = AtomicBool::new(false);
-    static READS: AtomicU64 = AtomicU64::new(0);
+    static HAS_READ: AtomicBool = AtomicBool::new(false);
     let r = run_apart(&Session::new(), || {
         far_down(8192, &mut || {
             let lent = [7u64; 4096];
             slean_base::sync::scope(|s| {
                 s.spawn(|| {
-                    while READS.load(Ordering::Relaxed) < 1000 {
+                    // (as long as it's there, and for a while after that)
+                    let mut since = Instant::now();
+                    while since.elapsed() < Duration::from_millis(200) {
                         assert!(lent.iter().all(|x| *x == 7), "what a scope lent is gone");
-                        if STOPPED.load(Ordering::Relaxed) {
-                            READS.fetch_add(1, Ordering::Relaxed);
+                        if !STOPPED.load(Ordering::Relaxed) {
+                            since = Instant::now();
                         }
-                        std::thread::sleep(Duration::from_micros(200));
+                        std::thread::yield_now();
                     }
+                    HAS_READ.store(true, Ordering::Relaxed);
                 });
                 fail("overflow")
             })
@@ -1188,7 +1186,7 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
         std::thread::sleep(Duration::from_millis(10));
     }
     STOPPED.store(true, Ordering::Relaxed);
-    while READS.load(Ordering::Relaxed) < 1000 {
+    while !HAS_READ.load(Ordering::Relaxed) {
         assert!(Instant::now() < until, "the helper stopped");
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -1237,23 +1235,74 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     end();
 }
 
-/// `len` bytes of the system's own, each 7: at `near`, if there's room.
-fn mapped(near: usize, len: usize) -> &'static mut [u8] {
-    let (all, may) = (
+/// `OTHERS` bytes, each 7, above the calling thread's stack or below it, and still further away a stack on which its signals' handlers run.
+#[cfg(unix)]
+fn others_beside(is_above: bool) -> &'static [u8] {
+    let own = slean_os::stack().expect("the system says");
+    let all = mapped_beside(own, is_above, OTHERS + ROOM);
+    let (others, room) = if is_above {
+        all.split_at_mut(OTHERS)
+    } else {
+        let (room, others) = all.split_at_mut(ROOM);
+        (others, room)
+    };
+    handles_signals_in(room);
+    others
+}
+
+/// The same where a handler runs on the thread's own stack.
+#[cfg(windows)]
+fn others_beside(_: bool) -> &'static [u8] {
+    vec![7; OTHERS].leak()
+}
+
+const OTHERS: usize = 32 << 20;
+#[cfg(unix)]
+const ROOM: usize = 64 << 10;
+
+/// `len` bytes of the system's own, each 7, that lie above the stack of `size` bytes at `low` or below it. (Where the system puts them is its own matter. Linux takes the place that it's asked for if there's room, and
+/// macOS the first that has it, wherever it's asked. So what lies on the other side is kept until something doesn't.)
+#[cfg(unix)]
+fn mapped_beside((low, size): (usize, usize), is_above: bool, len: usize) -> &'static mut [u8] {
+    let (new, may) = (
         libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
         libc::PROT_READ | libc::PROT_WRITE,
     );
-    // SAFETY: a new mapping, which stays.
-    let all = unsafe {
-        let at = libc::mmap(near as *mut _, len, may, all, -1, 0);
+    let mut others = Vec::new();
+    let found = (0..4096).find_map(|n| {
+        // (beside the stack's guard)
+        let far = (1 << 20) + n * (64 << 20);
+        let near = if is_above {
+            low + size + far
+        } else {
+            low.saturating_sub(far + len)
+        };
+        // SAFETY: a new mapping, wherever that is.
+        let at = unsafe { libc::mmap(near as *mut _, len, may, new, -1, 0) };
         assert_ne!(at, libc::MAP_FAILED);
-        std::slice::from_raw_parts_mut(at.cast::<u8>(), len)
-    };
+        let fits = if is_above {
+            at.addr() >= low + size
+        } else {
+            at.addr() + len <= low
+        };
+        if !fits {
+            others.push(at);
+        }
+        fits.then_some(at)
+    });
+    for at in others {
+        // SAFETY: made above, and nobody has it.
+        unsafe { libc::munmap(at, len) };
+    }
+    let at = found.expect("room beside the stack");
+    // SAFETY: the mapping, which stays.
+    let all = unsafe { std::slice::from_raw_parts_mut(at.cast::<u8>(), len) };
     all.fill(7);
     all
 }
 
 /// The calling thread's signal handlers run in `room`.
+#[cfg(unix)]
 fn handles_signals_in(room: &'static mut [u8]) {
     let stack = libc::stack_t {
         ss_sp: room.as_mut_ptr().cast(),
@@ -1268,39 +1317,27 @@ fn handles_signals_in(room: &'static mut [u8]) {
 }
 
 /// spec 044 FR10: a thread that a session starts for itself, with a stack of its own (for a deep term, for what an import runs), overflows it. Its memory is
-/// given back, and nobody else's: also where the signal's handler runs far above that stack, with others' memory between the two, and where it runs below it.
+/// given back, and nobody else's: also where the signal's handler runs far above that stack or below it, with others' memory between the two.
 #[test]
 fn a_helper_that_overflows_leaves_others_memory_alone() {
     let test = "a_helper_that_overflows_leaves_others_memory_alone";
     if case().is_none() {
         let out = child(test, "helpers");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
     const STACK: usize = 256 << 20;
-    const ROOM: usize = 64 << 10;
     for (round, is_above) in [true, false, true, false].into_iter().enumerate() {
         let before = held_mib();
-        let mine = mapped(0, (32 << 20) + ROOM);
-        let (others, above) = mine.split_at_mut(32 << 20);
+        let (says, others) = std::sync::mpsc::channel::<&'static [u8]>();
         let r = run_apart(&Session::new(), move || {
             slean_base::sync::scope(|s| {
                 let run = slean_rt_core::session::carry(|| fail("overflow"));
                 let thread = slean_base::thread::Builder::new().stack_size(STACK);
                 let run = move || {
                     let _signals = slean_base::stack::started_with(STACK);
-                    let own = slean_os::stack().expect("the system says").0;
-                    // (1 MiB is left for the stack's guard)
-                    let room = match is_above {
-                        true => above,
-                        false => mapped(own - (1 << 20) - ROOM, ROOM),
-                    };
-                    assert_eq!(room.as_ptr().addr() > own, is_above, "{round}");
-                    handles_signals_in(room);
+                    says.send(others_beside(is_above)).unwrap();
                     run()
                 };
                 thread.spawn_scoped(s, run).unwrap();
@@ -1313,7 +1350,7 @@ fn a_helper_that_overflows_leaves_others_memory_alone() {
             assert!(Instant::now() < until, "{round}: {more} MiB held");
             std::thread::sleep(Duration::from_millis(10));
         }
-        let are_there = others.iter().all(|x| *x == 7);
+        let are_there = others.recv().unwrap().iter().all(|x| *x == 7);
         assert!(are_there, "{round}: others' memory is gone");
     }
     end();
@@ -1345,10 +1382,7 @@ fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
     let test = "each_thread_has_its_own_stack_s_bound_whatever_threads_stopped";
     if case().is_none() {
         let out = child(test, "bounds");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     }
     start();
@@ -1411,41 +1445,56 @@ fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
 
 /// spec 044 FR42: a session stopped while it holds a lock another needs would leave that one waiting
 /// for ever: the process ends, within seconds of the first wait of ten, saying why. A session that
-/// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing.
+/// sleeps, waits for a program or computes for longer than that, holding nothing, ends nothing. One whose run had left the process, and whose thread
+/// stopped on its way out, is a stopped one as well.
 #[test]
 fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
     static LOCK: slean_base::sync::Mutex<u32> = slean_base::sync::Mutex::new(0);
-    let test = "a_wait_for_what_a_stopped_session_holds_ends_the_process";
+    const TEST: &str = "a_wait_for_what_a_stopped_session_holds_ends_the_process";
+    let test = TEST;
     let Some(how) = case() else {
         let quiet = std::thread::spawn(move || child(test, "quiet"));
-        let out = child(test, "held");
-        assert!(out.contains("a thread has waited 10 seconds"), "{out}");
-        assert!(!out.contains("all well"), "{out}");
-        assert!(out.contains("\nsignal: 6"), "{out}");
+        let left = std::thread::spawn(move || child(test, "held, and left"));
+        for out in [child(test, "held"), left.join().unwrap()] {
+            assert!(out.contains("a thread has waited 10 seconds"), "{out}");
+            assert!(!out.contains("all well"), "{out}");
+            assert!(ended(&out, ABORT), "{out}");
+        }
         let out = quiet.join().unwrap();
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        assert!(is_well(&out), "{out}");
         return;
     };
+    if how == "sleeps" {
+        return std::thread::sleep(Duration::from_secs(15));
+    }
     start();
-    let held = how == "held";
-    let r = run_apart(&Session::new(), move || {
+    let (held, leaves) = (how != "quiet", how == "held, and left");
+    let (tell, is_told) = std::sync::mpsc::channel();
+    let session = Session::new();
+    session.shares_process(leaves);
+    let r = run_apart(&session, move || {
         let _held = held.then(|| LOCK.lock().unwrap());
+        if leaves {
+            assert!(slean_rt_core::session::leave("a test"));
+            is_told.recv().unwrap();
+        }
         fail("abort")
     });
-    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    let ended = if leaves {
+        Ended::Left
+    } else {
+        Ended::Stopped(ABORTED)
+    };
+    assert_eq!(r.unwrap(), Err(ended));
+    let _ = tell.send(());
     if held {
         let _ = run_apart(&Session::new(), || *LOCK.lock().unwrap());
     } else {
         let run = |f: fn()| std::thread::spawn(move || run_apart(&Session::new(), f));
         let threads = [
             run(|| std::thread::sleep(Duration::from_secs(15))),
-            run(|| {
-                let s = std::process::Command::new("sleep").arg("15").status();
-                assert!(s.unwrap().success());
-            }),
+            // (a program that it waits for)
+            run(|| assert!(child(TEST, "sleeps").ends_with(": 0"))),
             run(|| {
                 let until = Instant::now() + Duration::from_secs(15);
                 while Instant::now() < until {
@@ -1520,15 +1569,19 @@ fn fires() -> *mut slean_rt_core::lean::lean_object {
 fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
     let test = "a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process";
     let Some(how) = case() else {
-        let ends = |out: &str| out.contains("\nsignal: 6") && !out.contains("all well");
-        let goes_on = |out: &str| out.contains("all well") && out.ends_with("exit status: 0");
-        let kib = [1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48, 64, 128, 256];
+        let ends = |out: &str| ended(out, ABORT) && !out.contains("all well");
+        let goes_on = is_well;
+        // (Windows leaves some 64 KiB of a stack to whoever is told that it has run over)
+        let kib = [
+            1, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 48, 64, 72, 78, 84, 128, 256,
+        ];
         let outs = kib.map(|kib| child(test, &kib.to_string()));
         for (kib, out) in kib.iter().zip(&outs) {
             assert!(ends(out) || goes_on(out), "{kib} KiB left: {out}");
         }
         assert!(outs.iter().any(|out| ends(out)));
-        assert!(goes_on(&outs[15]), "256 KiB left: {}", outs[15]);
+        let last = outs.last().unwrap();
+        assert!(goes_on(last), "256 KiB left: {last}");
         let out = child(test, "stderr");
         assert!(ends(&out), "stderr: {out}");
         // ("text": formatted before the lock is taken)
