@@ -397,9 +397,11 @@ fn what_may_have_broken_the_process_ends_it() {
         }
         "machine" => {
             let _taken = memory::refuse(1 << 16);
-            // SAFETY: a block of 1 MiB at a time, until the system refuses one.
+            // SAFETY: a block at a time, until the system refuses one.
             loop {
-                unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
+                unsafe {
+                    std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(memory::A_BLOCK))
+                };
             }
         }
         how => unreachable!("{how}"),

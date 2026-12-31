@@ -2,6 +2,9 @@
 
 use slean_os::pages;
 
+/// A block for which a process then asks. (Where macOS 26 has no room for one of up to 1 MiB, its C library ends the process by a trap and tells nobody that there's no memory. It says so of 3 MiB and more.)
+pub const A_BLOCK: usize = 4 << 20;
+
 /// The addresses that are taken, until this is dropped.
 pub struct Taken(Vec<(usize, usize)>);
 
