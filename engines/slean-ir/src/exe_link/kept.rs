@@ -2,7 +2,7 @@
 //! flags have): a function that goes needs nothing. So a program whose macros alone need `Lean` is linked without it.
 
 use super::driver::Command;
-use super::{Link, Loaded, Unit, Within};
+use super::{Link, Loaded, Unit, Within, units_of};
 use crate::code::{FxMap, FxSet};
 use object::elf::{SHF_ALLOC, SHF_GNU_RETAIN, SHF_GROUP, SHF_LINK_ORDER};
 use object::read::{Object, ObjectSection, ObjectSymbol, RelocationTarget, SectionIndex};
@@ -118,30 +118,22 @@ struct Files<'a> {
 }
 
 impl<'a> Files<'a> {
-    fn new(link: &'a Link, loaded: &'a [Loaded], places: &[(usize, usize)]) -> Option<Files<'a>> {
-        let of = |(file, member): &(usize, usize)| {
-            let unit = match &loaded[*file] {
-                Loaded::Object(unit) => unit,
-                Loaded::Archive(members) => &members[*member],
-                Loaded::Shared(..) | Loaded::Other => return None,
-            };
-            Some((&*link.inputs[*file].path, unit))
-        };
-        let all = places.iter().map(of).collect::<Option<Vec<_>>>()?;
+    fn new(link: &'a Link, loaded: &'a [Loaded], places: &[(usize, usize)]) -> Files<'a> {
+        let all = units_of(link, loaded, places);
         let mut named: FxMap<&str, Vec<usize>> = FxMap::default();
         for (file, (_, unit)) in all.iter().enumerate() {
             for name in &unit.defined {
                 named.entry(name).or_default().push(file);
             }
         }
-        Some(Files {
+        Files {
             read: all.iter().map(|_| None).collect(),
             all,
             archives: FxMap::default(),
             named,
             kept: FxSet::default(),
             left: Vec::new(),
-        })
+        }
     }
 
     /// What `of` makes of the object file `file`.
@@ -211,7 +203,7 @@ pub(super) fn refers_to(
         return true;
     }
     let look = || {
-        let mut files = Files::new(link, loaded, places)?;
+        let mut files = Files::new(link, loaded, places);
         // (a program that needs them does so by `main`, mostly: then no other file is read that that doesn't lead to)
         files.keep_named("main")?;
         if files.refers_to(names)? {

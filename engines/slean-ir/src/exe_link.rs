@@ -26,7 +26,7 @@ use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use driver::Command;
 use slean_base::sync::{Arc, Mutex};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -270,6 +270,9 @@ fn change(
             kept::refers_to(&Command::read(args), files, &its)
         };
         if !of_leans(&beyond(&mut asked.difference(&defined)))? && !(of_leans(&its)? && kept()) {
+            if cfg!(target_vendor = "apple") {
+                refuses_twice(lib_dir, link, (loaded, &files))?;
+            }
             return Ok(None);
         }
     }
@@ -1283,7 +1286,7 @@ struct Unit {
     /// What it defines, weak and common definitions included: either satisfies a need, and an archive member
     /// with one is pulled in for it.
     defined: BTreeSet<String>,
-    /// Those of its definitions that aren't weak.
+    /// Those of its definitions that aren't weak, and that no other file may have too.
     strong: BTreeSet<String>,
     within: Within,
 }
@@ -1429,7 +1432,7 @@ fn unit(data: &[u8]) -> Option<(Unit, bool)> {
             };
             needs.insert(name);
         } else {
-            if !s.is_weak() {
+            if !s.is_weak() && !s.is_common() {
                 unit.strong.insert(name.clone());
             }
             unit.defined.insert(name);
@@ -1601,6 +1604,80 @@ fn symbols(link: &Link, loaded: &[Loaded]) -> Symbols {
         pull(&mut all, link, loaded, &mut selected, &lazy);
     }
     all
+}
+
+/// spec 015 FR80, FR81: that no two of the files in a program over Lean's static libraries define one name, as the linker says elsewhere. (A Mac's takes the first one
+/// where the other is an archive's, and says so at most as a warning.)
+fn refuses_twice(
+    lib_dir: &Path,
+    link: &Link,
+    (loaded, files): (&[Loaded], &[(usize, usize)]),
+) -> Result<(), String> {
+    let units = units_of(link, loaded, files);
+    let mut twice = defined_twice(&units);
+    let there = static_symbols(lib_dir)?;
+    let mut own = units.iter().flat_map(|(_, unit)| &unit.strong);
+    if twice.is_empty() && own.any(|s| there.contains(s)) {
+        // (which of their members are in it depends on all that the program needs)
+        let mut link = Link {
+            inputs: link.inputs.clone(),
+            forced: link.forced.clone(),
+            patterns: link.patterns.clone(),
+            ..Link::default()
+        };
+        let libraries = STATIC_LIBS.iter().map(|l| l.trim_start_matches("-l"));
+        link.inputs.extend(libraries.map(|name| Input {
+            path: lib_dir.join(format!("lib{name}.a")),
+            named: false,
+            whole: false,
+            group: None,
+        }));
+        let loaded = link.load();
+        let files = symbols(&link, &loaded).files;
+        twice = defined_twice(&units_of(&link, &loaded, &files));
+        twice.retain(|_, [first, _]| !first.starts_with(lib_dir));
+    }
+    let each = twice.iter().map(|(name, [one, other])| {
+        let (one, other) = (one.display(), other.display());
+        format!("multiple definition of `{name}': in {one}, and in {other}")
+    });
+    match twice.is_empty() {
+        true => Ok(()),
+        false => Err(each.collect::<Vec<_>>().join("\n")),
+    }
+}
+
+/// The names that two of `units` define, with the first two files of each.
+fn defined_twice(units: &[(&Path, &Unit)]) -> BTreeMap<String, [PathBuf; 2]> {
+    let mut by: FxMap<&str, usize> = FxMap::default();
+    let mut twice = BTreeMap::new();
+    for (i, (_, unit)) in units.iter().enumerate() {
+        for name in &unit.strong {
+            let first = *by.entry(name).or_insert(i);
+            if first != i {
+                let both = || [first, i].map(|i| units[i].0.to_path_buf());
+                twice.entry(name.clone()).or_insert_with(both);
+            }
+        }
+    }
+    twice
+}
+
+/// The object files at `places`, some of [`Symbols::files`], each with the file that it is or is in.
+fn units_of<'a>(
+    link: &'a Link,
+    loaded: &'a [Loaded],
+    places: &[(usize, usize)],
+) -> Vec<(&'a Path, &'a Unit)> {
+    let of = |(file, member): &(usize, usize)| {
+        let unit = match &loaded[*file] {
+            Loaded::Object(unit) => unit,
+            Loaded::Archive(members) => &members[*member],
+            Loaded::Shared(..) | Loaded::Other => unreachable!("it's no object file"),
+        };
+        (&*link.inputs[*file].path, unit)
+    };
+    places.iter().map(of).collect()
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
@@ -2057,6 +2134,46 @@ mod tests {
         // (what's lacked now is the toolchain's)
         assert!(!all.calls_a_module_besides(&search) && all.undefined.contains("initialize_Lean"));
         assert!(!link.finds(&cc).unwrap());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 015 FR81: a name that two files of a program define is found, one that's in an archive's member as well, where the program has that; and where it hasn't,
+    /// it's nobody's.
+    #[test]
+    fn a_name_that_two_files_define_is_found() {
+        let d = std::env::temp_dir().join(format!("slean-twice-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let [main, more, both, one, has_both, has_one] = [
+            "main.o",
+            "more.o",
+            "both.o",
+            "one.o",
+            "libboth.a",
+            "libone.a",
+        ]
+        .map(|f| d.join(f));
+        object(&main, &["main", "l_f"], &["l_g"]);
+        object(&more, &["l_g"], &[]);
+        object(&both, &["l_f", "l_g"], &[]);
+        object(&one, &["l_f"], &[]);
+        archive(&has_both, &[&both]);
+        archive(&has_one, &[&one]);
+        let twice = |files: &[&Path]| {
+            let args: Vec<String> = files.iter().map(|f| f.display().to_string()).collect();
+            let link = link_inputs(&args, Path::new("/t/lib/lean"), true);
+            let loaded = link.load();
+            let units = units_of(&link, &loaded, &symbols(&link, &loaded).files);
+            let twice = defined_twice(&units).into_iter();
+            twice
+                .map(|(name, files)| {
+                    let [one, other] = files.each_ref().map(|f| f.file_name().unwrap());
+                    format!("{name}: {} {}", one.display(), other.display())
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(twice(&[&main, &has_both]), ["l_f: main.o libboth.a"]);
+        assert_eq!(twice(&[&main, &both]), ["l_f: main.o both.o"]);
+        assert!(twice(&[&main, &more, &has_one, &has_both]).is_empty());
         std::fs::remove_dir_all(&d).unwrap();
     }
 
