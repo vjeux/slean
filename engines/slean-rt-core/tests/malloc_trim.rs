@@ -13,7 +13,7 @@ const BIG: usize = 48 << 10;
 /// spec 010 FR19: 8 threads each take 1,000 blocks of 48 KiB from glibc, each followed by a small
 /// block they keep, write them and free the big ones: 375 MiB of free pages between live blocks,
 /// in arenas whose threads have exited, stay resident until `collect_all` trims the C library's
-/// heap.
+/// heap. (macOS gives such pages back by itself: all of them on 15.8, most on 26.7, which keeps the rest whatever it's asked for. There it's only that no more than that stays.)
 #[test]
 fn collect_all_gives_the_c_librarys_free_memory_back() {
     // (wine's heap keeps it, and nobody has asked Windows' own yet)
@@ -49,11 +49,14 @@ fn collect_all_gives_the_c_librarys_free_memory_back() {
     let freed = THREADS * BLOCKS * BIG;
     let before = in_memory();
     // the positive control: the freed blocks are still resident before the trim
-    assert!(before > freed / 2, "{before} resident, {freed} freed");
+    assert!(
+        cfg!(target_os = "macos") || before > freed / 2,
+        "{before} resident, {freed} freed"
+    );
     slean_rt_core::task::collect_all();
     let after = in_memory();
     assert!(
-        before.saturating_sub(after) > freed / 2,
+        after < freed / 2,
         "{before} -> {after} resident after collect_all ({freed} freed)"
     );
     for p in kept.into_iter().flatten() {
