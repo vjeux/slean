@@ -3473,7 +3473,7 @@ unsafe fn run_mod_init(sym: Obj, which: &dyn Fn(*const std::ffi::c_void) -> usiz
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 14] {
+pub fn entry_points() -> [*const (); 15] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -3484,6 +3484,7 @@ pub fn entry_points() -> [*const (); 14] {
         slean_library_init as *const (),
         slean_run_init_of as *const (),
         slean_library_has as *const (),
+        dynlib::slean_is_own_library as *const (),
         slean_init_ran as *const (),
         slean_late_modules as *const (),
         literal::slean_literal_const as *const (),
