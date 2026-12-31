@@ -147,8 +147,12 @@ pub trait SynthHost: ArenaCtx {
     fn merge_deps(chk: &mut Checker<'_, Self>, deps: &Self::Deps);
 
     /// `synthInstanceCore?` starts: `Environment.markRecordingStart`, from which Lean logs the
-    /// changes to declarations an answer may rest on (a definition made reducible, say).
-    fn query_starts(chk: &mut Checker<'_, Self>);
+    /// changes to declarations an answer may rest on (a definition made reducible, say). From here on what's
+    /// read is recorded (`isRecordingDeps`): whether it was before.
+    fn query_starts(chk: &mut Checker<'_, Self>) -> bool;
+
+    /// It ends, however: what's read is recorded as it was before.
+    fn query_ends(chk: &mut Checker<'_, Self>, recorded: bool);
 
     /// `SynthInstance.checkSystem`: an interrupt, or the query's heartbeat budget
     /// (`synthInstance.maxHeartbeats`), its native steps counted deterministically.
@@ -2510,12 +2514,13 @@ pub fn synth_instance_core<C: SynthHost>(
         chk.ctx.note_recorded_read(crate::RecordedRead::MaxSize);
         C::max_result_size(chk)
     });
-    C::query_starts(chk);
+    let recorded = C::query_starts(chk);
     // The query has a log of its own for its cache entry, and it's all the enclosing query's too, however
     // it ends (`finally`).
     let outer = C::take_deps(chk);
     let ty = inst(chk, ty);
     let r = Query::prepare(chk, ty, max_result_size).and_then(|q| answer(chk, &q));
+    C::query_ends(chk, recorded);
     let own = C::take_deps(chk);
     C::merge_deps(chk, &outer);
     C::merge_deps(chk, &own);

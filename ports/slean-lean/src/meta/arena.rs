@@ -1154,9 +1154,9 @@ pub(super) struct MetaCtx<'a> {
     ended_by: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// The exception a type class search of the question ended with.
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
-    /// The first exponent and the first shift that `checkExponent` and `checkShiftLeft` refused with a warning: Lean warns
-    /// of one of each in a declaration (`logMessageKind`), and unfolding `2 ^ n` step by step meets `n` of them.
-    refused: RefCell<Vec<Refused>>,
+    refused: Refusals,
+    /// `Core.Context.isRecordingDeps` where the engine stands: within a type class resolution, its own or Meta's.
+    is_recording: bool,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: Depth,
@@ -1759,11 +1759,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
-        chk.ctx.refused.borrow().len()
+        chk.ctx.refused.warnings.len()
     }
 
     fn log_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        chk.ctx.refused.borrow_mut().truncate(mark);
+        chk.ctx.refused.warnings.truncate(mark);
     }
 
     fn is_annotation(
@@ -2706,12 +2706,14 @@ impl ReduceCtx for MetaCtx<'_> {
         let reads = chk.ctx.unkeyed_reads();
         let stop = chk.ctx.defeq_stop.get();
         let tiers = chk.ctx.meta_tiers.take();
+        let refused = std::mem::take(&mut chk.ctx.refused);
         let limit = std::mem::take(&mut chk.ctx.max_heartbeats);
         let realized = std::mem::take(&mut chk.ctx.imported.borrow_mut().fun_infos);
         let r = slean_meta_arena::unnamed(chk, k);
         chk.ctx.imported.borrow_mut().fun_infos = realized;
         chk.ctx.max_heartbeats = limit;
         chk.ctx.meta_tiers = tiers;
+        chk.ctx.refused = refused;
         chk.ctx.defeq_stop.set(stop);
         chk.ctx.opts.reads.set(reads.options);
         chk.ctx.unfolds_asked.set(reads.unfolds);
@@ -5259,7 +5261,7 @@ struct NativeEffects {
     /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
     /// rollbacks Lean itself makes for that exception (spec 023 FR102).
     assigned_until_then: Option<Box<WriteBack>>,
-    refused: Vec<Refused>,
+    refused: Refusals,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
     exception: Option<MetaException>,
@@ -5300,12 +5302,35 @@ fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::impor
     trace.into_trace(m)
 }
 
-/// The warnings of `checkExponent` and `checkShiftLeft` about the numbers that the engine refused: a declaration has one of each kind (`logMessageKind`).
-fn warn_of_refused(
-    m: &mut MetaM<'_>,
-    refused: Vec<Refused>,
-) -> crate::meta::imports::MetaResult<()> {
-    refused.iter().try_for_each(|n| n.warn(m))
+/// What `checkExponent` and `checkShiftLeft` say of the numbers that the engine refused, for Meta to say once the question is over. They warn of one of each kind in a declaration
+/// (`logMessageKind`): unfolding `2 ^ n` step by step meets `n` of them. Their `logWarning` asks for the options, and Lean panics where that's done while reads are recorded (`checkedOptions`). A
+/// comparison that fails takes its warnings with it, not what was printed: the next one warns, and may panic, again.
+#[derive(Default)]
+pub(super) struct Refusals {
+    /// The first of each kind.
+    warnings: Vec<Refused>,
+    /// How many warnings of each kind ([`Refused::kind`]) were given while reads were recorded, those included that were taken back.
+    panics: [usize; 2],
+}
+
+impl Refusals {
+    fn tell(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        use crate::env::safe_exponentiation::has_warned;
+        use lean_types::lean::core_m::ContextApi as _;
+        for (kind, panics) in self.panics.into_iter().enumerate() {
+            if panics > 0 && !has_warned(m.inner(), Refused::KINDS[kind]) {
+                let ctx = m.inner().ctx().clone();
+                // (where reads are recorded for Meta itself, the warning that's left panics by itself below)
+                let is_left = self.warnings.iter().any(|n| n.kind() == kind);
+                let by_itself = usize::from(is_left && ctx.is_recording_deps());
+                let ctx = ctx.with_is_recording_deps(true);
+                for _ in by_itself..panics {
+                    crate::env::core_m_ops::checked_options(&ctx);
+                }
+            }
+        }
+        self.warnings.iter().try_for_each(|n| n.warn(m))
+    }
 }
 
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
@@ -5319,7 +5344,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let mut eff = *eff;
-    warn_of_refused(m, std::mem::take(&mut eff.refused))?;
+    std::mem::take(&mut eff.refused).tell(m)?;
     flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
@@ -5439,7 +5464,7 @@ fn stash_native_effects(
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
     let has_zd = !zeta_delta_fvars.is_empty();
-    let has_refused = !chk.ctx.refused.borrow().is_empty();
+    let refused = std::mem::take(&mut chk.ctx.refused);
     if defeq_stop.is_some()
         || search_error.is_some()
         || custom_unfold_err.is_some()
@@ -5447,7 +5472,8 @@ fn stash_native_effects(
         || has_diag
         || has_axioms
         || has_zd
-        || has_refused
+        || !refused.warnings.is_empty()
+        || refused.panics != [0; 2]
     {
         let trace = std::mem::take(&mut chk.ctx.trace);
         let trace = traced::Traced::of(chk, trace);
@@ -5467,7 +5493,6 @@ fn stash_native_effects(
             .drain(..)
             .map(|n| chk.ctx.name_obj(&chk.st, n))
             .collect();
-        let refused = std::mem::take(&mut *chk.ctx.refused.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(Box::new(NativeEffects {
                 trace,
@@ -5932,6 +5957,16 @@ enum Refused {
 }
 
 impl Refused {
+    /// What Lean calls the kinds of these warnings, behind `unsafe`.
+    const KINDS: [&str; 2] = ["exponentiation", "shiftLeft"];
+
+    fn kind(&self) -> usize {
+        match self {
+            Refused::Exponent(_) => 0,
+            Refused::Shift(_) => 1,
+        }
+    }
+
     /// The check asked again on Lean's state: it logs its warning where the log has none of its kind.
     fn warn(&self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
         use crate::env::safe_exponentiation as safe;
@@ -5948,11 +5983,11 @@ impl Refused {
 
 impl MetaCtx<'_> {
     /// Notes a refused number, unless the question has met one of its kind.
-    fn refuse(&self, n: Refused) {
-        let mut refused = self.refused.borrow_mut();
-        let kind = std::mem::discriminant(&n);
-        if !refused.iter().any(|r| std::mem::discriminant(r) == kind) {
-            refused.push(n);
+    fn refuse(&mut self, n: Refused) {
+        let kind = n.kind();
+        if !self.refused.warnings.iter().any(|r| r.kind() == kind) {
+            self.refused.panics[kind] += usize::from(self.is_recording);
+            self.refused.warnings.push(n);
         }
     }
 }
@@ -6166,7 +6201,8 @@ fn new_meta_ctx<'a>(
         defeq_stop: Cell::new(None),
         ended_by: Cell::new(None),
         search_error: None,
-        refused: RefCell::new(Vec::new()),
+        refused: Refusals::default(),
+        is_recording: lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()),
         rec_depth: Depth::of_recursion(m.inner().ctx()),
         pending,
         synth_memo: None,
@@ -6702,6 +6738,7 @@ fn in_realization<'c, T>(
             )),
             synth_memo = None,
             deps = RefCell::default(),
+            is_recording = false,
             env = env,
         }
     });

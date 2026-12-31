@@ -294,8 +294,13 @@ impl SynthHost for MetaCtx<'_> {
         chk.ctx.deps.get_mut().merge(deps);
     }
 
-    fn query_starts(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+    fn query_starts(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
         state(chk).lean.asked = true;
+        std::mem::replace(&mut chk.ctx.is_recording, true)
+    }
+
+    fn query_ends(chk: &mut slean_meta_arena::Checker<'_, Self>, recorded: bool) {
+        chk.ctx.is_recording = recorded;
     }
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {

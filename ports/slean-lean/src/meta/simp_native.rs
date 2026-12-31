@@ -1174,14 +1174,14 @@ struct Noted {
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
     /// The first exponent and shifts the call met where `checkExponent` and `checkShiftLeft` warn (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
-    refused: Vec<super::Refused>,
+    refused: super::Refusals,
 }
 
 impl Noted {
     fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Noted {
         Noted {
             zeta_delta: super::take_zeta_delta_fvars(chk),
-            refused: std::mem::take(&mut *chk.ctx.refused.borrow_mut()),
+            refused: std::mem::take(&mut chk.ctx.refused),
         }
     }
 
@@ -1189,7 +1189,7 @@ impl Noted {
         for x in self.zeta_delta {
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x);
         }
-        super::warn_of_refused(m, self.refused)
+        self.refused.tell(m)
     }
 }
 
@@ -1893,7 +1893,7 @@ fn native_stop(
         defeq_stop,
         search_error,
         assigned_until_then,
-        refused: Vec::new(),
+        refused: super::Refusals::default(),
         custom_unfold_err: None,
         exception,
     }))
