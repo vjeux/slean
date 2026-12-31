@@ -442,6 +442,22 @@ fn lean_files_in(dir: &std::path::Path, files: &mut Vec<String>) -> std::io::Res
     Ok(())
 }
 
+/// spec 033 FR16: in what order files are begun with that are all there from the start, by their places among `files`. How long one takes nobody knows before, and whoever has begun with a long one at the end is waited for alone. So
+/// those that look long go first: by the text behind their first `by`, then by all of it. With one place they take as long in any order, and go in the one that was given. No answer goes by this (FR2).
+fn longest_first(files: &[Snippet], places: usize) -> Vec<usize> {
+    let looks = |file: &Snippet| {
+        let by = slean_base::lean_text::tokens(&file.code).find(|t| t.is("by"));
+        let proves = by.map_or(0, |by| file.code.len() - by.start);
+        (proves, file.code.len())
+    };
+    let mut order: Vec<usize> = (0..files.len()).collect();
+    if places > 1 {
+        // order: two that look alike stay as they were given
+        order.sort_by_cached_key(|&at| std::cmp::Reverse(looks(&files[at])));
+    }
+    order
+}
+
 /// The files that a list names, each in a line of JSON, pushed onto `files`. A file without an `id` has its number.
 fn read_list(text: &str, files: &mut Vec<Snippet>) -> Result<(), String> {
     for (k, line) in text.lines().enumerate() {
@@ -572,10 +588,12 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         _ => {
             let mut answers = vec![Json::Null; n];
-            let known = command.has(files);
+            let order = longest_first(&files, threads());
+            let mut files: Vec<Option<Snippet>> = files.into_iter().map(Some).collect();
+            let known = command.has(order.iter().filter_map(|&at| files[at].take()));
             command.checks(known, |file, answer| {
                 ok += usize::from(answer["ok"] == true);
-                answers[file] = answer;
+                answers[order[file]] = answer;
                 Ok(())
             })?;
             prints_all(&answers, out.as_deref())?;
@@ -721,8 +739,8 @@ impl Command {
     }
 
     /// These are all its files: the answers to those that nobody can check.
-    fn has(&mut self, files: Vec<Snippet>) -> Vec<(usize, Json)> {
-        let known = files.into_iter().filter_map(|s| self.comes(s)).collect();
+    fn has(&mut self, files: impl Iterator<Item = Snippet>) -> Vec<(usize, Json)> {
+        let known = files.filter_map(|s| self.comes(s)).collect();
         self.queue.no_more_come();
         known
     }
@@ -2116,6 +2134,27 @@ mod tests {
         assert_eq!(file.looked_at(none), Watched::GoesOn);
         drop(session);
         assert_eq!(file.looked_at(none), Watched::IsGone);
+    }
+
+    /// spec 033 FR16: the longest proof goes first, then the longest text; and those alike as they were given. A `by` that is none, in a comment, a text or a name, says nothing.
+    #[test]
+    fn the_longest_proof_goes_first() {
+        let texts = [
+            "theorem a : 1 = 1 := rfl\n",
+            "theorem b : 1 = 1 := by rfl\n",
+            "theorem c : 1 = 1 := rfl -- by rfl, or by some other proof that is longer\n",
+            "theorem d : 1 = 1 := by\n  skip\n  rfl\n",
+            "def e.by : String := \"by no proof at all, though it's written here, and longer than the others\"\n",
+            "theorem f : 1 = 1 := by rfl\n",
+            "/- by a comment /- by another -/ -/ theorem g : 1 = 1 := by rfl\n",
+        ];
+        let files = texts.map(|code| Snippet {
+            code: code.to_string(),
+            ..Snippet::default()
+        });
+        assert_eq!(longest_first(&files, 2), [3, 6, 1, 5, 4, 2, 0]);
+        assert_eq!(longest_first(&files, 1), [0, 1, 2, 3, 4, 5, 6]);
+        assert!(longest_first(&[], 2).is_empty());
     }
 
     /// spec 033 FR2: files with the same imports share a measure of their memory, whatever their headers'

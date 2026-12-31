@@ -1273,6 +1273,31 @@ fn a_stream_answers_as_it_comes() {
     assert_eq!(stream.ends(), Some(0));
 }
 
+/// spec 033 FR16: with one job files are begun with one after the other as they were given, also where a later one looks longer: here each adds its name to a file.
+#[test]
+fn one_job_goes_through_the_files_as_they_were_given() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("one-job");
+    let names = ["first", "second", "third"];
+    let file = |(i, name): (usize, &str)| {
+        let blank = " ".repeat(300 * i);
+        let code = format!(
+            "#eval show IO Unit from do\n  let h \u{2190} IO.FS.Handle.mk \"names\" .append\n  h.putStrLn \"{name}\"\n\
+             theorem t : 1 = 1 := by rfl{blank}\n"
+        );
+        (name.to_string(), code)
+    };
+    let files: Vec<_> = names.into_iter().enumerate().map(file).collect();
+    let mut lean = slean_tool(&toolchain, "lean");
+    lean.current_dir(&dir.0).args(["check", "--jobs", "1"]);
+    let (answers, _) = answers_of(lean, &files);
+    assert!(answers.iter().all(ok), "{answers:?}");
+    let written = std::fs::read_to_string(dir.0.join("names")).unwrap();
+    assert_eq!(written.lines().collect::<Vec<_>>(), names);
+}
+
 /// spec 033 FR1: what the command line can't be, it says, with exit code 2; and an option's value stands where `lean`'s can.
 #[test]
 fn a_command_line_is_read_as_lean_s() {
