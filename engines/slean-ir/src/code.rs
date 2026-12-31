@@ -323,11 +323,8 @@ impl MetWorlds {
     }
 
     /// Whether an environment where a module has the world `here` has all of it that one has where the
-    /// module's world is `then` ([`has_all_of`]).
+    /// module's world is another one, `then` ([`has_all_of`]).
     fn has_all_of(&mut self, here: World, then: World) -> bool {
-        if here == then {
-            return true;
-        }
         if let Some(&known) = self.known.get(&(here, then)) {
             return known;
         }
@@ -375,6 +372,10 @@ fn met_worlds() -> slean_base::sync::MutexGuard<'static, MetWorlds> {
 ///
 /// [spec 044 FR21]: ../../../specs/044-session-isolated-refs/spec.md
 pub fn has_all_of(here: World, then: World) -> bool {
+    // (without the lock, which every thread of a process with many files comes to with this: each interpreter asks for each constant that an initializer set)
+    if here == then {
+        return true;
+    }
     let mut met = met_worlds();
     let all = slean_base::mem::for_the_process(|| met.has_all_of(here, then));
     if met.known.len() > KNOWN_MAX {
