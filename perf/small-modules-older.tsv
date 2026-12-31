@@ -1,0 +1,6 @@
+# Losses of `small-modules-over-mathlib --many` beside the release before that a release goes out with all the same: a kind of build, slean's time over that release's
+# (spec 004 FR91). Somebody has decided each, a release's page names it, and its line goes with the release after it. The aim is none.
+# 1.30.0, 176 threads, 20 rounds: 9.37 s for 1.29.0's 8.93, longer in 19 of them (official Lean 56.9). The lock of the table of read files (`shared`, slean-olean-abi) and
+# the seed that every `path_key` reads (`key_of`, slean-olean) lie on one cache line in this program; in 1.29.0's they don't. The same program with that lock moved to
+# another page: 8.60 s for 1.29.0's 8.85, ten rounds of ten.
+1000 modules over Mathlib	1.05
