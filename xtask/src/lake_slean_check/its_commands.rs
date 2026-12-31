@@ -1,4 +1,4 @@
-//! Step 186 (spec 043 FR39): a module that somebody edits is built with what its commands did when it was built last. Several edits of one workspace, one after the other, with
+//! Step 185 (spec 043 FR39): a module that somebody edits is built with what its commands did when it was built last. Several edits of one workspace, one after the other, with
 //! `lake build` behind each: what the build says is what stock Lake's says of the same edits, and each file that it leaves is one of a build from nothing. And the commands of the
 //! module that the edit doesn't reach aren't elaborated: the log of `lean`'s run says how many were, for an edit behind a build that failed, too.
 
@@ -15,6 +15,9 @@ elab \"says \" n:num : command => logInfo m!\"said {n.getNat}\"
 elab \"size_of \" x:ident : command => do
   let some (.defnInfo d) := (← getEnv).find? x.getId | throwError \"no {x.getId}\"
   logInfo m!\"{x.getId}: {d.value.approxDepth}\"
+-- what an initializer asks outside Lean, and a command that goes by the answers
+initialize asked : String ← return s!\"{(← IO.getEnv \"ASKED_AT_THE_IMPORT\").getD \"\"} {← IO.FS.readFile \"asked.txt\"}\"
+elab \"what_was_asked \" x:ident : command => do elabCommand (← `(def $x : String := $(quote asked)))
 initialize counts : IO.Ref Nat ← IO.mkRef 0
 elab \"counts\" : command => do counts.modify (· + 1); logInfo m!\"{← counts.get} so far\"
 ";
@@ -39,6 +42,7 @@ says (N)
 size_of Edited.one
 #eval (Tree.node .leaf 3 .leaf).size + one
 counts
+what_was_asked answers
 theorem third (t : Tree Nat) (h : t.size = 0) : t.size * 1 = 0 := by simp [h]
 theorem unused (a b : Nat) (h : a = b) : b = a := h.symm
 #eval show IO Unit from do IO.println (← IO.FS.readFile \"told.txt\").trimAscii
@@ -47,59 +51,81 @@ end Edited
 /// Above it.
 const ABOVE: &str = "import W.Edited\ntheorem uses (a b : Nat) : a + b = b + a := Edited.first a b\n#eval Edited.one\n";
 
-/// The edits: each with what the module's letters stand for, what the file says that it reads, and the most of its 21 commands that may run again.
-const EDITS: &[(&str, [&str; 4], &str, usize)] = &[
+/// The edits: each with what the module's letters stand for, what the file says that it reads, what the initializer is told, and the most of its 22 commands that may run again.
+const EDITS: &[(&str, [&str; 4], &str, &str, usize)] = &[
     (
         "the first text",
         ["1", "Nat.add_comm a b", "7", ""],
         "a",
-        21,
+        "one",
+        22,
     ),
     // (its build keeps nothing yet: the module was built from nothing before)
-    ("a proof", ["1", "by omega", "7", ""], "a", 21),
+    ("a proof", ["1", "by omega", "7", ""], "a", "one", 22),
     (
         "another proof",
         ["1", "by rw [Nat.add_comm]", "7", ""],
         "a",
+        "one",
         9,
     ),
     (
         "a proof with an error",
         ["1", "by exact zzz", "7", ""],
         "a",
+        "one",
         9,
     ),
     (
         "the same, behind a build that failed",
         ["1", "by exact yyy", "7", ""],
         "a",
+        "one",
         9,
     ),
-    ("the error is gone", ["1", "by omega", "7", ""], "a", 9),
-    ("a definition", ["2", "by omega", "7", ""], "a", 12),
+    (
+        "the error is gone",
+        ["1", "by omega", "7", ""],
+        "a",
+        "one",
+        9,
+    ),
+    ("a definition", ["2", "by omega", "7", ""], "a", "one", 12),
+    (
+        "a proof, and what an initializer asks",
+        ["2", "by simp [Nat.add_comm]", "7", ""],
+        "a",
+        "two",
+        22,
+    ),
+    ("a proof again", ["2", "by omega", "7", ""], "a", "two", 9),
     (
         "lines more",
         ["2", "by omega", "7", "\n\n-- a line\n"],
         "a",
+        "two",
         14,
     ),
     (
         "a number that's said",
         ["2", "by omega", "8", "\n\n-- a line\n"],
         "a",
+        "two",
         12,
     ),
     (
         "and the file that it reads",
         ["2", "by omega", "9", ""],
         "b",
+        "two",
         14,
     ),
     (
         "the first text again",
         ["1", "Nat.add_comm a b", "7", ""],
         "a",
-        21,
+        "two",
+        22,
     ),
 ];
 
@@ -164,8 +190,9 @@ impl Side<'_> {
         write(&self.ws.join("W/Above.lean"), ABOVE)
     }
 
-    fn edits(&self, edit: &[&str; 4], told: &str) -> Result<(), String> {
+    fn edits(&self, edit: &[&str; 4], told: &str, asked: &str) -> Result<(), String> {
         write(&self.ws.join("told.txt"), told)?;
+        write(&self.ws.join("asked.txt"), asked)?;
         write(&self.ws.join("W/Edited.lean"), &text(edit))
     }
 
@@ -173,10 +200,12 @@ impl Side<'_> {
     #[allow(clippy::type_complexity)]
     fn builds(
         &self,
+        asked: &str,
         log: Option<&Path>,
     ) -> Result<((i32, Vec<String>), Option<(usize, usize)>), String> {
         let mut c = users_command(self.lake);
         c.arg("build").current_dir(&self.ws).envs([self.toolchain]);
+        c.env("ASKED_AT_THE_IMPORT", asked);
         if let Some(log) = log {
             let _ = std::fs::remove_file(log);
             c.env("SLEAN_LOG", format!("incr={}", log.display()));
@@ -238,11 +267,11 @@ pub(super) fn wrong(
     let log = scratch.join("runs.txt");
     let mut wrong = Vec::new();
     let mut gave = 0;
-    for (name, edit, told, most) in EDITS {
-        slean.edits(edit, told)?;
-        stock.edits(edit, told)?;
-        let (says, ran) = slean.builds(Some(&log))?;
-        let (stocks, _) = stock.builds(None)?;
+    for (name, edit, told, asked, most) in EDITS {
+        slean.edits(edit, told, asked)?;
+        stock.edits(edit, told, asked)?;
+        let (says, ran) = slean.builds(asked, Some(&log))?;
+        let (stocks, _) = stock.builds(asked, None)?;
         if says != stocks {
             wrong.push(format!(
                 "{name}: it says\n{}\nstock Lake:\n{}",
@@ -270,7 +299,7 @@ pub(super) fn wrong(
         );
         let _ = std::fs::remove_dir_all(&aside);
         std::fs::rename(&own, &aside).map_err(|e| format!("{}: {e}", own.display()))?;
-        let (clean, _) = slean.builds(None)?;
+        let (clean, _) = slean.builds(asked, None)?;
         let from_nothing = files_of(&slean.ws)?;
         let _ = std::fs::remove_dir_all(&own);
         std::fs::rename(&aside, &own).map_err(|e| format!("{}: {e}", aside.display()))?;

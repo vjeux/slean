@@ -2433,7 +2433,7 @@ slean-reuse	check::is_compared	ON	once	immutable	whether SLEAN_DEBUG has `journa
 slean-reuse	check::of_the_file	ON	once	immutable	whether SLEAN_DEBUG has `journal-file`, read once
 slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
 slean-reuse	given	OUTSIDE	lock	session-scoped	a SessionLocal: what the initializers of a run's imports asked outside Lean (spec 043 FR39), forgotten as the next run begins
-slean-reuse	given::ends_now	ENDS_BY	once	process	by which exit code the process ends that is given a module's commands and can't go by them (spec 043 FR39): such a run has a process of its own
+slean-reuse	given::ends_now	ENDS_BY	once	session-scoped	a SessionLocal: by which exit code a run ends that is given a module's commands and can't go by them (spec 043 FR39)
 slean-reuse	given	IS_KEPT	atomic	session-scoped	a SessionLocal: whether a run keeps its commands (spec 043 FR39)
 slean-reuse	given	RUN	lock	session-scoped	a SessionLocal: a run's commands so far, and those of the module's last build (spec 043 FR39)
 slean-reuse	given	TOLD	lock	session-scoped	a SessionLocal: what a run's tasks say of its commands' linters (spec 043 FR39)

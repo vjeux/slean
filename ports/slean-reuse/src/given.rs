@@ -35,7 +35,7 @@ use lean_types::prelude::*;
 use slean_base::hash::{Digest, digest};
 use slean_base::names;
 use slean_base::session_cache::Fresh as _;
-use slean_base::sync::Mutex;
+use slean_base::sync::{Mutex, OnceLock};
 use slean_lean::data::data::lsp_utf16::Positions;
 use slean_lean::env::extra_mod_uses::noted_between;
 use slean_lean::env::journal::{kept_list, nothing_yet, without};
@@ -252,8 +252,8 @@ fn ends_now(why: &str) {
     log(&format!("begins anew: {why}"));
     told(|told| told.begins_anew = true);
     // (one thread takes them out, and any other waits for that)
-    static ENDS_BY: slean_base::sync::OnceLock<Option<i32>> = slean_base::sync::OnceLock::new();
-    if let Some(code) = *ENDS_BY.get_or_init(ends_by) {
+    static ENDS_BY: SessionLocal<OnceLock<Option<i32>>> = SessionLocal::new();
+    if let Some(code) = ENDS_BY.with(|by| *by.get_or_init(ends_by)) {
         slean_rt::ending::process_exit(code);
     }
 }

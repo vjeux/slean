@@ -8287,13 +8287,13 @@ fn step_181(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Step 186 of [`run`].
-fn step_186(check: &Check) -> Result<(), String> {
-    // 186. A module that's edited is built with what its commands did when it was built last (spec 043 FR39): see [`its_commands`].
+/// Step 185 of [`run`].
+fn step_185(check: &Check) -> Result<(), String> {
+    // 185. A module that's edited is built with what its commands did when it was built last (spec 043 FR39): see [`its_commands`].
     let dir = check.scratch.join("its-commands");
     let wrong = its_commands::wrong(&dir, &check.lake, check.native_env()[0])?;
     check.step(
-        186,
+        185,
         "an edited module's build elaborates what the edit reaches, and leaves what one from nothing leaves (spec 043 FR39)",
         wrong.is_empty(),
         wrong.join("\n"),
@@ -9141,7 +9141,7 @@ const STEPS: &[Step] = &[
     #[cfg(unix)]
     (181, step_181),
     (184, step_184),
-    (186, step_186),
+    (185, step_185),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

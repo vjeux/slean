@@ -1032,8 +1032,8 @@ pub(crate) fn compile_lean_module_at(
     })
 }
 
-/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. None
-/// where something of that is refused: then it's to run as any other. (It has a process of its own: code that other runs have had compiled in this one tells nobody what it reads.)
+/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. If it can't go by that it takes it
+/// out of the file, and runs once more, with nothing to give back. (It has a process of its own: code that other runs have had compiled in this one tells nobody what it reads.)
 fn given_its_commands(
     log: &mut Log,
     (lean, args, env): (&str, &[String], &[(&str, String)]),
@@ -1046,17 +1046,29 @@ fn given_its_commands(
         .collect();
     let spawn_args = spawn(lean, args.to_vec(), env);
     let nothing = LOption::none();
-    let run = || crate::util::proc::raw_proc_in(log, &spawn_args, true, &nothing);
-    let out = crate::build::lake_workers::with_imports(imports, run);
-    if let Ok(out) = &out
-        && out.exit_code() == slean_base::exit_code::NOTHING_IS_GIVEN as u32
-    {
-        slean_base::eprintln!(
-            "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
-             Please tell us: https://github.com/vjeux/slean/issues",
-            file.display()
-        );
-        return None;
+    let mut run = || {
+        let run = || crate::util::proc::raw_proc_in(log, &spawn_args, true, &nothing);
+        crate::build::lake_workers::with_imports(imports, run)
+    };
+    let are_taken_out = || {
+        let its = slean_pack::made_of::Commands::of_pack(file);
+        its.is_some_and(|its| its.are_taken_out())
+    };
+    let had_any = !are_taken_out();
+    let mut out = run();
+    // (by its exit code alone nobody could tell: a program of the module's can end it with any)
+    if had_any && are_taken_out() {
+        let is_no_good = out
+            .as_ref()
+            .is_ok_and(|out| out.exit_code() == slean_base::exit_code::NOTHING_IS_GIVEN as u32);
+        if is_no_good {
+            slean_base::eprintln!(
+                "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
+                 Please tell us: https://github.com/vjeux/slean/issues",
+                file.display()
+            );
+        }
+        out = run();
     }
     log.push(
         crate::util::elog::TRACE,
