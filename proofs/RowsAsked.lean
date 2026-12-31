@@ -47,7 +47,8 @@ An id that one thread says and another reads brings with it what's behind it (`O
 | the same: metadata's | `engines/slean-pack/src/terms.rs` `TermTables::mdata_in` | `90a5202d` |
 | the same: metadata's | `engines/slean-pack/src/terms.rs` `IdMaps::kvmap` | `9086e1bf` |
 | the same: a large number's | `engines/slean-pack/src/terms.rs` `IdMaps::nat_value` | `959a7d65` |
-| `Rows.earlier`, `Rows.own`: a list of levels as it's read | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `31be5009` |
+| `Rows.earlier`, `Rows.own`: a list of levels as it's read | `engines/slean-pack/src/terms.rs` `TermTables::level_list` | `3985cda1` |
+| the same: all of it, or the first error | `engines/slean-pack/src/terms.rs` `TermTables::levels` | `0baddb5f` |
 | the same: metadata as it's read | `engines/slean-pack/src/terms.rs` `TermTables::mdata` | `02acff17` |
 -/
 

@@ -677,6 +677,14 @@ impl<'a> TermTables<'a> {
 
     /// Level list `id`: each a level of the table.
     pub fn levels(&self, id: u32) -> Result<Vec<LevelId>, Error> {
+        self.level_list(id)?.collect()
+    }
+
+    /// The levels of list `id`, one after the other.
+    pub fn level_list(
+        &self,
+        id: u32,
+    ) -> Result<impl Iterator<Item = Result<LevelId, Error>> + use<'a>, Error> {
         let b = self.bytes_of(SectionKind::Levels, id)?;
         if b.len() % 4 != 0 {
             return Err(Error::Range {
@@ -684,12 +692,11 @@ impl<'a> TermTables<'a> {
                 id: id as u64,
             });
         }
-        b.chunks_exact(4)
-            .map(|c| {
-                let l = u32::from_le_bytes(c.try_into().expect("4 bytes"));
-                Self::check_row(SectionKind::Level, l, self.n_levels).map(|_| LevelId(l))
-            })
-            .collect()
+        let n_levels = self.n_levels;
+        Ok(b.chunks_exact(4).map(move |c| {
+            let l = u32::from_le_bytes(c.try_into().expect("4 bytes"));
+            Self::check_row(SectionKind::Level, l, n_levels).map(|_| LevelId(l))
+        }))
     }
 
     /// Big natural `id` ([`big_natural`]).

@@ -19,6 +19,7 @@ use crate::{
 use slean_base::names::NameLit;
 use smallvec::SmallVec;
 use std::cmp::Ordering;
+use std::convert::Infallible;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -26,6 +27,78 @@ use std::hash::Hash;
 pub trait Handle: Copy + Eq + Hash + Debug {}
 
 impl<T: Copy + Eq + Hash + Debug> Handle for T {}
+
+/// Terms that are read node by node, by whoever carries them into a form (`slean_kernel_lean::codec`): a form's own, or the
+/// rows of a file, of which nobody makes another. Its types are what [`Form`]'s are by the same names.
+#[allow(missing_docs)]
+pub trait Nodes {
+    type Expr: Copy;
+    type Level: Copy;
+    type Levels: Copy;
+    type Name: Copy;
+    type FVar: Copy;
+    type Index: Copy;
+    type Nat: Copy;
+    type Str: Copy;
+    type MData: Copy;
+    /// Why a node can't be read; `Infallible` where each can be.
+    type Unread;
+
+    /// The node `e`.
+    fn node(&self, e: Self::Expr) -> Result<NodeOf<Self>, Self::Unread>;
+    /// The node `l`.
+    #[allow(clippy::type_complexity)]
+    fn level_node(
+        &self,
+        l: Self::Level,
+    ) -> Result<LevelView<Self::Level, Self::Name>, Self::Unread>;
+    /// The levels `ls`, in order.
+    fn levels_of(
+        &self,
+        ls: Self::Levels,
+    ) -> impl Iterator<Item = Result<Self::Level, Self::Unread>>;
+}
+
+/// The nodes of `N`'s terms.
+pub type NodeOf<N> = View<
+    <N as Nodes>::Expr,
+    <N as Nodes>::Level,
+    <N as Nodes>::Levels,
+    <N as Nodes>::Name,
+    <N as Nodes>::FVar,
+    <N as Nodes>::Index,
+    <N as Nodes>::Nat,
+    <N as Nodes>::Str,
+    <N as Nodes>::MData,
+>;
+
+impl<F: Form> Nodes for F {
+    type Expr = F::Expr;
+    type Level = F::Level;
+    type Levels = F::Levels;
+    type Name = F::Name;
+    type FVar = F::FVar;
+    type Index = F::Index;
+    type Nat = F::Nat;
+    type Str = F::Str;
+    type MData = F::MData;
+    type Unread = Infallible;
+
+    #[inline(always)]
+    fn node(&self, e: F::Expr) -> Result<ViewOf<F>, Infallible> {
+        Ok(self.view(e))
+    }
+
+    #[inline(always)]
+    fn level_node(&self, l: F::Level) -> Result<LevelView<F::Level, F::Name>, Infallible> {
+        Ok(self.level_view(l))
+    }
+
+    #[inline(always)]
+    fn levels_of(&self, ls: F::Levels) -> impl Iterator<Item = Result<F::Level, Infallible>> {
+        self.levels(ls).map(Ok)
+    }
+}
 
 /// A form of Lean's terms.
 pub trait Form {
