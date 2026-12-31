@@ -223,11 +223,13 @@ fn definitions(leans: &Library, symbols: &[String]) -> Result<BTreeMap<String, u
         given.at.insert(at);
         given.led.entry(symbol).or_insert(at);
     }
-    let of = |s: &String| match given.led.get(s) {
-        Some(at) => Ok((s.clone(), *at)),
-        None => Err(format!(
+    let of = |s: &String| match (given.led.get(s), slean_base::toolchain::Toolchain::loaded()) {
+        (Some(at), _) => Ok((s.clone(), *at)),
+        (None, Ok(_)) => Err(format!(
             "it calls `{s}`, which Lean's library has no definition of"
         )),
+        // (nobody could read what Lean's library has)
+        (None, Err(why)) => Err(format!("it calls `{s}`: {why}")),
     };
     symbols.iter().map(of).collect()
 }
