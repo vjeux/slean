@@ -1582,6 +1582,36 @@ fn a_shims_loops_run_inside_their_callers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR15: heartbeats for objects that a function in a shim doesn't make any more (spec 015 FR23) are counted, whichever of the two has
+/// them: a loop (`count`, for whoever calls it), or a function that a loop runs inside of (`asks`) and that goes on by what it gave.
+/// (All that these objects have is a type, which isn't there at run time: so there's nothing to free, and the loop calls nothing.)
+#[test]
+fn a_shims_loops_and_their_callers_count_their_heartbeats() {
+    let src = "set_option compiler.extract_closed false\n\
+               @[noinline] def Tpkg.kind (_ : UInt64) : Option Type := some Nat\n\
+               partial def Tpkg.count (i n k : UInt64) : UInt64 :=\n  \
+                 if i < n then\n    match Tpkg.kind i with\n    \
+                   | some _ => Tpkg.count (i + 1) n (k + 1)\n    | none => k\n  else k\n\
+               @[noinline] def Tpkg.counted (n : @& Nat) : UInt64 := Tpkg.count 0 n.toUInt64 0\n\
+               partial def Tpkg.any (i n k : UInt64) : Bool :=\n  \
+                 if i < n then if i * i == k then true else Tpkg.any (i + 1) n k else false\n\
+               @[noinline] def Tpkg.asks (n k : UInt64) : UInt64 :=\n  \
+                 match Tpkg.kind n with\n  \
+                 | some _ => if Tpkg.any 0 n k then k + 5 else n * 3\n  | none => 0\n";
+    let (dir, object) = shims_object_of("heartbeats", src);
+    let names = symbol_names(&object);
+    let of = |f: &str| names.iter().find(|n| n.ends_with(f)).expect(f);
+    let bytes = std::fs::read(&object).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let named = |f: &str| named_by(&file, of(f));
+    let counts = |f: &str| named(f).iter().any(|n| n == "lean_inc_heartbeat");
+    assert!(counts("Tpkg_count") && counts("Tpkg_asks"), "{names:?}");
+    let loop_there = named("Tpkg_counted").contains(of("Tpkg_count"));
+    assert!(loop_there || counts("Tpkg_counted"));
+    assert!(!named("Tpkg_asks").contains(of("Tpkg_any")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The object of module `info` for a shim (`aot::compile_modules`).
 fn shims_object(
     env: slean_ir::fileenv::FileEnv,

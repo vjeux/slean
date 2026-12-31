@@ -1174,8 +1174,12 @@ fn compile_module(
 
     // spec 046 FR15: the small loops calling nothing that the unit's functions call, inlined as
     // loops (after the reference-count passes, none of which takes a join point jumping to itself).
+    // (A shim counts heartbeats. Those for objects that a function doesn't make any more go by variables of its own, numbers that nobody
+    // asks for: a loop that has some stays a call, and what takes out such numbers leaves a function with some alone.)
+    let counts = |pf: &PreparedFn| !executable && !pf.alloc_charges.is_empty();
     let at: FxMap<Name, Arc<Decl>> = prepared
         .iter()
+        .filter(|pf| !counts(pf))
         .map(|pf| (pf.now.decl().name().clone(), pf.now.decl().clone()))
         .collect();
     let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
@@ -1192,7 +1196,9 @@ fn compile_module(
             && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
         {
             pf.now = new;
-            if let Some(new) = jit.answers_threaded(&pf.now) {
+            if !counts(pf)
+                && let Some(new) = jit.answers_threaded(&pf.now)
+            {
                 pf.now = new;
             }
         }
