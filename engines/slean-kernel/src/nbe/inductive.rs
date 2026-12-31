@@ -12,7 +12,7 @@ use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::block::BlockTc;
+use super::block::{BlockTc, Outer};
 use crate::error::{Detail, R, malformed, reject};
 use crate::expr::*;
 use crate::level::LevelOps;
@@ -1258,6 +1258,7 @@ impl<'d> AddInductive<'d> {
         d_idx: usize,
         cs: &[ExprId],
         minors: &[ExprId],
+        outer: &Outer,
         minor_idx: &mut usize,
     ) -> R<Vec<RecursorRule>> {
         let lvls = self.rec_levels(tc);
@@ -1284,10 +1285,7 @@ impl<'d> AddInductive<'d> {
             let e_app = tc.st().mk_apps(e_app, &v);
             // One binding over every local, outermost first: binding each group over the term the
             // groups inside it made walked that term once a group.
-            let all: Vec<ExprId> = (self.params.iter().chain(cs).chain(minors).chain(&b_u))
-                .copied()
-                .collect();
-            let rhs = tc.mk_lambda(&all, e_app);
+            let rhs = tc.mk_binding(outer, &b_u, e_app, true);
             rules.push(RecursorRule {
                 ctor: c.name,
                 nfields: b_u.len() as u32,
@@ -1304,20 +1302,18 @@ impl<'d> AddInductive<'d> {
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> R<()> {
         let (cs, minors) = self.cs_and_minors();
+        let outer = self.params.iter().chain(&cs).chain(&minors);
+        let outer = tc.outer(outer.copied().collect());
         let mut minor_idx = 0;
         for d_idx in 0..self.d.types.len() {
             let info = &self.rec_infos[d_idx];
             let (c, indices, major) = (info.c, info.indices.clone(), info.major);
             let c_app = tc.st().mk_apps(c, &indices);
             let c_app = tc.st().mk_app(c_app, major);
-            let all: Vec<ExprId> = (self.params.iter().chain(&cs).chain(&minors))
-                .chain(&indices)
-                .chain(std::iter::once(&major))
-                .copied()
-                .collect();
-            let rec_ty = tc.mk_pi(&all, c_app);
+            let own = [&indices[..], &[major]].concat();
+            let rec_ty = tc.mk_binding(&outer, &own, c_app, false);
             let rec_ty = infer_implicit(tc.st(), rec_ty, true);
-            let rules = self.mk_rec_rules(tc, d_idx, &cs, &minors, &mut minor_idx)?;
+            let rules = self.mk_rec_rules(tc, d_idx, &cs, &minors, &outer, &mut minor_idx)?;
             let rec_name = {
                 let s = tc.names().rec_;
                 name_concat(tc.st(), self.d.types[d_idx].name, s)
