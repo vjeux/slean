@@ -2,7 +2,6 @@
 //! recording the equation theorems of matchers.
 
 use crate::meta_match::util::*;
-use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -80,7 +79,8 @@ pub mod exports {
         // The state update is the compiled code's `_lam_0` over the equations and the name: an
         // async extension may run it on another thread, where only a Lean closure's captures
         // are marked shared.
-        let f = register_lam_0_pap(match_eqns.into_obj(), match_decl_name.into_obj());
+        let held = [match_eqns.into_obj(), match_decl_name.into_obj()];
+        let f = crate::env::journal::By::MatchEqns.holding(held);
         let ext = crate::lean_globals::lean::meta::r#match::match_eqs_ext::MATCH_EQNS_EXT
             .get()
             .clone();
@@ -91,7 +91,7 @@ pub mod exports {
             crate::env::environment::env_ext_modify_state(
                 ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
                 env,
-                f.into_obj(),
+                f,
                 &mode,
                 crate::meta_match::names::anonymous(),
                 true,
@@ -152,11 +152,6 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
         )),
     };
     MatchEqnsExtState::mk(map.into_obj(), eqns.into_obj())
-}
-
-lean_obj::import! {
-    /// `registerMatchEqns`'s state update, over the equations and the matcher's name.
-    pap fn register_lam_0_pap(match_eqns: Obj, match_decl_name: Obj) -> Closure = "l_Lean_Meta_Match_registerMatchEqns___redArg___lam__0" / 3;
 }
 
 /// `registerMatchEqns`'s `_lam_0`: the state with the matcher's equations registered.

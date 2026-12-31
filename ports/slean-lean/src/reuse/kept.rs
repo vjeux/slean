@@ -92,7 +92,7 @@ pub const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
 
 /// Whether `slean-reuse` says of the extension `ext` of which names it knows something else, where only what's known of some of them is another. Who changes such a state by a function that isn't
 /// an entry of one name has read all of it then: that function may put in one name by what's there of another.
-pub(crate) fn is_told_by_name(ext: Fp) -> bool {
+pub fn is_told_by_name(ext: Fp) -> bool {
     static ALL: crate::sync::OnceLock<FxHashSet<Fp>> = crate::sync::OnceLock::new();
     let all = || {
         let names = BY_DECLARATION.iter().map(|(name, ..)| *name);

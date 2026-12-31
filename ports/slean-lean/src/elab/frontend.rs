@@ -1035,7 +1035,8 @@ pub(crate) fn run_frontend_with_c(
     else {
         return Ok(LOption::none());
     };
-    let mut env = cmd_state.env().clone();
+    let env = crate::reuse::commands::ends(header_env(&snap), cmd_state.env().clone());
+    let mut env = env.map_err(|why| IoError::user_error(LString::new(&why)))?;
     let snapshot = incr_save_file_name_q.get().is_some();
     let asks = slean_kernel_lean::open::asked_for();
     if has_errors || snapshot || olean_file_name_q.get().is_none() {

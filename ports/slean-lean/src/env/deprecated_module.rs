@@ -68,11 +68,6 @@ pub fn get_deprecated_module_by_idx_q(
     }
 }
 
-lean_obj::import! {
-    pap fn sdm_lam_0_pap(entry: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Environment_setDeprecatedModule___lam__0" / 2;
-}
-
 /// `setDeprecatedModule`'s update (`_lam_0`, given the entry): `{ s with state := entry }`.
 #[lean_obj::lean_export("Lean.Environment.setDeprecatedModule._lam_0")]
 pub fn sdm_lam_0(entry: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
@@ -100,7 +95,7 @@ pub fn set_deprecated_module(
     crate::env::environment::env_ext_modify_state(
         e,
         env,
-        sdm_lam_0_pap(entry.into_obj()).into_obj(),
+        crate::env::journal::By::DeprecatedModule.holding([entry.into_obj()]),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
         true,
