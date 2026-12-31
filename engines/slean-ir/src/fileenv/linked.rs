@@ -19,8 +19,8 @@ use crate::init_order::{self, Init};
 use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::meant::{self, Had, Meant, Modules, Named, RENAME, with_unboxed};
-use crate::name::{IrPhases, LEANS, Owner};
-use crate::types::{Callable as _, DeclInfo, FnBody, Signature, Terminal};
+use crate::name::{IrPhases, LEANS, Owner, all_of_leans};
+use crate::types::{Callable as _, Signature};
 use slean_base::name;
 use slean_pack::held::Held;
 
@@ -195,7 +195,7 @@ impl Linked {
         };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
         if self.own.is_empty() && whole.is_none() {
-            for root in LEANS.map(Name::from) {
+            for root in all_of_leans() {
                 if FileEnv::has_module(dirs, &root) {
                     self.files.load_module(&root, dirs)?;
                 }
@@ -1000,7 +1000,7 @@ impl Env for Linked {
         }
     }
 
-    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes<'_>) {
         if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
             crate::jit::compile_hot(me, code, known);
         }
@@ -1105,16 +1105,7 @@ impl JitEnv for Linked {
             let d = d.unwrap_or_else(|e| crate::interp::unreadable(e));
             let d = match d.is_extern {
                 true => self.decl(f, false)?,
-                false => Decl::Fdecl {
-                    name: d.name,
-                    params: d.params,
-                    ty: d.ty,
-                    body: FnBody {
-                        instrs: Vec::new(),
-                        term: Terminal::Unreachable,
-                    },
-                    info: DeclInfo::default(),
-                },
+                false => d.function(),
             };
             Some(Signature::new(Arc::new(d), |d| self.links(d)))
         };

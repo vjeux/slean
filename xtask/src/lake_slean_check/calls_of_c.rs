@@ -16,7 +16,7 @@ lean_lib Renames where
   moreLeancArgs := #["-Dcx_add=cx_other"]
 def object (pkg : NPackage n) (name : String) : FetchM (Job FilePath) := do
   let src ← inputTextFile <| pkg.dir / s!"{name}.c"
-  buildO (pkg.buildDir / s!"{name}.o") src #["-I", (← getLeanIncludeDir).toString] #["-fPIC", "-O2"] "cc" getLeanTrace
+  buildLeanO (pkg.buildDir / s!"{name}.o") src #[] #["-fPIC", "-O2"]
 target ffi.o pkg : FilePath := object pkg "ffi"
 target small.o pkg : FilePath := object pkg "small"
 target drawn.o pkg : FilePath := object pkg "drawn"
@@ -368,7 +368,9 @@ pub(super) fn wrong(
         )?;
         let mut ran = Vec::new();
         for p in &programs {
-            let p = dir.join(".lake/build/bin").join(p);
+            let p = dir
+                .join(".lake/build/bin")
+                .join(format!("{p}{}", std::env::consts::EXE_SUFFIX));
             ran.push(match p.is_file() {
                 true => {
                     let ran = run_in(&dir, &p, &["one"], &[])?;

@@ -33,8 +33,7 @@ fn a_worker_gets_what_the_machine_has_left() {
     assert_eq!(build_budget_mib(), (slean_base::mem::total() >> 20) / 2);
 }
 
-/// spec 031 FR149: once a module has its slot, wherever it will run, this process may have more files open than it was started with. (On macOS and Windows modules
-/// run in other processes, each with pipes to this one, and a login on macOS gives 256.)
+/// spec 031 FR149: once a module has its slot, wherever it will run, this process may have more files open than it was started with. (A login on macOS gives 256.)
 #[cfg(unix)]
 #[test]
 fn a_build_may_have_many_files_open() {
@@ -542,6 +541,7 @@ fn session(
     _args: &[String],
     _env: &[(String, String)],
     _run: Option<&slean_rt::runs::Run>,
+    _begun: Option<lake_workers::Begun<'_>>,
 ) -> Option<lake_workers::Here> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
     Some(lake_workers::Here::Ran(lake_workers::Ran {

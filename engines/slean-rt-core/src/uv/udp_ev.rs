@@ -134,6 +134,7 @@ pub unsafe fn bind(u: *mut Udp, addr: *const SockAddr, len: SockLen, reuse: bool
                 Err(e) => return e,
             };
             (*u).io.fd = fd;
+            lp().has_a_socket(u as *mut Handle);
         }
         if reuse {
             let yes: c_int = 1;
@@ -182,7 +183,7 @@ unsafe fn maybe_deferred_bind(u: *mut Udp, family: c_int, reuse: bool) -> c_int 
         ss.ss_family = family as SaFamily;
         let len = match addr_len(family) {
             Some(l) => l,
-            None => std::process::abort(),
+            None => slean_os::abort(),
         };
         bind(u, &ss as *const _ as *const SockAddr, len, reuse)
     }
@@ -614,6 +615,7 @@ pub unsafe fn close(l: &mut Loop, u: *mut Udp) {
             close_sock((*u).io.fd);
             (*u).io.fd = INVALID_SOCK;
         }
+        l.has_no_socket(u as *mut Handle);
     }
 }
 

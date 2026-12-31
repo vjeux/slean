@@ -172,8 +172,12 @@ pub fn c_function(d: &Signature, names: Option<Owner>) -> Option<(&str, At)> {
 /// one. An extern without a wrapper whose C function is here has one compiled now ([`Env::extern_boxed`]): that code
 /// calls the C function ([`c_function`]), so nothing asks this about the declaration again meanwhile, and nothing may.
 pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native {
+    if let Some(its) = code.native.get() {
+        return *its;
+    }
+    // (before anybody waits for it: what this comes to can be a file that can't be read)
+    let (mut found, missed) = look_for(env, code);
     *code.native.get_or_init(|| {
-        let (mut found, missed) = look_for(env, code);
         if code.is_extern && found.entered(code).is_none() && env.stock_links(&code.name) {
             // (spec 015 FR2: Lean compiles nothing here)
             let wrapper =
@@ -195,6 +199,11 @@ pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native
         }
         found
     })
+}
+
+/// Whether the interpreter runs the function of code `code` as slean's program has it: one of Lean's library, whose native code is the same for whoever asks, and whenever.
+pub fn is_sleans(env: &dyn Env, code: &Code) -> bool {
+    code.is_leans() && of(env, code, None, "interp").entered(code).is_some()
 }
 
 /// Whether running `d`, of code `code`, is an error: it is an extern, no C function's that is here, and has no wrapper.

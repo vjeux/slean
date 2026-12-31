@@ -8,5 +8,5 @@
 # its closures' names, and stays an error if nobody joins it. (Lake's modules run on slean's own threads, which
 # nobody joins either, spec 010 FR116, and which start detached: of these ThreadSanitizer says nothing.)
 # Such a line silences that one kind of report, and never a race.
-thread:^<slean_rt_core::task::TaskManager>::starts_worker$
-thread:^<slean_rt_core::task::TaskManager>::starts_worker (.llvm.*)$
+thread:^<slean_rt_core::task::TaskManager>::starts_one$
+thread:^<slean_rt_core::task::TaskManager>::starts_one (.llvm.*)$

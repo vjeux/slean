@@ -1,5 +1,5 @@
-//! spec 010 FR100: as many workers are awake as the task manager's one lock can serve. Its own process: the task manager is global, and
-//! has 64 seats here.
+//! spec 010 FR100: where every worker has a task, or nothing is queued, whoever ends one takes the next without waiting for anybody. Its own process: the
+//! task manager is global, and has 64 seats here.
 #![cfg(all(feature = "abi", target_os = "linux"))]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -9,55 +9,32 @@ use slean_rt as _;
 
 use core::ffi::c_void;
 use slean_rt_core::lean::*;
+use slean_rt_core::session::{self, Session};
+use slean_rt_core::task::{keep_or_init_task_manager, lean_init_task_manager_using};
 
 type Object = *mut lean_object;
 
 const WORKERS: usize = 64;
 
-/// The variable by which this test asks a process of its own, whose task manager nobody has used.
-const CHILD: &str = "SLEAN_TASK_LOCK_CHILD";
-
-/// spec 010 FR100: 64 chains of small tasks run beside each other, and something is queued all the time. The workers that are at the
-/// manager's lock anyway take it, so few of the 64 are ever started. (Before, all were, and stood at the lock.)
-///
-/// Another worker is right to start where one loses its processor in the middle of a task, since that one isn't on its way to the queue. On a
-/// machine that runs thousands of threads beside this that happens to many at once, now and then (41 threads, once in 4,000 runs), so a process
-/// that started more is asked again. Without the rule, all 64 are started each time.
-#[test]
-fn many_small_tasks_do_not_bring_every_worker_to_the_lock() {
-    if std::env::var_os(CHILD).is_some() {
-        println!("{} threads", threads_after_small_tasks());
-        return;
-    }
-    let threads = || {
-        let test = "many_small_tasks_do_not_bring_every_worker_to_the_lock";
-        let out = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", test, "--nocapture", "--test-threads=1"])
-            .env(CHILD, "1")
-            .output()
-            .unwrap();
-        let said = String::from_utf8_lossy(&out.stdout).into_owned();
-        assert!(
-            out.status.success(),
-            "{said}{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let of = |l: &str| l.split_once(" threads")?.0.rsplit(' ').next()?.parse().ok();
-        said.lines().find_map(of).expect("how many threads")
+/// How many times the threads of this process have waited.
+fn waits() -> u64 {
+    let of = |status: String| {
+        let line = status
+            .lines()
+            .find_map(|l| l.strip_prefix("voluntary_ctxt_switches:"));
+        line.map_or(0, |n| n.trim().parse::<u64>().unwrap())
     };
-    let mut all: Vec<usize> = Vec::new();
-    for _ in 0..3 {
-        all.push(threads());
-        if all.last() < Some(&(WORKERS / 2)) {
-            return;
-        }
-    }
-    panic!("{all:?} threads");
+    let threads = std::fs::read_dir("/proc/self/task").unwrap();
+    let statuses =
+        threads.filter_map(|t| std::fs::read_to_string(t.unwrap().path().join("status")).ok());
+    statuses.map(of).sum()
 }
 
-/// How many threads this process has once 64 chains of 3,000 small tasks have run.
-fn threads_after_small_tasks() -> usize {
-    const LINKS: usize = 3000;
+/// How many tasks each chain has.
+const LINKS: usize = 3000;
+
+/// How often a thread waits while so many chains run beside each other.
+fn waits_of(chains: usize) -> u64 {
     extern "C" fn next(x: Object) -> Object {
         lean_box(if lean_is_scalar(x) {
             lean_unbox(x) + 1
@@ -65,11 +42,10 @@ fn threads_after_small_tasks() -> usize {
             1
         })
     }
-    // SAFETY: the runtime's start; fresh promises and closures, owned tasks, each used once.
+    let before = waits();
+    // SAFETY: fresh promises and closures, owned tasks, each used once.
     unsafe {
-        slean_rt_core::init::lean_initialize_runtime_module();
-        slean_rt_core::task::lean_init_task_manager_using(WORKERS as u32);
-        let chains: Vec<(Object, Object)> = (0..WORKERS)
+        let chains: Vec<(Object, Object)> = (0..chains)
             .map(|_| {
                 let p = lean_io_promise_new();
                 lean_mark_mt(p);
@@ -89,6 +65,38 @@ fn threads_after_small_tasks() -> usize {
             assert_eq!(lean_unbox(lean_task_get_own(last)), LINKS);
         }
     }
-    // (they stay as long as the process)
-    std::fs::read_dir("/proc/self/task").unwrap().count()
+    waits() - before
+}
+
+/// The same in a module's session, which counts its tasks (spec 044 FR39).
+fn waits_of_a_module(chains: usize) -> u64 {
+    let run = move || {
+        keep_or_init_task_manager(WORKERS as u32, true);
+        waits_of(chains)
+    };
+    let ended = slean_rt_core::stop::run_apart(&Session::new(), run);
+    ended.unwrap().unwrap()
+}
+
+/// spec 010 FR100: chains of 3,000 small tasks run beside each other, a program's and then a module's: each end queues the next task of its chain and takes the first one
+/// that's queued. Both are one step that needs no lock, so there's fewer than one wait for fifty tasks. First 32 chains on 64 workers: Lean's runtime makes 32 workers for
+/// them, none of which is ever idle, and nothing is queued. Then 64 chains, for which it makes all of them. (It's one for some 2,500 with any number of processors, and one for 350 where the
+/// machine has more to do than it can. With one lock for all sessions' tasks, until Dec 30, 2026, it was one for ten.)
+#[test]
+fn many_small_tasks_wait_at_no_lock() {
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    session::enable();
+    session::freeze();
+    lean_init_task_manager_using(WORKERS as u32);
+    let whose: [(&str, fn(usize) -> u64); 2] =
+        [("a program's", waits_of), ("a module's", waits_of_a_module)];
+    for (whose, waits_of) in whose {
+        for chains in [WORKERS / 2, WORKERS] {
+            let (waited, tasks) = (waits_of(chains), (chains * LINKS) as u64);
+            let said = format!("{chains} chains, {whose}: {waited} waits for {tasks} tasks");
+            println!("{said}");
+            assert!(waited < tasks / 50, "{said}");
+        }
+    }
 }

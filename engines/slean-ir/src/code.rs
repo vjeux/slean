@@ -1015,12 +1015,13 @@ impl Interner {
         if let Some(id) = known() {
             return id;
         }
-        let mut len = self.len.0.lock().unwrap();
-        // (another thread may have come first)
-        if let Some(id) = known() {
-            return id;
-        }
-        slean_base::mem::for_the_process(|| self.add(n.for_the_process(), hash, &mut len))
+        slean_base::mem::for_the_process(|| {
+            // (before the lock: that's most of what a new name takes, and many threads read code at once)
+            let own = n.for_the_process();
+            let mut len = self.len.0.lock().unwrap();
+            // (another thread may have come first)
+            known().unwrap_or_else(|| self.add(own, hash, &mut len))
+        })
     }
 
     /// [`Interner::intern`] of a name that isn't there yet.
@@ -1275,13 +1276,13 @@ impl Body {
         block(&self.entry, is) && self.jps.iter().all(|j| block(&j.body, is))
     }
 
-    /// The functions and constants that it names, as often as it does.
-    pub fn callees(&self) -> Vec<FnId> {
+    /// Each function and constant that it names, as often as it does, and whether running it runs that one, too: it may only close over it.
+    pub fn names(&self) -> Vec<(FnId, bool)> {
         let mut found = Vec::new();
-        self.for_each(&mut |e| {
-            if let Ex::Fap(f, ..) | Ex::Const(f) | Ex::Pap(f, _) = e {
-                found.push(*f);
-            }
+        self.for_each(&mut |e| match e {
+            Ex::Fap(f, ..) | Ex::Const(f) => found.push((*f, true)),
+            Ex::Pap(f, _) => found.push((*f, false)),
+            _ => {}
         });
         found
     }

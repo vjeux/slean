@@ -15,7 +15,7 @@
 #elif defined(__aarch64__) && defined(__linux__)
 #define LEAN_PLATFORM_TARGET "aarch64-unknown-linux-gnu"
 #elif defined(__aarch64__) && defined(__APPLE__)
-#define LEAN_PLATFORM_TARGET "arm64-apple-darwin"
+#define LEAN_PLATFORM_TARGET "arm64-apple-darwin24.6.0"
 #elif defined(__x86_64__) && defined(__APPLE__)
 #define LEAN_PLATFORM_TARGET "x86_64-apple-darwin"
 #elif defined(_WIN32) && defined(__x86_64__)

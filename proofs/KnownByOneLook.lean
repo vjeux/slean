@@ -13,13 +13,13 @@ bytes were changed and whose identity stayed (a store through a mapping): there 
 
 | here | in the code | as read |
 |---|---|---|
-| `World.leads`, `World.id`: one look | `engines/slean-olean/src/file.rs` `is_now` | `72aa9a7c` |
+| `World.leads`, `World.id`: one look | `engines/slean-olean/src/file.rs` `is_now` | `c9e34967` |
 | `knownAt` | `engines/slean-olean/src/file.rs` `known_at` | `51a38526` |
 | the same: its condition | `engines/slean-olean/src/file.rs` `Held::is_all` | `1de9163c` |
 | the same, of one version that somebody has | `engines/slean-olean/src/file.rs` `Known::is_at` | `0f7859f4` |
 | the same: the number alone | `engines/slean-olean/src/file.rs` `version` | `ab4b577a` |
-| `opens` | `engines/slean-olean/src/file.rs` `open` | `e66686ad` |
-| `Tells`: when the kernel says so | `engines/slean-olean/src/file.rs` `told_of` | `3f61f05a` |
+| `opens` | `engines/slean-olean/src/file.rs` `open` | `31e29581` |
+| `Tells`: when the kernel says so | `engines/slean-olean/src/file.rs` `told_of` | `c341fa77` |
 | `packAt`, and `packOf`: what's kept by the version | `engines/slean-pack/src/install.rs` `open` | `cca727ad` |
 | the same: one that's kept | `engines/slean-base/src/open_cache.rs` `OpenCache::get` | `c4dc2d38` |
 -/

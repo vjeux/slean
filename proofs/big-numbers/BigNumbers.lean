@@ -86,6 +86,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.intMul_right
 #print axioms BigNumbers.intCmp_right
 #print axioms BigNumbers.intCmpByLength_right
+#print axioms BigNumbers.bigEq_right
 #print axioms BigNumbers.div2by1_right
 #print axioms BigNumbers.reciprocalOfPairs_right
 #print axioms BigNumbers.div3by1_right

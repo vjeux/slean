@@ -6,7 +6,7 @@
 //! repository that is not a plain one bounds nothing.
 
 use slean_base::env;
-use slean_base::file::{FileId, Kind};
+use slean_base::file::{FileId, Kind, Seen};
 use std::path::{Path, PathBuf};
 
 /// The read-only git commands Lake runs as it loads a workspace (`GitRepo.hasDiff`,
@@ -39,13 +39,13 @@ pub(crate) fn allowed(argv: &[&[u8]], cwd: Option<&[u8]>, root: &Path) -> Option
     })
 }
 
-type Obs = (Vec<u8>, bool, Option<FileId>);
+type Obs = (Vec<u8>, bool, Seen);
 
 fn obs(path: &Path, follow: bool) -> Obs {
     (
         path.as_os_str().as_encoded_bytes().to_vec(),
         follow,
-        FileId::at(path, follow),
+        Seen::at(path, follow),
     )
 }
 

@@ -524,7 +524,7 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
     )?;
     // (its function reads which of the modules are imported publicly)
     use crate::env::parallel_import::{Step, note_step};
-    note_step(&ext, Step::Reads(Vec::new()));
+    note_step(&ext, Step::Reads(Vec::new(), None));
     Ok(lean_obj::Value::into_obj(ext))
 }
 

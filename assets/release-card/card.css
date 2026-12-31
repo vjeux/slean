@@ -4,5 +4,6 @@ article{position:relative;height:187px;padding-top:21px}article+article{border-t
 footer{left:56px;right:56px;bottom:44px}.versions{display:flex;align-items:center;justify-content:center;gap:25px;line-height:1.2}.versions span{color:var(--ink);font-size:20px;letter-spacing:3px;font-weight:650;padding-top:3px;margin-right:10px}.versions b{font-size:37px;letter-spacing:-1.1px;color:var(--blue);font-weight:660;font-variant-numeric:tabular-nums}.versions i{color:var(--red);font-size:44px;line-height:1.1;font-weight:730;font-style:normal}
 section.three{top:-1px}.three article{height:264px;padding-top:50px}.three h2{font-size:41px;letter-spacing:-1px}.three article p{font-size:26px;margin-top:3px}.three .bar{height:68px;bottom:46px;font-size:30px;padding-inline:18px}.three .bar strong{font-size:28px}.three aside{font-size:86px;top:80px;letter-spacing:-2px}.three aside small{font-size:27px;margin-top:9px}
 /* six */
-/* a bar shorter than its text (from about 4.3 times on): the text smaller, so that it ends inside */
+/* a bar shorter than its text: from about 4.3 times on the text is smaller, so that it ends inside; from about 5.5 on it stands behind the bar */
 .short .bar{padding-left:12px}.short .bar b{font-size:22px;letter-spacing:-.7px}.short .bar b span{margin-right:7px}
+.behind .bar{padding-left:0}.behind .bar b{color:var(--blue);margin-left:calc(100% * var(--ratio) + 13px)}

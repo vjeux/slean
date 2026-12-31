@@ -5,19 +5,14 @@
 //! nothing does. (Not as stock Lake's: that keeps the proof where the function is in a library that isn't precompiled itself, below
 //! one that is.)
 
+use super::linked_code::{FALSE, PROVES, errors, proved, said};
 use super::{Outcome, REFERENCE, copy_tree, git, lean_target, run_in, write};
+use crate::util::in_lean;
 use std::path::{Path, PathBuf};
 
 const F: &str = "module\npublic def f (n : Nat) : Nat := n + 1\n";
 const MID: &str = "module\npublic import Dep\npublic def g (n : Nat) : Nat := f n\n";
 const PRECOMPILED: &str = " where\n  precompileModules := true";
-
-/// The module that proves, by `via` of the module `of`, what `f 1` is.
-pub(super) fn proved(of: &str, via: &str) -> String {
-    format!(
-        "module\npublic import {of}\n@[expose] public def h : Nat := {via} 1\npublic theorem proved : h = 2 := by native_decide\n"
-    )
-}
 
 /// How the function becomes another one.
 #[derive(Clone, Copy, PartialEq)]
@@ -125,11 +120,6 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-/// The user's modules: `Before` and `Mine` build with the function as it was; `Use` proves `False` where a proof stayed that is wrong
-/// now, and `UseMine` where the user's own did.
-pub(super) const FALSE: &str = "theorem other : h = 3 := by native_decide\ntheorem no : False := by have p := proved; rw [other] at p; contradiction\n#print axioms no\n";
-pub(super) const PROVES: &str = "'no' depends on axioms";
-
 struct Workspace<'a> {
     dir: PathBuf,
     lake: &'a Path,
@@ -146,7 +136,7 @@ impl Workspace<'_> {
             .map(|l| format!("\n[[lean_lib]]\nname = \"{l}\"\n"));
         let text = format!(
             "name = \"root\"\ndefaultTargets = [\"Use\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n{}",
-            dep.display(),
+            in_lean(dep),
             libraries.concat()
         );
         write(&self.dir.join("lakefile.toml"), &text)
@@ -161,22 +151,6 @@ fn built(o: &Outcome, module: &str) -> bool {
         .contains(&line)
 }
 
-pub(super) fn said(o: &Outcome) -> String {
-    format!("exit {}:\n{}{}", o.code, o.out, o.err)
-}
-
-/// What a build says that went wrong: its exit code and its error lines.
-pub(super) fn errors(o: &Outcome) -> (i32, Vec<String>) {
-    let all = format!("{}{}", o.out, o.err);
-    let mut lines: Vec<String> = all
-        .lines()
-        .filter(|l| l.starts_with("error: "))
-        .map(String::from)
-        .collect();
-    lines.sort();
-    (o.code, lines)
-}
-
 impl Case {
     /// The package at `v1` with its release, as stock Lake packs it; and at `v2`, with the function changed.
     fn package(
@@ -187,7 +161,7 @@ impl Case {
     ) -> Result<(), String> {
         let release = format!(
             "  preferReleaseBuild := true\n  releaseRepo := \"file://{}\"\n",
-            repo.display()
+            in_lean(repo)
         );
         let release = if self.reservoir { "" } else { &release };
         let libraries: Vec<String> = self
@@ -255,7 +229,7 @@ impl Case {
         std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
         let (home, api) = (
             home.to_string_lossy().into_owned(),
-            format!("file://{}", repo.display()),
+            format!("file://{}", in_lean(&repo)),
         );
         let ws = Workspace {
             dir: scratch.join("ws"),
@@ -353,7 +327,7 @@ impl Case {
                 let _ = std::fs::remove_dir_all(bare.join(made));
             }
             // (no release: what is built then is built here)
-            let nowhere = format!("file://{}/nowhere", scratch.display());
+            let nowhere = format!("file://{}/nowhere", in_lean(scratch));
             let mut env = ws.env.clone();
             env.retain(|(name, _)| *name != "RESERVOIR_API_URL");
             env.push(("RESERVOIR_API_URL", &nowhere));

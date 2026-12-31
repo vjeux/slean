@@ -46,6 +46,9 @@ pub(crate) trait Inputs: Send + Sync + 'static {
 pub(crate) enum By {
     /// Its trace has slean's build (spec 017 FR64): a file that another build makes otherwise, native code above all.
     Build,
+    /// The same, but one that stock Lake has made of the same inputs serves as well ([`made_by_stock`]): what's compiled of C, or an archive of that. Not what's linked, which slean does in
+    /// its own way (spec 035 FR10).
+    BuildOrStock,
     /// The file that keeps its trace has slean's number (spec 017 FR73), where this slean's own `lean` makes modules.
     Number,
     /// It needn't: slean has no part in what's in it.
@@ -166,7 +169,7 @@ fn text(p: &FilePath) -> String {
 }
 
 /// spec 017 FR64: the build of slean that makes a native file, in the trace of every one it makes (an object, a
-/// library, a program). One that stock Lake made, or another build of slean, is made again; and stock Lake, whose
+/// library, a program). One that another build of slean made is made again, and so is what stock Lake linked; and stock Lake, whose
 /// traces have no such part, makes slean's again.
 fn maker() -> Obj {
     let id = LString::new(&format!("slean: {}", slean_ir::jit::aot::build_id()));
@@ -177,10 +180,15 @@ fn maker() -> Obj {
 fn trace_of<I: Inputs>(m: &mut JobM<'_>, inputs: &I, so_far: Option<Obj>) -> Result<Obj, Failed> {
     let mut t = Traces::of(m, so_far);
     inputs.trace(&mut t)?;
-    if I::BY == By::Build {
-        t.add(&maker());
+    Ok(by_slean::<I>(t.finish()))
+}
+
+/// The trace `inputs` of the inputs of a job, with slean's build where that's in it.
+fn by_slean<I: Inputs>(inputs: Obj) -> Obj {
+    match I::BY {
+        By::Build | By::BuildOrStock => trace::build_trace_mix(inputs, maker()),
+        By::Number | By::NotSaid => inputs,
     }
-    Ok(t.finish())
 }
 
 /// The trace that stock Lake gives a job of `inputs` that goes on from `so_far`: slean's build isn't in it.
@@ -192,6 +200,45 @@ pub(crate) fn as_stock<I: Inputs>(
     let mut t = Traces::of(m, Some(so_far));
     inputs.trace(&mut t)?;
     Ok(t.finish())
+}
+
+/// spec 017 FR64: the artifact `file` of extension `ext`, where stock Lake has made it here of the inputs that it would make it of now, whose trace is `of_stock` ([`as_stock`]). It stays as it is, as in
+/// stock Lake, and nothing is written: so a store of packages that stock Lake has built serves slean's builds, too, where nobody may write to it; and where both may, neither has the other's compile
+/// them all again. (To a program or a library such an object is what C compiled here is, of a module that slean's own compiler refuses.) None where a downloaded archive was
+/// unpacked into the package's build directory: what came in it isn't told from what was made here, nor what stock Lake has made of its C (spec 031 FR18).
+pub(crate) fn made_by_stock(
+    m: &mut JobM<'_>,
+    (file, ext): (&FilePath, &str),
+    of_stock: &Obj,
+) -> Result<Option<Obj>, Failed> {
+    let pkg = m.pkg_q();
+    match pkg
+        .get()
+        .filter(|p| !crate::build::package::may_be_an_archive_s(p))
+    {
+        Some(pkg) => common::built_already(m, pkg, (file, ext), of_stock),
+        None => Ok(None),
+    }
+}
+
+/// The trace that stock Lake gives the object of module `m` whose C has the hash `c`: the job of the C first, then that of the object.
+pub(crate) fn stock_object_trace(
+    jm: &mut JobM<'_>,
+    m: &Obj,
+    c: u64,
+    export: bool,
+) -> Result<Obj, Failed> {
+    let c = trace::of_hash(c, LString::new("c"));
+    let c = crate::build::consts::facet_lambdas::trace_of_art("c", c, Some(jm.lean_trace()));
+    let object = LeanObject {
+        src: Shared::new(md::c_file(m.clone())),
+        include: None,
+        args: Args::default().traced("traceArgs", mi::leanc_args(m, export)),
+        of_a_module: true,
+        lean: Lean::of(jm),
+    };
+    let nil = trace::build_trace_nil(LString::new("<nil>"));
+    as_stock(jm, &object, trace::build_trace_mix(nil, c))
 }
 
 /// The action that makes `file` of `inputs`, a value of `JobM Unit`: a closure of the job's context and its state.
@@ -227,8 +274,13 @@ pub(crate) fn artifact<I: Inputs>(
     kept: Kept,
 ) -> Result<Obj, Failed> {
     let so_far = m.trace().clone();
-    let t = trace_of(m, &inputs, Some(so_far))?;
-    m.set_trace(t);
+    let of_stock = as_stock(m, &inputs, so_far)?;
+    if I::BY == By::BuildOrStock
+        && let Some(art) = made_by_stock(m, (file, kept.ext), &of_stock)?
+    {
+        return Ok(field(&art, 1).clone());
+    }
+    m.set_trace(by_slean::<I>(of_stock));
     let make = action_of(inputs, file);
     let pkg_q = m.pkg_q();
     let ext = LString::new(kept.ext);
@@ -539,7 +591,7 @@ pub(crate) struct LeanObject {
 }
 
 impl Inputs for LeanObject {
-    const BY: By = By::Build;
+    const BY: By = By::BuildOrStock;
 
     fn trace(&self, t: &mut Traces<'_, '_>) -> Result<(), Failed> {
         let LeanObject {
@@ -589,7 +641,7 @@ impl StaticLibrary {
 }
 
 impl Inputs for StaticLibrary {
-    const BY: By = By::Build;
+    const BY: By = By::BuildOrStock;
 
     fn trace(&self, t: &mut Traces<'_, '_>) -> Result<(), Failed> {
         let StaticLibrary {

@@ -225,7 +225,8 @@ fn a_program_in_the_current_directory_is_found() {
     std::fs::create_dir_all(dir.join("slean-test-dir")).unwrap();
     let own = std::env::current_exe().unwrap();
     std::fs::copy(&own, dir.join("slean-test-tool.exe")).unwrap();
-    std::fs::copy(&own, dir.join("slean-test-script")).unwrap();
+    // (not this program: whoever starts it all the same would start it again there, without an end)
+    std::fs::write(dir.join("slean-test-script"), "a script").unwrap();
     let child = std::process::Command::new(own)
         .args(["--exact", "a_program_in_the_current_directory_is_found"])
         .env(CHILD, "1")

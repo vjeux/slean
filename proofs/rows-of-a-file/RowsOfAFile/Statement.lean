@@ -540,7 +540,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ExprIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::expr` | `e0859564` |
 | `RefIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | the same | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6a5e4147` |
-| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `cb5a3789` |
+| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `de673be2` |
 | `PartIs`: an extension's entries, where an import leaves them for later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `14ea027d` |
 | `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `b33b1f83` |
 | `PartIs`: the `ModuleData`, with the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `15989491` |

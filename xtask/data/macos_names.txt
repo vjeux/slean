@@ -118,6 +118,7 @@ libSystem _dup
 libSystem _dup2
 libSystem _environ
 libSystem _execv
+libSystem _execve
 libSystem _execvp
 libSystem _exit
 libSystem _exp
@@ -298,6 +299,7 @@ libSystem _pthread_create
 libSystem _pthread_detach
 libSystem _pthread_get_stackaddr_np
 libSystem _pthread_get_stacksize_np
+libSystem _pthread_getspecific
 libSystem _pthread_join
 libSystem _pthread_key_create
 libSystem _pthread_key_delete
@@ -334,6 +336,8 @@ libSystem _renameat
 libSystem _renameatx_np
 libSystem _rmdir
 libSystem _roundf
+libSystem _scalbn
+libSystem _scalbnf
 libSystem _sched_yield
 libSystem _send
 libSystem _sendmsg

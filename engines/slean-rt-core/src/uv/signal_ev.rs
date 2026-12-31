@@ -176,7 +176,7 @@ mod imp {
             let mut sa: libc::sigaction = core::mem::zeroed();
             sa.sa_sigaction = libc::SIG_DFL;
             if libc::sigaction(signum, &sa, core::ptr::null_mut()) != 0 {
-                std::process::abort();
+                slean_os::abort();
             }
         }
     }
@@ -333,7 +333,7 @@ mod imp {
                         }
                         return;
                     }
-                    std::process::abort();
+                    slean_os::abort();
                 }
                 bytes += r as usize;
                 let end = bytes / 16 * 16;

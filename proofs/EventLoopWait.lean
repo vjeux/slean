@@ -28,7 +28,8 @@ asking the clock and the wait's beginning, in which its thread only gives the lo
 A step is what one thread does with the lock held, or the system's wait beginning, or time passing. Times are the loop's; 0 is "at
 once", and `none` for a time is "never" (`u64::MAX`).
 
-Not here: that the system's wait ends when it was told to and as soon as the waker was written to.
+Not here: that the system's wait ends when it was told to and as soon as the waker was written to. And the end of a session that has a socket (`Loop::closes_the_sockets_of`, spec 044 FR46): from then on nobody asks here any more, and nobody
+is told; the descriptor is closed as with `close`, by whoever uses it if somebody does (`LET_GO`), and all else stays as it is until the handle's owner closes that.
 
 The functions that this is about, as they were when it was last read against them (spec 003 FR35). (Not `Wait::wait` and
 `Wait::events`, which are there once for each system.)
@@ -59,13 +60,13 @@ The functions that this is about, as they were when it was last read against the
 | `ByTheLoop.tells` | `engines/slean-rt-core/src/uv/stream.rs` `write_callbacks` | `cebf9ee6` |
 | `ByTheLoop`: what the loop does when it is told | `engines/slean-rt-core/src/uv/stream.rs` `stream_io` | `e20297d7` |
 | `Now.goesOut`: what is done without the lock | `engines/slean-rt-core/src/uv/stream.rs` `give` | `9956b0eb` |
-| `Now.isBack` | `engines/slean-rt-core/src/uv/stream.rs` `is_back` | `14dd91cd` |
+| `Now.isBack` | `engines/slean-rt-core/src/uv/stream.rs` `is_back` | `b29a53ca` |
 | `Now.isBack`, `ByTheLoop.takes`: what the system took | `engines/slean-rt-core/src/uv/stream.rs` `wrote` | `8a7786b7` |
 | `cancelled`, `Now.connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `flush_write_queue` | `d084f985` |
 | `ByTheLoop.connected`, `connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `stream_connect` | `b68a6ee6` |
 | `ByTheLoop.close` | `engines/slean-rt-core/src/uv/stream.rs` `close` | `f592469e` |
 | `ByTheLoop.close`: who closes the descriptor | `engines/slean-rt-core/src/uv/ev.rs` `Loop::close` | `386e0bec` |
-| `Here.fd` | `engines/slean-rt-core/src/uv/stream.rs` `close_descriptors` | `cf13f9c4` |
+| `Here.fd` | `engines/slean-rt-core/src/uv/stream.rs` `close_descriptors` | `e6799bad` |
 | `ByTheLoop.destroys` | `engines/slean-rt-core/src/uv/stream.rs` `destroy` | `5f933b61` |
 -/
 

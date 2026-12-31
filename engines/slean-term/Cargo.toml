@@ -8,11 +8,9 @@ repository.workspace = true
 
 [dependencies]
 slean-base = { path = "../slean-base" }
+slean-os = { path = "../slean-os" }
 smallvec = { workspace = true }
 hashbrown = { workspace = true }
 
 [dev-dependencies]
 slean-test-env = { path = "../slean-test-env" }
-
-[target.'cfg(unix)'.dependencies]
-libc = { workspace = true }

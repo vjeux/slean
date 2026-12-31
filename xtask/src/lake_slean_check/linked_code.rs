@@ -4,23 +4,23 @@
 //! a build from nothing, which each case is held against. Nor is a module built again where the code is the same: after a build, or an
 //! edit of a comment in the C file.
 
-use super::release_changed::{FALSE, PROVES, errors, proved, said};
 use super::{Outcome, copy_tree, run_in, write};
 use std::path::{Path, PathBuf};
 
-/// The C file `dep.c` and its object.
+/// The C file `dep.c` and its object. (By the toolchain's own C compiler, which each system has. It hides what isn't exported by name, and `LEAN_EXPORT` does that where
+/// `LEAN_EXPORTING` is defined alone.)
 const OBJECT: &str = "input_file dep.c where
   path := \"dep.c\"
   text := true
 target dep.o pkg : FilePath := do
   let o := pkg.buildDir / \"c\" / \"dep.o\"
-  buildO (compiler := \"cc\") o (← dep.c.fetch) #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"]
+  buildLeanO o (← dep.c.fetch) #[] #[\"-fPIC\", \"-DLEAN_EXPORTING\"]
 ";
 /// The same in a library, as an `extern_lib` and as a shared one that a library names.
 const EXTERN: &str = "extern_lib dep pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"dep\") #[← dep.o.fetch]\n";
 const NAMED: &str = "target own pkg : Dynlib := do
   let lib := pkg.sharedLibDir / nameToSharedLib \"own\"
-  buildSharedLib \"own\" lib #[← dep.o.fetch] #[] #[] #[\"-Wl,-undefined,dynamic_lookup\"] \"cc\"
+  buildLeanSharedLib \"own\" lib #[← dep.o.fetch] #[]
 ";
 
 const C: &str = "#include <lean/lean.h>
@@ -41,6 +41,33 @@ fn pure(body: &str) -> String {
 /// (`lean` doesn't look for what a plugin of the lakefile's is linked with, nor does stock Lean: it's named before it)
 const PLUGIN: &str = " where\n  dynlibs := #[own]\n  plugins := #[`@/Low:shared]";
 const MID: &str = "module\npublic import Low\npublic def g (n : Nat) : Nat := f n\n";
+
+/// What proves `False` where a proof stayed that is wrong now, and what the build says then. (Step 154 has them, too, and what follows.)
+pub(super) const FALSE: &str = "theorem other : h = 3 := by native_decide\ntheorem no : False := by have p := proved; rw [other] at p; contradiction\n#print axioms no\n";
+pub(super) const PROVES: &str = "'no' depends on axioms";
+
+/// The module that proves, by `via` of the module `of`, what `f 1` is.
+pub(super) fn proved(of: &str, via: &str) -> String {
+    format!(
+        "module\npublic import {of}\n@[expose] public def h : Nat := {via} 1\npublic theorem proved : h = 2 := by native_decide\n"
+    )
+}
+
+pub(super) fn said(o: &Outcome) -> String {
+    format!("exit {}:\n{}{}", o.code, o.out, o.err)
+}
+
+/// What a build says that went wrong: its exit code and its error lines.
+pub(super) fn errors(o: &Outcome) -> (i32, Vec<String>) {
+    let all = format!("{}{}", o.out, o.err);
+    let mut lines: Vec<String> = all
+        .lines()
+        .filter(|l| l.starts_with("error: "))
+        .map(String::from)
+        .collect();
+    lines.sort();
+    (o.code, lines)
+}
 
 struct Case {
     name: &'static str,
@@ -129,7 +156,7 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "Lean code in a library below",
-            two("  moreLinkArgs := #[\"-lm\"]\n"),
+            two("  moreLinkArgs := #[\"-L.\"]\n"),
             of_two("n + 1"),
             edit_lean(),
         ),
@@ -147,7 +174,7 @@ fn cases() -> Vec<Case> {
         ),
         case(
             "C code of a library below",
-            two("  moreLinkArgs := #[\"-lm\"]\n"),
+            two("  moreLinkArgs := #[\"-L.\"]\n"),
             of_two("answer n"),
             edit_c(),
         ),

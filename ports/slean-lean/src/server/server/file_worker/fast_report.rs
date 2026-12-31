@@ -273,9 +273,8 @@ pub(crate) fn arm_splice(
     let edit = fast::edit(&k.text, text).or_else(undone)?;
     crate::reuse::batch::arm_kept(
         k.snap.get(),
-        k.file_map.get(),
+        [k.file_map.get(), new_file_map],
         k.recs.clone(),
-        new_file_map,
         edit,
         version,
     );

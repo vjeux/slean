@@ -50,24 +50,18 @@ def steps_ (F : Fun_ O) (a : Eye) (ctx : List Frame) (c : Now) : Nat → (isNew 
     | (t, true) => steps_ F a ctx c n (!app) ⟨t.at_, t.ctx', t.d, ⟨t.here.1.trans s.here.1, t.here.2.1.trans s.here.2.1, t.here.2.2.trans s.here.2.2⟩, s.ok.trans t.ok⟩
     | (t, false) => ⟨t.at_, t.ctx', t.d, ⟨t.here.1.trans s.here.1, t.here.2.1.trans s.here.2.1, t.here.2.2.trans s.here.2.2⟩, s.ok.trans t.ok⟩
 
-/-- `now`: a variable with what `e` is, computed as far as one instruction after the other does it. -/
-def now_ (M : Makers F) (e : Nat) (env : List Nat) (c : Now) : Res F (.value (.term (F.B.t.tm e) env) []) c :=
-  if c.left then .ok (leaves F _ c)
-  else if F.B.t.isClosed e then closed_ F e env c
+/-- `now`: a variable with what `e` is, computed as far as one instruction after the other does it; its last call isn't written yet. `isLast`: the function gives it. -/
+def now_ (M : Makers F) (isLast : Bool) (e : Nat) (env : List Nat) (c : Now) : Err (Last F (.term (F.B.t.tm e) env) [] c) :=
+  if c.left then .ok (.set (leaves F _ c))
+  else if F.B.t.isClosed e then do .ok (.set (← closed_ F e env c))
   else do
     let s := steps_ F (.term e env) [] c (c.parts + 2) true ⟨.term e env, [], c, ⟨rfl, rfl, rfl⟩, .none⟩
-    let l ← value_ M s.at_ s.ctx' s.d
-    let o ← l.commit
-    .ok ⟨o.x, o.d, fun h => o.mono (s.here.2.2 ▸ h), fun st => by
-      have m := o.ok st
-      have : s.d.place F.B.t = { pc := c.pc, n := c.n, S := s.d.S.up F.B.t } := by simp only [Now.place, s.here.1, s.here.2.1]
-      simp only [Fun_.Mk, this] at m
-      exact Mk.walk s.ok m⟩
+    .ok ((← value_ M isLast s.at_ s.ctx' s.d).after s.ok s.here)
 
 /-- All of them, by one another: `n` calls deep. -/
 def makers (F : Fun_ O) : Nat → Makers F
-  | 0 => ⟨fun _ _ => .error "too deep", fun _ _ _ => .error "too deep"⟩
-  | n + 1 => ⟨fun s c => var_ (makers F n) s c, fun e env c => now_ (makers F n) e env c⟩
+  | 0 => ⟨fun _ _ => .error "too deep", fun _ _ _ _ => .error "too deep"⟩
+  | n + 1 => ⟨fun s c => var_ (makers F n) s c, fun isLast e env c => now_ (makers F n) isLast e env c⟩
 
 /-! ## What's put into the function (`Machine::unfold`) -/
 

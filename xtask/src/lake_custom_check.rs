@@ -2,6 +2,7 @@
 //! workspace whose library needs a custom target (spec 031 FR86: user Lake code runs in
 //! slean-lake, the one Lake).
 
+use crate::lake_slean_check::STAY;
 use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
@@ -13,8 +14,9 @@ pub const USAGE: &str = "  lake-custom-check [--slean BIN] [--reference LAKE]
       FR86): each in its own copy through the same steps (first build, no-op, `-v` no-op, the
       target's input edited under `--no-build`, then built, no-op again). Exit codes, stdout and
       stderr (each copy's directory as `<ws>`, durations aside, lines in any order) must be
-      identical; a library no step builds needs a target that writes on every fetch, which must
-      never run.
+      identical, but that slean leaves a module as it was where only what the library `needs` is
+      another and the module's code asked for nothing of it (spec 043 FR34); a library no step
+      builds needs a target that writes on every fetch, which must never run.
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
 ";
 
@@ -112,6 +114,8 @@ fn run_lake(exe: &Path, dir: &Path, args: &[&str]) -> Result<Outcome, String> {
     let o = users_command(exe)
         .args(args)
         .current_dir(dir)
+        // (else slean builds a module that stays now and then all the same, by chance, to see whether that's right: spec 043 FR34)
+        .env("SLEAN_DEBUG", "none-again")
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("{}: {e}", exe.display()))?;
@@ -150,16 +154,38 @@ fn keep(_: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Each step (spec 031 FR86): its name, the edit before it, its arguments.
-const CUSTOM_STEPS: &[(&str, fn(&Path) -> Result<(), String>, &[&str])] = &[
-    ("first build", keep, &["build"]),
-    ("no-op", keep, &["build"]),
-    ("verbose no-op", keep, &["build", "-v"]),
+/// Each step (spec 031 FR86): its name, the edit before it, its arguments, and the modules that
+/// stock Lake builds there and slean leaves as they were (spec 043 FR34, DIFFERENCES.md): their
+/// library needs a file that's another one now, and their own code never asked for it.
+type Step = (
+    &'static str,
+    fn(&Path) -> Result<(), String>,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+const CUSTOM_STEPS: &[Step] = &[
+    ("first build", keep, &["build"], &[]),
+    ("no-op", keep, &["build"], &[]),
+    ("verbose no-op", keep, &["build", "-v"], &[]),
     // Lake ends a stale `--no-build` with `IO.Process.exit 3`.
-    ("stale no-build", edit_data, &["build", "--no-build"]),
-    ("input edited", keep, &["build"]),
-    ("no-op again", keep, &["build"]),
+    ("stale no-build", edit_data, &["build", "--no-build"], &[]),
+    ("input edited", keep, &["build"], &["Custom.A", "Custom"]),
+    ("no-op again", keep, &["build"], &[]),
 ];
+
+/// What stock Lake `said` ([`comparable`]) but for its lines of the modules that `stay` in slean's build. One that it didn't build has a line that slean doesn't say, so that
+/// the step is wrong.
+fn but_for(mut said: Vec<String>, stay: &[&str]) -> Vec<String> {
+    for module in stay {
+        let line = format!("✔ [_/_] Built {module}");
+        match said.iter().position(|l| *l == line) {
+            Some(at) => drop(said.remove(at)),
+            None => said.push(format!("(stock Lake didn't build {module})")),
+        }
+    }
+    said
+}
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["slean", "reference"])?;
@@ -177,14 +203,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         generate_custom(dir)?;
     }
     let mut failures = Vec::new();
-    for (i, (name, edit, step_args)) in CUSTOM_STEPS.iter().enumerate() {
+    for (i, (name, edit, step_args, stay)) in CUSTOM_STEPS.iter().enumerate() {
         for dir in [&ours, &theirs] {
             edit(dir)?;
         }
         let s = run_lake(&lake, &ours, step_args)?;
         let r = run_lake(&reference, &theirs, step_args)?;
         let same = s.code == r.code
-            && comparable(&s.out) == comparable(&r.out)
+            && comparable(&s.out) == but_for(comparable(&r.out), if STAY { stay } else { &[] })
             && comparable(&s.err) == comparable(&r.err);
         println!(
             "{:>2}. {name:<14} lake {:<10} exit {}  {}",
@@ -225,6 +251,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 043 FR34: a module that slean leaves as it was has to be one that stock Lake built.
+    #[test]
+    fn a_module_that_stays_is_one_that_lean_built() {
+        let said = comparable("✔ [4/8] Built Custom.A\n✔ [6/8] Built Custom\nstamping\n");
+        assert_eq!(but_for(said.clone(), &["Custom.A", "Custom"]), ["stamping"]);
+        assert_eq!(but_for(said.clone(), &[]), said);
+        let none = but_for(vec!["stamping".into()], &["Custom"]);
+        assert_eq!(none, ["stamping", "(stock Lake didn't build Custom)"]);
+    }
 
     /// spec 031 FR86: slean's and Lean's builds are compared without the durations Lake's monitor
     /// prints, which no two runs share, and without the order in which parallel jobs finish.

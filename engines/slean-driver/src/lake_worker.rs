@@ -33,9 +33,13 @@
 //! answer's; a panic ends only its session (spec 044 FR10). The worker ends at the end of its
 //! input.
 
+use crate::sessions::{
+    forget_session, idle_process, interpreter_knows_sessions, run_session, set_up,
+    threads_change_sessions, write_down_what_runs_ask,
+};
 use serde_json::{Value as Json, json};
+use std::fs::File;
 use std::io::{BufRead, Read, Seek, Write};
-use std::os::fd::AsFd;
 
 /// `lean --lake-worker`.
 pub const FLAG: &str = "--lake-worker";
@@ -52,93 +56,14 @@ pub fn main() -> i32 {
         }
     };
     slean_base::logln!("lake-worker", "sessions: {global} global cells");
-    let (Ok(input), Ok(output)) = (
-        std::io::stdin().as_fd().try_clone_to_owned(),
-        std::io::stdout().as_fd().try_clone_to_owned(),
-    ) else {
+    let Ok([input, mut out]) = slean_os::descriptors::input_and_output() else {
         return 1;
     };
-    let mut out = std::fs::File::from(output);
     if writeln!(out, "ready").is_err() {
         return 1;
     }
     // (this thread reads the requests and does none itself: spec 010 FR116)
-    slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
-}
-
-/// spec 044 FR47: something that a session left is freed, with an `id` all that it had itself: what others keep for it goes, too.
-/// In this order: what the interpreter has of it, its environment too; what the kernel knows of environments that nobody else has,
-/// for it keeps their constants.
-fn forget_session(id: Option<u64>) {
-    if let Some(id) = id {
-        slean_ir::interp::forget_session(id);
-    }
-    slean_lean::session::let_go_of_the_ended();
-}
-
-/// spec 044 FR1: sets up a process whose runs are sessions (a lake worker): Lean's runtime as `lean`
-/// sets it up, the builtin initialization once, then its reference cells frozen as the global cells
-/// every session copies on first use (FR2, FR3).
-/// Returns how many cells are global.
-pub(crate) fn set_up() -> Result<usize, String> {
-    // spec 044 FR2: cells created from here to `freeze` are global ones
-    slean_rt::session::enable();
-    slean_rt::own_pid::set_idle(idle_process);
-    slean_rt::session::on_session_end(forget_session);
-    // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
-    // each session's constants
-    slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
-        id: slean_rt::session::bound_session_id,
-        hold: slean_rt::session::hold,
-        hold_init: slean_rt::session::hold_init,
-        own_process: slean_rt::runs::own_process,
-        free_elsewhere: slean_rt::session::free_elsewhere,
-    });
-    // spec 011 FR32: the requests' imports share the regions of the files they read
-    slean_olean_abi::reader::share_regions();
-    // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
-    slean_frontend::set_up();
-    write_down_what_runs_ask();
-    // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
-    // its shell without collecting its garbage).
-    slean_lean::meta_match::shell::return_at_the_end();
-    slean_rt::startup::init_runtime()?;
-    // spec 044 FR2: the builtin initialization done before its cells become global: the builtin
-    // tables' parked entries (spec 017 FR24), which their first reader would otherwise insert into
-    // one session's copy only
-    slean_lean::env::keyed_decls_attribute::flush_all_pending();
-    slean_lean::env::parallel_import::keep_pristine();
-    // spec 044 FR3: a worker thread drops its caches when it moves to another session's tasks
-    slean_rt::session::on_session_switch(vec![
-        slean_lean::session::reset_thread,
-        slean_rt::task::run_idle_hooks,
-    ]);
-    slean_rt::session::on_sleep_after_a_session(vec![
-        slean_lean::data::names::release_thread_names,
-        slean_lean::session::release_kernel_tables,
-    ]);
-    let global = slean_rt::session::freeze();
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
-    Ok(global)
-}
-
-/// spec 044: runs `f` as the session `session` on a thread of its own, then ends the session, as
-/// `lean` ends by its process's exit: nobody waits for its tasks (FR39); the session's `[init]`
-/// values go with it once no task of it is left (OQ2). The tasks of a session whose Lean code exited
-/// (`IO.Process.exit`, `forceExit`: `session::end_by_exit`) or panicked are canceled (FR9, FR10).
-/// One stopped by what ends a process (a panic, a stack overflow, out of memory) returns at once,
-/// `Ended::Stopped`, its thread left behind (FR10). `Err` when its thread could not start.
-pub(crate) fn run_session<R: Send + 'static>(
-    session: &std::sync::Arc<slean_rt::session::Session>,
-    f: impl FnOnce() -> R + Send + 'static,
-) -> Result<Result<R, slean_rt::session::Ended>, String> {
-    let ended =
-        slean_rt::stop::run_apart(session, f).map_err(|e| format!("the session's thread: {e}"))?;
-    // spec 044 FR10: a run whose Lean code exited ended with the code it exited with
-    Ok(ended.and_then(|r| match session.exit_code() {
-        Some(code) => Err(slean_rt::session::Ended::Exit(code)),
-        None => Ok(r),
-    }))
+    slean_base::desks::rests(|| serve_sessions(input, out, at_once()))
 }
 
 /// spec 044: the requests, each run as a session of this process (no fork), up to `at_once` of them
@@ -146,23 +71,19 @@ pub(crate) fn run_session<R: Send + 'static>(
 /// the answers carry their requests' ids). Past its memory budget the worker says so in an answer
 /// (`"retire": true`), declines the requests it reads after it and ends once its input ends.
 /// Returns the exit code.
-fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once: usize) -> i32 {
+fn serve_sessions(input: File, out: File, at_once: usize) -> i32 {
     use slean_base::sync::{Arc, Condvar, Mutex};
     use std::sync::atomic::{AtomicBool, Ordering};
-    let (Ok(input), Ok(out)) = (input.try_clone(), out.try_clone()) else {
-        return 1;
-    };
     let out = Arc::new(Mutex::new(out));
     let running = Arc::new((Mutex::new(0usize), Condvar::new()));
     let retiring = Arc::new(AtomicBool::new(false));
-    let answer = |out: &Mutex<std::fs::File>,
-                  id: &Json,
-                  answer: Result<Ran, String>,
-                  retire: bool| {
+    let answer = |out: &Mutex<File>, id: &Json, answer: Result<Ran, String>, retire: bool| {
         let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
         let written = match answer {
             Ok(ran) => {
-                let a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
+                // (a process's exit code: Windows' go beyond an `i32`)
+                let exit = ran.exit.cast_unsigned();
+                let a = json!({"id": id, "exit": exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
                 writeln!(out, "{a}")
                     .and_then(|()| out.write_all(&ran.stdout))
                     .and_then(|()| out.write_all(&ran.stderr))
@@ -171,7 +92,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
         };
         written.is_ok()
     };
-    for line in std::io::BufReader::new(std::fs::File::from(input)).lines() {
+    for line in std::io::BufReader::new(input).lines() {
         let Ok(line) = line else {
             break;
         };
@@ -271,12 +192,8 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if argv.iter().any(|a| a == "--no-proof-cache") {
         return Err("--no-proof-cache".into());
     }
-    let capture = |name: &str| {
-        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
-            .map(std::fs::File::from)
-            .map_err(|e| format!("memfd_create: {e}"))
-    };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let file = || slean_os::files::unnamed(None).map_err(|e| format!("a file for its output: {e}"));
+    let (mut out, mut err) = (file()?, file()?);
     let session = slean_rt::session::Session::new();
     session.shares_process(true);
     // spec 044 FR41: what the run changes outside is noted where the build says
@@ -286,13 +203,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if !env.is_empty() {
         session.set_env(env);
     }
-    let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
-    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
-    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
-        dup(f)
-            .and_then(|fd| session.capture(i, fd))
-            .map_err(|e| format!("the session's streams: {e}"))?;
-    }
+    has_the_streams(&session, &out, &err).map_err(|e| format!("the session's streams: {e}"))?;
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
         if let Err(e) = slean_rt::startup::init_session_search_path() {
@@ -313,7 +224,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             1
         }
     };
-    let read = |f: &mut std::fs::File| -> Result<Vec<u8>, String> {
+    let read = |f: &mut File| -> Result<Vec<u8>, String> {
         let mut v = Vec::new();
         f.rewind()
             .and_then(|_| f.read_to_end(&mut v))
@@ -326,6 +237,17 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         stderr: read(&mut err)?,
         peak_kib: slean_base::mem::held().most >> 10,
     })
+}
+
+/// spec 044 FR7: what the session `session` prints goes to `out` and `err`, and there's nothing for it to read.
+fn has_the_streams(
+    session: &slean_rt::session::Session,
+    out: &File,
+    err: &File,
+) -> std::io::Result<()> {
+    session.capture(0, File::open(slean_os::files::NULL)?)?;
+    session.capture(1, out.try_clone()?)?;
+    session.capture(2, err.try_clone()?)
 }
 
 /// The command line and directory of the request `req`.
@@ -372,19 +294,6 @@ fn at_once() -> usize {
         .unwrap_or(1)
 }
 
-/// spec 044 FR49: this program as a process that does nothing, whose id is a run's. Linux finds the
-/// program so even where its file was replaced since it started.
-fn idle_process() -> std::process::Command {
-    let program = if cfg!(target_os = "linux") {
-        "/proc/self/exe".into()
-    } else {
-        std::env::current_exe().unwrap_or_default()
-    };
-    let mut idle = std::process::Command::new(program);
-    idle.arg(slean_rt::own_pid::IDLE_FLAG);
-    idle
-}
-
 /// spec 044 FR17: the bases Lake's in-process modules keep, each an import two of them made
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
@@ -399,13 +308,7 @@ pub fn prepare_in_process_sessions() {
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
     slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
     slean_rt::session::on_session_end(forget_session);
-    slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
-        id: slean_rt::session::bound_session_id,
-        hold: slean_rt::session::hold,
-        hold_init: slean_rt::session::hold_init,
-        own_process: slean_rt::runs::own_process,
-        free_elsewhere: slean_rt::session::free_elsewhere,
-    });
+    interpreter_knows_sessions();
     slean_olean_abi::reader::share_regions();
     // spec 044 FR45: a module's run has what `lean` has of compiled code, none of Lake's
     let (exact, prefixes) = crate::symbols_of(crate::LEAN_HIDES);
@@ -413,25 +316,10 @@ pub fn prepare_in_process_sessions() {
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
     // TaskManager workers and slean's own threads, which run Lake's modules, always drop thread-local caches
     // when moving between sessions.
-    slean_rt::session::on_session_switch(vec![
-        slean_lean::session::reset_thread,
-        slean_rt::task::run_idle_hooks,
-    ]);
-    slean_rt::session::on_sleep_after_a_session(vec![
-        slean_lean::data::names::release_thread_names,
-        slean_lean::session::release_kernel_tables,
-    ]);
+    threads_change_sessions();
     slean_frontend::set_up();
     write_down_what_runs_ask();
     slean_lean::meta_match::shell::return_at_the_end();
-}
-
-/// spec 043 FR34: this process runs modules for Lake, which wants to know what each asked its imports. (Where it keeps `.olean` files, it's stock Lake's
-/// build, and has no place for that.)
-fn write_down_what_runs_ask() {
-    if !slean_base::olean_only() {
-        slean_lean::env::raw_fields::watch_asked();
-    }
 }
 
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
@@ -461,6 +349,7 @@ pub fn run_in_process(
     args: &[String],
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
+    begun: Option<slean_lake::build::lake_workers::Begun<'_>>,
 ) -> Option<slean_lake::build::lake_workers::Here> {
     use slean_lake::build::lake_workers::{Here, Ran};
     let own = || slean_base::toolchain::is_own_lean(std::path::Path::new(lean));
@@ -509,14 +398,19 @@ pub fn run_in_process(
         );
         return None;
     };
-    let capture = |name: &str| {
-        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
-            .map(std::fs::File::from)
-            .ok()
-    };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let empty = || slean_os::files::unnamed(None).ok();
+    let (mut out, mut err) = (empty()?, empty()?);
     let session = slean_rt::session::Session::new();
-    session.shares_process(true);
+    match begun {
+        // spec 031 FR151: nobody sees anything of it
+        Some(begun) => {
+            session.only_imports_run();
+            if !begun(&session) {
+                return Some(Here::Left);
+            }
+        }
+        None => session.shares_process(true),
+    }
     if let Some(run) = noted {
         run.notes(&session);
     }
@@ -524,11 +418,7 @@ pub fn run_in_process(
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
     }
-    let null = std::fs::File::open("/dev/null").ok()?;
-    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
-    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
-        dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
-    }
+    has_the_streams(&session, &out, &err).ok()?;
     let argv_owned = args.to_vec();
     // spec 044 FR10: on a thread of its own, which this one waits for: a module that overflows its
     // stack, say, stops there, and this thread, Lake's, reports it
@@ -561,8 +451,8 @@ pub fn run_in_process(
             1
         }
     };
-    // (memory files, which can be read: the module ran, and is not run again whatever happens here)
-    let read = |f: &mut std::fs::File| -> Vec<u8> {
+    // (files of its own, which can be read: the module ran, and is not run again whatever happens here)
+    let read = |f: &mut File| -> Vec<u8> {
         let mut v = Vec::new();
         let _ = f.rewind().and_then(|_| f.read_to_end(&mut v));
         v

@@ -17,3 +17,12 @@
 `main` has returned, and a task of the queue queues one and waits for it:
   it waits
   the process hangs
+`main` has returned, and one was queued before, while two of the queue run:
+  it waits
+  the other one ends
+  what was queued runs
+  it ends
+  the process ends
+`main` has returned, and one was queued before, and the two that run wait for it:
+  it waits
+  the process hangs

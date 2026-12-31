@@ -28,6 +28,20 @@ pub fn process_exit(code: i32) -> ! {
     after_streams(code)
 }
 
+/// The exit code of this process where it can't go on: 1, as a program that Lean compiled ends, or what its program says that it is ([`gives_up_with`]).
+static GIVES_UP: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1);
+
+/// spec 014 FR115: a process of this program that can't go on ends with `code` from now on: out of memory, or where something of slean's own is wrong. For one whose exit codes say what
+/// it has found out, and 1 is one of them. (That is asked with no memory left, and so it's a number, not a function that the program has.)
+pub fn gives_up_with(code: i32) {
+    GIVES_UP.store(code, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The exit code of a process that can't go on ([`gives_up_with`]).
+pub(crate) fn gives_up() -> i32 {
+    GIVES_UP.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether the process has nothing to do any more but to exit ([`work_is_done`]).
 #[cfg(feature = "runtime")]
 static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -67,11 +81,12 @@ pub fn run_exit(code: u8, message: &[u8]) -> ! {
 }
 
 /// spec 017 FR74: ends the run as a command that failed, after `message` on standard error: exit code 1, no panic and no signal, since nothing of slean's is wrong. As
-/// [`run_exit`], but nothing runs that [`at_exit`] noted: the calling thread may hold what that would wait for.
+/// [`run_exit`], but nothing runs that [`at_exit`] noted: the calling thread may hold what that would wait for. What's only tried is given up, and the run goes on.
 #[cold]
 pub fn run_fails(message: &[u8]) -> ! {
     #[cfg(feature = "runtime")]
     {
+        crate::second_stack::gives_up_a_try();
         crate::stop::stop(crate::stop::Stop::Exit(1), message);
         if first_to_say() {
             crate::object::cerr(message);
@@ -147,7 +162,7 @@ pub fn force_exit(code: i32) -> ! {
             use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
             // (the same bits: Windows' codes have no sign)
             TerminateProcess(GetCurrentProcess(), code as u32);
-            std::process::abort()
+            slean_os::abort()
         }
         #[cfg(not(windows))]
         libc::_exit(code)

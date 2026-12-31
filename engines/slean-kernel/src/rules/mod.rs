@@ -427,6 +427,7 @@ mod tests {
         what_a_declaration_says_wrongly_is_taken_as_the_kernel_takes_it();
         a_name_that_the_kernel_goes_by_is_known_only_where_it_is_leans();
         each_text_is_the_constructor_that_it_comes_to();
+        what_a_function_has_no_room_for_is_called();
         let over_wrong_ones = WRITTEN.take().expect("the programs");
         let trace = RefCell::new(over_wrong_ones);
         each_closed_bool(|name, _, w| {
@@ -1001,6 +1002,34 @@ mod tests {
             rec(c, &|r| r.rules[0].nfields = 1)
         });
         assert_eq!(field, Some(Ended::Left));
+    }
+
+    /// spec 014 FR111: a function in which so many terms are unfolded as there may be goes on with a call, and that may be the last thing that it does. Here each `fun b => b` around
+    /// `handsOn true` is one more, and with 200 of them (`UNFOLDS`) the next one's argument is a term that nobody has unfolded.
+    #[test]
+    fn what_a_function_has_no_room_for_is_called() {
+        for around in [1, 199, 200, 201, 230] {
+            let of = with_another("Yes.bound", "Yes.bound", |c, st| {
+                let [bool, hands, yes] = ["Bool", "handsOn", "Bool.true"].map(|n| {
+                    let n = st.mk_name_from_dotted(n);
+                    st.mk_const(n, LevelsId::EMPTY)
+                });
+                let x = st.mk_bvar(0);
+                let fun = |st: &mut slean_term::Builder<'_>, b| {
+                    st.mk_lam(NameId::ANONYMOUS, bool, b, BinderInfo::Default)
+                };
+                let same = fun(st, x);
+                let mut e = st.mk_app(hands, x);
+                for _ in 0..around {
+                    e = st.mk_app(same, e);
+                }
+                let f = fun(st, e);
+                if let ConstantInfo::Defn(d) = c {
+                    d.value = st.mk_app(f, yes);
+                }
+            });
+            assert_eq!(of, Some(Ended::True), "{around}");
+        }
     }
 
     /// spec 014 FR111: a `String` of one's own can have several constructors, and each literal is the one that `String.ofList` gives for its characters,

@@ -4,6 +4,7 @@
 
 use slean_rt_core::alloc::persistent;
 use slean_rt_core::lean::*;
+use slean_rt_core::making::Of;
 use slean_rt_core::object::{lean_array_push, lean_byte_array_push, lean_mark_mt};
 
 /// `a` with `n` more elements, each its own index.
@@ -80,7 +81,7 @@ fn an_array_stays_what_it_is_as_it_grows() {
 
         // (some of it before, and the rest meanwhile. It's read-only from then on, spec 003 FR33, and nobody frees it: so somebody else has it, too)
         let a = pushed(lean_alloc_array(0, 0), N / 8);
-        let a = persistent(|| {
+        let a = persistent(Of::file(0), || {
             let a = pushed(pushed(a, N / 2), N);
             lean_mark_persistent(a);
             a

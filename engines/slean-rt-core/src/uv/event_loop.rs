@@ -155,6 +155,12 @@ impl Drop for Guard {
     }
 }
 
+/// spec 044 FR46: the sockets of the session `of`, which is over, are closed ([`Loop::closes_the_sockets_of`]).
+pub(crate) fn lets_go_of(of: u64) {
+    // SAFETY: the guard holds the loop's lock.
+    unsafe { Guard::new().lp().closes_the_sockets_of(of) }
+}
+
 thread_local! {
     /// Whether this is the loop's thread, or one that stands for it.
     static HERE: core::cell::Cell<Here> = const { core::cell::Cell::new(Here::No) };

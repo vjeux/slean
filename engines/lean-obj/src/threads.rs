@@ -166,13 +166,6 @@ impl<T: Value> PersistentCell<T> {
         })
     }
 
-    /// The value stored, if any, where it's stored: it stays there.
-    pub fn stored(&self) -> Option<&Persistent<T>> {
-        self.get()?;
-        // SAFETY: a `Persistent` is its pointer, as an `AtomicPtr` is, and nobody writes to a cell that holds one.
-        Some(unsafe { &*(&raw const self.ptr).cast::<Persistent<T>>() })
-    }
-
     /// Stores `v` unless a value is stored already, and returns the value stored now (another
     /// thread's when it stored first).
     pub fn set(&self, v: Persistent<T>) -> Persistent<T> {
@@ -257,12 +250,6 @@ impl<T: Value> PersistentTable<T> {
     pub fn get(&self, i: usize) -> Option<Persistent<T>> {
         let (chunk, at) = self.place(i);
         self.chunk(chunk)?[at].get()
-    }
-
-    /// The value cell `i` holds, where it's stored.
-    pub fn stored(&self, i: usize) -> Option<&Persistent<T>> {
-        let (chunk, at) = self.place(i);
-        self.chunk(chunk)?[at].stored()
     }
 
     /// Stores `v` into cell `i` unless it holds a value, and returns the value it holds now

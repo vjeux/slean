@@ -37,6 +37,10 @@ on:
       stock:
         description: "The version of stock Lean that's there, in LEAN_SYSROOT"
         required: true
+      mac:
+        description: "The version of macOS on Apple Silicon's machines"
+        required: false
+        default: "15"
 
 permissions: {}
 
@@ -73,7 +77,7 @@ jobs:
       matrix:
         platform: ${{ fromJSON(inputs.platforms) }}
         part: ${{ fromJSON(inputs.parts) }}
-    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && format('macos-{0}', inputs.mac) || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
     timeout-minutes: 350
     permissions:
       contents: read

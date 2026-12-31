@@ -24,19 +24,20 @@ impl Toolchain {
     }
 
     /// The one that slean's own code in this process is of: this program's, or, for a program that slean's `leanc` linked, that whose
-    /// `libleanshared` it has loaded.
+    /// `libleanshared` it has loaded. (There may be none there: a program that has slean's code within it is none's.)
     fn sleans() -> Option<&'static Toolchain> {
         static SLEANS: crate::sync::OnceLock<Option<Toolchain>> = crate::sync::OnceLock::new();
-        let of_the_library = || {
-            let library = slean_os::objects::own()?.path().canonicalize().ok()?;
-            // (on Windows it lies with the programs)
-            let up = if cfg!(windows) { 2 } else { 3 };
-            Some(Toolchain(library.ancestors().nth(up)?.into()))
-        };
         let own = || Toolchain::own().filter(Toolchain::is_there);
+        let of_the_library = || Toolchain::of_library(&slean_os::objects::own()?.path());
         SLEANS
             .get_or_init(|| own().or_else(of_the_library))
             .as_ref()
+    }
+
+    /// The one that `file`, slean's shared library, lies in: beside its modules, and on Windows beside its programs.
+    fn of_library(file: &Path) -> Option<Toolchain> {
+        let up = if cfg!(windows) { 2 } else { 3 };
+        Some(Toolchain(real_path(file).ok()?.ancestors().nth(up)?.into()))
     }
 
     fn of_program(exe: &Path) -> Option<Toolchain> {
@@ -60,13 +61,18 @@ impl Toolchain {
         Toolchain::named().or_else(Toolchain::own)
     }
 
-    /// The one whose library this process has in it: its own, whatever `LEAN_SYSROOT` says (another Lake's
-    /// `lake env` leaves that set). A program that is of none, as a test is, has the one that's named.
+    /// The one whose library this process has in it, whatever `LEAN_SYSROOT` says (another Lake's `lake env` leaves that set):
+    /// the program's own, or, for a user's program that is linked with slean's library, the one that this lies in. Where there's none, as around a test,
+    /// it's the one that's named.
     pub fn loaded() -> Result<Toolchain, String> {
-        let own = Toolchain::own().filter(Toolchain::is_there);
+        let sleans = Toolchain::sleans();
+        let there = sleans.filter(|t| t.is_there()).cloned();
         let named = || Some(Toolchain(LEAN_SYSROOT.in_the_process()?.into()));
-        own.or_else(named)
-            .ok_or_else(|| "no Lean toolchain around this program: set LEAN_SYSROOT".into())
+        there.or_else(named).ok_or_else(|| {
+            let lean = sleans.map(|t| format!(" ({} isn't there)", t.program("lean").display()));
+            let lean = lean.unwrap_or_default();
+            format!("no Lean toolchain around this program or its library{lean}: set LEAN_SYSROOT")
+        })
     }
 
     /// The one at `root`, which Lake found by the rules of its own (`Lake.findInstall?`: slean-lake's
@@ -156,6 +162,15 @@ pub fn as_lean_names(real: &str) -> String {
     }
 }
 
+/// The real path of `path`, as Lean's `lean_io_realpath` gives it. No recorder hears of it ([`crate::observe::canonicalize`]).
+pub fn real_path(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    Ok(match cfg!(windows) {
+        true => as_lean_names(&real.to_string_lossy()).into(),
+        false => real,
+    })
+}
+
 /// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
 pub fn is_in_own_library(path: &Path) -> bool {
     Toolchain::own_kept().is_some_and(|own| own.holds(path))
@@ -222,6 +237,36 @@ mod tests {
         assert_eq!(named(r"D:\a"), r"d:\a");
         assert_eq!(named("é"), "é");
         assert_eq!(named(""), "");
+    }
+
+    /// spec 031 FR130, spec 035 FR10: slean's library that a user's program is linked with is of the toolchain that it lies in, by whatever name of Lean's the
+    /// program was linked with it, and however its path is written.
+    #[test]
+    fn a_library_is_of_the_toolchain_that_it_lies_in() {
+        let d = std::env::temp_dir().join(format!("slean-library-of-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let its = Toolchain::at(&d);
+        std::fs::create_dir_all(its.lib_dir()).unwrap();
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        let beside = match cfg!(windows) {
+            true => d.join("bin"),
+            false => its.lib_dir(),
+        };
+        let library = beside.join("a library");
+        std::fs::write(&library, "").unwrap();
+        let real = Toolchain::at(real_path(&d).unwrap());
+        let and_back = beside.join("..").join(beside.file_name().unwrap());
+        for file in [library.clone(), and_back.join("a library")] {
+            assert_eq!(Toolchain::of_library(&file), Some(real.clone()));
+        }
+        #[cfg(unix)]
+        {
+            let linked = d.join("linked");
+            std::os::unix::fs::symlink(&library, &linked).unwrap();
+            assert_eq!(Toolchain::of_library(&linked), Some(real));
+        }
+        assert_eq!(Toolchain::of_library(&beside.join("no library")), None);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 031 FR130: a program's toolchain is the one its file lies in, by whatever link it was started; a `lean` is

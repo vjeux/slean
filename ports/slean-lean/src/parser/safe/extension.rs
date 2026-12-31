@@ -2300,7 +2300,7 @@ pub fn parser_attribute_add(
         v
     });
     for kind in kinds {
-        modify_env(m, |env| add_syntax_node_kind(env, kind));
+        crate::core::rt::CoreOps::modify_env(m, |env| add_syntax_node_kind(env, kind));
     }
     let entry = Entry::parser(
         cat_name.clone(),
@@ -2323,21 +2323,6 @@ pub fn parser_attribute_add(
         }
     }
     run_parser_attribute_hooks(m, cat_name, decl_name, false)
-}
-
-/// `modifyEnv f` at `CoreM`: also resets `Core.State.cache`.
-fn modify_env(
-    m: &mut lean_types::monad::CoreM<'_>,
-    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
-) {
-    use lean_types::lean::core_m::StateApi as _;
-    let cache = crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
-        .get()
-        .clone();
-    m.state().update(|s| {
-        let env = s.env().clone();
-        s.with_env(f(env)).with_cache(cache)
-    });
 }
 
 // ---------------------------------------------------------------------------------------------

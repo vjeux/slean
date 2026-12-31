@@ -10,6 +10,7 @@ mod linked;
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
 use slean_base::code_exts::CodeExt;
+use slean_base::desks;
 use slean_base::modname;
 use slean_base::name;
 use slean_base::names;
@@ -49,7 +50,7 @@ impl<T: AsRef<[PathBuf]> + ?Sized> ModuleDirs for T {
 
 mod modules;
 pub use modules::Modules;
-use modules::{Declared, Got, Kept, Number, Time};
+use modules::{Declared, Got, GotModule, Kept, Number, Time};
 
 /// Where a module is.
 struct Place {
@@ -1028,6 +1029,8 @@ pub struct FileEnv {
     dirs: Vec<(Vec<PathBuf>, Name, PathBuf)>,
     /// The names of its modules, and of those whose imports are being added.
     names: FxSet<Name>,
+    /// Those that were read before it comes to them, or why one can't be ([`FileEnv::reads_with_its_imports`]).
+    read: FxMap<Name, Result<GotModule, String>>,
     /// `[init]` declarations → their initializer (anonymous for `IO Unit` initializers).
     init: FxMap<Name, Name>,
     /// Modules in import order (dependencies first), with their `[init]` pairs.
@@ -1268,6 +1271,7 @@ impl FileEnv {
             since: 0,
             looks: false,
             taken: Vec::new(),
+            read: FxMap::default(),
             taken_dirs: Vec::new(),
             dirs: Vec::new(),
             places: Vec::new(),
@@ -1345,8 +1349,17 @@ impl FileEnv {
         if !self.names.insert(m.clone()) {
             return Ok(());
         }
-        let since = self.looks.then_some(self.since);
-        match table.module(&self.dir_of(table, dirs.of(m), m)?, m, since)? {
+        let read = match self.read.remove(m) {
+            Some(read) => read,
+            None => {
+                let dir = self.dir_of(table, dirs.of(m), m)?;
+                match table.known(&dir, m, self.since_then()) {
+                    Some(known) => Ok(known),
+                    None => self.reads_with_its_imports(table, m, dirs),
+                }
+            }
+        };
+        match read? {
             Got::Kept(kept) => {
                 let (number, module) = &kept.is;
                 self.add_imports(table, module, dirs)?;
@@ -1360,6 +1373,59 @@ impl FileEnv {
             }
         }
         Ok(())
+    }
+
+    /// The moment after which it has each module's files looked at, if it does.
+    fn since_then(&self) -> Option<Time> {
+        self.looks.then_some(self.since)
+    }
+
+    /// The module `m`, which nobody has read yet; and into [`FileEnv::read`] those that it imports, directly or not, but for what's below one that somebody has read. They're read on all threads that have
+    /// nothing to do: the first object of a build reads each module of Lean's own that it imports, 2,300 of them. (What's wrong with one is said as [`FileEnv::add`] comes to it.)
+    fn reads_with_its_imports(
+        &mut self,
+        table: &Modules,
+        m: &Name,
+        dirs: &(impl ModuleDirs + ?Sized),
+    ) -> Result<GotModule, String> {
+        let since = self.since_then();
+        let mut asked = FxSet::default();
+        let mut left = vec![m.clone()];
+        while !left.is_empty() {
+            let mut at = Vec::with_capacity(left.len());
+            for m in left {
+                match self.dir_of(table, dirs.of(&m), &m) {
+                    Ok(dir) => at.push((dir.into_owned(), m)),
+                    Err(why) => _ = self.read.insert(m, Err(why)),
+                }
+            }
+            let read = desks::each(at.len(), |i| {
+                let (dir, m) = &at[i];
+                let known = table.known(dir, m, since);
+                let is_new = known.is_none();
+                (
+                    known.map_or_else(|| table.module(dir, m, since), Ok),
+                    is_new,
+                )
+            });
+            left = Vec::new();
+            for ((_, m), (read, is_new)) in at.into_iter().zip(read) {
+                let module = match &read {
+                    Ok(Got::Kept(kept)) => Some(&*kept.is.1),
+                    Ok(Got::Own((module, _))) => Some(module),
+                    Err(_) => None,
+                };
+                let imports = module.filter(|_| is_new).map_or(&[][..], |m| &m.imports);
+                for (i, _) in imports {
+                    let is_there = self.names.contains(i) || self.read.contains_key(i);
+                    if !is_there && asked.insert(i.clone()) {
+                        left.push(i.clone());
+                    }
+                }
+                self.read.insert(m, read);
+            }
+        }
+        self.read.remove(m).expect("it was read just now")
     }
 
     fn add_imports(
@@ -1764,9 +1830,22 @@ impl FileEnv {
 
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().decl(o, Some(f.clone())))
+    }
+
+    /// The same without its body, which isn't read: it's `⊥` there ([`Decoder::without_body`]). So whoever goes through the signatures of all functions needs no stack for the
+    /// deepest body among them.
+    pub fn without_body(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().without_body(o, Some(f.clone())))
+    }
+
+    fn decl_by(
+        &self,
+        f: &Name,
+        read: impl FnOnce(AnyObj<'_>) -> crate::decode::Result<Decl>,
+    ) -> Option<Result<Decl, String>> {
         self.find(f).map(|(m, p)| {
-            let decl = |o: AnyObj<'_>| Decoder::new().decl(o, Some(f.clone()));
-            let d = self.mods[m].img.read(p, decl);
+            let d = self.mods[m].img.read(p, read);
             d.map(|d| d.as_in_c(&|c| self.constructor(c)))
         })
     }
@@ -1874,7 +1953,7 @@ impl Env for FileEnv {
         self.attrs_of(f)?.exports.get(f).cloned()
     }
 
-    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes<'_>) {
         if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
             crate::jit::compile_hot(me, code, known);
         }
@@ -2201,10 +2280,13 @@ run_meta do
         let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
         assert!(!Arc::ptr_eq(a.mods[0].image(), c.mods[0].image()));
         assert_eq!(a.num_decls(), c.num_decls());
-        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.)
-        slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
-        let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
-        assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.) Windows lets nobody do that while it's mapped.
+        #[cfg(unix)]
+        {
+            slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
+            let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+            assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
+        }
         // Kept only while an environment holds it.
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));

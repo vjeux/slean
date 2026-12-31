@@ -54,6 +54,7 @@ pub fn set_up() {
 pub fn install() {
     slean_ir_capi::install();
     slean_lean::install();
+    slean_reuse::install();
     slean_kernel_lean::install();
     lcnf_dump::install();
 }

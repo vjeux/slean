@@ -179,26 +179,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             };
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
-                // The type of a lambda: each argument in its variable's place.
-                let mut b = super::bind::Bound::default();
-                let mut p = p;
-                loop {
-                    let pn = self.node(p);
-                    let (a, d) = (args[i], self.replace(V::of_field(pn.d), &mut b)?);
-                    if !self.check_arg_v(a, d, after(i))? {
-                        let p = self.replace(p, &mut b)?;
-                        return self.app_mismatch_v(h, &args, i, FnType::Value(p));
-                    }
-                    b.bind(V::of_field(pn.b), a);
-                    i += 1;
-                    let t = V::of_field(pn.c);
-                    if i < len && self.tag(t) == Tag::PiTyped {
-                        p = t;
-                        continue;
-                    }
-                    ft = self.replace(t, &mut b)?;
-                    break;
-                }
+                (i, ft) = self.check_args_of_lambda(h, &args, i, p)?;
                 continue;
             }
             let (mut tenv, s) = (EnvId::of_field(pn.b), Sub(pn.c));
@@ -230,6 +211,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         Ok(ft)
+    }
+
+    /// The arguments from `i` on that the type `p` of a lambda takes, each checked and put in its variable's place: how many there are by then, and the type of the application
+    /// to them ([`Vk::check_app_v`]).
+    #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
+    fn check_args_of_lambda(&mut self, h: V, args: &[V], mut i: usize, mut p: V) -> R<(usize, V)> {
+        let mut b = super::bind::Bound::default();
+        loop {
+            let pn = self.node(p);
+            let (a, d) = (args[i], self.replace(V::of_field(pn.d), &mut b)?);
+            if !self.check_arg_v(a, d, (args.len() - 1 - i) as u32)? {
+                let p = self.replace(p, &mut b)?;
+                return self.app_mismatch_v(h, args, i, FnType::Value(p));
+            }
+            b.bind(V::of_field(pn.b), a);
+            i += 1;
+            let t = V::of_field(pn.c);
+            if i == args.len() || self.tag(t) != Tag::PiTyped {
+                return Ok((i, self.replace(t, &mut b)?));
+            }
+            p = t;
+        }
     }
 
     /// Lean asks for the type of the application `v` of `k` arguments without its last one, and so on, each inside the one before, down

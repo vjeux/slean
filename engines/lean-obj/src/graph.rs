@@ -183,6 +183,8 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
             // and never changes again; `lean_thunk_get` (the runtime's forcing: the closure runs
             // once, concurrent forcers wait for it) borrows the live thunk and computes it.
             let value = unsafe {
+                // (a session's own thunk, for one that was there before the sessions: spec 044 FR60)
+                let p = slean_rt::session::thunk_of(p);
                 let t = p as *const lean_thunk_object;
                 if force {
                     lean_thunk_get(p);

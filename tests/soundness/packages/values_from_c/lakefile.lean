@@ -15,7 +15,7 @@ require memory from "memory"
 target values.o pkg : FilePath := do
   let o := pkg.buildDir / "c" / "values.o"
   let src ← inputTextFile <| pkg.dir / "values.c"
-  buildO o src #["-I", (← getLeanIncludeDir).toString] #["-fPIC"] "cc"
+  buildLeanO o src #[] #["-fPIC", "-DLEAN_EXPORTING"]
 
 extern_lib libvalues pkg := do
   let o ← values.o.fetch

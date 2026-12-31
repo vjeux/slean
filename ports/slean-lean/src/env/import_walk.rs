@@ -59,12 +59,8 @@ impl Named {
     /// The process's own object of it, which is never freed: made when somebody first asks for it.
     fn object(&self) -> Persistent<Name> {
         *self.object.get_or_init(|| {
-            let object = slean_rt::alloc::persistent(|| {
-                let object = lean_types::names::object(&self.kept);
-                object.as_obj().mark_persistent();
-                object
-            });
-            Persistent::of(&object).expect("it was marked")
+            let object = lean_types::names::object(&self.kept).into_obj().kept();
+            Persistent::of(Name::cast_ref(&object)).expect("it's never freed")
         })
     }
 }
@@ -190,14 +186,13 @@ impl Record {
         new
     }
 
-    /// What `pack`, found at `path`, says of the module `n`, whose own it is. All that an import needs of the file is read with it, and the file isn't open from then on.
+    /// What `pack`, found at `path`, says of the module `n`, whose own it is.
     fn of_its_own(n: u32, path: &Path, pack: &Pack) -> Result<Arc<Record>, IoError> {
         if let Some(known) = Record::there(n, path, pack) {
             return Ok(known);
         }
         pack_read::is_a_module_s(path, pack)?;
         let unread = |e: &dyn std::fmt::Display| pack_read::fail(path, e);
-        pack.hold().map_err(|e| unread(&e))?;
         let parts = pack_read::part_index(pack).map_err(|e| unread(&e))?;
         let names = TermTables::of(pack).map_err(|e| unread(&e))?;
         let number_of = |name| Ok(number(&names.kept_name(name)?));
@@ -516,8 +511,6 @@ impl<'a> Walk<'a> {
     ) -> Walk<'a> {
         // (both dropped after all that was handed in for the walk is over: `Walk::ahead`)
         let _record = slean_olean::valid_cache::Walk::begin();
-        // (the modules' names, a few bytes each)
-        let _making = slean_rt::making::making();
         struct Ends;
         impl Drop for Ends {
             fn drop(&mut self) {
@@ -617,7 +610,6 @@ impl<'a> Walk<'a> {
         }
         let asks = self.asks;
         for &(n, how) in imports {
-            slean_rt::making::breathes();
             let Some(takes) = above.below(how, asks) else {
                 continue;
             };
@@ -1058,8 +1050,6 @@ impl<'a> Walk<'a> {
             had: (0..self.began as u32).map(|at| whole(&at)).collect(),
             came: self.order.iter().map(whole).collect(),
         };
-        // (another import may have made some of the names, and be in the middle of making more: spec 003 FR33)
-        slean_rt::making::closed_of(slean_rt::making::Of::NO_FILE);
         (left, ended)
     }
 }

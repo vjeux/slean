@@ -250,6 +250,17 @@ fn secret_at(path: &Path, make: bool) -> Result<Key, String> {
         .map_err(|_| format!("{p}: slean's key is 32 bytes"))
 }
 
+/// Fills `bytes` with what nobody can guess.
+pub fn fill_by_chance(bytes: &mut [u8]) -> Result<(), String> {
+    #[cfg(unix)]
+    let r = std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(bytes))
+        .map_err(|e| format!("/dev/urandom: {e}"));
+    #[cfg(windows)]
+    let r = getrandom::fill(bytes).map_err(|e| format!("system randomness: {e}"));
+    r
+}
+
 /// Writes a new secret at `path`, whole, unless another process just did: that one's is everybody's then.
 fn make_secret(path: &Path) -> Result<(), String> {
     let dir = path.parent().ok_or("slean's key path has no directory")?;
@@ -264,12 +275,7 @@ fn make_secret(path: &Path) -> Result<(), String> {
         .create(dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut secret = [0u8; 32];
-    #[cfg(unix)]
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut secret))
-        .map_err(|e| format!("/dev/urandom: {e}"))?;
-    #[cfg(windows)]
-    getrandom::fill(&mut secret).map_err(|e| format!("system randomness: {e}"))?;
+    fill_by_chance(&mut secret)?;
     let made = replace::New::private(path).and_then(|mut new| {
         new.write_all(&secret)?;
         new.put_first()

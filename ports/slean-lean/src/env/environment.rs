@@ -264,6 +264,10 @@ fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
             crate::reuse::kept::changed_by_a_function(fp);
         }
     }
+    record_state_write(fp, ext, env);
+}
+
+fn record_state_write(fp: Fp, ext: &EnvExtension<Obj>, env: &LeanEnvironment) {
     match local_state(ext, env) {
         Some((idx, before)) => {
             STATE_FN.call_once(|| keyed::set_state_fn(state_at));
@@ -290,20 +294,26 @@ pub(crate) fn look_at_entry(ext: &EnvExtension<Obj>, own: Option<&Obj>, b: &Obj)
 /// Records a write of `ext`'s state by an operation whose effect depends only on the state before
 /// it and on `op` (a scope pushed or popped, a namespace's scoped entries activated): versioned
 /// as the entry `op`, like an added entry, instead of by the state's difference (a push shifts
-/// the scope stack, so a positional diff walks every scope's state); the state write the
-/// operation makes next is not recorded again.
-pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, own: Option<&Obj>, op: &Obj) {
+/// the scope stack, so a positional diff walks every scope's state). It's made by [`modify_local`], which records nothing.
+pub(crate) fn record_op_write(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    own: Option<&Obj>,
+    op: impl FnOnce() -> Obj,
+) {
     if !slean_record::recording_enabled() {
         return;
     }
-    let fp = ext_key(ext);
-    look(ext, op, || None);
-    if let Some(descr) = own {
-        look(ext, descr, || None);
-    } else {
-        keyed::write_entry(fp, op);
+    ENTRY_WRITE.set(None);
+    let (fp, op) = (ext_key(ext), op());
+    look(ext, &op, || None);
+    match own {
+        None => keyed::write_entry(fp, &op),
+        Some(descr) => {
+            look(ext, descr, || None);
+            record_state_write(fp, ext, env);
+        }
     }
-    ENTRY_WRITE.set(Some((fp, own.is_none())));
 }
 
 /// `EnvExtension.getState` (`getStateUnsafe`, its `@[implemented_by]`): records the read.
@@ -413,6 +423,11 @@ pub(crate) fn get_state_port(
     state
 }
 
+/// Whether a state of that mode is the environment's own, whichever declaration it's asked for.
+pub(crate) fn is_local(mode: &AsyncMode) -> bool {
+    matches!(mode.view(), AsyncModeView::Local | AsyncModeView::MainOnly)
+}
+
 /// [`get_state_port`], which tells a step of it.
 fn state_in(
     ext: &EnvExtension<Obj>,
@@ -487,7 +502,8 @@ fn state_in(
     at(local)
 }
 
-/// `modifyStateCore`, behind every write of an extension's state: records the write.
+/// `modifyStateCore` (Lean/Environment.lean:1652), behind every write of an extension's state: records the write, bumps the generation, and then goes by the mode. `local`, and `mainOnly` outside of
+/// asynchronous contexts, change the environment's own state ([`modify_local`]); `sync` and `async` go through `modifyCheckedAsync`'s task. A mode that panics gives the environment back as it was.
 pub fn modify_state_core(
     ext: EnvExtension<Obj>,
     env: LeanEnvironment,
@@ -497,127 +513,61 @@ pub fn modify_state_core(
     bump_gen: bool,
 ) -> LeanEnvironment {
     record_write(&ext, &env, &f);
-    // `local`, and `mainOnly` outside asynchronous contexts, update `base.private.extensions` in
-    // place; the other modes (through `modifyCheckedAsync`'s task) and every panic are the
-    // original's.
-    let local = match async_mode.view() {
-        AsyncModeView::Local => true,
-        AsyncModeView::MainOnly => env.async_ctx_q().get().is_none(),
-        _ => false,
-    };
-    let private = env.base().private();
-    let idx = ext.idx().to_u64().and_then(|i| usize::try_from(i).ok());
-    let gen_idx: Option<Option<usize>> = match ext.gen_idx_q().get() {
-        Some(i) if bump_gen => Some(i.to_u64().and_then(|i| usize::try_from(i).ok())),
-        _ => None,
-    };
-    let in_range = |i: Option<usize>, n: usize| i.is_some_and(|i| i < n);
-    let gen_in_range = gen_idx.is_none_or(|g| in_range(g, private.ext_gens().len()));
-    let fast = local && in_range(idx, private.extensions().len()) && gen_in_range;
-    if !fast {
-        return modify_state_core_slow(ext, env, f, async_mode, async_decl, bump_gen);
+    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
+        // (an index past the generations has its message before)
+        let _ = bumped(&ext, env.clone(), bump_gen);
+        return write_panic(&env, line, col, &msg);
     }
-    let (idx, gen_idx) = (idx.unwrap_or_default(), gen_idx.flatten());
-    let _ = gen_idx;
-    let f = Closure::from_obj(f);
-    // `{ env with base.private.extensions := ext.modifyStateImpl .. f }` (and the generation bump
-    // before it), each field updated in place (spec 016) so that `f` updates a state nothing
-    // else holds in place.
+    if is_local(async_mode) {
+        let f = Closure::from_obj(f);
+        return modify_local(&ext, env, bump_gen, |s| f.into_apply1(s));
+    }
+    let env = bumped(&ext, env, bump_gen);
+    modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj())
+}
+
+/// `{ env with base.private.extensions := ext.modifyStateImpl .. f }`, after the generation bump: each field is updated in place (spec 016), so that `f` updates a state nothing else holds in place.
+pub(crate) fn modify_local(
+    ext: &EnvExtension<Obj>,
+    env: LeanEnvironment,
+    bump_gen: bool,
+    f: impl FnOnce(Obj) -> Obj,
+) -> LeanEnvironment {
     use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    bumped(ext, env, bump_gen).update_base(|base| {
+        base.update_private(|k| k.update_extensions(|exts| modify_state_impl_port(ext, exts, f)))
+    })
+}
+
+/// `env` with the generation of `ext` bumped, if it has one and `bump_gen` says so. An index past the generations panics, and the write goes on.
+fn bumped(ext: &EnvExtension<Obj>, env: LeanEnvironment, bump_gen: bool) -> LeanEnvironment {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    let Some(g) = ext.gen_idx_q().get().filter(|_| bump_gen) else {
+        return env;
+    };
+    let g = g.to_small().unwrap_or(usize::MAX);
+    if g >= env.base().private().ext_gens().len() {
+        return write_panic(&env, 1687, 8, INVALID_EXT_MSG);
+    }
     env.update_base(|base| {
         base.update_private(|k| {
-            let k = match gen_idx {
-                Some(g) => k
-                    .update_ext_gens(|mut gens| {
-                        {
-                            let mut gm = gens.make_mut();
-                            let v = gm.take(g);
-                            gm.set(g, v.add(&Nat::small(1)));
-                        }
-                        gens
-                    })
-                    .update_tracked_gen(|t| t.add(&Nat::small(1))),
-                None => k,
-            };
-            k.update_extensions(|mut exts| {
+            k.update_ext_gens(|mut gens| {
                 {
-                    let mut a = exts.make_mut();
-                    let s = a.take(idx);
-                    a.set(idx, f.into_apply1(s));
+                    let mut gm = gens.make_mut();
+                    let v = gm.take(g);
+                    gm.set(g, v.add(&Nat::small(1)));
                 }
-                exts
+                gens
             })
+            .update_tracked_gen(|t| t.add(&Nat::small(1)))
         })
     })
 }
 
-/// `modifyStateCore`'s other paths (Lean/Environment.lean:1652): the generation bump (out of range,
-/// a panic), then by mode: `mainOnly` panics in an asynchronous context and otherwise updates the
-/// extensions in place like `local`; `async` checks its declaration against the asynchronous
-/// context; `sync` and `async` panic in a realization context for an extension without `replay?`,
-/// and otherwise go through `modifyCheckedAsync`. Each panic returns the environment as given.
-///
-/// The panics are decided first, on the environment as given, and in Lean's order: none of them
-/// reads what the generation bump changes. The environment is then held once while the bump and
-/// `f` update it, in place. Kept beside its update for the panics, as before, it
-/// made every write of a `sync` extension copy the environment, its base, its kernel environment
-/// and its extension array (each `Decl.saveImpure` of a 10,000-entry table's compilation).
-fn modify_state_core_slow(
-    ext: EnvExtension<Obj>,
-    env: LeanEnvironment,
-    f: Obj,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-    bump_gen: bool,
-) -> LeanEnvironment {
-    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
-    let panic = |env: &LeanEnvironment, line: u32, col: u32, msg: &str| -> LeanEnvironment {
-        let msg = format!(
-            "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore \
-             Lean.Environment:{line}:{col}: {msg}"
-        );
-        let inh = Inhabited::<LeanEnvironment>::from_obj(env.clone().into_obj());
-        lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
-    };
-    // The generation bump, or its panic (whose environment the write goes on with): an index past
-    // the generations.
-    let gen_idx = match ext.gen_idx_q().get() {
-        Some(g) if bump_gen => Some(g.to_u64().map_or(usize::MAX, |g| g as usize)),
-        _ => None,
-    };
-    let bump = gen_idx.filter(|&g| g < env.base().private().ext_gens().len());
-    let mut env = env;
-    if gen_idx.is_some() && bump.is_none() {
-        env = panic(&env, 1687, 8, INVALID_EXT_MSG);
-    }
-    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
-        return panic(&env, line, col, &msg);
-    }
-    if let Some(g) = bump {
-        env = env.update_base(|base| {
-            base.update_private(|k| {
-                k.update_ext_gens(|mut gens| {
-                    {
-                        let mut gm = gens.make_mut();
-                        let v = gm.take(g);
-                        gm.set(g, v.add(&Nat::small(1)));
-                    }
-                    gens
-                })
-                .update_tracked_gen(|t| t.add(&Nat::small(1)))
-            })
-        });
-    }
-    match async_mode.view() {
-        AsyncModeView::MainOnly | AsyncModeView::Local => env.update_base(|base| {
-            base.update_private(|k| {
-                k.update_extensions(|exts| {
-                    modify_state_impl_port(&ext, exts, |s| Closure::from_obj(f).into_apply1(s))
-                })
-            })
-        }),
-        _ => modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj()),
-    }
+/// A panic of `modifyStateCore`'s, which gives `env` back.
+fn write_panic(env: &LeanEnvironment, line: u64, col: u64, msg: &str) -> LeanEnvironment {
+    let decl = "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore";
+    crate::data::panic::panic_with_pos(env.clone(), "Lean.Environment", decl, line, col, msg)
 }
 
 /// The panic of `modifyStateCore`'s mode, if any (its line, column and message): `mainOnly` in an
@@ -628,7 +578,7 @@ fn mode_panic(
     env: &LeanEnvironment,
     async_mode: &AsyncMode,
     async_decl: &Name,
-) -> Option<(u32, u32, String)> {
+) -> Option<(u64, u64, String)> {
     use lean_types::lean::environment::AsyncContextApi as _;
     match async_mode.view() {
         AsyncModeView::MainOnly => env.async_ctx_q().get().map(|ctx| {
@@ -884,7 +834,7 @@ pub fn persistent_get_state(
         &async_decl,
         gen_recorded,
     );
-    crate::env::pack_read::build_what_it_made(whole.as_obj());
+    crate::env::pack_read::build_in_state(whole.as_obj(), false);
     whole.state().clone()
 }
 /// `PersistentEnvExtension.getState` on a borrowed environment, the `Inhabited` default built only
@@ -904,7 +854,7 @@ pub(crate) fn persistent_state_ref(
 }
 
 /// The state that `EnvExtension.getState` gives of the persistent extension `ext`, its imported entries and what it has made of them: what
-/// waits there does so still ([`build_what_it_made`](crate::env::pack_read::build_what_it_made)).
+/// waits there does so still ([`build_in_state`](crate::env::pack_read::build_in_state)).
 pub(crate) fn persistent_whole_state(
     default: impl FnOnce() -> Obj,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
@@ -976,6 +926,11 @@ pub(crate) fn type_among(
     let info = find(env, n, false)?;
     let is = |name: &&Name| crate::data::vocab::declaration::type_is(&info, name);
     Some(names.iter().position(is))
+}
+/// Looks for what [`type_among`] looks for, where the files of `env`'s import have `n`: it comes to that sooner then. (Whoever asks for it notes it.)
+pub fn looks_for_type_ahead(env: &LeanEnvironment, n: &Name) {
+    let imported = base_get(env).constants_unrecorded().imported_obj();
+    let _ = slean_rt::containers::const_trie::find_val(imported, n);
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
@@ -1993,7 +1948,7 @@ pub fn names_taken(
 }
 
 /// Notes `taken` as the names that [`names_taken`] gives for `env`, which no import of this process made.
-pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<crate::env::const_trie::Taken>) {
+pub fn note_names_taken(env: &LeanEnvironment, taken: Vec<crate::env::const_trie::Taken>) {
     crate::env::module_data::note_taken(made_by_import(env), taken);
 }
 
@@ -2905,7 +2860,7 @@ fn env_extensions_ref() -> lean_obj::monad::LeanRef<Obj> {
 }
 
 /// The extensions registered by now, by their indices.
-pub(crate) fn env_extensions() -> LArray<EnvExtension<Obj>> {
+pub fn env_extensions() -> LArray<EnvExtension<Obj>> {
     LArray::from_obj(env_extensions_ref().get())
 }
 
@@ -3797,14 +3752,10 @@ pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> 
     for given in [&old, &new, &s] {
         crate::env::pack_read::build_what_it_made_for(&replay, given);
     }
-    let s = St::from_obj(s);
-    let new_state = Closure::from_obj(replay).into_apply4(
-        St::cast_ref(&old).state().clone(),
-        St::cast_ref(&new).state().clone(),
-        consts,
-        s.state().clone(),
-    );
-    s.with_state(new_state).into_obj()
+    let [old, new] = [&old, &new].map(|s| St::cast_ref(s).state().clone());
+    St::from_obj(s)
+        .update_state(|s| Closure::from_obj(replay).into_apply4(old, new, consts, s))
+        .into_obj()
 }
 
 lean_obj::import! {
@@ -4151,9 +4102,9 @@ pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     crate::env::pack_read::build_what_it_made_for(&add, &s);
-    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(add).into_apply2(s.state().clone(), b);
-    s.with_state(st).into_obj()
+    PersistentEnvExtensionState::<Obj, Obj>::from_obj(s)
+        .update_state(|st| Closure::from_obj(add).into_apply2(st, b))
+        .into_obj()
 }
 
 /// `PersistentEnvExtension.modifyState`'s update (`_lam_0`, given `f`): `{ s with state := f s.state }`.
@@ -4163,9 +4114,9 @@ pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     crate::env::pack_read::build_what_it_made_for(&f, &s);
-    let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(f).into_apply1(s.state().clone());
-    s.with_state(st).into_obj()
+    PersistentEnvExtensionState::<Obj, Obj>::from_obj(s)
+        .update_state(|st| Closure::from_obj(f).into_apply1(st))
+        .into_obj()
 }
 
 /// `PersistentEnvExtension.setState`'s update (`_lam_0`, given the state): `{ s with state }`.
@@ -5732,7 +5683,7 @@ type Contexts = NameMapOf<RealizationContext>;
 /// constant the environment it was declared in, and works out in it what is asked of the constant later. Each context of
 /// a constant below the edit is made again: its environment has the edited constants as they are now, and nothing is
 /// worked out in it yet.
-pub(crate) struct LaterContexts<'a> {
+pub struct LaterContexts<'a> {
     /// Those above the end of the edited commands, as they were.
     old: Contexts,
     /// What stands for each map met so far, by its address, with the map itself, so that no other gets the address.
@@ -5743,7 +5694,7 @@ pub(crate) struct LaterContexts<'a> {
 
 impl<'a> LaterContexts<'a> {
     /// The state at the end of the edited commands was `before` and is `now`.
-    pub(crate) fn new(
+    pub fn new(
         before: &LeanEnvironment,
         now: &LeanEnvironment,
         patch: &'a dyn Fn(&LeanEnvironment) -> Result<LeanEnvironment, String>,
@@ -5762,7 +5713,7 @@ impl<'a> LaterContexts<'a> {
     }
 
     /// `env`, of a command below the edit, with these.
-    pub(crate) fn of(&self, env: LeanEnvironment) -> Result<LeanEnvironment, String> {
+    pub fn of(&self, env: LeanEnvironment) -> Result<LeanEnvironment, String> {
         let contexts_of = |ctx: &RealizationContext| {
             local_realization_ctxs(LeanEnvironment::cast_ref(ctx.env().as_obj())).clone()
         };
@@ -6522,10 +6473,9 @@ pub fn replay_kernel_port(
                 given(s_new),
                 names.clone().into_obj(),
             );
-            let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
-                Closure::from_obj(f).into_apply1(given(s))
+            kenv = kenv.update_extensions(|exts| {
+                modify_state_impl_port(e, exts, |s| Closure::from_obj(f).into_apply1(given(s)))
             });
-            kenv = kenv.with_extensions(exts2);
         }
     }
     for c in consts.iter() {
@@ -6999,7 +6949,7 @@ pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
 
 /// The state `s` of an extension, its imported entries built where it has any.
 fn with_entries_built(s: Obj) -> Obj {
-    crate::env::pack_read::build_in_state(&s);
+    crate::env::pack_read::build_in_state(&s, true);
     s
 }
 
@@ -7490,7 +7440,7 @@ pub mod derived;
 /// that list, so that no other gets the address. A command's list goes on as the list of the command before it: it does
 /// here too, and only what the command added is made anew.
 #[derive(Default)]
-pub(crate) struct ReplacedLists(
+pub struct ReplacedLists(
     std::cell::RefCell<std::collections::HashMap<(usize, usize), [List<AsyncConst>; 2]>>,
 );
 
@@ -7526,11 +7476,11 @@ impl ReplacedLists {
 /// spec 043 FR3: who made a constant below the edited commands that one run of these alone made as well. A proof adds to the kernel's environment what it made on
 /// a branch of its own: its lemmas, and `f.congr_simp` for an `f` from above that it's the first to ask for. A later proof that asked for that, too, has it on
 /// its own branch: then it's there from that proof on, whatever the edited one makes now.
-pub(crate) struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
+pub struct MadeBelow(std::collections::HashMap<Name, Vec<Name>>);
 
 impl MadeBelow {
     /// Who of those that `end` has and `before` hadn't made one of `wanted`.
-    pub(crate) fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
+    pub fn of(before: &LeanEnvironment, end: &LeanEnvironment, wanted: &[Name]) -> Self {
         let mut made: std::collections::HashMap<Name, Vec<Name>> =
             wanted.iter().map(|n| (n.clone(), Vec::new())).collect();
         if wanted.is_empty() {
@@ -7613,7 +7563,7 @@ impl Above<'_> {
 /// somebody below made it, too (`below`). `Err` when
 /// a constant is not held by the same maps in both but for that, the checked environment of either is not computed, or the imported constants
 /// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
-pub(crate) fn replace_local_constants(
+pub fn replace_local_constants(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     names: &[Name],
@@ -7736,7 +7686,7 @@ pub(crate) fn replace_local_constants(
 
 /// spec 043 FR3: whether two environments have the constant `n` alike, or neither has it, in each of the places where
 /// [`replace_local_constants`] puts the one's in the place of the other's.
-pub(crate) fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
+pub fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
     use crate::reuse::lean::same;
     let consts = |e: &LeanEnvironment| {
         let all = e.async_consts_map();
@@ -7793,7 +7743,7 @@ fn async_consts_replace(
 /// is removed), where the environment keeps that state: the checked environment for the `async`
 /// mode (`declRangeExt`'s, `mkMapDeclarationExtension`'s default), the private base one for
 /// `local`. `Err` when a state is not such a map.
-pub(crate) fn replace_map_keys(
+pub fn replace_map_keys(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     idx: usize,
@@ -7855,7 +7805,7 @@ pub(crate) fn replace_map_keys(
 
 /// [`replace_map_keys`] for an extension whose state the edited commands left as it was on their own branch, and otherwise in the kernel's environment alone: what a
 /// proof said there of the constants that it made on a branch of its own. That goes as the constants do ([`replace_local_constants`]).
-pub(crate) fn replace_checked_map_keys(
+pub fn replace_checked_map_keys(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     idx: usize,
@@ -7891,7 +7841,7 @@ pub(crate) fn replace_checked_map_keys(
 /// `before` does not map (the keys the later commands added) mapped by `f`, where the environment
 /// keeps that state (the private base environment, the checked one): the later commands'
 /// declaration ranges moved by the lines an edit added or removed above them.
-pub(crate) fn map_later_values(
+pub fn map_later_values(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     idx: usize,
@@ -7957,7 +7907,7 @@ pub(crate) fn map_later_values(
 /// `declRangeExt`'s) replaced in each of its two views by what `f` gives for it: its private base
 /// environment's (`f(false, map)`) and its checked environment's (`f(true, map)`); `None` leaves a
 /// view as it is.
-pub(crate) fn map_name_map_state(
+pub fn map_name_map_state(
     env: LeanEnvironment,
     idx: usize,
     f: &mut dyn FnMut(bool, &TreeMap<Name, Obj>) -> Result<Option<TreeMap<Name, Obj>>, String>,
@@ -8006,7 +7956,7 @@ pub(crate) fn map_name_map_state(
 /// `moduleDocExt`) that `before` does not have mapped by `f`, in its private base environment:
 /// the later commands' module documentation moved by the lines an edit added or removed above
 /// them. `Err` when the list does not end with `before`'s.
-pub(crate) fn map_later_list_entries(
+pub fn map_later_list_entries(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     idx: usize,
@@ -8086,7 +8036,7 @@ pub(crate) fn map_later_list_entries(
 /// command may have tried to add it, unrecorded), or a list does not end with the earlier one's. All that goes by their own branch: whoever adds one asks the list
 /// that he has there, and what a proof added, on a branch of its own, is in the kernel's environment alone. There the edited commands' entries, all of them,
 /// are the new run's, and the later ones' stand behind them.
-pub(crate) fn patch_dedup_list(
+pub fn patch_dedup_list(
     final_: LeanEnvironment,
     before: &LeanEnvironment,
     old_after: &LeanEnvironment,
@@ -8201,7 +8151,7 @@ pub(crate) fn patch_dedup_list(
 /// the private base environment's, the asynchronous ones' and the checked environment's local
 /// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last
 /// two only).
-pub(crate) fn local_constant_names(
+pub fn local_constant_names(
     env: &LeanEnvironment,
 ) -> std::collections::BTreeMap<slean_base::names::Name, Name> {
     let mut out = std::collections::BTreeMap::new();

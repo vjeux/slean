@@ -6,14 +6,7 @@
 
 use slean_rt_core::alloc::{alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
-
-/// The process's resident memory in bytes.
-fn resident() -> usize {
-    // fits: less than the address space
-    slean_os::held(None)
-        .expect("what this process holds")
-        .resident as usize
-}
+use slean_test_env::in_memory;
 
 /// A purge delay short enough for a test (`SLEAN_TUNE=purge-delay-ms`, read at the first purge).
 fn short_purge_delay() {
@@ -41,7 +34,7 @@ fn idle_heaps_give_free_pages_back() {
         const N: usize = 2 * 1024 * 1024;
         const KEEP_EVERY: usize = 16 * 1024;
         let mut blocks: Vec<usize> = Vec::with_capacity(N);
-        let base = resident();
+        let base = in_memory();
         for _ in 0..N {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
             unsafe {
@@ -50,7 +43,7 @@ fn idle_heaps_give_free_pages_back() {
                 blocks.push(p as usize);
             }
         }
-        let peak = resident();
+        let peak = in_memory();
         let grown = peak - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
         let kept: Vec<usize> = blocks.iter().copied().step_by(KEEP_EVERY).collect();
@@ -63,7 +56,7 @@ fn idle_heaps_give_free_pages_back() {
         // the C library unmaps the 16 MiB vector, so only the heap's pages stay counted
         drop(blocks);
         assert!(collect(), "freed just now: kept for later");
-        let kept_now = resident();
+        let kept_now = in_memory();
         assert!(
             kept_now > base + grown / 2,
             "pages freed just now went back ({} MiB of {} MiB left)",
@@ -72,7 +65,7 @@ fn idle_heaps_give_free_pages_back() {
         );
         after_the_purge_delay();
         assert!(!collect(), "nothing younger than the delay is left");
-        let partly = resident();
+        let partly = in_memory();
         assert!(
             partly < base + grown / 4,
             "with one block live per MiB, collect left {} MiB of the {} MiB the blocks made resident",
@@ -86,7 +79,7 @@ fn idle_heaps_give_free_pages_back() {
         collect();
         after_the_purge_delay();
         collect();
-        let after = resident();
+        let after = in_memory();
         assert!(
             after < base + grown / 16,
             "with every block freed, collect left {} MiB of the {} MiB the blocks made resident",

@@ -401,6 +401,27 @@ pub unsafe extern "C" fn slean_snapshot_region_save(
     }
 }
 
+/// spec 014 FR105 (Lean v4.37): whether `data` can be the region of a snapshot at `fname`: the error with which [`slean_snapshot_region_save`] ends where it can't. Nothing is written.
+///
+/// # Safety
+/// As [`slean_snapshot_region_save`]'s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_snapshot_region_is_data(
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    deps: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: the function's contract.
+    unsafe {
+        let mut st = new_state(key, dep_regions(deps), true);
+        match save_part(&mut st, data, false) {
+            Ok(_) => lean_io_result_mk_ok(lean_box(0)),
+            Err(e) => io_error(&format!("failed to write '{}': {e}", str_of(fname))),
+        }
+    }
+}
+
 /// `data` saved at `fname`, after the parts of `prev`. `seen` is the effect that the caller told. `closures`: whether there may be
 /// any in the region, and what its seal says then besides what it holds: such a one is read back only on the word of this user's
 /// seal (spec 017 FR22), which it gets at its end.
@@ -430,6 +451,10 @@ unsafe fn save_region(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
+        if let Err(why) = slean_rt::runs::asks_to_write(path.as_ref()) {
+            lean_dec(handle);
+            return io_error(&why);
+        }
         seen.is(|| slean_base::observe::Event::Mutate {
             what: "write",
             path: path.as_bytes(),

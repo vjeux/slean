@@ -8,6 +8,7 @@
 //! in the same directory.
 
 use slean_oracle::toolchain::users_command;
+use slean_pack::held::Is;
 use slean_pack::lake_traces;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -153,8 +154,11 @@ pub(crate) fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             if rel.ends_with(".setup.json") {
                 continue;
             }
-            // (an empty one is none: it says that the module has no outputs, whatever a package's pack has of it, `slean_pack::held::hide`)
-            if rel.ends_with(".slean") && !bytes.is_empty() {
+            // (what's no pack is no module: a build has ended this one, `slean_pack::lake_traces::end`, or it says that there's none, `slean_pack::held::hide`)
+            if rel.ends_with(".slean") && Is::of(&bytes) == Is::None {
+                continue;
+            }
+            if rel.ends_with(".slean") {
                 // (its Lake records one by one, whose times move)
                 out.insert(rel.clone(), lake_traces::without_lake_records(bytes));
                 // (one that this xtask can't read would compare as one without records)

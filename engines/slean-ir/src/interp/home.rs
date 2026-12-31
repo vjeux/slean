@@ -324,7 +324,7 @@ mod tests {
         let [runs, same] = ["runs", "same"].map(|f| intern(&name(f)));
         for f in [runs, same] {
             let code = env.code(f).expect("its code");
-            compile_hot(env.clone(), &code, &Default::default());
+            compile_hot(env.clone(), &code, &|_| None);
             assert_eq!(
                 code.jit_code().map(|jit| jit.tells),
                 Some(f == runs),

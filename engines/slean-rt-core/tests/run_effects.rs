@@ -1,5 +1,4 @@
-//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, for the build that has started it: on Linux in the build's
-//! table, on macOS and Windows in the file that `slean_base::imported` has for it.
+//! spec 044 FR41: what the run of a module in a process of its own changes outside is noted before it happens, in the table of the build that has started it.
 #![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
@@ -7,9 +6,14 @@ use slean_init as _;
 // slean-rt-std's C entries those ports call
 use slean_rt as _;
 
+#[path = "in_a_child/acts.rs"]
+mod acts;
 mod in_a_child;
+#[path = "in_a_child/spawn.rs"]
+mod spawn;
 
-use in_a_child::{case, child, on, start, write_to};
+use acts::{on, wait_for, write_to};
+use in_a_child::{CASE, alone, case, child, start};
 use slean_rt_core::frame::Owned;
 use slean_rt_core::io::{
     lean_io_create_tempdir, lean_io_create_tempfile, lean_io_hard_link, lean_io_prim_handle_mk,
@@ -17,6 +21,7 @@ use slean_rt_core::io::{
 };
 use slean_rt_core::runs;
 use slean_rt_core::uv::system::lean_uv_os_unsetenv;
+use spawn::spawn;
 use std::path::{Path, PathBuf};
 
 /// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
@@ -37,6 +42,18 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         std::fs::remove_dir_all(&dir).unwrap();
         return;
     }
+    // (as Lake starts a module's `lean`)
+    start();
+    let program = std::env::current_exe().unwrap();
+    let run = |how: &str, (name, value): (&str, String)| {
+        let env = [(CASE, how), (name, &value)];
+        wait_for(spawn(
+            program.to_str().unwrap(),
+            &alone(test),
+            &env,
+            [2, 1, 1],
+        ))
+    };
     for (how, has) in [
         ("read", false),
         ("outputs", false),
@@ -52,48 +69,10 @@ fn a_run_s_effects_are_noted_before_they_happen() {
         ("write-in-another-environment", true),
         ("write-and-another-lean", true),
     ] {
-        let had = Noted::of(how);
-        // (in a file a run says itself that it had none, once it has begun)
-        let says_so = matches!(had, Noted::InAFile(_));
-        assert_eq!(had.effects(), says_so, "{how}: before it");
-        let out = child(test, how, Some(had.variable()));
-        let ended_well = out.ends_with("exit status: 0") || out.ends_with("exit code: 0");
-        assert!(ended_well, "{how}: {out}");
-        assert_eq!(had.effects(), has, "{how}");
-    }
-}
-
-/// Where the build has a run's effects noted.
-enum Noted {
-    InItsTable(runs::Run),
-    InAFile(slean_base::imported::Asked),
-}
-
-impl Noted {
-    fn of(run: &str) -> Noted {
-        if let Some(run) = runs::run(run, None) {
-            return Noted::InItsTable(run);
-        }
-        let made = format!("slean-effects-of-{run}-{}.olean", std::process::id());
-        let asked = slean_base::imported::Asked::of(&std::env::temp_dir().join(made));
-        Noted::InAFile(asked.unwrap())
-    }
-
-    fn effects(&self) -> bool {
-        match self {
-            Noted::InItsTable(run) => run.had_effects(),
-            Noted::InAFile(asked) => asked.has_changed_something(),
-        }
-    }
-
-    fn variable(&self) -> (&str, String) {
-        match self {
-            Noted::InItsTable(run) => run.variable(),
-            Noted::InAFile(asked) => {
-                let (name, file) = asked.variable().unwrap();
-                (name, file.to_string())
-            }
-        }
+        let noted = runs::run(how, None).unwrap();
+        assert!(!noted.had_effects(), "{how}: before it");
+        assert_eq!(run(how, noted.variable()), 0, "{how}");
+        assert_eq!(noted.had_effects(), has, "{how}");
     }
 }
 
@@ -142,15 +121,13 @@ fn effects_of(how: &str, dir: &Path) {
             remove(&bytes(&ilean));
         }
         "temporary" => {
-            // SAFETY: an owned result of a function without arguments.
-            let file = unsafe { Owned::from_raw(lean_io_create_tempfile()) };
-            let file = file
-                .borrow()
-                .field(0)
-                .field(1)
-                .str_bytes()
-                .unwrap()
-                .to_vec();
+            let file = {
+                // SAFETY: an owned result of a function without arguments.
+                let made = unsafe { Owned::from_raw(lean_io_create_tempfile()) };
+                let name = made.borrow().field(0).field(1);
+                // (it's closed here: its names may stay on Windows as long as it's open)
+                name.str_bytes().unwrap().to_vec()
+            };
             let made = temporary_directory();
             let inside = made.join("x");
             write_to(&inside);
@@ -179,17 +156,15 @@ fn effects_of(how: &str, dir: &Path) {
         "write" => write_to(&dir.join("x")),
         // (what `Std.Internal.UV.System.osUnsetenv` does: a run's own code can take away how the build has told it where it's to say so)
         "write-in-another-environment" => {
-            for name in ["SLEAN_INTERNAL_IMPORTED", "SLEAN_INTERNAL_RUNS"] {
-                let name = Owned::string(name.as_bytes()).into_raw();
-                // SAFETY: an owned string; an owned result.
-                drop(unsafe { Owned::from_raw(lean_uv_os_unsetenv(name)) });
-            }
+            let name = Owned::string(b"SLEAN_INTERNAL_RUNS").into_raw();
+            // SAFETY: an owned string; an owned result.
+            drop(unsafe { Owned::from_raw(lean_uv_os_unsetenv(name)) });
             write_to(&dir.join("x"));
         }
         // (a `lean` that it starts itself, with all that it inherits, has nothing to say there)
         "write-and-another-lean" => {
             write_to(&dir.join("x"));
-            let its = child("a_run_s_effects_are_noted_before_they_happen", "read", None);
+            let its = child("a_run_s_effects_are_noted_before_they_happen", "read");
             assert!(its.ends_with(": 0"), "{its}");
         }
         "remove" => {
@@ -204,21 +179,12 @@ fn effects_of(how: &str, dir: &Path) {
             write_to(&dir.join("Pk/Foo/Bar.olean"));
         }
         "process" => {
-            let text = |s: &str| Owned::string(s.as_bytes());
-            let empty = || Owned::array(vec![]);
-            // a program that does nothing, its standard streams inherited
-            let program = match cfg!(windows) {
-                true => ("cmd", vec![text("/c"), text("exit")]),
-                false => ("true", vec![]),
+            // a program that does nothing
+            let (program, args): (_, &[&str]) = match cfg!(windows) {
+                true => ("cmd", &["/c", "exit"]),
+                false => ("true", &[]),
             };
-            let streams = Owned::ctor(0, vec![], &[1, 1, 1]);
-            let none = Owned::boxed(0);
-            let arguments = Owned::array(program.1);
-            let fields = vec![streams, text(program.0), arguments, none, empty()];
-            let args = Owned::ctor(0, fields, &[1, 0]).into_raw();
-            // SAFETY: an owned `SpawnArgs`; an owned result.
-            let r = unsafe { Owned::from_raw(slean_rt_core::process::lean_io_process_spawn(args)) };
-            assert_eq!(r.borrow().ctor_tag(), Some(0));
+            spawn(program, args, &[], [1; 3]);
         }
         "socket" => {
             // SAFETY: an owned result.

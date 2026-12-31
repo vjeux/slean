@@ -106,7 +106,27 @@ fn proc_of(child: Borrowed<'_>) -> &Proc {
     &held.expect("a Child's process object").0
 }
 
+/// (Its handle is closed with it: a program that this process needs is known by that.)
+#[cfg(windows)]
+impl Drop for Proc {
+    fn drop(&mut self) {
+        crate::runs::is_let_go(self.known());
+    }
+}
+
 impl Proc {
+    /// What the system knows it by for as long as nobody has asked how it ended: its number.
+    #[cfg(unix)]
+    fn known(&self) -> slean_os::programs::Known {
+        self.pid
+    }
+
+    /// What the system knows it by: its handle.
+    #[cfg(windows)]
+    fn known(&self) -> slean_os::programs::Known {
+        std::os::windows::io::AsRawHandle::as_raw_handle(&self.handle)
+    }
+
     fn exit(&self) -> MutexGuard<'_, Exit> {
         self.exit.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -149,13 +169,13 @@ impl Proc {
         #[cfg(unix)]
         return crate::os::wait_child(self.pid, block).map(|s| s.map(exit_code));
         #[cfg(windows)]
-        // SAFETY: the child's process handle, open for as long as this object.
-        return unsafe {
-            win_wait_handle(
-                std::os::windows::io::AsRawHandle::as_raw_handle(&self.handle) as isize,
-                block,
-            )
-        };
+        {
+            // SAFETY: the child's process handle, open for as long as this object.
+            let code = unsafe { win_wait_handle(self.known() as isize, block) };
+            // (as `wait_child`: the build's end need not end it any more)
+            crate::runs::before_reaping(self.known(), false);
+            code
+        }
     }
 }
 
@@ -223,8 +243,7 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
             );
         }
         // spec 044 FR40: noted with the lock held, so that it is gone once the child is reaped
-        #[cfg(unix)]
-        crate::runs::needs(p.pid);
+        crate::runs::needs(p.known());
         let watched = exit.watched;
         drop(exit);
         // (not noted as a wait for a thread of this process, spec 044 FR42: a program may take its
@@ -439,10 +458,8 @@ fn cstring_of_path(p: &std::path::Path) -> CString {
 
 /// spec 044 FR7: the standard streams a child inherits from the bound session, each by its C stream;
 /// `None` for the process's.
-#[cfg(unix)]
 type SessionStreams = [Option<core::ptr::NonNull<libc::FILE>>; 3];
 
-#[cfg(unix)]
 fn session_streams() -> SessionStreams {
     let session = crate::session::current();
     std::array::from_fn(|i| session.as_ref().and_then(|s| s.file(i)))
@@ -628,6 +645,7 @@ unsafe fn posix_spawn_child(
     own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
+    keeps: Option<c_int>,
 ) -> Option<Pid> {
     if cfg!(not(target_os = "linux")) && do_setsid {
         return None;
@@ -637,8 +655,8 @@ unsafe fn posix_spawn_child(
     let program = program(unsafe { CStr::from_ptr(argv[0]) }, &envp_c)?;
     let mut envp: Vec<*mut c_char> = envp_c.iter().map(|c| c.as_ptr() as *mut c_char).collect();
     envp.push(core::ptr::null_mut());
-    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised)
-    if slean_os::start::needs_its_limit_back() {
+    // (spec 031 FR149: `posix_spawn` would give it this process's limit of open files, which `lake` has raised. And it has no way to let a program have an open file that no other one gets.)
+    if keeps.is_some() || slean_os::start::needs_its_limit_back() {
         use slean_os::start::{Start, Stream, start};
         let stream = |target: usize| match (&ends[target], modes[target], own[target]) {
             (Some(end), ..) => Stream::Of(end.0),
@@ -659,6 +677,7 @@ unsafe fn posix_spawn_child(
             streams: std::array::from_fn(stream),
             directory: cwd.as_deref(),
             leads_a_session: do_setsid,
+            keeps,
         };
         // SAFETY: `argv` and `envp` are null-terminated texts that outlive the call, and end with a null.
         return unsafe { start(&it) }.ok();
@@ -780,6 +799,7 @@ unsafe fn fork_child(
     own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
+    keeps: Option<c_int>,
 ) -> Result<Pid, c_int> {
     // SAFETY: the command, a NUL-terminated string that outlives the call.
     let cmd = unsafe { CStr::from_ptr(argv[0]) }.to_bytes();
@@ -834,6 +854,9 @@ unsafe fn fork_child(
             }
             if do_setsid && libc::setsid() < 0 {
                 fail(errno());
+            }
+            if let Some(file) = keeps {
+                slean_os::start::goes_along(file);
             }
             // (spec 031 FR149; last of all, as this process has all of its parent's files)
             slean_os::start::give_the_limit_back();
@@ -961,11 +984,13 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
             }
         }
     };
+    // spec 044 FR41: a module's own process notes what it changes outside in the build's table
+    let keeps = crate::runs::goes_along(&a.env);
     // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`, and
     // outlives them; the C stream flushed is this process's or its session's.
     let pid = unsafe {
         if modes[0] == INHERIT {
-            libc::fflush(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
+            crate::io::flushes(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
         }
         // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes). It does
         // not say why a child did not start: the forked child does.
@@ -982,6 +1007,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
                     &own,
                     &cwd_c,
                     do_setsid,
+                    keeps,
                 )
             });
             match spawned {
@@ -995,6 +1021,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
                     &own,
                     &cwd_c,
                     do_setsid,
+                    keeps,
                 )
                 .map_err(std::io::Error::from_raw_os_error),
             }
@@ -1057,117 +1084,121 @@ fn find_command(cmd: &str) -> Option<std::path::PathBuf> {
     }
 }
 
+/// spec 044 FR7: one of the session's own standard streams, `own`, for a program that's to have it for its own.
+#[cfg(windows)]
+fn inherited(
+    own: core::ptr::NonNull<libc::FILE>,
+) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+    // SAFETY: a C stream that the session's handle object keeps open while the session lives.
+    slean_os::descriptors::to_inherit(unsafe { crate::io::fd_of(own.as_ptr()) })
+}
+
 #[cfg(windows)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
-    use std::os::windows::io::IntoRawHandle;
+    use slean_os::descriptors::Descriptor;
     // (no plan is kept on Windows, spec 031 FR106)
     drop(seen);
     use std::process::{Command, Stdio};
-    unsafe extern "C" {
-        fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
-        fn _fdopen(fd: c_int, mode: *const core::ffi::c_char) -> *mut libc::FILE;
-    }
-    const O_BINARY: c_int = 0x8000;
     let (modes, inherit_env) = (a.modes, a.inherit_env);
-    let to_stdio = |m: u8| match m {
-        PIPED => Stdio::piped(),
-        INHERIT => Stdio::inherit(),
-        _ => Stdio::null(),
+    let own = session_streams();
+    let to_stdio = |n: usize| match (modes[n], own[n]) {
+        (PIPED, _) => Ok(Stdio::piped()),
+        (INHERIT, Some(own)) => inherited(own).map(Stdio::from),
+        (INHERIT, None) => Ok(Stdio::inherit()),
+        _ => Ok(Stdio::null()),
     };
     let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-    // SAFETY: spawns via `Command`, wraps owned Win32 pipe handles into UCRT `FILE *` streams, and
-    // builds a fresh `Child` object.
-    unsafe {
-        if modes[0] == INHERIT {
-            libc::fflush(crate::io::stdio_out());
-        }
-        let cmd = text(&a.cmd);
-        let mut c = Command::new(find_command(&cmd).unwrap_or_else(|| cmd.into()));
-        for arg in &a.args {
-            c.arg(text(arg));
-        }
-        // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
-        // in it), once the session set one
-        if let Some(given) = &a.cwd {
-            let given = text(given);
-            match crate::session::resolve(std::path::Path::new(&given)) {
-                Some(d) => c.current_dir(d),
-                None => c.current_dir(given),
-            };
-        } else if let Some(d) = crate::session::current_dir() {
-            c.current_dir(d);
-        }
-        if !inherit_env {
-            c.env_clear();
-        } else {
-            // spec 044 FR8: inherit the bound session's environment overrides.
-            for (k, v) in crate::session::current_env_overrides() {
-                match v {
-                    Some(v) => {
-                        c.env(k, v);
-                    }
-                    None => {
-                        c.env_remove(k);
-                    }
-                }
-            }
-        }
-        for (k, v) in &a.env {
-            // (as an entry, such a name would set another variable or none)
-            if !std::ffi::CString::new(&k[..]).is_ok_and(|k| crate::io::is_env_var_name(&k)) {
-                continue;
-            }
+    if modes[0] == INHERIT {
+        // SAFETY: a stream that's open: the session's, or the C library's own.
+        unsafe {
+            crate::io::flushes(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()))
+        };
+    }
+    let cmd = text(&a.cmd);
+    let mut c = Command::new(find_command(&cmd).unwrap_or_else(|| cmd.into()));
+    for arg in &a.args {
+        c.arg(text(arg));
+    }
+    // spec 044 FR8: the child starts in the bound session's own directory (a relative `cwd`
+    // in it), once the session set one
+    if let Some(given) = &a.cwd {
+        let given = text(given);
+        match crate::session::resolve(std::path::Path::new(&given)) {
+            Some(d) => c.current_dir(d),
+            None => c.current_dir(given),
+        };
+    } else if let Some(d) = crate::session::current_dir() {
+        c.current_dir(d);
+    }
+    if !inherit_env {
+        c.env_clear();
+    } else {
+        // spec 044 FR8: inherit the bound session's environment overrides.
+        for (k, v) in crate::session::current_env_overrides() {
             match v {
                 Some(v) => {
-                    c.env(text(k), text(v));
+                    c.env(k, v);
                 }
                 None => {
-                    c.env_remove(text(k));
+                    c.env_remove(k);
                 }
             }
         }
-        c.stdin(to_stdio(modes[0]))
-            .stdout(to_stdio(modes[1]))
-            .stderr(to_stdio(modes[2]));
-        // (`setsid` is ignored: it would detach the child from the console)
-        // (`std` finds no program: an error of its own)
-        let error =
-            |e: std::io::Error| crate::win_errors::uv_errno(e.raw_os_error().unwrap_or(2) as u32);
-        let mut child = slean_base::starts::spawn(&mut c).map_err(|e| spawn_error(error(e), a))?;
-        let wrap_pipe = |raw: *mut core::ffi::c_void, mode: &core::ffi::CStr| -> lean_obj_res {
-            let fd = _open_osfhandle(raw as isize, O_BINARY);
-            if fd < 0 {
-                windows_sys::Win32::Foundation::CloseHandle(raw);
-                return lean_box(0);
-            }
-            let fp = _fdopen(fd, mode.as_ptr());
-            if fp.is_null() {
-                libc::close(fd);
-                return lean_box(0);
-            }
-            io_wrap_handle(fp)
-        };
-        let mut handles = [lean_box(0); 3];
-        if let Some(s) = child.stdin.take() {
-            handles[0] = wrap_pipe(s.into_raw_handle(), c"wb");
-        }
-        if let Some(s) = child.stdout.take() {
-            handles[1] = wrap_pipe(s.into_raw_handle(), c"rb");
-        }
-        if let Some(s) = child.stderr.take() {
-            handles[2] = wrap_pipe(s.into_raw_handle(), c"rb");
-        }
-        let pid = child.id();
-        // (each made above, given up here)
-        let mut fields: Vec<Owned> = handles.into_iter().map(|h| Owned::from_raw(h)).collect();
-        fields.push(Proc::watched(Proc {
-            pid,
-            handle: child.into(),
-            exit: Mutex::new(Exit::RUNNING),
-            exited: Condvar::new(),
-        }));
-        Ok(Owned::io_ok(Owned::ctor(0, fields, &[])))
     }
+    for (k, v) in &a.env {
+        // (as an entry, such a name would set another variable or none)
+        if !std::ffi::CString::new(&k[..]).is_ok_and(|k| crate::io::is_env_var_name(&k)) {
+            continue;
+        }
+        match v {
+            Some(v) => {
+                c.env(text(k), text(v));
+            }
+            None => {
+                c.env_remove(text(k));
+            }
+        }
+    }
+    // (`setsid` is ignored: it would detach the child from the console)
+    // (`std` finds no program: an error of its own)
+    let error =
+        |e: std::io::Error| crate::win_errors::uv_errno(e.raw_os_error().unwrap_or(2) as u32);
+    let mut start = || {
+        c.stdin(to_stdio(0)?)
+            .stdout(to_stdio(1)?)
+            .stderr(to_stdio(2)?);
+        slean_base::starts::spawn(&mut c)
+    };
+    let mut child = start().map_err(|e| spawn_error(error(e), a))?;
+    let ours = [
+        child
+            .stdin
+            .take()
+            .map(std::os::windows::io::OwnedHandle::from),
+        child.stdout.take().map(Into::into),
+        child.stderr.take().map(Into::into),
+    ];
+    // (one for which the C library has no room is as none)
+    let modes_of = [c"wb", c"rb", c"rb"].into_iter();
+    let handle = |(end, mode): (Option<_>, _)| {
+        let handle = crate::io::handle_of(Descriptor::of(end?), mode);
+        handle.ok()
+    };
+    let handles = ours.into_iter().zip(modes_of).map(handle);
+    let mut fields: Vec<Owned> = handles
+        .map(|h| h.unwrap_or_else(|| Owned::boxed(0)))
+        .collect();
+    let p = Proc {
+        pid: child.id(),
+        handle: child.into(),
+        exit: Mutex::new(Exit::RUNNING),
+        exited: Condvar::new(),
+    };
+    if modes[1] == PIPED || modes[2] == PIPED {
+        crate::runs::needs(p.known());
+    }
+    fields.push(Proc::watched(p));
+    Ok(Owned::io_ok(Owned::ctor(0, fields, &[])))
 }
 
 /// `spawn (args : SpawnArgs) : IO (Child args.toStdioConfig)`

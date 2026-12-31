@@ -2650,12 +2650,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let lsp_bin = bin.clone();
     let lsp = slean_base::thread::spawn(move || {
-        // spec 031 FR124: the watchdog defers its frontend on Linux.
-        let mut steps = if cfg!(target_os = "linux") {
-            handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout)
-        } else {
-            Vec::new()
-        };
+        let mut steps = handshake_session(&lsp_bin, &lsp_dir.join("handshake"), timeout);
         steps.extend(lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
         steps.extend(selection_session(
             &lsp_bin,

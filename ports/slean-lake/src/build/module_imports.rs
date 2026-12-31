@@ -9,6 +9,7 @@ use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
 use crate::build::module_hash::ModuleHash;
+use crate::build::native_slean::Went;
 use crate::build::register::ensure_job_rs;
 use crate::build::{ahead, below};
 use crate::util::elog::parts;
@@ -1413,7 +1414,6 @@ pub fn module_rec_fetch_pre_setup(
     ensure_job_rs(Obj::boxed(0), log, |log| {
         let run = || -> Result<Obj, Obj> {
             let lib = field(&m, 0).clone();
-            let p = field(&lib, 0).clone();
             let fetch_j = |info: Obj, log: Obj| {
                 parts(build_info_fetch(
                     info,
@@ -1426,6 +1426,14 @@ pub fn module_rec_fetch_pre_setup(
                 ))
             };
             let (extra_job, log) = fetch_j(infos::lean_lib_extra_dep(lib.clone()), log)?;
+            let cx = crate::build::in_memory::Cx {
+                fetch: fetch.clone(),
+                pkg,
+                stack,
+                store,
+                ctx,
+            };
+            crate::build::early::while_waiting(&m, &extra_job, &cx);
             let (_, log) = parts(crate::build::job_monad::job_await(extra_job.clone(), log))?;
             let (input_job, log) = fetch_j(infos::input(m.clone()), log)?;
             let (info_job, log) = fetch_j(infos::module_import_info(m.clone()), log)?;
@@ -1444,58 +1452,79 @@ pub fn module_rec_fetch_pre_setup(
                 Ok(p) => p,
                 Err(r) => return Err(rethrow_after_import_info(r, &info_job)),
             };
-            let sp = crate::config::module::module_should_precompile(&m);
-            let cx = crate::build::in_memory::Cx {
-                fetch: fetch.clone(),
-                pkg,
-                stack,
-                store,
-                ctx,
-            };
             let pre_imps = LArray::<Obj>::cast_ref(&pre_imps);
-            let r = crate::build::in_memory::import_libs(Some(&m), pre_imps, sp, spi, &cx, log);
-            let (libs, mut log) = r?;
-            let (ext_job, l) = loaded_extern_libs(&lib, spi, &cx, log)?;
-            log = l;
-            let dk = DATA_KIND_DYNLIB_M.get().clone();
-            let fetch_in = |targets: Obj, caption: &str, log: Obj| {
-                parts(crate::build::target_fetch::target_array_fetch_in(
-                    dk.clone(),
-                    p.clone(),
-                    targets,
-                    LString::new(caption),
-                    fetch.clone(),
-                    pkg,
-                    stack,
-                    store,
-                    ctx,
-                    log,
-                ))
-            };
-            let (dyn_job, log) = fetch_in(
-                crate::config::module::module_dynlibs(m.clone()).into_obj(),
-                "module dynlibs",
-                log,
-            )?;
-            let job = pre_setup_chain(
-                m.clone(),
-                extra_job,
-                input_job,
-                info_job,
-                libs.imports,
-                ext_job,
-                dyn_job,
-                libs.plugins,
-                &fetch,
-                pkg,
-                stack,
-                store,
-                ctx,
-            );
+            let of = [extra_job, input_job, info_job];
+            let (job, log) = pre_setup_of(&m, of, pre_imps, &cx, log)?;
             Ok(eresult(0, job, log))
         };
         run().unwrap_or_else(|r| r)
     })
+}
+
+/// `recFetchPreSetup` of the module `m`, from its jobs on: what it needs, its input and its import information. `pre_imps` are the imports whose native code its `lean` may load.
+pub(crate) fn pre_setup_of(
+    m: &Obj,
+    [extra_job, input_job, info_job]: [Obj; 3],
+    pre_imps: &LArray<Obj>,
+    cx: &crate::build::in_memory::Cx<'_>,
+    log: Obj,
+) -> Result<(Obj, Obj), Obj> {
+    let lib = field(m, 0);
+    let spi = crate::config::module::module_should_precompile_imports(m);
+    let sp = crate::config::module::module_should_precompile(m);
+    let (libs, log) = crate::build::in_memory::import_libs(Some(m), pre_imps, sp, spi, cx, log)?;
+    let (ext_job, log) = loaded_extern_libs(lib, spi, cx, log)?;
+    let (dyn_job, log) = parts(crate::build::target_fetch::target_array_fetch_in(
+        DATA_KIND_DYNLIB_M.get().clone(),
+        field(lib, 0).clone(),
+        crate::config::module::module_dynlibs(m.clone()).into_obj(),
+        LString::new("module dynlibs"),
+        cx.fetch.clone(),
+        cx.pkg,
+        cx.stack,
+        cx.store,
+        cx.ctx,
+        log,
+    ))?;
+    let job = pre_setup_chain(
+        m.clone(),
+        extra_job,
+        input_job,
+        info_job,
+        libs.imports,
+        ext_job,
+        dyn_job,
+        libs.plugins,
+        &cx.fetch,
+        cx.pkg,
+        cx.stack,
+        cx.store,
+        cx.ctx,
+    );
+    Ok((job, log))
+}
+
+/// The import information of the module `m`, whose header is `header`, made by itself ([`input_job`]).
+pub(crate) fn import_info_of(
+    m: &Obj,
+    header: &Obj,
+    cx: &crate::build::in_memory::Cx<'_>,
+    log: Obj,
+) -> Result<(Obj, Obj), Obj> {
+    use crate::config::module as md;
+    parts(fetch_import_info(
+        LString::from_obj(md::module_rel_lean_file(m.clone()).into_obj()),
+        Name::cast_ref(field(field(field(m, 0), 0), 2)),
+        Name::cast_ref(field(m, 1)).clone(),
+        lean_types::lean::setup::ModuleHeader::cast_ref(header),
+        md::module_allow_non_modules(m),
+        cx.fetch.clone(),
+        cx.pkg,
+        cx.stack,
+        cx.store,
+        cx.ctx,
+        log,
+    ))
 }
 
 /// The job of the extern libraries of its package that the `lean` of a module of `lib` loads: all of them where it loads native code of its
@@ -2852,11 +2881,41 @@ pub fn adjust_m_time(
 }
 
 /// The arguments of the module's `lean` that its package and its library say: the weak ones, then the others.
-fn lean_args_of(m: &Obj) -> Vec<Obj> {
+pub(crate) fn lean_args_of(m: &Obj) -> Vec<Obj> {
     let weak = crate::config::module::module_weak_lean_args(m.clone());
     let others = crate::config::module::module_lean_args(m);
     let all = weak.iter().chain(others.iter());
     all.map(|s| s.clone().into_obj()).collect()
+}
+
+/// What the `lean` of a module is given, besides its arguments.
+pub(crate) struct OfLean {
+    pub(crate) source: lean_types::init::system::file_path::FilePath,
+    pub(crate) setup: lean_types::lean::setup::ModuleSetup,
+    pub(crate) arts: lean_types::lean::setup::ModuleArtifacts,
+    pub(crate) lean_path: lean_types::List<lean_types::init::system::file_path::FilePath>,
+    pub(crate) lean: lean_types::init::system::file_path::FilePath,
+}
+
+/// The one of the module `m`, by its `presetup`.
+pub(crate) fn of_lean(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+) -> Result<OfLean, crate::util::elog::Failed> {
+    use lean_types::init::system::file_path::FilePath;
+    let pc = presetup.ctor().expect("a ModulePreSetup");
+    let source = FilePath::cast_ref(pc.field(3)).clone();
+    let setup = module_setup_of(jm, m, presetup)?;
+    let arts = crate::build::module_misc::mk_artifacts(m.clone(), source.clone(), pc.u8(0) != 0);
+    let ws = field(jm.ctx, 1);
+    Ok(OfLean {
+        source,
+        setup: lean_types::lean::setup::ModuleSetup::from_obj(setup),
+        arts: lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
+        lean_path: crate::config::workspace::lean_path(ws),
+        lean: FilePath::cast_ref(field(field(field(ws, 0), 1), 7)).clone(),
+    })
 }
 
 /// The source of the module `m`, by its `presetup`, as its messages name it: from its package's directory.
@@ -2873,12 +2932,13 @@ fn rel_lean_file_of(m: &Obj, presetup: &Obj) -> lean_types::init::system::file_p
 /// Lean path), fails if the source changed since the pre-setup read it (v4.37), and computes the
 /// new artifacts. With these, whether the module is made of what its trace says (spec 017 FR88): else it has no
 /// trace, and the next build makes it again. `would`: the module as it would have stayed, if it's only built to see whether it's that; where it isn't, that's a find
-/// (spec 043 FR34, [`crate::build::finds`]).
+/// (spec 043 FR34, [`crate::build::finds`]). `gone`: that there's nothing of the module any more ([`its_turn`]).
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
     would: Option<crate::build::kept::Would>,
+    gone: Option<crate::build::native_slean::Gone>,
 ) -> Result<(Obj, bool), crate::util::elog::Failed> {
     let dep_trace = jm.trace().clone();
     let trace_file = crate::config::module::trace_file(m.clone());
@@ -2897,6 +2957,9 @@ fn build_lean_in(
     // spec 031 FR150: whether its files import more than its source
     let beyond: Arc<std::sync::atomic::AtomicBool> = Arc::default();
     let imports_more = beyond.clone();
+    let gone = Arc::new(Mutex::new(gone));
+    let its = gone.clone();
+    let is_to_see = would.is_some();
     let body = Closure::from_fn(7, move |args| {
         let pkg_q = LOption::<Obj>::cast_ref(&args[1]).clone();
         let store = Store::cast_ref(&args[3]);
@@ -2910,57 +2973,75 @@ fn build_lean_in(
         );
         let r = (|| {
             let (m, presetup) = (ms.get(), ps.get());
-            let pc = presetup.ctor().expect("a ModulePreSetup");
             let largs = lean_args_of(m);
-            let src = lean_types::init::system::file_path::FilePath::cast_ref(pc.field(3)).clone();
             let rel = rel_lean_file_of(m, presetup);
-            let (f, st, sto) = jm.fetch_ctx();
-            let setup =
-                module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
-            let arts =
-                crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
+            let OfLean {
+                source: src,
+                setup,
+                arts,
+                lean_path,
+                lean,
+            } = of_lean(&mut jm, m, presetup)?;
+            // spec 031 FR151 (one that would have stayed is made to see what `lean` makes of it)
+            let early = crate::build::early::comes(jm.store(), m);
+            let early = early.filter(|_| !is_to_see);
+            let source = early
+                .as_ref()
+                .map(|_| source_read(&mut jm, m))
+                .transpose()?;
             crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
             let trace_file = crate::config::module::trace_file(m.clone());
+            let mut built_before = built_before;
             let last_find = crate::build::finds::last(&jm);
-            let given = made.as_ref().and_then(|making| {
-                let given = crate::build::kept::given(&mut jm, m, presetup, &largs);
-                if crate::build::kept::is_on() {
+            let given = made
+                .as_ref()
+                .and_then(|_| crate::build::kept::given(&mut jm, m, presetup, &largs));
+            if made.is_some() {
+                let mut gone = its.lock().unwrap_or_else(|e| e.into_inner());
+                if gone.is_none() {
+                    // (Lean code that has a module built by this function alone)
                     let trace = std::path::PathBuf::from(path_s(&trace_file));
-                    crate::build::native_slean::put_aside(&making.own, &trace);
+                    let clear = crate::build::module_misc::clear_old_artifacts;
+                    match jm.log.io(clear(m, &trace, |_: &str, _| false))? {
+                        Went::Gone(is) => *gone = Some(is),
+                        Went::Stays(_) => unreachable!("nothing keeps it"),
+                    }
                 }
-                given
-            });
-            // v4.37: `clearOutputArtifacts` clears the output hashes itself.
-            jm.log
-                .io(crate::build::module_misc::clear_output_artifacts_of(
-                    m.clone(),
-                    built_before,
-                ))?;
+                built_before |= gone.as_ref().is_some_and(|gone| gone.was_there);
+                // (v4.37: `clearOutputArtifacts` clears the output hashes itself, behind the outputs)
+                jm.log
+                    .io(crate::build::module_misc::clear_hash_files(m, built_before))?;
+            } else {
+                let clear = crate::build::module_misc::clear_output_artifacts_of;
+                jm.log.io(clear(m.clone(), built_before))?;
+            }
             // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)
             jm.log
                 .io(crate::util::io::remove_file_if_exists(&trace_file))?;
-            let ws = field(jm.ctx, 1).clone();
-            let lean_path = crate::config::workspace::lean_path(&ws);
-            let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
-                &field(field(&ws, 0), 1).clone(),
-                7,
-            ))
-            .clone();
             let log = jm.log.take();
+            let longer = std::cell::Cell::new(0);
+            let ran_early = |lean: &str, args: &[String], env: &[(&str, String)]| {
+                let to = (made.as_deref()?, source?);
+                let (said, ms) = early.as_ref()?.taken(&jm, (lean, args, env), to)?;
+                longer.set(ms);
+                Some(said)
+            };
             let r = crate::build::actions::compile_lean_module_at(
                 (
                     src.clone(),
                     rel,
-                    lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
+                    setup.clone(),
                     crate::config::module::setup_file(m.clone()),
-                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
+                    arts,
                 ),
                 LArray::from_vec(largs.iter().cloned().map(LString::from_obj).collect()),
                 lean_path,
                 lean,
                 made.as_deref(),
+                Some(&ran_early),
                 log,
             );
+            jm.add_build_time(longer.get());
             // (one that failed once its file was written, for its C say, or whose source has changed, leaves the file, without a trace)
             let leaves_it = || {
                 if let Some(making) = made.as_ref().filter(|making| making.made.is_file()) {
@@ -2975,7 +3056,7 @@ fn build_lean_in(
                 use lean_types::init::system::io::{SystemTime, SystemTimeApi};
                 let now = jm.log.io(crate::build::trace::get_file_m_time(&src));
                 let now = now.inspect_err(|_| leaves_it())?;
-                let old = SystemTime::cast_ref(pc.field(2));
+                let old = SystemTime::cast_ref(field(presetup, 2));
                 if (old.sec(), old.nsec()) != (now.sec(), now.nsec()) {
                     leaves_it();
                     return Err(jm.log.error(&format!(
@@ -2984,7 +3065,7 @@ fn build_lean_in(
                     )));
                 }
             }
-            let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
+            let is_module = setup.as_obj().ctor().expect("a ModuleSetup").u8(0) != 0;
             let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
             let is_beyond = |jm: &mut crate::build::job_m::JobM<'_>, made| {
                 let is = crate::build::beyond::is_found(jm, (m, presetup), made)?;
@@ -3063,6 +3144,9 @@ fn build_lean_in(
     if built.is_ok() && beyond.load(std::sync::atomic::Ordering::SeqCst) {
         return Err(crate::build::beyond::ends(jm));
     }
+    if let (Err(_), Some(gone)) = (&built, &*gone.lock().unwrap_or_else(|e| e.into_inner())) {
+        gone.stays_gone(m);
+    }
     let is_refused = making.as_ref().is_some_and(|making| making.is_refused());
     let another = match built {
         Ok(_) => is_another.take(),
@@ -3088,7 +3172,7 @@ pub fn module_build_lean(
     state: Obj,
 ) -> Obj {
     let mut jm = crate::build::job_m::JobM::of(&fetch, pkg, stack, store, ctx, state);
-    let r = build_lean_in(&mut jm, &m, &presetup, None).map(|(arts, _)| arts);
+    let r = build_lean_in(&mut jm, &m, &presetup, None, None).map(|(arts, _)| arts);
     jm.finish(r)
 }
 
@@ -4177,15 +4261,65 @@ fn elab_fetch(
     }
 }
 
+/// What a module's turn to be built came to ([`its_turn`]).
+enum Turn {
+    /// Another build has made it since: these are its artifacts.
+    Taken(Obj),
+    /// It's built, and there's nothing of it any more.
+    Builds(
+        (PostCompile, Option<crate::build::kept::Would>),
+        Option<crate::build::native_slean::Gone>,
+    ),
+}
+
+/// spec 017 FR77: the module `m`, which is to be built by the plan `of`, gets its turn. That may be long after this build has asked for it, and another build may have made it since, of the
+/// same inputs: then it's asked for again, as by a build that begins now, and is up to date. Whoever took that one away, to make it once more, took it from the modules above it, which the
+/// other build is at. Any other version goes before this one is made.
+fn its_turn(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+    mut of: (PostCompile, Option<crate::build::kept::Would>),
+) -> Result<Turn, crate::util::elog::Failed> {
+    if !crate::build::native_slean::enabled() || jm.no_build() {
+        return Ok(Turn::Builds(of, None));
+    }
+    let trace = path_s(&crate::config::module::trace_file(m.clone()));
+    let trace = std::path::Path::new(&trace);
+    let inputs = crate::build::trace::fields(jm.trace()).3;
+    let mut asked = None;
+    loop {
+        // (one that was asked for already, and is out of date though it's of these inputs, a damaged one say, goes)
+        let is_new = |says: &str, place| {
+            asked != Some(place) && crate::build::common::inputs_of(says) == Some(inputs)
+        };
+        let went = crate::build::module_misc::clear_old_artifacts(m, trace, is_new);
+        asked = match jm.log.io(went)? {
+            Went::Gone(gone) => return Ok(Turn::Builds(of, Some(gone))),
+            Went::Stays(place) => Some(place),
+        };
+        let log = jm.log.snapshot();
+        of = match elab_fetch(jm, m, presetup)? {
+            (ElabPlan::Ready(arts), _) => return Ok(Turn::Taken(arts)),
+            (ElabPlan::Compile(post), would) => (post, would),
+        };
+        jm.log = crate::util::elog::Log::of(log);
+    }
+}
+
 /// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
 /// cache actions as a piece of work of slean's threads ([`crate::build::lake_workers::enqueue_lean_job`]).
 fn elab_run_compile(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-    (post, would): (PostCompile, Option<crate::build::kept::Would>),
+    of: (PostCompile, Option<crate::build::kept::Would>),
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let built = build_lean_in(jm, m, presetup, would)?;
+    let ((post, would), gone) = match its_turn(jm, m, presetup, of)? {
+        Turn::Taken(arts) => return Ok(arts),
+        Turn::Builds(of, gone) => (of, gone),
+    };
+    let built = build_lean_in(jm, m, presetup, would, gone)?;
     after_the_build(jm, m, presetup, post, built, None)
 }
 
@@ -5131,17 +5265,16 @@ fn rec_build_ir_to_o(
         use crate::config::module as md;
         use lean_obj::Shared;
         let m = ms.get();
+        let o_file = object_file(m, export);
+        if let Some(o) = object_of_stock(jm, m, &arts, &o_file, export)? {
+            return Ok(o);
+        }
         // (stock Lake's `:c.o` asks for none of these)
         let pj = jm.fetch_info(infos::presetup(m.clone()))?;
         let presetup = jm.known(pj)?;
         let ij = jm.fetch_info(infos::module_import_info(m.clone()))?;
         let import_info = jm.known(ij)?;
         let iat = import_all_trace(jm, m, &arts)?;
-        let o_file = if export {
-            md::module_co_export_file(m.clone())
-        } else {
-            md::module_co_no_export_file(m.clone())
-        };
         let o_trace = slean_init::system::init::system::file_path::add_extension(
             o_file.clone(),
             &LString::new("trace"),
@@ -5195,6 +5328,38 @@ fn rec_build_ir_to_o(
     eresult(0, j, log)
 }
 
+/// Where the object of module `m` is, the one with exports or the other.
+fn object_file(m: &Obj, export: bool) -> lean_types::init::system::file_path::FilePath {
+    use crate::config::module as md;
+    match export {
+        true => md::module_co_export_file(m.clone()),
+        false => md::module_co_no_export_file(m.clone()),
+    }
+}
+
+/// The object `o_file` of module `m`, whose artifacts are `arts`, as what the job gives, where stock Lake has built the module and made it of its C ([`crate::build::inputs::made_by_stock`]). It's asked for by what
+/// the module's trace says of that C, which nobody has to make then. (A module that a pack holds isn't one that stock Lake has built.)
+fn object_of_stock(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    arts: &Obj,
+    o_file: &lean_types::init::system::file_path::FilePath,
+    export: bool,
+) -> Result<Option<Obj>, crate::util::elog::Failed> {
+    use crate::build::inputs::{made_by_stock, stock_object_trace};
+    let c = match HeldC::of(arts) {
+        HeldC::Pack(..) => None,
+        HeldC::File(c) => Some(crate::build::trace::fields(&art_trace(c.get())).3),
+        HeldC::Elsewhere => recorded_c_hash(m, arts),
+    };
+    let Some(c) = c else {
+        return Ok(None);
+    };
+    let of_stock = stock_object_trace(jm, m, c, export)?;
+    let art = made_by_stock(jm, (o_file, "o"), &of_stock)?;
+    Ok(art.map(|art| field(&art, 1).clone()))
+}
+
 /// What the C of module `m` is compiled with that its object's trace has: `leancArgs`, and with exports `-DLEAN_EXPORTING`.
 pub(crate) fn leanc_args(m: &Obj, export: bool) -> Vec<String> {
     let mut args = crate::build::common::strings(&crate::config::module::module_leanc_args(m));
@@ -5216,7 +5381,6 @@ fn rec_build_c_to_o(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    use crate::config::module as md;
     let suffix = match (is_verbose_ctx(ctx), export) {
         (false, _) => "",
         (true, true) => " (with exports)",
@@ -5246,42 +5410,93 @@ fn rec_build_c_to_o(
                     log,
                 );
             }
-            let run = || -> Result<Obj, Obj> {
-                let leanc = crate::build::common::la(leanc_args(&m, export));
-                let (inc, log) = lean_include_dir(ctx, &p, log)?;
-                let (cj, log) = parts(build_info_fetch(
-                    infos::module_c(m.clone()),
-                    fetch.clone(),
-                    &cur,
-                    stack,
-                    store,
-                    ctx,
-                    log,
-                ))?;
-                let file = if export {
-                    md::module_co_export_file(m.clone())
-                } else {
-                    md::module_co_no_export_file(m.clone())
-                };
-                let job = crate::build::common::build_lean_o_with(
-                    file,
-                    cj,
-                    md::module_weak_leanc_args(m.clone()),
-                    leanc,
-                    LOption::from_obj(inc),
-                    true,
-                    fetch.clone(),
-                    &cur,
-                    stack,
-                    store,
-                    ctx,
-                    &nil_t("<nil>"),
-                );
-                Ok(eresult(0, job, log))
+            if !crate::build::native_slean::enabled() {
+                let cx = (&cur, stack, store, ctx);
+                return build_c_to_o((&m, &p), export, fetch.clone(), cx, log);
+            }
+            let (arts, log) = match parts(build_info_fetch(
+                infos::module_ir_arts(m.clone()),
+                fetch.clone(),
+                &cur,
+                stack,
+                store,
+                ctx,
+                log,
+            )) {
+                Ok(p) => p,
+                Err(r) => return r,
             };
-            run().unwrap_or_else(|r| r)
+            let of = [&m, &p].map(|o| lean_obj::Shared::new(o.clone()));
+            let body = move |jm: &mut crate::build::job_m::JobM<'_>, arts: Obj| {
+                let [m, p] = [of[0].get(), of[1].get()];
+                if let Some(o) = object_of_stock(jm, m, &arts, &object_file(m, export), export)? {
+                    return Ok(crate::build::in_memory::done_with(o, jm.trace().clone()));
+                }
+                jm.run_fetch(|cx, log| {
+                    let r = build_c_to_o(
+                        (m, p),
+                        export,
+                        cx.fetch.clone(),
+                        (cx.pkg, cx.stack, cx.store, cx.ctx),
+                        log,
+                    );
+                    parts(r)
+                })
+            };
+            let nil = nil_t("<nil>");
+            let job = crate::build::common::bind_job(
+                arts,
+                body,
+                fetch.clone(),
+                &cur,
+                stack,
+                store,
+                ctx,
+                &nil,
+            );
+            eresult(0, job, log)
         },
     )
+}
+
+/// The job of the object of the module `m`, of the package `p`, compiled of its C by the toolchain's C compiler, with exports or without.
+fn build_c_to_o(
+    (m, p): (&Obj, &Obj),
+    export: bool,
+    fetch: Obj,
+    (cur, stack, store, ctx): (&LOption<Obj>, &Obj, &Store, &Obj),
+    log: Obj,
+) -> Obj {
+    use crate::config::module as md;
+    let run = || -> Result<Obj, Obj> {
+        let leanc = crate::build::common::la(leanc_args(m, export));
+        let (inc, log) = lean_include_dir(ctx, p, log)?;
+        let (cj, log) = parts(build_info_fetch(
+            infos::module_c(m.clone()),
+            fetch.clone(),
+            cur,
+            stack,
+            store,
+            ctx,
+            log,
+        ))?;
+        let job = crate::build::common::build_lean_o_with(
+            object_file(m, export),
+            cj,
+            md::module_weak_leanc_args(m.clone()),
+            leanc,
+            LOption::from_obj(inc),
+            true,
+            fetch.clone(),
+            cur,
+            stack,
+            store,
+            ctx,
+            &nil_t("<nil>"),
+        );
+        Ok(eresult(0, job, log))
+    };
+    run().unwrap_or_else(|r| r)
 }
 
 /// `Module.recBuildLeanCToOExport self`.

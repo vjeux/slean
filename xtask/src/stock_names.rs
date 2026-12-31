@@ -26,8 +26,11 @@ const LIBRARY: [&str; 5] = [
     "_init_",
 ];
 
-/// The names the dynamic symbol table of the object `file` defines.
+/// The names the dynamic symbol table of the object `file` defines, or the table of exports of a DLL.
 fn defined(file: &Path) -> Result<BTreeSet<String>, String> {
+    if file.extension().is_some_and(|e| e == "dll") {
+        return Ok(crate::shared_lib::all_exported(file)?.into_iter().collect());
+    }
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
     let data = std::fs::read(file).map_err(|e| err(&e))?;
     let object = object::File::parse(&*data).map_err(|e| err(&e))?;
@@ -39,8 +42,16 @@ fn defined(file: &Path) -> Result<BTreeSet<String>, String> {
         .collect())
 }
 
-/// What the toolchain at `root` defines in the process of its `lean`: the program's names and its libraries'.
+/// What the toolchain at `root` defines in the process of its `lean`: the program's names and its libraries'. (On Windows these are beside the programs, and slean's own have
+/// the names of all that its program has: `crate::win_dll`.)
 fn of_toolchain(root: &Path) -> Result<BTreeSet<String>, String> {
+    let bin = root.join("bin");
+    let doors = crate::win_dll::DOORS.map(|dll| bin.join(dll));
+    if doors[0].is_file() {
+        let each = doors.iter().map(|dll| defined(dll));
+        let each: Vec<_> = each.collect::<Result<_, _>>()?;
+        return Ok(each.into_iter().flatten().collect());
+    }
     let lib = root.join("lib").join("lean");
     let entries = std::fs::read_dir(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     let shared = |p: &PathBuf| p.extension().is_some_and(|e| e == "so" || e == "dylib");
@@ -50,7 +61,7 @@ fn of_toolchain(root: &Path) -> Result<BTreeSet<String>, String> {
         // (the placeholders beside slean's one library are no objects)
         .filter(|p| p.metadata().is_ok_and(|m| m.len() > 1024))
         .collect();
-    files.push(root.join("bin").join("lean"));
+    files.push(bin.join("lean"));
     let mut all = BTreeSet::new();
     for f in &files {
         all.extend(defined(f)?);

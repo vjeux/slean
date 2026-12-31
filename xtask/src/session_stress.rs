@@ -80,11 +80,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
     let tsan = args.has("tsan");
     let lake = if tsan {
-        let bin = args
-            .value("tsan-toolchain")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("SLEAN_TSAN_TOOLCHAIN").map(PathBuf::from));
-        build_tsan(&root, bin.as_deref())?
+        let bin = args.value("tsan-toolchain").map(PathBuf::from);
+        build_tsan(&root, bin.or_else(tsan_bin).as_deref())?
     } else {
         args.value("lake")
             .map(PathBuf::from)
@@ -118,6 +115,28 @@ const TSAN_NIGHTLY: &str = "nightly-2026-12-21";
 
 /// The ThreadSanitizer suppressions of [`build_tsan`]'s runs, from the repository's root.
 const TSAN_SUPPRESSIONS: &str = "xtask/session-stress.tsan.supp";
+
+/// The `bin` of the Rust that this machine names for them, if it isn't rustup's nightly.
+fn tsan_bin() -> Option<PathBuf> {
+    std::env::var_os("SLEAN_TSAN_TOOLCHAIN").map(PathBuf::from)
+}
+
+/// Where that Rust lies, or the nightly; none where there's neither.
+pub(crate) fn tsan_rust() -> Option<PathBuf> {
+    if let Some(bin) = tsan_bin() {
+        return bin.parent().map(Path::to_path_buf);
+    }
+    let mut rustc = std::process::Command::new("rustc");
+    rustc.args([&format!("+{TSAN_NIGHTLY}"), "--print", "sysroot"]);
+    let said = rustc.output().ok().filter(|o| o.status.success())?;
+    Some(String::from_utf8(said.stdout).ok()?.trim_end().into())
+}
+
+/// Whether the Rust at `rust` has its library's sources, which are built with ThreadSanitizer, too.
+pub(crate) fn has_its_sources(rust: &Path) -> bool {
+    rust.join("lib/rustlib/src/rust/library/Cargo.lock")
+        .is_file()
+}
 
 /// spec 044 FR31: `slean` built with ThreadSanitizer, std included (`-Zbuild-std`: an
 /// uninstrumented std's synchronization would read as races), into target/tsan, and a copy of

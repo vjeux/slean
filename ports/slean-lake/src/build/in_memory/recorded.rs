@@ -10,8 +10,9 @@
 
 use super::*;
 use crate::build::common::{recorded_artifact, strings};
-use crate::build::consts::facet_lambdas::trace_of_art;
-use crate::build::inputs::{Args, Lean, LeanObject, LeanSharedLibrary, Linked, as_stock, target};
+use crate::build::inputs::{
+    Args, Lean, LeanSharedLibrary, Linked, as_stock, stock_object_trace, target,
+};
 use crate::build::trace::{fields, hex, of_hex_opt};
 use lean_types::init::system::file_path::FilePath;
 
@@ -116,18 +117,7 @@ impl Unit {
             let Some(c) = crate::build::module_imports::recorded_c_hash(m, a) else {
                 return Ok(None);
             };
-            // (the job of the C, then that of the object)
-            let c = of_hash(c, LString::new("c"));
-            let c = trace_of_art("c", c, Some(jm.lean_trace()));
-            let args = crate::build::module_imports::leanc_args(m, true);
-            let object = LeanObject {
-                src: Shared::new(md::c_file(m.clone())),
-                include: None,
-                args: Args::default().traced("traceArgs", args),
-                of_a_module: true,
-                lean: Lean::of(jm),
-            };
-            let trace = as_stock(jm, &object, build_trace_mix(nil(), c))?;
+            let trace = stock_object_trace(jm, m, c, true)?;
             match made_of(md::module_co_export_file(m.clone()), &trace) {
                 Some(object) => objects.push(object),
                 None => return Ok(None),

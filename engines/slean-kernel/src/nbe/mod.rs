@@ -97,9 +97,6 @@ macro_rules! dbg_scope {
 }
 pub(crate) use dbg_scope;
 
-/// Room kept free below the recursion limit.
-const STACK_MARGIN: usize = 32 << 20;
-
 /// Sessions started so far, by every worker ([`Vk::session_key`]).
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -1770,7 +1767,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Declares that the current thread's stack has `bytes` of room left.
     pub fn set_stack_room(&mut self, bytes: usize) {
-        let room = bytes.saturating_sub(STACK_MARGIN).max(1 << 20);
+        let room = bytes.saturating_sub(crate::limits::STACK_MARGIN);
+        let room = room.max(1 << 20);
         self.stack_floor = slean_base::stack::here().saturating_sub(room);
     }
 

@@ -95,6 +95,9 @@ def saysNone (m : Imported) : Imported :=
     | .lazy _ _ all => all.get
   { tree := .lazy .anonymous none (.mk fun _ => below) }
 
+unsafe def enableUnsafe : IO Unit := enableInitializersExecution
+@[implemented_by enableUnsafe] opaque enable : IO Unit
+
 /-- The environments by name. -/
 def named : String → Environment → CoreM Environment
   -- another map of imports: with a wrong constant in it, made again of what it has, or another import's
@@ -107,6 +110,14 @@ def named : String → Environment → CoreM Environment
     let init ← importModules #[{ module := `Init }] {} (leakEnv := true)
     return everywhere (others fun _ => init.checked.get.constants.map₁) env
   | "Init", _ => importModules #[{ module := `Init }] {} (leakEnv := true)
+  -- one that the file can go on in, and be written with
+  | "one more import", env =>
+    return (← importModules (env.header.imports.push { module := `Kept }) {} (level := .exported) (leakEnv := true)).setMainModule env.mainModule
+  -- the one that the file `Other` has at its end, by a snapshot of that file
+  | "another file's snapshot", env => do
+    enable
+    let some other ← runFrontend (← IO.FS.readFile "Other.lean") {} "Other.lean" `Other (incrLoadFileName? := some "Other.incr") | throwError "the file is wrong"
+    return other.setMainModule env.mainModule
   -- another import of the same modules, one of them from another file; as it is, or with a header that doesn't say so
   | "another One", env => withOtherOne env
   | "another One under this header", env => return headed (fun _ => env.header) (← withOtherOne env)

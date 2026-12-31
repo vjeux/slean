@@ -23,7 +23,7 @@ use lean_types::lean::language::basic::{
     SnapshotTreeTransform, SnapshotTreeTransformApi, ToSnapshotTree, TransformedSnap,
     TransformedSnapApi,
 };
-use lean_types::lean::message::{BaseMessage, MessageLog, MessageSeverity};
+use lean_types::lean::message::{BaseMessage, MessageData, MessageLog, MessageSeverity};
 use lean_types::lean::parser::types::InputContext;
 use lean_types::lean::syntax::Range;
 use lean_types::lean::util::trace::TraceState;
@@ -269,10 +269,53 @@ pub fn report_messages_println(s: Obj) -> Obj {
     Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0))
 }
 
-/// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints the
-/// log's unreported messages (as JSON lines when `json`), with their kinds' severity overrides,
-/// and returns the new error count; at more than `maxErrors` errors, the message says so and the
-/// process exits.
+/// What `reportMessages` says of `log`, `each` message by itself, where there have been `num_errors` errors before it: none that's silent, and each as severe as its kind's override has it. How many
+/// errors there are now, and whether that's more than `maxErrors`: then the last message says so, and nothing comes behind it.
+pub fn to_report(
+    log: &MessageLog,
+    opts: &Options,
+    severity_overrides: &Obj,
+    num_errors: Nat,
+    each: &mut dyn FnMut(BaseMessage<MessageData>) -> Result<(), IoError>,
+) -> Result<(Nat, bool), IoError> {
+    let max_errors = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
+    let max_errors = crate::data::data::options::get(opts, max_errors);
+    let mut num_errors = num_errors;
+    for msg in crate::data::data::persistent_array::to_array(log.unreported()).iter() {
+        let is_silent = msg.is_silent();
+        let kind = crate::data::vocab::message::kind(msg.data());
+        let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
+            Some(severity) => msg
+                .clone()
+                .with_severity(MessageSeverity::from_repr(severity.view())),
+            None => msg.clone(),
+        };
+        if msg.severity() == MessageSeverity::Error {
+            num_errors = num_errors.add(&Nat::small(1));
+        }
+        let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
+        if max_errors_reached {
+            let text = format!(
+                "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
+            );
+            msg = msg
+                .with_data(crate::data::vocab::message::of_format(Format::text(
+                    LString::new(&text),
+                )))
+                .with_severity(MessageSeverity::Error);
+        }
+        if !is_silent {
+            each(msg)?;
+        }
+        if max_errors_reached {
+            return Ok((num_errors, true));
+        }
+    }
+    Ok((num_errors, false))
+}
+
+/// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints what [`to_report`] says (as JSON lines when `json`), and returns the new error count; the process exits
+/// where there are too many.
 #[lean_obj::lean_export(
     "_private.Lean.Language.Basic.0.Lean.Language.reportMessages",
     io,
@@ -287,46 +330,19 @@ pub fn report_messages(
 ) -> Result<Nat, IoError> {
     let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
     let include_end_pos = crate::data::data::options::get(opts, end_pos_opt);
-    let max_errors_opt = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
-    let mut num_errors = num_errors;
-    for msg in crate::data::data::persistent_array::to_array(msg_log.unreported()).iter() {
-        let is_silent = msg.is_silent();
-        let kind = crate::data::vocab::message::kind(msg.data());
-        let mut msg = match name_map_find_q::<Boxed<u8>>(severity_overrides, &kind).get() {
-            Some(severity) => msg
-                .clone()
-                .with_severity(MessageSeverity::from_repr(severity.view())),
-            None => msg.clone(),
-        };
-        if msg.severity() == MessageSeverity::Error {
-            num_errors = num_errors.add(&Nat::small(1));
+    let mut says = |msg: BaseMessage<MessageData>| {
+        if json {
+            let j = crate::data::vocab::message_inline::to_json::message_to_json(msg);
+            let line = crate::data::data::json::compress(j);
+            return crate::elab::parse_imports_fast::println(line).map(drop);
         }
-        let max_errors = crate::data::data::options::get(opts, max_errors_opt);
-        let max_errors_reached = !max_errors.is_zero() && num_errors > max_errors;
-        if max_errors_reached {
-            let text = format!(
-                "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
-            );
-            msg = msg
-                .with_data(crate::data::vocab::message::of_format(Format::text(
-                    LString::new(&text),
-                )))
-                .with_severity(MessageSeverity::Error);
-        }
-        if !is_silent {
-            if json {
-                let j = crate::data::vocab::message_inline::to_json::message_to_json(msg);
-                crate::elab::parse_imports_fast::println(crate::data::data::json::compress(j))?;
-            } else {
-                print(crate::data::vocab::message_format::message_to_string_full(
-                    msg,
-                    include_end_pos,
-                ))?;
-            }
-        }
-        if max_errors_reached {
-            lean_types::externs::init::system::io::exit::<Obj>(1)?;
-        }
+        let text = crate::data::vocab::message_format::message_to_string_full(msg, include_end_pos);
+        print(text).map(drop)
+    };
+    let (num_errors, too_many) =
+        to_report(&msg_log, opts, severity_overrides, num_errors, &mut says)?;
+    if too_many {
+        lean_types::externs::init::system::io::exit::<Obj>(1)?;
     }
     Ok(num_errors)
 }
@@ -841,7 +857,9 @@ pub fn inst_to_snapshot_tree_transformed_snap_lam_0(inst: Obj, s: Obj, r: &Obj) 
     use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
     let s = TransformedSnap::<Obj>::from_obj(s);
     let r = compose(SnapshotTreeTransform::cast_ref(r).clone(), s.transform());
-    Closure::from_obj(inst).into_apply2(s.raw().clone(), r.into_obj())
+    let raw = s.raw().clone();
+    drop(s);
+    Closure::from_obj(inst).into_apply2(raw, r.into_obj())
 }
 
 /// `instance [ToSnapshotTree α] : ToSnapshotTree (Option α)`.
@@ -893,43 +911,31 @@ pub fn to_typed_q(
     )
 }
 
-/// `SnapshotTree.forM s f` at the `Monad m` instance `inst`: `f` on each snapshot, in preorder,
-/// each child task waited for.
-pub fn snapshot_tree_for_m(inst: Obj, s: SnapshotTree, f: Obj) -> Obj {
-    let d = crate::data::monad::Dict::of(&inst);
-    let x = Closure::cast_ref(&f).apply1(s.element().clone().into_obj());
-    d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, _| {
-        crate::data::monad::Dict::of(&c[0]).fold_with(
-            LArray::<Obj>::from_obj(c[1].take()),
-            0,
-            Obj::boxed(0),
-            vec![c[0].clone(), c[2].take()],
-            |_, caps, _, child| {
-                let tree =
-                    SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
-                snapshot_tree_for_m(caps[0].clone(), tree, caps[1].clone())
-            },
-        )
-    })
-}
-
-/// `SnapshotTree.foldM s f init` at the `Monad m` instance `inst`: `f` folded over each snapshot,
+/// `SnapshotTree.forM s f` at the `Monad m` instance `inst`, and with `FOLDS` `SnapshotTree.foldM s f acc`: `f` on each snapshot, or folded over each,
 /// in preorder, each child task waited for.
-pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Obj {
-    let d = crate::data::monad::Dict::of(&inst);
-    let x = Closure::cast_ref(&f).apply2(init, s.element().clone().into_obj());
-    d.bind_with(x, vec![inst, s.children().clone().into_obj(), f], |c, a| {
-        crate::data::monad::Dict::of(&c[0]).fold_with(
-            LArray::<Obj>::from_obj(c[1].take()),
-            0,
-            a,
+fn over_a_tree<const FOLDS: bool>(inst: Obj, s: SnapshotTree, f: Obj, acc: Obj) -> Obj {
+    use crate::data::monad::Dict;
+    let its = [
+        s.element().clone().into_obj(),
+        s.children().clone().into_obj(),
+    ];
+    drop(s);
+    let ([element, children], f_) = (its, Closure::cast_ref(&f));
+    let x = match FOLDS {
+        true => f_.apply2(acc, element),
+        false => f_.apply1(element),
+    };
+    Dict::of(&inst).bind_with(x, vec![inst, children, f], |c, acc| {
+        let (children, caps) = (
+            LArray::from_obj(c[1].take()),
             vec![c[0].clone(), c[2].take()],
-            |_, caps, acc, child| {
-                let tree =
-                    SnapshotTree::from_obj(get(SnapshotTask::<Obj>::cast_ref(child).clone()));
-                snapshot_tree_fold_m(caps[0].clone(), tree, caps[1].clone(), acc)
-            },
-        )
+        );
+        let acc = if FOLDS { acc } else { Obj::boxed(0) };
+        Dict::of(&c[0]).fold_with(children, 0, acc, caps, |_, caps, acc, child| {
+            let child = get(SnapshotTask::<Obj>::cast_ref(child).clone());
+            let [inst, f] = [0, 1].map(|i: usize| caps[i].clone());
+            over_a_tree::<FOLDS>(inst, SnapshotTree::from_obj(child), f, acc)
+        })
     })
 }
 
@@ -973,13 +979,13 @@ pub fn entry_to_typed_q(
 /// `SnapshotTree.forM` (`m` erased).
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.forM._redArg")]
 pub fn entry_snapshot_tree_for_m(inst: Obj, s: Obj, f: Obj) -> Obj {
-    snapshot_tree_for_m(inst, SnapshotTree::from_obj(s), f)
+    over_a_tree::<false>(inst, SnapshotTree::from_obj(s), f, Obj::boxed(0))
 }
 
 /// `SnapshotTree.foldM` (`m` and `α` erased).
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.foldM._redArg")]
 pub fn entry_snapshot_tree_fold_m(inst: Obj, s: Obj, f: Obj, init: Obj) -> Obj {
-    snapshot_tree_fold_m(inst, SnapshotTree::from_obj(s), f, init)
+    over_a_tree::<true>(inst, SnapshotTree::from_obj(s), f, init)
 }
 
 // ----- The compiled lambdas the ports close over, as entries (their paps reach Rust)

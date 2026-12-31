@@ -14,7 +14,11 @@ fn uris_are_decoded_and_give_their_paths() {
     assert_eq!(unescape_uri(s()).as_str(), "file://host/a b/\u{e9}.lean");
     let p = file_uri_to_path_q(s());
     let p = p.get().map(|p| p.to_string().as_str().to_string());
-    assert_eq!(p.as_deref(), Some("/a b/\u{e9}.lean"));
+    let path = match cfg!(windows) {
+        true => "\\a b\\\u{e9}.lean",
+        false => "/a b/\u{e9}.lean",
+    };
+    assert_eq!(p.as_deref(), Some(path));
     let none = file_uri_to_path_q(LString::new("http://x/y"));
     assert!(none.get().is_none());
 }

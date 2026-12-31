@@ -23,8 +23,8 @@ results that are the same. So whoever learns something of a count read the field
   and neither variable moves. `Controls.another_structure`: of an object that holds no number there, nobody is told, nor of one that holds a number which
   wasn't taken. `Controls.not_noted`: were a count in an object that nobody took, two runs would end otherwise untold.
 
-The byte that a command begins at goes by the same (spec 043 FR35: `cmdPos`, which a program's `withRef` copies with the rest of its command's context): every number is one there, taken or not,
-so `State.counts` has all of them from the start.
+The byte that a command begins at goes by the same (spec 043 FR35: `cmdPos`, which a program's `withRef` copies with the rest of its command's context): every number but 0 is one there, taken or
+not, so `State.counts` has all of these from the start. (Byte 0 is the file's first command's, which is elaborated again once it moves: so where the first run has a 0, the second one has it, too.)
 
 Not here: that a function that's called does the same with the same arguments and heaps, and takes a count before it puts that somewhere (`World.call`; it's another
 function of the same kind, or Lean's own, which is watched by itself: one that goes through an object whatever it is has every field of it, and tells of that,
@@ -36,7 +36,8 @@ nobody counts the value but as one of the two.
 | `Moves`, `used`, `closed` | `engines/slean-ir/src/field_reads.rs` `moving` | `9050afdb` |
 | `told`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `503f1760` |
 | the same: which reads | `engines/slean-ir/src/field_reads.rs` `tell_those` | `490d7df7` |
-| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `42d71d63` |
+| the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_read` | `aeda5aec` |
+| the same: before the reads of one object, and for an object that may be one that's watched alone (that nobody's left out by that: proofs/AskedOnce.lean) | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_reads` | `08786570` |
 | who has all of an object has the field, too | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the two fields that are watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `423b734a` |
 | `Val.isOne`: what the object holds there is a number | `engines/slean-rt-core/src/layout.rs` `Held::is_in` | `c82e3d76` |
@@ -44,7 +45,7 @@ nobody counts the value but as one of the two.
 | the same: one that was taken | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |
 | `State.counts`, which only grows | `engines/slean-rt/src/containers/asked.rs` `count_taken` | `5e14f669` |
 | the same: slean's own code notes what it takes | `ports/lean-types/src/externs/init/system/io.rs` `get_num_heartbeats` | `e47bd24f` |
-| the same: an import that another run made has the counts of that one | `engines/slean-rt/src/containers/asked.rs` `as_well` | `658775f9` |
+| the same: an import that another run made has the counts of that one | `engines/slean-rt/src/containers/asked.rs` `as_well` | `78a7eb33` |
 -/
 
 namespace MovedField

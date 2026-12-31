@@ -338,8 +338,8 @@ enum Fresh {
 }
 
 /// The arena's terms as Lean's.
-struct Out<'c, 'm, 'a> {
-    chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
+struct Out<'c, 'm, 'a, 'b> {
+    chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'b>>,
     fresh: Fresh,
     of: Of<'c, 'm>,
     /// The universe levels that it has made, each of two parts, one of which has two itself. (A level can have such a one several times, and
@@ -1064,7 +1064,7 @@ fn with_parts(e: &Expr, parts: [Option<Expr>; 3]) -> Expr {
     objects.mk(new).0.clone()
 }
 
-impl Out<'_, '_, '_> {
+impl Out<'_, '_, '_, '_> {
     /// The object for `e`, if it isn't to be made.
     fn object(&self, e: ExprId) -> Option<Expr> {
         let dec = &self.chk.ctx.dec;
@@ -1113,7 +1113,7 @@ impl Out<'_, '_, '_> {
 /// A term that no object of Lean's is.
 struct NoObject;
 
-impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
+impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_, '_> {
     type Stop = NoObject;
 
     #[inline]
@@ -1290,8 +1290,8 @@ fn is_closed(st: &Local<'_>, e: ExprId) -> bool {
     !x.has_fvar() && !x.has_mvar()
 }
 
-fn out<'c, 'm, 'a>(
-    chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
+fn out<'c, 'm>(
+    chk: &'c slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     fresh: Fresh,
     of: Of<'c, 'm>,

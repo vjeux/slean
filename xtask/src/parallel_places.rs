@@ -203,7 +203,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "elaboration",
-        code: "slean-rt-core task.rs; Lean's Elab/MutualDef.lean, AddDecl.lean, CoreM.lean and Language/Lean.lean, which make the tasks",
+        code: "slean-rt-core task.rs, task_queue.rs, task_workers.rs; Lean's Elab/MutualDef.lean, AddDecl.lean, CoreM.lean and Language/Lean.lean, which make the tasks",
         piece: "a theorem's proof; a command's linters; what reports a snapshot. Lean says what a task is, the task manager's workers \
                 take them, as many as threads, and none of them has one of the places of slean's own work",
         left: "a definition's body and its compilation, which the next command waits for",
@@ -218,7 +218,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "library-search",
-        code: "slean-rt-core task.rs; Lean's Meta/LazyDiscrTree.lean (`createImportedDiscrTree`)",
+        code: "slean-rt-core task.rs, task_queue.rs, task_workers.rs; Lean's Meta/LazyDiscrTree.lean (`createImportedDiscrTree`)",
         piece: "the constants of some modules, a thousand at a time",
         left: "the candidates that are tried one after another",
         gains: Input {
@@ -232,7 +232,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "tasks",
-        code: "slean-rt-core task.rs",
+        code: "slean-rt-core task.rs, task_queue.rs, task_workers.rs",
         piece: "a task of the program's own",
         left: "nothing: the program says what's a task",
         gains: Input {
@@ -358,7 +358,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "web-server",
-        code: "slean-rt-core task.rs, uv/event_loop.rs, uv/tcp.rs; Lean's Std/Http and Std/Async",
+        code: "slean-rt-core task.rs, task_queue.rs, task_workers.rs, uv/event_loop.rs, uv/tcp.rs; Lean's Std/Http and Std/Async",
         piece: "what a request does after the event loop has its bytes: a task of the manager's; the loop is one thread",
         left: "the loop's own work, one connection after the other",
         gains: Input {
@@ -380,7 +380,7 @@ const PLACES: &[Place] = &[
     },
     Place {
         name: "editor",
-        code: "slean-rt-core task.rs; Lean's Server/FileWorker.lean and Server/Requests.lean",
+        code: "slean-rt-core task.rs, task_queue.rs, task_workers.rs; Lean's Server/FileWorker.lean and Server/Requests.lean",
         piece: "a request; what's elaborated behind the cursor. Both are tasks of the same manager, and none goes first but by its priority",
         left: "that somebody waits at the screen for the one and nobody for the other",
         gains: Input {

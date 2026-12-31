@@ -541,7 +541,7 @@ impl<S: Value> Drop for StateGuard<'_, S> {
     fn drop(&mut self) {
         if self.taken {
             // A panic inside `update`: the cell holds a placeholder that Lean must never read.
-            std::process::abort();
+            slean_os::abort();
         }
         // SAFETY: `val` holds the value (`taken` is false) and is not used afterwards; the cell
         // takes its reference.

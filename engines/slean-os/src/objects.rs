@@ -51,10 +51,45 @@ impl Object {
     pub fn hold(&self) -> Option<Held> {
         open_again(self)
     }
+
+    /// Whether it's one of slean's own libraries for Windows that have none of its code, but lead to it ([`DOORS`]). No name is looked for in these.
+    #[cfg(windows)]
+    pub fn is_a_door(&self) -> bool {
+        let path = self.path();
+        path.file_name()
+            .is_some_and(|name| pe::is_a_door(name, self.base as *mut c_void))
+    }
+}
+
+/// spec 035 FR10: what slean's own libraries for Windows are called that have none of its code, but lead to it: the six by the names of official Lean's, and what's beneath them in
+/// `lean.exe`. (`xtask`'s `win_dll` makes them. In a user's program slean's own code has the name of the last.)
+pub const DOORS: [&str; 7] = [
+    "libleanshared.dll",
+    "libleanshared_1.dll",
+    "libleanshared_2.dll",
+    "libleanshared_3.dll",
+    "libInit_shared.dll",
+    "libLake_shared.dll",
+    "libslean_shared.dll",
+];
+
+/// The name of the number `number` in the table of exports of the DLL at `base`, which has them sorted.
+///
+/// # Safety
+/// A DLL is loaded there, for good, and has so many names.
+#[cfg(windows)]
+pub unsafe fn exported_name(base: *const c_void, number: usize) -> &'static CStr {
+    // SAFETY: the caller's.
+    unsafe { pe::exported_name(base, number) }
 }
 
 /// An object that is not unloaded meanwhile.
 pub struct Held(*mut c_void);
+
+// SAFETY: a handle of the loader's, which any thread may use and close.
+unsafe impl Send for Held {}
+// SAFETY: as `Send`'s: what's asked by it, any number of threads may ask at once.
+unsafe impl Sync for Held {}
 
 /// Where a name leads that an object's code uses ([`Held::bound`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,6 +180,12 @@ pub fn is_own_code(p: usize) -> bool {
     CODE.get(read).iter().any(|part| part.contains(&p))
 }
 
+/// Whether the code at `p` is a library's that came with Windows, whenever it was loaded. For an exception's handler: it takes no memory.
+#[cfg(windows)]
+pub fn is_the_system_s(p: usize) -> bool {
+    pe::is_the_system_s(p)
+}
+
 /// What is found out once and stays. Nobody waits for anybody: of two that ask at once both find it out, and one answer is kept.
 pub(crate) struct Kept<T>(AtomicPtr<T>);
 
@@ -196,6 +237,25 @@ pub fn symbol(name: &CStr) -> *mut c_void {
     unsafe { first(name, false) }
 }
 
+/// Where the object that this code is in defines `name` itself, whatever others have by it. Null where it doesn't.
+pub fn symbol_of_own(name: &CStr) -> *mut c_void {
+    let none = core::ptr::null_mut();
+    #[cfg(windows)]
+    return pe::of_own(name).unwrap_or(none);
+    #[cfg(unix)]
+    {
+        static OWN: Kept<Option<Object>> = Kept::new();
+        let Some(own) = OWN.get(own) else { return none };
+        if let Some(table) = Table::own() {
+            let at = table.find(name.to_bytes());
+            return at.map_or(none, core::ptr::with_exposed_provenance_mut);
+        }
+        // (it's never unloaded; and the look-up goes on in what it's linked with)
+        let p = own.hold().map_or(none, |held| held.symbol(name));
+        if own.has(p.addr()) { p } else { none }
+    }
+}
+
 /// [`symbol`], past the object that this code is in: where the process would have `name` without it. What has it stays loaded
 /// for good: the loader sees to that for [`symbol`] alone.
 pub fn symbol_of_others(name: &CStr) -> *mut c_void {
@@ -245,7 +305,25 @@ unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
 #[cfg(unix)]
 fn open_again(object: &Object) -> Option<Held> {
     let held = open_named(&object.name)?;
-    (base_of(&held)? == object.base).then_some(held)
+    is_at(&held, object).then_some(held)
+}
+
+/// Whether `held`, which was opened by the name of `object`, is that one: another one may have the name by now.
+#[cfg(target_os = "linux")]
+fn is_at(held: &Held, object: &Object) -> bool {
+    base_of(held) == Some(object.base)
+}
+
+/// (dyld has one image of a name. So it's that one if what's at its place now has this name. To ask what a handle is of takes a look at all of them: [`base_of`].)
+#[cfg(target_vendor = "apple")]
+fn is_at(_: &Held, object: &Object) -> bool {
+    // SAFETY: a question about an address, and a plain C struct that it fills in: where the image of that address begins, and its name, which ends with a NUL.
+    unsafe {
+        let mut info: libc::Dl_info = core::mem::zeroed();
+        let at = core::ptr::with_exposed_provenance(object.base);
+        let is_there = libc::dladdr(at, &mut info) != 0 && info.dli_fbase.addr() == object.base;
+        is_there && !info.dli_fname.is_null() && *CStr::from_ptr(info.dli_fname) == *object.name
+    }
 }
 
 /// The loaded object that the loader knows by the name `name`, or that is of that file; the program for the empty one.
@@ -286,9 +364,9 @@ fn base_of(held: &Held) -> Option<usize> {
 
 #[cfg(target_vendor = "apple")]
 fn base_of(held: &Held) -> Option<usize> {
-    // (dyld has one handle for an image, however often it's opened)
+    // (dyld has one handle for an image, however often it's opened. Most often it's one of those that were loaded last: a user's library)
     let same = |o: &Object| open_named(&o.name).is_some_and(|other| other.0 == held.0);
-    all().into_iter().find(same).map(|o| o.base)
+    all().into_iter().rev().find(same).map(|o| o.base)
 }
 
 #[cfg(target_os = "linux")]
@@ -890,7 +968,10 @@ impl Held {
         #[cfg(target_os = "linux")]
         // SAFETY: the object is held.
         return Some(unsafe { elf::dynamic_of(object.base)?.bound(object) });
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        // SAFETY: the object is held.
+        return Some(unsafe { pe::bound(object.base) });
+        #[cfg(target_vendor = "apple")]
         {
             let _ = object;
             None
@@ -909,7 +990,10 @@ impl Held {
         #[cfg(target_os = "linux")]
         // SAFETY: the object is held; the rest is the caller's contract.
         return elf::dynamic_of(object.base).is_some_and(|d| unsafe { d.lead(to) });
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        // SAFETY: as above.
+        return unsafe { pe::lead(object.base, to) };
+        #[cfg(target_vendor = "apple")]
         {
             let _ = (object, to);
             false
@@ -922,7 +1006,10 @@ impl Held {
         #[cfg(target_os = "linux")]
         // SAFETY: the object is held.
         return unsafe { elf::dynamic_of(object.base)?.defines() };
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(windows)]
+        // SAFETY: the object is held.
+        return Some(unsafe { pe::defines(object.base) });
+        #[cfg(target_vendor = "apple")]
         {
             let _ = object;
             None
@@ -1115,6 +1202,25 @@ pub fn load(path: &CStr, now: bool) -> Result<*mut c_void, String> {
     }
 }
 
+/// Loads the library `path`, whose names nobody finds by [`symbol`] until [`load`] has loaded it, too.
+#[cfg(unix)]
+pub fn load_unseen(path: &std::path::Path) -> Result<Held, String> {
+    #[cfg(not(target_os = "linux"))]
+    at_first();
+    let path = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
+    // SAFETY: a NUL-terminated path. The library's own initializers run, as whoever names one wants.
+    let handle = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
+    match handle.is_null() {
+        true => Err(last_error().unwrap_or_default()),
+        false => Ok(Held(handle)),
+    }
+}
+
+/// [`load`] with all that it calls bound at once: held, until that is let go.
+pub fn load_held(path: &CStr) -> Result<Held, String> {
+    load(path, true).map(Held)
+}
+
 /// Lets a library go that [`load`] has loaded.
 ///
 /// # Safety
@@ -1253,12 +1359,17 @@ fn all() -> Vec<Object> {
 mod pe {
     use super::*;
     use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
-    use windows_sys::Win32::System::Diagnostics::Debug::IMAGE_NT_HEADERS64;
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_NT_HEADERS64,
+    };
     use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         GetModuleHandleExW, GetModuleHandleW, GetProcAddress, LoadLibraryW,
     };
-    use windows_sys::Win32::System::SystemServices::IMAGE_DOS_HEADER;
+    use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
+    use windows_sys::Win32::System::SystemServices::{
+        IMAGE_DOS_HEADER, IMAGE_EXPORT_DIRECTORY, IMAGE_IMPORT_DESCRIPTOR,
+    };
     use windows_sys::Win32::System::WindowsProgramming::LDR_DATA_TABLE_ENTRY;
 
     // (the loader's own, which windows-sys hasn't)
@@ -1339,8 +1450,9 @@ mod pe {
     }
 
     pub(super) fn open_again(object: &Object) -> Option<Held> {
-        (module_with(object.base, true)?.addr() == object.base)
-            .then(|| Held(object.base as *mut c_void))
+        // (another one may have that address by now: it's let go again)
+        let held = Held(module_with(object.base, true)?);
+        (held.0.addr() == object.base).then_some(held)
     }
 
     pub(super) fn open_named(name: &CStr) -> Option<Held> {
@@ -1375,6 +1487,28 @@ mod pe {
         Some(held.0.addr())
     }
 
+    pub(super) fn is_the_system_s(p: usize) -> bool {
+        use windows_sys::Win32::Globalization::{CSTR_EQUAL, CompareStringOrdinal};
+        use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
+        use windows_sys::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
+        const LONG: u32 = 1 << 10;
+        let (mut its, mut dir) = ([0u16; LONG as usize], [0u16; LONG as usize]);
+        // SAFETY: room for as many letters as are said, and texts with their lengths, of which there are as many at the least.
+        unsafe {
+            let Some(module) = module_with(p, false) else {
+                return false;
+            };
+            let its_len = GetModuleFileNameW(module, its.as_mut_ptr(), LONG);
+            let len = GetSystemWindowsDirectoryW(dir.as_mut_ptr(), LONG).min(LONG);
+            // fits: 1,024 at the most
+            let n = len as i32;
+            len != 0
+                && its_len > len
+                && its[len as usize] == u16::from(b'\\')
+                && CompareStringOrdinal(its.as_ptr(), n, dir.as_ptr(), n, 1) == CSTR_EQUAL
+        }
+    }
+
     /// The module that has the address `p`, with one more reference to it if it is to be held.
     fn module_with(p: usize, hold: bool) -> Option<HMODULE> {
         let count = if hold {
@@ -1404,15 +1538,224 @@ mod pe {
         find.map_or(core::ptr::null_mut(), |find| unsafe { find(name.as_ptr()) })
     }
 
+    /// What slean's own image has by `name`.
+    pub(super) fn of_own(name: &CStr) -> Option<*mut c_void> {
+        let own = module_with(of_own as *const () as usize, false);
+        let p = own_table(own, name);
+        // SAFETY: a module of this process, which is never unloaded, and a NUL-terminated name.
+        let exported = || Some(unsafe { find_in(own?, name) });
+        let p = if p.is_null() { exported()? } else { p };
+        (!p.is_null()).then_some(p)
+    }
+
+    /// Whether the module of the file name `name` is one of [`DOORS`], and slean's.
+    pub(super) fn is_a_door(name: &std::ffi::OsStr, module: HMODULE) -> bool {
+        // (each has one of these names, and no other library has either)
+        let is_sleans = || {
+            let marks = [c"slean_lib_main", c"slean_ask"];
+            // SAFETY: a module of this process and a NUL-terminated name.
+            marks
+                .iter()
+                .any(|name| unsafe { !find_in(module, name).is_null() })
+        };
+        let is = |door: &&str| name.eq_ignore_ascii_case(door);
+        DOORS.iter().any(|door| is(&door)) && is_sleans()
+    }
+
+    /// The table `which` of the module at `base` (`IMAGE_DIRECTORY_ENTRY_…`), and how long it is. `None` where it has none.
+    ///
+    /// # Safety
+    /// A module is loaded there.
+    unsafe fn directory(base: usize, which: u16) -> Option<(usize, usize)> {
+        // SAFETY: a module begins with its headers.
+        let headers: &IMAGE_NT_HEADERS64 = unsafe {
+            let dos = core::ptr::with_exposed_provenance::<IMAGE_DOS_HEADER>(base);
+            &*core::ptr::with_exposed_provenance(base + (*dos).e_lfanew as usize)
+        };
+        let table = headers.OptionalHeader.DataDirectory[usize::from(which)];
+        (table.VirtualAddress != 0)
+            .then(|| (base + table.VirtualAddress as usize, table.Size as usize))
+    }
+
+    /// The text at `at`.
+    ///
+    /// # Safety
+    /// One is there, which ends with a NUL, and stays.
+    unsafe fn text<'a>(at: usize) -> &'a CStr {
+        // SAFETY: the caller's.
+        unsafe { CStr::from_ptr(core::ptr::with_exposed_provenance(at)) }
+    }
+
+    /// The table of exports of the module at `base`: its names, each by how far it is from there, and for each its place in the table of addresses; and that one.
+    ///
+    /// # Safety
+    /// As [`directory`]'s; it stays.
+    unsafe fn exports<'a>(base: usize) -> Option<(&'a [u32], &'a [u16], &'a [u32])> {
+        // SAFETY: the module's own tables, as long as it says.
+        unsafe {
+            let (at, _) = directory(base, IMAGE_DIRECTORY_ENTRY_EXPORT)?;
+            let table: &IMAGE_EXPORT_DIRECTORY = &*core::ptr::with_exposed_provenance(at);
+            let named = table.NumberOfNames as usize;
+            if named == 0 {
+                return None;
+            }
+            /// A table of the module's.
+            ///
+            /// # Safety
+            /// `n` of them lie at `at`, and stay.
+            unsafe fn of<'a, T>(at: usize, n: usize) -> &'a [T] {
+                // SAFETY: the caller's.
+                unsafe { core::slice::from_raw_parts(core::ptr::with_exposed_provenance(at), n) }
+            }
+            Some((
+                of(base + table.AddressOfNames as usize, named),
+                of(base + table.AddressOfNameOrdinals as usize, named),
+                of(
+                    base + table.AddressOfFunctions as usize,
+                    table.NumberOfFunctions as usize,
+                ),
+            ))
+        }
+    }
+
+    /// As [`super::exported_name`].
+    ///
+    /// # Safety
+    /// As that one's.
+    pub(super) unsafe fn exported_name(base: *const c_void, number: usize) -> &'static CStr {
+        let base = base.expose_provenance();
+        // SAFETY: the caller's.
+        unsafe {
+            let (names, ..) = exports(base).expect("a library with names");
+            text(base + names[number] as usize)
+        }
+    }
+
+    /// What others find in the module at `base`: each name with its address.
+    ///
+    /// # Safety
+    /// As [`directory`]'s.
+    pub(super) unsafe fn defines(base: usize) -> Vec<(CString, usize)> {
+        // SAFETY: the caller's; each name is one of the module's own table.
+        unsafe {
+            let Some((names, places, addresses)) = exports(base) else {
+                return Vec::new();
+            };
+            let (table, length) = directory(base, IMAGE_DIRECTORY_ENTRY_EXPORT).unwrap_or_default();
+            let each = names.iter().zip(places).filter_map(|(name, place)| {
+                let name = text(base + *name as usize);
+                let at = base + *addresses.get(usize::from(*place))? as usize;
+                // (in the table itself it's no address but the name of one in another module, which the loader follows)
+                let at = match (table..table + length).contains(&at) {
+                    true => find_in(core::ptr::with_exposed_provenance_mut(base), name).addr(),
+                    false => at,
+                };
+                Some((name.to_owned(), at))
+            });
+            each.collect()
+        }
+    }
+
+    /// Each place of the module at `base` where the loader has written the address of something that has a name in another one, with the name.
+    ///
+    /// # Safety
+    /// As [`directory`]'s; it stays.
+    unsafe fn places<'a>(base: usize) -> Vec<(&'a CStr, *mut usize)> {
+        /// (what has no name has this bit, and a number)
+        const BY_NUMBER: usize = 1 << 63;
+        let mut all = Vec::new();
+        // SAFETY: the module's own tables: one entry for each module that it has something from, up to an empty one; and in each two more, up to a zero: what it's called,
+        // behind a number of 2 bytes, and where it is.
+        unsafe {
+            let Some((at, _)) = directory(base, IMAGE_DIRECTORY_ENTRY_IMPORT) else {
+                return all;
+            };
+            let mut of: *const IMAGE_IMPORT_DESCRIPTOR = core::ptr::with_exposed_provenance(at);
+            while (*of).Name != 0 {
+                let names = (*of).Anonymous.OriginalFirstThunk as usize;
+                let mut name = core::ptr::with_exposed_provenance::<usize>(base + names);
+                let first = base + (*of).FirstThunk as usize;
+                let mut place = core::ptr::with_exposed_provenance_mut::<usize>(first);
+                while names != 0 && *name != 0 {
+                    if *name & BY_NUMBER == 0 {
+                        all.push((text(base + *name + 2), place));
+                    }
+                    (name, place) = (name.add(1), place.add(1));
+                }
+                of = of.add(1);
+            }
+        }
+        all
+    }
+
+    /// As [`Held::bound`], of the module at `base`. (What it's linked with to be loaded when it's first called isn't here.)
+    ///
+    /// # Safety
+    /// As [`directory`]'s.
+    pub(super) unsafe fn bound(base: usize) -> Vec<(CString, Leads)> {
+        // SAFETY: the caller's; the loader has written each.
+        let all = unsafe { places(base) };
+        let mut all: Vec<_> = (all.into_iter())
+            // SAFETY: as above.
+            .map(|(name, place)| (name.to_owned(), Leads::To(unsafe { place.read_volatile() })))
+            .collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    }
+
+    /// As [`Held::lead`], of the module at `base`.
+    ///
+    /// # Safety
+    /// As that one's, and [`directory`]'s.
+    pub(super) unsafe fn lead(base: usize, to: &dyn Fn(&CStr) -> Option<usize>) -> bool {
+        use core::sync::atomic::AtomicUsize;
+        // SAFETY: the caller's.
+        let all = unsafe { places(base) };
+        let led = all
+            .into_iter()
+            .filter_map(|(name, place)| Some((place, to(name)?)));
+        for (place, at) in led.collect::<Vec<_>>() {
+            let (bytes, mut before) = (size_of::<usize>(), 0);
+            // SAFETY: the place's own page, which the loader has written to, may be written to for as long as this takes, and what's there is what the caller says.
+            unsafe {
+                if VirtualProtect(place.cast(), bytes, PAGE_READWRITE, &mut before) == 0 {
+                    return false;
+                }
+                AtomicUsize::from_ptr(place).store(at, core::sync::atomic::Ordering::Release);
+                VirtualProtect(place.cast(), bytes, before, &mut before);
+            }
+        }
+        true
+    }
+
     /// All modules in the order in which a name is looked for: as they were loaded, but for two that Windows' own programs have for a C library, at
     /// the end. (`ntdll` is always the second one, and its `sin`, `pow` and `log` say something else in the last bit than those that a program is
-    /// linked with, which are `ucrtbase`'s.)
+    /// linked with, which are `ucrtbase`'s.) None of [`DOORS`].
     fn as_looked_for() -> Vec<HMODULE> {
         let windows_own = [c"ntdll.dll", c"msvcrt.dll"].map(|name| {
             // SAFETY: a NUL-terminated name; the module isn't held.
             unsafe { GetModuleHandleW(wide(name).as_ptr()) }
         });
-        let mut all: Vec<HMODULE> = each(|module| module.DllBase);
+        /// (its name, if it can be one of those)
+        fn of(module: &LDR_DATA_TABLE_ENTRY) -> (HMODULE, Option<std::ffi::OsString>) {
+            use std::os::windows::ffi::OsStringExt as _;
+            // SAFETY: the loader's own name for the module.
+            let name = unsafe {
+                let name = &module.FullDllName;
+                core::slice::from_raw_parts(name.Buffer, name.Length as usize / 2)
+            };
+            let begin = name.iter().rposition(|c| *c == u16::from(b'\\'));
+            let name = &name[begin.map_or(0, |at| at + 1)..];
+            let is_long_enough = DOORS.iter().any(|door| door.len() == name.len());
+            let name = is_long_enough.then(|| std::ffi::OsString::from_wide(name));
+            (module.DllBase, name)
+        }
+        let is_a_door = |(module, name): &(HMODULE, Option<std::ffi::OsString>)| {
+            name.as_ref().is_some_and(|name| is_a_door(name, *module))
+        };
+        let all = each(of).into_iter().filter(|module| !is_a_door(module));
+        let mut all: Vec<HMODULE> = all.map(|(module, _)| module).collect();
         all.sort_by_key(|module| windows_own.contains(module));
         all
     }
@@ -1607,6 +1950,84 @@ mod tests {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    /// spec 044 FR40: code that came with Windows is known as that, whenever its library was loaded: what it does wrong it may take itself. The program's own isn't, nor what's in no library, nor a library from elsewhere.
+    #[test]
+    fn what_came_with_windows_is_known() {
+        let handle = load(c"avrt.dll", true).expect("Windows has it");
+        // SAFETY: a library that's loaded.
+        let its = unsafe { find_in(handle, c"AvSetMmThreadCharacteristicsW") };
+        assert!(is_the_system_s(its.addr()));
+        assert!(!is_the_system_s(
+            what_came_with_windows_is_known as *const () as usize
+        ));
+        let made = Box::new(0u8);
+        assert!(!is_the_system_s((&raw const *made).addr()));
+        // SAFETY: the handle that was opened.
+        unsafe { close(handle) };
+    }
+
+    /// spec 015 FR18: a module's own tables say what others find in it, what the loader has led each name to that it has from another one, and where that's written, so that it
+    /// can be led elsewhere.
+    #[test]
+    fn a_module_s_own_tables_say_what_the_loader_does() {
+        // (one that no other test loads, and that has some of its names from other modules)
+        let handle = load(c"mpr.dll", true).expect("Windows has it");
+        let all = objects();
+        let named = |name: &str| {
+            let is =
+                |o: &&Object| (o.path().file_name()).is_some_and(|f| f.eq_ignore_ascii_case(name));
+            all.iter().find(is).expect("it's loaded")
+        };
+        for name in ["mpr.dll", "ucrtbase.dll", "kernel32.dll"] {
+            let object = named(name);
+            let held = object.hold().unwrap();
+            let defines = held.defines(object).unwrap();
+            assert!(defines.len() > 5, "{name}");
+            for (of, at) in &defines {
+                assert_eq!(*at, held.symbol(of).addr(), "{of:?} in {name}");
+            }
+            let its = held.symbol(&defines[1].0);
+            // SAFETY: a module's base, and a number that one of its names has.
+            let second =
+                unsafe { exported_name(core::ptr::with_exposed_provenance(object.base), 1) };
+            assert_eq!(held.symbol(second), its, "{name}");
+        }
+        let mpr = named("mpr.dll");
+        let held = mpr.hold().unwrap();
+        let bound = held.bound(mpr).unwrap();
+        assert!(!bound.is_empty());
+        let mut once = bound.clone();
+        once.dedup_by(|(a, _), (b, _)| a == b);
+        assert_eq!(once.len(), bound.len(), "each name leads to one place");
+        for (name, leads) in &bound {
+            let Leads::To(at) = *leads else {
+                panic!("{name:?}: {leads:?}");
+            };
+            let there = of(at).unwrap_or_else(|| panic!("{name:?} leads nowhere"));
+            assert_ne!(there.base, mpr.base, "{name:?}");
+        }
+        // (nobody calls anything of it here)
+        let (name, before) = &bound[bound.len() / 2];
+        let to = a_module_s_own_tables_say_what_the_loader_does as *const () as usize;
+        // SAFETY: held; and led back before anybody calls it.
+        let lead = |at: usize| unsafe { held.lead(mpr, &|n| (n == &**name).then_some(at)) };
+        assert!(lead(to));
+        let now = held.bound(mpr).unwrap();
+        for ((n, is), (_, was)) in now.iter().zip(&bound) {
+            let leads = if n == name { Leads::To(to) } else { *was };
+            assert_eq!(*is, leads, "{n:?}");
+        }
+        let Leads::To(was) = *before else {
+            unreachable!()
+        };
+        assert!(lead(was));
+        assert_eq!(held.bound(mpr).unwrap(), bound);
+        assert!(!all.iter().any(Object::is_a_door));
+        drop(held);
+        // SAFETY: the handle that was opened.
+        unsafe { close(handle) };
+    }
 
     /// spec 015 FR65: Windows' loader tells of each module that comes or goes, and what it has is there for all who ask, whatever others load meanwhile.
     #[test]

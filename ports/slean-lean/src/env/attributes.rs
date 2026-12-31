@@ -630,8 +630,9 @@ pub fn mk_attribute_impl_of_entry(
             e.builder_id()
         ));
     };
-    let res = lean_obj::closure::Closure::from_obj(builder)
-        .into_apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
+    let [at, args] = [e.r#ref().clone().into_obj(), e.args().clone().into_obj()];
+    drop(e);
+    let res = lean_obj::closure::Closure::from_obj(builder).into_apply2(at, args);
     let res = LExcept::<lean_obj::LString, AttributeImpl>::from_obj(res);
     // `IO.ofExcept`: the builder's error becomes an `IO.userError`
     match res.view() {

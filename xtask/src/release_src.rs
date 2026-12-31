@@ -60,7 +60,7 @@ fn platform_target(platform: Platform) -> &'static str {
     match platform {
         Platform::Linux => "x86_64-unknown-linux-gnu",
         Platform::LinuxAarch64 => "aarch64-unknown-linux-gnu",
-        Platform::DarwinAarch64 => "arm64-apple-darwin",
+        Platform::DarwinAarch64 => slean_base::lean_release::MAC_TARGET,
         Platform::Darwin => "x86_64-apple-darwin",
         Platform::Windows => "x86_64-w64-windows-gnu",
     }
@@ -75,6 +75,7 @@ pub fn slean_version_h(lean: &str) -> Result<String, String> {
     let [major, minor, patch] = parts[..] else {
         return Err(format!("{lean}: not a Lean version"));
     };
+    let mac = slean_base::lean_release::MAC_TARGET;
     Ok(format!(
         "/* slean: Lean v{lean}'s generated `version.h` (from `src/version.h.in`). */\n\
 #pragma once\n\
@@ -93,7 +94,7 @@ pub fn slean_version_h(lean: &str) -> Result<String, String> {
 #elif defined(__aarch64__) && defined(__linux__)\n\
 #define LEAN_PLATFORM_TARGET \"aarch64-unknown-linux-gnu\"\n\
 #elif defined(__aarch64__) && defined(__APPLE__)\n\
-#define LEAN_PLATFORM_TARGET \"arm64-apple-darwin\"\n\
+#define LEAN_PLATFORM_TARGET \"{mac}\"\n\
 #elif defined(__x86_64__) && defined(__APPLE__)\n\
 #define LEAN_PLATFORM_TARGET \"x86_64-apple-darwin\"\n\
 #elif defined(_WIN32) && defined(__x86_64__)\n\
@@ -963,7 +964,7 @@ mod tests {
             rc.contains("#define LEAN_VERSION_STRING \"4.37.0-rc2\"\n"),
             "{rc}"
         );
-        assert!(rc.contains("\"arm64-apple-darwin\""), "{rc}");
+        assert!(rc.contains("\"arm64-apple-darwin2"), "{rc}");
         assert!(version_h(version_in, "4.37", Platform::Linux).is_err());
         let config_in =
             "#pragma once\n#include <lean/version.h>\n\n@LEAN_MIMALLOC@\n@LEAN_IS_STAGE0@\n";

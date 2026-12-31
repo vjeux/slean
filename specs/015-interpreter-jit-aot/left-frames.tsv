@@ -25,6 +25,7 @@ slean-os	lend	Back	drop	refused	the thread lends its frames to others (`slean_os
 slean-os	lend	In	drop	refused	inside of a piece of work, which counts as holding something
 slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_os::lend::lent_above`)
 slean-os	room	Begun	drop	apart	around slean's own work: unpacking a piece of a file, which runs nothing of a user's
+slean-os	descriptors::imp	InUse	drop	apart	around one call of the C library's (Windows), which runs nothing of a user's
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	goes	Goes	drop	noted	the thread-local that has it is put back, and the file goes with it
 slean-base	imported	Asked	drop	apart	around slean's own work with files
@@ -89,7 +90,6 @@ slean-base	step	Counted	drop	undone	it says itself what is to be done (`if_left`
 slean-base	step	NOW	thread-local	noted	put back
 slean-base	step	COMPARED	thread-local	noted	put back
 slean-base	step	SPOILED	thread-local	memory	why the last step of this thread isn't used again: a step that finds another one's number there isn't used again either
-slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
 slean-ir	abi::without_heartbeats	Restore	drop	apart	around slean's own work: making objects, compiling, checking, starting up
@@ -138,7 +138,6 @@ slean-kernel-lean	nbe_bridge	FINGERPRINTS	thread-local	memory	empty tables or a 
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	LOADED	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	noted	put back
 slean-kernel-lean	nbe_bridge	PHASES	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	nbe_bridge	REJECTION	thread-local	apart	set around slean's own work alone
 slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
@@ -152,6 +151,9 @@ slean-lake	build::actions	Own	drop	apart	Lake's own work around a build's jobs, 
 slean-lake	build::ahead	Ahead	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::ahead::at_it	Before	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::early	Setup	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::early	Turn	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::early::Early::runs	Ends	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	Slot	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::modules	OnesPlace	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
@@ -184,7 +186,6 @@ slean-lean	env::import_walk::Walk::of	Ends	drop	apart	around slean's own work wi
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
-slean-lean	meta::arena	PersistLocalsGuard	drop	noted	the thread-local it puts back is
 slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back is
 slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-local it puts back is
 slean-lean	pp::delab_memo	Scope	drop	noted	the thread-local it puts back is
@@ -279,6 +280,7 @@ slean-os	objects	Held	drop	memory	one of the uses that the loader counts of a li
 slean-os	fork::imp	Mark	drop	memory	a page of its own: left behind, it stays
 slean-os	twice	Copied	drop	memory	a copy of memory, for a process that's about to come out of this one: left behind, its file stays open or its memory stays
 slean-os	room	Room	drop	memory	what was unpacked of a file: left behind, its memory stays
+slean-os	descriptors	Descriptor	drop	memory	an open file or pipe: left behind, it stays open until the process ends, or its session (spec 044 FR46)
 slean-olean-abi	validate	LAST	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-pack	cdn::install	Read	drop	apart	around slean's own work with files
 slean-pack	cdn::install	Staged	drop	apart	around slean's own work with files
@@ -308,11 +310,12 @@ slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function e
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
 slean-rt-core	observe::as_the_call_of	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
+slean-rt-core	process	Proc	drop	apart	around slean's own work: a process's handle is closed
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
 slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done (`if_left`)
-slean-rt-core	runs::imp	OfLakes	drop	apart	around slean's own work with files
-slean-rt-core	runs::imp	Run	drop	apart	around a whole run, or a wait
-slean-rt-core	runs::imp	Starting	drop	apart	around slean's own work with files
+slean-rt-core	runs::noted	OfLakes	drop	apart	around slean's own work with files
+slean-rt-core	runs::noted	Run	drop	apart	around a whole run, or a wait
+slean-rt-core	runs::end	Starting	drop	apart	around slean's own work with files
 slean-rt-core	second_stack::imp	Stack	drop	memory	the stacks that evaluations left are kept for their session
 slean-rt-core	second_stack::imp	AsFiber	drop	memory	on Windows: lives while a thread goes to another stack, on the one that it goes back to
 slean-rt-core	session	Bound	drop	refused	the thread is bound to another session than where the evaluation began
@@ -321,8 +324,8 @@ slean-rt-core	session	Session	drop	memory	the session goes when its last holder 
 slean-rt-core	session	Shared	drop	apart	around a whole run, or a wait
 slean-rt-core	session::run_pristine_tracking	Guard	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	sharecommon	State	drop	memory	a reference of an object, or an object's memory
-slean-rt-core	task	Lock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task	TaskLock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
+slean-rt-core	task_queue	Queue	drop	memory	the tasks that died while they were queued, which no other one leads to: the queue goes with its session
 slean-rt-core	task::lending	Back	drop	apart	around a whole run, or a wait
 slean-rt-core	task_reads::by_ports	Scope	drop	noted	the thread-local it puts back is
 slean-rt-core	time_task	TimeTask	drop	noted	the thread-local it puts back is
@@ -356,8 +359,8 @@ slean-rt-core	observe	OWN	thread-local	noted	put back
 slean-rt-core	observe	MOVES	thread-local	noted	put back
 slean-rt-core	panics	SAID	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-rt-core	runs::imp	DOES	thread-local	noted	put back
-slean-rt-core	runs::imp	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	runs::noted	DOES	thread-local	noted	put back
+slean-rt-core	runs::end	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	second_stack	FREE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	second_stack	INNERMOST	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-rt-core	session	ACTS	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -370,9 +373,13 @@ slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: com
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
+slean-rt-core	task	LENT	thread-local	apart	around a whole run, or a wait
+slean-rt-core	task	SERVES	thread-local	thread	the queue of the task that the worker runs, set before that begins and taken after its end
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once
 slean-rt-core	task::in_order	thread_local!	thread-local	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task_reads	BY_PORTS	thread-local	noted	put back
+slean-rt-core	task_workers	ME	thread-local	thread	the worker that the thread is, set once
+slean-rt-core	task_workers	OWES	thread-local	apart	the task manager's own work: no Lean code runs between a claim that's put somewhere and the question who comes for it (spec 010 FR96)
 slean-rt-core	time_task	CURRENT	thread-local	noted	put back
 slean-rt-core	uv::event_loop	ENDS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	uv::event_loop	HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread

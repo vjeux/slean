@@ -1,105 +1,81 @@
 import TasksAsLeans.Official
 
 /-!
-# slean's task manager (`engines/slean-rt-core/src/task.rs`, spec 010 FR107, FR110)
+# What a thread's step does in slean's task manager (`engines/slean-rt-core/src/task.rs`, spec 010 FR107, FR110, FR114)
 
-What an end does with the queue and the workers is written down in a line in the same step in which the value is stored (`Entry`). Whoever takes the
-manager's lock works the line off first, the oldest first. So nobody who has seen the value finds the queue without what that end did to it.
-
-Here all that's done with the manager's lock held is one step: nobody sees anything of it in between, since who looks at the queue, a place or a task's
-state takes the lock, and the values stored in between go through the line.
+`Line.step` is what a thread does next. What a task's end does with the queue and the workers is written down in the same step in which the value is stored (`Entry`), and so is what's queued, and that a worker's
+task begins to wait. The queue does all of that in the step in which it's handed in: that's `Ring.lean`, which is read beside `task_queue.rs`.
 
 **How the code's steps are steps here.**
-* The code works off all that stands in the line in one hold of the lock. Here each entry is a step of its own (`works`), with steps of others in between: that's more runs, not fewer.
-* A thread that finds the lock free and the line empty does its entry at once, without writing it down (`ends_first`). Here it's written down and then worked off.
-* Whoever waited and gave up its place has it back when the code gives the lock back, while newer entries may stand in the line (`Lock::unlock`). Here that's an entry of its own, behind all
-  that the hold has worked off and before the newer ones (`ends`, `Entry.places`): only who has the lock looks at places, so nobody can tell. The waiter may go on as soon as that entry stands
-  there, which is a little earlier than in the code.
-* A queued task begins in the hold in which it's settled, and its worker comes for it later (`LTh.ready`). Which of slean's threads that is, whether it sleeps, and who wakes it isn't here: that one
-  always comes is proved in `proofs/TaskWakeups.lean`. Nor is what's freed: `proofs/TaskOwnership.lean`.
+* A step is seen by all others at once. In the code an end holds the ended task's own lock from before its first change until the value is there, and whoever finds no value in a task looks at that lock first
+  (`add_dep`, `wait_for`, `no_end_is_under_way`, `get_task_state`, `deactivate_task`). And a task that's on its way to the queue, or that's claimed and whose place isn't drawn yet, says neither that it waits nor
+  that it runs, nor may it die: whoever asks for that waits as well.
+* A queued task begins as it's claimed, and a thread comes for it later (`LTh.ready`). Which of slean's threads that is, whether it sleeps, and who wakes it isn't here: that one always comes is proved in
+  `proofs/TaskWakeups.lean`. Nor is what's freed: `proofs/TaskOwnership.lean`.
 * The workers that are counted are those that official Lean would have (`made`), not slean's threads.
+
+**What's no code's here: the line.** Until Dec 28, 2026 an end's entry stood in a line, and whoever took the manager's one lock worked that off, entry by entry. That's how it's still written down below (`works1`, `locked`,
+`works`, `ends`): it goes through what's handed in task by task, as official Lean does, and it's proved that nothing comes of it that couldn't come of official Lean's (`LineTheorem.lean`). With the ring each entry is
+worked off in the step that hands it in, so the line is empty after each step, and `RingSteps.lean` proves that the queue comes to the same by its own numbers. So the line is the middle of the proof, and only
+these are read beside the code: `Entry`, `LFr`, `LTh`, `begins`, `stores`, `depsOf`, `tells`, `tellsEarly`, `add`, `ownThread`, and all from `left` to `step`, where `s.locked` is `s` itself, and `Act.shut` is
+`Ring.ends`.
 
 The functions that this is about, as they were when it was last read against them (spec 003 FR35):
 
 | here | in the code | as read |
 |---|---|---|
-| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
+| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `98bae32b` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `Act.dep`, `LFr.adds` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
 | `Act.retTask`, `LFr.looked` | `engines/slean-rt-core/src/task.rs` `task_bind_fn1` | `ea0ccada` |
-| `Act.ret`, `LFr.looked`, `LFr.adds` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `26a7782a` |
-| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `458e9c4d` |
-| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `45b995f1` |
-| `begins`, or it's dead | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `088f435c` |
-| `end_`, `upTo`, `through1` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
+| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `b1a79276` |
+| `LFr.runs`, one above the other: the `sync` ones after an end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_begun` | `29ecf322` |
+| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `ca45f219` |
+| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `5ee6de9b` |
+| `begins`, or it's dead | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
+| `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3adbe2ec` |
+| `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `89f55d32` |
 | `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
-| `end_`: the value and the entry are one step | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
-| `end_`: the same with the manager's lock held | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_first` | `c584efe3` |
 | `end_`: a `sync` one begins in that step | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
-| `Act.spawn`, `Act.wait`, `LFr.adds`: their entries | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_in` | `919795c9` |
-| `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `9127241d` |
-| `works`, `Act.shut`: `locked` and `shut` in one step | `engines/slean-rt-core/src/task.rs` `TaskManager::empties_the_line` | `93201482` |
-| `works1` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
-| `hand` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `73e6464e` |
-| `hand`: it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
-| `hand`: it's queued; `one` | `engines/slean-rt-core/src/task.rs` `State::queue` | `6f89ed31` |
-| `none_` | `engines/slean-rt-core/src/task.rs` `OfSession::looks` | `df6308f2` |
-| `withTask`, `lent`, `spare` | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
-| `goes`, `gives`: how a worker's task runs from now on | `engines/slean-rt-core/src/task.rs` `State::sits` | `0e189ef7` |
-| `end_`: a worker has none any more | `engines/slean-rt-core/src/task.rs` `State::ends` | `788336f9` |
-| `withTask`, `lent`, `queue`: they change by it | `engines/slean-rt-core/src/task.rs` `State::change` | `c85e3698` |
-| `starts`, `allLeave` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
-| `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
-| `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
-| `starts`, for an entry with `settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `263ea014` |
-| `starts`: `room`, `first` | `engines/slean-rt-core/src/task.rs` `State::next` | `96277380` |
-| `room` | `engines/slean-rt-core/src/task.rs` `State::has_seat` | `1ed31fcf` |
-| `idle` | `engines/slean-rt-core/src/task.rs` `OfSession::has_worker_left` | `6d52ea0f` |
-| `first` | `engines/slean-rt-core/src/task.rs` `State::first_of` | `e4186f26` |
-| `first` | `engines/slean-rt-core/src/task.rs` `State::take` | `78425928` |
-| `first`, as the process ends | `engines/slean-rt-core/src/task.rs` `State::first_at_the_end` | `95b0e0fe` |
-| `allLeave` | `engines/slean-rt-core/src/task.rs` `State::idle_ones_leave` | `6c5f3f40` |
+| `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::those_that_waited_go_on` | `ca1147c8` |
+| `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `d9a1d4bb` |
+| `Entry`; `hand`: whether it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::goes` | `21fa536e` |
+| `Entry`: all of it at once, `late` as well | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `85b5ed61` |
+| `hand`: one of the others has a thread of its own, or is dropped | `engines/slean-rt-core/src/task.rs` `TaskManager::after_that` | `1af4779c` |
 | `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `9ff92f07` |
-| `Act.wait` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `bc48a0e5` |
-| `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
-| `Entry.waits` | `engines/slean-rt-core/src/task.rs` `State::gets` | `57c7eea1` |
-| `Act.waitAny` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `cf1a0df7` |
-| `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::takes_waited` | `eaf7b391` |
-| `ends`, `Entry.places` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `73abc410` |
-| `ends`, `gives` | `engines/slean-rt-core/src/task.rs` `Later::before_unlock` | `e6a49a8e` |
-| `gives` | `engines/slean-rt-core/src/task.rs` `State::back` | `cc1e00f0` |
-| `told`: it goes on | `engines/slean-rt-core/src/task.rs` `Later::now` | `d975862f` |
+| `Act.wait`, `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `66227d04` |
+| `Act.waitAny` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `5b86284b` |
+| `Act.waitAny`: who finds no value waits until no end is under way | `engines/slean-rt-core/src/task.rs` `TaskManager::no_end_is_under_way` | `c4791362` |
 | `Act.phase` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_get_task_state_core` | `1a27b901` |
-| `Act.phase` | `engines/slean-rt-core/src/task.rs` `TaskManager::get_task_state` | `4ac92d8e` |
-| `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes` | `a0fbc4e2` |
-| `Act.phase`, `Act.drop`: `locked` | `engines/slean-rt-core/src/task.rs` `TaskManager::see_ends_through` | `7e12d7f8` |
+| `Act.phase` | `engines/slean-rt-core/src/task.rs` `TaskManager::get_task_state` | `b6266549` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `007c4c95` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `TaskManager::cancel` | `fb4770fb` |
 | `Act.canceled` | `engines/slean-rt-core/src/task.rs` `lean_io_check_canceled_core` | `ba2800f0` |
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |
-| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `a4ab5826` |
+| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `05a9d646` |
 | `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
-| `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
-| `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `6cf6b807` |
+| `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
+| `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `Act.resolve`, of a promise that nobody holds any more | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
-| `Act.shut`, `Act.join` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `c103253e` |
+| `Act.shut`, `Act.join` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `77b29a34` |
+| `Act.shut`: that it ends is said in the queue's step | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `da1b17f3` |
 -/
 
 namespace Tasks
 
-/-- What an end does once somebody has the manager's lock. -/
+/-- What a step hands in. -/
 structure Entry where
   /-- These are queued, or have threads of their own. -/
   free : List Tid
   /-- A worker has ended its task: its next one is settled. -/
   settle : Bool
-  /-- A worker's task has begun to wait and has given up its place: that's done before the end of the one that it waits for, which stands behind it. -/
+  /-- A worker's task has begun to wait and gives up its place: with the lock of the one that it waits for, so before that one's end. -/
   waits : Bool := false
   /-- The rest of a `bind`, handed in by its own thread since the inner task ended meanwhile: queued even if it's dead by then, as `add_dep` does it. -/
   late : Bool := false
-  /-- That many who waited have their places back. Whoever has the lock gives them back as the last thing he does with it, and more may stand in the line by then: so
-  they come behind all that he has worked off, and before that. (Until then their places count as lent: `returning`.) -/
+  /-- (The line's alone: who has waited takes his place back by himself, `Ring.gives`.) That many have their places back, behind all that stands in the line before that. Until then their places count as lent
+  (`returning`). -/
   places : Nat := 0
 
 inductive LFr (L : Type) where
@@ -135,7 +111,7 @@ structure LSt (M L V : Type) where
   line : List Entry := []
   /-- How many workers official Lean would have made by now. -/
   made : Nat := 0
-  /-- Workers whose `bind` waits for its inner task now, and who come for the lock. -/
+  /-- Workers whose `bind` waits for its inner task now, and who have yet to hand in that their task has ended. -/
   back : Nat := 0
 
 variable {M L V : Type}
@@ -196,11 +172,6 @@ def tells (does : Bool := true) : LSt M L V :=
 /-- The same for an end that isn't through: only those who gave up no place. -/
 def tellsEarly (does : Bool) : LSt M L V :=
   if does then { s with threads := fun i => (s.threads i).map fun h => if h.waits.any (·.any s.has) && !h.lends then { h with told := true } else h } else s
-/-- The lock is given back: these have their places back, and go on. -/
-def gives : LSt M L V := { s with threads := fun i => (s.threads i).map fun h => if h.told then { h with lends := false } else h }
-/-- How many of them there are. -/
-def due : Nat := s.count fun h => h.told && h.lends
-
 /-- One that isn't `sync` is queued, or has a thread of its own; a dead one is dropped, but see `Entry.late`. `new`: no worker was idle when this entry's turn came. -/
 def hand (new : Bool) (t : Tid) (late : Bool := false) : LSt M L V := match s.tasks t with
   | none => s
@@ -237,7 +208,7 @@ def works1 (e : Entry) : LSt M L V :=
   let s := e.free.foldl (fun s t => s.hand new t e.late) s
   s.starts
 
-/-- The manager's lock is taken: the line is worked off. Whoever does that ends its hold with `gives`. -/
+/-- The line is worked off. -/
 def locked : LSt M L V := go s.line s
 where go : List Entry → LSt M L V → LSt M L V
   | [], s => s
@@ -313,7 +284,7 @@ def step (P : Prog M L V) (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
     if y.val.isNone then return { (s.setTask t1 { y with deps := t :: y.deps }).goes i fs with back := if last then s.back + 1 else s.back } else
     if s.isSync t then do let (s, l) ← s.begins t; return s.goes i (.runs (some t) l :: fs) else
     return ({ s with line := s.line ++ [{ free := [t], settle := last, late := true }] } : LSt M L V).goesAs i fs (h.worker && !last)
-  -- (it takes the closure out of the task in one step, without the manager's lock)
+  -- (it takes the closure out of the task in one step)
   | .starts t :: fs => do
     let x ← s.tasks t
     if x.dead then end_ s i fs t none else
@@ -341,9 +312,9 @@ def step (P : Prog M L V) (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
     | .wait t k => match (s.tasks t).bind (·.val) with
       | some v => return s.goes i (.runs c (k v) :: fs)
       | none =>
-        -- (who has no place to give up notes itself with the task, and needs no lock of the manager's)
+        -- (who has no place to give up notes itself with the task alone)
         if !s.pool c then return s.setThread i { h with waits := some [t], lends := false, told := false } else
-        -- who has one says so in the line, with `t`'s lock held: so it stands there before the end of `t`
+        -- who has one gives it up with `t`'s lock held: so that's done before the end of `t`
         return ({ s with line := s.line ++ [{ free := [], settle := false, waits := true }] } : LSt M L V).setThread i { h with waits := some [t], lends := true, told := false }
     | .waitAny ts k => match ts.find? s.has with
       | some t => return s.goes i (.runs c (k t) :: fs)
@@ -355,7 +326,7 @@ def step (P : Prog M L V) (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
       if x.code.isNone then return s.goes i (.runs c (k .running) :: fs) else
       let s := s.locked
       let x ← s.tasks t
-      return (s.goes i (.runs c (k (if x.code.isSome then .waiting else .running)) :: fs)).gives
+      return s.goes i (.runs c (k (if x.code.isSome then .waiting else .running)) :: fs)
     | .cancel t k => do
       let x ← s.tasks t
       if x.val.isSome then return s.goes i (.runs c k :: fs) else return (s.setTask t { x with canceled := true }).goes i (.runs c k :: fs)
@@ -370,7 +341,7 @@ def step (P : Prog M L V) (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
       if x.code.isNone then return dies s x else
       let s := s.locked
       let x ← s.tasks t
-      return (dies s x).gives
+      return dies s x
     | .ret v => match c with
       | none => return s.goes i fs
       | some t => end_ s i fs t (if (s.tasks t).any (·.dead) then none else some v)
@@ -378,10 +349,10 @@ def step (P : Prog M L V) (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
       | none, _ => none
       | some t, some v => end_ s i fs t (if (s.tasks t).any (·.dead) then none else some v)
       | some t, none => return s.goes i (.looked t t1 l :: fs)
-    | .shut k => return (({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)).starts.gives
+    | .shut k => return (({ s.locked with shut := true } : LSt M L V).goes i (.runs c k :: fs)).starts
     | .join k =>
       let s := s.locked
-      if s.made = 0 && s.back = 0 && (List.range (s.nextTask + 1)).all (fun j => j == i || (s.threads j).isNone) then return (s.goes i (.runs c k :: fs)).gives else none
+      if s.made = 0 && s.back = 0 && (List.range (s.nextTask + 1)).all (fun j => j == i || (s.threads j).isNone) then return s.goes i (.runs c k :: fs) else none
 
 /-- One whose `bind` waits is there again: that stands in the line. -/
 def returns (s : LSt M L V) : Option (LSt M L V) := if 0 < s.back then some s.turns else none
@@ -391,19 +362,21 @@ def works (s : LSt M L V) : Option (LSt M L V) := match s.line with
   | [] => none
   | e :: es => some (({ s with line := es } : LSt M L V).works1 e)
 
-/-- Those who have waited and are told have their places back, whatever is in the line: that's done behind it. -/
-def ends (s : LSt M L V) : Option (LSt M L V) :=
-  if 0 < s.due then some { s.gives with line := s.line ++ [{ free := [], settle := false, places := s.due }] } else none
+/-- The thread `i`, which has waited and is told, takes its place back: that's done behind all that stands in the line. -/
+def ends (s : LSt M L V) (i : Thr) : Option (LSt M L V) := do
+  let h ← s.threads i
+  if h.told && h.lends then return ({ s with line := s.line ++ [{ free := [], settle := false, places := 1 }] } : LSt M L V).setThread i { h with lends := false } else none
 
 inductive Who where
   | thread (i : Thr)
-  | back | line | gives
+  | back | line
+  | gives (i : Thr)
 
 def moves (P : Prog M L V) (s : LSt M L V) : Who → Option (LSt M L V)
   | .thread i => step P s i
   | .back => returns s
   | .line => works s
-  | .gives => ends s
+  | .gives i => ends s i
 
 end Line
 end Tasks

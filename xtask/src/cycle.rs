@@ -64,7 +64,10 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             store,
             clone: asked("clone")?,
             tell: given("tell"),
-            has: has(&crate::oracle::work_dir(None)),
+            has: has(
+                &crate::oracle::work_dir(None),
+                crate::session_stress::tsan_rust().as_deref(),
+            ),
             checks: &FullCheck,
             pause: PAUSE,
         }
@@ -86,8 +89,8 @@ fn clock() -> u64 {
     now.map_or(0, |n| n.as_secs())
 }
 
-/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built.
-fn has(work: &Path) -> Has {
+/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built; and in `rust`, the Rust that ThreadSanitizer's builds take.
+fn has(work: &Path, rust: Option<&Path>) -> Has {
     use slean_oracle::corpora::{lean_bench, mathlib};
     let there = |what: &&str| {
         let dir = work.join(what);
@@ -96,6 +99,7 @@ fn has(work: &Path) -> Has {
             "src/mathlib4" => is_at(mathlib::REV) && dir.join(".lake/build/lib").is_dir(),
             "mathlib-modules" => is_at(mathlib::REV) && slean_oracle::fetch::is_built(&dir),
             "src/lean-bench" => is_at(lean_bench::REV),
+            "rust-src" => rust.is_some_and(crate::session_stress::has_its_sources),
             _ => unreachable!("{what}: nobody says when it's there"),
         }
     };
@@ -616,13 +620,35 @@ impl Worker<'_> {
         self.git(&["checkout", "-q", "-f", "--detach", &point.commit])?;
         for culprit in point.without.iter().rev() {
             let who = ["-c", "user.name=cycle", "-c", "user.email=cycle@localhost"];
-            let revert = [&who[..], &["revert", "--no-edit", culprit]].concat();
-            if let Err(e) = self.git(&revert) {
+            // (a merge brings what it has beside the commit of `main` before it; of one that `main` has taken out itself there's nothing left; and no file that came
+            // since is another one renamed, which Git 2.34 understands by the older way of merging alone: its default one doesn't know that option)
+            let revert = [
+                "revert",
+                "--no-commit",
+                "--strategy=recursive",
+                "-Xno-renames",
+            ];
+            let revert = [&revert[..], &["-m", "1", culprit]].concat();
+            let text = format!("without {culprit}");
+            let commit = [&who[..], &["commit", "-q", "--allow-empty", "-m", &text]].concat();
+            if let Err(e) = self.git(&revert).and_then(|_| self.git(&commit)) {
+                // (a revert that stands still there conflicts: no machine can do it, and this one is well)
+                let conflicts = self.git(&["rev-parse", "-q", "--verify", "REVERT_HEAD"]);
                 let _ = self.git(&["revert", "--abort"]);
-                return Err(format!(
-                    "{culprit} can't be taken out of {}: {e}",
-                    point.commit
-                ));
+                let text = format!("{culprit} can't be taken out of {}: {e}", point.commit);
+                self.say(&text);
+                conflicts.map_err(|_| text.clone())?;
+                let nothing = |(row, seed): &(String, Option<u64>)| {
+                    let said = Said {
+                        ended: Ended::Nothing,
+                        text: text.clone(),
+                        seed: *seed,
+                        by: self.name.clone(),
+                        log: None,
+                    };
+                    (row.clone(), said)
+                };
+                return Ok(rows.iter().map(nothing).collect());
             }
         }
         let commit = self.git(&["rev-parse", "HEAD"])?;
@@ -772,8 +798,8 @@ mod tests {
     fn a_machine_has_what_is_there_whole() {
         use slean_oracle::corpora::{lean_bench, mathlib};
         let repo = Repo::new("cycle-has");
-        let work = &repo.dir();
-        let all = || Vec::from_iter(has(work));
+        let (work, rust) = (&repo.dir(), &repo.dir().join("rust"));
+        let all = || Vec::from_iter(has(work, Some(rust)));
         let put = |file: &str, text: &str| {
             let file = work.join(file);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -792,10 +818,15 @@ mod tests {
         put("src/mathlib4/.oracle-rev", mathlib::REV);
         assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
         put("mathlib-modules/.oracle-rev", mathlib::REV);
+        // (a Rust without its library's sources builds none of that)
+        put("rust/bin/cargo", "");
+        assert_eq!(all().len(), plan::NEEDS.len() - 1);
+        put("rust/lib/rustlib/src/rust/library/Cargo.lock", "");
         assert_eq!(all().len(), plan::NEEDS.len());
+        assert_eq!(has(work, None).len(), plan::NEEDS.len() - 1);
         // (a build that ended halfway)
         std::fs::remove_file(work.join("mathlib-modules/.oracle-built")).unwrap();
-        assert_eq!(all(), ["src/lean-bench", "src/mathlib4"]);
+        assert_eq!(all(), ["rust-src", "src/lean-bench", "src/mathlib4"]);
     }
 
     const DEPTHS: &str = "oracle depths --slean {lean}";
@@ -938,6 +969,28 @@ mod tests {
             panic!("no end: {}", state.shown(clock()));
         }
 
+        /// How `row` ends on `commit` without `culprit`, asked of the machine `m1`.
+        fn without(&self, row: &str, commit: &str, culprit: &str) -> Vec<Ended> {
+            let point = search::Point {
+                commit: commit.into(),
+                without: vec![culprit.into()],
+            };
+            let job = Job::Try {
+                row: row.into(),
+                seed: None,
+                point,
+                times: 1,
+            };
+            let given = Given {
+                id: 1,
+                machine: "m1".into(),
+                job,
+                heard: 0,
+            };
+            let found = self.at("m1").runs(&given, &Mutex::new(None)).unwrap();
+            found.iter().map(|(_, said)| said.ended).collect()
+        }
+
         /// What was to be told of. (There's no program to tell it to, and so it's in the state no more.)
         fn told(&self, name: &str) -> BTreeSet<String> {
             self.at(name).store.read().unwrap().told
@@ -1004,6 +1057,53 @@ mod tests {
         assert!(records.count() >= 2);
         let logs = m.dir.join("store/logs");
         assert!(!logs.exists(), "a check of the test's leaves no log");
+    }
+
+    /// spec 004 FR89: a commit that made two checks wrong, and that one landed since has built upon, can't be taken out of the newest one, by any machine: it's found all the same, and the machine that
+    /// has tried is well, and goes on. (On Dec 30, 2026 one rested for half an hour behind three such jobs.)
+    #[test]
+    fn who_cannot_take_a_culprit_out_is_well() {
+        let m = Machines::new("cycle-conflict");
+        m.work(&["m1"]);
+        std::fs::write(m.repo.dir().join("bad-depth"), "a line\n").unwrap();
+        crate::commits::tests::git(&m.repo.dir(), &["add", "bad-depth"]);
+        let both = m.lands("bad-lint");
+        m.lands("file");
+        m.repo
+            .commit("bad-lint", "another line\n", "builds upon it");
+        crate::git::out(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]).unwrap();
+        m.work(&["m1"]);
+        let last = m.repo.at("main");
+        let expected = ["lints", DEPTHS].map(|row| Machines::wrong(row, &both, &last));
+        assert_eq!(m.told("m1"), BTreeSet::from_iter(expected.concat()));
+        assert_eq!(m.without("lints", &last, &both), [Ended::Nothing]);
+    }
+
+    /// spec 004 FR89: a culprit that `main` has taken out itself is out, and so is a merge that brought the mistake: what the check says without them is asked.
+    #[test]
+    fn a_culprit_that_is_out_or_a_merge_can_be_taken_out() {
+        let m = Machines::new("cycle-out");
+        m.work(&["m1"]);
+        let git = |args: &[&str]| crate::commits::tests::git(&m.repo.dir(), args);
+        let push = || crate::git::out(&m.repo.dir(), &["push", "-q", "origin", "HEAD:main"]);
+        let lint = m.lands("bad-lint");
+        git(&["revert", "--no-edit", "HEAD"]);
+        let depth = m.lands("bad-depth");
+        m.work(&["m1"]);
+        let last = m.repo.at("main");
+        assert_eq!(m.without("lints", &last, &lint), [Ended::Right]);
+        assert_eq!(m.without(DEPTHS, &last, &lint), [Ended::Wrong]);
+        assert_eq!(m.without(DEPTHS, &last, &depth), [Ended::Right]);
+
+        git(&["checkout", "-q", "-b", "side", "HEAD~1"]);
+        m.repo.commit("bad-lint", "a line\n", "on another branch");
+        git(&["checkout", "-q", "-"]);
+        git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
+        push().unwrap();
+        m.work(&["m1"]);
+        let merge = m.repo.at("main");
+        assert_eq!(m.without("lints", &merge, &merge), [Ended::Right]);
+        assert_eq!(m.without(DEPTHS, &merge, &merge), [Ended::Wrong]);
     }
 
     /// spec 004 FR89: what a landing's record in the store says isn't run again, and a commit reverted on `main` makes its check right.

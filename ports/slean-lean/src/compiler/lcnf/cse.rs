@@ -467,10 +467,8 @@ pub mod entries {
     )]
     pub fn modify_subst_lam(m: &mut CseM<'_>, f: Obj) -> Res<Obj> {
         let f = lean_obj::closure::Closure::from_obj(f);
-        m.state().update(|s| {
-            let subst = f.into_apply1(s.subst().clone());
-            s.with_subst(subst)
-        });
+        m.state()
+            .update(|s| s.update_subst(|subst| f.into_apply1(subst)));
         Ok(Obj::boxed(0))
     }
 
