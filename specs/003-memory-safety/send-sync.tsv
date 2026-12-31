@@ -1,5 +1,7 @@
 # spec 003 FR21: every manual `unsafe impl Send`/`unsafe impl Sync` of the crates' sources (`cargo xtask unsafe-report --check`, xtask/src/send_sync_check.rs).
 # file<TAB>type<TAB>trait<TAB>class<TAB>reason. class: core, static-object, no-lean-object, runtime, or TODO (holds counted Lean objects: still to move onto Shared/Persistent).
+engines/slean-os/src/objects.rs	Held	Send	no-lean-object	the loader's handle of a library, which any thread may use and close
+engines/slean-os/src/objects.rs	Held	Sync	no-lean-object	the same: any number of threads may ask the loader by it at once
 engines/slean-os/src/objects.rs	Table	Send	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table
 engines/slean-os/src/objects.rs	Table	Sync	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table, only read
 engines/lean-obj/src/builtin.rs	Declared	Sync	no-lean-object	a function's address, or that of the global that its module's initializer writes, on the one thread that initializers run on

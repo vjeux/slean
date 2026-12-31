@@ -79,6 +79,7 @@ mod no_answer;
 mod nobodys;
 mod one_ends;
 mod one_limit;
+mod own_c_code;
 mod own_directories;
 #[cfg(target_os = "linux")]
 mod own_initialize;
@@ -8065,6 +8066,20 @@ fn step_156(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 184 of [`run`].
+fn step_184(check: &Check) -> Result<(), String> {
+    // 184. A package whose precompiled library has C code (spec 015 FR18, spec 035 FR10): see [`own_c_code`].
+    let dir = check.scratch.join("own-c-code");
+    let wrong = own_c_code::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        184,
+        "a library with C code of its package, linked against Lean's, has in `lean` what it has in stock Lean's (spec 015 FR18)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 157 of [`run`].
 #[cfg(unix)]
 fn step_157(check: &Check) -> Result<(), String> {
@@ -9026,6 +9041,7 @@ const STEPS: &[Step] = &[
     (180, step_180),
     #[cfg(unix)]
     (181, step_181),
+    (184, step_184),
     #[cfg(target_os = "linux")]
     (173, step_173),
     #[cfg(target_os = "linux")]

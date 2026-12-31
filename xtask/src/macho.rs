@@ -20,7 +20,7 @@ pub fn check_signature(path: &Path) -> Result<(), String> {
 
 /// How many pages of the file `bytes` have another hash than its signature says, and how many it has; `None` where it has no
 /// signature, or one of another kind.
-fn signed_pages(bytes: &[u8]) -> Option<(usize, usize)> {
+pub(crate) fn signed_pages(bytes: &[u8]) -> Option<(usize, usize)> {
     const MH_MAGIC_64: u32 = 0xfeed_facf;
     const LC_CODE_SIGNATURE: u32 = 0x1d;
     const EMBEDDED_SIGNATURE: u32 = 0xfade_0cc0;
