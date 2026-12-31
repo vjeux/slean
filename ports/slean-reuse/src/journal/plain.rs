@@ -13,6 +13,7 @@ use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
 use lean_types::prelude::*;
+use slean_lean::compiler_ir::compiler::ir::compiler_m::is_the_files_code;
 use slean_lean::env::environment as env;
 use slean_lean::env::journal::{By, Event, Kind, Steps, between, nothing_yet, taken_apart};
 use std::cell::RefCell;
@@ -553,7 +554,7 @@ fn function(f: &Obj) -> Done<((Said, Obj), Vec<Obj>)> {
 /// (That of the imports is what it was, and so are the builders of attributes, which only imports register.)
 pub(crate) fn has_own_code(o: &Obj, env: &LeanEnvironment) -> bool {
     use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryView};
-    let is_own = |name: &Name| !env::imported(env, name);
+    let is_own = |name: &Name| is_the_files_code(env, name);
     let (mut seen, mut todo) = (HashSet::new(), vec![(o.clone(), false)]);
     while let Some((o, inside)) = todo.pop() {
         if o.is_scalar() || !seen.insert((o.addr(), inside)) {

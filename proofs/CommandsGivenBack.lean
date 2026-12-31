@@ -44,7 +44,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: of which constants | `ports/slean-lean/src/env/journal.rs` `made_names` | `09bb47de` |
 | `Way.byTable`, `Cmd.Notes`: who changes a table by a function has asked for all of it | `ports/slean-lean/src/reuse/kept.rs` `changed_by_a_function` | `7cabf5fd` |
 | the same: in which tables an edit is told by names | `ports/slean-lean/src/reuse/kept.rs` `is_told_by_name` | `855190af` |
-| `Way.own`: whether a call runs code of the file's own | `ports/slean-reuse/src/journal/plain.rs` `has_own_code` | `47aefbcc` |
+| `Way.own`: whether a call runs code of the file's own | `ports/slean-reuse/src/journal/plain.rs` `has_own_code` | `27bcb957` |
 | the same: whether one of a command's calls does, those of its branches among them | `ports/slean-reuse/src/journal/again.rs` `run_own_code` | `6baabf96` |
 | `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Again::one` | `07b00782` |
 | `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `4924b39f` |
