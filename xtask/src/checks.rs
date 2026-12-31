@@ -996,20 +996,7 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
     let files = changed(root, base, commit)?;
     let found = every(&Record::all(root, commit));
     let right = were_right(&found);
-    // (`crate-tests` of some crates and `proof-check` of some proofs, by whichever runs were right of each: what another landing changes in between
-    // makes other lists of them. A proof by stock Lean's yes alone: slean's own takes what the proof is there to hold it to.)
-    let is_right = |row: &str| {
-        let Some((of, each)) = parted(row) else {
-            return is_in(row, &right);
-        };
-        let names: BTreeSet<&str> = right
-            .iter()
-            .filter_map(|r| parted(r))
-            .filter(|(o, _)| *o == of)
-            .flat_map(|(_, e)| e)
-            .collect();
-        (of == CRATE_TESTS && is_in(of, &right)) || each.iter().all(|e| names.contains(e))
-    };
+    let is_right = |row: &str| is_in_or_in_parts(row, &right);
     let there = |path: &str| {
         let at = format!("{commit}:{path}");
         crate::git::out(root, &["cat-file", "-e", &at]).is_ok()
@@ -1024,6 +1011,22 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
         "its landing waits for (`full-check --landing --on <branch>`)",
         &missing,
     )
+}
+
+/// Whether `right`, the lines of the checks that were right, have `row`; `crate-tests` of some crates and `proof-check` of some proofs, by whichever runs were
+/// right of each: what another landing changes in between makes other lists of them. (A proof by stock Lean's yes alone: slean's own takes what the proof is
+/// there to hold it to.)
+fn is_in_or_in_parts(row: &str, right: &BTreeSet<String>) -> bool {
+    let Some((of, each)) = parted(row) else {
+        return is_in(row, right);
+    };
+    let names: BTreeSet<&str> = right
+        .iter()
+        .filter_map(|r| parted(r))
+        .filter(|(o, _)| *o == of)
+        .flat_map(|(_, e)| e)
+        .collect();
+    (of == CRATE_TESTS && is_in(of, right)) || each.iter().all(|e| names.contains(e))
 }
 
 /// The checks that a landing asks of some crates or proofs alone.
@@ -1751,7 +1754,8 @@ fn without_its_tests(text: &str) -> Option<&str> {
 }
 
 /// spec 035 FR34: an error unless each check that a release waits for was right on `commit`, of which it's made, or on one below it from
-/// which it differs in documentation alone. A line for each that was right only on a commit above it that has the same programs.
+/// which it differs in documentation alone, or in what no program is made of ([`right_below`]). A line for each that was right only on a commit above it that
+/// has the same programs, and one for those that were right below it alone.
 ///
 /// A release that has another's answers (spec 036 FR15) takes what was found of that one's commit, once nothing but its values is seen to
 /// differ: but for [`OF_ITS_OWN`], which have to be right on itself.
@@ -1785,6 +1789,11 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
             "{why} (all of it was right on {}, of which more than documentation has changed)",
             &c[..12]
         );
+    }
+    match right_below(root, commit, &there) {
+        Some(Ok(said)) => return Ok(said),
+        Some(Err(below)) => why = format!("{why}\nby what was right below it: {below}"),
+        None => {}
     }
     if slean_base::lean_release::ANSWERS_AS != lean {
         return as_its_twin(root, commit, &there)
@@ -1898,6 +1907,79 @@ fn whole(
         }
     }
     all_right(commit, "a release waits for (`full-check`)", &missing).map(|()| said)
+}
+
+/// spec 035 FR34: whether `commit` can be released by what was right on a commit below it that makes the same programs ([`same_programs`]) and is published, with
+/// what's above that one ([`whole`]), `commit` among them; `None` where no such commit has records. The programs answer there as they do here, so a check that
+/// runs them counts. These have to be right on `commit` itself, or above it, whatever was right below:
+/// - what a landing of the files that differ would ask ([`of_a_landing`]), a landing's record of it as well: these can turn red by the files;
+/// - what takes no toolchain ([`Needs::None`]) and so looks at the sources;
+/// - what a release's build was wrong with there. (Random numbers that were wrong there [`whole`] asks for.)
+///
+/// What no rule sees is a check that got stricter between the two, or another way to put a toolchain together: both are xtask's own code. So the last line names
+/// each file that differs, and whoever publishes looks at them.
+///
+/// (Dec 31, 2026: two faults of the Windows archives, in how they're put together, and four checks that were wrong by what they hold themselves. All else had
+/// been right for four versions, and would have been asked once more.)
+fn right_below(
+    root: &Path,
+    commit: &str,
+    there: &BTreeSet<String>,
+) -> Option<Result<Vec<String>, String>> {
+    let published = |c: &str| is_published(root, c);
+    let below = |c: &String| Some((c.clone(), same_programs(root, c, commit)?));
+    let below = there.iter().filter_map(below);
+    let mut below: Vec<_> = below.filter(|(c, _)| published(c)).collect();
+    // (what the nearest one lacks is said, if none has all)
+    below.sort_by_key(|(_, files)| files.len());
+    let above = there.iter().map(String::as_str);
+    let above = above.filter(|c| same_programs(root, commit, c).is_some() && published(c));
+    let here: Vec<&str> = std::iter::once(commit).chain(above).collect();
+    let of = |landings: bool| {
+        let mut all: Vec<Record> = here.iter().flat_map(|c| Record::all(root, c)).collect();
+        all.retain(|r| landings || !r.landing);
+        every(&all)
+    };
+    let (full, any) = (of(false), of(true));
+    let (right_full, right_any) = (were_right(&full), were_right(&any));
+    let is_there = |path: &str| {
+        let at = format!("{commit}:{path}");
+        crate::git::out(root, &["cat-file", "-e", &at]).is_ok()
+    };
+    let of_a_release: BTreeSet<String> = rows(|when| when != Main)
+        .filter_map(|(_, row, _)| asked_of_a_release(row))
+        .collect();
+    let looks = of_a_release.iter().filter(|row| needs(row) == Needs::None);
+    let looks: BTreeSet<String> = looks.cloned().collect();
+    let was_wrong = full.iter().filter(|(_, f)| !f.right);
+    let was_wrong = was_wrong.map(|(row, _)| without_counting(row));
+    let still_wrong =
+        was_wrong.filter(|row| of_a_release.contains(row) && !is_in(row, &right_full));
+    let still_wrong: BTreeSet<String> = still_wrong.collect();
+    let said = below.into_iter().map(|(c, files)| {
+        let asked = of_a_landing(files.iter().map(String::as_str), is_there);
+        let asked: BTreeSet<String> = asked.into_iter().map(|(_, row, _)| row).collect();
+        let asked = asked.union(&looks);
+        let mut missing: Vec<String> = asked
+            .filter(|row| !is_in_or_in_parts(row, &right_any))
+            .map(|row| said_of(row, &any))
+            .collect();
+        missing.extend(still_wrong.iter().map(|row| said_of(row, &full)));
+        let below = &c[..12];
+        let what = format!(
+            "has to be right on itself for a release, whatever was right on {below}, which has the same programs"
+        );
+        all_right(commit, &what, &missing)?;
+        let mut said = whole(root, &c, there, &|_| true)?;
+        said.push(format!(
+            "all others: right on {below}, which is below it, has the same programs and other files: {}",
+            files.join(", ")
+        ));
+        Ok(said)
+    });
+    let mut said: Vec<Result<Vec<String>, String>> = said.collect();
+    let first = said.iter().position(Result::is_ok).unwrap_or(0);
+    (!said.is_empty()).then(|| said.swap_remove(first))
 }
 
 /// All that `records` say of any check.
@@ -4180,6 +4262,143 @@ pub(crate) mod tests {
         let asked = asked_of_a_release(every[1].0).unwrap();
         let e = releasable(&w, &release).unwrap_err();
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
+    }
+
+    /// spec 035 FR34: a release's commit that makes the same programs as one below it, but not the same archive (how it's put together is xtask's), takes what
+    /// was right there of the programs, and that line names the commit and the files. What a landing of these files would ask has to be right on itself, by a
+    /// landing's record as well; so has what looks at the sources, and what was wrong here, with random numbers or in a release's build. Where a program's file
+    /// differs, or nobody can look the commit below up, nothing counts.
+    #[test]
+    fn what_was_right_of_the_same_programs_below_a_release_counts() {
+        let r = of_this_lean("below");
+        let (w, git) = (r.dir(), crate::commits::tests::git);
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let first = git(&w, &["rev-parse", "HEAD"]);
+        let every = every_right();
+        write_record(&w, &format!("{first}.json"), &first, false, &every);
+        r.commit("proofs/A.lean", "theorem a : True := ⟨⟩\n", "a proof");
+        r.commit("xtask/src/win_dll.rs", "a\n", "the archive put together");
+        let release = head(&w);
+        // (the one below is on no branch of its own, but the release's has it)
+        assert!(is_published(&w, &first));
+
+        let files = ["proofs/A.lean", "xtask/src/win_dll.rs"];
+        let asked = of_a_landing(files.into_iter(), |_| true);
+        let asked: Vec<String> = asked.into_iter().map(|(_, row, _)| row).collect();
+        assert!(
+            asked
+                .iter()
+                .any(|r| r == "crate-tests xtask" || r.contains(" xtask"))
+        );
+        assert!(asked.iter().any(|r| r.ends_with("proofs/A.lean")));
+        let looks = |row: &str| needs(row) == Needs::None;
+        let sources = every.iter().map(|(row, _)| *row).filter(|row| looks(row));
+        let sources: Vec<(&str, bool)> = sources.map(|row| (row, true)).collect();
+        assert!(sources.len() > 15 && sources.iter().any(|(row, _)| *row == "lints"));
+
+        let e = releasable(&w, &release).unwrap_err();
+        assert!(
+            e.contains("by what was right below it") && e.contains("lints: it did not run"),
+            "{e}"
+        );
+        let landing: Vec<(&str, bool)> = asked.iter().map(|row| (row.as_str(), true)).collect();
+        let of_landing = format!("{release}.landing.json");
+        write_record(&w, &of_landing, &release, true, &landing);
+        // (what looks at the sources and no landing asks)
+        let of_below = |e: String| {
+            e.split("by what was right below it")
+                .nth(1)
+                .unwrap()
+                .to_string()
+        };
+        let e = of_below(releasable(&w, &release).unwrap_err());
+        assert!(
+            e.contains("abi-verify: it did not run") && !e.contains("lints"),
+            "{e}"
+        );
+        let own = format!("{release}.json");
+        write_record(&w, &own, &release, false, &sources);
+        let below = &first[..12];
+        let line = format!(
+            "all others: right on {below}, which is below it, has the same programs and other files: proofs/A.lean, xtask/src/win_dll.rs"
+        );
+        assert_eq!(releasable(&w, &release), Ok(vec![line.clone()]));
+
+        // each of these has to be right here
+        for row in ["crate-tests", "lints"] {
+            let is_it = |r: &&(&str, bool)| r.0.starts_with(row);
+            let but: Vec<_> = landing.iter().filter(|r| !is_it(r)).copied().collect();
+            let but_own: Vec<_> = sources.iter().filter(|r| !is_it(r)).copied().collect();
+            write_record(&w, &of_landing, &release, true, &but);
+            write_record(&w, &own, &release, false, &but_own);
+            let e = of_below(releasable(&w, &release).unwrap_err());
+            let lacks: Vec<&str> = e.lines().filter(|l| l.starts_with("  ")).collect();
+            let its = |l: &&str| l.trim_start().starts_with(row);
+            assert!(!lacks.is_empty() && lacks.iter().all(its), "{e}");
+        }
+        write_record(&w, &of_landing, &release, true, &landing);
+        // wrong here, in a release's build, though it was right below; until it's right here
+        let programs = |needle: &str| *every.iter().find(|(r, _)| r.contains(needle)).unwrap();
+        let (plain, random) = (programs("oracle freed").0, programs("oracle meta-fuzz").0);
+        let mut mine = sources.clone();
+        mine.push((plain, false));
+        write_record(&w, &own, &release, false, &mine);
+        let e = of_below(releasable(&w, &release).unwrap_err());
+        assert!(
+            e.contains("in 1 place(s)") && e.contains("oracle freed") && e.contains("too many"),
+            "{e}"
+        );
+        write_record(
+            &w,
+            &format!("{release}.2.json"),
+            &release,
+            false,
+            &[(plain, true)],
+        );
+        assert_eq!(releasable(&w, &release), Ok(vec![line.clone()]));
+        // wrong here by random numbers, in a landing's record
+        let numbers = format!("{release}.3.json");
+        write_record(&w, &numbers, &release, true, &[(random, false)]);
+        let mut record = Record::of_file(&dir(&w).join(&numbers), &release).unwrap();
+        record.found.get_mut(random).unwrap().seed = Some(7);
+        std::fs::write(dir(&w).join(&numbers), serde_json::to_vec(&record).unwrap()).unwrap();
+        let e = of_below(releasable(&w, &release).unwrap_err());
+        assert!(e.contains("oracle meta-fuzz"), "{e}");
+        std::fs::remove_file(dir(&w).join(&numbers)).unwrap();
+        assert!(releasable(&w, &release).is_ok());
+
+        // a check that was wrong below and corrected here is right by the run here, and named
+        let mut rows = every.clone();
+        rows.iter_mut().find(|(r, _)| *r == plain).unwrap().1 = false;
+        write_record(&w, &format!("{first}.json"), &first, false, &rows);
+        let said = releasable(&w, &release).unwrap();
+        assert!(
+            said.len() == 2 && said[0].starts_with(plain) && said[1] == line,
+            "{said:?}"
+        );
+        std::fs::remove_file(dir(&w).join(format!("{release}.2.json"))).unwrap();
+        write_record(&w, &own, &release, false, &sources);
+        assert!(
+            releasable(&w, &release)
+                .unwrap_err()
+                .contains("oracle freed")
+        );
+        write_record(&w, &format!("{first}.json"), &first, false, &every);
+        assert!(releasable(&w, &release).is_ok());
+
+        // another program: nothing of what was right below it counts
+        r.commit("ports/a/src/lib.rs", "b\n", "another program");
+        let another = head(&w);
+        write_record(
+            &w,
+            &format!("{another}.landing.json"),
+            &another,
+            true,
+            &landing,
+        );
+        write_record(&w, &format!("{another}.json"), &another, false, &sources);
+        let e = releasable(&w, &another).unwrap_err();
+        assert!(!e.contains("by what was right below it"), "{e}");
     }
 
     /// spec 035 FR34: a commit above a release that changes only the tests at the end of a source makes the same programs, and what was right there
