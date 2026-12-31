@@ -1,7 +1,7 @@
 //! `cargo xtask lake-slean-check`: slean's `lake` (ports/slean-lake) against stock Lake v4.36.0,
 //! `.slean` module files included (spec 031 FR84, FR46; spec 017 FR45).
 
-use crate::util::{Args, repo_root};
+use crate::util::{Args, in_lean, repo_root};
 use slean_oracle::toolchain::users_command;
 use slean_pack::adapter::holds_code;
 use std::path::{Path, PathBuf};
@@ -452,21 +452,58 @@ fn without_link_flags(o: Outcome) -> Outcome {
 /// Stock Lake's output `s` with its toolchain `stock` (as given and canonical) named as slean's,
 /// `slean`: the paths into a toolchain that the two outputs share otherwise.
 fn as_slean_toolchain(s: &str, stock: &Path, slean: &Path) -> String {
-    let slean = slean.to_string_lossy();
-    let mut s = s.to_string();
-    let mut forms = vec![stock.to_path_buf()];
-    if let Ok(c) = std::fs::canonicalize(stock) {
-        forms.push(c);
+    with_name(s, stock, &slean.to_string_lossy())
+}
+
+/// The text `s` with `name` for the path `dir`, in each form that a program may have for it: as given and as the system says it. On Windows it's one path with a large letter for the drive
+/// and with a small one, and a program says the one or the other: a path that comes in its place keeps the letter as it was.
+fn with_name(s: &str, dir: &Path, name: &str) -> String {
+    let mut all = vec![dir.to_path_buf()];
+    if let Ok(c) = std::fs::canonicalize(dir) {
+        all.push(c);
+    }
+    let is_small = if cfg!(windows) {
+        &[false, true][..]
+    } else {
+        &[false]
+    };
+    let mut forms: Vec<(String, String)> = Vec::new();
+    for dir in &all {
+        let dir = dir.to_string_lossy();
+        forms.extend(
+            is_small
+                .iter()
+                .map(|&small| (with_drive(&dir, small), with_drive(name, small))),
+        );
     }
     // The longest first, so that a canonical path containing the given one is replaced whole.
-    forms.sort_by_key(|f| std::cmp::Reverse(f.as_os_str().len()));
-    for f in forms {
-        let f = f.to_string_lossy();
-        if !f.is_empty() && f != slean {
-            s = s.replace(f.as_ref(), &slean);
-        }
+    forms.sort_by_key(|(dir, _)| std::cmp::Reverse(dir.len()));
+    let mut s = s.to_string();
+    for (dir, name) in forms
+        .iter()
+        .filter(|(dir, name)| !dir.is_empty() && dir != name)
+    {
+        s = s.replace(dir, name);
     }
     s
+}
+
+/// The path `p` as Windows' programs write it, with a small letter for its drive or a large one; what has no drive, as it is. (The system's own form of a path begins with `\\\\?\\`, which no
+/// tool says.)
+fn with_drive(p: &str, small: bool) -> String {
+    let own = p.strip_prefix(r"\\?\").unwrap_or(p);
+    let is_a_drive =
+        own.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && own[1..].starts_with(':');
+    if !cfg!(windows) || !is_a_drive {
+        return p.to_string();
+    }
+    let (drive, rest) = own.split_at(1);
+    let drive = if small {
+        drive.to_lowercase()
+    } else {
+        drive.to_uppercase()
+    };
+    drive + &rest.replace('/', r"\")
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -1667,7 +1704,7 @@ fn step_33(check: &Check) -> Result<(), String> {
         &fr_dep.join("lakefile.toml"),
         &format!(
             "name = \"dep\"\ndefaultTargets = [\"Dep\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
-            fr.join("repo").display()
+            in_lean(&fr.join("repo"))
         ),
     )?;
     self::write(&fr_dep.join("Dep.lean"), "def d := 1\n")?;
@@ -1711,7 +1748,7 @@ fn step_33(check: &Check) -> Result<(), String> {
         &fr_root.join("lakefile.toml"),
         &format!(
             "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"v1\"\n\n[[lean_lib]]\nname = \"R\"\n",
-            fr_dep.display()
+            in_lean(&fr_dep)
         ),
     )?;
     self::write(&fr_root.join("R.lean"), "import Dep\ndef r := d\n")?;
@@ -1821,7 +1858,7 @@ fn step_35(check: &Check) -> Result<(), String> {
         &bc_dep.join("lakefile.toml"),
         &format!(
             "name = \"dep\"\ndefaultTargets = [\"Dep\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
-            bc.join("repo").display()
+            in_lean(&bc.join("repo"))
         ),
     )?;
     self::write(&bc_dep.join("Dep.lean"), "def d := 1\n")?;
@@ -1870,7 +1907,7 @@ fn step_35(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             &format!(
                 "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n\n[[lean_lib]]\nname = \"R\"\n",
-                bc_dep.display()
+                in_lean(&bc_dep)
             ),
         )?;
         self::write(&d.join("R.lean"), "import Dep\ndef r := d\n")?;
@@ -1924,7 +1961,7 @@ fn step_35(check: &Check) -> Result<(), String> {
         &pc_dep.join("lakefile.toml"),
         &format!(
             "name = \"dep2\"\ndefaultTargets = [\"Dep2\"]\npreferReleaseBuild = true\nreleaseRepo = \"file://{}\"\n\n[[lean_lib]]\nname = \"Dep2\"\nprecompileModules = true\n",
-            bc.join("repo2").display()
+            in_lean(&bc.join("repo2"))
         ),
     )?;
     self::write(&pc_dep.join("Dep2.lean"), "import Dep2.A\ndef d2 := a2\n")?;
@@ -1953,7 +1990,7 @@ fn step_35(check: &Check) -> Result<(), String> {
         &pc_root.join("lakefile.toml"),
         &format!(
             "name = \"root\"\ndefaultTargets = [\"R\"]\n\n[[require]]\nname = \"dep2\"\ngit = \"{}\"\nrev = \"v1\"\n\n[[lean_lib]]\nname = \"R\"\n",
-            pc_dep.display()
+            in_lean(&pc_dep)
         ),
     )?;
     self::write(&pc_root.join("R.lean"), "import Dep2\ndef r := d2\n")?;
@@ -2267,7 +2304,7 @@ fn steps_from_39(check: &Check) -> Result<(), String> {
     // `lean-toolchain`. Git looks no higher than the check's directory.
     let upd = scratch.join("update");
     let _ = std::fs::remove_dir_all(&upd);
-    let upd_s = upd.to_string_lossy().to_string();
+    let upd_s = in_lean(&upd);
     let git_env = |dir: &Path, args: &[&str]| -> Result<(), String> {
         let s = Command::new("git")
             .args([
@@ -3886,7 +3923,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
     let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
         format!(
             "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}",
-            repo.display()
+            in_lean(repo)
         )
     };
     let vers_json = format!(
@@ -4110,7 +4147,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
     // `v2`. Each the same exit code, output, manifest and checked-out revision.
     let ovr = rsv.join("overrides");
     let mut ovr_wrong = Vec::new();
-    let dep_url = dep_repo.to_string_lossy().to_string();
+    let dep_url = in_lean(&dep_repo);
     let url_map = format!("{{\"dep\": \"{dep_url}\"}}");
     let entry = |sha: &str, input: &str| -> String {
         format!(
@@ -12369,6 +12406,27 @@ fn unordered_jobs(log: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// A directory's name stands for its path in what a program has said, whole paths first; on Windows with either letter of the drive and either stroke.
+    #[test]
+    fn a_name_stands_for_a_directory_as_programs_write_it() {
+        let named = |s: &str, dir: &str| super::with_name(s, Path::new(dir), "<ws>");
+        assert_eq!(
+            named("at /no/w/M.lean, /no/x", "/no/w"),
+            "at <ws>/M.lean, /no/x"
+        );
+        if cfg!(windows) {
+            let said = r"D:\no\w\M.lean d:\no\w D:/no/w";
+            assert_eq!(named(said, "d:/no/w"), r"<ws>\M.lean <ws> D:/no/w");
+            let of = |s: &str| {
+                super::as_slean_toolchain(s, Path::new(r"d:\no\lean"), Path::new(r"D:\no\slean"))
+            };
+            assert_eq!(
+                of(r"D:\no\lean\bin d:\no\lean\lib"),
+                r"D:\no\slean\bin d:\no\slean\lib"
+            );
+        }
+    }
 
     /// spec 031 FR46: a provider's hash is compared by its order, so that two providers of one hash
     /// and two of different ones stay apart.

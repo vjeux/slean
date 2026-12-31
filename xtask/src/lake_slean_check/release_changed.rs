@@ -6,6 +6,7 @@
 //! one that is.)
 
 use super::{Outcome, REFERENCE, copy_tree, git, lean_target, run_in, write};
+use crate::util::in_lean;
 use std::path::{Path, PathBuf};
 
 const F: &str = "module\npublic def f (n : Nat) : Nat := n + 1\n";
@@ -146,7 +147,7 @@ impl Workspace<'_> {
             .map(|l| format!("\n[[lean_lib]]\nname = \"{l}\"\n"));
         let text = format!(
             "name = \"root\"\ndefaultTargets = [\"Use\"]\n\n[[require]]\nname = \"dep\"\ngit = \"{}\"\nrev = \"{rev}\"\n{}",
-            dep.display(),
+            in_lean(dep),
             libraries.concat()
         );
         write(&self.dir.join("lakefile.toml"), &text)
@@ -187,7 +188,7 @@ impl Case {
     ) -> Result<(), String> {
         let release = format!(
             "  preferReleaseBuild := true\n  releaseRepo := \"file://{}\"\n",
-            repo.display()
+            in_lean(repo)
         );
         let release = if self.reservoir { "" } else { &release };
         let libraries: Vec<String> = self
@@ -255,7 +256,7 @@ impl Case {
         std::fs::create_dir_all(&home).map_err(|e| e.to_string())?;
         let (home, api) = (
             home.to_string_lossy().into_owned(),
-            format!("file://{}", repo.display()),
+            format!("file://{}", in_lean(&repo)),
         );
         let ws = Workspace {
             dir: scratch.join("ws"),
@@ -353,7 +354,7 @@ impl Case {
                 let _ = std::fs::remove_dir_all(bare.join(made));
             }
             // (no release: what is built then is built here)
-            let nowhere = format!("file://{}/nowhere", scratch.display());
+            let nowhere = format!("file://{}/nowhere", in_lean(scratch));
             let mut env = ws.env.clone();
             env.retain(|(name, _)| *name != "RESERVOIR_API_URL");
             env.push(("RESERVOIR_API_URL", &nowhere));

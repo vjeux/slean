@@ -230,7 +230,7 @@ fn with_a_git(ws: &Workspace<'_>, asked: (&str, &str)) -> Result<[(i32, Vec<Stri
         git(&up, args)?;
     }
     let w = ws.dir.join("w");
-    let url = format!("file://{}", up.display());
+    let url = format!("file://{}", crate::util::in_lean(&up));
     let lakefile = format!(
         "name = \"w\"\ndefaultTargets = [\"W\"]\n[[require]]\nname = \"dep\"\ngit = \"{url}\"\nrev = \"main\"\n[[lean_lib]]\nname = \"W\"\n"
     );
