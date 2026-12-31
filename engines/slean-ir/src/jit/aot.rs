@@ -2671,21 +2671,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The functions `functions`, each giving its number there, and the variables `variables`, compiled for `target`, or for this system.
-    fn object_of(target: Option<&str>, functions: &[&str], variables: &[&str]) -> Vec<u8> {
+    /// The functions `functions`, each giving its number there, and the variables `variables`, compiled for this system.
+    fn object_of(functions: &[&str], variables: &[&str]) -> Vec<u8> {
         use cranelift_codegen::ir::{AbiParam, InstBuilder, types};
         use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
         use cranelift_module::{DataDescription, Linkage, Module, default_libcall_names};
         use cranelift_object::{ObjectBuilder, ObjectModule};
-        let isa = match target {
-            None => super::super::host_isa(true).unwrap(),
-            Some(target) => {
-                let isa = cranelift_codegen::isa::lookup(target.parse().unwrap()).unwrap();
-                let flags = cranelift_codegen::settings::builder();
-                isa.finish(cranelift_codegen::settings::Flags::new(flags))
-                    .unwrap()
-            }
-        };
+        let isa = super::super::host_isa(true).unwrap();
         let mut module =
             ObjectModule::new(ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap());
         for (n, name) in functions.iter().enumerate() {
@@ -2724,7 +2716,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let link = |name: &str, functions: &[&str], variables: &[&str], with: &[String]| {
             let object = dir.join(format!("{name}.o"));
-            std::fs::write(&object, object_of(None, functions, variables)).unwrap();
+            std::fs::write(&object, object_of(functions, variables)).unwrap();
             let library = dir.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
             let mut extra = with.to_vec();
             let mut linked = library.display().to_string();
@@ -2758,9 +2750,33 @@ mod tests {
     #[test]
     fn a_dll_s_names_are_listed_by_what_they_are() {
         let file = std::env::temp_dir().join(format!("slean-names-{}.o", std::process::id()));
+        // (an object for Windows on every machine: slean's own compiler makes objects for the machine's processor alone)
         let of = |functions: &[&str], variables: &[&str]| {
-            let object = object_of(Some("x86_64-pc-windows-gnu"), functions, variables);
-            std::fs::write(&file, object).unwrap();
+            use cranelift_object::object::write::{Object, StandardSection, Symbol, SymbolSection};
+            use cranelift_object::object::{Architecture, BinaryFormat, Endianness};
+            use cranelift_object::object::{SymbolFlags, SymbolKind, SymbolScope};
+            let mut object =
+                Object::new(BinaryFormat::Coff, Architecture::X86_64, Endianness::Little);
+            for (names, section, kind) in [
+                (functions, StandardSection::Text, SymbolKind::Text),
+                (variables, StandardSection::Data, SymbolKind::Data),
+            ] {
+                let section = object.section_id(section);
+                for name in names {
+                    let value = object.append_section_data(section, &[0xc3; 8], 8);
+                    object.add_symbol(Symbol {
+                        name: name.as_bytes().to_vec(),
+                        value,
+                        size: 8,
+                        kind,
+                        scope: SymbolScope::Dynamic,
+                        weak: false,
+                        section: SymbolSection::Section(section),
+                        flags: SymbolFlags::None,
+                    });
+                }
+            }
+            std::fs::write(&file, object.write().unwrap()).unwrap();
             super::names_for_others(std::slice::from_ref(&file))
         };
         let names = of(&["l_f", "initialize_M"], &["l_c"]).unwrap();
