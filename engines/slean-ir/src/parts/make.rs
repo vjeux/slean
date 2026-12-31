@@ -40,46 +40,46 @@ fn is_called(objects: &[Object<'_>], name: &str) -> bool {
 }
 
 /// One object file, read.
-struct Object<'a> {
-    name: String,
+pub(super) struct Object<'a> {
+    pub name: String,
     /// By the section's number.
-    sections: Vec<Option<Section<'a>>>,
-    symbols: Vec<Symbol<'a>>,
+    pub sections: Vec<Option<Section<'a>>>,
+    pub symbols: Vec<Symbol<'a>>,
     /// The sections that go where another object has a group of that name already.
-    groups: Vec<(&'a [u8], Vec<usize>)>,
-    unwinding: Vec<Section<'a>>,
+    pub groups: Vec<(&'a [u8], Vec<usize>)>,
+    pub unwinding: Vec<Section<'a>>,
 }
 
-struct Section<'a> {
-    kind: Kind,
-    align: u64,
-    size: u64,
-    bytes: &'a [u8],
+pub(super) struct Section<'a> {
+    pub kind: Kind,
+    pub align: u64,
+    pub size: u64,
+    pub bytes: &'a [u8],
     /// Whether another section with the same bytes can stand for it.
-    merges: bool,
+    pub merges: bool,
     /// Whether it's there whatever refers to it (Rust's `#[used]`).
-    stays: bool,
-    refs: Vec<Raw>,
+    pub stays: bool,
+    pub refs: Vec<Raw>,
 }
 
 /// A relocation as the object file has it.
 #[derive(Clone, Copy)]
-struct Raw {
-    at: u32,
-    how: u32,
-    symbol: usize,
-    plus: i64,
+pub(super) struct Raw {
+    pub at: u32,
+    pub how: u32,
+    pub symbol: usize,
+    pub plus: i64,
 }
 
-struct Symbol<'a> {
-    name: &'a [u8],
+pub(super) struct Symbol<'a> {
+    pub name: &'a [u8],
     /// The section that defines it. `None`: another object does.
-    section: Option<usize>,
-    at: u64,
-    size: u64,
-    function: bool,
-    local: bool,
-    weak: bool,
+    pub section: Option<usize>,
+    pub at: u64,
+    pub size: u64,
+    pub function: bool,
+    pub local: bool,
+    pub weak: bool,
 }
 
 /// What a symbol of an object stands for.
@@ -117,11 +117,10 @@ pub fn make(library: &Library<'_>, out: &std::path::Path) -> Result<Made, String
         members_of(&name, bytes, &mut members).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     let (_, first) = members.first().ok_or("a library of no object files")?;
-    let processor =
-        Processor::of(File(first).half(0x12)?).ok_or("a library for another processor")?;
+    let processor = elf::processor(first)?.ok_or("a library for another processor")?;
     let objects = each(members.len(), |i| {
         let (name, bytes) = &members[i];
-        read(name, bytes, processor).map_err(|e| format!("{name}: {e}"))
+        elf::read(name, bytes, processor).map_err(|e| format!("{name}: {e}"))
     });
     let objects = objects.into_iter().collect::<Result<Vec<_>, String>>()?;
     let whole = Whole::of(&objects, library, processor)?;
@@ -150,259 +149,6 @@ fn members_of<'a>(
         }
     }
     Ok(())
-}
-
-/// Which kind of part a section makes: none where no program has it as it runs.
-fn kind_of(name: &[u8], flags: u32, of: u32) -> Result<Option<Kind>, String> {
-    if flags & elf::SHF_ALLOC == 0 || of == elf::SHT_NOTE {
-        return Ok(None);
-    }
-    let is = |flag| flags & flag != 0;
-    let begins = |with: &[u8]| {
-        name.strip_prefix(with)
-            .is_some_and(|rest| rest.is_empty() || rest[0] == b'.')
-    };
-    let empty = of == elf::SHT_NOBITS;
-    Ok(Some(if name == b"slean_exports" {
-        Kind::Exports
-    } else if [elf::SHT_FINI_ARRAY, elf::SHT_PREINIT_ARRAY].contains(&of)
-        || [
-            &b".fini_array"[..],
-            b".preinit_array",
-            b".ctors",
-            b".dtors",
-            b".init",
-            b".fini",
-        ]
-        .iter()
-        .any(|with| begins(with))
-    {
-        return Err(format!("{}: nobody runs it", String::from_utf8_lossy(name)));
-    } else if of == elf::SHT_INIT_ARRAY || begins(b".init_array") {
-        let kind = Kind::of_an_init(name);
-        kind.ok_or_else(|| format!("{}: when does it run?", String::from_utf8_lossy(name)))?
-    } else if is(elf::SHF_TLS) {
-        if empty { Kind::TBss } else { Kind::TData }
-    } else if is(elf::SHF_EXECINSTR) {
-        Kind::Text
-    } else if empty {
-        Kind::Bss
-    } else if begins(b".gcc_except_table") {
-        Kind::Except
-    } else if begins(b".data.rel.ro") {
-        Kind::RelRo
-    } else if is(elf::SHF_WRITE) {
-        Kind::Data
-    } else {
-        Kind::RoData
-    }))
-}
-
-/// An object file's headers and tables.
-struct File<'a>(&'a [u8]);
-
-/// A section's header.
-#[derive(Clone, Copy)]
-struct Header {
-    name: u32,
-    sort: u32,
-    flags: u64,
-    at: u64,
-    size: u64,
-    link: u32,
-    info: u32,
-    align: u64,
-}
-
-impl<'a> File<'a> {
-    fn part(&self, at: u64, size: u64) -> Result<&'a [u8], String> {
-        let end = at.checked_add(size).ok_or("a cut object file")?;
-        let its = self.0.get(at as usize..end as usize);
-        its.ok_or_else(|| "a cut object file".into())
-    }
-
-    fn number<const N: usize>(&self, at: u64) -> Result<u64, String> {
-        let its = self.part(at, N as u64)?;
-        Ok(its.iter().rev().fold(0, |n, b| n << 8 | u64::from(*b)))
-    }
-
-    fn half(&self, at: u64) -> Result<u16, String> {
-        self.number::<2>(at).map(|n| n as u16)
-    }
-
-    fn word(&self, at: u64) -> Result<u32, String> {
-        self.number::<4>(at).map(|n| n as u32)
-    }
-
-    fn long(&self, at: u64) -> Result<u64, String> {
-        self.number::<8>(at)
-    }
-
-    fn header(&self, i: u64) -> Result<Header, String> {
-        let at = self.long(0x28)? + 64 * i;
-        Ok(Header {
-            name: self.word(at)?,
-            sort: self.word(at + 4)?,
-            flags: self.long(at + 8)?,
-            at: self.long(at + 24)?,
-            size: self.long(at + 32)?,
-            link: self.word(at + 40)?,
-            info: self.word(at + 44)?,
-            align: self.long(at + 48)?,
-        })
-    }
-
-    /// The headers, and which section has their names.
-    fn headers(&self) -> Result<(Vec<Header>, u32), String> {
-        // (more sections than a number of 16 bits counts: the first header says how many)
-        let count = match self.half(0x3c)? {
-            0 => self.header(0)?.size,
-            count => count.into(),
-        };
-        let names = match self.half(0x3e)? {
-            elf::SHN_XINDEX => self.header(0)?.link,
-            names => names.into(),
-        };
-        let all = (0..count).map(|i| self.header(i));
-        Ok((all.collect::<Result<_, String>>()?, names))
-    }
-
-    /// The name at `at` in the section `names`.
-    fn name(&self, names: &Header, at: u32) -> Result<&'a [u8], String> {
-        let all = self.part(names.at, names.size)?;
-        let from = all.get(at as usize..).ok_or("a name beyond its table")?;
-        let len = from
-            .iter()
-            .position(|b| *b == 0)
-            .ok_or("a name without its end")?;
-        Ok(&from[..len])
-    }
-}
-
-/// Reads one object file.
-fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Object<'a>, String> {
-    let file = File(data);
-    if data.get(4..6) != Some(&[2, 1]) || file.half(0x12)? != of.number() {
-        return Err("not an object file of this processor's".into());
-    }
-    let (headers, names) = file.headers()?;
-    let of = |i: u32| headers.get(i as usize).ok_or("a section that isn't there");
-    let names = of(names)?;
-    let mut sections: Vec<Option<Section<'a>>> = Vec::new();
-    let mut unwinding_at = Vec::new();
-    for h in &headers {
-        let name = file.name(names, h.name)?;
-        // fits: ELF's flags for a relocatable object are below 2^32
-        let mut kind = kind_of(name, h.flags as u32, h.sort)?;
-        if name == b".eh_frame" {
-            unwinding_at.push(sections.len());
-            kind = Some(Kind::RoData);
-        }
-        sections.push(match kind {
-            None => None,
-            Some(kind) => Some(Section {
-                kind,
-                align: h.align.max(1),
-                size: h.size,
-                bytes: match h.sort {
-                    elf::SHT_NOBITS => &[],
-                    _ => file.part(h.at, h.size)?,
-                },
-                merges: h.flags as u32 & elf::SHF_MERGE != 0,
-                stays: h.flags as u32 & elf::SHF_GNU_RETAIN != 0,
-                refs: Vec::new(),
-            }),
-        });
-    }
-    let (mut symbols, mut groups, mut table) = (Vec::new(), Vec::new(), None);
-    for (i, h) in headers.iter().enumerate() {
-        match h.sort {
-            elf::SHT_REL | elf::SHT_RELA => {
-                // (those of what no program has as it runs say nothing: debug data's, or the counts of calls that a build with a profile
-                // leaves for the linker, `.llvm.call-graph-profile`, whose relocations have no addends)
-                let Some(of) = sections.get_mut(h.info as usize).and_then(Option::as_mut) else {
-                    continue;
-                };
-                if h.sort == elf::SHT_REL {
-                    return Err("its relocations have no addends".into());
-                }
-                for at in (h.at..h.at + h.size).step_by(24) {
-                    of.refs.push(Raw {
-                        at: u32::try_from(file.long(at)?).map_err(|_| "a section of 4 GB")?,
-                        how: file.word(at + 8)?,
-                        symbol: file.word(at + 12)? as usize,
-                        plus: file.long(at + 16)? as i64,
-                    });
-                }
-                of.refs.sort_by_key(|r| r.at);
-            }
-            elf::SHT_SYMTAB => table = Some((i, h)),
-            _ => {}
-        }
-    }
-    let Some((number, table)) = table else {
-        // (nobody can refer to it)
-        return Ok(Object {
-            name: name.to_string(),
-            sections: Vec::new(),
-            symbols: Vec::new(),
-            groups: Vec::new(),
-            unwinding: Vec::new(),
-        });
-    };
-    // (where a symbol's section has a number beyond 16 bits, another section says it)
-    let far = headers
-        .iter()
-        .find(|h| h.sort == elf::SHT_SYMTAB_SHNDX && h.link as usize == number);
-    let strings = of(table.link)?;
-    for (i, at) in (table.at..table.at + table.size).step_by(24).enumerate() {
-        let info = file.part(at + 4, 1)?[0];
-        let (bind, sort) = (info >> 4, info & 0xf);
-        let section = match file.half(at + 6)? {
-            elf::SHN_UNDEF => None,
-            elf::SHN_XINDEX => {
-                let far = far.ok_or("a section's number without its table")?;
-                Some(file.word(far.at + 4 * i as u64)? as usize)
-            }
-            elf::SHN_COMMON => return Err("a variable without a place".into()),
-            section => Some(section.into()),
-        };
-        if sort == elf::STT_GNU_IFUNC {
-            return Err("a function that is chosen as the program starts".into());
-        }
-        symbols.push(Symbol {
-            name: file.name(strings, file.word(at)?)?,
-            section,
-            at: file.long(at + 8)?,
-            size: file.long(at + 16)?,
-            function: sort == elf::STT_FUNC,
-            local: bind == elf::STB_LOCAL,
-            weak: bind == elf::STB_WEAK,
-        });
-    }
-    for h in headers.iter().filter(|h| h.sort == elf::SHT_GROUP) {
-        let by = symbols
-            .get(h.info as usize)
-            .ok_or("a group without a name")?;
-        let members = (h.at + 4..h.at + h.size)
-            .step_by(4)
-            .map(|at| Ok(file.word(at)? as usize));
-        let members = members.collect::<Result<Vec<_>, String>>()?;
-        if file.word(h.at)? & elf::GRP_COMDAT != 0 {
-            groups.push((by.name, members));
-        }
-    }
-    let unwinding = unwinding_at
-        .into_iter()
-        .filter_map(|i| sections[i].take())
-        .collect();
-    Ok(Object {
-        name: name.to_string(),
-        sections,
-        symbols,
-        groups,
-        unwinding,
-    })
 }
 
 /// A part, whole.
@@ -578,7 +324,7 @@ impl<'a> Whole<'a> {
                         // (Rust's archives have the C library's memory and math functions, too, weakly: for systems without one)
                         let its_own = self.defined.get(name);
                         let its_own = its_own.filter(|p| !(p.weak && outside.is_of_c(name)));
-                        match (its_own, bound(name)) {
+                        match (its_own, elf::bound(name)) {
                             (Some(place), _) => {
                                 Means::At(To::Part(place.part), i64::from(place.at))
                             }
@@ -1121,16 +867,6 @@ impl<'a> Whole<'a> {
             parts: self.parts.len(),
             bytes: file.len() as u64,
         })
-    }
-}
-
-/// The begin or the end of a kind's parts, which a linker gives the names `__start_<section>` and `__stop_<section>`.
-fn bound(name: &[u8]) -> Option<To> {
-    let kind = Kind::Exports as u8;
-    match name {
-        b"__start_slean_exports" => Some(To::Begin(kind)),
-        b"__stop_slean_exports" => Some(To::End(kind)),
-        _ => None,
     }
 }
 
