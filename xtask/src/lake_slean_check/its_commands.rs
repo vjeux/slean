@@ -51,81 +51,141 @@ end Edited
 /// Above it.
 const ABOVE: &str = "import W.Edited\ntheorem uses (a b : Nat) : a + b = b + a := Edited.first a b\n#eval Edited.one\n";
 
-/// The edits: each with what the module's letters stand for, what the file says that it reads, what the initializer is told, and the most of its 22 commands that may run again.
-const EDITS: &[(&str, [&str; 4], &str, &str, usize)] = &[
+/// A command that changes something outside Lean: it adds a line to a file.
+const ADDS: &str =
+    "#eval show IO Unit from do (← IO.FS.Handle.mk \"lines.txt\" .append).putStrLn \"a line\"\n";
+
+/// What a build may do with the module's 22 commands.
+enum Runs {
+    /// So many run again at the most.
+    AtMost(usize),
+    /// It ends before it would change something outside, and runs once more, with nothing given back.
+    Anew,
+}
+use Runs::{Anew, AtMost};
+
+/// The edits: each with what the module's letters stand for, what the file says that it reads, what the initializer is told, and what may run.
+const EDITS: &[(&str, [&str; 4], &str, &str, Runs)] = &[
     (
         "the first text",
         ["1", "Nat.add_comm a b", "7", ""],
         "a",
         "one",
-        22,
+        AtMost(22),
     ),
     // (its build keeps nothing yet: the module was built from nothing before)
-    ("a proof", ["1", "by omega", "7", ""], "a", "one", 22),
+    (
+        "a proof",
+        ["1", "by omega", "7", ""],
+        "a",
+        "one",
+        AtMost(22),
+    ),
     (
         "another proof",
         ["1", "by rw [Nat.add_comm]", "7", ""],
         "a",
         "one",
-        9,
+        AtMost(9),
     ),
     (
         "a proof with an error",
         ["1", "by exact zzz", "7", ""],
         "a",
         "one",
-        9,
+        AtMost(9),
     ),
     (
         "the same, behind a build that failed",
         ["1", "by exact yyy", "7", ""],
         "a",
         "one",
-        9,
+        AtMost(9),
     ),
     (
         "the error is gone",
         ["1", "by omega", "7", ""],
         "a",
         "one",
-        9,
+        AtMost(9),
     ),
-    ("a definition", ["2", "by omega", "7", ""], "a", "one", 12),
+    (
+        "a definition",
+        ["2", "by omega", "7", ""],
+        "a",
+        "one",
+        AtMost(13),
+    ),
     (
         "a proof, and what an initializer asks",
         ["2", "by simp [Nat.add_comm]", "7", ""],
         "a",
         "two",
-        22,
+        AtMost(22),
     ),
-    ("a proof again", ["2", "by omega", "7", ""], "a", "two", 9),
+    (
+        "a proof again",
+        ["2", "by omega", "7", ""],
+        "a",
+        "two",
+        AtMost(9),
+    ),
     (
         "lines more",
         ["2", "by omega", "7", "\n\n-- a line\n"],
         "a",
         "two",
-        14,
+        AtMost(14),
     ),
     (
         "a number that's said",
         ["2", "by omega", "8", "\n\n-- a line\n"],
         "a",
         "two",
-        12,
+        AtMost(12),
     ),
     (
         "and the file that it reads",
         ["2", "by omega", "9", ""],
         "b",
         "two",
-        14,
+        AtMost(14),
     ),
     (
         "the first text again",
         ["1", "Nat.add_comm a b", "7", ""],
         "a",
         "two",
-        22,
+        AtMost(22),
+    ),
+    (
+        "a program changes a file",
+        ["1", "by omega", "7", ADDS],
+        "a",
+        "two",
+        Anew,
+    ),
+    // (such a build keeps nothing)
+    (
+        "a proof beside it",
+        ["1", "by rw [Nat.add_comm]", "7", ADDS],
+        "a",
+        "two",
+        AtMost(23),
+    ),
+    (
+        "it changes nothing any more",
+        ["1", "by omega", "7", ""],
+        "a",
+        "two",
+        AtMost(22),
+    ),
+    (
+        "another proof behind it",
+        ["1", "by rw [Nat.add_comm]", "7", ""],
+        "a",
+        "two",
+        AtMost(9),
     ),
 ];
 
@@ -196,13 +256,18 @@ impl Side<'_> {
         write(&self.ws.join("W/Edited.lean"), &text(edit))
     }
 
-    /// What a build says, and with a `log` how many commands ran of how many, if one of its runs was given any.
+    /// How many lines its programs have added to a file.
+    fn lines(&self) -> usize {
+        std::fs::read_to_string(self.ws.join("lines.txt")).map_or(0, |all| all.lines().count())
+    }
+
+    /// What a build says; and with a `log` how many commands ran of how many, if one of its runs was given any, and whether that one ended for the module to be built anew.
     #[allow(clippy::type_complexity)]
     fn builds(
         &self,
         asked: &str,
         log: Option<&Path>,
-    ) -> Result<((i32, Vec<String>), Option<(usize, usize)>), String> {
+    ) -> Result<((i32, Vec<String>), Option<(usize, usize)>, bool), String> {
         let mut c = users_command(self.lake);
         c.arg("build").current_dir(&self.ws).envs([self.toolchain]);
         c.env("ASKED_AT_THE_IMPORT", asked);
@@ -220,6 +285,9 @@ impl Side<'_> {
             err: text(ran.stderr),
         };
         let log = log.and_then(|log| std::fs::read_to_string(log).ok());
+        let anew = log
+            .as_ref()
+            .is_some_and(|log| log.contains("begins anew: "));
         let ran = log.map(|log| {
             let is = |line: &&str| line.contains("slean commands: ");
             let runs = log.lines().filter(is).filter(|l| l.contains(" runs: "));
@@ -238,7 +306,7 @@ impl Side<'_> {
                     .any(|word| line.contains(word))
         };
         says.retain(|line| !is_a_job_s(line));
-        Ok(((code, says), ran.filter(|(_, all)| *all > 0)))
+        Ok(((code, says), ran.filter(|(_, all)| *all > 0), anew))
     }
 }
 
@@ -267,11 +335,11 @@ pub(super) fn wrong(
     let log = scratch.join("runs.txt");
     let mut wrong = Vec::new();
     let mut gave = 0;
-    for (name, edit, told, asked, most) in EDITS {
+    for (name, edit, told, asked, runs) in EDITS {
         slean.edits(edit, told, asked)?;
         stock.edits(edit, told, asked)?;
-        let (says, ran) = slean.builds(asked, Some(&log))?;
-        let (stocks, _) = stock.builds(asked, None)?;
+        let (says, ran, anew) = slean.builds(asked, Some(&log))?;
+        let (stocks, ..) = stock.builds(asked, None)?;
         if says != stocks {
             wrong.push(format!(
                 "{name}: it says\n{}\nstock Lake:\n{}",
@@ -281,11 +349,24 @@ pub(super) fn wrong(
         }
         if let Some((ran, all)) = ran {
             gave += usize::from(ran < all);
-            if ran > *most {
+            if let AtMost(most) = runs
+                && ran > *most
+            {
                 wrong.push(format!(
                     "{name}: {ran} commands of {all} ran, for {most} at most"
                 ));
             }
+        }
+        if anew != matches!(runs, Anew) {
+            wrong.push(format!("{name}: whether it was built anew: {anew}"));
+        }
+        // (nothing outside is changed twice)
+        let lines = slean.lines();
+        if lines != stock.lines() {
+            wrong.push(format!(
+                "{name}: its programs have added {lines} lines, stock Lake's {}",
+                stock.lines()
+            ));
         }
         // (one that fails leaves what it found, and a build from nothing finds nothing)
         if says.0 != 0 {
@@ -299,7 +380,8 @@ pub(super) fn wrong(
         );
         let _ = std::fs::remove_dir_all(&aside);
         std::fs::rename(&own, &aside).map_err(|e| format!("{}: {e}", own.display()))?;
-        let (clean, _) = slean.builds(asked, None)?;
+        let (clean, ..) = slean.builds(asked, None)?;
+        write(&slean.ws.join("lines.txt"), &"a line\n".repeat(lines))?;
         let from_nothing = files_of(&slean.ws)?;
         let _ = std::fs::remove_dir_all(&own);
         std::fs::rename(&aside, &own).map_err(|e| format!("{}: {e}", aside.display()))?;

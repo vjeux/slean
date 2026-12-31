@@ -18,6 +18,7 @@ elab "how_many" : command => do
   logInfo m!"{lines.size}"
 -- lsp-edits: first version
 import ChangesOutside
+-- lsp-edits: after the same edits
 begins
 theorem flagg : 1 = 1 := rfl
 theorem a1 (a b : Nat) : a + b = b + a := by omega
@@ -25,6 +26,7 @@ theorem a2 (a b : Nat) : a + b = b + a := by omega
 theorem a3 (a b : Nat) : a + b = b + a := by omega
 -- lsp-edits: next version
 import ChangesOutside
+-- lsp-edits: after the same edits
 begins
 theorem flagg : 1 = 1 := rfl
 theorem a1 (a b : Nat) : a + b = b + a := Nat.add_comm a b
@@ -35,6 +37,7 @@ adds_a_line
 how_many
 -- lsp-edits: next version
 import ChangesOutside
+-- lsp-edits: after the same edits
 begins
 theorem flagg : 1 = 1 := rfl
 theorem a1 (a b : Nat) : a + b = b + a := by omega
@@ -45,12 +48,14 @@ adds_a_line
 how_many
 -- lsp-edits: next version
 import ChangesOutside
+-- lsp-edits: after the same edits
 theorem flagg : 1 = 1 := rfl
 theorem a1 (a b : Nat) : a + b = b + a := by omega
 theorem a2 (a b : Nat) : a + b = b + a := by omega
 theorem a3 (a b : Nat) : a + b = b + a := by omega
 -- lsp-edits: next version
 import ChangesOutside
+-- lsp-edits: after the same edits
 theorem flag : 1 = 1 := rfl
 theorem a1 (a b : Nat) : a + b = b + a := by omega
 theorem a2 (a b : Nat) : a + b = b + a := by omega

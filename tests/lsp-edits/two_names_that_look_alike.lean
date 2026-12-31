@@ -1,4 +1,3 @@
--- lsp-edits: first version
 -- `«a.b»` and `a.b` are two constants, and `p.q✝` and `(p.q✝)` two names that are written alike. What's worked out for one of them (`match_1.eq_1`, `said✝`) is another theorem than for the other.
 import Lean
 def «a.b» (n : Nat) : Nat := match n with | 0 => 1 | n+1 => n

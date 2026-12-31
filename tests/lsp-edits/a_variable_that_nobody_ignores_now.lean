@@ -1,4 +1,3 @@
--- lsp-edits: first version
 -- Lean's own linter of unused variables asks a function of the file whether one is to be ignored. It looks at what the command says of its terms, for which a command that's given back has to run.
 import Lean
 open Lean Linter

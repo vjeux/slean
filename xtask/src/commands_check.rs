@@ -64,6 +64,8 @@ struct Version {
     otherwise: Option<String>,
     /// Whether a run from nothing says just that as well, one time or another.
     by_chance: bool,
+    /// Why the build with the commands ended early, and the module was built once more.
+    anew: Option<String>,
     /// How many of its commands ran again, of how many; and why, the first few reasons.
     ran: usize,
     all: usize,
@@ -349,7 +351,10 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
             let its = its.and_then(|its| slean_pack::made_of::Commands::from_bytes(&its));
             its.is_some_and(|its| its.are_taken_out())
         };
+        let mut anew = None;
         if now.code == Some(slean_base::exit_code::BEGINS_ANEW) && are_taken_out() {
+            let mut said = log.lines().filter_map(|l| l.split_once("begins anew: "));
+            anew = Some(said.next().map_or("", |(_, why)| why).to_string());
             // (as Lake does)
             (now, log) = run(s, case, &dir, "given", Some(&given))?;
         }
@@ -407,6 +412,7 @@ fn ask(s: &Setup, case: &Case) -> Result<Vec<Version>, String> {
             edit: edit.clone(),
             otherwise,
             by_chance,
+            anew,
             ran: why.values().sum(),
             all: all.unwrap_or(0),
             why: reasons
@@ -509,7 +515,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&setup.out);
     let jobs = crate::util::jobs(&args, 1024 * slean_oracle::room::MIB);
     let results = par_map(&all, jobs, |case| ask(&setup, case));
-    let mut wrong = 0;
+    let (mut wrong, mut anew) = (0, 0);
     // By kind of edit: how many, commands that ran, all, and both times.
     let mut kinds: BTreeMap<&str, [u128; 5]> = BTreeMap::new();
     for (case, versions) in all.iter().zip(&results) {
@@ -529,6 +535,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .zip([1, v.ran as u128, v.all as u128, v.ms[0], v.ms[1]])
             {
                 *sum += more;
+            }
+            if let Some(why) = &v.anew {
+                anew += 1;
+                println!("{name}: built anew behind {}: {}: {why}", v.kind, v.edit);
             }
             if let Some(why) = &v.otherwise {
                 let how = match v.by_chance {
@@ -553,6 +563,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             without as f64 / 1000.0
         );
     }
+    println!("  {anew} were built anew");
     match wrong {
         0 => Ok(()),
         n => Err(format!("commands-check: {n} answers are others")),

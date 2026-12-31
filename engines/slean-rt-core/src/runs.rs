@@ -250,7 +250,12 @@ pub(crate) fn is_nobodys(path: &[u8]) -> bool {
 /// unless it is one of the run's own.
 pub(crate) fn effect_on(path: &Path) {
     own_files(|own| _ = own.nobodys().remove(path.as_os_str().as_encoded_bytes()));
-    if !own_files(|own| own.has(path)) {
+    // (its own are known by their whole names)
+    let whole = match path.is_absolute() {
+        true => None,
+        false => std::env::current_dir().ok().map(|dir| dir.join(path)),
+    };
+    if !own_files(|own| own.has(whole.as_deref().unwrap_or(path))) {
         effect()
     }
 }
