@@ -1764,9 +1764,22 @@ impl FileEnv {
 
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().decl(o, Some(f.clone())))
+    }
+
+    /// The same without its body, which isn't read: it's `⊥` there ([`Decoder::without_body`]). So whoever goes through the signatures of all functions needs no stack for the
+    /// deepest body among them.
+    pub fn without_body(&self, f: &Name) -> Option<Result<Decl, String>> {
+        self.decl_by(f, |o| Decoder::new().without_body(o, Some(f.clone())))
+    }
+
+    fn decl_by(
+        &self,
+        f: &Name,
+        read: impl FnOnce(AnyObj<'_>) -> crate::decode::Result<Decl>,
+    ) -> Option<Result<Decl, String>> {
         self.find(f).map(|(m, p)| {
-            let decl = |o: AnyObj<'_>| Decoder::new().decl(o, Some(f.clone()));
-            let d = self.mods[m].img.read(p, decl);
+            let d = self.mods[m].img.read(p, read);
             d.map(|d| d.as_in_c(&|c| self.constructor(c)))
         })
     }

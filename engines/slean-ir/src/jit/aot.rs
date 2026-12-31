@@ -301,7 +301,7 @@ pub fn named_as_closed_term(f: &Name) -> bool {
 }
 
 /// The bytes of a value of type `t` in a variable.
-fn size_of(t: &IrType) -> usize {
+pub(super) fn size_of(t: &IrType) -> usize {
     match cl_ty(t) {
         types::I8 => 1,
         types::I16 => 2,
