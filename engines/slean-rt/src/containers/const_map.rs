@@ -129,6 +129,16 @@ pub fn empty() -> KernelConstants {
     )
 }
 
+/// The map that an import of modules with these constants gives.
+pub fn imported(constants: impl IntoIterator<Item = (Name, ConstantInfo)>) -> KernelConstants {
+    use crate::containers::hash_map::HashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    let none = lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::empty();
+    let all = constants.into_iter();
+    let map1 = all.fold(none, |map, (n, c)| map.insert(n, c));
+    empty().with_map1(map1)
+}
+
 /// The kernel environment's empty module index of imported constants (`const2ModIdx := {}`).
 pub fn empty_const_mod_idx() -> lean_types::compat::KernelConstModIdx {
     use crate::containers::hash_map::HashMapExt as _;

@@ -633,3 +633,143 @@ fn a_store_keeps_its_index_across_freezes_and_thaws() {
             .unwrap_or_else(|_| panic!("a store built in memory thaws"));
     }
 }
+
+/// Terms of every kind, some thousand for each `some`: names, texts, levels, lists of them, numbers of any size, binders with their names, metadata and syntax. Of two lists that share a number the terms are the same.
+fn terms_of(b: &mut impl TermsMut, some: std::ops::Range<u32>) -> Vec<(Vec<u32>, String)> {
+    let mut all = Vec::new();
+    for i in some {
+        let n = b.mk_name_from_dotted(&format!("A.x{i}"));
+        let long = b.mk_name_num_of(n, &Natural::from_limbs(vec![u64::from(i), 1]));
+        let (u, v) = (b.mk_param(n), b.mk_level_mvar(long));
+        let l = b.mk_max(u, v);
+        let ls = b.intern_levels(&[l, u]);
+        let (c, s) = (b.mk_const(n, ls), b.mk_sort(l));
+        let text = b.mk_str_lit(&format!("text {i}"));
+        let big = b.mk_nat_lit(&Natural::from_limbs(vec![1, u64::from(i) + 1]));
+        let small = b.mk_nat_small(u64::from(i));
+        let info = [BinderInfo::Default, BinderInfo::Implicit][i as usize % 2];
+        let x = b.mk_bvar(i % 3);
+        let (lam, pi) = (b.mk_lam(n, s, x, info), b.mk_pi(long, s, x, info));
+        let app = b.mk_apps(c, &[text, big, small, lam, pi]);
+        let let_ = b.mk_let(n, s, app, x, i % 2 == 0);
+        let syn = b.intern_syntax(SyntaxNode::Missing);
+        let kvs = vec![
+            (n, DataValue::Nat(NatValue::Small(i.into()))),
+            (n, DataValue::Syntax(syn)),
+        ];
+        let m = b.intern_mdata(KVMap(kvs));
+        let marked = b.mk_mdata(m, let_);
+        let proj = b.mk_proj(n, i, marked);
+        let exprs = [c, s, text, big, small, x, lam, pi, app, let_, marked, proj];
+        let numbers = exprs.iter().map(|e| e.0).chain([n.0, long.0, l.0, ls.0]);
+        // (what each says by itself, without a number: its kind, its flags, its hash, its texts)
+        let read = exprs.map(|e| (b.expr(e).kind(), b.expr(e).flags(), b.expr_leaf_hash(e)));
+        let of_text = |e| match b.expr_view(e) {
+            ExprView::Str(s) => b.str(s).to_owned(),
+            ExprView::Nat(NatValue::Big(n)) => format!("{:?}", b.nat(n)),
+            v => format!("{:?}", std::mem::discriminant(&v)),
+        };
+        let texts = [
+            of_text(text),
+            of_text(big),
+            b.name_to_string(long),
+            b.name_to_string(n),
+        ];
+        let read = (read, texts);
+        all.push((numbers.collect(), format!("{read:?}")));
+    }
+    all
+}
+
+/// spec 014 FR118: a store that begins with another one's terms has each of them by the number that it has there, and gives one that's in neither yet a number of its own, for each kind of term. So it answers as one store that made all
+/// of them does, for the thread that asks for one, for an overlay over it, and once it was frozen and thawed. And whoever else begins with the same terms isn't told of these, nor is the one that they were taken from.
+#[test]
+fn a_store_that_begins_with_anothers_terms_has_each_of_them_once() {
+    let first = Store::new();
+    let theirs = terms_of(&mut first.builder(), 0..900);
+    let first = Arc::new(first.freeze());
+    let made = first.expr_capacity();
+    for goes_on in [false, true] {
+        let store = match goes_on {
+            true => Store::going_on(&first),
+            false => Store::on(&first),
+        };
+        let mut b = store.builder();
+        assert_eq!(terms_of(&mut b, 0..900), theirs);
+        let own = terms_of(&mut b, 700..1500);
+        assert_eq!(own[..200], theirs[700..]);
+        let new = |numbers: &[u32]| {
+            numbers
+                .iter()
+                .all(|n| theirs.iter().all(|t| !t.0.contains(n)))
+        };
+        // (a variable is the same term in all of them)
+        assert!(own[200..].iter().all(|(numbers, _)| new(&numbers[..5])));
+        assert_eq!(terms_of(&mut b, 700..1500), own);
+        b.give_back();
+        let store = store.freeze();
+        assert_eq!(terms_of(&mut store.local(), 700..1500), own, "an overlay");
+        assert!(store.own_exprs() > 0 && store.expr_capacity() > made);
+        // (what it says of each is what a store says that has nothing else)
+        let alone = terms_of(&mut Store::new().builder(), 700..1500);
+        assert!(alone.iter().map(|t| &t.1).eq(own.iter().map(|t| &t.1)));
+        let again = store
+            .thaw()
+            .unwrap_or_else(|_| panic!("a store made in memory"));
+        assert_eq!(terms_of(&mut again.builder(), 700..1500), own, "thawed");
+        drop(again);
+    }
+    // (the terms that others added are nobody's here, and those that they began with are as they were: the texts, too, which the store owns)
+    assert_eq!(first.expr_capacity(), made);
+    assert_eq!(terms_of(&mut first.local(), 0..900), theirs);
+    let nobodys = first.local().mk_name_from_dotted("A.x1200");
+    assert!(nobodys.is_local());
+}
+
+/// spec 014 FR118: versions one after another, each with some terms more, as whoever reads for all makes them, while threads begin a store with each, add their own to it and let go of it. Each term has the number that the first
+/// version with it gave it, wherever it's asked for, and none lies where another one's is. The versions go in any order: a store keeps those that it begins with.
+#[test]
+fn versions_follow_one_another_beside_stores_that_began_with_them() {
+    let mut versions = vec![Arc::new(Store::new().freeze())];
+    let mut made = Vec::new();
+    for v in 0..6u32 {
+        let next = Store::going_on(versions.last().expect("one"));
+        let mut b = next.builder();
+        made.extend(terms_of(&mut b, 100 * v..100 * v + 100));
+        b.give_back();
+        versions.push(Arc::new(next.freeze()));
+    }
+    slean_base::sync::scope(|s| {
+        for t in 0..8usize {
+            let (versions, made) = (&versions, &made);
+            s.spawn(move || {
+                for round in 0..20 {
+                    let v = 1 + (t + round) % 6;
+                    let mut store = Store::on(&versions[v]);
+                    let its = 100 * v as u32;
+                    for some in [0..its, 5000..5010, 100..its + 50, 5000..5020] {
+                        let many = some.len();
+                        let mut b = store.builder();
+                        let all = terms_of(&mut b, some.clone());
+                        b.give_back();
+                        let known = made[..its as usize].iter().skip(some.start as usize);
+                        let known: Vec<_> = known.take(many).collect();
+                        assert!(
+                            known
+                                .into_iter()
+                                .eq(all.iter().take(its.saturating_sub(some.start) as usize))
+                        );
+                        store = store
+                            .freeze()
+                            .thaw()
+                            .unwrap_or_else(|_| panic!("in memory"));
+                    }
+                }
+            });
+        }
+    });
+    // (the last one lives as long as somebody begins with it)
+    let last = Store::on(&versions[6]);
+    versions.clear();
+    assert_eq!(terms_of(&mut last.builder(), 0..600), made);
+}

@@ -88,7 +88,7 @@ pub(crate) fn threads_change_sessions() {
     ]);
     slean_rt::session::on_sleep_after_a_session(vec![
         slean_lean::data::names::release_thread_names,
-        slean_lean::session::release_kernel_tables,
+        slean_lean::session::release_thread_tables,
     ]);
 }
 

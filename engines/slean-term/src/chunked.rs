@@ -38,6 +38,8 @@ pub(crate) struct Chunked<T: Copy> {
     unmapped: slean_base::sync::Mutex<Vec<usize>>,
     /// The store's block: `chunks` lies there, and the chunk that was made first.
     block: Arc<Block>,
+    /// So many chunks, the first ones, are another array's, which frees them ([`Chunked::begins_with`]).
+    others: usize,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -187,6 +189,7 @@ impl Arrays {
             flat: AtomicUsize::new(0),
             unmapped: slean_base::sync::Mutex::new(Vec::new()),
             block: self.block.clone(),
+            others: 0,
         }
     }
 }
@@ -212,6 +215,23 @@ impl<T: Copy> Chunked<T> {
     /// The bytes of a chunk.
     pub(crate) const fn chunk_bytes() -> usize {
         CHUNK * std::mem::size_of::<T>()
+    }
+
+    /// The first entry of the first chunk that has none of the first `len`.
+    pub(crate) const fn behind(len: u32) -> u32 {
+        // fits: `len` is at most 2^31, and that is a chunk's first
+        (len as usize).next_multiple_of(CHUNK) as u32
+    }
+
+    /// This array, which has nothing yet, begins with the first `len` entries of `of`, which nobody writes any more: their chunks are its first ones, and `of` has to last as long. What's written
+    /// here goes [`Chunked::behind`] them.
+    pub(crate) fn begins_with(&mut self, of: &Chunked<T>, len: u32) {
+        assert_eq!(*self.used.get_mut(), 0, "an array that has something");
+        self.others = Self::behind(len) as usize / CHUNK;
+        *self.used.get_mut() = self.others;
+        for (to, from) in self.chunks.iter().zip(of.chunks.iter()).take(self.others) {
+            to.store(from.load(Ordering::Acquire), Ordering::Release);
+        }
     }
 
     /// The base pointers of the chunks holding the first `len` entries, in order, up to the last
@@ -356,7 +376,7 @@ impl<T: Copy> Chunked<T> {
         let room = self.room.swap(ptr::null_mut(), Ordering::AcqRel);
         // The first chunk of a kind is all a small store has of it: no huge page for it.
         let (fresh, mapped) = match room.is_null() {
-            true => zeroed_block(Self::chunk_bytes(), k > 0),
+            true => zeroed_block(Self::chunk_bytes(), k as usize > self.others),
             false => (room.cast(), true),
         };
         let fresh = fresh as *mut T;
@@ -383,11 +403,11 @@ impl<T: Copy> Chunked<T> {
         }
     }
 
-    /// Allocates (zeroed) every missing chunk holding an entry below `len`, so that each of
+    /// Allocates (zeroed) every missing chunk of its own holding an entry below `len`, so that each of
     /// those entries can be read: one never written reads as the zeroed, unused slot. For an
     /// array no thread writes any more (a store being frozen).
     pub(crate) fn allocate_chunks_below(&self, len: u32) {
-        for c in 0..(len as usize).div_ceil(CHUNK) {
+        for c in self.others..(len as usize).div_ceil(CHUNK) {
             if self.chunks[c].load(Ordering::Acquire).is_null() {
                 let _ = self.slot((c * CHUNK) as u32);
             }
@@ -420,9 +440,10 @@ impl<T: Copy> Chunked<T> {
         }
     }
 
-    /// Calls `f` on every slot of every allocated chunk below `len`.
+    /// Calls `f` on every slot of every allocated chunk of its own below `len`.
     pub(crate) fn for_each_slot(&self, len: u32, mut f: impl FnMut(u32, &T)) {
-        let mut i = 0u32;
+        // fits: a chunk's first entry
+        let mut i = (self.others * CHUNK) as u32;
         while i < len {
             match self.try_get(i) {
                 Some(_) => {
@@ -449,7 +470,7 @@ impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
         let used = *self.used.get_mut();
         let unmapped = std::mem::take(self.unmapped.get_mut().unwrap_or_else(|e| e.into_inner()));
-        for c in self.chunks[..used].iter() {
+        for c in self.chunks.iter().take(used).skip(self.others) {
             let p = c.load(Ordering::Acquire);
             if !p.is_null() && !self.in_region(p) && !self.block.has(p) {
                 let mapped = !unmapped.contains(&(p as usize));

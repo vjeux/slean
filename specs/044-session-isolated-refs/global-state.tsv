@@ -53,7 +53,7 @@ slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before an
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
 slean-ir-capi	runtime	RUNTIME	static	immutable	the addresses of the runtime's functions, a constant
 slean-ir-capi	name_obj	C	static	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
-slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
+slean-kernel-lean	nbe_bridge::Known::with	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers	IN_PROCESS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lake	build::lake_workers	MODULE_PROCESSES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -411,7 +411,7 @@ slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	thread	the state of the ca
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
 slean-kernel-lean	records	ENVIRONMENTS	static	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
-slean-kernel-lean	records	IMPORTS	static	process	what each import gave (spec 014 FR105), by its own map of constants, which is kept alive with it: the same whichever session asks
+slean-kernel-lean	records	IMPORTS	static	process	what each import gave (spec 014 FR105), by its own map of constants, which is kept alive with it: the same whichever session asks; and where many files begin with it, what was read of its constants for all of them (spec 014 FR118), a function of that map: a session finds the constant that it would read, and leaves nothing but names
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
 slean-lake	build::common::is_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

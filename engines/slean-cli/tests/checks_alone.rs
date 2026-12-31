@@ -429,6 +429,105 @@ fn says_what_lean_says(
     processes
 }
 
+/// spec 014 FR118, spec 033 FR2: the kernel reads an import's constants once for all files of a process that begin with it. Each of these gets the answer that official Lean gives it alone, whether nobody has read a constant
+/// before, or others have, with or without its value: definitions to unfold, theorems whose proofs are needed, structures, constants with metadata in their types and values, and what doesn't hold of them. And a file's own constant
+/// is its own, whatever another one's of that name says.
+#[test]
+fn what_others_have_read_changes_no_answer() {
+    let toolchain = slean_test_env::slean_toolchain().unwrap();
+    let dir = Dir::new("read-once");
+    std::fs::write(dir.0.join("Constants.lean"), CONSTANTS).unwrap();
+    let mut lean = Command::new(slean_test_env::stock_toolchain().unwrap().join("bin/lean"));
+    lean.args(["-o", "Constants.olean", "Constants.lean"]);
+    let built = lean.current_dir(&dir.0).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let own = [
+        "theorem x : marked 2 = 3 := rfl",
+        "theorem x : marked 2 = 4 := rfl",
+        "theorem x : marked 2 = 3 := by decide +kernel",
+        "theorem x : marked 2 = 4 := by decide +kernel",
+        "theorem x : marked = fun n => n + 1 := rfl",
+        "theorem x : marked = markedToo := rfl",
+        "theorem x : marked = markedOther := by decide",
+        "theorem x : count 30 = 30 := rfl",
+        "theorem x : count 30 = 31 := by decide",
+        "theorem x : count 2000 = 2001 := by decide +kernel",
+        "theorem x (n : Nat) : count n = n := by simp [count_eq]",
+        "theorem x : hidden = 5 := rfl",
+        "theorem x (p : Pair Nat) : p = \u{27e8}p.a, p.b\u{27e9} := rfl",
+        "theorem x (p : Pair Nat) : p = \u{27e8}p.b, p.a\u{27e9} := rfl",
+        "theorem x : count 2000 = 2000 := by decide +kernel",
+        "theorem x : @byProof = fun n => (down n).rec fun _ _ _ => 0 := rfl",
+        "theorem x : byProof 3 = 0 := rfl",
+        "def own := 5\ntheorem x : own = 5 := rfl",
+        "def own := \"5\"\ntheorem x : own = \"5\" := by decide",
+        "def own := 5\ntheorem x : own = 6 := by decide",
+        "theorem x : (T.node .leaf .leaf).size = 3 := by simp [T.size]",
+        "theorem x : (T.node .leaf .leaf).size = 4 := by decide +kernel",
+        "theorem x (t : T) : t.size = 0 := by cases t <;> rfl",
+    ];
+    let file = |(i, code): (usize, &&str)| (format!("f{i}"), format!("import Constants\n{code}\n"));
+    let files: Vec<(String, String)> = own.iter().enumerate().map(file).collect();
+    assert_eq!(says_what_lean_says(&dir, &toolchain, &files, 12), 1);
+    // (each some nine times: one file after the other, and many at once)
+    let alone: Vec<Value> = of_each(&files, |f| {
+        let mut lean = slean_tool(&toolchain, "lean");
+        lean.env("LEAN_PATH", &dir.0).args(["check", "--jobs", "1"]);
+        untimed(answers_of(lean, std::slice::from_ref(f)).0.remove(0))
+    });
+    for jobs in ["1", "16"] {
+        let log = dir.0.join(format!("log{jobs}"));
+        let order: Vec<usize> = (0..200).map(|i| i * 7 % files.len()).collect();
+        let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
+        let mut lean = slean_tool(&toolchain, "lean");
+        let logs = format!("fast-kernel-all={}", log.display());
+        lean.env("LEAN_PATH", &dir.0).env("SLEAN_LOG", logs);
+        lean.args(["check", "--jobs", jobs]);
+        let (got, processes) = answers_of(lean, &batch);
+        for (&i, answer) in order.iter().zip(got) {
+            assert_eq!(untimed(answer), alone[i], "{:?}, {jobs} jobs", files[i]);
+        }
+        assert_eq!(processes, 1);
+        // (or this would show nothing)
+        let said = std::fs::read_to_string(&log).unwrap();
+        let read = said
+            .lines()
+            .filter(|l| l.ends_with(" constants read for all"));
+        assert!(read.count() > 2, "{said:.2000}");
+    }
+}
+
+/// What those files import: `marked`, whose type and value have metadata, as tactics leave it; one whose metadata is the same, and one with another.
+const CONSTANTS: &str = "import Lean
+open Lean Elab Command
+run_cmd liftCoreM do
+  let add (name : Name) (k by_ : Nat) := do
+    let mark (e : Expr) := Expr.mdata (KVMap.empty.insert `mark (.ofNat k)) e
+    let nat := mkConst ``Nat
+    let type := mark (.forallE `n (mark nat) nat .default)
+    let value := .lam `n (mark nat) (mark (mkNatAdd (.bvar 0) (mkNatLit by_))) .default
+    addDecl (.defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe })
+  add `marked 1 1
+  add `markedToo 1 1
+  add `markedOther 2 2
+def count : Nat \u{2192} Nat
+  | 0 => 0
+  | n + 1 => count n + 1
+theorem count_eq (n : Nat) : count n = n := by induction n <;> simp_all [count]
+opaque hidden : Nat := 5
+structure Pair (\u{3b1} : Type) where
+  a : \u{3b1}
+  b : \u{3b1}
+inductive T where
+  | leaf
+  | node (l r : T)
+def T.size : T \u{2192} Nat
+  | .leaf => 1
+  | .node l r => l.size + r.size + 1
+theorem down (n : Nat) : Acc (\u{b7} < \u{b7}) n := Nat.lt_wfRel.wf.apply n
+noncomputable def byProof (n : Nat) : Nat := (down n).rec fun _ _ _ => 0
+";
+
 /// spec 015 FR129, spec 044 FR62: a tactic's options that a file gives as literals (`Lean.Meta.evalExpr'`) are no code of its own, so it's checked beside others; and what the tactic gets is what it gets
 /// in official Lean. Others leave: where the object isn't one of the type that the tactic takes it for (by a `sorry`, an axiom, a `@[csimp]`), where the type has values that are more than their shape (a number with a
 /// bound, a name with its hash, a function), where the file has declared it, and in a file with `module`, where the tactic can mean another type by the name.

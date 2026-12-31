@@ -28,11 +28,13 @@ This file proves:
 | here | in the code | as read |
 |---|---|---|
 | `Env.has`, and that a change is all that empties `Env.found` | `engines/slean-kernel/src/env.rs` `Env::changes` | `771bd664` |
-| `Step.add` | `engines/slean-kernel/src/env.rs` `Env::push` | `cf5616b7` |
-| the same | `engines/slean-kernel/src/env.rs` `Env::add` | `d1f395d6` |
-| the same, read in place | `engines/slean-kernel/src/env.rs` `Env::add_decl` | `56832c08` |
-| `Step.replace` | `engines/slean-kernel/src/env.rs` `Env::replace` | `b581ff37` |
-| `Step.hide` | `engines/slean-kernel/src/env.rs` `Env::hide` | `28e1e4a0` |
+| `Reached.new`: one that begins with others' constants | `engines/slean-kernel/src/env.rs` `Env::on` | `60973548` |
+| `Env.has`: its own, else those that it began with | `engines/slean-kernel/src/env.rs` `Env::get` | `899fd1b7` |
+| `Step.add` | `engines/slean-kernel/src/env.rs` `Env::add` | `4c32c42d` |
+| the same: that it's a change | `engines/slean-kernel/src/env.rs` `Env::put` | `7969696d` |
+| the same, read in place | `engines/slean-kernel/src/env.rs` `Env::add_decl` | `0c449d5b` |
+| `Step.replace` | `engines/slean-kernel/src/env.rs` `Env::replace` | `a361a0f4` |
+| `Step.hide` | `engines/slean-kernel/src/env.rs` `Env::hide` | `2ec1ccb0` |
 | `Step.ask`, `Answer`: a release's own | `engines/slean-kernel/src/env.rs` `Env::own` | `6d79d928` |
 | `Step.ask`, `Answer`, and `Walk` | `engines/slean-kernel/src/env.rs` `Env::builtins` | `e695edcd` |
 | `Step.ask`: the operations on numbers, by one for all | `engines/slean-kernel/src/env.rs` `Env::checks` | `cf78202c` |
@@ -77,16 +79,17 @@ inductive Step : Env Store Name Const B → Env Store Name Const B → Prop wher
   | add (e) (n : Name) (c : Const) (free : e.has n = none) : Step e { e with has := fun m => if m = n then some c else e.has m, found := none }
   /-- Another constant of a name that's there. -/
   | replace (e) (n : Name) (c : Const) (there : (e.has n).isSome) : Step e { e with has := fun m => if m = n then some c else e.has m, found := none }
-  /-- A name that isn't found any more. -/
-  | hide (e) (n : Name) : Step e { e with has := fun m => if m = n then none else e.has m, found := none }
+  /-- A name whose constant goes: nothing is found by it any more, or what the environment began with (`Env::on`), which had been replaced. -/
+  | hide (e) (n : Name) (under : Option Const) : Step e { e with has := fun m => if m = n then under else e.has m, found := none }
   /-- More terms and names are decoded into the store. What was found stays. -/
   | grow (e) (s : Store) (g : grows e.store s) : Step e { e with store := s }
   /-- Somebody asks, and nothing was found since the last change: it's looked for, and kept, also that there's nothing. -/
   | ask (e) (a) (nobody : e.found = none) (is : Looks right e a) : Step e { e with found := some a }
 
-/-- What an environment can be: made empty, and whatever happened to it since. -/
+/-- What an environment can be: made empty, or with the constants that it begins with (`Env::on`), and whatever happened to it since. Nothing was found of it yet: what somebody found of the one that has those constants, too,
+isn't asked. -/
 inductive Reached (s : Store) : Env Store Name Const B → Prop where
-  | new : Reached s ⟨s, fun _ => none, none⟩
+  | new (began : Name → Option Const) : Reached s ⟨s, began, none⟩
   | step {e e'} (r : Reached s e) (h : Step grows right e e') : Reached s e'
 
 /-- What whoever asks is given: what's kept, or what he finds. -/
@@ -96,12 +99,12 @@ def Answer (e : Env Store Name Const B) (a : Option B) : Prop := e.found = some 
 theorem kept_is_of_now (stays : ∀ s s' has b, grows s s' → right s has b → right s' has b)
     {s : Store} {e : Env Store Name Const B} (r : Reached grows right s e) {b : B} (h : e.found = some (some b)) : right e.store e.has b := by
   induction r with
-  | new => cases h
+  | new began => cases h
   | step _ st ih =>
     cases st with
     | add n c free => cases h
     | replace n c there => cases h
-    | hide n => cases h
+    | hide n under => cases h
     | grow s' g => exact stays _ _ _ _ g (ih h)
     | ask a nobody is => exact is b (by simpa using h)
 

@@ -1608,6 +1608,7 @@ fn run_together(lines: impl BufRead + Send + 'static) -> Result<(), String> {
             if let Ok(env) = &work.env {
                 // (once for all of them)
                 let _ = know_imports(env.get(), work.opts.get());
+                slean_lean::session::reads_once_for_all(env.get());
             }
             Some(work)
         }));

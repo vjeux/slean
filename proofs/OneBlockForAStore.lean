@@ -14,10 +14,12 @@ whichever chunk is made first gets that. A thread takes the room by one exchange
 
 **Taken as given:** that what the system gives is zeros and nobody else's, and that the block goes after the last of its arrays (it's an `Arc`).
 
+An array can begin with the chunks of another one (`Chunked::begins_with`, spec 014 FR118). Those aren't made here, so they're none of these, and the end leaves them to that one (`proofs/ConstantsReadOnce.lean`).
+
 | here | in the code | as read |
 |---|---|---|
-| `takes`, `asks`, `puts`, `givesBack`, `frees` | `engines/slean-term/src/chunked.rs` `Chunked::allocate_chunk` | `bccb566a` |
-| the array's end: every chunk but the one in the block | `engines/slean-term/src/chunked.rs` `Chunked::drop` | `ef046a50` |
+| `takes`, `asks`, `puts`, `givesBack`, `frees` | `engines/slean-term/src/chunked.rs` `Chunked::allocate_chunk` | `b13ef4e5` |
+| the array's end: every chunk of its own but the one in the block | `engines/slean-term/src/chunked.rs` `Chunked::drop` | `63496cf4` |
 | `State.isThere` at first | `engines/slean-term/src/chunked.rs` `Arrays::array` | `d187f5c8` |
 -/
 
