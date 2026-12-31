@@ -1,7 +1,7 @@
 //! The concurrent [`Store`], its per-thread [`Builder`]s and its immutable form
 //! [`Frozen`].
 
-use crate::chunked::Chunked;
+use crate::chunked::{Arrays, Chunked};
 use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
@@ -260,19 +260,31 @@ unsafe impl Sync for Data {}
 
 impl Data {
     fn new() -> Data {
+        // (nearly every store has some of these kinds)
+        let chunks = [
+            Chunked::<NameNode>::chunk_bytes(),
+            Chunked::<StrEntry>::chunk_bytes(),
+            Chunked::<LevelNode>::chunk_bytes(),
+            Chunked::<ListEntry>::chunk_bytes(),
+            Chunked::<ExprNode>::chunk_bytes(),
+            Chunked::<Cold>::chunk_bytes(),
+            Chunked::<BoxEntry<Natural>>::chunk_bytes(),
+        ];
+        // (and the two others)
+        let mut arrays = Arrays::new(chunks.len() + 2, chunks.iter().sum());
         Data {
-            names: Chunked::new(),
-            strs: Chunked::new(),
-            levels: Chunked::new(),
-            lists: Chunked::new(),
-            exprs: Chunked::new(),
-            colds: Chunked::new(),
+            names: arrays.array(),
+            strs: arrays.array(),
+            levels: arrays.array(),
+            lists: arrays.array(),
+            exprs: arrays.array(),
+            colds: arrays.array(),
             bulk_colds: Default::default(),
             bulk_binders: std::sync::atomic::AtomicBool::new(true),
             cold_table: None,
-            nats: Chunked::new(),
-            mdatas: Chunked::new(),
-            syntaxes: Chunked::new(),
+            nats: arrays.array(),
+            mdatas: arrays.rare(),
+            syntaxes: arrays.rare(),
             next: Default::default(),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
@@ -1366,6 +1378,28 @@ mod freeze_tests {
 #[cfg(test)]
 mod give_back_tests {
     use super::*;
+
+    /// spec 014 FR8: a small store asks for memory once, with terms of the kinds that a file has, and also as it's frozen and thawed. (Red first: 15 times.)
+    #[test]
+    fn a_small_store_is_one_block() {
+        use crate::chunked::BLOCKS;
+        let before = BLOCKS.get();
+        let store = Store::new();
+        let mut b = store.builder();
+        let (x, none) = (b.mk_name_from_dotted("a.b"), b.intern_levels(&[]));
+        let (n, c, s) = (b.mk_nat_small(3), b.mk_const(x, none), b.mk_str_lit("s"));
+        let app = b.mk_app(c, n);
+        let lam = b.mk_lam(x, app, s, crate::BinderInfo::Default);
+        let app = b.mk_app(lam, n);
+        assert_eq!(BLOCKS.get() - before, 1);
+        let store = store
+            .freeze()
+            .thaw()
+            .ok()
+            .expect("nothing waits for an index");
+        assert!(!store.data.expr(app).is_hole());
+        assert_eq!(BLOCKS.get() - before, 1, "frozen and thawed");
+    }
 
     /// spec 014 FR15: a builder gives back the ids it reserved and did not use: after three
     /// expressions the store counts three, and the next builder's first id follows them.
