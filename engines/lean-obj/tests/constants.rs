@@ -103,3 +103,56 @@ fn a_reader_before_the_initializer_forces_the_constant() {
     let v = lean_obj::ffi::as_raw(READER_C.get()) as usize;
     assert_eq!(v, (5usize << 1) | 1);
 }
+
+/// spec 002 FR5: whoever finds a constant's value in its variable finds what that leads to as well, also while another thread sets it at that moment. (Nothing but the variable tells the one thread of the
+/// other's value here.)
+#[test]
+fn who_finds_a_value_finds_what_it_leads_to() {
+    use std::sync::Barrier;
+    use std::sync::atomic::AtomicPtr;
+    for n in 0..200usize {
+        let variable: &AtomicPtr<lean_obj::ffi::lean_object> =
+            Box::leak(Box::new(AtomicPtr::new(std::ptr::null_mut())));
+        let begins = Barrier::new(2);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                begins.wait();
+                let value = Box::into_raw(Box::new([n, n + 1]));
+                // SAFETY: a variable of an object's address, which only this writes.
+                unsafe { lean_obj::ffi::sets(variable.as_ptr(), value.cast()) };
+            });
+            begins.wait();
+            let value = loop {
+                let value = variable.load(Ordering::Acquire);
+                if !value.is_null() {
+                    break value.cast::<[usize; 2]>();
+                }
+                std::hint::spin_loop();
+            };
+            // SAFETY: what the other thread has made, which stays.
+            assert_eq!(unsafe { *value }, [n, n + 1]);
+        });
+    }
+}
+
+/// spec 002 FR5: a variable has the value that it was given, of each type that a constant has in C, and nothing beside it changes.
+#[test]
+fn a_variable_has_what_was_set() {
+    fn of<T: lean_obj::ffi::InAVariable + PartialEq + std::fmt::Debug>(value: T, other: T) {
+        let mut its = [other; 3];
+        // SAFETY: the middle one of the three, which nobody else has.
+        unsafe { lean_obj::ffi::sets(&raw mut its[1], value) };
+        assert_eq!(its, [other, value, other]);
+    }
+    of(0xabu8, 0xff);
+    of(0xabcdu16, 0xffff);
+    of(0xdead_beefu32, 7);
+    of(u64::MAX - 1, 7);
+    of(usize::MAX - 1, 7);
+    of(-0.5f32, 1.5);
+    of(-0.25f64, 1.5);
+    of(
+        std::ptr::without_provenance_mut::<lean_obj::ffi::lean_object>(16),
+        std::ptr::null_mut(),
+    );
+}
