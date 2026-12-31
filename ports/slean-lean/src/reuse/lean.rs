@@ -726,6 +726,20 @@ fn is_a_name_map(ext: Fp) -> bool {
     whole.into_iter().any(|(name, ..)| is(*name))
 }
 
+/// Whether [`changes`] says of the extension `ext` of which names it knows something else, where only what's known of some of them is another. Who changes such a state by a function that isn't
+/// an entry of one name has read all of it then: that function may put in one name by what's there of another.
+pub fn is_told_by_name(ext: Fp) -> bool {
+    static ALL: crate::sync::OnceLock<HashSet<Fp>> = crate::sync::OnceLock::new();
+    let all = || {
+        let names = BY_DECLARATION.iter().map(|(name, ..)| *name);
+        let names = names.chain([MOD_USES]);
+        names
+            .map(|n| keyed::ext_fp(&lean_types::names::of(n)))
+            .collect()
+    };
+    ALL.get_or_init(all).contains(&ext)
+}
+
 /// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.
 /// `None` where it's another extension's, or has another form.
 pub(super) fn known_by_declaration(ext: Fp, state: &Obj) -> Option<(Obj, HashMap<Name, Obj>)> {
