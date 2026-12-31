@@ -3,7 +3,7 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-use super::{UV_E2BIG, UV_EINVAL, UV_ENOBUFS, UV_ENOENT};
+use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use slean_base::sync::Mutex;
@@ -36,13 +36,9 @@ pub fn lean_uv_get_process_title() -> Owned {
     ok_string(title())
 }
 
-/// The title of the caller's process. (Lean has place for 511 bytes.)
+/// The title of the caller's process, however long it is. (Lean asks libuv with more room until it fits.)
 fn title() -> Result<Vec<u8>, i32> {
-    let title = of_the_title(sys::get_process_title)?;
-    match title.len() {
-        ..512 => Ok(title),
-        _ => Err(UV_ENOBUFS),
-    }
+    of_the_title(sys::get_process_title)
 }
 
 /// `f` on the title of the caller's process. spec 044 FR8: where a session stands for that one it's the session's, whatever program runs it. So on Linux and macOS there is none, as in stock
@@ -549,6 +545,7 @@ pub fn lean_uv_get_available_memory() -> Owned {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::uv::UV_ENOBUFS;
 
     /// spec 044 FR8: a session's title isn't this process's, and another session's isn't either: on Linux and macOS there's none, as in stock Lean's `lean`, and on Windows it's the
     /// program's path until the session sets one.
