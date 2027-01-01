@@ -2799,7 +2799,8 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
         slean_base::natives::note_foreign_code();
     }
     if whom == For::Recording {
-        slean_ir::places::watch(slean_rt::observe::place_moves);
+        let made = || slean_rt::observe::reads(slean_rt::observe::Reads::Line);
+        slean_ir::places::watch(slean_rt::observe::place_moves, made);
         fn of(o: Obj, asks: impl Fn(&LObj) -> bool) -> bool {
             let p = o as RawLean;
             // SAFETY: a live object, borrowed for the call (`slean_ir::numbers`).

@@ -186,7 +186,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: whether anybody would hear of it, for a thread that works for the one that asks | `engines/slean-rt-core/src/observe.rs` `is_told_of` | `1bd53203` |
 | the same: a read of each field that's watched so | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the same: of the objects that hold what their structure is known by | `engines/slean-ir/src/field_reads.rs` `is_told_whole` | `838007e9` |
-| the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `f98bb03b` |
+| the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `ffbe145f` |
 | the same: `shareCommon'` | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonQuick::enter` | `1fb79b7a` |
 | the same: `shareCommon` with a state | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonFn::visit_ctor` | `16489b1f` |
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |
@@ -402,7 +402,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `prefix` | `db09e18a` |
 | an import that another run made: what that one had asked, before any program of the run that's given it runs | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
 | `outside`: whoever reads modules' files for a program says so, and an import can't begin without saying whose it is | `ports/slean-lean/src/env/fs_view.rs` `files_for` | `44741908` |
-| the header's import, which is compared by itself: `lean`'s own run of a file, and no other caller of `runFrontend` | `ports/slean-lean/src/meta_match/shell.rs` `shell_main` | `4ca2c07e` |
+| the header's import, which is compared by itself: `lean`'s own run of a file, and no other caller of `runFrontend` | `ports/slean-lean/src/meta_match/shell.rs` `shell_main` | `afe823e9` |
 | an import of slean's own, for no module's run: a batch of files | `engines/slean-driver/src/check.rs` `Work::of` | `fd74d08f` |
 | an import of slean's own, for no module's run: a configuration of Lake's. (Called in a module's run it's a question of that one's: `files_for`) | `ports/slean-lean/src/elab/import.rs` `import_modules_persistent` | `0b0ff053` |
 | an import of slean's own, for no module's run: the language server's | `ports/slean-lean/src/server/server/file_worker.rs` `lean_process_closure` | `ba5fa3f8` |

@@ -34,8 +34,8 @@ const FUNCTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// What each program reads itself: an instance of `Init`'s that slean itself needs nothing of, a constant. (A program that imports nothing of
-/// `Lean` never has all of it initialized. On Windows a shim is loaded with `Lean` where a library is linked against that, and on macOS with each program of these, so
-/// what's read as such a one is loaded isn't asked there.)
+/// `Lean` never has all of it initialized. On macOS and Windows a shim is loaded with `Lean` where a library is linked against that, so what such a one reads as it's
+/// loaded isn't asked there.)
 const SUM: &str = "@[noinline] def rings (n : Nat) : List (Lean.Grind.CommRing UInt8) := if n = 5 then [] else [inferInstance]
 @[noinline] def sum : List (Lean.Grind.CommRing UInt8) → UInt8\n  | r :: _ => r.toSemiring.toAdd.add 3 254\n  | [] => 0\n";
 
@@ -105,7 +105,7 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
             }
         }
         let asked = |(place, _): &&(&str, &str)| {
-            f != "loads" || cfg!(target_os = "linux") || cfg!(windows) && *place == "object"
+            cfg!(target_os = "linux") || f != "loads" || *place == "object"
         };
         for (place, gets) in PLACES.iter().filter(asked) {
             // (stock Lean 4.33.1 ends a program that initializes all of Lean twice)
@@ -265,7 +265,9 @@ pub(super) fn wrong(
             let exe = ws
                 .join(".lake/build/bin")
                 .join(format!("{p}{}", std::env::consts::EXE_SUFFIX));
-            let ran = format!("{ran}by itself: {}", alone(&exe)?);
+            // (a program that isn't there: why not is what its build said)
+            let itself = alone(&exe).unwrap_or_else(|e| format!("{e}; its build: {built}"));
+            let ran = format!("{ran}by itself: {itself}");
             each.push((p.clone(), linker, ran, of_leans(&exe)));
         }
         sides.push(each);

@@ -7,15 +7,16 @@
 //! context.
 
 use slean_base::sync::{Mutex, OnceLock};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The hooks: `capture` returns the creating thread's context (0 for none), `enter` installs a
+/// The hooks: `capture` returns the creating thread's context (0 for none), told whether a program makes the task ([`by_a_program`]), `enter` installs a
 /// captured context on the current thread while a task runs and `exit` removes it, `release`
 /// drops a captured context once its task can no longer run. That's done with a task's lock held, so nothing goes with it that runs code or is a task.
 #[derive(Clone, Copy)]
 pub struct TaskContextHooks {
-    pub capture: fn() -> usize,
+    pub capture: fn(bool) -> usize,
     pub enter: fn(usize),
     pub exit: fn(usize),
     pub release: fn(usize),
@@ -41,7 +42,7 @@ fn contexts() -> slean_base::sync::MutexGuard<'static, Option<HashMap<usize, usi
 /// A task was created on this thread: carry this thread's context to it.
 pub(crate) fn created(task: usize) {
     let Some(h) = HOOKS.get() else { return };
-    let ctx = (h.capture)();
+    let ctx = (h.capture)(BY_A_PROGRAM.get());
     if ctx == 0 {
         return;
     }
@@ -55,6 +56,22 @@ pub(crate) fn created(task: usize) {
             LIVE.fetch_add(1, Ordering::Relaxed);
         }
     }
+}
+
+thread_local! {
+    /// The tasks that this thread makes are a program's ([`by_a_program`]).
+    static BY_A_PROGRAM: Cell<bool> = const { Cell::new(false) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { by_a_program: cell(BY_A_PROGRAM) }
+}
+
+/// Lean code calls a function that makes tasks: what this thread makes until the guard drops is a program's. That one can keep it, ask whether it has ended, and have it run as long as it
+/// likes. (slean's own code makes its tasks by functions of its own, and nobody sees when one of those ends.)
+pub(crate) fn by_a_program() -> slean_base::scoped::Set<bool> {
+    slean_base::scoped::set(&BY_A_PROGRAM, true)
 }
 
 /// The context that `task` was created in, unless it has ended (0: none, or not known).
@@ -112,7 +129,7 @@ mod tests {
     }
     static RELEASED: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
-    fn capture() -> usize {
+    fn capture(_: bool) -> usize {
         CURRENT.with(|c| c.borrow().last().copied().unwrap_or(0))
     }
     fn enter_hook(ctx: usize) {
@@ -150,9 +167,9 @@ mod tests {
             let mut seen = Vec::new();
             for _ in 0..2 {
                 let ctx = enter(0x2000);
-                seen.push(capture());
+                seen.push(capture(false));
                 exit(ctx);
-                seen.push(capture());
+                seen.push(capture(false));
             }
             seen
         })
@@ -170,9 +187,9 @@ mod tests {
         created(0x3000);
         CURRENT.with(|c| c.borrow_mut().push(5));
         let ctx = enter(0x3000);
-        assert_eq!(capture(), 9);
+        assert_eq!(capture(false), 9);
         exit(ctx);
-        assert_eq!(capture(), 5);
+        assert_eq!(capture(false), 5);
         finished(0x3000);
     }
 }

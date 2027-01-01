@@ -66,6 +66,8 @@ memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 asan = ["memcheck", "slean-rt/asan"]
 
 [dev-dependencies]
+# Stock Lean, for the tests that ask it.
+slean-test-env = { path = "../../engines/slean-test-env" }
 # The runtime's C ABI, so tests can build Lean objects (as lean-types' tests do).
 slean-rt-core = { path = "../../engines/slean-rt-core", features = ["abi"] }
 # The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).

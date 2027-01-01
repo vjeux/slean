@@ -27,8 +27,8 @@ waits for its end (`bug_nobody_waits`).
 |---|---|---|
 | `Run`, `given`: the command that the run and the turn each have | `ports/slean-lake/src/build/actions.rs` `command_of` | `4be4e1c6` |
 | the same: compared, without the name that the pack is written by | `ports/slean-lake/src/build/early.rs` `By::of` | `82754634` |
-| the same: the text of the setup | `ports/slean-lake/src/build/actions.rs` `setup_text` | `d45d9068` |
-| `right`: all that's asked at the turn before the result is taken | `ports/slean-lake/src/build/early.rs` `Turn::takes` | `d322e7d8` |
+| the same: the setup, by what its text says, which is what `lean` has of it (proofs/SetupInMemory.lean) | `ports/slean-lake/src/build/actions.rs` `setup_text` | `d45d9068` |
+| `right`: all that's asked at the turn before the result is taken | `ports/slean-lake/src/build/early.rs` `Turn::takes` | `818db0de` |
 | the same: each question once more | `ports/slean-lake/src/build/kept.rs` `moved` | `e406a542` |
 | `Act.begins`, `Act.writes`, `Act.ends` | `ports/slean-lake/src/build/early.rs` `Early::runs` | `40ee5393` |
 | the same: that it has written nothing where it left | `engines/slean-rt-core/src/runs.rs` `asks_to_write_its_result` | `ae86b5b2` |
@@ -40,7 +40,7 @@ waits for its end (`bug_nobody_waits`).
 | the turn comes once | `ports/slean-lake/src/build/early.rs` `comes` | `7e0037d0` |
 | the build's end | `ports/slean-lake/src/build/early.rs` `ends` | `4940f265` |
 | which roots run early, and that nothing of them is in the build's store | `ports/slean-lake/src/build/early.rs` `begins` | `3f29cf26` |
-| the same, once their imports are there | `ports/slean-lake/src/build/early.rs` `prepares` | `e9de00ff` |
+| the same, once their imports are there | `ports/slean-lake/src/build/early.rs` `prepares` | `a805b8d4` |
 | the same: only one that `lean` runs for in any case | `ports/slean-lake/src/build/kept.rs` `runs_for_sure` | `f7696115` |
 -/
 

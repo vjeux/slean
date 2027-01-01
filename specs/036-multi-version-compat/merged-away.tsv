@@ -1,4 +1,2 @@
-before	2781d77fb15950b5d7a6bbaca4addfc7e4cddbd3
-ports/slean-lean/src/reuse/left.rs	-	144c2c7434cd	meant: the file is `ports/slean-reuse/src/left.rs` since `main`'s e765451947, and what 4.37 has of its own in it (`imported_extra_consts`, `leading_start_pos_q`) stands there
-ports/slean-kernel-lean/src/records.rs	note_import	e0a8a2039250	meant: `main` has one more field there (`terms`, 8a3100b84b), and the one that 4.37 hasn't (`modules`) stays out
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	9f5c03d790cd	meant: `compile_lean_module_at` takes what Lake hands over as one value (`ByLake`) since `main`'s 3091714e52, here, too
+before	feab296e004c9091b2b916da0d19077148d12416
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	d4eb8eac9c63	meant: Lake also says whether `lean` would read the setup so from its text (`reads_back` in `ByLake`) since `main`'s ad67a647cc, here, too

@@ -297,9 +297,10 @@ impl<'a> Parts<'a> {
                 let at = place + u64::from(r.at);
                 if let To::Part(to) = r.to
                     && self.parts[to as usize].kind == head.kind
+                    && (to == number || !self.system.is_mac())
                 {
-                    // Both lie in one section: what goes by the distance is done here.
-                    let far = places[to as usize] as i64 + r.plus - at as i64;
+                    // Both lie in one section: what goes by the distance is done here. (A linker for macOS may put each part of it somewhere else.)
+                    let far = || places[to as usize] as i64 + r.plus - at as i64;
                     let here = (at - *begin) as usize;
                     if by_distance(r.how, far, &mut data[here..])? {
                         continue;
@@ -401,12 +402,13 @@ impl<'a> Parts<'a> {
 }
 
 /// Writes into `bytes` a reference of the sort `how` to what's `far` from there, if that goes by the distance alone: whether it does.
-fn by_distance(how: u32, far: i64, bytes: &mut [u8]) -> Result<bool, String> {
+fn by_distance(how: u32, far: impl Fn() -> i64, bytes: &mut [u8]) -> Result<bool, String> {
     let word = match how {
         elf::R_X86_64_PC32 | elf::R_AARCH64_PREL32 => {
-            i32::try_from(far).map_err(|_| "a program of 2 GB")? as u32
+            i32::try_from(far()).map_err(|_| "a program of 2 GB")? as u32
         }
         elf::R_AARCH64_CALL26 | elf::R_AARCH64_JUMP26 => {
+            let far = far();
             if far.unsigned_abs() >= A_CALL {
                 let what = "this program uses more than 128 MB of Lean's instructions, and a call on ARM goes no further";
                 return Err(format!(

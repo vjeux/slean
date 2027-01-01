@@ -17,6 +17,9 @@ use core::sync::atomic::{
 use std::ffi::CString;
 use std::path::PathBuf;
 
+#[cfg(any(target_vendor = "apple", test))]
+mod trie;
+
 /// An object that the loader has.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Object {
@@ -234,7 +237,7 @@ pub fn of(p: usize) -> Option<Object> {
 /// was loaded for everybody since, the first one's. Null when there is none.
 pub fn symbol(name: &CStr) -> *mut c_void {
     // SAFETY: a NUL-terminated name.
-    unsafe { first(name, false) }
+    unsafe { first(name) }
 }
 
 /// Where the object that this code is in defines `name` itself, whatever others have by it. Null where it doesn't.
@@ -256,27 +259,6 @@ pub fn symbol_of_own(name: &CStr) -> *mut c_void {
     }
 }
 
-/// [`symbol`], past the object that this code is in: where the process would have `name` without it. What has it stays loaded
-/// for good: the loader sees to that for [`symbol`] alone.
-pub fn symbol_of_others(name: &CStr) -> *mut c_void {
-    // SAFETY: a NUL-terminated name.
-    let find = || unsafe { first(name, true) };
-    loop {
-        let p = find();
-        let of = || objects().into_iter().find(|o| o.has(p as usize));
-        let Some(object) = (!p.is_null()).then(of).flatten() else {
-            return p;
-        };
-        // (unless it was let go meanwhile: then it's the next one's)
-        if let Some(held) = object.hold()
-            && find() == p
-        {
-            held.for_good();
-            return p;
-        }
-    }
-}
-
 #[cfg(unix)]
 unsafe fn find_in(handle: *mut c_void, name: &CStr) -> *mut c_void {
     // SAFETY: an open handle (the caller's) and a NUL-terminated name.
@@ -290,15 +272,9 @@ unsafe fn close(handle: *mut c_void) {
 }
 
 #[cfg(unix)]
-unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
-    // (`RTLD_NEXT` goes by the object that calls: this one's code is linked into slean's own)
-    let from = if others {
-        libc::RTLD_NEXT
-    } else {
-        libc::RTLD_DEFAULT
-    };
-    // SAFETY: one of the loader's own two handles and a NUL-terminated name.
-    unsafe { libc::dlsym(from, name.as_ptr()) }
+unsafe fn first(name: &CStr) -> *mut c_void {
+    // SAFETY: the loader's own handle and a NUL-terminated name.
+    unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) }
 }
 
 /// The object, held, if it is loaded: the loader knows it by the name it has given it, whatever is there by now.
@@ -582,7 +558,7 @@ mod elf {
         /// # Safety
         /// The object is still loaded.
         pub(super) unsafe fn find(self, name: &[u8]) -> Option<Option<usize>> {
-            let hash = gnu_hash(name);
+            let hash = gnu_hash(BEGINS, name);
             // SAFETY: the table's parts by the numbers in its head, and the symbols that its chains stand for.
             unsafe {
                 let t = self.gnu()?;
@@ -625,6 +601,7 @@ mod elf {
                 Some(Filter {
                     words: (0..t.words as usize).map(word).collect(),
                     shift: t.shift,
+                    begins: BEGINS,
                 })
             }
         }
@@ -886,22 +863,94 @@ pub fn build_id() -> Option<Vec<u8>> {
 )]
 pub fn build_id() -> Option<Vec<u8>> {
     const LC_UUID: u32 = 0x1b;
-    // SAFETY: the first image is the program, which is never unloaded: its header and its load commands are readable, each
-    // as long as it says; `LC_UUID`'s has 16 bytes behind its two words.
+    // SAFETY: the first image is the program, which is never unloaded; `LC_UUID`'s command has 16 bytes behind its two words.
     unsafe {
-        let header = libc::_dyld_get_image_header(0);
-        let head = header.cast::<libc::mach_header_64>().as_ref()?;
-        let mut at = header.cast::<u8>().add(size_of::<libc::mach_header_64>());
-        for _ in 0..head.ncmds {
-            let command = &*at.cast::<libc::load_command>();
-            if command.cmd == LC_UUID {
-                let uuid = at.add(size_of::<libc::load_command>());
-                return Some(core::slice::from_raw_parts(uuid, 16).to_vec());
-            }
-            at = at.add(command.cmdsize as usize);
+        let base = libc::_dyld_get_image_header(0).addr();
+        let mut commands = macho::commands(base);
+        let uuid = commands.find(|(command, _)| *command == LC_UUID)?.1;
+        Some(uuid.get(8..24)?.to_vec())
+    }
+}
+
+#[cfg(target_vendor = "apple")]
+#[allow(
+    deprecated,
+    reason = "libc's own bindings, which name another crate for more of them"
+)]
+mod macho {
+    //! What an image says of itself, where it is loaded.
+
+    use super::*;
+
+    /// The load commands of the image at `base`: each with its number and its bytes.
+    ///
+    /// # Safety
+    /// An image is loaded there, and stays for as long as these are used.
+    pub(super) unsafe fn commands<'a>(base: usize) -> impl Iterator<Item = (u32, &'a [u8])> {
+        // SAFETY: an image begins with its header, and its commands are behind it, each as long as it says.
+        unsafe {
+            let header = core::ptr::with_exposed_provenance::<libc::mach_header_64>(base);
+            let mut at = header.add(1).cast::<u8>();
+            (0..(*header).ncmds).map(move |_| {
+                let command = &*at.cast::<libc::load_command>();
+                let bytes = core::slice::from_raw_parts(at, command.cmdsize as usize);
+                at = at.add(bytes.len());
+                (command.cmd, bytes)
+            })
         }
     }
-    None
+
+    /// The segment that a command says with these bytes.
+    pub(super) fn segment(bytes: &[u8]) -> &libc::segment_command_64 {
+        // SAFETY: a plain C struct, which `LC_SEGMENT_64` is as long as at the least, at a multiple of 8 as the image has it.
+        unsafe { &*bytes.as_ptr().cast() }
+    }
+
+    /// The names that others find in the image at `base`. `None` where it doesn't say them in a tree, as all do that macOS' linkers have made since 10.6.
+    ///
+    /// # Safety
+    /// As [`commands`]'.
+    pub(super) unsafe fn names<'a>(base: usize) -> Option<trie::Trie<'a>> {
+        const LC_DYLD_INFO: u32 = 0x22;
+        const LC_DYLD_INFO_ONLY: u32 = 0x8000_0022;
+        const LC_DYLD_EXPORTS_TRIE: u32 = 0x8000_0033;
+        // SAFETY: the caller's.
+        let all = || unsafe { commands(base) };
+        let number = |bytes: &[u8], i: usize| {
+            let its = bytes.get(4 * i..4 * i + 4)?;
+            Some(u32::from_ne_bytes(its.try_into().expect("four")) as u64)
+        };
+        // (where it is in the file, and how long: the last two numbers of the one command, the only two of the other)
+        let (from, long) = all().find_map(|(command, bytes)| match command {
+            LC_DYLD_EXPORTS_TRIE => Some((number(bytes, 2)?, number(bytes, 3)?)),
+            LC_DYLD_INFO | LC_DYLD_INFO_ONLY => Some((number(bytes, 10)?, number(bytes, 11)?)),
+            _ => None,
+        })?;
+        // (By their names, as dyld has them. The system's own images lie in several files that hold many of them, each with offsets of its own: so a place in a file says nothing of which segment has it.)
+        let segment_called = |name: &[u8]| {
+            let is = |(command, _): &(u32, _)| *command == libc::LC_SEGMENT_64;
+            let mut segments = all().filter(is).map(|(_, bytes)| segment(bytes));
+            segments.find(|s| {
+                let its = s.segname.iter().map(|letter| *letter as u8);
+                its.take_while(|letter| *letter != 0)
+                    .eq(name.iter().copied())
+            })
+        };
+        // (the image begins with the one, and its names are in the other)
+        let (text, has) = (segment_called(b"__TEXT")?, segment_called(b"__LINKEDIT")?);
+        let is_there =
+            has.fileoff <= from && from + long <= has.fileoff + has.filesize.min(has.vmsize);
+        if !is_there {
+            return None;
+        }
+        let at = (has.vmaddr + (from - has.fileoff)).wrapping_sub(text.vmaddr) as usize;
+        let at = base.wrapping_add(at);
+        // SAFETY: a part of the image that the loader has mapped, as the segment says, and that nobody writes to.
+        let bytes = unsafe {
+            core::slice::from_raw_parts(core::ptr::with_exposed_provenance(at), long as usize)
+        };
+        Some(trie::Trie(bytes))
+    }
 }
 
 #[cfg(windows)]
@@ -949,16 +998,18 @@ fn all() -> Vec<Object> {
 }
 
 impl Held {
-    /// What the loader passes over `object`, which this holds, by; `None` where the system has no such thing.
+    /// What says of most names that `object`, which this holds, has none of that name: on Linux the one by which the loader passes over it. `None` where the
+    /// object doesn't say which names it has.
     pub fn filter(&self, object: &Object) -> Option<Filter> {
         #[cfg(target_os = "linux")]
         // SAFETY: the object is held.
         return unsafe { elf::dynamic_of(object.base)?.filter() };
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = object;
-            None
-        }
+        #[cfg(target_vendor = "apple")]
+        // SAFETY: as above.
+        return Filter::of_an_image(unsafe { macho::names(object.base) }?);
+        #[cfg(windows)]
+        // SAFETY: as above.
+        return Some(unsafe { pe::filter(object.base) });
     }
 
     /// Each name that `object`, which this holds, refers to by its name, to call it or to read it, with where that leads; a name whose
@@ -1017,17 +1068,44 @@ impl Held {
     }
 }
 
-/// What the loader passes over an object by when it looks for a name: a copy of the filter before the object's table.
+/// What says of most names that an object has none of that name. On Linux it's a copy of the one before the object's table, by which the loader passes over the object;
+/// other systems' objects have none, and it's made of their names as an ELF object's linker makes that.
 #[derive(Clone, Debug)]
 pub struct Filter {
     words: Vec<u64>,
     shift: u32,
+    /// What a name's hash begins with: [`BEGINS`], or what the linker has before each name made of that.
+    begins: u32,
 }
 
 impl Filter {
+    /// One that lets each name pass that has one of these hashes, and few others. (`proofs/SurelyNoSuchName.lean`: each.)
+    #[cfg(any(not(target_os = "linux"), test))]
+    fn of(hashes: &[u32], begins: u32) -> Filter {
+        // (16 bits for each of them at the least, of which it sets two; the second one by what neither the word nor the first goes by)
+        let mut words = vec![0; (hashes.len() / 4 + 1).next_power_of_two()];
+        let shift = 6 + words.len().trailing_zeros();
+        for &hash in hashes {
+            let which = word_of(hash, words.len());
+            words[which] |= both(hash, shift);
+        }
+        Filter {
+            words,
+            shift,
+            begins,
+        }
+    }
+
+    /// That of an image of macOS', which has `names`. `None` where these aren't whole.
+    #[cfg(any(target_vendor = "apple", test))]
+    fn of_an_image(names: trie::Trie<'_>) -> Option<Filter> {
+        let hashes = names.each(BEGINS, |&hash, letters| gnu_hash(hash, letters))?;
+        Some(Filter::of(&hashes, gnu_hash(BEGINS, b"_")))
+    }
+
     /// Whether the object may define `name`: where this says no, it does not.
     pub fn lets(&self, name: &[u8]) -> bool {
-        let hash = gnu_hash(name);
+        let hash = gnu_hash(self.begins, name);
         passes(
             self.words[word_of(hash, self.words.len())],
             hash,
@@ -1041,23 +1119,36 @@ fn word_of(hash: u32, words: usize) -> usize {
     hash as usize / 64 % words
 }
 
+/// The two bits that a name with this hash has in its word.
+fn both(hash: u32, shift: u32) -> u64 {
+    let bit = |h: u32| 1u64 << (h % 64);
+    bit(hash) | bit(hash.checked_shr(shift).unwrap_or(0))
+}
+
 /// Whether the filter's word `word` lets a name with this hash pass.
 fn passes(word: u64, hash: u32, shift: u32) -> bool {
-    let bit = |h: u32| 1u64 << (h % 64);
-    let mask = bit(hash) | bit(hash.checked_shr(shift).unwrap_or(0));
-    word & mask == mask
+    let both = both(hash, shift);
+    word & both == both
 }
 
-/// The hash by which an ELF object's table has a name.
-fn gnu_hash(name: &[u8]) -> u32 {
+/// What a name's hash begins with.
+const BEGINS: u32 = 5381;
+
+/// The hash by which an ELF object's table has a name, if it begins with [`BEGINS`]. (With that of what stands before these letters, it's that of both together.)
+fn gnu_hash(begins: u32, letters: &[u8]) -> u32 {
     let next = |h: u32, &c: &u8| h.wrapping_mul(33).wrapping_add(c.into());
-    name.iter().fold(5381, next)
+    letters.iter().fold(begins, next)
 }
 
-/// The names that the object with this code defines, by its own table, read in place: it is never unloaded.
+/// The names that the object with this code defines, by its own table, read in place: it is never unloaded. (On Windows that's the one that slean's own image has beyond
+/// what a DLL can export, and its exports.)
 pub struct Table {
     #[cfg(target_os = "linux")]
     dynamic: elf::Dynamic,
+    #[cfg(target_vendor = "apple")]
+    names: trie::Trie<'static>,
+    #[cfg(target_vendor = "apple")]
+    base: usize,
 }
 
 // SAFETY: addresses in an object that is never unloaded, and only read.
@@ -1065,24 +1156,35 @@ unsafe impl Send for Table {}
 // SAFETY: as above.
 unsafe impl Sync for Table {}
 
+/// What every program of slean's has by a name that others find. (On Windows that's only Lean's own names.)
+const IN_EACH_PROGRAM: &CStr = if cfg!(windows) {
+    c"lean_mk_string"
+} else {
+    c"main"
+};
+
 impl Table {
-    /// It, where the system has such a table and it finds `main`, which every program of slean's exports, where the loader
-    /// does.
+    /// It, where the object has such a table and it finds [`IN_EACH_PROGRAM`] where the loader does.
     pub fn own() -> Option<&'static Table> {
-        #[cfg(target_os = "linux")]
-        {
-            static OWN: Kept<Option<Table>> = Kept::new();
-            let read = || {
-                let table = Table {
-                    dynamic: elf::dynamic_of(own()?.base)?,
-                };
-                let main = symbol(c"main") as usize;
-                (main != 0 && table.find(b"main") == Some(main)).then_some(table)
+        static OWN: Kept<Option<Table>> = Kept::new();
+        let read = || {
+            #[cfg(target_os = "linux")]
+            let table = Table {
+                dynamic: elf::dynamic_of(own()?.base)?,
             };
-            OWN.get(read).as_ref()
-        }
-        #[cfg(not(target_os = "linux"))]
-        None
+            #[cfg(target_vendor = "apple")]
+            let table = {
+                let base = own()?.base;
+                // SAFETY: the object with this code is never unloaded.
+                let names = unsafe { macho::names(base) }?;
+                Table { names, base }
+            };
+            #[cfg(windows)]
+            let table = Table {};
+            let there = symbol(IN_EACH_PROGRAM).addr();
+            (there != 0 && table.find(IN_EACH_PROGRAM.to_bytes()) == Some(there)).then_some(table)
+        };
+        OWN.get(read).as_ref()
     }
 
     /// Where the object defines `name`, if it does. (Of a function that picks its code as the program starts, an `IFUNC`, that's where
@@ -1091,11 +1193,13 @@ impl Table {
         #[cfg(target_os = "linux")]
         // SAFETY: an object that is never unloaded.
         return unsafe { self.dynamic.find(name) }.flatten();
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = name;
-            None
-        }
+        #[cfg(target_vendor = "apple")]
+        return match self.names.find(name)? {
+            trie::Export::At(far) => Some(self.base + far as usize),
+            trie::Export::OnlyTheLoaderKnows => Some(symbol(&CString::new(name).ok()?).addr()),
+        };
+        #[cfg(windows)]
+        pe::of_own(&CString::new(name).ok()?).map(|p| p.addr())
     }
 }
 
@@ -1325,24 +1429,21 @@ fn all() -> Vec<Object> {
                 continue;
             }
             let slide = libc::_dyld_get_image_vmaddr_slide(i) as usize;
-            let head = &*header.cast::<libc::mach_header_64>();
-            let mut at = header.cast::<u8>().add(size_of::<libc::mach_header_64>());
             let (mut parts, mut code) = (Vec::new(), Vec::new());
-            for _ in 0..head.ncmds {
-                let command = &*at.cast::<libc::load_command>();
-                if command.cmd == libc::LC_SEGMENT_64 {
-                    let s = &*at.cast::<libc::segment_command_64>();
-                    // (`__PAGEZERO` maps nothing and may not be used)
-                    if s.vmsize > 0 && s.initprot != 0 {
-                        let start = (s.vmaddr as usize).wrapping_add(slide);
-                        let part = start..start + s.vmsize as usize;
-                        if s.initprot & libc::VM_PROT_EXECUTE != 0 {
-                            code.push(part.clone());
-                        }
-                        parts.push(part);
-                    }
+            for (command, bytes) in macho::commands(header.expose_provenance()) {
+                if command != libc::LC_SEGMENT_64 {
+                    continue;
                 }
-                at = at.add(command.cmdsize as usize);
+                let s = macho::segment(bytes);
+                // (`__PAGEZERO` maps nothing and may not be used)
+                if s.vmsize > 0 && s.initprot != 0 {
+                    let start = (s.vmaddr as usize).wrapping_add(slide);
+                    let part = start..start + s.vmsize as usize;
+                    if s.initprot & libc::VM_PROT_EXECUTE != 0 {
+                        code.push(part.clone());
+                    }
+                    parts.push(part);
+                }
             }
             out.push(Object {
                 base: header.addr(),
@@ -1631,6 +1732,21 @@ mod pe {
         }
     }
 
+    /// What says of most names that the module at `base` has none of that name.
+    ///
+    /// # Safety
+    /// As [`directory`]'s.
+    pub(super) unsafe fn filter(base: usize) -> Filter {
+        // SAFETY: the caller's; each name is one of the module's own table.
+        let hashes: Vec<u32> = unsafe {
+            let names = exports(base).map_or(&[][..], |(names, ..)| names).iter();
+            names
+                .map(|name| gnu_hash(BEGINS, text(base + *name as usize).to_bytes()))
+                .collect()
+        };
+        Filter::of(&hashes, BEGINS)
+    }
+
     /// What others find in the module at `base`: each name with its address.
     ///
     /// # Safety
@@ -1760,18 +1876,15 @@ mod pe {
         all
     }
 
-    pub(super) unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
-        let own = module_with(first as *const () as usize, false);
-        if !others {
-            let p = own_table(own, name);
-            if !p.is_null() {
-                return p;
-            }
+    pub(super) unsafe fn first(name: &CStr) -> *mut c_void {
+        let p = own_table(module_with(first as *const () as usize, false), name);
+        if !p.is_null() {
+            return p;
         }
         let of = |module: HMODULE| {
             // SAFETY: a module of this process and a NUL-terminated name.
             let p = unsafe { find_in(module, name) };
-            (!p.is_null() && !(others && own == Some(module))).then_some(p)
+            (!p.is_null()).then_some(p)
         };
         let found = as_looked_for().into_iter().find_map(of);
         found.unwrap_or(core::ptr::null_mut())
@@ -1841,7 +1954,7 @@ mod tests {
         // (it lets a few pass that aren't there)
         let let_through = |i: &u32| filter.lets(format!("no_such_name_{i}").as_bytes());
         assert!((0..1000).filter(let_through).count() < 200);
-        assert_eq!((gnu_hash(b""), gnu_hash(b"printf")), (5381, 0x156b_2bb8));
+        assert_eq!(gnu_hash(BEGINS, b"printf"), 0x156b_2bb8);
         // (what the loader's slow question says, which goes through the whole table of an object's symbols)
         for name in [
             c"malloc",
@@ -1947,6 +2060,63 @@ mod tests {
     }
 }
 
+#[cfg(all(test, target_vendor = "apple"))]
+mod tests {
+    use super::*;
+
+    /// spec 015 FR65: what an image says of its own names is what the loader finds by them, in the system's own images, which lie in one file that has them all, and in
+    /// one of a file of its own; and the filter that's made of them lets each of them pass and few others.
+    #[test]
+    fn an_image_s_own_names_say_what_the_loader_does() {
+        // (one that no program here is linked with)
+        let handle = load(c"/usr/lib/libz.1.dylib", true).expect("macOS has it");
+        let (mut images, mut names, mut asked) = (0, 0, 0);
+        for object in objects() {
+            let held = object.hold().expect("it is loaded");
+            // SAFETY: held.
+            let Some(tree) = (unsafe { macho::names(object.base) }) else {
+                continue;
+            };
+            let filter = held.filter(&object).expect("a whole tree");
+            let all = trie::tests::names(tree).expect("a whole tree");
+            images += 1;
+            for name in &all {
+                // (the linker's line before each that C can say)
+                let Some(name) = name.strip_prefix(b"_") else {
+                    continue;
+                };
+                assert!(filter.lets(name), "{object:?}: {name:?}");
+                match tree.find(name) {
+                    Some(trie::Export::At(far)) => {
+                        let (its, at) = (CString::new(name).unwrap(), object.base + far as usize);
+                        // (one that may be in several images is the first one's for the loader)
+                        let found = held.symbol(&its).addr();
+                        assert!(found == at || !object.has(found), "{its:?} of {object:?}");
+                        names += usize::from(found == at);
+                    }
+                    Some(trie::Export::OnlyTheLoaderKnows) => asked += 1,
+                    None => panic!("{name:?} of {object:?}"),
+                }
+            }
+            let nobody_s = |i: &u32| format!("no_such_name_{i}");
+            let lets = (0..1000).filter(|i| filter.lets(nobody_s(i).as_bytes()));
+            assert!(lets.count() < 100, "{object:?}");
+            assert_eq!(tree.find(nobody_s(&1).as_bytes()), None);
+        }
+        let all = objects();
+        let z = all.iter().find(|o| o.path().ends_with("libz.1.dylib"));
+        let held = z.unwrap().hold().unwrap();
+        assert!(held.filter(z.unwrap()).unwrap().lets(b"inflate"));
+        println!("{images} images, {names} names, {asked} that only the loader knows");
+        assert!(
+            images > 20 && names > 5000,
+            "{images} images, {names} names"
+        );
+        // SAFETY: the handle that was opened.
+        unsafe { libc::dlclose(handle) };
+    }
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
@@ -1984,9 +2154,13 @@ mod tests {
             let held = object.hold().unwrap();
             let defines = held.defines(object).unwrap();
             assert!(defines.len() > 5, "{name}");
+            let filter = held.filter(object).unwrap();
             for (of, at) in &defines {
                 assert_eq!(*at, held.symbol(of).addr(), "{of:?} in {name}");
+                assert!(filter.lets(of.to_bytes()), "{of:?} in {name}");
             }
+            let nobody_s = |i: &u32| filter.lets(format!("no_such_name_{i}").as_bytes());
+            assert!((0..1000).filter(nobody_s).count() < 100, "{name}");
             let its = held.symbol(&defines[1].0);
             // SAFETY: a module's base, and a number that one of its names has.
             let second =

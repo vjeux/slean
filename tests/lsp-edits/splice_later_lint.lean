@@ -72,7 +72,7 @@ theorem t3 (n : Nat) : g n + 1 = n + 2 := rfl
 theorem t4 (n : Nat) : g (g n) = n + 2 := rfl
 
 example : g (g 3) = 5 := by decide
--- lsp-edits: next version, answered fast, spliced 1
+-- lsp-edits: next version, answered fast, spliced 6
 -- spec 043 FR12: a later command with a linter message (no docstring) does not keep the
 -- language server from splicing an edit that moves bytes or lines: only a batch run writing an
 -- `.olean` records lints, and the language server's spliced syntax is moved. A deprecation's

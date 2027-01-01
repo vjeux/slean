@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use slean_base::mem::for_the_process;
 use slean_base::sync::OnceLock;
 
-use crate::code::{Body, Code, Ex, FxMap, FxSet, HERE, name_of};
+use crate::code::{Body, Code, Ex, FxMap, FxSet, HERE, Op, name_of};
 use crate::jit::JitEnv;
 use crate::name::{Name, Owner};
 use crate::types::*;
@@ -112,22 +112,25 @@ const MOST: usize = 4096;
 const LOOK: u64 = 160;
 const MEET: u64 = 16;
 
-/// What a body names, each name as the function that it means there, and whether it applies an object.
+/// What a body names, each name as the function that it means there, whether it applies an object, and whether it makes a place, of which it tells each time
+/// ([`crate::places::makes_one`]).
 #[derive(Default, Debug)]
 struct Does {
     calls: Vec<Name>,
     closes: Vec<Name>,
     applies: bool,
+    makes_a_place: bool,
 }
 
 impl Does {
     /// Of a body that the interpreter runs: the names in it are the functions already.
     fn of_code(b: &Body) -> Does {
         let mut does = Does::default();
-        b.for_each(&mut |e| match e {
-            Ex::Fap(f, ..) | Ex::Const(f) => does.calls.push(name_of(*f).clone()),
-            Ex::Pap(f, _) => does.closes.push(name_of(*f).clone()),
-            Ex::Ap(..) => does.applies = true,
+        b.for_each_op(&mut |op| match op {
+            Op::Let(_, _, Ex::Fap(f, ..) | Ex::Const(f)) => does.calls.push(name_of(*f).clone()),
+            Op::Let(_, _, Ex::Pap(f, _)) => does.closes.push(name_of(*f).clone()),
+            Op::Let(_, _, Ex::Ap(..)) => does.applies = true,
+            Op::PlaceMade => does.makes_a_place = true,
             _ => {}
         });
         does
@@ -139,6 +142,9 @@ impl Does {
                 Instr::Vdecl(_, _, Expr::Fap(f, _)) => to.calls.push(f.used_by(whose)),
                 Instr::Vdecl(_, _, Expr::Pap(f, _)) => to.closes.push(f.used_by(whose)),
                 Instr::Vdecl(_, _, Expr::Ap(..)) => to.applies = true,
+                Instr::Vdecl(_, _, Expr::Ctor(c, _) | Expr::Reuse(_, c, ..)) => {
+                    to.makes_a_place |= crate::places::makes_one(c);
+                }
                 Instr::Jdecl(_, _, b) => Does::of(b, whose, to),
                 _ => {}
             }
@@ -361,6 +367,9 @@ fn work_out(env: &dyn JitEnv, c: &Name, most: u64) -> Option<(Gives, Option<Name
             Is::Same => {}
             Is::RunsClosures => applies = true,
             Is::Other => return Some((Gives::Another, Some(f))),
+            Is::Constant(does) | Is::Function(does) if does.makes_a_place => {
+                return Some((Gives::Another, Some(f)));
+            }
             Is::Constant(does) | Is::Function(does) => {
                 applies |= does.applies;
                 todo.extend(does.calls.iter().cloned());
@@ -591,6 +600,17 @@ mod tests {
         let number = || Expr::Lit(LitVal::Num(Nat::Small(3)), LitObj::default());
         let closes = |f: &str| Expr::Pap(name(f), vec![]);
         let runs = || Expr::Ap(1, vec![Arg::Erased]);
+        crate::places::watch(|| (), || ());
+        let a_place = || {
+            let position = CtorInfo {
+                name: name("Lean.Position.mk"),
+                cidx: 0,
+                size: 2,
+                usize: 0,
+                ssize: 0,
+            };
+            Expr::Ctor(position, vec![Arg::Var(1), Arg::Var(1)])
+        };
         let decls = [
             of_c("get", "lean_st_ref_get"),
             of_c("append", "lean_string_append"),
@@ -602,6 +622,9 @@ mod tests {
             decl("f", 1, vec![calls("get")]),
             decl("f._boxed", 1, vec![calls("f")]),
             decl("calls_f", 0, vec![calls("f")]),
+            // (each time that somebody makes a place he tells of it: spec 043 FR30)
+            decl("place", 0, vec![number(), a_place()]),
+            decl("reads_a_place", 0, vec![calls("place")]),
             // (it holds the closure, and whoever has the constant can run it)
             decl("holds_f", 0, vec![closes("f._boxed")]),
             decl("runs_f", 0, vec![closes("f"), runs()]),
@@ -633,6 +656,8 @@ mod tests {
             "reads",
             "reads_one_that_reads",
             "calls_f",
+            "place",
+            "reads_a_place",
             "holds_f",
             "runs_f",
             "may_run_f",
@@ -643,6 +668,8 @@ mod tests {
             "reads",
             "reads_one_that_reads",
             "calls_f",
+            "place",
+            "reads_a_place",
             "runs_f",
             "may_run_f",
             "missing",

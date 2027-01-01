@@ -1276,6 +1276,7 @@ dependencies = [
  "slean-pack",
  "slean-rt",
  "slean-rt-core",
+ "slean-test-env",
 ]
 
 [[package]]

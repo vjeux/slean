@@ -1,6 +1,6 @@
 //! Step 188 (spec 017 FR102): a module's setup, which names every module below it with its files, stays in no file. Every way in which a build runs a module, and the code of one: in Lake's own process,
 //! in one of its own from the start, in one that it turns out to need, in a worker, ahead of its turn, and once more for its C alone. Each module says which setup files are there while
-//! it runs, but for the one ahead of its turn, none of whose own code runs then. A setup that Lean can't read back is refused as by stock Lean. Where stock Lake has one on purpose, slean has it, too: of a module that fails, whose command Lake shows; where a lakefile asks for the file; and where the modules are Lean's files.
+//! it runs, but for the one ahead of its turn, none of whose own code runs then. A setup that Lean can't read back is refused as by stock Lean, and one that it reads otherwise is that other one. Where stock Lake has one on purpose, slean has it, too: of a module that fails, whose command Lake shows; where a lakefile asks for the file; and where the modules are Lean's files.
 
 use super::{Outcome, REFERENCE, run_in, write};
 use std::path::{Path, PathBuf};
@@ -37,6 +37,8 @@ lean_lib Odd where
 lean_lib OddApart where
   globs := #[.submodules `OddApart]
   moreLeanArgs := #[\"--tstack=2097152\"]
+lean_lib Reread where
+  globs := #[.submodules `Reread]
 target own pkg : Unit := Job.async do
   let dir := pkg.buildDir / \"ir\"
   let setup : Lean.ModuleSetup :=
@@ -105,6 +107,9 @@ const WRONG: [&str; 2] = ["Wrong", "WrongApart"];
 /// Libraries with a module [`UNREAD`], whose name Lean doesn't read back from its setup's text: in Lake's process, and in one of its own.
 const ODD: [&str; 2] = ["Odd", "OddApart"];
 const UNREAD: &str = "a»b";
+
+/// A module whose name Lean reads from its setup's text as another one, with a part more.
+const REREAD: &str = "Reread/a.b/_inaccessible.lean";
 
 /// The module whose `:c` runs its `lean` once more, for the C alone: one that came in an archive, whose C is nobody's (spec 031 FR18).
 const DEP: &str = "def dep : Nat := 1\n";
@@ -182,6 +187,9 @@ fn made<'a>(ws: PathBuf, lake: &'a Path, env: &[(&'a str, &'a str)]) -> Result<S
     for name in ODD {
         side.write(&format!("{name}/{UNREAD}.lean"), "def odd : Nat := 1\n")?;
     }
+    let parts = "#eval show Lean.Elab.Command.CommandElabM Unit from do
+  Lean.logInfo s!\"{(← Lean.getEnv).mainModule.getNumParts} parts\"\n";
+    side.write(REREAD, &format!("import Lean.Elab.Command\n{parts}"))?;
     let dep = "name = \"dep\"\n[[lean_lib]]\nname = \"Dep\"\n";
     side.write("dep/lakefile.toml", dep)?;
     side.write("dep/lean-toolchain", crate::util::TOOLCHAIN_FILE)?;
@@ -345,6 +353,18 @@ pub(super) fn wrong(
     let right = refusals(&stock)?;
     let right: Vec<&str> = right.iter().map(|l| &**l).collect();
     is("setups that can't be read back", refusals(&side)?, &right);
+    let parts = |side: &Side<'_>| -> Result<Vec<String>, String> {
+        let said = side.built(&["build", "Reread"])?;
+        let all = said.lines().filter(|l| l.contains(" parts"));
+        Ok(all.map(String::from).collect())
+    };
+    let right = parts(&stock)?;
+    if !matches!(&right[..], [one] if one.contains("4 parts")) {
+        return Err(format!(
+            "stock Lake: {right:?}, where a name of three parts is read as one of four"
+        ));
+    }
+    is("a setup that reads otherwise", parts(&side)?, &[&*right[0]]);
     // What stock Lake has left goes as slean makes the module.
     let mut by_stock = made(scratch.join("after-stock"), lake, &[sysroot, REFERENCE])?;
     by_stock.built(&["build", "Here"])?;

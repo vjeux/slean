@@ -32,6 +32,8 @@ pub(crate) fn has_the_list_of(root: &Path, commit: &str) -> Result<(), String> {
 struct ByHand<'a> {
     lean: &'a str,
     seed: u64,
+    /// The first words of the check's line in the table, whole: several checks ask one number, and name their cases alike (`plan 20`).
+    check: &'a str,
     /// As the run called it, or `-` for what it had no name for.
     case: &'a str,
 }
@@ -45,15 +47,28 @@ fn by_hand(text: &str) -> Result<Vec<ByHand<'_>>, String> {
 
 impl<'a> ByHand<'a> {
     fn of(line: &'a str) -> Result<ByHand<'a>, String> {
-        let bad = || format!("answered-by-hand.txt: not `LEAN NUMBER CASE  # why`: {line}");
+        let bad = || format!("answered-by-hand.txt: not `LEAN NUMBER [CHECK] CASE  # why`: {line}");
         let (what, why) = line.split_once("  # ").ok_or_else(bad)?;
         let (lean, what) = what.split_once(' ').ok_or_else(bad)?;
-        let (seed, case) = what.split_once(' ').ok_or_else(bad)?;
+        let (seed, what) = what.split_once(" [").ok_or_else(bad)?;
+        let (check, case) = what.split_once("] ").ok_or_else(bad)?;
         let seed = seed.parse().map_err(|_| bad())?;
-        match case.trim().is_empty() || why.trim().is_empty() {
+        let words = [check, case, why];
+        match words.iter().any(|w| w.trim().is_empty()) {
             true => Err(bad()),
-            false => Ok(ByHand { lean, seed, case }),
+            false => Ok(ByHand {
+                lean,
+                seed,
+                check,
+                case,
+            }),
         }
+    }
+
+    /// Whether it's of the check whose line in the table is `row`.
+    fn is_of(&self, row: &str) -> bool {
+        let rest = row.strip_prefix(self.check);
+        rest.is_some_and(|r| r.is_empty() || r.starts_with(' '))
     }
 }
 
@@ -66,36 +81,37 @@ const TWINS: [&str; 2] = [
     slean_base::lean_release::ANSWERS_AS,
 ];
 
-/// What `by_hand` doesn't answer of what `found` says was wrong with its random numbers on Lean `lean`: the cases, and whether there's something
+/// What `by_hand` doesn't answer of what `found` says the check `row` was wrong in with its random numbers on Lean `lean`: the cases, and whether there's something
 /// beside them that has no name. A line of one of `twins` stands for the other, too.
 fn left<'f>(
     by_hand: &[ByHand],
     twins: [&str; 2],
     lean: &str,
-    found: &'f Found,
+    (row, found): (&str, &'f Found),
 ) -> (Vec<&'f String>, bool) {
     let is_of = |line: &str| line == lean || twins.contains(&line) && twins.contains(&lean);
-    let is_by_hand = |case: &str| {
-        let mut lines = by_hand.iter();
-        lines.any(|l| is_of(l.lean) && Some(l.seed) == found.seed && is_part(l.case, case))
-    };
+    let its: Vec<&ByHand> = (by_hand.iter())
+        .filter(|l| is_of(l.lean) && Some(l.seed) == found.seed && l.is_of(row))
+        .collect();
+    let is_by_hand = |case: &str| its.iter().any(|l| is_part(l.case, case));
     let (mut wrong, has_no_name) = found.wrong();
     wrong.retain(|case| !is_by_hand(case));
     (wrong, has_no_name && !is_by_hand("-"))
 }
 
-/// Whether [`BY_HAND`] answers all that `found` says was wrong with its random numbers.
-pub(super) fn is_by_hand(found: &Found) -> bool {
+/// Whether [`BY_HAND`] answers all that `found` says the check `row` was wrong in with its random numbers.
+pub(super) fn is_by_hand(row: &str, found: &Found) -> bool {
     let lean = slean_base::lean_release::VERSION;
-    by_hand(BY_HAND).is_ok_and(|lines| left(&lines, TWINS, lean, found) == (vec![], false))
+    let of = (row, found);
+    by_hand(BY_HAND).is_ok_and(|lines| left(&lines, TWINS, lean, of) == (vec![], false))
 }
 
-/// The first case of [`BY_HAND`] that has a name, of this version of Lean: its number, and that name.
+/// The first case of [`BY_HAND`] that has a name, of this version of Lean: its number, its check, and that name.
 #[cfg(test)]
-pub(super) fn one_by_hand() -> Option<(u64, &'static str)> {
+pub(super) fn one_by_hand() -> Option<(u64, &'static str, &'static str)> {
     let mut lines = by_hand(BY_HAND).unwrap().into_iter();
     let line = lines.find(|l| l.lean == slean_base::lean_release::VERSION && l.case != "-")?;
-    Some((line.seed, line.case))
+    Some((line.seed, line.check, line.case))
 }
 
 /// The records in the directories `dirs`. (One that nobody can read may be the one that says it.)
@@ -158,7 +174,7 @@ impl<'a> Run<'a> {
     /// Why nothing answers this run, one that was wrong: neither one of `right`, those that were right on the release's programs, nor a line of
     /// `by_hand`.
     fn lacks(&self, right: &[Run], by_hand: &[ByHand]) -> Option<String> {
-        let (left, has_no_name) = left(by_hand, TWINS, &self.of.lean, self.found);
+        let (left, has_no_name) = left(by_hand, TWINS, &self.of.lean, (self.row, self.found));
         if left.is_empty() && !has_no_name {
             return None;
         }
@@ -417,11 +433,12 @@ mod tests {
     const LEAN: &str = slean_base::lean_release::VERSION;
     const ROW: &str = "mutant-fuzz --seed {seed}";
 
-    /// spec 004 FR93: a line answers the case that it names, of that number, on that version of Lean: no other case beside it, and what has no name
-    /// only by a line that says so.
+    /// spec 004 FR93: a line answers the case that it names, of that number and that check, on that version of Lean: no other case beside it, none of
+    /// another check that calls its cases alike, and what has no name only by a line that says so.
     #[test]
     fn a_line_answers_its_own_case_alone() {
-        let lines = by_hand("4.0.0 7 a.lean 12  # why\n4.0.0 8 -  # why\n").unwrap();
+        let list = "4.0.0 7 [a check] a.lean 12  # why\n4.0.0 8 [a check] -  # why\n";
+        let lines = by_hand(list).unwrap();
         let found = |seed: u64, wrong: &[&str], said: &str| Found {
             right: false,
             said: said.into(),
@@ -435,8 +452,10 @@ mod tests {
                 left_out: Default::default(),
             }),
         };
-        let of =
-            |twins, lean: &str, found: &Found| left(&lines, twins, lean, found) == (vec![], false);
+        let by = |twins, lean: &str, row: &str, found: &Found| {
+            left(&lines, twins, lean, (row, found)) == (vec![], false)
+        };
+        let of = |twins, lean: &str, found: &Found| by(twins, lean, "a check --seed {seed}", found);
         let answered = |lean: &str, found: &Found| of(["4.9.0"; 2], lean, found);
         assert!(answered("4.0.0", &found(7, &["a.lean 12"], "1 differs")));
         assert!(!answered(
@@ -452,7 +471,14 @@ mod tests {
         let one = found(7, &["a.lean 12"], "1 differs");
         assert!(of(["4.0.1", "4.0.0"], "4.0.1", &one) && of(["4.0.0", "4.0.1"], "4.0.1", &one));
         assert!(!of(["4.0.1", "4.0.0"], "4.0.2", &one) && !of(["4.0.1", "4.0.2"], "4.0.1", &one));
-        assert!(answered("4.0.0", &found(8, &[], "it ended")));
+        let crash = found(8, &[], "it ended");
+        assert!(answered("4.0.0", &crash));
+        // (the same number, asked by others)
+        for row in ["a checker", "a", "another check"] {
+            let answers = |f: &Found| by(["4.9.0"; 2], "4.0.0", row, f);
+            assert!(!answers(&one) && !answers(&crash), "{row}");
+        }
+        assert!(by(["4.9.0"; 2], "4.0.0", "a check", &one));
     }
 
     /// The records of a test's repository.
@@ -645,7 +671,7 @@ mod tests {
         assert_eq!(has_the_list_of(&w, "HEAD"), Ok(()));
         r.commit(
             list,
-            &format!("{BY_HAND}4.1.0 7 a.lean  # the same\n"),
+            &format!("{BY_HAND}4.1.0 7 [a check] a.lean  # the same\n"),
             "a line more",
         );
         let e = has_the_list_of(&w, "HEAD").unwrap_err();
@@ -656,22 +682,29 @@ mod tests {
     /// spec 004 FR93: a line of the list answers one case of one number on one version of Lean, or, with `-`, what a run had no name for.
     #[test]
     fn a_case_that_somebody_looked_at_is_answered() {
-        by_hand(BY_HAND).unwrap();
+        for line in by_hand(BY_HAND).unwrap() {
+            // (also one that this version of Lean doesn't ask: `main`'s lines come with each merge)
+            let is_there = super::super::TABLE.iter().any(|(row, _)| line.is_of(row));
+            assert!(is_there, "no check of the table begins so: {}", line.check);
+        }
         let line = |text| by_hand(text).map(|mut l| l.remove(0));
         let of = ByHand {
             lean: "4.1.0",
             seed: 7,
+            check: "oracle a",
             case: "a.lean 3",
         };
         assert_eq!(
-            line("# a word\n\n4.1.0 7 a.lean 3  # the same without a limit, x\n"),
+            line("# a word\n\n4.1.0 7 [oracle a] a.lean 3  # the same without a limit, x\n"),
             Ok(of)
         );
         for bad in [
-            "4.1.0 7 a.lean 3",
-            "4.1.0 7  # x",
-            "4.1.0 x a.lean  # x",
-            "4.1.0 7 a.lean  # ",
+            "4.1.0 7 [a] a.lean 3",
+            "4.1.0 7 a.lean 3  # x",
+            "4.1.0 7 [a]  # x",
+            "4.1.0 7 [] a.lean  # x",
+            "4.1.0 x [a] a.lean  # x",
+            "4.1.0 7 [a] a.lean  # ",
         ] {
             assert!(by_hand(bad).is_err(), "{bad}");
         }
@@ -706,11 +739,13 @@ mod tests {
             found("x", &["a.lean 3", "b.lean 4"]),
         );
         let crash = found("2 process(es) crashed, the first: x", &["a.lean 3"]);
-        let a = "4.1.0 7 a.lean 3  # x\n";
+        let a = "4.1.0 7 [mutant-fuzz] a.lean 3  # x\n";
         assert!(is_answered(a, "4.1.0", &one) && !is_answered(a, "4.2.0", &one));
-        assert!(!is_answered("4.1.0 8 a.lean 3  # x\n", "4.1.0", &one));
+        let other = |line| !is_answered(line, "4.1.0", &one);
+        assert!(other("4.1.0 8 [mutant-fuzz] a.lean 3  # x\n"));
+        assert!(other("4.1.0 7 [oracle mutant-fuzz] a.lean 3  # x\n"));
         assert!(!is_answered(a, "4.1.0", &two) && !is_answered(a, "4.1.0", &crash));
-        let more = |line: &str| format!("{a}4.1.0 7 {line}  # x\n");
+        let more = |line: &str| format!("{a}4.1.0 7 [mutant-fuzz] {line}  # x\n");
         assert!(is_answered(&more("b.lean"), "4.1.0", &two));
         assert!(is_answered(&more("-"), "4.1.0", &crash));
         assert!(!is_answered(a, "4.1.0", &found("killed after 3000 s", &[])));
