@@ -1,18 +1,4 @@
-before	76308b5e8cd8d2d4316d214cc4700e85db38d432
-engines/slean-driver/src/verify_batch.rs	-	a84ce2c4a245	meant: `slean verify-batch` is `slean check` now (4de6a005be); this version's one line of it, the place where `parseHeader` begins, is in `check.rs` (`Read::of`)
-ports/slean-lean/src/elab/frontend/snapshot.rs	-	3fcc97efb0d8	meant: moved to `ports/slean-reuse/src/snapshot.rs` (7af4af724d), with this version's `const_trie::Taken`
-ports/slean-lean/src/reuse/rebase.rs	-	0962e28d281c	meant: moved to `ports/slean-reuse/src/rebase.rs`, with this version's `DeclValueInfo`
-engines/slean-rt-core/src/io.rs	_fdopen	dc31bd9108cd	meant: `_fdopen` is `libc`'s now (`stream_over`)
-engines/slean-rt-core/src/process.rs	program_files	f3f0e0a8d71e	moved by the lines before it: `program_files`, `fork_child` and `spawn_error` are there as they were, but that a child gets the build's table (`keeps`)
-engines/slean-rt-core/src/process.rs	spawn	07dc89cbbfca	moved by the lines before it: the child is started as before, but that it gets the build's table (`keeps`)
-engines/slean-rt-core/src/process.rs	spawn	527e822cbea7	meant: a child's ends of the pipes become handles by `io::handle_of`, as on `main` (3f84ad13c1)
-engines/slean-rt-core/src/process.rs	spawn	c69e8e03d936	the same
-engines/slean-rt-core/src/process.rs	_fdopen	161966981698	the same function without one `unsafe` around all of it; what it does is as before, and a session's own streams are the child's (3f84ad13c1)
-engines/slean-rt-core/src/process.rs	_fdopen	72b3170a8493	the same
-engines/slean-rt-core/src/process.rs	_fdopen	53b3ee90cc99	the same: a pipe for which the C library has no room is as none (`handle_of`)
-engines/slean-rt-core/src/process.rs	_fdopen	82261904fade	the same: the three handles by `handle_of`, then `Proc::watched`
-engines/slean-rt-core/src/uv/sys.rs	get_process_title	01c15beb3307	the same rule, only the title is the session's own now (80bfc4b34c); and v4.37 has no 512 bytes in `system.rs`' `title` either
-ports/slean-ir-capi/src/lib.rs	imports	e358456ba398	meant: `main`'s way to what an import's modules are, by `sees_imports` (4ea8b53711), without the parsers' places, which this version hasn't got
-ports/slean-lean/src/env/environment.rs	modify_state_core_slow	5b7fbd862ee2	meant: the same panic, at this version's line 1687, in `bumped` (d227852138)
-ports/slean-lean/src/env/scoped_env_extension.rs	modify_scopes	343f2c8f3823	meant: a scope's operation goes by `modify_local`, which logs nothing, as `.unlogged` did (d227852138)
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	0605cedfb131	meant: the same lines, over a setup that has its type since `f7dd136682` (`of_lean` gives it)
+before	7532d51219bf1dbd59093118f0532c82c45d7c04
+engines/slean-base/src/env.rs	DEBUG_FLAGS	6bc0ef99140f	meant: modules stay on 4.37, too, since spec 043's FR34 is on here, so the help of `all-again` no longer says that none does
+ports/slean-lake/src/build/kept.rs	is_on	ff67ac54e1c9	meant: spec 043's FR34 is on for 4.37, too: what a run asked of this version's tree of constants is noted now
+ports/slean-lean/src/meta/whnf.rs	to_ctor_if_lit	51ccbf57dc61	meant: `get_structural_rec_arg_pos_q`, which stood after it, is gone; nothing called it since the ports went onto the functions themselves
