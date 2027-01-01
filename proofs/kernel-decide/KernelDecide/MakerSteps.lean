@@ -170,7 +170,7 @@ inductive MStep (E : World O) (named : List Nat) : Look_ → List Frame → Slot
   | var {i env ctx S s} (h : slotOf named env i = some s) : MStep E named (.term (.bvar i) env) ctx S (.slot s) ctx S
   | proj {s i x env ctx S} : MStep E named (.term (.proj s i x) env) ctx S (.term x env) (.proj s i :: ctx) S
   /-- The field of a constructor that stands there, if it's one of the type that the projection says. -/
-  | field {s t i ctx S c its S' x np nf} (h : AsCon E named S s c its S') (ctor : E.ctor c = some (t, np, nf)) (at_ : its[i]? = some x) :
+  | field {s t i ctx S c its S' x np nf} (h : AsCon E named S s c its S') (ctor : E.ctor c = some (t, np, nf)) (nq : t ≠ E.quotient) (at_ : its[i]? = some x) :
       MStep E named (.slot s) (.proj t i :: ctx) S (.slot x) ctx S'
   /-- A definition that's a field of its last argument and nothing else. -/
   | projection {c ls v k t i env ctx S last} (value : E.value c ls = some v) (cl : v.Closed) (u : Under k v (.proj t i (.bvar 0))) (l : (argsOf ctx).1[k - 1]? = some last)

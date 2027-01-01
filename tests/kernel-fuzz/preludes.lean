@@ -7,7 +7,7 @@ soundness-redteam, who found with them that slean's kernel took every text for t
 through.)
 
 A prelude is drawn first: `Bool`, `List` and `String` with their constructors in any order and with others beside them, what `String.ofList` gives for some
-characters (another text's literal among that), and functions over these and over nested, mutual and indexed types and types in several universes. Then `EACH` closed `Bool`s are drawn: recursors,
+characters (another text's literal among that), and functions over these and over nested, mutual and indexed types, quotients and types in several universes. Then `EACH` closed `Bool`s are drawn: recursors,
 casts along equations that hold and such that are only said to (by an axiom), fields, `let`s, texts and numbers around the places where one no longer fits into a
 machine's word. A case is one of them: its number divided by `EACH` is its prelude's. Asked is whether it equals `true` by `rfl`, and whether its negation does:
 `1` for yes, `0` for no. `aside`: it came to a limit, and these aren't the same on both sides.
@@ -36,6 +36,12 @@ structure G where
   mostlyTexts : Bool := false
 
 abbrev M := StateRefT G MetaM
+
+/-- The quotient of `a` by a relation that no two of it have: every function can be asked for it. -/
+def quotientOf (u : Level) (a : Expr) : Expr := mkApp2 (mkConst `Quot [u]) a (mkApp (mkConst `never [u]) a)
+/-- The type that a quotient is one of. -/
+def isQuotient (goal : Expr) : Option Expr := if goal.isAppOfArity `Quot 2 then some goal.appFn!.appArg! else none
+def quotientMade (goal a : Expr) : Expr := mkAppN (mkConst `Quot.mk goal.getAppFn.constLevels!) (goal.getAppArgs.push a)
 
 def rnd (k : Nat) : M Nat := do
   let g ← get
@@ -88,6 +94,7 @@ partial def small (goal : Expr) (deep : Nat := 8) : M Expr := do
     | (f, some a) => return mkApp f (← small a (deep - 1))
   if goal.isConstOf `Nat then return mkRawNatLit (← number)
   if goal.isConstOf `String && (← get).texts then return mkStrLit (← text)
+  if let some a := isQuotient goal then return quotientMade goal (← small a (deep - 1))
   let iv ← getConstInfoInduct goal.getAppFn.constName!
   let mut soon := #[]
   let mut later := #[]
@@ -131,9 +138,10 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
     return ← withLocalDecl n bi d fun x => do mkLambdaFVars #[x] (← gen (b.instantiate1 x) fuel)
   if goal.isAppOfArity `Eq 3 then return ← proof goal
   let less + 1 := fuel | small goal
-  match ← rnd 20 with
+  match ← rnd 21 with
   | 0 => small goal
   | 1 | 2 | 3 =>
+    if let some a := isQuotient goal then return quotientMade goal (← gen a less)
     if goal.isConstOf `Nat || goal.isConstOf `String && (← oneIn 2) then return ← small goal
     let iv ← getConstInfoInduct goal.getAppFn.constName!
     for _ in [0:4] do
@@ -215,13 +223,20 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
           let y ← if count then pure (mkRawNatLit (← rnd 70)) else gen (mkConst `Nat) less
           return mkApp2 (mkConst n) (← gen (mkConst `Nat) less) y
     ofRec goal less
+  | 20 =>
+    -- a function of what a quotient was made of, often of its own type: then no type shows whether anybody asked it
+    let a ← if ← oneIn 2 then pure goal else pick (← get).inductives
+    let (u, v) := (← getLevel a, ← getLevel goal)
+    let f ← gen (.forallE `z a goal .default) less
+    return mkAppN (mkConst `Quot.lift [u, v]) #[a, mkApp (mkConst `never [u]) a, goal, f, mkApp3 (mkConst `neverTwo [u, v]) a goal f, ← gen (quotientOf u a) less]
   | _ => match ← ofPool goal less with
     | some e => return e
     | none => ofRec goal less
 
-/-- A constant with arguments, as many as it takes for this type. -/
-partial def ofPool (goal : Expr) (fuel : Nat) : M (Option Expr) := do
-  let pool := (← get).pool
+/-- A constant with arguments, as many as it takes for this type; one of these, if there are any. -/
+partial def ofPool (goal : Expr) (fuel : Nat) (these : Array (Expr × Expr) := #[]) : M (Option Expr) := do
+  let all := (← get).pool
+  let pool := if these.isEmpty then all else these
   if pool.isEmpty then return none
   for _ in [0:6] do
     let (c, type) ← pick pool
@@ -300,6 +315,11 @@ inductive True : Prop where | intro : True
 inductive Eq {α : Sort u} : α → α → Prop where | refl (a : α) : Eq a a
 axiom eqAx {α : Sort u} (a : α) : Eq a a
 theorem eqTh {α : Sort u} (a : α) : Eq a a := Eq.refl a
+init_quot
+noncomputable def never {α : Sort u} (_ _ : α) : Prop := False
+theorem neverTwo {α : Sort u} {β : Sort v} (f : α → β) (a b : α) (h : never a b) : Eq (f a) (f b) := @False.rec.{0} (fun _ => Eq (f a) (f b)) h
+noncomputable def quotOf.{w} {α : Type w} (a : α) : Quot (@never α) := Quot.mk never a
+noncomputable def quotTo.{w, z} {α : Type w} {β : Type z} (f : α → β) (q : Quot (@never α)) : β := Quot.lift f (neverTwo f) q
 inductive List (α : Type u) : Type u where@LIST@
 inductive Char : Type where | mk : Nat → Char | of : Bool → Char
 inductive String : Type where@STRING@
@@ -341,6 +361,16 @@ noncomputable def iter.{w} {α : Type w} (f : α → α) (n : Nat) (x : α) : α
 noncomputable def lift.{w, z} {α : Type w} {β : Type z} (f : α → β) (x : Op α) : Op β := @Op.rec.{z + 1, w} α (fun _ => Op β) Op.none (fun a => Op.some (f a)) x
 noncomputable def there.{w} (n : Nat) : Nat := @Up.rec.{1, 0, w} Nat (fun _ => Nat) (fun k => k) (Up.mk.{0, w} n)
 noncomputable def unitTo.{w} (b : Bool) : Bool := @PU.rec.{1, w} (fun _ => Bool) b PU.unit
+noncomputable def inT3 (b : Bool) : Bool := @T3.rec.{1} (fun _ => Bool) Bool.false b Bool.false T3.y
+noncomputable def inP2 (b : Bool) : Bool := @P2.rec.{1} (fun _ => Bool) (fun _ x => x) (P2.mk three b)
+noncomputable def inOp (b : Bool) : Bool := @Op.rec.{1, 0} Bool (fun _ => Bool) Bool.false (fun x => x) (Op.some b)
+noncomputable def handB (b : Bool) : Bool := b
+axiom jBy : J (handB Bool.true)
+axiom kBy : K2 (handB Bool.true) three
+axiom eqBy : Eq (handB Bool.true) Bool.true
+noncomputable def byJ (b : Bool) : Bool := @J.rec.{1} (fun _ _ => Bool) b Bool.true jBy
+noncomputable def byK2 (b : Bool) : Bool := @K2.rec.{1} (fun _ _ _ => Bool) b Bool.true three kBy
+noncomputable def byEq (b : Bool) : Bool := @Eq.rec.{1, 1} Bool Bool.true (fun _ _ => Bool) b Bool.true eqBy
 noncomputable def Fam (b : Bool) : Type := @Bool.rec.{2} (fun _ => Type) @FAM@ b
 noncomputable def not_ (b : Bool) : Bool := @Bool.rec.{1} (fun _ => Bool) @NOT@ b
 noncomputable def skipB (_ : Bool) (n : Nat) : Nat := n
@@ -394,11 +424,13 @@ def binderType : Expr → Nat → Option Expr
   | .forallE _ _ b _, k + 1 => binderType b k
   | _, _ => none
 
+/-- (slean's kernel has literals, and computes with them, only where these are of Lean's shape: spec 014 FR20) -/
+def isLeans (n : Name) : Bool := #[`Bool, `Nat, `String, `Char, `List].contains n
+
 /-- The constant `k` of these changed, as a wrong import may have it. (Each type still has its constructors: without them nobody reads the import. `gone`: a type
 may be missing by itself, or be one that nobody has.) -/
 def change (all : Array ConstantInfo) (k : Nat) (gone : Bool) : M (Array ConstantInfo) := do
-  -- (slean's kernel has literals, and computes with them, only where these are of Lean's shape: spec 014 FR20)
-  let isLeans (n : Name) := gone && #[`Bool, `Nat, `String, `Char, `List].contains n
+  let isLeans (n : Name) := gone && isLeans n
   let c := all[k]!
   let ctors := all.filterMap fun | .ctorInfo v => some v.name | _ => none
   let near (n : Nat) : M Nat := pick #[n + 1, n - 1, 0, 1, 2]
@@ -459,6 +491,11 @@ def change (all : Array ConstantInfo) (k : Nat) (gone : Bool) : M (Array Constan
     -- one that says something else: its type is another one's
     let o ← pick (all.filterMap fun | .axiomInfo w => if w.levelParams == v.levelParams then some w.type else none | _ => none)
     return one (.axiomInfo { v with type := o })
+  | .quotInfo v =>
+    -- (slean's kernel has the quotients' rule for their own constants alone, stock Lean's by their names: spec 014 FR20)
+    if gone then return all
+    let kind ← pick #[.type, .ctor, .lift, .ind]
+    return one (← pick #[.quotInfo { v with kind }, .axiomInfo { v with isUnsafe := false }])
   | _ => return all
 
 /-- What the import `Prelude7` has: the constants of `env`, with `forged` some of them changed (`gone`: `change`). -/
@@ -466,12 +503,42 @@ def constantsOf (env : Environment) (forged gone : Bool) : M (Array ConstantInfo
   let mut its := env.constants.fold (fun (a : Array ConstantInfo) _ c => a.push c) #[]
   its := (its.filter (!·.isUnsafe)).qsort fun a b => a.name.toString < b.name.toString
   if forged then
+    -- a type that's gone, and what makes and takes apart its values isn't; or its recursor says so many minor premises that a function's type stands where its own would
+    if gone && (← oneIn 2) then
+      let t ← pick #[`T3, `P2, `Op, `PU]
+      if ← oneIn 2 then its := its.filter (·.name != t) else
+        its := its.map fun
+          | .recInfo r => if r.name == mkRecName t && r.numMinors > 0 && (binderType r.type (r.getMajorIdx - 1)).any (·.isForall)
+              then .recInfo { r with numMinors := r.numMinors - 1 } else .recInfo r
+          | c => c
+    -- a proof that says that it's one of something else, where a function takes it: that one's value is of no type then
+    if gone && (← oneIn 2) then
+      let p ← pick #[`jBy, `kBy, `eqBy]
+      let no := mkConst `Bool.false
+      let says := match p with
+        | `jBy => mkApp (mkConst `J) no
+        | `kBy => mkApp2 (mkConst `K2) no (mkConst `three)
+        | _ => mkApp3 (mkConst `Eq [1]) (mkConst `Bool) no (mkConst `Bool.true)
+      its := its.map fun
+        | .axiomInfo a => if a.name == p then .axiomInfo { a with type := says } else .axiomInfo a
+        | c => c
     for _ in [0:2 + (← rnd 6)] do
       -- mostly what the kernel's rules look at
       let mut k ← rnd its.size
       for _ in [0:3] do if !(its[k]! matches .recInfo _ | .ctorInfo _) then k ← rnd its.size
       its ← change its k gone
   return its
+
+/-- Of these functions those that take apart a value of a type which `its` hasn't, or by a recursor that says other numbers there, or that take a proof which says something else there, where
+their own types don't show it. -/
+def hidden (env its : Environment) (pool : Array (Expr × Expr)) : Array (Expr × Expr) := pool.filter fun (f, type) =>
+  match env.find? f.getAppFn.constName! with
+  | some (.defnInfo v) => v.value.getUsedConstants.any fun c => match env.find? c, its.find? c with
+    | some (.recInfo r), some (.recInfo r') =>
+      (!its.contains r.getMajorInduct || r'.getMajorIdx != r.getMajorIdx) && !type.getUsedConstants.contains r.getMajorInduct
+    | some (.axiomInfo a), some (.axiomInfo a') => a.type != a'.type
+    | _, _ => false
+  | _ => false
 
 def writeModule (dir : System.FilePath) (name : String) (imports : Array Import) (its : Array ConstantInfo) : IO Unit :=
   saveModuleData (dir / (name ++ ".olean")) (.mkSimple name)
@@ -515,8 +582,10 @@ def functions : Array Expr :=
   #[mkApp2 (mkConst `swap [.zero, l1]) bool (up1 nat), mkApp2 (mkConst `swap [l1, .zero]) (up1 nat) bool, mkApp2 (mkConst `swap [.zero, .zero]) nat text,
     mkApp (mkConst `iter [.zero]) nat, mkApp (mkConst `iter [.zero]) bool, mkApp (mkConst `iter [l1]) (up1 nat), mkApp (mkConst `iter [.zero]) text,
     mkApp2 (mkConst `lift [.zero, l1]) (mkApp2 (mkConst `Pr [.zero, .zero]) text nat) (up1 bool), mkApp2 (mkConst `lift [l1, l1]) (up1 bool) (up1 bool),
-    mkConst `there [.zero], mkConst `there [l1], mkConst `unitTo [.zero], mkConst `unitTo [l1], mkConst `unitTo [.succ l1], mkConst `cast_, mkApp (mkConst `castU [.zero]) text,
-    mkApp (mkConst `castU [l1]) (up1 nat), mkConst `String.ofList, mkConst `Char.ofNat]
+    mkConst `there [.zero], mkConst `there [l1], mkConst `unitTo [.zero], mkConst `unitTo [l1], mkConst `unitTo [.succ l1], mkConst `inT3, mkConst `inP2, mkConst `inOp, mkConst `byJ, mkConst `byK2, mkConst `byEq, mkConst `cast_, mkApp (mkConst `castU [.zero]) text,
+    mkApp (mkConst `castU [l1]) (up1 nat), mkConst `String.ofList, mkConst `Char.ofNat, mkApp (mkConst `quotOf [.zero]) nat, mkApp2 (mkConst `Quot.mk [l1]) bool (mkApp (mkConst `never [l1]) bool),
+    mkApp2 (mkConst `quotTo [.zero, .zero]) nat bool, mkApp2 (mkConst `quotTo [.zero, .zero]) bool nat, mkApp2 (mkConst `quotTo [l1, .zero]) (up1 nat) nat,
+    mkApp2 (mkConst `quotTo [.zero, .zero]) nat (quotientOf l1 bool)]
 
 /-- `String.ofList` by how many characters there are: for none, one and more a constructor each, or what the characters behind the first give, or a literal. (The
 kernel takes a literal apart once: one that comes to another literal is no constructor to it.) -/
@@ -564,12 +633,28 @@ def told : M Expr := do
     e := mkApp (mkAppN (mkConst `Bool.rec l) (#[.lam `t bool bool .default] ++ ways.toArray)) e
   return e
 
+/-- A cast along an equation of a text and the constructor that it comes to, or of two texts, as an axiom says it. (Lean's kernel finds the first two equal by their fields, and only where that's
+the type's one constructor; and two texts never, whatever they come to.) -/
+def byTexts : M Expr := do
+  let (string, char) := (c0 `String, c0 `Char)
+  let s ← text
+  let chars := s.toList.foldr (fun c l => mkApp3 (mkConst `List.cons [.zero]) char (mkApp (c0 `Char.ofNat) (mkRawNatLit c.toNat)) l) (mkApp (mkConst `List.nil [.zero]) char)
+  -- (on a thread of its own: the kernel's steps add up over all that a thread asks, as in `says`)
+  let env ← getEnv
+  let come : Unit → Option Expr := fun _ => (Kernel.whnf env {} (mkApp (c0 `String.ofList) chars)).toOption
+  let is := (← IO.wait (Task.spawn come .dedicated)).getD (mkStrLit s)
+  let other ← if ← oneIn 2 then pure is else mkStrLit <$> text
+  let (a, b) := if ← oneIn 2 then (mkStrLit s, other) else (other, mkStrLit s)
+  return mkApp5 (mkConst `castU [.zero]) string a b (mkApp3 (mkConst `anyEq [.succ .zero]) string a b) (c0 (← pick #[`Bool.true, `Bool.false]))
+
 /-- What's behind the prelude's types: what a text is taken apart into, operations on numbers that aren't Lean's, and some functions. -/
 def defineOthers (ops : Bool) : M Unit := do
   let (bool, nat, text, char, chars) := (c0 `Bool, c0 `Nat, c0 `String, c0 `Char, listOf (c0 `Char))
   let texts := (← get).mostlyTexts
   let ground := grounds texts
-  let more := if texts then #[to text bool, to text text] else #[to bool nat, to nat nat, to nat bool, to (to bool bool) bool, to (listOf bool) nat]
+  let quot (a : Expr) := quotientOf (.succ .zero) a
+  let more := if texts then #[to text bool, to text text, quot text] else #[to bool nat, to nat nat, to nat bool, to (to bool bool) bool, to (listOf bool) nat, quot nat, quot bool, quot (quot nat),
+    quotientOf (.succ (.succ .zero)) (up1 nat), to (quot nat) bool, to bool (quot nat)]
   modify fun g => { g with types := ground ++ more, inductives := ground }
   define `Char.ofNat (to nat char) (← gen (to nat char) 2)
   if ← oneIn 3 then modify fun g => { g with texts := true }
@@ -609,13 +694,22 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
       for (n, _) in opNames ++ #[(`Char.ofNat, false), (`String.ofList, false)] ++ (Array.range 6).map fun k => (.mkSimple s!"f{k}", false) do
         if let some (.defnInfo v) := env.find? n then IO.println s!"def {n} : {v.type} := {v.value}"
     let its ← if dir.isNone && forged then some <$> IO.FS.withTempDir fun dir => asImport dir i env true true else pure none
+    let pool := (← get).pool
+    -- (those that take a proof are asked for where it says what it did, too: then a process has seen both)
+    let byProof := pool.filter fun (f, _) => #[`byJ, `byK2, `byEq].contains f.getAppFn.constName!
+    let hidden := (its.map (hidden env · pool ++ byProof)).getD #[]
     let mut asked := #[]
     for k in [0:EACH] do
       -- (nobody learns much from a `Bool` that stands there)
       let mut drawn := none
       for _ in [0:3] do
         if drawn.all (·.isConst) then
-          let one := do if mostlyTexts && (← oneIn 2) then told else gen (c0 `Bool) (3 + (← rnd 3))
+          let one := do
+            if mostlyTexts && (← oneIn 2) then return ← told
+            if ← oneIn (if mostlyTexts then 4 else 16) then return ← byTexts
+            if !hidden.isEmpty && (← oneIn 3) then
+              if let some b ← ofPool (c0 `Bool) 2 hidden then return b
+            gen (c0 `Bool) (3 + (← rnd 3))
           drawn ← try some <$> one catch _ => pure none
       let n := i * EACH + k
       if n < from_ || n ≥ to_ then continue

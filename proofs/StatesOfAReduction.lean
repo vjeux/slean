@@ -78,7 +78,7 @@ The functions that this is about, as they were when it was last read against the
 | `Rest`: a form, a form in full, a type | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_form` | `90485bf6` |
 | the same | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_whnf` | `4f6aa8c0` |
 | the same | `engines/slean-kernel/src/nbe/tables.rs` `Vk::found_type` | `d09e0735` |
-| whose answer counts after such a rest, and the check made again where somebody asks | `engines/slean-kernel/src/nbe/closed.rs` `Vk::with_the_rules` | `fd710936` |
+| whose answer counts after such a rest, and the check made again where somebody asks | `engines/slean-kernel/src/nbe/closed.rs` `Vk::with_the_rules` | `7b454635` |
 -/
 
 set_option linter.unusedSectionVars false

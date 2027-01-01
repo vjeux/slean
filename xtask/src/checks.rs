@@ -4767,8 +4767,12 @@ pub(crate) mod tests {
                     taken += 1;
                     // (a crate's own unit tests are at its end, in a module for them)
                     let before = text[..at].rsplit("#[cfg(test)]").next().unwrap();
-                    let in_a_test =
-                        before.len() < at && before.lines().take(3).any(|l| l.starts_with("mod "));
+                    let begins = |l: &str| {
+                        l.strip_prefix("pub(crate) ")
+                            .unwrap_or(l)
+                            .starts_with("mod ")
+                    };
+                    let in_a_test = before.len() < at && before.lines().take(3).any(begins);
                     assert!(is_built_with(&rel(&is)) || in_a_test, "{file}: {name}");
                     // (a source's tests are part of its text: `same_programs`)
                     let is_text = with.starts_with("include_") && name.ends_with(".rs");

@@ -1,4 +1,4 @@
-import KernelDecide.K
+import KernelDecide.ByValues
 /-!
 # The code of a whole function (`Machine::{make_function, run, choose, ends}`)
 -/
@@ -45,6 +45,10 @@ inductive Code (E : World O) (P : Program Nat O) (terms : Nat → CTm) (fns : Na
   /-- A recursor of `K`'s kind: the rule for its type's first constructor. -/
   | k {c ls env ctx r major d side S p} (rec_ : E.recursor c = some r) (k : r.k = true) (hm : (argsOf ctx).1[r.major]? = some major) (is_ : IsK E named r p.S major d S)
       (ru : IsRule E r c ls d 0 side) (rest : Code E P terms fns named N (.term side []) (wayCtx ctx r []) { p with S := S }) : Code E P terms fns named N (.term (.const c ls) env) ctx p
+  /-- The same where nobody asks the proof for its type: behind comparisons of values. -/
+  | kv {c ls env ctx r major d side p q} (g : E.grounded = true) (rec_ : E.recursor c = some r) (k : r.k = true) (hm : (argsOf ctx).1[r.major]? = some major)
+      (is_ : ByValues E P terms fns named N c ls r ((argsOf ctx).1.take r.major) d p q) (ru : IsRule E r c ls d 0 side) (rest : Code E P terms fns named N (.term side []) (wayCtx ctx r []) q) :
+      Code E P terms fns named N (.term (.const c ls) env) ctx p
   /-- By a number: zero, or the one before it. -/
   | nat {c ls env ctx r major x to z s side0 side1 p q} (rec_ : E.recursor c = some r) (nk : r.k = false) (hm : (argsOf ctx).1[r.major]? = some major)
       (m : Mk E P terms fns named N (.var major x) p q) (at_ins : P.code q.pc = some (.nat x to q.n)) (l : q.n < N) (n0 n1 : Nat) (l0 : q.n < n0) (l1 : q.n < n1)
@@ -220,7 +224,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
       have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by rw [List.take_add_one, hm]; rfl
       rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
       have cf : ∀ a ∈ fs.map (·.1), a.Closed := fun a m => by obtain ⟨b, _, rfl⟩ := List.mem_map.1 m; exact b.2
-      have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D2 s).1) (ps := ps) (fs := fs.map (·.1)) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns f1 i1 s1 (by simp)
+      have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D2 s).1) (ps := ps) (fs := fs.map (·.1)) rec_ nk (by simp; omega) ct (fun _ => lp) ns f1 i1 s1 (by simp)
       have q := Theory.Same.app k0 (.refl _) (hb ▸ em)
       refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D2 _) cp cf) (side_closed cl (slots_closed D2 _) cf)) ?_)
       rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append, hfs]
@@ -257,7 +261,7 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
         have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by rw [List.take_add_one, hm]; rfl
         rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
         have em : T.Same (D' major).1 w := .trans (.symm eu) (.trans (.symm eq) ew)
-        have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns f1 i1 s1 (by simp)
+        have R := Red.rule (E := E) (R := T.eq) (ls := ls) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) ct (fun _ => lp) ns f1 i1 s1 (by simp)
         have q := Theory.Same.app k0 (.refl _) (hb ▸ em)
         refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D' _) cp (slots_closed D' _)) (side_closed cl (slots_closed D' _) (slots_closed D' _))) ?_)
         rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append]
@@ -284,6 +288,31 @@ theorem code_right (ops : OpsRight E P) (types : TypesRight E P) {at_ : Look_} {
       rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
       have R := red (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ls := ls) (by simp; omega) f0 i0 s0
       refine .trans (.step k0 R ⟨Tm.apps_closed (f := .const c ls) trivial (slots_closed D' _), (D' major).2⟩ (Tm.apps_closed cl fun a m => slots_closed D' _ a (List.mem_of_mem_take m))) ?_
+      rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.append_nil]
+      exact .refl _
+  | @kv c ls env ctx r major d side p q g rec_ k hm is_ ru _ ih =>
+    intro D σ t f th hk e
+    have ai := args_in th.2
+    have hm1 : r.major + 1 ≤ (argsOf ctx).1.length := (List.getElem?_eq_some_iff.1 hm).1
+    have fm : r.first ≤ r.major := Nat.le_add_right ..
+    have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by rw [List.take_add_one, hm]; rfl
+    have hk0 := hk
+    rw [all_args D named _ hm1] at hk0
+    have k0 := frames_ok D hk0
+    rw [tk, List.map_append, Tm.apps_append] at k0
+    refine is_.gives ops types g rec_ k (by simp; omega) f (fun s m => ai s (List.mem_of_mem_take m)) (T.fn k0) fun {D' σ'} a l f' red => ?_
+    have th' := th.more l
+    have ai' := args_in th'.2
+    obtain ⟨cl, j, f0, i0, s0⟩ := ru
+    have way_ : T.Same (D.all named (.term (.const c ls) env) ctx) (D'.all named (.term side []) (wayCtx ctx r [])) := ?_
+    · refine ih f' ⟨fun i m => by simp at m, frames_in (fun i m => ?_) (drop_in th'.2 _)⟩ (way_.good hk) (.trans e way_)
+      exact ai' i (List.mem_of_mem_take (by simpa using m))
+    · rw [all_alike a f.ok.first th, all_args D' named _ hm1] at hk
+      rw [all_alike a f.ok.first th, all_args D' named _ hm1, Den.all, wayCtx, frames_args, look_of_closed D' named [] cl]
+      refine frames_same D' hk ?_
+      have k0 := frames_ok D' hk
+      rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
+      refine .trans (.step k0 (red f0 i0 s0) ⟨Tm.apps_closed (f := .const c ls) trivial (slots_closed D' _), (D' major).2⟩ (Tm.apps_closed cl fun a m => slots_closed D' _ a (List.mem_of_mem_take m))) ?_
       rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.append_nil]
       exact .refl _
   | @nat c ls env ctx r major x to z s side0 side1 p q rec_ nk hm m at_ins l n0 n1 l0 l1 hz hs is0 is1 _ _ ih0 ih1 =>
