@@ -12,3 +12,4 @@ doctest = false
 [dependencies]
 serde_json = { workspace = true }
 slean-base = { path = "../slean-base" }
+slean-os = { path = "../slean-os" }

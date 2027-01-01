@@ -57,6 +57,7 @@ impl Lean {
     }
 
     /// Saves the snapshot `F` of `file` where no file may have more than 64 KiB; `how` is what the shell does first.
+    #[cfg(unix)]
     fn save_small(&self, file: &str, how: &str) -> (Option<i32>, String, String) {
         let script = format!("{how} ulimit -f 128; exec \"$0\" --incr-save=F {file}");
         self.end_of(Command::new("sh").arg("-c").arg(script).arg(&self.lean))
@@ -181,7 +182,8 @@ fn a_snapshot_that_cannot_be_read_ends_the_run() {
     // (beside the toolchain, not in it: another check may be looking at that moment whether a file of it is new)
     let beside = slean.lean.ancestors().nth(3).expect("<toolchain>/bin/lean");
     let link = beside.join(format!("lean-{}", std::process::id()));
-    std::fs::hard_link(&slean.lean, &link).unwrap();
+    let program = slean.lean.with_extension(std::env::consts::EXE_EXTENSION);
+    std::fs::hard_link(program, &link).unwrap();
     let end = slean.load("F");
     std::fs::remove_file(&link).unwrap();
     assert_eq!(end, says_one(), "a hard link");
@@ -194,8 +196,9 @@ fn a_snapshot_that_cannot_be_read_ends_the_run() {
     }
 
     // A save that the system stops, as it writes the region: killed, or told that there's no room for it, as on a full disk.
-    // The snapshot that was there before is there still; and so it is once a run that has it mapped has saved over it.
+    // The snapshot that was there before is there still; and so it is once a run that has it mapped has saved over it. (Windows has no limit for a file's size.)
     std::fs::write(slean.at("B.lean"), "#eval 1\n").unwrap();
+    #[cfg(unix)]
     for (how, code) in [("", None), ("trap '' XFSZ;", Some(1))] {
         let (is, _, err) = slean.save_small("B.lean", how);
         assert_eq!(is, code, "{err}");

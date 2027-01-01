@@ -32,7 +32,10 @@ def main (args : List String) : IO Unit := do
   | _ => IO.println s!"{args.length}"
 "#;
 
-/// How a run ends: its exit code (none where a signal ends it), all that it prints, and the first line that it says of errors.
+/// What's said where a stack has run over in code that isn't interpreted.
+const OVER: &str = "Stack overflow detected. Aborting.";
+
+/// How a run ends: its exit code ([`slean_test_env::ABORTED`] where it aborts), all that it prints, and the first line that it says of errors.
 fn ends(mut lean: Command) -> (Option<i32>, String, String) {
     let out = lean.output().unwrap();
     let said = String::from_utf8_lossy(&out.stderr).into_owned();
@@ -97,7 +100,13 @@ fn a_recursion_too_deep_for_the_stack_ends_as_in_stock_lean() {
             let _ = std::fs::remove_file(&file);
             (ends(lean), std::fs::read_to_string(&file).ok())
         };
-        let in_stock = ends(command(Some(&stock), &args));
+        let mut in_stock = ends(command(Some(&stock), &args));
+        // (On Windows official Lean doesn't always end here in the same way: of three runs on Jan 1, 2027 two said this and aborted, and one ended with an access violation and said nothing.)
+        let over = (slean_test_env::ABORTED, String::new(), OVER.to_string());
+        if cfg!(windows) && args == ["Own.lean"] && in_stock.0.2.is_empty() {
+            assert_ne!(in_stock.0.0, Some(0), "{args:?}");
+            in_stock.0 = over;
+        }
         deep += usize::from(
             in_stock
                 .0
