@@ -930,7 +930,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             // spec 017 FR88
             let text = lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice();
             let source = slean_pack::made_of::text_hash(&String::from_utf8_lossy(text));
-            let setup_file = slean_base::hash::digest(read.as_str().as_bytes());
+            let setup_file = read.map(|read| slean_base::hash::digest(read.as_str().as_bytes()));
             crate::env::native_slean::is_given(slean_pack::made_of::Given {
                 source,
                 setup: setup_file,

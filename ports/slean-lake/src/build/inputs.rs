@@ -149,7 +149,7 @@ mod door {
 
         /// `mkModuleSetup`, of the module `m` and its pre-setup.
         pub(crate) fn setup(&mut self, m: &Obj, presetup: &Obj) -> Result<Obj, Failed> {
-            mi::module_setup_of(self.0, m, presetup)
+            mi::module_setup_of(self.0, m, presetup).map(|(setup, _)| setup)
         }
 
         /// The C file of the module `m`, a job of its own ([`super::ModuleC`]) where nothing holds its C yet.
@@ -1024,7 +1024,7 @@ impl Inputs for ModuleCode {
             .io(crate::util::io::create_parent_dirs(setup_file.clone()))?;
         let setup = w.setup(m, presetup)?;
         let log = w.log();
-        let given = log.io(actions::setup_given(&setup_file, &setup, false))?;
+        let given = log.io(actions::setup_given(&setup_file, (&setup, false), false))?;
         log.io(misc::clear_ir_output_artifacts(m.clone()))?;
         log.io(misc::clear_ir_output_hashes(m.clone()))?;
         let (leanir, path) = (self.leanir.get().clone(), self.lean_path.get().clone());
