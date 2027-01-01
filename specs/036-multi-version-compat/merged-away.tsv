@@ -1,5 +1,4 @@
-before	00bcdd591bc9c0ea530e4e13e543b6352666943b
-ports/slean-lake/src/build/module_imports.rs	module_rec_fetch_pre_setup	420a28f891aa	meant: the same call, with this version's one question for both (`module_should_precompile`), is in `pre_setup_of` now, which a build of a module by itself asks, too (spec 043 FR34)
-ports/slean-lake/src/build/module_imports.rs	module_rec_fetch_pre_setup	88fa45ecd1ff	meant: the same call, with this version's one question for both (`module_should_precompile`), is in `pre_setup_of` now, which a build of a module by itself asks, too (spec 043 FR34)
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	2420d5e22f85	meant: `of_lean` reads the same field of this version's `ModulePreSetup`, before it takes the setup's parts
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	45b20dafe9f8	meant: `of_lean` reads both programs of the workspace's Lean, by the same fields, and `build_lean_in` has them from there
+before	4f78a26c4abf04842c5791866aee3fafe2baa784
+engines/slean-kernel/src/nbe/closed.rs	the_rules_go_on	777dc901120e	meant: what `decide` hands the kernel isn't run by constants' values any more (taken back on `main` as well, `7ab881de0e`), so this is `main`'s
+engines/slean-kernel/src/nbe/closed.rs	own_for_the_rules	863ee8ac7c7a	the same
+engines/slean-kernel/src/nbe/rules.rs	-	bf3d9b725cf3	meant: the line by which a check whose answer is kept runs no compiled code went with those answers, for which alone it was; `reduce_native` is this version's as before
