@@ -1919,6 +1919,7 @@ pub fn lean_runtime_forget(o: Owned) {
 // slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
 // calls them by these names.
 
+#[abi]
 unsafe extern "C-unwind" {
     pub fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res;
     pub fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res;

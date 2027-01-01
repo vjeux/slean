@@ -5,15 +5,20 @@
 use slean_ir::abi::Given;
 
 macro_rules! given {
-    ($($(#[$on:meta])* $name:ident,)*) => {
+    (own { $($own:ident,)* } others { $($(#[$on:meta])* $other:ident,)* }) => {
         // (each has its own type; none is called from here)
         #[allow(clashing_extern_declarations, non_snake_case)]
         unsafe extern "C-unwind" {
-            $($(#[$on])* fn $name();)*
+            // (by the name of slean's own that it has: `slean_base::symbol::of_sleans_own`)
+            $(#[link_name = concat!(stringify!($own), "$slean")] fn $own();)*
+            $($(#[$on])* fn $other();)*
         }
 
         /// The runtime's functions.
-        pub(crate) static RUNTIME: &[Given] = &[$($(#[$on])* Given(stringify!($name), $name as *const ()),)*];
+        pub(crate) static RUNTIME: &[Given] = &[
+            $(Given(stringify!($own), $own as *const ()),)*
+            $($(#[$on])* Given(stringify!($other), $other as *const ()),)*
+        ];
     };
 }
 

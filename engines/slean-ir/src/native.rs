@@ -152,6 +152,10 @@ pub fn c_function(d: &Signature, names: Option<Owner>) -> Option<(&str, At)> {
     if let Some(f) = d.c_fn().filter(|f| ops::has_machine_code(*f)) {
         return Some((symbol, At::Inline(f)));
     }
+    // (whatever else this process has of its name in C)
+    if let Some((_, own)) = abi::by_its_own_name(symbol) {
+        return Some((symbol, At::Here(own)));
+    }
     let p = match names {
         Some(Owner::Library) => of_library(symbol),
         _ => abi::lookup_native(symbol),

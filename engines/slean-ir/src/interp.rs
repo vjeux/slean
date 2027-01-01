@@ -204,16 +204,19 @@ pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     }
 }
 
-/// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
+/// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8), which asks for it by [`THROW`].
 ///
 /// # Safety
 /// `msg` must point to `len` bytes of UTF-8.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "slean_ir_throw$slean")]
 pub unsafe extern "C-unwind" fn slean_ir_throw(msg: *const u8, len: usize) -> ! {
     // SAFETY: the caller's bytes.
     let msg = unsafe { std::slice::from_raw_parts(msg, len) };
     throw(String::from_utf8_lossy(msg).into_owned())
 }
+
+/// The name of [`slean_ir_throw`] in object code: one that C code has none of by accident (`slean_base::symbol::of_sleans_own`).
+pub const THROW: &str = "slean_ir_throw$slean";
 
 /// `f` on a stack of its own (spec 015 FR90): what it returns, or the error it was left with.
 fn evaluate<R>(f: impl FnOnce() -> IResult<R>) -> IResult<R> {

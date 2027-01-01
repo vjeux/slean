@@ -275,6 +275,7 @@ slean-ir	abi	RUNTIME	once	immutable	the addresses of the runtime's functions tha
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	REVEALED	lock	process	the packages whose symbols the multi-call binary revealed, the process's (no session loads native code: FR12)
 slean-ir	abi	FROM_RUNS	once	immutable	which packages' compiled code a module's run doesn't see (spec 044 FR45), set once at start-up, before any session
+slean-ir	abi::by_its_own_name	KNOWN	lock	immutable	slean's own names for the runtime's functions and where these are in this program (spec 010 FR25), each looked up once: the same whatever ran before
 slean-ir	abi::cxx_fns	F	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi::is_own	OWN	once	immutable	where slean's own program is loaded, read once: the same whatever ran before
 slean-ir	abi::is_slean_library	SEEN	lock	process	whether each library path is slean's own, the process's libraries (no session loads native code: FR12)

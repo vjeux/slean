@@ -35,7 +35,7 @@ fn runtime_imports_resolve() {
                 .collect()
         }
     };
-    assert!(exported.contains("slean_ir_throw"));
+    assert!(exported.contains(slean_ir::interp::THROW));
     for f in abi::Runtime::ALL {
         let is_there = !abi::lookup_symbol(f.name()).is_null();
         assert_eq!(is_there, *f != abi::Runtime::lean_add_heartbeats, "{f:?}");

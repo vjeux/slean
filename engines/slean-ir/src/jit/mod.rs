@@ -2029,9 +2029,17 @@ impl Jit {
         exported.unwrap_or_else(|| self.env.symbol_stem(f))
     }
 
+    /// spec 010 FR25: by which name code compiled here calls the runtime's function `name`. An object asks for slean's own, since C code that it's linked with can have a function of the other. (Just in time
+    /// a function is called by its address.)
+    fn asked_for(&self, name: &str) -> Arc<str> {
+        let own = self.is_aot().then(|| abi::by_its_own_name(name));
+        own.flatten().map_or_else(|| name.into(), |(own, _)| own)
+    }
+
     /// spec 015 FR80: notes that this object calls the C function `sym` as Lean's own code means it, or, if
     /// `users`, that it is the function a declaration of the user's is exported as. One symbol is one
-    /// function in a program: an object that means both cannot say so.
+    /// function in a program: an object that means both cannot say so. (Nor for a function of the runtime, which an object asks for by another name ([`Jit::asked_for`]): what the module's C calls by the one is
+    /// the user's function in stock Lean's program, or a C compiler refuses the module.)
     fn means(&mut self, sym: &str, users: bool) {
         if !self.executable() {
             return;
@@ -2610,7 +2618,8 @@ impl Jit {
             Ok(())
         })?;
         self.hb_helper = Some((id, true));
-        Ok(self.funcs.get("lean_add_heartbeats").copied())
+        let add = self.asked_for(lean_add_heartbeats.name());
+        Ok(self.funcs.get(&*add).copied())
     }
 
     /// spec 015 FR54: an object's helper raising the interpreter error its message names
@@ -2652,7 +2661,7 @@ impl Jit {
             Ok(())
         })?;
         self.throw_helper = Some((id, true));
-        Ok(self.funcs.get("slean_ir_throw").copied())
+        Ok(self.funcs.get(interp::THROW).copied())
     }
 
     /// What a closure over the function `c` refers to in object code: a function that takes objects alone, and how many. Nothing where `c` has
@@ -3523,16 +3532,16 @@ impl Translator<'_, '_> {
     fn heartbeats_body(&mut self, n: ir::Value) {
         let mut sig = self.jit.m_ref().make_signature();
         sig.params.push(AbiParam::new(types::I64));
-        let add = match self.jit.funcs.get("lean_add_heartbeats") {
+        let name = self.jit.asked_for(lean_add_heartbeats.name());
+        let add = match self.jit.funcs.get(&*name) {
             Some(&id) => id,
             None => {
-                self.jit.means("lean_add_heartbeats", false);
                 let id = self
                     .jit
                     .m()
-                    .declare_function("lean_add_heartbeats", Linkage::Import, &sig)
-                    .unwrap_or_else(|e| interp::throw(format!("lean_add_heartbeats: {e}")));
-                self.jit.funcs.insert("lean_add_heartbeats".to_string(), id);
+                    .declare_function(&name, Linkage::Import, &sig)
+                    .unwrap_or_else(|e| interp::throw(format!("{name}: {e}")));
+                self.jit.funcs.insert(name.to_string(), id);
                 id
             }
         };
@@ -3573,16 +3582,15 @@ impl Translator<'_, '_> {
         let mut sig = self.jit.m_ref().make_signature();
         sig.params.push(AbiParam::new(types::I64));
         sig.params.push(AbiParam::new(types::I64));
-        let throw = match self.jit.funcs.get("slean_ir_throw") {
+        let throw = match self.jit.funcs.get(interp::THROW) {
             Some(&id) => id,
             None => {
-                self.jit.means("slean_ir_throw", false);
                 let id = self
                     .jit
                     .m()
-                    .declare_function("slean_ir_throw", Linkage::Import, &sig)
+                    .declare_function(interp::THROW, Linkage::Import, &sig)
                     .unwrap_or_else(|e| interp::throw(format!("slean_ir_throw: {e}")));
-                self.jit.funcs.insert("slean_ir_throw".to_string(), id);
+                self.jit.funcs.insert(interp::THROW.to_string(), id);
                 id
             }
         };
@@ -3634,6 +3642,7 @@ impl Translator<'_, '_> {
 
     fn by_name(&mut self, name: &str, params: &[ir::Type], ret: ir::Type) -> ir::FuncRef {
         self.jit.means(name, false);
+        let name = &*self.jit.asked_for(name);
         let ext = |t: ir::Type| {
             if t == types::I8 || t == types::I16 {
                 AbiParam::new(t).uext()

@@ -6,9 +6,11 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use super::closure_spec::{MAX_COPIES, MAX_INSTRS, count};
+use crate::abi;
 use crate::code::{FxMap, FxSet};
 use crate::jit::{JitEnv, runtime_computes};
 use crate::name::Name;
+use crate::native::At;
 use crate::types::*;
 
 /// What a function of another module's that an object has is called there. It ends in `_boxed` exactly when `f` does, as a copy's name does ([`super::closure_spec`]).
@@ -110,13 +112,17 @@ impl<'a> OfOthers<'a> {
         Some(all)
     }
 
-    /// Whether code that calls `f` calls nothing by a name of a module's: it has the instructions of that function of `lean.h`, or calls the runtime's.
+    /// Whether code that calls `f` calls nothing by a name that a user's C code can have: it has the instructions of that function of `lean.h`, which call nothing but the runtime's, or an object asks for it by
+    /// slean's own name.
     fn calls_no_symbol(&self, f: &Name) -> bool {
-        let d = self.env.signature(f);
-        d.is_some_and(|d| {
-            let in_c = crate::native::c_function(&d, None);
+        self.env.signature(f).is_some_and(|d| {
+            let is_the_runtimes = |(c, at): (&str, At)| match at {
+                // (not `Float.sqrt`: the C library's function does a part of it)
+                At::Inline(_) => crate::c_types::in_header(c).is_some(),
+                At::Here(_) => abi::is_asked_for_apart(c),
+            };
             d.in_lean().is_some()
-                || in_c.is_some_and(|(c, _)| crate::c_types::in_header(c).is_some())
+                || crate::native::c_function(&d, None).is_some_and(is_the_runtimes)
         })
     }
 
