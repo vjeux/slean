@@ -300,6 +300,65 @@ end
 end Proofs
 #say Closed.Proofs
 
+/-! ## Quotients: a function of one gets what it was made of -/
+namespace Quotients
+universe u v
+def Half (m n : Nat) : Prop := m / 2 = n / 2
+def H : Type := Quot Half
+def h (n : Nat) : H := Quot.mk _ n
+def H.half (q : H) : Nat := Quot.lift (· / 2) (fun _ _ e => e) q
+def H.map (f : Nat → Nat) (hf : ∀ m n, Half m n → Half (f m) (f n)) (q : H) : H := Quot.lift (fun n => h (f n)) (fun _ _ e => Quot.sound (hf _ _ e)) q
+def H.up (q : H) : H := q.map (· + 2) (fun m n e => by simp only [Half] at *; omega)
+/-- What it gives is a function: it takes one argument more. -/
+def H.plus (q : H) (k : Nat) : Nat := Quot.lift (fun n k => n / 2 + k) (fun _ _ e => funext fun k => congrArg (· + k) e) q k
+def H.eq (p q : H) : Bool := Quot.lift (fun m => Quot.lift (fun n => m / 2 == n / 2) (fun _ _ e => congrArg (m / 2 == ·) e) q)
+  (fun a b (e : a / 2 = b / 2) => by simp only [e]) p
+instance pairs : Setoid (Nat × Nat) := ⟨fun p q => p.1 + q.2 = q.1 + p.2, fun _ => rfl, fun e => e.symm, fun {_ _ _} e f => by omega⟩
+def Z : Type := Quotient pairs
+def z (m n : Nat) : Z := Quotient.mk _ (m, n)
+instance (p q : Nat × Nat) : Decidable (p ≈ q) := inferInstanceAs (Decidable (p.1 + q.2 = q.1 + p.2))
+instance : DecidableEq Z := inferInstanceAs (DecidableEq (Quotient pairs))
+def Z.neg (a : Z) : Z := Quotient.lift (fun p => z p.2 p.1) (fun p q (e : p.1 + q.2 = q.1 + p.2) => Quotient.sound (show p.2 + q.1 = q.2 + p.1 by omega)) a
+inductive S | s (n : Nat)
+structure P where
+  q : H
+  n : Nat
+def made : List H := (List.range 9).map h
+/-- `Quot.mk` and `Quot.lift` handed on as functions. -/
+def handed (mk : Nat → H) (get : H → Nat) (l : List Nat) : List Nat := l.map (get ∘ mk)
+def Never {α : Sort u} (_ _ : α) : Prop := False
+def in_universes (n : Nat) : Nat := Quot.lift (r := Never) (fun (a : ULift.{1} Nat) => a.down) (fun _ _ e => e.elim) (Quot.mk _ ⟨n⟩)
+def lift_1 := (h 7).half == 3
+def lift_2 := (h 7).half == 4
+def lift_3 := (h 7).up.up.half == 5
+def more_1 := (h 7).plus 4 == 7
+def more_2 := (h 7).plus 4 == 8
+def lists_1 := made.map H.half == [0, 0, 1, 1, 2, 2, 3, 3, 4]
+def lists_2 := made.map (·.up.half) == [1, 1, 2, 2, 3, 3, 4, 4, 5]
+def lists_3 := made.map (·.up.half) == [1, 1, 2, 2, 3, 3, 4, 4, 6]
+def two_1 := (h 6).eq (h 7)
+def two_2 := (h 5).eq (h 6)
+def field_1 := (P.mk (h 9) 2).q.half == 4
+def handed_1 := handed (Quot.mk _) (Quot.lift (· / 2) (fun _ _ e => e)) [1, 2, 3] == [0, 1, 1]
+def universes_1 := in_universes 3 == 3
+def nested_1 := Quot.lift (r := Never) H.half (fun _ _ e => e.elim) (Quot.mk _ (h 11)) == 5
+def rec_1 := Quot.recOn (motive := fun _ => Bool) (Quot.mk (@Eq Nat) 3) (fun n => n / 2 == 1) (fun _ _ e => by cases e; rfl)
+def dec_1 := decide (z 3 1 = z 5 3)
+def dec_2 := decide (z 3 1 = z 5 4)
+def dec_3 := decide ((z 3 1).neg = z 1 3)
+def dec_4 := decide ((z 3 1).neg = z 2 3)
+noncomputable section
+axiom some : H
+axiom one : h 6 = h 7
+axiom same : h 6 = h 6
+def ax_1 := some.half == 3
+def ax_2 := Quot.lift (r := Half) (fun _ => true) (fun _ _ _ => rfl) some
+def eq_1 := Eq.rec (motive := fun _ _ => Bool) true one
+def eq_2 := Eq.rec (motive := fun _ _ => Bool) true same
+end
+end Quotients
+#say Closed.Quotients
+
 /-! ## What's known of a variable: a field that's taken twice, or in one way of a `match`; the `if` that a proof comes from; types that name variables -/
 namespace Known
 structure P where

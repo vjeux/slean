@@ -47,6 +47,7 @@ mod closed;
 mod conv;
 mod decl;
 mod eval;
+mod grounded;
 mod heavy;
 pub mod inductive;
 mod infer;
@@ -758,10 +759,16 @@ pub(crate) struct Vk<
     began: u64,
     /// Whether the check may leave such a one: only while somebody sees to what's left ([`Vk::with_the_rules`]).
     may_leave: bool,
+    /// No theorem's proof is put in: a check that needs one has no answer ([`grounded`]).
+    theorems_say_nothing: bool,
+    /// All that the check may see of the environment, where that isn't all of it ([`grounded`]).
+    sees: Option<Box<grounded::Sees>>,
     /// The closed `Bool` that the check has left in its middle, and gone on as if it were `true`.
     left: Option<closed::Left>,
     /// The rules' machine at work on it, while the check is made again.
-    beside: Option<Box<closed::Beside>>,
+    beside: Option<Box<closed::Beside<'a, FLAT, L>>>,
+    /// This session's constants that the rules' machine takes for something else than they are ([`crate::rules::World::made`]).
+    made_for_the_rules: FxHashMap<NameId, &'a ConstantInfo>,
     /// Tests: how many checks the rules' answer has decided.
     #[cfg(test)]
     by_the_rules: u32,
@@ -1149,9 +1156,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             may_leave: false,
             left: None,
             beside: None,
+            made_for_the_rules: FxHashMap::default(),
             #[cfg(test)]
             by_the_rules: 0,
             asks_apart: false,
+            theorems_say_nothing: false,
+            sees: None,
             tables: tables::Tables::default(),
             asked_vals: 0,
             asked: Vec::new(),
@@ -1289,6 +1299,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.keys.clear();
         self.syntax_data.clear();
         self.loaded.clear();
+        self.made_for_the_rules.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
         self.wide_sets.clear();
@@ -1807,6 +1818,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The value `v` of theorem `name`, or, when the store left it out (`ExprId::NONE`), its
     /// value loaded into the overlay (once a session).
     pub(crate) fn theorem_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
+        if self.theorems_say_nothing {
+            return decline("a proof isn't looked at here");
+        }
         if v != ExprId::NONE {
             return Ok(v);
         }
@@ -1879,6 +1893,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 || self.block_defs.contains(&n))
             .then_some(c);
         }
+        if !self.may_see(n) {
+            return None;
+        }
         match self.env_entry(n) {
             Some((info, order)) if order < self.limit => Some(info),
             Some((info, order))
@@ -1891,6 +1908,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             None if L::LOADS => self.loaded_decl(n),
             None => None,
         }
+    }
+
+    /// Whether the check may see the constant `n` of the environment or of its loader, if there is one ([`grounded`]). To one that may not there's none, and nobody asks the loader
+    /// for it. (No check gets a constant but by [`Vk::decl`] and [`Vk::decl_any`].)
+    #[inline(always)]
+    fn may_see(&self, n: NameId) -> bool {
+        // (such a check has terms of its own: one without any never asks)
+        !OVERLAY || self.sees.as_ref().is_none_or(|sees| sees.has(n))
     }
 
     /// The environment's constant named `n` and its order, through [`Vk::decl_cache`].
@@ -1944,18 +1969,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         {
             return Some(c);
         }
-        if let Some((info, _)) = self.env_entry(n) {
-            return Some(info);
+        self.of_the_environment(n).filter(|_| self.may_see(n))
+    }
+
+    /// The constant `n` of the environment or of its loader, whether the check may see it or not.
+    #[inline(always)]
+    fn of_the_environment(&self, n: NameId) -> Option<&'a ConstantInfo> {
+        match self.env_entry(n) {
+            Some((info, _)) => Some(info),
+            None if L::LOADS => self.loaded_consts.get(&n).copied().flatten(),
+            None => None,
         }
-        if L::LOADS {
-            return self.loaded_consts.get(&n).copied().flatten();
-        }
-        None
     }
 
     /// The built-ins the environment holds (spec 014 FR20), found once a session.
     #[cold]
     fn find_builtins(&mut self) -> crate::builtins::Builtins {
+        // (what a check sees of the environment has its built-ins with it)
+        if let Some(sees) = &self.sees {
+            let b = sees.builtins;
+            self.builtins = Some(b);
+            return b;
+        }
         // (What was found of the environment for all of its checks. A loader's checks take the shapes for it ([`Vk::verify_builtins`]), and it has nothing to bring where the
         // environment holds them all. A check's own constants come before the environment's: one of its own may have a name that the environment has, too.)
         let found = match L::LOADS {
@@ -2039,6 +2074,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let env: &'a Env<'a> = self.env;
         let held = match self.own_consts.get(&n) {
             Some(&(c, _)) => Some(c),
+            None if !self.may_see(n) => return Ok(()),
             None => env.get(n).map(|e| e.info),
         };
         if let Some(c) = held {

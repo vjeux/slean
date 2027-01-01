@@ -6,7 +6,7 @@ import KernelDecide.CheckWays
 | `run_` | `engines/slean-kernel/src/rules/make.rs` `Machine::run` | `8a36a9cc` |
 | `choose_` | `engines/slean-kernel/src/rules/make.rs` `Machine::choose` | `8b09d513` |
 | `beside` | `engines/slean-kernel/src/rules/make.rs` `Machine::text_beside` | `10e521c8` |
-| `choice_`, of `K` | `engines/slean-kernel/src/rules/kind.rs` `Machine::unfold_k` | `1236503e` |
+| `choice_`, of `K` | `engines/slean-kernel/src/rules/kind.rs` `Machine::unfold_k` | `c1634918` |
 | `function_` | `engines/slean-kernel/src/rules/make.rs` `Machine::make_function` | `93ff34b7` |
 | `body_` | `engines/slean-kernel/src/rules/make.rs` `Machine::body` | `06d80fed` |
 -/
@@ -340,7 +340,7 @@ def run_ (F : Fun_ O) (k : Nat) : Nat → (isNew : Bool) → (from_ : Nat) → R
       if hs : s.at_ = a ∧ s.ctx' = ctx then do
         have w0 : Walk F.B.E F.named (a.up F.B.t) ctx (c.S.up F.B.t) (a.up F.B.t) ctx (s.d.S.up F.B.t) := by have := s.ok; rw [hs.1, hs.2] at this; exact this
         have h0 : s.d.pc = c.pc ∧ s.d.n = c.n := ⟨s.here.1, s.here.2.1⟩
-        let u ← unfold_ F a ctx s.d
+        let u ← unfold_ M a ctx s.d
         match u with
         | .some a' ctx' d here ok => do
           let w ← run_ F k n (!app) from_ a' ctx' d

@@ -33,6 +33,8 @@ structure Tab where
   /-- What's known of the constants that have been met. -/
   values : HashMap (Nat × Nat) Tm := {}
   types : HashMap (Nat × Nat) Tm := {}
+  /-- By a constant alone: its type as it stands. -/
+  says : HashMap Nat Tm := {}
   sides : HashMap (Nat × Nat × Nat) Tm := {}
   ctors : HashMap Nat (Nat × Nat × Nat) := {}
   recs : HashMap Nat Recursor := {}
@@ -118,6 +120,11 @@ def inductOf : Nat → Expr → Name
   | n + 1, .forallE _ _ b _ => inductOf n b
   | _, _ => .anonymous
 
+/-- `Quot.lift`'s rule by its declared type: `fun α r β f h a => f a`. -/
+def quotSide : Nat → Expr → Expr
+  | n + 1, .forallE x t b i => .lam x t (quotSide n b) i
+  | _, _ => .lam `a (.bvar 4) (.app (.bvar 2) (.bvar 0)) .default
+
 /-- All that a term leads to is looked up, in the kernel's own table: before Lean 4.35 `Environment.find?` finds nothing that was put in by hand (`addRaw`). -/
 partial def meet (env : Environment) : List (Nat × Nat) → M Unit
   | [] => return
@@ -130,6 +137,8 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
     | none => meet env r
     | some i =>
       let mut more := r
+      let own ← toTm i.type
+      modify fun s => { s with says := s.says.insert c own }
       match i with
       | .ctorInfo k => let t ← name k.induct; modify fun s => { s with ctors := s.ctors.insert c (t, k.numParams, k.numFields) }
       | .inductInfo t => if let d :: _ := t.ctors then
@@ -137,7 +146,13 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
           let all ← t.ctors.mapM name
           modify fun s => { s with firsts := s.firsts.insert c d, ctorsOf := s.ctorsOf.insert c all }
           more := all.map (·, l) ++ more
-      | .quotInfo _ => modify fun s => { s with quots := s.quots.insert c }
+      | .quotInfo q =>
+        let quot ← name ``Quot
+        let mk ← name ``Quot.mk
+        match q.kind with
+        | .ctor => modify fun s => { s with ctors := s.ctors.insert c (quot, 2, 1) }
+        | .lift => modify fun s => { s with recs := s.recs.insert c { params := 2, motives := 1, minors := 2, indices := 0, k := false, of := quot, rules := [(mk, 1)] } }
+        | _ => modify fun s => { s with quots := s.quots.insert c }
       | .recInfo v =>
         let rules ← v.rules.mapM fun ru => return (← name ru.ctor, ru.nfields)
         let ofName := inductOf v.getMajorIdx v.type
@@ -155,6 +170,9 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
           let v ← at_ d.value
           modify fun s => { s with values := s.values.insert (c, l) v }
           more := parts v more
+        | .quotInfo q => if q.kind matches .lift then
+          let t ← at_ (quotSide 5 i.type)
+          modify fun s => { s with sides := s.sides.insert (c, 0, l) t }
         | .recInfo v =>
           for (ru, j) in v.rules.zipIdx do
             let t ← at_ ru.rhs
@@ -166,7 +184,8 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
 def opNames : List (Name × String) := [(``Nat.add, "Add"), (``Nat.sub, "Sub"), (``Nat.mul, "Mul"), (``Nat.div, "Div"), (``Nat.mod, "Mod"), (``Nat.gcd, "Gcd"), (``Nat.beq, "Beq"),
   (``Nat.ble, "Ble"), (``Nat.land, "Land"), (``Nat.lor, "Lor"), (``Nat.xor, "Xor"), (``Nat.shiftLeft, "Shl"), (``Nat.shiftRight, "Shr"), (``Nat.pow, "Pow")]
 
-def Tab.world (s : Tab) : World String where
+/-- `grounded`: whether every constant has been checked. -/
+def Tab.world (s : Tab) (grounded : Bool) : World String where
   value c l := s.values[(c, l)]?
   ctor c := s.ctors[c]?
   recursor c := s.recs[c]?
@@ -181,11 +200,14 @@ def Tab.world (s : Tab) : World String where
   bool b := (s.nameOf[if b then ``Bool.true else ``Bool.false]?).getD 0
   text k := s.texts[k]?
   quot c := s.quots.contains c
+  quotient := (s.nameOf[``Quot]?).getD s.names.size
   type c l := s.types[(c, l)]?
   firstCtor c := s.firsts[c]?
   isZero l := match s.levels[l]? with
     | some l => l.normalize == .zero
     | none => false
+  says c := s.says[c]?
+  grounded := grounded
 
 /-! ## By chance -/
 
@@ -196,12 +218,13 @@ def chance (n : Nat) : R Bool := return (← upTo 100) < n
 
 /-- The types that the terms are made of. -/
 inductive S where
-  | bool | t | n | p2 | nat | list | one | iaa | iab | r | fn (a b : S)
+  | bool | t | n | p2 | nat | list | one | iaa | iab | r | quot | quotR | fn (a b : S)
   deriving BEq, Inhabited, Repr
 
 def c (n : Name) (ls : List Level := []) : Expr := .const n ls
 def S.ex : S → Expr
   | .bool => c ``Bool | .t => c `V.T | .n => c `V.N | .p2 => c `V.P2 | .nat => c ``Nat | .list => .app (c `V.L [0]) (c ``Bool) | .one => c `V.One
+  | .quot => mkApp2 (c ``Quot [1]) (c `V.T) (c `V.never) | .quotR => mkApp2 (c ``Quot [0]) (c `V.R) (c `V.neverR)
   | .r => c `V.R | .iaa => mkApp2 (c `V.I) (c `V.T.a) (c `V.T.a) | .iab => mkApp2 (c `V.I) (c `V.T.a) (c `V.T.b)
   | .fn a b => .forallE `x a.ex b.ex .default
 
@@ -218,15 +241,18 @@ def heads : S → List (Expr × List S)
   | .iaa => [(c `V.paa, []), (.app (c `V.I.mk) (c `V.T.a), [])]
   | .iab => [(c `V.pab, [])]
   | .r => [(c `V.r, []), (c `V.r1, []), (c `V.r2, []), (c `V.rt, []), (c `V.rt1, []), (c `V.R.mk, []), (c `V.rOf, [.t])]
+  | .quot => [(mkApp2 (c ``Quot.mk [1]) (c `V.T) (c `V.never), [.t]), (mkApp2 (c ``Quot.mk [1]) (c `V.T) (c `V.never), [.t]), (c `V.quotOf, [.t]), (c `V.quotA, []), (c `V.anyQuot, []),
+      (c `V.quotMap, [.fn .bool .t, .quot])]
+  | .quotR => [(mkApp2 (c ``Quot.mk [0]) (c `V.R) (c `V.neverR), [.r]), (.app (mkApp2 (c ``Quot.mk [0]) (c `V.R) (c `V.neverR)) (c `V.rt), []), (c `V.anyQuotR, [])]
   | .fn .bool .bool => [(c `V.not, []), (c `V.f, [])]
   | .fn .bool .t => [(c `V.const, [.t])]
   | .fn _ _ => []
 
-def small : List S := [.bool, .bool, .t, .n, .p2, .nat, .list, .one, .iaa, .fn .bool .bool, .fn .t .bool, .fn .bool .t]
+def small : List S := [.bool, .bool, .t, .n, .p2, .nat, .list, .one, .iaa, .quot, .quotR, .fn .bool .bool, .fn .t .bool, .fn .bool .t]
 
 /-- Proofs whose types a recursor of `K`'s kind may be asked for. -/
 def proofs : List (Expr × List S) := [(c `V.paa, []), (c `V.pbb, []), (c `V.pab, []), (c `V.jt, []), (c `V.jf, []), (c `V.k, []), (c `V.three, []), (c `V.four, []), (c `V.qrr, []), (c `V.qrs, []),
-  (c `V.qst, []), (c `V.qmt, []), (c `V.qtm, []), (c `V.qoo, []), (c `V.pall, [.t]), (c `V.nall, [.nat]), (c `V.pd, []), (c `V.pba, []), (c `V.pbb1, []), (c `V.jof, [.bool]), (c `V.joft, [.t]),
+  (c `V.qst, []), (c `V.qmt, []), (c `V.qtm, []), (c `V.qoo, []), (c `V.pall, [.t]), (c `V.nall, [.nat]), (c `V.pd, []), (c `V.pba, []), (c `V.pbb1, []), (c `V.jof, [.bool]), (c `V.joft, [.t]), (c `V.jofq, [.quot]), (c `V.qqrr, []), (c `V.qqrs, []), (c `V.qqra, []), (c `V.QQ.mk, [.quotR]),
   (c `V.jisA, []), (c `V.jisB, []), (c `V.pas, [.t]), (c `V.three', []), (c `V.I.mk, [.t]), (c `V.J.mk, []), (c `V.K.mk, []), (c `V.Num.mk, []), (c `V.Q.mk, [.r]), (c `V.r, []), (c `V.r1, []), (c `V.rt, []),
   (c `V.fq0, []), (c `V.fq1, []), (c `V.fq2, []), (c `V.fi0, []), (c `V.fi1, []), (c `V.fj0, []), (c `V.fj1, [])]
 
@@ -249,7 +275,18 @@ partial def gen (fuel : Nat) (vs : List S) (want : S) : R Expr := do
     return as.foldr (fun a r => .lam `x a.ex r .default) r
   let motive (a : S) : Expr := .lam `x a.ex s.ex .default
   let u : List Level := [1]
-  match ← upTo (if s == .bool then 28 else 20) with
+  let which ← upTo (if s == .bool then 31 else 23)
+  match if s == .bool || which < 20 then which else which + 8 with
+  | 28 | 29 | 30 =>
+    -- what a quotient was made of, given to a function; now and then a quotient with an argument more, or a field of it
+    let ofProofs := which % 3 == 0
+    let (of, ty, u, made, r, h) : S × Expr × Level × S × Name × Name := if ofProofs then (.quotR, c `V.R, 0, .r, `V.neverR, `V.sameR) else (.quot, c `V.T, 1, .t, `V.never, `V.same)
+    let v : Level := match s with | .r | .iaa | .iab | .quotR => 0 | _ => 1
+    let q ← go of
+    let q ← if ← chance 6 then pure (.app q (← go made)) else pure q
+    if ← chance 6 then return .proj ``Quot 0 q
+    let f ← under [made] s
+    return mkAppN (c ``Quot.lift [u, v]) #[ty, c r, s.ex, f, mkApp2 (c h [v]) s.ex f, q]
   | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 =>
     -- a recursor of `K`'s kind on a proof, whose indices the proof has or hasn't
     let (h, as) ← oneOf proofs
@@ -257,10 +294,10 @@ partial def gen (fuel : Nat) (vs : List S) (want : S) : R Expr := do
     let p ← if ← chance 10 then pure (.mdata {} p) else pure p
     let sort (n : Name) : R (List S × Name) := pure (match n with
       | `V.fq0 | `V.fq1 | `V.fq2 => ([.r, .r], `V.onQ) | `V.fj0 | `V.fj1 => ([.bool], `V.onJ)
-      | `V.jt | `V.jf | `V.jof | `V.joft | `V.jisA | `V.jisB | `V.J.mk => ([.bool], `V.onJ) | `V.k | `V.K.mk => ([], `V.onK)
+      | `V.jt | `V.jf | `V.jof | `V.joft | `V.jofq | `V.jisA | `V.jisB | `V.J.mk => ([.bool], `V.onJ) | `V.k | `V.K.mk => ([], `V.onK)
       | `V.three | `V.four | `V.nall | `V.three' | `V.Num.mk => ([.nat], `V.onNum) | `V.qrr | `V.qrs | `V.qst | `V.qmt | `V.qtm | `V.qoo | `V.Q.mk => ([.r, .r], `V.onQ)
-      | `V.r | `V.r1 | `V.rt => ([], `V.onR) | _ => ([.t, .t], `V.onI))
-    let other ← if ← chance 12 then oneOf [`V.jt, `V.paa, `V.k, `V.three, `V.qrr, `V.r] else pure h.constName!
+      | `V.qqrr | `V.qqrs | `V.qqra | `V.QQ.mk => ([.quotR, .quotR], `V.onQQ) | `V.r | `V.r1 | `V.rt => ([], `V.onR) | _ => ([.t, .t], `V.onI))
+    let other ← if ← chance 12 then oneOf [`V.jt, `V.paa, `V.k, `V.three, `V.qrr, `V.r, `V.qqrr] else pure h.constName!
     let (its, on) ← sort other
     return mkAppN (c on) ((← its.mapM go) ++ [p, ← go s]).toArray
   | 0 | 1 | 2 => let a ← oneOf small; return .app (← under [a] s) (← go a)
@@ -404,24 +441,25 @@ def Way.up (t : Tm) (f : Tm → Tm) (w : Way) : Way :=
   let t' := f w.after
   { w with after := t', ask := w.ask.orElse fun _ => if t.isBelow 0 && t'.isBelow 0 then some (t, t') else none }
 
-def ways (w : Option Cond) (E : World String) (all : Nat → List Nat) (anySteps : Tm → List Tm) (t : Tm) : List Way :=
+/-- `kv`: what `K` gives by values for a recursor and its proof. -/
+def ways (w : Option Cond) (E : World String) (all : Nat → List Nat) (anySteps : Tm → List Tm) (kv : Tm → Tm → List (String × Tm)) (t : Tm) : List Way :=
   let k := match t with
-    | .app g p => if t.isBelow 0 then kSteps w E all anySteps g p else []
+    | .app g p => if t.isBelow 0 then kSteps w E all anySteps g p ++ kv g p else []
     | _ => []
   let here := (steps w E t ++ k).filterMap fun (r, u) =>
     let (a, b) := (t.isBelow 0, u.isBelow 0)
     if (a || w == some .closed) && (b || w == some .closedAfter || !a) then some { rule := r, after := u, ask := if a && b then some (t, u) else none } else none
   here ++ match t with
-    | .app f a => (ways w E all anySteps f).map (·.up t (.app · a)) ++ (ways w E all anySteps a).map (·.up t (.app f ·))
-    | .lam ty b => (ways w E all anySteps b).map (·.up t (.lam ty ·))
-    | .pi ty b => (ways w E all anySteps b).map (·.up t (.pi ty ·))
-    | .letE ty v b => (ways w E all anySteps v).map (·.up t (.letE ty · b)) ++ (ways w E all anySteps b).map (·.up t (.letE ty v ·))
-    | .proj s i x => (ways w E all anySteps x).map (·.up t (.proj s i ·))
-    | .data m x => (ways w E all anySteps x).map (·.up t (.data m ·))
+    | .app f a => (ways w E all anySteps kv f).map (·.up t (.app · a)) ++ (ways w E all anySteps kv a).map (·.up t (.app f ·))
+    | .lam ty b => (ways w E all anySteps kv b).map (·.up t (.lam ty ·))
+    | .pi ty b => (ways w E all anySteps kv b).map (·.up t (.pi ty ·))
+    | .letE ty v b => (ways w E all anySteps kv v).map (·.up t (.letE ty · b)) ++ (ways w E all anySteps kv b).map (·.up t (.letE ty v ·))
+    | .proj s i x => (ways w E all anySteps kv x).map (·.up t (.proj s i ·))
+    | .data m x => (ways w E all anySteps kv x).map (·.up t (.data m ·))
     | _ => []
 
 /-- What a closed term comes to by one step anywhere in it that isn't of `K`'s kind. -/
-def anywhere (E : World String) (t : Tm) : List Tm := ((ways none E (fun _ => []) (fun _ => []) t).filter (·.rule != "K")).map (·.after) |>.filter (·.isBelow 0)
+def anywhere (E : World String) (t : Tm) : List Tm := ((ways none E (fun _ => []) (fun _ => []) (fun _ _ => []) t).filter (·.rule != "K")).map (·.after) |>.filter (·.isBelow 0)
 
 def size : Tm → Nat
   | .app a b | .lam a b | .pi a b => size a + size b + 1
@@ -511,6 +549,20 @@ def equal (env : Environment) (a b : Expr) : Option Bool := match Kernel.isDefEq
   | .error .deepRecursion | .error .deterministicTimeout | .error .excessiveMemory | .error .interrupted => none
   | .error _ => some false
 
+/-- The type that Lean's kernel finds for a term, if it accepts it. -/
+def typeOf (env : Environment) (e : Expr) : Option Expr := (Kernel.check env {} e).toOption
+
+/-- Whether two terms that it accepts are of one type. -/
+def ofOneType (env : Environment) (a b : Expr) : Option Bool := match typeOf env a, typeOf env b with
+  | some t, some u => equal env t u
+  | _, _ => none
+
+/-- What `K` gives by values for this recursor, whose proof is this one, if Lean's kernel accepts the two together. -/
+def byValues (env : Environment) (tab : Tab) (E : World String) (g p : Tm) : List (String × Tm) :=
+  match valueSteps none E (fun t u => equal env (tab.ex t) (tab.ex u) == some true) g with
+  | [] => []
+  | l => if good env (tab.ex (.app g p)) == some true then l else []
+
 /-- The largest closed parts of a term, in their order, with a variable for each in its place: what `Tm.inst` puts in again. -/
 def holes (t : Tm) : Tm × Array Tm := go t 0 #[]
 where
@@ -525,8 +577,8 @@ where
     | t => (t, a)
 
 /-- What `Theory` says of a good term and one step of it, asked of Lean's kernel: each with its name, and the terms if it's denied. `a` is good, and `b` is `a` after a step at `a`'s head or in
-a part of it. -/
-def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm → List Tm) : List (String × Bool × String) := Id.run do
+a part of it. `others`: terms beside it, of its type or not. -/
+def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm → List Tm) (others : List Tm) : List (String × Bool × String) := Id.run do
   let ex := tab.ex
   let mut out := []
   let ask (law : String) (x : Option Bool) (say : String) : List (String × Bool × String) := match x with
@@ -538,6 +590,7 @@ def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm
   | .app f a => out := ask "fn" (good env (ex f)) s!"{ex f}" ++ ask "arg" (good env (ex a)) s!"{ex a}" ++ out
   | .letE _ v _ => out := ask "value" (good env (ex v)) s!"{ex v}" ++ out
   | .proj _ _ x => out := ask "inner" (good env (ex x)) s!"{ex x}" ++ out
+  | .pi a _ => out := ask "dom" (good env (ex a)) s!"{ex a}" ++ out
   | _ => pure ()
   -- the declared type, and for a type of `K`'s kind its first constructor with its parameters
   if let some ty := tyOf E t then
@@ -551,8 +604,33 @@ def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm
           let m := (Tm.const d us).apps (its.take r.params)
           out := ask "first" (good env (ex m)) s!"{ex t} has {ex m}" ++ out
   -- a step at its head
-  for (rule, u) in Rules.steps none E t do
-    if u.isBelow 0 then out := ask s!"step {rule}" ((good env (ex u)).bind fun g => (equal env (ex t) (ex u)).map (g && ·)) s!"{ex t}   ==>   {ex u}" ++ out
+  let byValue := match t with
+    | .app g p => byValues env tab E g p
+    | _ => []
+  for (rule, u) in Rules.steps none E t ++ byValue do
+    if u.isBelow 0 then
+      out := ask s!"step {rule}" ((good env (ex u)).bind fun g => (equal env (ex t) (ex u)).map (g && ·)) s!"{ex t}   ==>   {ex u}" ++ out
+      -- (equal ones are of equal types)
+      out := ask "one_eq" (some (ofOneType env (ex t) (ex u) != some false)) s!"{ex t} and {ex u}" ++ out
+  -- what two equal functions get is of one type
+  if let .app f a := t then
+    for g in f :: (steps f).take 2 do
+      for b in others do
+        if good env (ex (.app g b)) == some true then out := ask "one_arg" (some (ofOneType env (ex a) (ex b) != some false)) s!"{ex a} and {ex b}, for {ex f} and {ex g}" ++ out
+  if let (.const c ls, as) := t.spine [] then
+    -- two of one type are equal where the function takes a proof by what's declared
+    for type in (E.type c ls).toList ++ (E.says c).toList do
+      for (is, a) in (takesProofs E [] type).zip as do
+        if is then
+          for b in others do
+            if ofOneType env (ex a) (ex b) == some true then out := ask "proof" (equal env (ex a) (ex b)) s!"{ex a} and {ex b}, of {ex t}" ++ out
+    -- one constructor in two terms of one type
+    if let some (_, np, _) := E.ctor c then
+      for b in others do
+        if let (.const c' ls', bs) := b.spine [] then
+          if c' == c && np ≤ as.length && bs.length == as.length && ofOneType env (ex t) (ex b) == some true then
+            let u := (Tm.const c ls).apps (as.take np ++ bs.drop np)
+            out := ask "con" ((good env (ex u)).bind fun g => (equal env (ex ((Tm.const c ls').apps bs)) (ex u)).map (g && ·)) s!"{ex b} and {ex u}" ++ out
   -- closed parts under its binders, each exchanged for what a step makes of it
   let (t', parts) := holes t
   if parts.size > 0 then
@@ -570,17 +648,42 @@ def closedParts (t : Tm) : List Tm := (if t.isBelow 0 then [t] else []) ++ match
   | .proj _ _ x | .data _ x => closedParts x
   | _ => []
 
+/-- An application of a constructor with parameters, whose levels and parameters are others that come to the same. -/
+def otherwise (env : Environment) (e : Expr) : Option Expr := match e.getAppFn with
+  | .const c ls => match env.toKernelEnv.find? c with
+    | some (.ctorInfo k) =>
+      let as := e.getAppArgs
+      if k.numParams == 0 || as.size < k.numParams then none else
+      let ps := (as.extract 0 k.numParams).map fun p => match typeOf env p with
+        | some t => .app (.lam `x t (.bvar 0) .default) p
+        | none => p
+      some (mkAppN (.const c (ls.map fun l => .max l l)) (ps ++ as.extract k.numParams as.size))
+    | _ => none
+  | _ => none
+
+/-- The closed parts of a term. -/
+partial def closedOf (e : Expr) : List Expr := (if e.hasLooseBVars then [] else [e]) ++ match e with
+  | .app a b | .lam _ a b _ | .forallE _ a b _ => closedOf a ++ closedOf b
+  | .letE _ a b c _ => closedOf a ++ closedOf b ++ closedOf c
+  | .proj _ _ x | .mdata _ x => closedOf x
+  | _ => []
+
 /-! ## A case for each condition -/
 
 structure Case where
   cond : Cond
   what : String
+  /-- Whether it's one where everything has been checked. -/
+  grounded : Bool := false
   /-- What a wrong import says. -/
   change : ConstantInfo → ConstantInfo := id
   term : Expr
 
 def isT (a : List Expr) : Expr := mkAppN (c `V.T.rec [1]) (lam (c `V.T) (c ``Bool) :: a).toArray
 def onType (n : Name) (as : List Expr) : Expr := mkAppN (c n) as.toArray
+/-- `Quot.mk` with these arguments behind the relation, and whether a quotient was made of `V.T.a`. -/
+def quotOf (as : List Expr) : Expr := mkAppN (c ``Quot.mk [1]) (c `V.T :: c `V.never :: as).toArray
+def onQuot (q : Expr) : Expr := mkAppN (c ``Quot.lift [1, 1]) #[c `V.T, c `V.never, c ``Bool, c `V.isA, mkApp2 (c `V.same [1]) (c ``Bool) (c `V.isA), q]
 def on (n : Name) (f : ConstantInfo → ConstantInfo) (i : ConstantInfo) : ConstantInfo := if i.name == n then f i else i
 def says (n : Name) (type : Expr) : ConstantInfo → ConstantInfo := on n fun _ => .axiomInfo { name := n, levelParams := [], type, isUnsafe := false }
 def defines (n : Name) (value : Expr) : ConstantInfo → ConstantInfo := on n fun i => .defnInfo { name := n, levelParams := [], type := i.type, value, hints := .regular 1, safety := .safe }
@@ -601,6 +704,8 @@ def cases : List Case :=
   [{ cond := .closed, what := "a step under a binder, whose argument is that binder's variable", term := lam t (.app (lam t (lam t (.bvar 1))) (.bvar 0)) },
    { cond := .closedAfter, what := "a definition whose value is a loose variable, under a binder", change := defines `V.ab (.bvar 0), term := lam t (c `V.ab) },
    { cond := .itsStructure, what := "a field of another structure", term := .proj `V.One 0 (mkApp2 (c `V.P2.mk) a yes) },
+   { cond := .noQuotient, what := "a field of a quotient", term := .proj ``Quot 0 (quotOf [a]) },
+   { cond := .quotientsArguments, what := "a quotient with an argument more", term := onQuot (quotOf [b, a]) },
    { cond := .aConstructor, what := "a rule for a name that's a definition's", change := defines `V.T.a b, term := isT [yes, no, no, a] },
    { cond := .computed, what := "a rule for the successor of a number that nobody can compute: the kernel computes that first", change := defines `V.P2.mk (.bvar 0),
      term := mkAppN (c `V.natRec [1]) #[lam (c ``Nat) (c ``Bool), yes, lam (c ``Nat) (lam (c ``Bool) no),
@@ -637,7 +742,9 @@ def cases : List Case :=
        (defines `V.r1 (mkAppN (c `V.J.rec [1]) #[lam (c ``Bool) (lam (.app (c `V.J) (.bvar 0)) (c ``Bool)), yes, yes, .app (num 3) (num 1)]) i)),
      term := onType `V.onQ [yes, c `V.r1, c `V.fq0, yes] },
    { cond := .sort, what := "two proofs in a type that says that it takes one argument less: Lean's kernel infers no sort for it", change := on `V.Q (fun | .inductInfo t => .inductInfo { t with type := arrow (c `V.R) (.sort 0) } | i => i),
-     term := onType `V.onQ [c `V.r, c `V.r1, c `V.qrs, yes] }]
+     term := onType `V.onQ [c `V.r, c `V.r1, c `V.qrs, yes] },
+   { cond := .grounded, what := "a proof that says that it's of J false where one of J true is taken", change := says `V.jt (.app (c `V.J) no), term := onType `V.onJ [yes, c `V.jt, yes] },
+   { cond := .byValues, what := "a recursor that takes a proof of J false, where the constructor says J true", grounded := true, term := onType `V.onJ [no, c `V.jf, yes] }]
 
 /-- What the relation allows, over a wrong import, and Lean's kernel doesn't: a definition that says that it's a proof is unfolded in `K`'s type, where the kernel first asks for its type.
 The maker doesn't take it: it brings the type to its name by the kernel's own steps, and compares the parts as they stand. -/
@@ -678,10 +785,11 @@ unsafe def main (args : List String) : IO UInt32 := do
                                     let t ← toTm x.term; meet env (parts t []); return t : M Tm).run {}
         let mut out := []
         let mut now := [t0]
+        let E := tab.world x.grounded
         for _ in [0:9] do
           let mut next := []
           for t in now do
-            for way in (ways w tab.world tab.all (fun _ => []) t) do
+            for way in ways w E tab.all (fun _ => []) (fun g _ => valueSteps w E (fun t u => equal env (tab.ex t) (tab.ex u) == some true) g) t do
               if let some (a, b) := way.ask then
                 if let .no why := leans env true (tab.ex a) (tab.ex b) then out := s!"{way.rule}: {tab.ex a}  ==>  {tab.ex b}  (Lean's: {why})" :: out
               if !next.contains way.after then next := way.after :: next
@@ -746,33 +854,53 @@ unsafe def main (args : List String) : IO UInt32 := do
     let env := Environment.ofKernelEnv (cs.foldl addRaw base.toKernelEnv)
     let mut tab : Tab := (do for n in [``Nat.zero, ``Nat.succ, ``Bool.true, ``Bool.false] do discard (name n) : M Unit).run {} |>.2
     for _ in [0:num terms] do
-      let draw : R Expr := do
+      let draw : R (Expr × List Expr) := do
         let s ← if ← chance 70 then pure .bool else oneOf small
-        gen (3 + (← upTo 2)) [] s
-      let (e, g') := draw.run g
+        let e ← gen (3 + (← upTo 2)) [] s
+        let mut beside := []
+        for _ in [0:4] do beside := (← gen 1 [] (← oneOf [.r, .iaa, .quotR, .quot, .list, .t, .bool, .r])) :: beside
+        return (e, beside)
+      let ((e, beside), g') := draw.run g
       g := g'
       if e.hasLooseBVars then continue
-      let (t0, tab') := (do let t ← toTm e; meet env (parts t []); return t : M Tm).run tab
+      let beside := ((closedOf e).filterMap (otherwise env)).take 4 ++ beside
+      let ((t0, beside), tab') := (do
+        let t ← toTm e
+        meet env (parts t [])
+        let us ← beside.mapM toTm
+        for u in us do meet env (parts u [])
+        return (t, us) : M (Tm × List Tm)).run tab
       tab := tab'
-      let E := tab.world
+      let grounded := !forged || lawless
+      let E := tab.world grounded
+      let kv := if forged then fun _ _ => [] else byValues env tab E
       let mut t := t0
       let mut wide := false
       if !forged || lawless then
-        for p in (closedParts t0).take 40 do
-          for (law, yes, say) in laws env tab E p (anywhere E) do
+        let parts := (closedParts t0).take 40
+        let others := beside.filter (·.isBelow 0) ++ parts.take 8
+        for p in parts do
+          for (law, yes, say) in laws env tab E p (anywhere E) others do
             sum := { sum with laws := sum.laws.insert law ((sum.laws[law]?).getD 0 + 1) }
             if !yes then
               sum := { sum with broken := sum.broken + 1 }
               IO.println s!"LAW {law} at {seed}: {say}"
       for _ in [0:num long] do
         if size t > 300 then break
-        let next := (ways w E tab.all (anywhere E) t).filter (·.ask.isSome)
+        let next := (ways w E tab.all (anywhere E) kv t).filter (·.ask.isSome)
         if next.isEmpty then break
         let (k, g') := (upTo next.length).run g
         g := g'
         let some way := next[k]? | break
         let some (a, b) := way.ask | break
         sum := { sum with asked := sum.asked.insert way.rule ((sum.asked[way.rule]?).getD 0 + 1) }
+        -- (no term is drawn that begins with a recursor of `K`'s kind: they come out of the steps, so the law for these is asked here)
+        if grounded && way.rule.startsWith "K" && good env (tab.ex a) == some true then
+          if let some yes := (good env (tab.ex b)).bind fun g => (equal env (tab.ex a) (tab.ex b)).map (g && ·) then
+            sum := { sum with laws := sum.laws.insert s!"step {way.rule}" ((sum.laws[s!"step {way.rule}"]?).getD 0 + 1) }
+            if !yes then
+              sum := { sum with broken := sum.broken + 1 }
+              IO.println s!"LAW step {way.rule} at {seed}: {tab.ex a}   ==>   {tab.ex b}"
         match leans env forged (tab.ex a) (tab.ex b) with
         | .yes => pure ()
         | .byParts => sum := { sum with byParts := sum.byParts + 1 }
