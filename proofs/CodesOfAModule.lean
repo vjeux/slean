@@ -47,6 +47,7 @@ What that takes from the code:
 | `Known.own` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::known` | `0325363e` |
 | `File.place` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::finds` | `d03b231c` |
 | the same: the module that has a name | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::imported_module` | `5ad112d5` |
+| `Known.asks`: for the function that a closure of the interpreter's is over, unless that's the file's own, which the closure's declaration has | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::stub_code` | `0b8122fc` |
 | `Known.notes` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::note_found` | `22f14acd` |
 | `Step.ahead`: any names | `ports/slean-ir-capi/src/ahead.rs` `Ahead::finds` | `9c7ca8de` |
 | the same: those that a body names; a program's function isn't asked whether it has native code | `ports/slean-ir-capi/src/ahead.rs` `Ahead::goes_on` | `44c543f2` |

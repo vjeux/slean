@@ -529,8 +529,8 @@ pub trait Env {
     }
     /// Runs `f`, the run of a fresh interpreter on this environment (`with_interpreter`), under
     /// `time_task t("interpretation", opts, fn)`: with the profiler on, its time counts in that
-    /// category, not the enclosing one (spec 015 FR20). `decl` is the function run.
-    fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
+    /// category, not the enclosing one (spec 015 FR20). `decl` says which function is run: asked where somebody times it.
+    fn time_interpretation(&self, decl: &dyn Fn() -> Option<FnId>, f: &mut dyn FnMut()) {
         let _ = decl;
         f()
     }
@@ -2151,7 +2151,7 @@ pub fn with_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, false, true, decl, f)
+    enter(env, false, true, &|| decl, f)
 }
 
 /// spec 044 FR27: runs `f` with an interpreter of its own for `env`, kept for no later call and
@@ -2162,7 +2162,7 @@ pub fn with_interpreter_of<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    fresh(env, decl, |env| {
+    fresh(env, &|| decl, |env| {
         let interp = Interp::on_the_heap(env);
         interp.waits.set(false);
         let _restore = Restore(CURRENT.with(|c| c.replace(&*interp)));
@@ -2183,7 +2183,7 @@ fn with_active_unrecorded<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, true, false, decl, f)
+    enter(env, true, false, &|| decl, f)
 }
 
 /// spec 044 FR33: `f` on the thread's active interpreter when `wanted` takes it, else nothing.
@@ -2196,7 +2196,7 @@ fn with_active_if<R>(
     (!cur.is_null() && wanted(unsafe { &*cur })).then(|| f(unsafe { &*cur }))
 }
 
-/// [`with_interpreter`], or with `any_active` [`with_active_unrecorded`]. `decl` is the function
+/// [`with_interpreter`], or with `any_active` [`with_active_unrecorded`]. `decl` says which function is
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
 /// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
 /// (spec 044 FR27); a stub closure's is not ([`stub_entry`]).
@@ -2204,7 +2204,7 @@ fn enter<R>(
     env: Arc<dyn Env>,
     any_active: bool,
     record: bool,
-    decl: Option<FnId>,
+    decl: &dyn Fn() -> Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
     slean_base::step::spoils("a user's code");
@@ -2217,7 +2217,7 @@ fn enter<R>(
             let _as_before = active.waiting(active.waits.get() || !any_active);
             // (a function of Lean's library evaluates something by itself: a call from outside, too)
             let is_leans = || {
-                let its = decl.and_then(|f| active.given(f));
+                let its = decl().and_then(|f| active.given(f));
                 its.is_some_and(|code| code.is_leans())
             };
             let _runs = (!any_active).then(|| active.runs_next(is_leans, true));
@@ -2260,7 +2260,11 @@ fn enter<R>(
 /// The `else` branch of C++'s `with_interpreter`, which runs a fresh interpreter (here also the
 /// thread's cached top-level one) under `time_task t("interpretation", opts, fn)`: `run` under
 /// the environment's [`Env::time_interpretation`].
-fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>) -> R) -> R {
+fn fresh<R>(
+    env: Arc<dyn Env>,
+    decl: &dyn Fn() -> Option<FnId>,
+    run: impl FnOnce(Arc<dyn Env>) -> R,
+) -> R {
     let timer = env.clone();
     let mut run = Some((run, env));
     let mut out = None;
@@ -4167,7 +4171,7 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
         let _release = Release([a, b, d]);
         if let Some(interp) = is_home(cur, a, b) {
             let _as_before = interp.waiting(true);
-            let _runs = interp.runs_next(|| interp.env.stub_code(d).is_leans(), true);
+            let _runs = interp.runs_next(|| interp.stub_code(d).is_leans(), true);
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
             return interp.clean(|| interp.run_stub(d, arity, args));
         }
@@ -4176,6 +4180,7 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
 }
 
 /// What a closure that holds its environment is over, and what it's run on.
+#[derive(Clone, Copy)]
 enum Over<'a> {
     /// The declaration that the interpreter's own closure holds, and all of its arguments ([`run_closure`]).
     Decl(Obj, *mut Obj, Option<usize>),
@@ -4184,16 +4189,27 @@ enum Over<'a> {
 }
 
 impl Over<'_> {
-    /// Which function it is, as `env` gives it, and whether that's one of Lean's own library.
+    /// Which function it is, as `env` gives it.
     ///
     /// # Safety
     /// As [`Env::stub_code`]'s.
-    unsafe fn function(&self, env: &dyn Env) -> (FnId, bool) {
-        let of = |code: &Code| (code.id, code.is_leans());
+    unsafe fn function(self, env: &dyn Env) -> FnId {
         match self {
             // SAFETY: the caller's.
-            Over::Decl(d, ..) => of(&*unsafe { env.stub_code(*d) }),
-            Over::Code(code, ..) => of(code),
+            Over::Decl(d, ..) => unsafe { env.stub_code(d) }.id,
+            Over::Code(code, ..) => code.id,
+        }
+    }
+
+    /// Whether it's one of Lean's own library, as the environment of `interp` gives it, which keeps what it found (spec 015 FR85).
+    ///
+    /// # Safety
+    /// As [`Interp::stub_code`]'s.
+    unsafe fn is_leans(self, interp: &Interp) -> bool {
+        match self {
+            // SAFETY: the caller's.
+            Over::Decl(d, ..) => unsafe { interp.stub_code(d) }.is_leans(),
+            Over::Code(code, ..) => code.is_leans(),
         }
     }
 
@@ -4226,7 +4242,7 @@ unsafe fn run_elsewhere(cur: Option<&Interp>, a: Obj, b: Obj, over: Over) -> IRe
         match home_of(cur, a, b, &over)? {
             Home::Here(interp, waits) => {
                 let _as_before = interp.waiting(waits || interp.waits.get());
-                let _runs = interp.runs_next(|| over.function(&*interp.env).1, true);
+                let _runs = interp.runs_next(|| over.is_leans(interp), true);
                 over.run(interp, waits)
             }
             Home::Library(library) => with_library(library, |i| over.run(i, false)),
@@ -4236,11 +4252,11 @@ unsafe fn run_elsewhere(cur: Option<&Interp>, a: Obj, b: Obj, over: Over) -> IRe
             // session, or of an import's first modules, which lacks the declarations of the session's
             // own imports, and compiled code calling back then raised `unknown declaration`.
             Home::There(env, waits) => {
-                let (f, is_leans) = over.function(&*env);
-                let for_native = cur.is_none() && is_leans;
-                enter(env, false, false, Some(f), |i| {
+                // (who runs it finds the function: to find it here, too, takes longer than most such closures do)
+                let of = env.clone();
+                enter(env, false, false, &|| Some(over.function(&*of)), |i| {
                     let _as_before = i.waiting(waits);
-                    i.for_native.set(for_native);
+                    i.for_native.set(cur.is_none() && over.is_leans(i));
                     over.run(i, waits)
                 })
             }
@@ -4452,7 +4468,7 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
         }
         let mut envs = own.into_iter().chain(kept_envs());
         let (env, code) = envs.find_map(|e| its(&*e).map(|code| (e, code)))?;
-        Some(enter(env, false, false, None, |i| make(i, &code)))
+        Some(enter(env, false, false, &|| None, |i| make(i, &code)))
     }
 }
 

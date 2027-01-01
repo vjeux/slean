@@ -2388,7 +2388,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         )
     }
 
-    fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
+    fn time_interpretation(&self, decl: &dyn Fn() -> Option<FnId>, f: &mut dyn FnMut()) {
         // `time_task t("interpretation", opts, fn)` in `with_interpreter`: nothing to time with the
         // profiler off.
         if !slean_lean::data::util::profile::is_on(&self.opts()) {
@@ -2404,6 +2404,8 @@ impl<O: Objects> Env for LeanEnv<O> {
             f();
             abi::lean_box(0)
         }
+        // (before anything is made here: who looks for it can leave with an error)
+        let decl = decl();
         let mut f: &mut dyn FnMut() = f;
         // SAFETY: a closure of arity 2 with one fixed scalar argument (the address of `f`, which
         // outlives the call: user-space addresses fit a box); `lean_profileit` borrows the fresh
@@ -2514,15 +2516,18 @@ impl<O: Objects> Env for LeanEnv<O> {
         // it finds it.
         let name = name_of(name_id(decl_name_obj(d)));
         let (base, boxed) = match name.last_str() {
-            Some("_boxed") => (name.prefix(), true),
-            _ => (name.clone(), false),
+            Some("_boxed") => (intern(&name.prefix()), true),
+            _ => (intern(name), false),
         };
-        match self.imported_module(&base) {
+        match self.found(base, boxed) {
+            Found::Imported(Some(code)) => code,
             // (a library's holds names: above)
-            Some(_) => self.find(intern(&base), boxed).unwrap_or_else(|| {
-                decl_code(d, None, ALONE, Meaning::Of(None), || self.is_extern(&base))
-            }),
-            None => self.own_code(d, &name),
+            Found::Imported(None) => {
+                let is_extern = || self.is_extern(name_of(base));
+                decl_code(d, None, ALONE, Meaning::Of(None), is_extern)
+            }
+            // (the closure's own declaration, whatever the environment has of the name by now)
+            Found::Local => self.own_code(d, name),
         }
     }
 

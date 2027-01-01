@@ -1180,6 +1180,27 @@ fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
     });
 }
 
+/// spec 015 FR85: a closure's function is looked up once where no interpreter is on, too, as with an import's linter: by the one that runs the closure. The thread
+/// keeps that one, and what it found.
+#[test]
+fn a_closures_function_is_looked_up_once_where_no_interpreter_is_on() {
+    setup();
+    bind(0);
+    let (env, [_, mk]) = makes_closures("Alone");
+    let made = slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        [7, 8].map(|x| i.call_values(intern(&mk), &[abi::lean_box(x) as u64]) as Obj)
+    });
+    assert!(
+        made.map(function_of)
+            .iter()
+            .all(|&f| slean_ir::interp::is_stub_fn(f))
+    );
+    let looked_up = || env.2.load(Ordering::Relaxed);
+    assert_eq!(looked_up(), 0);
+    assert_eq!((apply(made[0]), looked_up()), (7, 1));
+    assert_eq!((made.map(apply), looked_up()), ([7, 8], 1));
+}
+
 /// How often `At.next` was called, which gives that.
 static NEXT: AtomicUsize = AtomicUsize::new(100);
 
