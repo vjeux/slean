@@ -21,6 +21,7 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
+    errors_ask_nobody();
     crate::session::desks_know_the_runtime();
     // spec 010 FR35: `SLEAN_LOG=rc-census`
     crate::rc_census::init();
@@ -119,6 +120,20 @@ pub fn prepare_console() {
             SetErrorMode(SEM_FAILCRITICALERRORS);
             SetConsoleOutputCP(CP_UTF8);
         }
+    }
+}
+
+/// spec 035 FR11: what libuv sets of a process on Windows with its first loop (`uv__init`), which the runtime of each program of stock Lean's has made by now: a crash is the process's end, which no window asks
+/// about. (Else Windows' reporter reads the process: one that had used up 1 GiB of stack wasn't over after 13 minutes.) So it is for the programs that this one starts, which begin with what it has.
+fn errors_ask_nobody() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug as debug;
+        let all = debug::SEM_FAILCRITICALERRORS
+            | debug::SEM_NOGPFAULTERRORBOX
+            | debug::SEM_NOOPENFILEERRORBOX;
+        // SAFETY: a setting of the process, a number.
+        unsafe { debug::SetErrorMode(all) };
     }
 }
 
