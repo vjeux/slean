@@ -421,11 +421,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn get_late(&mut self, c: NameId) -> R<&'a ConstantInfo> {
         // Where only the loader can have it, `decl` has just noted it as missed, and the loader is asked now. (A
         // literal's type is a constant that no term names, and so nothing has loaded it.)
-        if L::LOADS
-            && self.may_see(c)
-            && self.decl_any(c).is_none()
-            && !self.loaded_consts.contains_key(&c)
-        {
+        if L::LOADS && self.decl_any(c).is_none() && !self.loaded_consts.contains_key(&c) {
             self.missed.borrow_mut().pop();
         }
         self.ensure_const(c)?;

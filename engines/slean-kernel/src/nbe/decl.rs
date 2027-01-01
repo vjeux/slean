@@ -309,34 +309,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         out
     }
 
-    /// Checks `c` for whoever goes by it: that its type is one, a theorem's a proposition, and that a definition's value is of it. No proof is looked at.
-    pub(super) fn checks_what_it_says(&mut self, c: &ConstantInfo) -> R<()> {
-        self.safety = DefinitionSafety::Safe;
-        let l = self.check_header(c.cval())?;
-        match c {
-            ConstantInfo::Defn(d) => self.check_value(&d.cval, d.value),
-            ConstantInfo::Thm(_) if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) => {
-                reject("the type of a theorem is no proposition")
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// Checks that the closed term `e` is a `Bool`, with these universe parameters.
-    pub(super) fn checks_a_bool(&mut self, e: ExprId, ps: &[NameId]) -> R<()> {
-        self.safety = DefinitionSafety::Safe;
-        self.begin(ps);
-        let v = self.eval(e, EnvId::EMPTY, Sub::ID)?;
-        let t = self.check_v(v)?;
-        let bool_ = self.names.bool_;
-        let bool_ = self.st.mk_const(bool_, LevelsId::EMPTY);
-        let bool_ = self.eval(bool_, EnvId::EMPTY, Sub::ID)?;
-        match self.def_eq(t, bool_)? {
-            true => Ok(()),
-            false => reject("the question is no `Bool`"),
-        }
-    }
-
     fn check_constant_inner(&mut self, c: &ConstantInfo, part: Part) -> R<()> {
         match c {
             ConstantInfo::Axiom(a) => {

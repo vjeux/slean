@@ -1,4 +1,4 @@
-import KernelDecide.CheckByValues
+import KernelDecide.CheckK
 /-! # The maker, once more: a function's way, and its choices (`Machine::{run, choose, ends}`)
 
 | here | in the code | as read |
@@ -82,11 +82,9 @@ inductive Unfolded (F : Fun_ O) (a : Eye) (ctx : List Frame) (c : Now) where
   /-- `K` can't be decided here: the kernel has to answer. -/
   | leaves
 
-def unfold_ (M : Makers F) (a : Eye) (ctx : List Frame) (c : Now) : Err (Unfolded F a ctx c) :=
+def unfold_ (F : Fun_ O) (a : Eye) (ctx : List Frame) (c : Now) : Err (Unfolded F a ctx c) :=
   let stays : {a : Eye} → Err (Unfolded F a ctx c) := .ok (.none c ⟨rfl, rfl⟩ .none)
   if c.unfolds = 0 then stays else
-  -- (nobody comes here with something that's the kernel's to answer already)
-  if hc : c.left = true then .error "it goes on after what the kernel has to answer" else
   match a with
   | .slot s => match shared F s ctx c, h : c.S.vals[s]? with
     | some _, some (.term e env) =>
@@ -109,15 +107,7 @@ def unfold_ (M : Makers F) (a : Eye) (ctx : List Frame) (c : Now) : Err (Unfolde
         | some r => if hk : r.k = true then match hm : (argsOf ctx).1[r.major]? with
             | none => stays
             | some major => match ruleOfK F n ls r major c with
-              | none => if hg : F.B.E.grounded = true then do
-                  match ← valuesOfK M n ls r ((argsOf ctx).1.take r.major) c with
-                  | none => .ok .leaves
-                  | some q =>
-                    .ok (.k (.term q.side []) (wayCtx ctx r []) { q.d with unfolds := q.d.unfolds - 1 } (fun h => (hc h).elim) fun hq _ w => by
-                      have w' : Rules.Code F.B.E F.B.P F.B.terms F.B.fns F.named F.N (.term (F.B.t.tm q.side) []) (wayCtx ctx r []) (q.d.place F.B.t) := w
-                      simp only [Eye.up, view_tm hv]
-                      exact .kv hg hr hk hm (q.is_ hq) q.ru w')
-                else .ok .leaves
+              | none => .ok .leaves
               | some q =>
                 .ok (.k (.term q.side []) (wayCtx ctx r []) { q.d with unfolds := q.d.unfolds - 1 } (fun h => q.same.2.2.trans h) fun _ _ w => by
                   have w' : Rules.Code F.B.E F.B.P F.B.terms F.B.fns F.named F.N (.term (F.B.t.tm q.side) []) (wayCtx ctx r []) (q.d.place F.B.t) := w

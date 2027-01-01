@@ -1,4 +1,4 @@
-import KernelDecide.OneValue
+import KernelDecide.Objects
 /-! # One instruction -/
 open Std
 namespace Rules
@@ -14,8 +14,6 @@ inductive Told where
   | keeps
   /-- It was found, and gave this. -/
   | found (w : Word)
-  /-- (of `same`) These had to be computed first, one after the other. -/
-  | asked (ws : List Word)
 
 /-- An instruction goes on with the next one. -/
 def Mem.go (m : Mem) (base x : Nat) (w : Word) (pc : Nat) : Err (Mem × Mode) := .ok (m.set base x w, .code (pc + 1) base)
@@ -119,14 +117,6 @@ def Mem.step (m : Mem) (P : Program Nat O) (pc base : Nat) (told : Told) : Err (
           Rules.need (m2.now a' = b' && b' != .hole) "two that aren't one"
           .ok (m2, .code (pc + 1) base)
         | _ => .ok (m2, .code other base)
-  | .same x y => do
-    let a ← get m.stack[base + x]? "no such variable"
-    let b ← get m.stack[base + y]? "no such variable"
-    match ← m.asks P pc base (match told with | .asked ws => ws | _ => []) with
-    | .runs m' md => .ok (m', md)
-    | .is m' _ => match (m'.oneValue P far (.none P m') (.words a b)).2 with
-      | some _ => .ok (m', .code (pc + 1) base)
-      | none => .error "two that have another value"
   | .ret x => do
     let w ← get m.stack[base + x]? "no such variable"
     m.ret P base w

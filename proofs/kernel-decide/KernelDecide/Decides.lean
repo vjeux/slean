@@ -36,7 +36,6 @@ structure Made (E : World O) (P : Program Nat O) (terms : Nat → CTm) (fns : Na
   vars : ∀ f, (fns f).params ≤ P.vars f
   ops : OpsRight E P
   types : TypesRight E P
-  proofs : ∀ c k, P.proofs c k = true → FieldIsProof E c k
   body : ∀ f pc, P.start f = some pc → Body E P terms fns f pc
   look : ∀ k l, P.look k = some l → LookIs E terms fns (terms k).1 l
   bools : ∀ b, WordFor E terms (.const (E.bool b) E.noLevels) (P.bools b)
@@ -82,7 +81,6 @@ theorem begin_fine {named : List Nat} {n N pc : Nat} (hn : named.length ≤ n) {
 
 theorem made_right (M : Made E P terms fns) : P.Right (theKernel T terms fns) where
   params := M.params
-  proofs h := M.proofs _ _ h
   vars f := by rw [M.params f]; exact M.vars f
   start {f pc} h ts us l1 l2 gs gf := by
     have l1 : ts.length = (fns f).params := l1
@@ -236,10 +234,10 @@ theorem decides (M : Made E P terms fns) (T : Theory E) {e : Tm} (cl : e.Closed)
   rw [q] at h
   exact h.eq good
 
-/-- For every environment, a forged one too, where the program goes by no type: the kernel's own steps, both ways and in any part, take `e` to `Bool.true`. -/
-theorem decides_by_steps (M : Made E P terms fns) (nothing : E.grounded = false) {e : Tm} (cl : e.Closed) {f pc : Nat} (is : fns f = .term e [] 0) (start : P.start f = some pc)
+/-- For every environment, a forged one too: the kernel's own steps, both ways and in any part, take `e` to `Bool.true`. -/
+theorem decides_by_steps (M : Made E P terms fns) {e : Tm} (cl : e.Closed) {f pc : Nat} (is : fns f = .term e [] 0) (start : P.start f = some pc)
     {S : State Nat} {b : Bool} (run : Steps P (begins P f pc) (S, .gives (P.bools b))) (nobody : S.waits = []) (known : P.bools b ≠ .hole) :
-    Eqv E e (.const (E.bool b) E.noLevels) := decides M (.least E nothing) cl trivial is start run nobody known
+    Eqv E e (.const (E.bool b) E.noLevels) := decides M (.least E) cl trivial is start run nobody known
 
 #print axioms decides
 #print axioms decides_by_steps

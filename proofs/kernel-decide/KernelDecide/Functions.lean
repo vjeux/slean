@@ -71,69 +71,6 @@ theorem fn_same (f : Fn) {ts us : List Tm} (ct : ∀ t ∈ ts, t.Closed) (cu : �
 
 theorem closed_terms (ts : List CTm) : ∀ t ∈ ts.map (·.1), t.Closed := fun t m => by obtain ⟨u, _, rfl⟩ := List.mem_map.1 m; exact u.2
 
-/-- Whether the field `k` of the constructor `c` is a proof by what's declared of `c`. -/
-def FieldIsProof (E : World O) (c k : Nat) : Prop := ∃ t s np nf, E.ctor c = some (s, np, nf) ∧ E.says c = some t ∧ TakesAProof E [] t (np + k)
-
-/-- Two good terms of one type, where something is known of types. -/
-def OfOne (T : Theory E) (a b : Tm) : Prop := E.grounded = true ∧ T.ok a ∧ T.ok b ∧ T.one a b
-
-theorem OfOne.same {a b a' b' : Tm} (h : OfOne T a b) (e : T.Same a a') (e' : T.Same b b') : OfOne T a' b' :=
-  ⟨h.1, e.good h.2.1, e'.good h.2.2.1, T.one_eq h.1 h.2.2.2 (e.eq h.2.1) (e'.eq h.2.2.1)⟩
-
-/-- Of two good applications of equal functions the arguments are of one type. -/
-theorem one_of_args {f g a b : Tm} {as bs as' bs' : List Tm} (gr : E.grounded = true) (k : T.ok (f.apps (as ++ a :: as'))) (k' : T.ok (g.apps (bs ++ b :: bs'))) (e : T.Same f g)
-    (h : All T.Same as bs) : OfOne T a b := by
-  have q : T.ok (.app (f.apps as) a) := (Theory.ok_apps (as := as') (by rw [Tm.apps_append] at k; exact k)).1
-  have q' : T.ok (.app (g.apps bs) b) := (Theory.ok_apps (as := bs') (by rw [Tm.apps_append] at k'; exact k')).1
-  exact ⟨gr, T.arg q, T.arg q', T.one_arg gr q q' ((Theory.Same.apps (T.fn q) e h).eq (T.fn q))⟩
-
-/-- A list taken apart at one of its places. -/
-theorem list_at {α : Type} {l : List α} {k : Nat} {a : α} (h : l[k]? = some a) : l = l.take k ++ a :: l.drop (k + 1) := by
-  obtain ⟨lt, rfl⟩ := List.getElem?_eq_some_iff.1 h
-  rw [List.getElem_cons_drop, List.take_append_drop]
-
-/-- Lists that agree up to a place. -/
-theorem all_before {α : Type} {R : α → α → Prop} : ∀ {as bs : List α} {k : Nat}, as.length = bs.length → (∀ j, j < k → ∀ {a b}, as[j]? = some a → bs[j]? = some b → R a b) →
-    All R (as.take k) (bs.take k)
-  | [], [], _, _, _ => by simp; exact .nil
-  | [], _ :: _, _, l, _ => by simp at l
-  | _ :: _, [], _, l, _ => by simp at l
-  | a :: as, b :: bs, 0, _, _ => .nil
-  | a :: as, b :: bs, k + 1, l, h => .cons (h 0 (Nat.succ_pos _) rfl rfl) (all_before (by simpa using l) fun j hj _ _ ha hb => h (j + 1) (Nat.succ_lt_succ hj) (by simpa using ha) (by simpa using hb))
-
-/-- Of one constructor in two terms of one type the second one is equal to the first one's levels and parameters with its own fields. -/
-theorem OfOne.con {c : Nat} {fs gs : List Tm} {t u : Tm} (h : OfOne T t u) (cf : IsC E c fs t) (cg : IsC E c gs u) (l : fs.length = gs.length) :
-    ∃ ls ps s np nf, E.ctor c = some (s, np, nf) ∧ ps.length = np ∧ t = (Tm.const c ls).apps (ps ++ fs) ∧ T.eq u ((Tm.const c ls).apps (ps ++ gs)) := by
-  obtain ⟨ls, ps, s, np, nf, ct, lp, rfl, _⟩ := cf
-  obtain ⟨ls', ps', s', np', nf', ct', lp', rfl, _⟩ := cg
-  rw [ct] at ct'; cases ct'
-  exact ⟨ls, ps, s, np, nf, ct, lp, rfl, T.con h.1 ct lp lp' l h.2.1 h.2.2.1 h.2.2.2⟩
-
-theorem OfOne.fields {c : Nat} {fs gs : List Tm} {t u : Tm} (h : OfOne T t u) (cf : IsC E c fs t) (cg : IsC E c gs u) (l : fs.length = gs.length) {k : Nat} {f g : Tm} (hf : fs[k]? = some f)
-    (hg : gs[k]? = some g) (before : All T.Same (fs.take k) (gs.take k)) : OfOne T f g ∧ (FieldIsProof E c k → T.eq f g) := by
-  obtain ⟨ls, ps, s, np, nf, ct, lp, et, eu⟩ := h.con cf cg l
-  have kt : T.ok ((Tm.const c ls).apps (ps ++ fs)) := et ▸ h.2.1
-  have ku := T.right eu
-  have o : OfOne T f g := by
-    refine one_of_args (f := .const c ls) (g := .const c ls) (as := ps ++ fs.take k) (bs := ps ++ gs.take k) (as' := fs.drop (k + 1)) (bs' := gs.drop (k + 1)) h.1 ?_ ?_ (.refl _)
-      ((Theory.all_same_refl ps).append before)
-    · rw [List.append_assoc, ← list_at hf]; exact kt
-    · rw [List.append_assoc, ← list_at hg]; exact ku
-  refine ⟨o, fun ⟨ty, s', np', nf', ct', says, takes⟩ => ?_⟩
-  rw [ct] at ct'; cases ct'
-  exact T.proof h.1 (.inr says) takes kt (by rw [List.getElem?_append_right (by omega), show np + k - ps.length = k by omega]; exact hf) o.2.2.1 o.2.2.2
-
-theorem OfOne.whole {c : Nat} {fs gs : List Tm} {t u : Tm} (h : OfOne T t u) (cf : IsC E c fs t) (cg : IsC E c gs u) (all : All T.Same fs gs) : T.Same t u := by
-  obtain ⟨ls, ps, s, np, nf, _, _, et, eu⟩ := h.con cf cg all.length
-  have kt : T.ok ((Tm.const c ls).apps (ps ++ fs)) := et ▸ h.2.1
-  rw [et]
-  exact .trans (.apps kt (.refl _) ((Theory.all_same_refl ps).append all)) (.symm (.inr eu))
-
-theorem all_down {R : Tm → Tm → Prop} {as bs : List CTm} (h : All (fun a b => R a.1 b.1) as bs) : All R (as.map (·.1)) (bs.map (·.1)) := by
-  induction h with
-  | nil => exact .nil
-  | cons r _ ih => exact .cons r ih
-
 /-- The run's `Kernel`: closed terms up to the equality of a theory. `terms`: the machine's closed terms, by their numbers; `fns`: its functions, by theirs. -/
 def theKernel (T : Theory E) (terms : Nat → CTm) (fns : Nat → Fn) : Kernel CTm Nat where
   ok a := T.ok a.1
@@ -176,15 +113,6 @@ def theKernel (T : Theory E) (terms : Nat → CTm) (fns : Nat → Fn) : Kernel C
       | nil => exact .nil
       | cons r _ ih => exact .cons r ih
     exact fn_same (fns f) (closed_terms as) (closed_terms bs) k h'
-  one a b := OfOne T a.1 b.1
-  proof := FieldIsProof E
-  one_eqv h e e' := h.same e e'
-  one_con {c fs gs t u} h cf cg l {k f g} hf hg before := by
-    have q := h.fields cf cg (by simpa using l) (k := k) (f := f.1) (g := g.1) (by rw [List.getElem?_map, hf]; rfl) (by rw [List.getElem?_map, hg]; rfl) (by
-      rw [← List.map_take, ← List.map_take]
-      exact all_down (R := T.Same) (all_before l before))
-    exact ⟨q.1, fun p => .inr (q.2 p)⟩
-  con_eqv h cf cg all := h.whole cf cg (all_down (R := T.Same) all)
 
 theorem theKernel_apps (terms : Nat → CTm) (fns : Nat → Fn) : ∀ (ts : List CTm) (f : CTm), ((theKernel T terms fns).apps f ts).1 = f.1.apps (ts.map (·.1))
   | [], _ => rfl

@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use crate::rt::run_capture;
 
 /// The theorems of the proof that are printed with the axioms they rest on.
-const THEOREMS: usize = 9;
+const THEOREMS: usize = 8;
 /// How many environments a run makes when it isn't told.
 const CASES: usize = 2000;
 /// Those that one process makes, how many terms over each, and how many steps of each term at most.

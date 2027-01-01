@@ -99,12 +99,6 @@ theorem Mem.step_ok {m m' : Mem} {pc base : Nat} {told : Told} {md : Mode} (h : 
       rw [e]
       have := Step.call (P := P) (S := m.abs) (base := base) c (Mem.args_ok h1) start
       simpa [Mem.abs] using this
-    | asked _ =>
-      obtain ⟨to, start, e⟩ := Mem.begin_ok h
-      refine .one ?_
-      rw [e]
-      have := Step.call (P := P) (S := m.abs) (base := base) c (Mem.args_ok h1) start
-      simpa [Mem.abs] using this
   | apply x y xs =>
     obtain ⟨w, h1, h⟩ := bind_ok h
     obtain ⟨g, h2, h⟩ := bind_ok h
@@ -234,22 +228,6 @@ theorem Mem.step_ok {m m' : Mem} {pc base : Nat} {told : Told} {md : Mode} (h : 
         | plain => exact other_ h
         | keeps => exact other_ h
         | found w => exact other_ h
-        | asked ws => exact other_ h
-  | same x y =>
-    obtain ⟨a, h1, h⟩ := bind_ok h
-    obtain ⟨b, h2, h⟩ := bind_ok h
-    obtain ⟨g, h3, h⟩ := bind_ok h
-    have q := Mem.asks_ok h3
-    cases g with
-    | runs m1 md1 => cases h; exact q
-    | is m1 w1 =>
-      obtain ⟨s, hs⟩ := q
-      dsimp only at h
-      split at h
-      · rename_i is _
-        cases h
-        exact s.trans (.one (.same c (by rw [stack_abs hs]; exact Mem.get_ok (Rules.get_ok h1)) (by rw [stack_abs hs]; exact Mem.get_ok (Rules.get_ok h2)) is.down))
-      · cases h
   | ret x =>
     obtain ⟨w, h1, h⟩ := bind_ok h
     exact Mem.ret_ok h c (Mem.get_ok (Rules.get_ok h1))

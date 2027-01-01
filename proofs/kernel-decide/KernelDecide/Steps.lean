@@ -40,12 +40,10 @@ inductive Cond where
   /-- The proof's type and the constructor's are one: two arguments that aren't are proofs of a proposition, and of the same one, and no rule looks at their constants; and then the type is of
   a sort by its declaration. -/
   | oneType | proposition | oneProp | still | sort
-  /-- `K` by values: only where the kernel has checked all that the question rests on; and what the recursor's own type says of its proof is what the constructor's type says. -/
-  | grounded | byValues
   deriving DecidableEq, Repr
 
 def Cond.all : List Cond := [.closed, .closedAfter, .itsStructure, .noQuotient, .quotientsArguments, .aConstructor, .computed, .notK, .arguments, .firstRule, .fields, .numbersFields, .noLevels,
-  .isK, .kArguments, .itsType, .firstOfType, .kConstructor, .kFirstRule, .kFields, .oneType, .proposition, .oneProp, .still, .sort, .grounded, .byValues]
+  .isK, .kArguments, .itsType, .firstOfType, .kConstructor, .kFirstRule, .kFields, .oneType, .proposition, .oneProp, .still, .sort]
 
 theorem spine_apps {f : Tm} : ∀ (as bs : List Tm), (f.apps as).spine bs = f.spine (as ++ bs) := by
   intro as
@@ -236,7 +234,6 @@ theorem steps_all {R : Tm → Tm → Prop} {a b : Tm} (h : Red E R a b) (nk : �
     | _ => exact go
   | text h => exact ⟨"text", by simp [steps, h]⟩
   | @ruleK c ls r j d us side p t as ps rest own h k => have := nk c ls as p r rfl h; rw [this] at k; cases k
-  | @ruleKv c ls r j d us side p b as ps rest own _ h k => have := nk c ls as p r rfl h; rw [this] at k; cases k
 
 #print axioms steps_all
 

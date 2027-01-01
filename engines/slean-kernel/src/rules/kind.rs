@@ -1,15 +1,11 @@
 //! A recursor of `K`'s kind: the kernel takes the proof that it gets for the type's first constructor, whatever the proof is, where the proof's type
 //! is the one that this constructor has.
 //!
-//! **Whatever an import says** ([`Machine::rule_of_k`]): it's decided here, while the code is made, and only where nothing has to be compared. Part by part the two types are one and the
+//! Whether it is that is decided here, while the code is made, and only where nothing has to be compared: part by part the two types are one and the
 //! same term, which the kernel finds equal before it takes a step or infers a type (`quick_is_def_eq`); or two proofs, where the first one's type, once
 //! its definition is put in, is the second one's type word for word (`is_def_eq_proof_irrel`, `lazy_delta_reduction`). Of any two others the kernel
 //! infers types and compares in an order of its own, and ends with an error or a "no" where a declaration says something else than its value is. All that
 //! stays the kernel's. Two texts by one literal have the same terms for parts ([`Ins::Twin`]); with that this is all that `String.decEq` needs.
-//!
-//! **Where everything is well typed** ([`Machine::rule_by_values`]) the proof is of the type that the recursor takes there. So nobody asks for it, and of that type each part has to have the
-//! value that the constructor's own type has there: the program compares the two as it runs ([`Ins::Same`]). That's what a proof that somebody computed something for needs
-//! (`h ▸ x`, `Nat.decEq`'s and a derived `DecidableEq`'s equations).
 
 use crate::level::LevelOps;
 
@@ -37,18 +33,10 @@ impl Machine {
     ) -> Option<At> {
         let args = self.args_of(ctx);
         let proof = *args.get(r.major_idx())?;
-        let before = c.counters();
-        let (slots, known, taken) = c.known_now();
-        let mut rhs = self.rule_of_k(w, r, ls, proof, c);
-        if rhs.is_none() {
-            self.steps += (slots.len() / WORDS) as u64;
-            c.set_counters(before);
-            c.back(&slots, known, taken);
-            rhs = self.rule_by_values(w, r, ls, &args, c);
-        }
-        let Some(rhs) = rhs.filter(|_| !c.left) else {
-            // (what was looked at and written for that goes into no function)
-            c.set_counters(before);
+        let parts = c.parts;
+        let Some(rhs) = self.rule_of_k(w, r, ls, proof, c) else {
+            // (what was looked at for that goes into no function)
+            c.parts = parts;
             Self::leave(c);
             return None;
         };
@@ -87,64 +75,6 @@ impl Machine {
         let params = of.2.get(..r.num_params as usize)?;
         let its_own = self.declared(w, first, of.1, params, c)?;
         self.is_that(w, its_own, &of, c)?;
-        Some(rhs)
-    }
-
-    /// That rule's side where nobody asks the proof for its type. The recursor's own declared type says which one it takes there, with its other arguments in
-    /// it; and if everything is well typed that's the proof's. Each part of it has to have the value that the constructor's own type has there, which is found as
-    /// the program runs ([`Ins::Same`]).
-    fn rule_by_values<'a, W: World<'a>>(
-        &mut self,
-        w: &mut W,
-        r: &RecursorVal,
-        ls: LevelsId,
-        args: &Slots,
-        c: &mut Under,
-    ) -> Option<ExprId> {
-        #[cfg(test)]
-        if !self.own.by_types {
-            return None;
-        }
-        self.steps += ((r.major_idx() + r.rules.len()) / WORDS) as u64;
-        let (takes, env) = self.declared(w, r.cval.name, ls, &args[..r.major_idx()], c)?;
-        let takes = self.without_metadata(w, takes);
-        let Shape::Pi(t, _) = w.st().expr(takes).shape() else {
-            return None;
-        };
-        let of = self.named(w, (t, env), false, c)?;
-        if Self::type_of_the_major(w, r) != Some(of.0) {
-            return None;
-        }
-        let Some(ConstantInfo::Induct(iv)) = self.info(w, of.0) else {
-            return None;
-        };
-        let first = *iv.ctors.first()?;
-        if !matches!(self.info(w, first)?, ConstantInfo::Ctor(_)) {
-            return None;
-        }
-        let ru = r.rules.iter().find(|ru| ru.ctor == first);
-        let ru = ru.filter(|ru| ru.nfields == 0)?;
-        let rhs = self.at_levels(w, ru.rhs, &r.cval.level_params, ls)?;
-        let params = of.2.get(..r.num_params as usize)?;
-        let its_type = self.at_levels(w, iv.cval.ty, &iv.cval.level_params, of.1)?;
-        let proofs = self.proofs_in(w, its_type);
-        let its_own = self.declared(w, first, of.1, params, c)?;
-        let (n, us, its) = self.named(w, its_own, false, c)?;
-        if (n, us, its.len()) != (of.0, of.1, of.2.len()) {
-            return None;
-        }
-        for (k, (a, b)) in of.2.iter().zip(&its).enumerate() {
-            let (x, y) = (c.term(*a), c.term(*b));
-            if self.is_one(w, x, y, c).is_some() || proofs.get(k) == Some(&true) {
-                continue;
-            }
-            let (x, y) = (self.var(w, *a, c), self.var(w, *b, c));
-            if c.left {
-                return None;
-            }
-            self.code.push(Ins::Same(x, y));
-        }
-        self.by_types = true;
         Some(rhs)
     }
 
@@ -516,7 +446,7 @@ impl Machine {
     }
 
     /// What the binder that begins `e` stands before.
-    pub(super) fn under<'a, W: World<'a>>(&mut self, w: &W, e: ExprId) -> Option<ExprId> {
+    fn under<'a, W: World<'a>>(&mut self, w: &W, e: ExprId) -> Option<ExprId> {
         let e = self.without_metadata(w, e);
         match w.st().expr(e).shape() {
             Shape::Pi(_, b) => Some(b),

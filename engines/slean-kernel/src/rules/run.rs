@@ -124,7 +124,7 @@ enum Called {
 }
 
 impl Machine {
-    pub(super) fn get(&self, x: Var) -> Word {
+    fn get(&self, x: Var) -> Word {
         self.stack[self.base + x as usize]
     }
 
@@ -138,7 +138,7 @@ impl Machine {
 
     // ---- the heap ----
 
-    pub(super) fn object(&self, x: Word) -> (Kind, u32, usize, usize) {
+    fn object(&self, x: Word) -> (Kind, u32, usize, usize) {
         let at = place(x);
         let (kind, what, n) = parts(self.heap[at]);
         (kind, what, at + 1, n)
@@ -174,7 +174,7 @@ impl Machine {
     }
 
     /// `x`, or what waited there, if that has its value.
-    pub(super) fn value_of(&self, x: Word) -> Option<Word> {
+    fn value_of(&self, x: Word) -> Option<Word> {
         let mut x = x;
         while !is_small(x) {
             match self.object(x) {
@@ -212,8 +212,7 @@ impl Machine {
     /// The words that it holds, but for what calls gave.
     pub(super) fn words(&self) -> usize {
         const WAIT: usize = size_of::<Waits>().div_ceil(size_of::<Word>());
-        let pairs = self.pairs.words();
-        self.heap.len() + self.stack.len() + WAIT * self.waits.len() + self.program + pairs
+        self.heap.len() + self.stack.len() + WAIT * self.waits.len() + self.program
     }
 
     /// Those of its program.
@@ -231,7 +230,6 @@ impl Machine {
     /// Takes what somebody can still ask for to a new heap.
     #[cold]
     pub(super) fn copy(&mut self) {
-        self.pairs = Default::default();
         let mut new: Vec<Word> = Vec::with_capacity(self.heap.len() / 2);
         new.extend([NONE; 2]);
         let old = &mut self.heap;
@@ -518,7 +516,7 @@ impl Machine {
 
     /// The value of `x`, which waits, if it's there at once; else what computes it is next. The kernel has to answer where that has begun already:
     /// whoever needs its own value for that has none.
-    pub(super) fn force<'a, W: World<'a>>(&mut self, w: &mut W, x: Word) -> Option<Word> {
+    fn force<'a, W: World<'a>>(&mut self, w: &mut W, x: Word) -> Option<Word> {
         let (kind, what, at, n) = self.object(x);
         if self.heap[place(x)] & BEGUN != 0 {
             // (the program begins with [`Ins::Leave`])
@@ -724,12 +722,6 @@ impl Machine {
                     let b = now!(y);
                     if a != b || !self.is_a_text(a) {
                         self.pc = other as usize;
-                    }
-                    continue;
-                }
-                Ins::Same(x, y) => {
-                    if self.same(w, x, y) == Some(false) {
-                        return Some(Ended::Left);
                     }
                     continue;
                 }

@@ -202,18 +202,6 @@ impl Fingerprints {
         (f, said, self.named.take().unwrap_or_default())
     }
 
-    /// The fingerprint of `c`, and the constants that its terms name, in an order that goes by what `c` says alone.
-    pub(crate) fn with_names(
-        &mut self,
-        t: &impl Terms,
-        fields: Fields<'_>,
-        c: &ConstantInfo,
-    ) -> (Fingerprint, Vec<NameId>) {
-        self.named = Some(Vec::new());
-        let (f, _) = self.take(t, fields, c, false);
-        (f, self.named.take().unwrap_or_default())
-    }
-
     fn take(
         &mut self,
         t: &impl Terms,

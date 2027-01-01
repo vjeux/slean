@@ -364,13 +364,6 @@ noncomputable def unitTo.{w} (b : Bool) : Bool := @PU.rec.{1, w} (fun _ => Bool)
 noncomputable def inT3 (b : Bool) : Bool := @T3.rec.{1} (fun _ => Bool) Bool.false b Bool.false T3.y
 noncomputable def inP2 (b : Bool) : Bool := @P2.rec.{1} (fun _ => Bool) (fun _ x => x) (P2.mk three b)
 noncomputable def inOp (b : Bool) : Bool := @Op.rec.{1, 0} Bool (fun _ => Bool) Bool.false (fun x => x) (Op.some b)
-noncomputable def handB (b : Bool) : Bool := b
-axiom jBy : J (handB Bool.true)
-axiom kBy : K2 (handB Bool.true) three
-axiom eqBy : Eq (handB Bool.true) Bool.true
-noncomputable def byJ (b : Bool) : Bool := @J.rec.{1} (fun _ _ => Bool) b Bool.true jBy
-noncomputable def byK2 (b : Bool) : Bool := @K2.rec.{1} (fun _ _ _ => Bool) b Bool.true three kBy
-noncomputable def byEq (b : Bool) : Bool := @Eq.rec.{1, 1} Bool Bool.true (fun _ _ => Bool) b Bool.true eqBy
 noncomputable def Fam (b : Bool) : Type := @Bool.rec.{2} (fun _ => Type) @FAM@ b
 noncomputable def not_ (b : Bool) : Bool := @Bool.rec.{1} (fun _ => Bool) @NOT@ b
 noncomputable def skipB (_ : Bool) (n : Nat) : Nat := n
@@ -511,17 +504,6 @@ def constantsOf (env : Environment) (forged gone : Bool) : M (Array ConstantInfo
           | .recInfo r => if r.name == mkRecName t && r.numMinors > 0 && (binderType r.type (r.getMajorIdx - 1)).any (·.isForall)
               then .recInfo { r with numMinors := r.numMinors - 1 } else .recInfo r
           | c => c
-    -- a proof that says that it's one of something else, where a function takes it: that one's value is of no type then
-    if gone && (← oneIn 2) then
-      let p ← pick #[`jBy, `kBy, `eqBy]
-      let no := mkConst `Bool.false
-      let says := match p with
-        | `jBy => mkApp (mkConst `J) no
-        | `kBy => mkApp2 (mkConst `K2) no (mkConst `three)
-        | _ => mkApp3 (mkConst `Eq [1]) (mkConst `Bool) no (mkConst `Bool.true)
-      its := its.map fun
-        | .axiomInfo a => if a.name == p then .axiomInfo { a with type := says } else .axiomInfo a
-        | c => c
     for _ in [0:2 + (← rnd 6)] do
       -- mostly what the kernel's rules look at
       let mut k ← rnd its.size
@@ -529,14 +511,12 @@ def constantsOf (env : Environment) (forged gone : Bool) : M (Array ConstantInfo
       its ← change its k gone
   return its
 
-/-- Of these functions those that take apart a value of a type which `its` hasn't, or by a recursor that says other numbers there, or that take a proof which says something else there, where
-their own types don't show it. -/
+/-- Of these functions those that take apart a value of a type which `its` hasn't, or by a recursor that says other numbers there, where their own types don't show it. -/
 def hidden (env its : Environment) (pool : Array (Expr × Expr)) : Array (Expr × Expr) := pool.filter fun (f, type) =>
   match env.find? f.getAppFn.constName! with
   | some (.defnInfo v) => v.value.getUsedConstants.any fun c => match env.find? c, its.find? c with
     | some (.recInfo r), some (.recInfo r') =>
       (!its.contains r.getMajorInduct || r'.getMajorIdx != r.getMajorIdx) && !type.getUsedConstants.contains r.getMajorInduct
-    | some (.axiomInfo a), some (.axiomInfo a') => a.type != a'.type
     | _, _ => false
   | _ => false
 
@@ -582,7 +562,7 @@ def functions : Array Expr :=
   #[mkApp2 (mkConst `swap [.zero, l1]) bool (up1 nat), mkApp2 (mkConst `swap [l1, .zero]) (up1 nat) bool, mkApp2 (mkConst `swap [.zero, .zero]) nat text,
     mkApp (mkConst `iter [.zero]) nat, mkApp (mkConst `iter [.zero]) bool, mkApp (mkConst `iter [l1]) (up1 nat), mkApp (mkConst `iter [.zero]) text,
     mkApp2 (mkConst `lift [.zero, l1]) (mkApp2 (mkConst `Pr [.zero, .zero]) text nat) (up1 bool), mkApp2 (mkConst `lift [l1, l1]) (up1 bool) (up1 bool),
-    mkConst `there [.zero], mkConst `there [l1], mkConst `unitTo [.zero], mkConst `unitTo [l1], mkConst `unitTo [.succ l1], mkConst `inT3, mkConst `inP2, mkConst `inOp, mkConst `byJ, mkConst `byK2, mkConst `byEq, mkConst `cast_, mkApp (mkConst `castU [.zero]) text,
+    mkConst `there [.zero], mkConst `there [l1], mkConst `unitTo [.zero], mkConst `unitTo [l1], mkConst `unitTo [.succ l1], mkConst `inT3, mkConst `inP2, mkConst `inOp, mkConst `cast_, mkApp (mkConst `castU [.zero]) text,
     mkApp (mkConst `castU [l1]) (up1 nat), mkConst `String.ofList, mkConst `Char.ofNat, mkApp (mkConst `quotOf [.zero]) nat, mkApp2 (mkConst `Quot.mk [l1]) bool (mkApp (mkConst `never [l1]) bool),
     mkApp2 (mkConst `quotTo [.zero, .zero]) nat bool, mkApp2 (mkConst `quotTo [.zero, .zero]) bool nat, mkApp2 (mkConst `quotTo [l1, .zero]) (up1 nat) nat,
     mkApp2 (mkConst `quotTo [.zero, .zero]) nat (quotientOf l1 bool)]
@@ -633,20 +613,6 @@ def told : M Expr := do
     e := mkApp (mkAppN (mkConst `Bool.rec l) (#[.lam `t bool bool .default] ++ ways.toArray)) e
   return e
 
-/-- A cast along an equation of a text and the constructor that it comes to, or of two texts, as an axiom says it. (Lean's kernel finds the first two equal by their fields, and only where that's
-the type's one constructor; and two texts never, whatever they come to.) -/
-def byTexts : M Expr := do
-  let (string, char) := (c0 `String, c0 `Char)
-  let s ← text
-  let chars := s.toList.foldr (fun c l => mkApp3 (mkConst `List.cons [.zero]) char (mkApp (c0 `Char.ofNat) (mkRawNatLit c.toNat)) l) (mkApp (mkConst `List.nil [.zero]) char)
-  -- (on a thread of its own: the kernel's steps add up over all that a thread asks, as in `says`)
-  let env ← getEnv
-  let come : Unit → Option Expr := fun _ => (Kernel.whnf env {} (mkApp (c0 `String.ofList) chars)).toOption
-  let is := (← IO.wait (Task.spawn come .dedicated)).getD (mkStrLit s)
-  let other ← if ← oneIn 2 then pure is else mkStrLit <$> text
-  let (a, b) := if ← oneIn 2 then (mkStrLit s, other) else (other, mkStrLit s)
-  return mkApp5 (mkConst `castU [.zero]) string a b (mkApp3 (mkConst `anyEq [.succ .zero]) string a b) (c0 (← pick #[`Bool.true, `Bool.false]))
-
 /-- What's behind the prelude's types: what a text is taken apart into, operations on numbers that aren't Lean's, and some functions. -/
 def defineOthers (ops : Bool) : M Unit := do
   let (bool, nat, text, char, chars) := (c0 `Bool, c0 `Nat, c0 `String, c0 `Char, listOf (c0 `Char))
@@ -695,9 +661,7 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
         if let some (.defnInfo v) := env.find? n then IO.println s!"def {n} : {v.type} := {v.value}"
     let its ← if dir.isNone && forged then some <$> IO.FS.withTempDir fun dir => asImport dir i env true true else pure none
     let pool := (← get).pool
-    -- (those that take a proof are asked for where it says what it did, too: then a process has seen both)
-    let byProof := pool.filter fun (f, _) => #[`byJ, `byK2, `byEq].contains f.getAppFn.constName!
-    let hidden := (its.map (hidden env · pool ++ byProof)).getD #[]
+    let hidden := (its.map (hidden env · pool)).getD #[]
     let mut asked := #[]
     for k in [0:EACH] do
       -- (nobody learns much from a `Bool` that stands there)
@@ -706,7 +670,6 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
         if drawn.all (·.isConst) then
           let one := do
             if mostlyTexts && (← oneIn 2) then return ← told
-            if ← oneIn (if mostlyTexts then 4 else 16) then return ← byTexts
             if !hidden.isEmpty && (← oneIn 3) then
               if let some b ← ofPool (c0 `Bool) 2 hidden then return b
             gen (c0 `Bool) (3 + (← rnd 3))
