@@ -12,6 +12,7 @@
 
 mod coff;
 mod elf;
+mod first;
 pub mod make;
 pub mod take;
 
@@ -121,6 +122,11 @@ impl Kind {
     fn runs_first(self) -> bool {
         use Kind::{Init, InitConstants, InitRust, InitStreams};
         matches!(self, InitStreams | InitConstants | InitRust | Init)
+    }
+
+    /// Whether nobody writes it while a program runs.
+    fn is_fixed(self) -> bool {
+        matches!(self, Kind::Text | Kind::RoData | Kind::Except | Kind::RelRo)
     }
 
     /// Whether it's zeros that no file holds.

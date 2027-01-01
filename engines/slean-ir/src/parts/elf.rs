@@ -3,7 +3,7 @@
 use super::make::{File, Object, Raw, Section, Symbol};
 use super::take::{self, Relocation};
 use super::*;
-use crate::code::FxMap;
+use crate::code::{FxMap, FxSet};
 use std::borrow::Cow;
 use std::io::Write as _;
 
@@ -271,6 +271,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<
         });
     }
     let (mut symbols, mut groups, mut table) = (Vec::new(), Vec::new(), None);
+    let mut beside = Vec::new();
     for (i, h) in headers.iter().enumerate() {
         match h.sort {
             SHT_REL | SHT_RELA => {
@@ -328,6 +329,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<
             function: sort == STT_FUNC,
             local: bind == STB_LOCAL,
             weak: bind == STB_WEAK,
+            shared: false,
         });
     }
     for h in headers.iter().filter(|h| h.sort == SHT_GROUP) {
@@ -338,9 +340,22 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<
             .step_by(4)
             .map(|at| Ok(file.word(at)? as usize));
         let members = members.collect::<Result<Vec<_>, String>>()?;
+        // (what makes a variable in a program's first moment is there where that is)
+        let runs = |i: &usize| {
+            let its = sections.get(*i).and_then(Option::as_ref);
+            its.is_some_and(|s: &Section<'_>| s.kind.runs_first())
+        };
+        for init in members.iter().filter(|i| runs(i)) {
+            beside.extend(members.iter().filter(|m| *m != init).map(|m| (*m, *init)));
+        }
         if file.word(h.at)? & GRP_COMDAT != 0 {
             groups.push((by.name.clone(), members));
         }
+    }
+    let shared = groups.iter().flat_map(|(_, members)| members).copied();
+    let shared: FxSet<usize> = shared.collect();
+    for its in &mut symbols {
+        its.shared = its.section.is_some_and(|s| shared.contains(&s));
     }
     let unwinding = unwinding_at
         .into_iter()
@@ -352,7 +367,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<
         symbols,
         groups,
         unwinding,
-        beside: Vec::new(),
+        beside,
     })
 }
 

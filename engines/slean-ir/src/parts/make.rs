@@ -1,5 +1,6 @@
 //! spec 035 FR51: the object files that slean's library was linked from, taken apart ([`super`]). This runs once, as a toolchain is built.
 
+use super::first::{First, One};
 use super::*;
 use crate::code::{FxMap, FxSet};
 use slean_base::desks::each;
@@ -100,6 +101,46 @@ pub(super) struct Section<'a> {
     pub refs: Vec<Raw>,
 }
 
+/// One of the unwinder's records (`.eh_frame`).
+pub(super) struct Record<'b> {
+    /// Where it lies in its section.
+    pub at: usize,
+    /// Where the common one lies that it goes by; none for one of those.
+    pub goes_by: Option<usize>,
+    /// What's in it behind its length and what it goes by.
+    pub bytes: &'b [u8],
+    pub refs: &'b [Raw],
+}
+
+impl Section<'_> {
+    /// The unwinder's records that it has, one after the other.
+    pub fn records(&self) -> Result<Vec<Record<'_>>, String> {
+        let word = |at: usize| {
+            let bytes = self.bytes.get(at..at + 4)?;
+            Some(u32::from_le_bytes(bytes.try_into().expect("four")) as usize)
+        };
+        let (mut all, mut at, mut refs) = (Vec::new(), 0, &*self.refs);
+        while let Some(len) = word(at).filter(|len| *len != 0) {
+            const CUT: &str = "a cut record of the unwinder's";
+            let end = at + 4 + len;
+            let (its, others) = refs.split_at(refs.partition_point(|r| (r.at as usize) < end));
+            let goes_by = match word(at + 4).ok_or(CUT)? {
+                0 => None,
+                // (how far before it)
+                far => Some((at + 4).checked_sub(far).ok_or(CUT)?),
+            };
+            all.push(Record {
+                at,
+                goes_by,
+                bytes: self.bytes.get(at + 8..end).ok_or(CUT)?,
+                refs: its,
+            });
+            (at, refs) = (end, others);
+        }
+        Ok(all)
+    }
+}
+
 /// A relocation as the object file has it.
 #[derive(Clone, Copy)]
 pub(super) struct Raw {
@@ -117,7 +158,10 @@ pub(super) struct Symbol<'a> {
     pub size: u64,
     pub function: bool,
     pub local: bool,
+    /// Whether another file's goes before it, and nothing is lacking where nobody has it.
     pub weak: bool,
+    /// Whether another file that has one of this name has the same, as of C++'s inline functions.
+    pub shared: bool,
 }
 
 impl Object<'_> {
@@ -145,6 +189,7 @@ impl Symbol<'_> {
             function: false,
             local: true,
             weak: false,
+            shared: false,
         }
     }
 }
@@ -159,12 +204,14 @@ enum Means {
 
 /// Where the library has a name.
 #[derive(Clone, Copy)]
-struct Place {
+pub(super) struct Place {
     part: u32,
     at: u32,
     size: u32,
     function: bool,
     weak: bool,
+    /// The number of the file that has it.
+    pub of: u32,
 }
 
 /// Makes the file `out` of `library`.
@@ -337,12 +384,27 @@ impl<'a> Whole<'a> {
         }
         let outside = Outside::of(library.outside)?;
         let mut named: FxMap<&[u8], u32> = FxMap::default();
-        for (object, its) in objects.iter().zip(&numbers) {
+        let files = (0..).zip(objects.iter().zip(&numbers));
+        let files = files.map(|(number, (object, parts))| One {
+            number,
+            object,
+            parts,
+        });
+        let first = First::of(files.clone());
+        for file in files {
             whole
-                .refer(object, its, (&outside, &mut named))
-                .map_err(|e| format!("{}: {e}", object.name))?;
+                .refer(file, &first, (&outside, &mut named))
+                .map_err(|e| format!("{}: {e}", file.object.name))?;
         }
-        whole.bring(objects, &numbers)?;
+        // (a name that's given is one that a program asks for)
+        for name in library.given {
+            if let Some(place) = whole.defined.get(name.as_bytes()) {
+                let its = &mut whole.parts[place.part as usize];
+                its.brings.extend(first.with(place));
+            }
+        }
+        whole.always = first.always;
+        whole.bring()?;
         whole.reached(library)
     }
 
@@ -352,7 +414,7 @@ impl<'a> Whole<'a> {
         objects: &'a [Object<'a>],
         numbers: &[Vec<Option<u32>>],
     ) -> Result<(), String> {
-        for (object, its) in objects.iter().zip(numbers) {
+        for (of, (object, its)) in (0..).zip(objects.iter().zip(numbers)) {
             for symbol in &object.symbols {
                 let part = symbol.section.and_then(|s| its.get(s).copied().flatten());
                 let Some(part) = part else { continue };
@@ -363,6 +425,7 @@ impl<'a> Whole<'a> {
                     size: small(symbol.size)?,
                     function: symbol.function,
                     weak: symbol.weak,
+                    of,
                 };
                 if symbol.function && !symbol.name.is_empty() {
                     self.parts[part as usize].functions.push(Named {
@@ -384,13 +447,25 @@ impl<'a> Whole<'a> {
         Ok(())
     }
 
-    /// What the parts of `object`, `its`, refer to.
+    /// What the parts of `file` refer to.
     fn refer(
         &mut self,
-        object: &'a Object<'a>,
-        its: &[Option<u32>],
+        file: One<'a, '_>,
+        first: &First,
         (outside, named): (&Outside, &mut FxMap<&'a [u8], u32>),
     ) -> Result<(), String> {
+        let (object, its) = (file.object, file.parts);
+        // (Rust's archives have the C library's memory and math functions, too, weakly: for systems without one)
+        let defined = &self.defined;
+        let defined = |name: &[u8]| {
+            let place = defined.get(name);
+            place
+                .filter(|p| !(p.weak && outside.is_of_c(name)))
+                .copied()
+        };
+        let besides = first.besides(object)?;
+        let comes = |symbol| first.comes(file, &besides, symbol, &defined);
+        let comes: Vec<Vec<u32>> = (0..object.symbols.len()).map(comes).collect();
         let mut stand = Vec::with_capacity(object.symbols.len());
         for symbol in &object.symbols {
             let part = |s: usize| its.get(s).copied().flatten();
@@ -405,10 +480,7 @@ impl<'a> Whole<'a> {
                     (None, true) if symbol.local => Means::Gone,
                     _ => {
                         let name: &'a [u8] = &symbol.name;
-                        // (Rust's archives have the C library's memory and math functions, too, weakly: for systems without one)
-                        let its_own = self.defined.get(name);
-                        let its_own = its_own.filter(|p| !(p.weak && outside.is_of_c(name)));
-                        match (its_own, elf::bound(name)) {
+                        match (defined(name), elf::bound(name)) {
                             (Some(place), _) => {
                                 Means::At(To::Part(place.part), i64::from(place.at))
                             }
@@ -432,8 +504,9 @@ impl<'a> Whole<'a> {
                 },
             );
         }
+        // (with what comes along)
         let stands = |raw: &Raw| match stand.get(raw.symbol) {
-            Some(Means::At(to, at)) => Some((*to, *at)),
+            Some(Means::At(to, at)) => Some(((*to, *at), &comes[raw.symbol])),
             _ => None,
         };
         for (i, section) in object.sections.iter().enumerate() {
@@ -442,18 +515,22 @@ impl<'a> Whole<'a> {
             };
             let mut bytes: Cow<'a, [u8]> = Cow::Borrowed(&section.bytes);
             let mut refs = Vec::with_capacity(section.refs.len());
+            let mut along = Vec::new();
             for raw in &section.refs {
                 let to = stands(raw);
-                let to = to.ok_or("it refers to a section that another object's stands for")?;
+                let (to, comes) =
+                    to.ok_or("it refers to a section that another object's stands for")?;
                 refs.push(self.reference(raw, to, &mut bytes)?);
+                along.extend(comes);
             }
             let part = &mut self.parts[part as usize];
             (part.bytes, part.refs) = (bytes, refs);
+            part.brings.append(&mut along);
         }
         let resolved = |raw: &Raw| {
-            let (to, at) = stands(raw)?;
+            let ((to, at), comes) = stands(raw)?;
             let (at, how, plus) = (raw.at, raw.how, raw.plus + at);
-            Some(Ref { at, how, to, plus })
+            Some((Ref { at, how, to, plus }, &**comes))
         };
         for section in &object.unwinding {
             self.unwinding(section, &resolved)?;
@@ -599,36 +676,24 @@ impl<'a> Whole<'a> {
         known
     }
 
-    /// The records of the unwinder's section `of`, each to its function.
-    fn unwinding(
+    /// The records of the unwinder's section `of`, each to its function. `resolved`: what a relocation there refers to, and what comes along.
+    fn unwinding<'b>(
         &mut self,
         of: &Section<'a>,
-        resolved: &dyn Fn(&Raw) -> Option<Ref>,
+        resolved: &dyn Fn(&Raw) -> Option<(Ref, &'b [u32])>,
     ) -> Result<(), String> {
-        let word = |at: usize| {
-            let bytes = of.bytes.get(at..at + 4)?;
-            Some(u32::from_le_bytes(bytes.try_into().expect("four")) as usize)
-        };
-        let mut commons: FxMap<usize, Option<u32>> = FxMap::default();
-        let (mut at, mut next) = (0, 0);
-        while let Some(len) = word(at).filter(|len| *len != 0) {
-            let (begin, end) = (at + 8, at + 4 + len);
-            let id = word(at + 4).ok_or("a cut record of the unwinder's")?;
-            let bytes = of
-                .bytes
-                .get(begin..end)
-                .ok_or("a cut record of the unwinder's")?;
-            let from = next;
-            while next < of.refs.len() && (of.refs[next].at as usize) < end {
-                next += 1;
-            }
-            let refs = of.refs[from..next].iter().map(|raw| {
-                let r = resolved(raw)?;
+        let mut commons: FxMap<usize, Option<(u32, Vec<u32>)>> = FxMap::default();
+        for record in of.records()? {
+            let (begin, bytes) = (record.at + 8, record.bytes);
+            let mut along = Vec::new();
+            let refs = record.refs.iter().map(|raw| {
+                let (r, comes) = resolved(raw)?;
                 let at = r.at.checked_sub(begin as u32)?;
+                along.extend(comes);
                 Some(Ref { at, ..r })
             });
             let refs: Option<Vec<Ref>> = refs.collect();
-            if id == 0 {
+            let Some(goes_by) = record.goes_by else {
                 let common = refs.map(|refs| {
                     let its = Unwinding {
                         common: 0,
@@ -637,43 +702,38 @@ impl<'a> Whole<'a> {
                     };
                     let is = |c: &Unwinding| c.bytes == its.bytes && c.refs == its.refs;
                     let known = self.commons.iter().position(is);
-                    known.unwrap_or_else(|| {
+                    let number = known.unwrap_or_else(|| {
                         self.commons.push(its);
                         self.commons.len() - 1
-                    }) as u32
+                    });
+                    (number as u32, along)
                 });
-                commons.insert(at, common);
-            } else if let Some(refs) = refs {
-                // (one of a function that another object's stands for is left)
-                let common = (at + 4)
-                    .checked_sub(id)
-                    .and_then(|c| commons.get(&c).copied());
-                let common = common
-                    .flatten()
-                    .ok_or("a record of the unwinder's without a common one")?;
+                commons.insert(record.at, common);
+                continue;
+            };
+            // (one of a function that another object's stands for is left)
+            if let Some(refs) = refs {
+                let common = commons.get(&goes_by).and_then(Option::as_ref);
+                let (common, with_it) =
+                    common.ok_or("a record of the unwinder's without a common one")?;
                 let of_function = refs.first().filter(|r| r.at == 0).map(|r| r.to);
                 let Some(To::Part(function)) = of_function else {
                     return Err("a record of the unwinder's without a function".into());
                 };
-                self.parts[function as usize].unwinding.push(Unwinding {
-                    common,
+                let function = &mut self.parts[function as usize];
+                function.brings.extend(along.iter().chain(with_it));
+                function.unwinding.push(Unwinding {
+                    common: *common,
                     bytes: bytes.to_vec(),
                     refs,
                 });
             }
-            at = end;
         }
         Ok(())
     }
 
-    /// What's there where another part is. An entry of `slean_exports` is one for those who use what it names: the C function, or the
-    /// constant's variable. And what a C++ file does as a program starts belongs to its code; what a file of Rust's does, to every
-    /// program.
-    fn bring(
-        &mut self,
-        objects: &[Object<'_>],
-        numbers: &[Vec<Option<u32>>],
-    ) -> Result<(), String> {
+    /// An entry of `slean_exports` is there where that is which it names: the C function, or the constant's variable.
+    fn bring(&mut self) -> Result<(), String> {
         for entry in 0..self.parts.len() {
             if self.parts[entry].kind != Kind::Exports {
                 continue;
@@ -707,25 +767,6 @@ impl<'a> Whole<'a> {
                         "an entry of `slean_exports` names {} things",
                         named.len()
                     ));
-                }
-            }
-        }
-        for (object, its) in objects.iter().zip(numbers) {
-            let numbered = || its.iter().flatten().copied();
-            let mut inits = Vec::new();
-            for (section, part) in object.sections.iter().zip(its) {
-                if let (Some(section), Some(part)) = (section, part)
-                    && section.kind.runs_first()
-                {
-                    match section.stays {
-                        true => self.always.push(*part),
-                        false => inits.push(*part),
-                    }
-                }
-            }
-            if !inits.is_empty() {
-                for part in numbered() {
-                    self.parts[part as usize].brings.extend(&inits);
                 }
             }
         }
