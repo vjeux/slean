@@ -1,15 +1,2 @@
-before	72f94e8e2b3ac2e98b2542ff85bb132d683bfdc3
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	5e3538aec259	meant: the old outputs are cleared there as before, where nobody has done it yet; `main` keeps besides whether the module was in a pack (`was_there`)
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	f8bdc636a4e7	meant: the old outputs are cleared there as before, where nobody has done it yet; `main` keeps besides whether the module was in a pack (`was_there`)
-ports/slean-lake/src/build/native_slean.rs	last_made	6d3f94e96159	meant: a field of `main`'s: whether the module was in a pack before (`was_there`)
-ports/slean-lake/src/build/native_slean.rs	goes	cf09a3e6e48e	meant: `main` notes whether the module was in a pack (`was_there`)
-ports/slean-lake/src/build/native_slean.rs	goes	6eceeb0681e5	meant: `main` notes whether the module was in a pack (`was_there`)
-ports/slean-lake/src/build/native_slean.rs	goes	657c1b473673	meant: `main` notes whether the module was in a pack (`was_there`)
-ports/slean-lean/src/compiler/lcnf/impure/simple_ground_expr.rs	add_simple_ground_decl	407054205cb9	meant: the change is one that a journal of the file can do again (`By::GroundDecl`, `main`'s f2242867f3); the line taken out did nothing
-ports/slean-lean/src/compiler_ir/compiler/closed_term_cache.rs	cache_closed_term_name	590614910ea2	meant: the same by `By::ClosedTerm` (`main`'s f2242867f3); the line taken out did nothing
-ports/slean-lean/src/doc/doc_string/add.rs	log_doc_parse_errors	eb0b5ebef8bb	meant: `main`'s a3e5f1a99f at this version's own place: whoever logs these errors has written a line
-ports/slean-lean/src/elab/command_linters.rs	run_linters_async	0545bdf6e731	meant: the closure is `lints_as_a_task` since `main`'s 9e8fbfa906, which is given the module's commands here and runs the module linters behind the last command's own, as this version's did
-ports/slean-lean/src/elab/command_linters.rs	run_linters_async	1c1bfe359a54	meant: the closure is `lints_as_a_task` since `main`'s 9e8fbfa906, which is given the module's commands here and runs the module linters behind the last command's own, as this version's did
-ports/slean-lean/src/env/environment.rs	update_base_after_kernel_add	94735ab627f7	meant: the same steps, in a journal of the file by themselves (`main`'s f2242867f3)
-ports/slean-lean/src/env/scoped_env_extension.rs	go	97301c029063	meant: `setDelimitsLocal`'s loop is in a function of its own (`delimited`), which a journal of the file can do again (`By::DelimitsLocal`, `main`'s f2242867f3); what calls it is `modify_scopes`, as before
-ports/slean-reuse/src/left.rs	fields	86e5fed70ee1	meant: this version's fields of the kernel's environment, all of them named
+before	92f8f45c6bbf6e53f5cdb52f725a5a320367bff2
+engines/slean-oracle/src/corpora/growth.rs	KNOWN	fe26db29af3b	meant: the two files of "writes to a state" are right on this version as well since `a7a694c371`, so nothing is known to be wrong, as on `main`
