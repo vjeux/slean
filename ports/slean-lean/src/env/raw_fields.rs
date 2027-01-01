@@ -252,6 +252,11 @@ const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
 const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
 const TREES: &[Held] = &[an(2, LeanThunk)];
 const INFO_STATES: &[Held] = &[a_constructor(0), a_constructor(1), a_constructor(2)];
+/// The quotation contexts that are taken, a tree of names ([`Field::but_not_of_moves`]). (No tree at all is there only where the command itself has put one: its own context is among them from the start.)
+const COMMAND_STATES: &[Held] = &[Held {
+    last: 0,
+    ..a_constructor(3)
+}];
 const DATA: &[Held] = &[
     an(0, LeanArray),
     an(1, LeanArray),
@@ -319,7 +324,7 @@ pub static ALWAYS: [(Field, Makes); 6] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 39] = [
+pub static RECORDING: [Field; 41] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `extGens` and `trackedGen`, and `declChangeLog`, `recordingConstGen`, `constAddedGens` and `constGen`: what Lean counts
@@ -334,6 +339,8 @@ pub static RECORDING: [Field; 39] = [
     of::<kinds::LeanEnvironment>(3, environment_parts, ENVIRONMENTS),
     of::<kinds::LeanEnvironment>(6, environment_parts, ENVIRONMENTS),
     of::<kinds::LeanEnvironment>(7, environment_parts, ENVIRONMENTS),
+    // `synthCacheRaw?`: the type class answers of the commands above (who asks Lean's functions for them is told of there)
+    of::<kinds::LeanEnvironment>(8, environment_parts, ENVIRONMENTS),
     // `source` and `positions`
     of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map, FILE_MAPS)
         .that_holds(is_a_files_text),
@@ -416,6 +423,13 @@ pub static RECORDING: [Field; 39] = [
         Notes::OfValue(info_trees),
         INFO_STATES,
     ),
+    // `usedQuotCtxts` of a command's state: which of them the commands above have taken
+    noted::<lean_types::lean::elab::command::kinds::State>(
+        3,
+        Notes::OfValue(contexts_of_those_above),
+        COMMAND_STATES,
+    )
+    .but_not_of_moves(),
     // `data`: a term's metadata, a syntax or a recursive call's byte in it
     Field {
         shape: METADATA,
@@ -518,6 +532,17 @@ fn info_trees(trees: &Obj) {
         || trees.is_exactly(0, 4, 8) && trees.ctor().is_some_and(|c| c.field(1).is_array());
     if slean_record::active() && is_one() {
         looked_at_info_trees();
+    }
+}
+
+/// The quotation contexts that the commands above and this one have taken: nobody knows by what these are others after an edit, for each goes by its command's text.
+fn contexts_of_those_above(contexts: &Obj) {
+    let is_one = || {
+        let root = contexts.ctor().filter(|c| c.has_shape(5, 0));
+        root.is_some_and(|c| is_number(c.field(0)) && is_a_name(c.field(1)))
+    };
+    if slean_record::active() && is_one() {
+        slean_record::record(slean_record::Read::Volatile, 0);
     }
 }
 
@@ -694,6 +719,11 @@ fn piece_of_text(o: &Obj) {
     if is_piece_of_a_file(o) {
         read_of_the_file(Reads::Place);
     }
+}
+
+/// A name that isn't the anonymous one, by its form.
+fn is_a_name(o: &Obj) -> bool {
+    [1, 2].iter().any(|of| o.is_exactly(*of, 2, 8))
 }
 
 /// A number, of any size.

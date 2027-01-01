@@ -27,7 +27,7 @@ def jmp (i : Nat) (xs : List Nat) : FnBody := .jmp (j i) (xs.map (Arg.var ∘ v)
 @[noinline] def g2 (n : Nat) : Nat := n
 
 def put (n : Name) (b : FnBody) (ps := #[p 1]) : MetaM Unit :=
-  modifyEnv fun env => declMapExt.addEntry env (.fdecl n ps .tobject b { maxJp := 10, maxVar := 10 })
+  modifyEnv fun env => declMapExt.addEntry env (.fdecl n ps .tobject b (by first | exact {} | exact { maxJp := 10, maxVar := 10 }))
 
 run_meta
   -- a variable's number twice

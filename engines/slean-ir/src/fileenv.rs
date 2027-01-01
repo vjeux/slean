@@ -435,10 +435,16 @@ impl View for AnyObj<'_> {
             AnyObj::Pack(o) => o.with_last_part(f),
         }
     }
-    fn mpz_limbs(self) -> crate::decode::Result<Vec<u64>> {
+    fn name_hash(self) -> crate::decode::Result<Option<u64>> {
         match self {
-            AnyObj::File(o) => o.mpz_limbs(),
-            AnyObj::Pack(o) => o.mpz_limbs(),
+            AnyObj::File(o) => o.name_hash(),
+            AnyObj::Pack(o) => o.name_hash(),
+        }
+    }
+    fn number(self) -> crate::decode::Result<(bool, Vec<u64>)> {
+        match self {
+            AnyObj::File(o) => o.number(),
+            AnyObj::Pack(o) => o.number(),
         }
     }
     fn array(self) -> crate::decode::Result<Vec<Self>> {
@@ -1173,15 +1179,24 @@ fn name_obj_hash(name: AnyObj<'_>) -> crate::decode::Result<u64> {
 }
 
 /// Whether the name object `o` is `n`, compared component by component from the last, without
-/// decoding it.
+/// decoding it, and by the hash that it holds.
 fn name_obj_is<V: View>(mut o: V, n: &Name) -> crate::decode::Result<bool> {
+    let whole = o;
     for part in n.parts().rev() {
         if o.is_scalar() || !o.with_last_part(|last| last == part)? {
             return Ok(false);
         }
         o = o.field(0)?;
     }
-    Ok(o.is_scalar() && o.unbox() == 0)
+    if !o.is_scalar() || o.unbox() != 0 {
+        return Ok(false);
+    }
+    let holds = if n.is_anonymous() {
+        None
+    } else {
+        whole.name_hash()?
+    };
+    Ok(holds.is_none_or(|hash| hash == n.lean_hash()))
 }
 
 impl FileEnv {
@@ -1905,6 +1920,10 @@ impl crate::jit::JitEnv for FileEnv {
             || crate::jit::aot::named_as_closed_term(f),
             |m| m.is_closed_term(f),
         )
+    }
+
+    fn declared_in(&self, f: &Name) -> Option<Name> {
+        self.declared_by(f).cloned()
     }
 
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {

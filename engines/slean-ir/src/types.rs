@@ -453,6 +453,16 @@ impl Decl {
         self
     }
 
+    /// What's known of it where its code isn't to be used: how it's called.
+    pub fn as_called(&self) -> Decl {
+        Decl::Extern {
+            name: self.name().clone(),
+            params: self.params().to_vec(),
+            ty: self.result_type().clone(),
+            ext: vec![ExternEntry::Opaque],
+        }
+    }
+
     /// Gives it the name `f`.
     pub fn rename(&mut self, f: Name) {
         let (Decl::Fdecl { name, .. } | Decl::Extern { name, .. }) = self;

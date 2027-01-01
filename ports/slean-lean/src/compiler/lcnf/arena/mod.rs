@@ -201,14 +201,10 @@ pub struct Arena {
 /// No variable: an empty slot of [`Arena::fresh`].
 const NONE: V = V::MAX;
 
-/// `f`'s name as `pre.n`, if it is a number under a prefix.
+/// `f`'s name as `pre.n`, if it is a number under a prefix ([`lean_types::names::numbered`]).
 fn fvar_num(f: &FVarId) -> Option<(&Name, u64)> {
-    use lean_types::init::prelude::NameView;
     use lean_types::lean::expr::FVarIdApi as _;
-    match f.name().view() {
-        NameView::Num { pre, i } => i.to_u64().map(|n| (pre, n)),
-        _ => None,
-    }
+    lean_types::names::numbered(f.name())
 }
 
 /// What decoding meets that the arena does not represent: impure code.

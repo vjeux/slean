@@ -125,6 +125,9 @@ fn effects_of(how: &str, dir: &Path) {
         "outputs-by-relative-names" => {
             let before = std::env::current_dir().unwrap();
             std::env::set_current_dir(dir).unwrap();
+            // (the directory as it says itself what it's called: on macOS the one for temporary files is reached by a link)
+            let foo = std::env::current_dir().unwrap().join("Pk/Foo.olean");
+            runs::writes_outputs_of(&["-o".into(), foo.to_str().unwrap().into()]);
             runs::writes_outputs_of(&["-o".into(), "Pk/Bar.olean".into()]);
             for name in ["Pk/Foo.olean", "Pk/Bar.olean"] {
                 write_to(name.as_ref());

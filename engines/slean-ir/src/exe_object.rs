@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crate::c_types::OfPackages;
 use crate::fileenv::{FileEnv, ModuleDirs, ModuleInfo, Modules};
-use crate::init_order::Init;
+use crate::init_order;
 use crate::jit::JitEnv;
 use crate::jit::aot::{Order, Stats, compile_executable_module};
 use crate::name::Name;
@@ -121,9 +121,8 @@ fn c_of_packages(env: &dyn JitEnv, info: &ModuleInfo) -> Result<OfPackages, Stri
         }
     }
     // (an initializer that's C code is called by the name that a definition of Lean's would have: no C says that one)
-    let action = |(decl, by, _): &Init| if by.is_anonymous() { decl } else { by }.clone();
-    let is_c = |f: &Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
-    if let Some(f) = info.inits.iter().map(action).find(is_c) {
+    let is_c = |f: &&Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
+    if let Some(f) = info.inits.iter().map(init_order::action).find(is_c) {
         return Err(format!("the initializer {f} is C code"));
     }
     // (one symbol for a definition and for an extern: the C compiler holds the one's type against the other's; and an import that is

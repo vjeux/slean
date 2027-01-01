@@ -398,9 +398,9 @@ fn kill_after_take_stdin_ends_the_whole_group() {
         let fd = std::os::fd::AsRawFd::as_raw_fd(&ours);
         // SAFETY: the test's own pipe, which the child is to have too.
         unsafe { libc::fcntl(fd, libc::F_SETFD, 0) };
-        // (the shell's own child writes a line when it's there, and one more after a second, unless it's killed)
-        let script =
-            format!("(echo there >&{fd}; sleep 1; echo alive >&{fd}) & exec {fd}>&-; wait");
+        // (the shell's own child writes a line when it's there, and one more after a second, unless it's killed. By the descriptor's name: some shells take one digit alone for its number)
+        let to = format!("/dev/fd/{fd}");
+        let script = format!("(echo there >{to}; sleep 1; echo alive >{to}) & wait");
         // SAFETY: a `SpawnArgs` as `spawn` builds it (stdin piped, the rest inherited, `setsid`); the child's entries are
         // called with its config (unused: `box 0`) and the child, as their Lean signatures declare.
         unsafe {

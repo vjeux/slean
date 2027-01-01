@@ -205,7 +205,7 @@ pub struct LoadList {
 }
 
 /// The first bytes of a load list's file.
-const MAGIC: [u8; 8] = *b"SLNLOAD4";
+const MAGIC: [u8; 8] = *b"SLNLOAD5";
 
 impl LoadList {
     /// The name of the file of `bytes`: their hash, so that whoever is given the name has the list that it is of,
@@ -317,6 +317,7 @@ impl Writer {
     }
 
     fn name(&mut self, n: &Name) {
+        self.number(n.lean_hash());
         self.number(n.parts().len() as u64);
         for part in n.parts() {
             match part {
@@ -362,6 +363,7 @@ impl<'a> Reader<'a> {
     }
 
     fn name(&mut self) -> Option<Name> {
+        let hash = self.number()?;
         let mut parts = Vec::new();
         for _ in 0..self.number()? {
             parts.push(match self.number()? {
@@ -371,7 +373,8 @@ impl<'a> Reader<'a> {
                 _ => return None,
             });
         }
-        Some(parts.into_iter().collect())
+        let of_parts: Name = parts.into_iter().collect();
+        Some(of_parts.holding(hash))
     }
 
     fn steps(&mut self) -> Option<Vec<Step>> {

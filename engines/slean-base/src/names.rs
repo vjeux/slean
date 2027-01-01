@@ -10,6 +10,7 @@
 use crate::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
 use crate::hash::{mix_hash, string_hash};
 use crate::lean_text::Text;
+use crate::number::{NatForm, Natural};
 use crate::utf8;
 use std::borrow::Cow;
 use std::fmt;
@@ -22,11 +23,48 @@ use std::sync::Arc;
 pub enum Part<'a> {
     Str(&'a str),
     Num(u64),
-    /// A number from 2^64 on: its decimal digits, without a zero in front. Behind a `-`, one below zero, which only `unsafe`
-    /// code makes: it's another number than the one that those digits say.
+    /// Any other number. One from 2^64 on is its decimal digits, without a zero in front. One that Lean itself never makes so is another number than the one that
+    /// its digits say ([`NatForm`]), and has a sign in front: a `-` is below zero, and a `+` any other. Behind that stands a `0` for each limb of zeros above the
+    /// digits, and then these, none for a zero. [`Number::of_object`] writes it, and [`object_of`] reads it.
     Big(&'a str),
     /// A string that is no text.
     NoText(NoText<'a>),
+}
+
+/// A number that is a part of a name, by itself: what [`Part::Num`] and [`Part::Big`] borrow.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Number {
+    Word(u64),
+    Text(String),
+}
+
+impl Number {
+    /// The one that Lean has as an object with this sign and these limbs, little-endian.
+    pub fn of_object(below_zero: bool, limbs: &[u64]) -> Number {
+        let sign = match (NatForm::of(below_zero, limbs), limbs) {
+            (NatForm::Leans, [n]) => return Number::Word(*n),
+            (NatForm::Leans, _) => "",
+            (NatForm::BelowZero, _) => "-",
+            (NatForm::Another, _) => "+",
+        };
+        let digits = limbs
+            .iter()
+            .rposition(|l| *l != 0)
+            .map_or(0, |last| last + 1);
+        let (digits, zeros) = limbs.split_at(digits);
+        let mut text = sign.to_string() + &"0".repeat(zeros.len());
+        if !digits.is_empty() {
+            text += &Natural::from_limbs(digits.to_vec()).to_string();
+        }
+        Number::Text(text)
+    }
+
+    pub fn part(&self) -> Part<'_> {
+        match self {
+            Number::Word(n) => Part::Num(*n),
+            Number::Text(text) => Part::Big(text),
+        }
+    }
 }
 
 /// The bytes of a string that are no UTF-8, which `unsafe` code, C code and a false axiom can make (spec 010 FR84). Only
@@ -38,8 +76,10 @@ pub struct NoText<'a>(&'a [u8]);
 impl fmt::Display for Part<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Part::Str(s) | Part::Big(s) => f.write_str(s),
+            Part::Str(s) => f.write_str(s),
             Part::Num(n) => n.fmt(f),
+            Part::Big(text) if text.starts_with('-') => write!(f, "-{}", digits(text)),
+            Part::Big(text) => f.write_str(digits(text)),
             Part::NoText(b) => f.write_str(&utf8::read(b.0)),
         }
     }
@@ -77,9 +117,9 @@ impl<'a> Part<'a> {
     pub fn repr(self) -> Option<Cow<'a, str>> {
         match self {
             Part::Num(n) => Some(Cow::Owned(n.to_string())),
-            Part::Big(digits) => Some(match digits.strip_prefix('-') {
-                None => Cow::Borrowed(digits),
-                Some(digits) => Cow::Owned(lowest_word(digits.as_bytes()).to_string()),
+            Part::Big(text) => Some(match object_of(text) {
+                (true, limbs) => Cow::Owned(limbs.first().unwrap_or(&0).to_string()),
+                (false, _) => Cow::Borrowed(digits(text)),
             }),
             Part::Str(_) | Part::NoText(_) => None,
         }
@@ -105,6 +145,23 @@ impl<'a> Part<'a> {
             None => Part::Str(written),
         }
     }
+}
+
+/// The digits of a number's text ([`Part::Big`]), as somebody reads them.
+fn digits(text: &str) -> &str {
+    let digits = text.trim_start_matches(['-', '+', '0']);
+    if digits.is_empty() { "0" } else { digits }
+}
+
+/// Which object of Lean's a number's text says ([`Part::Big`]): whether it's below zero, and its limbs, little-endian.
+pub fn object_of(text: &str) -> (bool, Vec<u64>) {
+    let its = text.trim_start_matches(['-', '+']);
+    let digits = its.trim_start_matches('0');
+    // (a zero has no digits)
+    let number = Natural::from_decimal(digits.as_bytes()).unwrap_or_default();
+    let mut limbs = number.limbs().to_vec();
+    limbs.extend(std::iter::repeat_n(0, its.len() - digits.len()));
+    (text.starts_with('-'), limbs)
 }
 
 /// The name that `text` is to Lean (`String.toName`, `src/Init/Meta/Defs.lean` of Lean v4.36.0). `None` where it is none:
@@ -160,7 +217,8 @@ pub fn same<'a, 'b>(
     }
 }
 
-/// A name, kept: one block for all that it is. A copy costs nothing, and two are equal exactly when they are one name to Lean.
+/// A name, kept: one block for all that it is. A copy costs nothing, and two are equal exactly when they are one name to Lean: when they have the same parts, and their objects hold the same hash
+/// ([`Name::holding`]).
 ///
 /// The block has Lean's hash of the name, so that two names are seen to differ by that; how many bytes a number has behind it, the least that will do for all of them; how many parts there are; each
 /// part's head ([`Raw::head`]); and the parts' bytes, one's behind the other's. So a name has one such block and no other.
@@ -223,7 +281,7 @@ impl<'a> Raw<'a> {
     fn key(self) -> (u64, u64, &'a [u8]) {
         match self.0 {
             NUM => (1, number(self.1), &[]),
-            // (a number from 2^64 on is the larger, the more digits it has; the order of those below zero is none of Lean's)
+            // (a number from 2^64 on is the larger, the more digits it has; the order of those with a sign is none of Lean's)
             BIG => (2, self.1.len() as u64, self.1),
             _ => (0, 0, self.1),
         }
@@ -304,17 +362,26 @@ pub const ANONYMOUS_HASH: u64 = 1723;
 /// What `Name.hash` takes for every number from 2^64 on.
 pub const BIG_NUMBER_HASH: u64 = 17;
 
-/// What `Name.hash` takes for the number with these `digits` ([`Part::Big`]): one below zero is less than 2^64, and gives what
-/// `UInt64.ofNat` makes of it.
-fn big_number_hash(digits: &[u8]) -> u64 {
-    let below_zero = digits.strip_prefix(b"-");
-    below_zero.map_or(BIG_NUMBER_HASH, |digits| lowest_word(digits).wrapping_neg())
+/// What `Name.hash` takes for the number that Lean has as an object with this sign and these limbs: what `UInt64.ofNat` makes of it, if it's less than 2^64 to Lean's runtime. One below zero is, and
+/// so is one with two limbs of which the upper one is 0; but one with more limbs never is, whatever they say.
+pub fn number_hash(below_zero: bool, limbs: &[u64]) -> u64 {
+    match limbs {
+        [n, ..] if below_zero => n.wrapping_neg(),
+        [] => 0,
+        [n] | [n, 0] => *n,
+        _ => BIG_NUMBER_HASH,
+    }
 }
 
-/// The number with these `digits`, modulo 2^64.
-fn lowest_word(digits: &[u8]) -> u64 {
-    let digit = |n: u64, c: &u8| n.wrapping_mul(10).wrapping_add(u64::from(c - b'0'));
-    digits.iter().fold(0, digit)
+/// The same of the number with this text ([`Part::Big`]).
+fn big_number_hash(text: &[u8]) -> u64 {
+    match (text, std::str::from_utf8(text)) {
+        ([b'-' | b'+', ..], Ok(text)) => {
+            let (below_zero, limbs) = object_of(text);
+            number_hash(below_zero, &limbs)
+        }
+        _ => BIG_NUMBER_HASH,
+    }
 }
 
 impl Name {
@@ -388,7 +455,16 @@ impl Name {
         self.parts().next_back()
     }
 
-    /// The name without its last part. (The anonymous one has none to lose.)
+    /// The name with these parts whose object of Lean's holds the hash `hash`. That's the one that the parts make as a rule, and then it's this name. `unsafe` code, C code and a module's file can have an
+    /// object with another one, which is another name to Lean: nobody who looks for it finds what's under the usual one.
+    pub fn holding(self, hash: u64) -> Name {
+        match hash == self.lean_hash() || self.is_anonymous() {
+            true => self,
+            false => Name::of_raws(hash, self.raws(), None),
+        }
+    }
+
+    /// The name without its last part, with the hash that its parts make: another one that its object may hold isn't known here. (The anonymous one has none to lose.)
     pub fn prefix(&self) -> Name {
         let mut its = self.raws();
         its.next_back();
@@ -469,10 +545,11 @@ impl Hash for Name {
     }
 }
 
-/// By their parts, the first one first ([`Part`]). It's no order of Lean's.
+/// By their parts, the first one first ([`Part`]), and of two with the same parts by their hashes ([`Name::holding`]). It's no order of Lean's.
 impl Ord for Name {
     fn cmp(&self, other: &Name) -> std::cmp::Ordering {
-        self.raws().map(Raw::key).cmp(other.raws().map(Raw::key))
+        let by_parts = self.raws().map(Raw::key).cmp(other.raws().map(Raw::key));
+        by_parts.then_with(|| self.lean_hash().cmp(&other.lean_hash()))
     }
 }
 
@@ -706,6 +783,11 @@ impl NameLit {
         printed(self.0)
     }
 
+    /// `Name.hash` of it.
+    pub fn lean_hash(self) -> u64 {
+        self.parts().fold(ANONYMOUS_HASH, hash)
+    }
+
     /// Whether it's the name with these parts.
     pub fn is<'a>(self, mut parts: impl Iterator<Item = Part<'a>>) -> bool {
         self.parts().all(|own| parts.next() == Some(own)) && parts.next().is_none()
@@ -932,6 +1014,104 @@ mod tests {
             Name::from(crate::name!("Nat.add")).lean_hash(),
             of("Nat.add")
         );
+    }
+
+    /// spec 002 FR45, spec 014 FR78: each object that a number can be is a part of its own, which says the object again, and the hash of a name with it is what official Lean's code gives: a C function
+    /// made these objects, and Lean v4.36.0 said `(Name.num .anonymous n).hash` of each.
+    #[test]
+    fn each_object_of_a_number_is_a_part_of_its_own() {
+        let m = u64::MAX;
+        let zero = 2690785509599286214;
+        let (five, half, high, last) = (
+            3325771459931962717,
+            2747578502850715503,
+            18285805637128033222,
+            5599302449031520111,
+        );
+        let (past, below_5, below_half, below_last, below_7) = (
+            14196505973637522745,
+            13019789613207950280,
+            12584020701889082842,
+            15435744648069887450,
+            14856538256067448193,
+        );
+        // (the hash of the one that isn't below zero, and of the one that is)
+        let all: [(&[u64], u64, u64); 16] = [
+            (&[], zero, zero),
+            (&[0], zero, zero),
+            (&[5], five, below_5),
+            (&[(1 << 63) - 1], half, below_half),
+            (&[1 << 63], high, high),
+            (&[m], last, below_last),
+            (&[5, 0], five, below_5),
+            (&[0, 0], zero, zero),
+            (&[1 << 63, 0], high, high),
+            (&[m, 0], last, below_last),
+            (&[0, 1], past, zero),
+            (&[5, 1], past, below_5),
+            (&[0, 1, 0], past, zero),
+            (&[5, 0, 0], past, below_5),
+            (&[0, 0, 0], past, zero),
+            (&[7, 0, 1], past, below_7),
+        ];
+        let objects = all.iter().flat_map(|(limbs, plain, below)| {
+            [(false, *limbs, *plain), (true, *limbs, *below)].into_iter()
+        });
+        let objects: Vec<_> = objects.collect();
+        let parts: Vec<Number> = (objects.iter())
+            .map(|(below_zero, limbs, _)| Number::of_object(*below_zero, limbs))
+            .collect();
+        for (i, (below_zero, limbs, of_lean)) in objects.iter().enumerate() {
+            let part = parts[i].part();
+            match part {
+                Part::Num(n) => assert_eq!((false, &[n][..]), (*below_zero, *limbs)),
+                Part::Big(text) => assert_eq!(object_of(text), (*below_zero, limbs.to_vec())),
+                other => panic!("{other:?}"),
+            }
+            let name = Name::ANONYMOUS.with(part);
+            assert_eq!(name.lean_hash(), *of_lean, "{part:?}");
+            assert_eq!(name.last(), Some(part));
+            for (j, other) in parts.iter().enumerate() {
+                assert_eq!(parts[i] == *other, i == j, "{part:?} {other:?}");
+                let other = Name::ANONYMOUS.with(other.part());
+                assert_eq!((name == other, name.cmp(&other).is_eq()), (i == j, i == j));
+            }
+        }
+        // (somebody reads the digits)
+        let read = |below_zero, limbs: &[u64]| {
+            let part = Number::of_object(below_zero, limbs);
+            (
+                part.part().to_string(),
+                part.part().repr().unwrap().into_owned(),
+            )
+        };
+        let same = |s: &str| (s.to_string(), s.to_string());
+        assert_eq!(read(false, &[5, 0]), same("5"));
+        assert_eq!(read(false, &[]), same("0"));
+        assert_eq!(read(false, &[0, 1, 0]), same("18446744073709551616"));
+        assert_eq!(read(true, &[5, 1]).0, "-18446744073709551621");
+        assert_eq!(read(true, &[5, 1]).1, "5");
+    }
+
+    /// spec 002 FR45: a name whose object holds another hash than its parts make is another name: than the one with these parts, and than one with a third hash. It has the same parts and the same text.
+    #[test]
+    fn a_name_with_another_hash_is_another_name() {
+        let usual: Name = printed("Lean.exportedAxiomsExt").collect();
+        let [odd, third] = [42, 43].map(|hash| usual.clone().holding(hash));
+        assert_eq!((odd.lean_hash(), third.lean_hash()), (42, 43));
+        assert!(usual != odd && odd != third && odd == usual.clone().holding(42));
+        assert!(odd.cmp(&usual).is_ne() && odd.cmp(&third).is_lt());
+        assert!(odd.parts().eq(usual.parts()));
+        assert_eq!(odd.to_string(), usual.to_string());
+        assert_eq!(odd.for_the_process(), odd);
+        assert_eq!(odd.clone().holding(usual.lean_hash()), usual);
+        assert_eq!(usual.clone().holding(usual.lean_hash()), usual);
+        // (Lean goes by a name's own hash, and not by the one of what it begins with)
+        assert_eq!(odd.prefix(), usual.prefix());
+        assert_ne!(odd.with(Part::Str("x")), usual.with(Part::Str("x")));
+        assert_eq!(Name::ANONYMOUS.holding(42), Name::ANONYMOUS);
+        let lit = crate::name!("Lean.exportedAxiomsExt");
+        assert_eq!(lit.lean_hash(), usual.lean_hash());
     }
 
     /// spec 002 FR45: `Name.toString` of Lean v4.36.0, with quotes and without, and what its C++ code prints.

@@ -3,9 +3,14 @@
 //! what it is.
 
 use super::objects::Kept;
+#[cfg(any(test, feature = "testing"))]
+pub use bytes::can_be_read;
+pub use bytes::{Bytes, Parts, least};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
+
+mod bytes;
 
 /// Where the process has such memory, and how much ([`Room`]), in one word: it begins with a page, so that the bits below one are free for the
 /// exponent of its size. All of it is the process's own from the moment it's asked for. No address is as far up as the word that's here
@@ -71,17 +76,13 @@ pub fn room() -> Option<Room> {
 
 /// 2^`size` new addresses, as [`ROOM`] has them.
 fn reserve(size: u32) -> Option<usize> {
-    #[cfg(target_os = "linux")]
-    {
-        let at = super::pages::reserve(1 << size)?;
-        super::pages::is_in_no_dump(at, 1 << size);
-        Some(at | size as usize)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = size;
-        None
-    }
+    #[cfg(unix)]
+    let at = super::pages::reserve(1 << size)?;
+    // (a file's parts go into them there, one by one)
+    #[cfg(windows)]
+    let at = super::places::take(0, 1 << size)?;
+    super::pages::is_in_no_dump(at, 1 << size);
+    Some(at | size as usize)
 }
 
 /// What becomes of a read at an address that can't be read.
@@ -199,9 +200,9 @@ pub fn no_more() {
     }
 }
 
-/// The names by which a program changes how the system calls signals' handlers, or on which threads, as they stand in its table of names:
-/// a name may be the end of another one there.
-const HANDLERS: [&[u8]; 15] = [
+/// The names by which a program changes how the system calls signals' handlers, or on which threads, and those by which it gets at one of these, or at a library that has one, without that name. So they stand in
+/// its table of names, where a name may be the end of another one.
+const HANDLERS: [&[u8]; 21] = [
     b"sigaction\0",
     b"signal\0",
     b"sigset\0",
@@ -218,6 +219,13 @@ const HANDLERS: [&[u8]; 15] = [
     b"sigsetmask\0",
     b"sigvec\0",
     b"sigstack\0",
+    b"dlopen\0",
+    b"dlmopen\0",
+    b"dlsym\0",
+    b"dlvsym\0",
+    // (the C library's own two, which a program could call up to 2.33)
+    b"__libc_dlopen_mode\0",
+    b"__libc_dlsym\0",
 ];
 
 /// Whether one of [`HANDLERS`] is among `names`, a library's table.
@@ -309,6 +317,7 @@ mod tests {
         assert!(has_one(b"\0lean_inc\0my_sigaction\0"));
         assert!(has_one(b"\0signal\0") && has_one(b"\0pthread_sigmask\0"));
         assert!(has_one(b"\0sighold\0") && has_one(b"\0sigsetmask\0"));
+        assert!(has_one(b"\0dlopen\0") && has_one(b"\0dlsym\0"));
         assert!(!has_one(b"\0signals\0lean_inc\0sigactions\0\0"));
         assert!(!has_one(b"") && !has_one(b"signal") && !has_one(&[0; 100]));
     }
@@ -343,7 +352,6 @@ mod tests {
 
     /// Each size that's asked for is what the stretch has, wherever the system puts it.
     #[test]
-    #[cfg(target_os = "linux")]
     fn a_stretch_knows_its_size() {
         for size in SIZES {
             let room = Room::of(reserve(size).expect("addresses"));
@@ -352,7 +360,7 @@ mod tests {
             assert!(room.has(room.at) && room.has(last));
             assert!(!room.has(room.at - 1) && !room.has(behind));
             // SAFETY: new addresses of the test's own.
-            unsafe { libc::munmap(room.at as *mut core::ffi::c_void, room.len) };
+            unsafe { super::super::pages::free(room.at, room.len) };
         }
         let nowhere = Room::of(NOWHERE);
         assert!(

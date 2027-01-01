@@ -1288,6 +1288,7 @@ dependencies = [
  "lean-glue",
  "lean-obj",
  "lean-types",
+ "libc",
  "nix",
  "slean-base",
  "slean-cadical",
@@ -1466,6 +1467,7 @@ dependencies = [
  "slean-olean",
  "slean-os",
  "slean-pack",
+ "slean-rt",
  "slean-term",
  "slean-test-env",
 ]

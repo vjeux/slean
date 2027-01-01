@@ -375,6 +375,16 @@ fn components(img: &Image, mut p: Ptr) -> Result<Vec<Component<'_>>> {
 #[derive(Clone, Copy)]
 pub struct Nodes<'a>(pub &'a Image);
 
+/// Whether the object at `at`, a name, a level, an expression or a string, keeps the number beside its parts that they make: an error where it doesn't.
+#[inline]
+pub(crate) fn found(what: &str, at: Ptr, holds: u64, is: u64) -> Result<()> {
+    if holds == is {
+        return Ok(());
+    }
+    let what = format!("the {what} at {at:?} has the computed field {holds:#x}");
+    Err(corrupt(format!("{what}, but it is {is:#x}")))
+}
+
 /// A name's node: its prefix, and its last part.
 pub type NameNode<'a> = NameView<Ptr, &'a str, Natural>;
 /// A level's node.
@@ -394,20 +404,12 @@ impl<'a> Nodes<'a> {
         Ok(o)
     }
 
-    fn found(self, what: &str, at: Ptr, holds: u64, is: u64) -> Result<()> {
-        if holds == is {
-            return Ok(());
-        }
-        let what = format!("the {what} at {at:?} has the computed field {holds:#x}");
-        Err(corrupt(format!("{what}, but it is {is:#x}")))
-    }
-
     /// The string at `p`, its length checked.
     fn str(self, p: Ptr) -> Result<&'a str> {
         let s = self.0.str(p)?;
         let chars = s.chars().count() as u64;
         let holds = self.0.obj(p)?.str_char_len()?;
-        self.found("string", p, holds, chars)?;
+        found("string", p, holds, chars)?;
         Ok(s)
     }
 
@@ -450,7 +452,7 @@ impl<'a> Nodes<'a> {
                 (NameView::Num(pre, n), of)
             }
         };
-        self.found("name", p, holds, mix_hash(self.hash(pre)?, of))?;
+        found("name", p, holds, mix_hash(self.hash(pre)?, of))?;
         Ok((node, holds))
     }
 
@@ -500,8 +502,24 @@ impl<'a> Nodes<'a> {
                 }
             }
         };
-        self.found("level", p, o.scalar_u64(0)?, is)?;
+        found("level", p, o.scalar_u64(0)?, is)?;
         Ok(node)
+    }
+
+    /// The literal at `l`, and its hash.
+    pub(crate) fn literal(self, l: Ptr) -> Result<(ExprNode<'a>, u64)> {
+        let l = self.ctor(l, "a Literal", |tag| (tag < 2).then_some(1))?;
+        Ok(match l.tag() {
+            0 => {
+                let n = self.0.nat(l.field(0)?)?;
+                let of = term_data::nat_literal(n.limbs());
+                (View::Nat(n), of)
+            }
+            _ => {
+                let s = self.str(l.field(0)?)?;
+                (View::Str(s), lean_string_hash(s))
+            }
+        })
     }
 
     /// The expression at `p`.
@@ -578,19 +596,7 @@ impl<'a> Nodes<'a> {
                 (node, term_data::expr_let(d, e, f, nondep))
             }
             tag::EXPR_LIT => {
-                let l = o.field(0)?;
-                let l = self.ctor(l, "a Literal", |tag| (tag < 2).then_some(1))?;
-                let (node, of) = match l.tag() {
-                    0 => {
-                        let n = img.nat(l.field(0)?)?;
-                        let of = term_data::nat_literal(n.limbs());
-                        (View::Nat(n), of)
-                    }
-                    _ => {
-                        let s = self.str(l.field(0)?)?;
-                        (View::Str(s), lean_string_hash(s))
-                    }
-                };
+                let (node, of) = self.literal(o.field(0)?)?;
                 (node, term_data::expr_lit(of))
             }
             tag::EXPR_MDATA => {
@@ -604,7 +610,7 @@ impl<'a> Nodes<'a> {
             }
             t => return Err(corrupt(format!("expected an Expr at {p:?}, found tag {t}"))),
         };
-        self.found("expression", p, o.scalar_u64(0)?, is)?;
+        found("expression", p, o.scalar_u64(0)?, is)?;
         Ok(node)
     }
 }
@@ -1087,16 +1093,30 @@ mod tests {
     }
 
     /// spec 014 FR90, FR112: the hash of a name, a constant's or an extension's, the computed field of a level and of an expression, a string's length and
-    /// a number's digits, each changed in every object that has one: the file is refused, for that.
+    /// a number's digits, each changed in every object that has one: the file is refused, for that. And whoever decodes the constants without that check (spec 014 FR119) gets
+    /// none that has such an object in it.
     #[test]
     fn a_computed_field_that_is_another_is_refused() {
+        // Whether all constants can be read.
+        let read = |files: &[Vec<u8>]| {
+            let img = opened(files.to_vec());
+            let data = ModuleData::read(&img, img.root()).unwrap();
+            let store = Store::new();
+            let mut b = store.builder();
+            let mut sink = TermsSink(&mut b);
+            let mut dec = Decoder::new(&img, &mut sink);
+            let all = data.constants.iter().map(|&c| dec.constant(c));
+            all.map(|c| c.map(drop)).collect::<Result<()>>()
+        };
         let files = written(|p, t| vec![both(p, t)]);
         let img = opened(files.clone());
         let data = ModuleData::read(&img, img.root()).unwrap();
         let mut terms = Fields::new(&img);
         terms.constants(data.constants.iter().copied()).unwrap();
         let range = img.parts()[0].object_range();
+        assert!(read(&files).is_ok());
         let (mut at, mut changed) = (range.start, FxHashMap::<&str, usize>::default());
+        let mut decoded = FxHashMap::<&str, usize>::default();
         while at < range.end {
             let o = img.obj(Ptr(at)).unwrap();
             let word = 8 + 8 * o.num_objs();
@@ -1118,6 +1138,10 @@ mod tests {
                 let mut files = files.clone();
                 let i = (at - 0x1000_0000) as usize + offset + bit / 8;
                 files[0][i] ^= 1 << (bit % 8);
+                // (the strings of the names of imports and of extensions are in no constant)
+                let unread = read(&files).is_err();
+                assert!(unread || what == "string", "{what} at {at:#x}");
+                *decoded.entry(what).or_default() += usize::from(unread);
                 let e = said(files);
                 // (or what has it for a part, whose own field is made of this one)
                 let all = ["string", "number", "name", "level", "expression"];
@@ -1132,6 +1156,7 @@ mod tests {
         }
         let kinds = ["name", "level", "expression", "string", "number"];
         assert!(kinds.iter().all(|k| changed.contains_key(k)), "{changed:?}");
+        assert!(kinds.iter().all(|k| decoded[k] > 0), "{decoded:?}");
     }
 
     /// Whether `o`, a name, a level or an expression, is a level.

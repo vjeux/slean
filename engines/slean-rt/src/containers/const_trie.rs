@@ -318,7 +318,9 @@ struct CacheEntry {
     val: lean_obj::Shared<Obj>,
 }
 
-impl lean_obj::external::ExternalValue for LookupCache {}
+impl lean_obj::external::ExternalValue for LookupCache {
+    const ONLY_REMEMBERS: bool = true;
+}
 
 const CACHE_SHARDS: usize = 64;
 

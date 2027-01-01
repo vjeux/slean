@@ -61,7 +61,7 @@ mod imp {
 
     /// (The file is made as one that nobody inherits, on both systems.)
     pub fn new(len: usize) -> Option<Shared> {
-        let file = crate::twice::new_file();
+        let file = crate::twice::new_file(c"slean-given");
         let drawn = super::drawn();
         let made = || {
             if !crate::twice::has_room(file, whole(len)) {

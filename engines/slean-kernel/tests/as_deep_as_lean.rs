@@ -55,7 +55,7 @@ fn is_told(text: &str, name: &str, stack: usize) -> bool {
 
 /// spec 014 FR115: what stock Lean's kernel gets to with the stack that a thread of Lean's has, this one gets to with the stack that a check has, whatever a recursion goes through. Each row
 /// of DeepRecursions.lean, whose own run says for which number stock Lean's has too little of 2 MiB, is right for that number here, with as many times that as a check has more than a
-/// thread of Lean's; and with a quarter of it, there's too little of it here, too.
+/// thread of Lean's; and for four times the number there's too little of 1 MiB here, too, which is the least that a check has, whatever it's told (`set_stack_room`).
 #[test]
 #[cfg_attr(debug_assertions, ignore = "optimized code's: kernel-exports")]
 fn a_check_goes_as_deep_as_leans() {
@@ -72,15 +72,17 @@ fn a_check_goes_as_deep_as_leans() {
     let out = lean.output().expect("run stock Lean");
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{said}");
-    let text = export();
+    let export = export();
     let (mut rows, mut less) = (0, Vec::new());
     for (i, row) in said.lines().enumerate() {
         let (name, n) = row.split_once(' ').expect("a row and its number");
-        let text = with_number(&text, FIRST + i, n);
+        let text = with_number(&export, FIRST + i, n);
         if !is_told(&text, name, STACK_SIZE / LEANS * HERE) {
             less.push(row);
         }
-        assert!(!is_told(&text, name, HERE / 4), "{row}: it takes no stack");
+        let n: u64 = n.parse().expect("a number");
+        let deeper = with_number(&export, FIRST + i, &(4 * n).to_string());
+        assert!(!is_told(&deeper, name, 1 << 20), "{row}: it takes no stack");
         rows += 1;
     }
     assert_eq!(rows, 17, "{said}");

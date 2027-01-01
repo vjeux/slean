@@ -559,15 +559,18 @@ impl<'a> TermTables<'a> {
         Ok(())
     }
 
-    /// Whether name `id` is `name`: by their parts from the last one on, which tells nearly all others apart.
+    /// Whether name `id` is `name`: by their parts from the last one on, which tells nearly all others apart. (A row's hash is the one that its parts make: no row is a name that holds another one,
+    /// [`Name::holding`].)
     pub fn is_name(&self, mut id: u32, name: &Name) -> Result<bool, Error> {
+        let row = id;
         for want in name.parts().rev() {
             match self.last_part(id)? {
                 Some((prefix, part)) if part == want => id = prefix,
                 _ => return Ok(false),
             }
         }
-        Ok(self.last_part(id)?.is_none())
+        let has_its_parts = self.last_part(id)?.is_none();
+        Ok(has_its_parts && self.name_hash(row)? == name.lean_hash())
     }
 
     /// The number `n` of a name's component, in decimal.

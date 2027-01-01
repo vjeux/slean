@@ -26,6 +26,7 @@ use slean_base::hash::string_hash;
 use slean_base::names;
 use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_olean::file::Opened;
+use slean_os::files::Prepared;
 use slean_os::room::{Not, Room};
 use slean_term::{ExprView, LevelId, LevelView, NameId, NameNumber, NameView, RowCheck};
 use std::path::{Path, PathBuf};
@@ -36,7 +37,8 @@ use std::sync::atomic::{
 
 /// Where a file's bytes are: on the disk, or in memory, where it was just made.
 pub(crate) enum Bytes {
-    File(Arc<Opened>),
+    /// And its path.
+    File(Arc<Opened>, Prepared),
     Memory(crate::raw::Backing),
     Own(Own),
 }
@@ -55,7 +57,7 @@ pub(crate) struct Own {
 impl Own {
     pub(crate) fn new(path: &Path, file: Arc<Opened>) -> Own {
         Own {
-            path: std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()),
+            path: whole(path),
             size: file.id().size(),
             file: Mutex::new(Some(file)),
             held: OnceLock::new(),
@@ -113,10 +115,21 @@ impl Own {
     }
 }
 
+/// `path` from the root on: the process can go to another directory.
+fn whole(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 impl Bytes {
+    /// Those of the open `file`, which has the path `path`.
+    pub(crate) fn of_file(path: &Path, file: Arc<Opened>) -> Bytes {
+        let path = Prepared::new(&whole(path));
+        Bytes::File(file, path.expect("a path that a file has"))
+    }
+
     fn size(&self) -> u64 {
         match self {
-            Bytes::File(file) => file.id().size(),
+            Bytes::File(file, _) => file.id().size(),
             Bytes::Memory(b) => (**b).as_ref().len() as u64,
             Bytes::Own(own) => own.size,
         }
@@ -125,7 +138,7 @@ impl Bytes {
     /// Fills `to` with what's there from `at` on.
     fn read_whole_at(&self, to: &mut [u8], at: u64) -> std::io::Result<()> {
         match self {
-            Bytes::File(file) => file.read_whole_at(to, at),
+            Bytes::File(file, _) => file.read_whole_at(to, at),
             Bytes::Own(own) => own.read_whole_at(to, at),
             Bytes::Memory(b) => {
                 let from = usize::try_from(at)
@@ -134,6 +147,14 @@ impl Bytes {
                 to.copy_from_slice(from.ok_or(std::io::ErrorKind::UnexpectedEof)?);
                 Ok(())
             }
+        }
+    }
+
+    /// The same of the file that has the path now, for one that stays open: C code can close each descriptor of the process by its number, and another file may have this one's since.
+    fn read_by_its_path(&self, to: &mut [u8], at: u64) -> std::io::Result<()> {
+        match self {
+            Bytes::File(_, path) => slean_olean::file::read_whole_of(path, to, at),
+            Bytes::Memory(_) | Bytes::Own(_) => Err(std::io::ErrorKind::NotFound.into()),
         }
     }
 }
@@ -786,8 +807,11 @@ impl Form {
         let (at, end) = (room_for(p).0, layout::padded(length));
         let its = &mut to[at..at + end];
         its[length..].fill(0);
-        self.file.read_whole_at(&mut its[..length], from).is_ok()
-            && slean_base::hash::digest_alone(its)[..16] == p.sum
+        let mut is_it = |read: fn(&Bytes, &mut [u8], u64) -> std::io::Result<()>| {
+            read(&self.file, &mut its[..length], from).is_ok()
+                && slean_base::hash::digest_alone(its)[..16] == p.sum
+        };
+        (is_it(Bytes::read_whole_at) || is_it(Bytes::read_by_its_path))
             && (length == unpacked || lz4::unpack(&mut to[..at + length], length, unpacked))
     }
 

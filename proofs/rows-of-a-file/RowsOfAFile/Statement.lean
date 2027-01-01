@@ -52,7 +52,8 @@ A row is asked for alone here, and worked out each time. In `Form` a piece is re
 
 * **BLAKE3 gives 32 bytes** (`hash`). Nothing else is asked of it: 4 holds for a file whose hashes fit whatever somebody wrote there.
 * **The system reads a file's bytes as they are,** and they don't change while it's open (spec 017 FR77: a file is written under another name and renamed). A module's own file is read at once, as far as an import and the terms need, and closed (`held_is`); what lies behind that, its `.ilean`, its C and the proofs that are kept, is read later of the
-  file that's at its path then. That's the same one where the piece has the hash that the front says: only there it's taken for granted that no two pieces have one hash.
+  file that's at its path then; and so is a piece of a library's file, which stays open, where its descriptor doesn't lead there any more (C code can close it by its number). That's the same one where the piece has the hash that
+  the front says: only there it's taken for granted that no two pieces have one hash.
 * **What `of_rows` is given (`Given.Right`, `Content.Closed`):** each row's parts come before it, and each number is that of a row. That's 11, of a library's file and of a module's own one. What's taken there is that the store's builder, `Exprs`, `ValueTable` and `ListTable` do what `intern` says: one row for one content, and an error, or the process's
   end with that word, where a table is full; and that whoever puts a row into a module's own file has the numbers that it names from there (`walk.rs`): where he hadn't, whoever asks for the row gets an error, by 4. Each index is sorted; the modules' constants follow each other (`merge::add` puts a module's behind those that are there, and moves its places by as many);
   a group's ends are no less than those of the group before (`Endings`), and all rows are numbered at the end of the last one.
@@ -190,7 +191,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `Opened.ask`: its first two lines | `engines/slean-pack/src/form/read.rs` `Form::at` | `45cfd38d` |
 | `Opened.bytes` | `engines/slean-pack/src/form/read.rs` `Form::piece` | `55ed06df` |
 | `Known.opened`: `bytes`; `beginOf` | `engines/slean-pack/src/form/read.rs` `Form::unpack` | `9f987c3e` |
-| `readPiece`, `pieceOf` | `engines/slean-pack/src/form/read.rs` `Form::read_piece` | `7e970a93` |
+| `readPiece`, `pieceOf` | `engines/slean-pack/src/form/read.rs` `Form::read_piece` | `c48db3e7` |
 | `Opened.ask` | `engines/slean-pack/src/form/read.rs` `Form::row` | `af66cf31` |
 | `Opened.ask`, `Opened.whole` | `engines/slean-pack/src/form/read.rs` `Form::whole` | `b66fc9c9` |
 | `Opened.ask`: `kindOf`, `Opened.its` | `engines/slean-pack/src/form/read.rs` `Form::work` | `7da0c87d` |
@@ -266,8 +267,8 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ofRows`: `rowsIn`, `isWhole`, `stretches`, `piecesOf`, `putFile` | `engines/slean-pack/src/form/write.rs` `of_rows` | `2505ad71` |
 | `addPiece`, `putPieceRow` | `engines/slean-pack/src/form/write.rs` `Front::piece` | `6221450b` |
 | `putRuns`, `firstRows`, `arraysOf`, `inOrder`, `putFront` | `engines/slean-pack/src/form/write.rs` `Front::bytes` | `861b52a8` |
-| a file's length in `openFile`, `openFront` | `engines/slean-pack/src/form/read.rs` `Bytes::size` | `378be920` |
-| `get` of the file | `engines/slean-pack/src/form/read.rs` `Bytes::read_whole_at` | `5182f6dd` |
+| a file's length in `openFile`, `openFront` | `engines/slean-pack/src/form/read.rs` `Bytes::size` | `17a32dae` |
+| `get` of the file | `engines/slean-pack/src/form/read.rs` `Bytes::read_whole_at` | `25432daf` |
 | `held_is` | `engines/slean-pack/src/form/read.rs` `Own::has` | `f30d80cb` |
 | `held_is`, or of the file at the path | `engines/slean-pack/src/form/read.rs` `Own::read_of_the_file` | `4877860e` |
 | `held_is`: the same of a module's own file, or of what was read of it before it was closed | `engines/slean-pack/src/form/read.rs` `Own::read_whole_at` | `f0b793cf` |
