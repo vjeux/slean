@@ -2319,11 +2319,23 @@ impl Jit {
         let mut right = FxMap::default();
         let mut with_others = |i: usize, code: &[Arc<Decl>]| {
             let callee = |f: &Name| at.get(f).map(|i| code[*i].clone());
-            let (new, charges) = self.inlined(&funcs[i], &callee, &mut right)?;
-            let new = self.judge(&funcs[i], Arc::new(new), Default::default())?;
-            Some((new, charges))
+            let mut with = |most: usize| self.inlined(&funcs[i], &callee, most, &mut right);
+            let most = match inline::only_calls(funcs[i].decl()) {
+                true => inline::SMALL_CALLEE,
+                false => inline::MAX_CALLEE,
+            };
+            let why = match with(most)? {
+                Ok(new) => return Some(new),
+                Err(why) => why,
+            };
+            let small = with(inline::SMALL_CALLEE).and_then(Result::ok);
+            let but = small
+                .as_ref()
+                .map_or("", |_| " (it has small callees alone)");
+            let name = funcs[i].decl().name();
+            slean_base::logln!("jit", "inline: {name} refused: {why}{but}");
+            small
         };
-        let on_words = |f: &Name| self.on_words(f);
         let mut code: Vec<Arc<Decl>> = funcs.iter().map(|d| d.decl().clone()).collect();
         let mut all = vec![None; funcs.len()];
         let mut done = vec![false; funcs.len()];
@@ -2338,7 +2350,7 @@ impl Jit {
             all[i] = with_others(i, &code);
             if let Some((new, charges)) = &all[i]
                 && charges.is_empty()
-                && inline::is_put_in_place(new.decl(), &on_words)
+                && inline::is_put_in_place(new.decl(), inline::MAX_CALLEE)
             {
                 code[i] = new.decl().clone();
             }
@@ -2354,13 +2366,8 @@ impl Jit {
         all.map(|(new, d)| new.unwrap_or_else(|| was(d))).collect()
     }
 
-    /// Whether the function `f` takes words, leaves one and is instructions of compiled code's own.
-    fn on_words(&self, f: &Name) -> bool {
-        c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
-    }
-
-    /// spec 015 FR23, spec 048 FR10: `was` with the code of small functions in the place of calls, if there are any and the
-    /// check accepts it, and what that exposed made shorter: the constructors that aren't made any more are the second part.
+    /// spec 015 FR23, spec 048 FR10: `was` with the code of functions of up to `most` instructions in the place of calls, if there are any, and what that exposed made
+    /// shorter: the constructors that aren't made any more are the second part. An error says why a check refuses it.
     /// `callee`: the code of the functions compiled together, as it is so far; `right`: which of them are known
     /// to be right. What is put in the place of a call is what the call would have run: both find a function by its name among
     /// those that this unit defines ([`Jit::callee`]).
@@ -2368,8 +2375,9 @@ impl Jit {
         &self,
         was: &Judged,
         callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+        most: usize,
         right: &mut FxMap<Name, bool>,
-    ) -> Option<(Decl, crate::code::FxSet<VarId>)> {
+    ) -> Option<Result<(Judged, crate::code::FxSet<VarId>), String>> {
         // (one that asks the runtime does that where it's called; and a lookup in a map is known by its name, in the middle of another function it would
         // show where a key is: spec 043 FR38)
         let by = was.decl().name();
@@ -2379,9 +2387,7 @@ impl Jit {
             let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
             (here && !shows(f)).then(|| callee(f)).flatten()
         };
-        let on_words = |f: &Name| self.on_words(f);
-        let new = Arc::new(inline::with_callees(was.decl(), callee, &on_words)?);
-        let name = was.decl().name();
+        let new = Arc::new(inline::with_callees(was.decl(), callee, most)?);
         let sigs = |f: &Name| self.called(f);
         if let Some(log) = slean_base::log("ir-inline") {
             log.write(&ir_dump::damaged_inline(
@@ -2393,13 +2399,12 @@ impl Jit {
                 &sigs,
             ));
         }
-        match was.inlined(new, callee, &sigs, right) {
-            Ok(new) => Some(inline::shorter(new.decl())),
-            Err(why) => {
-                slean_base::logln!("jit", "inline: {name} refused: {why}");
-                None
-            }
-        }
+        Some(was.inlined(new, callee, &sigs, right).and_then(|new| {
+            let (new, charges) = inline::shorter(new.decl());
+            let new = was.changed(Arc::new(new), Default::default(), &sigs);
+            let new = new.map_err(|why| format!("by the first check: {why}"))?;
+            Ok((new, charges))
+        }))
     }
 
     /// The path that functions are compiled on, as [`ir_dump`] writes it.
@@ -7037,6 +7042,126 @@ mod all_inlined_tests {
         assert_eq!(ring[1], ["M.b", "UInt64.mul", "UInt64.mul"]);
     }
 
+    /// One that only calls another function, as a boxed version does, has that one's code if it's small, and else calls it.
+    #[test]
+    fn what_only_calls_another_function_has_no_large_ones_code() {
+        let adds = |f: &str, n: u32| {
+            let instrs = (1..=n).map(|x| call(x + 1, "UInt64.add", &[x, 1]));
+            function(f, instrs.collect(), n + 1)
+        };
+        let boxed = |f: &str, of: &str| {
+            let Decl::Fdecl { name, info, .. } = &*function(f, vec![], 1) else {
+                unreachable!()
+            };
+            let param = Param {
+                ty: IrType::Object,
+                ..param(1)
+            };
+            let instrs = vec![
+                Instr::Vdecl(2, WORD, Expr::Unbox(1)),
+                Instr::Dec {
+                    x: 1,
+                    n: 1,
+                    check: true,
+                    persistent: false,
+                },
+                call(3, of, &[2]),
+                Instr::Vdecl(4, IrType::Object, Expr::Box(WORD, 3)),
+            ];
+            Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params: vec![param],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs,
+                    term: Terminal::Ret(Arg::Var(4)),
+                },
+                info: info.clone(),
+            })
+        };
+        let small = inline::SMALL_CALLEE as u32 - 1;
+        let all = calls(&[
+            adds("M.small", small),
+            adds("M.large", small + 1),
+            boxed("M.small._boxed", "M.small"),
+            boxed("M.large._boxed", "M.large"),
+            function(
+                "M.does",
+                vec![
+                    call(2, "M.large", &[1]),
+                    call(3, "UInt64.mul", &[2, 1]),
+                    call(4, "UInt64.mul", &[3, 1]),
+                ],
+                4,
+            ),
+        ]);
+        assert_eq!(all[2], vec!["UInt64.add"; small as usize]);
+        assert_eq!(all[3], ["M.large"]);
+        assert!(!all[4].contains(&"M.large".to_string()));
+    }
+
+    /// A function that the checks refuse with its larger callees in it has the small ones' code all the same.
+    #[test]
+    fn what_is_refused_with_larger_callees_has_the_small_ones() {
+        let twice = function("M.twice", vec![call(2, "UInt64.add", &[1, 1])], 2);
+        // (it releases an object that it only borrows: the check of ownership says no to it, and so to whoever has its code)
+        let mut instrs: Vec<Instr> = (2..=30)
+            .map(|x| call(x + 1, "UInt64.mul", &[x, x]))
+            .collect();
+        instrs.push(Instr::Dec {
+            x: 1,
+            n: 1,
+            check: true,
+            persistent: false,
+        });
+        let Decl::Fdecl { name, info, .. } = &*function("M.wrong", vec![], 1) else {
+            unreachable!()
+        };
+        let object = |borrow| Param {
+            borrow,
+            ty: IrType::Object,
+            ..param(1)
+        };
+        let of = |name: &Name, params: Vec<Param>, instrs: Vec<Instr>, ret: VarId| {
+            Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params,
+                ty: WORD,
+                body: FnBody {
+                    instrs,
+                    term: Terminal::Ret(Arg::Var(ret)),
+                },
+                info: info.clone(),
+            })
+        };
+        let wrong = of(name, vec![object(true), param(2)], instrs, 31);
+        let does = vec![call(3, "M.twice", &[2]), call(4, "M.wrong", &[1, 3])];
+        let both = of(
+            &Name::from_dotted("M.both"),
+            vec![object(true), param(2)],
+            does,
+            4,
+        );
+        let all = calls(&[twice, wrong, both]);
+        assert_eq!(all[2], ["UInt64.add", "M.wrong"]);
+    }
+
+    /// Larger callees have a budget of their own: however many a function calls, its small ones go in.
+    #[test]
+    fn larger_callees_keep_no_small_one_out() {
+        let instrs = (1..=40).map(|x| call(x + 1, "UInt64.mul", &[x, 1]));
+        let large = function("M.large", instrs.collect(), 41);
+        let small = function("M.small", vec![call(2, "UInt64.add", &[1, 1])], 2);
+        let mut instrs: Vec<Instr> = (1..=20).map(|x| call(x + 1, "M.large", &[x])).collect();
+        instrs.extend((21..=40).map(|x| call(x + 1, "M.small", &[x])));
+        let most = function("M.most", instrs, 41);
+        let all = calls(&[large, small, most]);
+        let of = |f: &str| all[2].iter().filter(|g| *g == f).count();
+        assert_eq!((of("M.small"), of("UInt64.add")), (0, 20));
+        // (of the 20 larger ones 9 go in, of 41 each)
+        assert_eq!((of("M.large"), of("UInt64.mul")), (11, 9 * 40));
+    }
+
     /// Each step puts in the code that the functions have by then, as the proof has it. Of three in a ring the third comes first, when the
     /// first has no other's code yet. That makes it too large to be put in the place of a call, so it's changed in the last step alone,
     /// and has there what the first one has become.
@@ -7051,7 +7176,7 @@ mod all_inlined_tests {
         let all = calls(&[
             of("M.first", "M.second", 2),
             of("M.second", "M.third", 4),
-            of("M.third", "M.first", 15),
+            of("M.third", "M.first", 58),
         ]);
         let with = |f: &str, n: usize| {
             let muls = vec!["UInt64.mul".to_string(); n];
@@ -7059,8 +7184,8 @@ mod all_inlined_tests {
         };
         assert_eq!(all[0], with("M.third", 2 + 4));
         // (the third one's as it was: that is not changed before the last step)
-        assert_eq!(all[1], with("M.first", 4 + 15));
-        assert_eq!(all[2], with("M.third", 15 + 2 + 4));
+        assert_eq!(all[1], with("M.first", 4 + 58));
+        assert_eq!(all[2], with("M.third", 58 + 2 + 4));
     }
 }
 

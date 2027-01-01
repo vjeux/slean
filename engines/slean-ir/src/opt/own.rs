@@ -42,8 +42,8 @@ const MAX_STATES: usize = 1024;
 pub const TOO_MANY_WAYS: &str = "too many ways into its blocks";
 
 /// The most objects one of the states may have. A loop that makes a list longer in each round, and still knows every
-/// cell of it, has one more each time and never the same state twice.
-const MAX_OBJECTS: usize = 200;
+/// cell of it, has one more each time and never the same state twice. (What makes one text of many parts has one for each: of a derived `Repr` of 35 fields 267.)
+const MAX_OBJECTS: usize = 400;
 
 /// What a constructor's cell is: its index, and its layout as one number (0 for a tagged scalar).
 type Kind = (u32, u64);
