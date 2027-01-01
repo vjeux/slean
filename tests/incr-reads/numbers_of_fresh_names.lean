@@ -295,9 +295,7 @@ run_cmd liftCoreM do
   addDecl (.defnDecl {
     name := `withANote, levelParams := [], type := mkConst ``Nat, value := .mdata data (mkNatLit 3), hints := .abbrev, safety := .safe })
 
--- (What comes of these two is the same whatever the number is. But the compiler, which makes code of the command itself, goes through maps from its own variables in their order before Lean 4.36,
--- and asks: so an edit above has it run once more.)
--- reads: a number
+-- reads: no number
 run_cmd liftCoreM do
   let _ ← mkFreshId
   addDecl (.defnDecl { name := `without, levelParams := [`u], type := mkConst ``Nat, value := mkNatLit 3, hints := .abbrev, safety := .safe })
@@ -320,7 +318,7 @@ run_cmd do
 run_cmd do
   let n ← liftCoreM mkFreshId
   modifyEnv (·.registerNamespace (`Known ++ n))
--- reads: a number
+-- reads: no number
 run_cmd do
   let _ ← liftCoreM mkFreshId
   modifyScope fun s => { s with levelNames := `w :: s.levelNames }
