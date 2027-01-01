@@ -68,32 +68,32 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | what a run is given beside its commands: another one gives nothing back | `ports/slean-reuse/src/given.rs` `over` | `e23513ca` |
 | whether a program's code has worked out first what an old command asked for | `ports/slean-reuse/src/journal/again.rs` `a_program_was_first` | `a31d65dd` |
 | the same: that it's a program's | `ports/slean-lean/src/env/journal.rs` `a_program_realizes` | `b82f894c` |
-| what runs again of a command, and which of its linters have a turn | `ports/slean-reuse/src/given.rs` `Was::runs_again` | `e491df07` |
-| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `0b34212f` |
+| what runs again of a command, and which of its linters have a turn | `ports/slean-reuse/src/given.rs` `Was::runs_again` | `bfc6d4c8` |
+| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `29ef6068` |
 | the same: what's behind what | `ports/slean-reuse/src/given.rs` `beside` | `f3ebd25d` |
 | the same: those of a command that's elaborated | `ports/slean-reuse/src/given.rs` `lints` | `f83e7d6a` |
 | the same: the wait for those above, in a run that has the order | `ports/slean-reuse/src/given.rs` `behind` | `bcc13f2b` |
-| the same: the order gives way where nobody goes on | `ports/slean-reuse/src/given.rs` `nobody_goes_on` | `4a0dd499` |
-| the same: who asks again for what nobody has changed doesn't go on | `engines/slean-record/src/cells.rs` `is_asked_for` | `00000000` |
-| the same: from which time on | `engines/slean-record/src/cells.rs` `is_in_vain` | `00000000` |
-| the same: who came before one above it was through, and one of them wrote | `ports/slean-reuse/src/given.rs` `is_in_order` | `00000000` |
-| the same: by the times of their uses | `ports/slean-reuse/src/given.rs` `are_in_order` | `00000000` |
-| the same: whoever goes through the file waits for a proof no longer than somebody goes on | `ports/slean-reuse/src/given.rs` `waits_while_somebody_goes_on` | `00000000` |
-| what a linter found in a cell: as it used it first | `ports/slean-reuse/src/given.rs` `meets` | `00000000` |
-| the same: and nobody else wrote it until its end | `ports/slean-reuse/src/given.rs` `used_cells` | `00000000` |
-| the same: that it's the first use, and whether a task of the linter's used one later | `engines/slean-record/src/cells.rs` `is_met` | `00000000` |
-| the same: cells are asked and get what was left in one step | `ports/slean-reuse/src/cells.rs` `Cells::exchange` | `00000000` |
-| the same: of one cell | `engines/slean-rt-core/src/object.rs` `cell_exchange` | `00000000` |
+| the same: the order gives way where nobody goes on | `ports/slean-reuse/src/given.rs` `nobody_goes_on` | `731f0968` |
+| the same: who asks again for what nobody has changed doesn't go on | `engines/slean-record/src/cells.rs` `is_asked_for` | `98e7ea51` |
+| the same: from which time on | `engines/slean-record/src/cells.rs` `is_in_vain` | `8150e4d1` |
+| the same: who came before one above it was through, and one of them wrote | `ports/slean-reuse/src/given.rs` `is_in_order` | `835764b6` |
+| the same: by the times of their uses | `ports/slean-reuse/src/given.rs` `are_in_order` | `24157f77` |
+| the same: whoever goes through the file waits for a proof no longer than somebody goes on | `ports/slean-reuse/src/given.rs` `waits_while_somebody_goes_on` | `9b16f9f1` |
+| what a linter found in a cell: as it used it first | `ports/slean-reuse/src/given.rs` `meets` | `87ca0e24` |
+| the same: and nobody else wrote it until its end | `ports/slean-reuse/src/given.rs` `used_cells` | `00796781` |
+| the same: that it's the first use, and whether a task of the linter's used one later | `engines/slean-record/src/cells.rs` `is_met` | `1632a8fc` |
+| the same: cells are asked and get what was left in one step | `ports/slean-reuse/src/cells.rs` `Cells::exchange` | `3b9c1c29` |
+| the same: of one cell | `engines/slean-rt-core/src/object.rs` `cell_exchange` | `c5d1174a` |
 | who looks once, and late, for what a linter further down does ends the run: he sleeps, or asks for what's otherwise in a moment | `ports/slean-reuse/src/given.rs` `looks` | `3e4982a4` |
-| the same: which cells are watched | `ports/slean-reuse/src/given.rs` `Was::is_watched` | `1a0833d1` |
-| the same: a command that uses one of these | `engines/slean-record/src/cells.rs` `is_used` | `187e4f31` |
-| the same: a command and a linter that have used one cell | `ports/slean-reuse/src/given.rs` `Stash::shares_with_linters` | `180003b7` |
+| the same: which cells are watched | `ports/slean-reuse/src/given.rs` `Was::is_watched` | `0e543e5c` |
+| the same: a command that uses one of these | `engines/slean-record/src/cells.rs` `is_used` | `c2fb6cc4` |
+| the same: a command and a linter that have used one cell | `ports/slean-reuse/src/given.rs` `Stash::shares_with_linters` | `80d66304` |
 | the same: some that ran alone speak, or a cell holds something else | `ports/slean-reuse/src/given.rs` `speaks` | `85d3d87e` |
 | nothing outside Lean is changed twice | `ports/slean-reuse/src/given.rs` `before_an_effect` | `6462af73` |
-| the same: one that had used none, and does now; and a command that ran again read what one below it wrote | `ports/slean-reuse/src/given.rs` `begins_anew` | `a390fed4` |
+| the same: one that had used none, and does now; and a command that ran again read what one below it wrote | `ports/slean-reuse/src/given.rs` `begins_anew` | `4c989e3c` |
 | a run counts once it's through: it says that it may give something back | `ports/slean-reuse/src/given.rs` `may_give` | `f80d0bcc` |
 | the same: that it's through | `ports/slean-reuse/src/given.rs` `is_through` | `a0604c03` |
-| the same: who has started it goes by that | `ports/slean-lake/src/build/actions.rs` `given_its_commands` | `d0fd186c` |
+| the same: who has started it goes by that | `ports/slean-lake/src/build/actions.rs` `given_its_commands` | `a4538852` |
 | the same: the last word counts | `engines/slean-base/src/imported.rs` `Asked::goes_by` | `3096ddf5` |
 | `Build.given`: which old command it is, and where it stands (`moved`) | `ports/slean-reuse/src/given.rs` `Was::given` | `b590ed19` |
 | the same: that it asked for nothing that's otherwise (`fine`, `line`) | `ports/slean-reuse/src/given.rs` `Was::why_not` | `e1d4b92d` |
@@ -102,7 +102,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: its calls on the state as it is now, or an error (`SameCame`) | `ports/slean-reuse/src/given.rs` `Was::again` | `cd99e039` |
 | `Build.ran`: what ran, in the place of which old ones | `ports/slean-reuse/src/given.rs` `Was::ran` | `4f516e07` |
 | the same, `Build.early` and `Build.same`: which it is of all that ran, one after the other | `ports/slean-reuse/src/given.rs` `Was::is_known` | `6f73e12f` |
-| the same: when that's asked | `ports/slean-reuse/src/given.rs` `Was::catches_up` | `35656ad5` |
+| the same: when that's asked | `ports/slean-reuse/src/given.rs` `Was::catches_up` | `7a2a250c` |
 | `Build.early`: that it asked for nothing that's otherwise (`fine`, `line`), and `untold` | `ports/slean-reuse/src/given.rs` `Was::would_be_given` | `cdff6f96` |
 | the same: whether the kernel had to say what comes of a declaration | `ports/slean-reuse/src/journal/again.rs` `goes_by_the_kernel` | `368ff836` |
 | the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `3187cee1` |
@@ -110,7 +110,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | `changed` only grows: a constant counts as a branch's alone only while it was that each time | `ports/slean-reuse/src/fast.rs` `Changed::add` | `f1c303ad` |
 | `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `6f51f9b9` |
 | the same: whether what ran made the very calls (`calls`) | `ports/slean-reuse/src/given.rs` `Was::did_the_same` | `9524a438` |
-| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `7a1d9d49` |
+| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `e1021e60` |
 -/
 
 namespace CommandsGivenBack
