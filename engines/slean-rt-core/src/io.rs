@@ -1037,10 +1037,13 @@ impl<'a> Stream<'a> {
     /// `f`, which reads or writes the stream: while it waits for the other end of a pipe, a terminal or the like,
     /// the queued tasks have this one's worker (spec 010 FR77). A file keeps nobody waiting.
     fn waiting<R>(self, f: impl FnOnce() -> R) -> R {
-        match crate::task::may_lend() && !self.is_a_file() {
-            true => crate::task::waiting(f),
-            false => f(),
+        // (where it's a file the system is asked only if that matters to anybody)
+        let matters = crate::task::may_lend() || crate::observe::hears_of_looks();
+        if !matters || self.is_a_file() {
+            return f();
         }
+        crate::observe::looks_or_sleeps();
+        crate::task::waiting(f)
     }
 
     /// Whether it is a file on a disk, or in memory.
@@ -1396,13 +1399,14 @@ pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
         return e;
     }
     crate::runs::effect();
+    crate::observe::looks_or_sleeps();
     let locked = crate::task::waiting(|| Stream::of(h).lock(exclusive != 0, true));
     system_unit_of(locked.map(|_| ()))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     if let Some(e) = refused() {
         return e;
     }
@@ -1553,19 +1557,19 @@ pub fn mono_ms() -> u64 {
 
 #[abi(frame)]
 pub fn lean_io_mono_ms_now() -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     Owned::nat(mono_ms())
 }
 
 #[abi(frame)]
 pub fn lean_io_mono_nanos_now() -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     Owned::nat(steady_now().as_nanos() as u64)
 }
 
 #[abi(frame)]
 pub fn lean_get_current_time() -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     // `Std.Time.Timestamp`'s seconds and nanoseconds, both negative before 1970; whole microseconds
     // (libc++'s system clock)

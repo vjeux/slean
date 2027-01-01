@@ -1039,7 +1039,7 @@ pub fn lean_uv_tcp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).connect(addr)
 }
 
@@ -1049,21 +1049,21 @@ pub fn lean_uv_tcp_send(socket: Borrowed<'_>, data: Owned) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).send(data)
 }
 
 /// `Std.Internal.UV.TCP.Socket.recv? (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (Option ByteArray)))`
 #[abi(frame)]
 pub fn lean_uv_tcp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).recv(size)
 }
 
 /// `Std.Internal.UV.TCP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Bool))`
 #[abi(frame)]
 pub fn lean_uv_tcp_wait_readable(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).wait_readable()
 }
 
@@ -1094,21 +1094,21 @@ pub fn lean_uv_tcp_listen(socket: Borrowed<'_>, backlog: i32) -> Owned {
 /// `Std.Internal.UV.TCP.Socket.accept (socket : @& Socket) : IO (IO.Promise (Except IO.Error Socket))`
 #[abi(frame)]
 pub fn lean_uv_tcp_accept(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).accept()
 }
 
 /// `Std.Internal.UV.TCP.Socket.tryAccept (socket : @& Socket) : IO (Except IO.Error (Option Socket))`
 #[abi(frame)]
 pub fn lean_uv_tcp_try_accept(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).try_accept()
 }
 
 /// `Std.Internal.UV.TCP.Socket.waitAcceptable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_wait_acceptable(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).wait_acceptable()
 }
 
@@ -1122,7 +1122,7 @@ pub fn lean_uv_tcp_cancel_accept(socket: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.TCP.Socket.shutdown (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_shutdown(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).shutdown()
 }
 

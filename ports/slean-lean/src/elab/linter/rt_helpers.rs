@@ -32,6 +32,7 @@ pub fn to_linter_options(
 pub fn get_info_trees(m: &mut CommandM<'_>) -> Result<PersistentArray<InfoTree>, Exception> {
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+    crate::env::raw_fields::looked_at_info_trees();
     Ok(m.with_state(|s| s.info_state().trees().clone()))
 }
 

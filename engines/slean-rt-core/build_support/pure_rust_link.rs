@@ -48,12 +48,13 @@ impl Linker {
 /// spec 004 FR31, spec 035 DEC-9: host linker flags for the pure-Rust link of `slean`
 /// with zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags` call.
 pub fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
-    let libraries: &[&str] = match linker {
+    let first: &[&str] = match linker {
         Linker::Gnu => &["-ldl", "-lm", "-lpthread"],
         Linker::Ld64 => &["-lm", "-lpthread"],
-        Linker::LldMingw => &[],
+        // (what tells this build from any other, by which slean knows what it has made itself: the other linkers write it without being asked)
+        Linker::LldMingw => &["-Wl,--build-id"],
     };
-    (libraries.iter().copied())
+    (first.iter().copied())
         .chain(linker.drop_unused_dylibs())
         .chain(linker.export_dynamic())
         .map(String::from)

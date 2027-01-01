@@ -47,20 +47,12 @@ fn cache_find_q(
 
 /// `auxDeclCacheExt.insert key v` (`CacheExtension.insert`), as [`cache_find_q`].
 fn cache_insert(m: &mut CoreM<'_>, ext: Obj, key: Obj, v: Name) -> Result<Obj, Exception> {
-    crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_insert(
+    crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_change(
         m,
-        lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_B_EQ_AUX_DECL_CACHE_KEY
-            .get()
-            .clone()),
-        lean_obj::retype(crate::lean_globals::lean::compiler::lcnf::aux_decl_cache::INST_HASHABLE_AUX_DECL_CACHE_KEY
-            .get()
-            .clone()),
-        lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_INHABITED_NAME.get()),
         lean_obj::Value::from_obj(ext),
-        key,
-        lean_obj::Value::into_obj(v),
-    )
-    .map(|()| Obj::boxed(0))
+        crate::env::journal::By::CacheAuxDecl.holding([key, lean_obj::Value::into_obj(v)]),
+    );
+    Ok(Obj::boxed(0))
 }
 
 /// `AuxDeclCacheKey.mk pu decl`: a constructor with the `decl` field and the `pu` scalar.

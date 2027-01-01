@@ -89,7 +89,7 @@ pub fn handle_put_str_ln(h: &Obj, s: LString) -> IoResult<()> {
 }
 
 /// `IO.hasFinished task` (BaseIO): whether the task's state is `finished`.
-#[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, reads = threads, red_arg(x1 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.hasFinished", erased = [0], world, boxed, reads = ended, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn has_finished(task: &Task<Obj>) -> bool {
     lean_types::externs::init::system::io::get_task_state(task) == 2
 }

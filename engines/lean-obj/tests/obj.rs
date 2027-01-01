@@ -922,6 +922,52 @@ fn a_number_below_zero_is_no_u64() {
     }
 }
 
+/// spec 014 FR78: a scalar and an object are two numbers to Lean, whatever their digits say, and so are two objects of which one has zeros above its digits (`lean_nat_eq`): two are
+/// one exactly where form and limbs are the same.
+#[test]
+fn a_number_in_another_form_is_another_number() {
+    use lean_obj::Nat;
+    use slean_base::number::NatForm;
+    let objects = [
+        &[][..],
+        &[0],
+        &[5],
+        &[5, 0],
+        &[5, 0, 0],
+        &[1 << 63],
+        &[1 << 63, 0],
+        &[0, 1],
+        &[0, 1, 0],
+    ];
+    let all = || {
+        let scalars = [0, 5].map(Nat::from_u64).into_iter();
+        let signs = [false, true].into_iter();
+        let objects = signs.flat_map(|below| {
+            objects
+                .iter()
+                .map(move |limbs| Nat::object_with(below, limbs))
+        });
+        scalars.chain(objects).collect::<Vec<Nat>>()
+    };
+    // (each of them is made twice: an object is equal to itself whatever it is)
+    let (here, there) = (all(), all());
+    for (i, a) in here.iter().enumerate() {
+        for (j, b) in there.iter().enumerate() {
+            // (a number without a limb has no sign)
+            let same = i == j || [i, j].iter().all(|k| [2, 11].contains(k));
+            assert_eq!(a == b, same, "{i} and {j}");
+        }
+    }
+    let leans: Vec<usize> = (0..here.len())
+        .filter(|i| here[*i].form() == NatForm::Leans)
+        .collect();
+    assert_eq!(leans, [0, 1, 7, 9]);
+    for n in [0, 5, (1 << 63) - 1, 1 << 63, u64::MAX] {
+        assert_eq!(Nat::from_u64(n).form(), NatForm::Leans);
+    }
+    assert_eq!(Nat::from_limbs(&[0, 1]).form(), NatForm::Leans);
+}
+
 /// spec 016: `Nat.add` promotes past the small range exactly as `lean_nat_add` does (2^63 − 1 + 1 and 2^64 − 1 + 1).
 #[test]
 fn a_sum_past_the_small_range_is_a_big_number() {

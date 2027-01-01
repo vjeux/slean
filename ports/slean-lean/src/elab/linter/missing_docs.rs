@@ -405,6 +405,7 @@ fn field_redecl_starts(m: &mut CommandM<'_>) -> std::collections::HashSet<usize>
         ContextInfo, InfoState, InfoTree, InfoTreeView, InfoView,
     };
     use slean_rt::containers::persistent_array::PersistentArrayExt;
+    crate::env::raw_fields::looked_at_info_trees();
     let trees: Vec<InfoTree> = m.with_state(|s| {
         let st: &InfoState = s.info_state();
         use lean_types::lean::elab::info_tree::types::InfoStateApi as _;

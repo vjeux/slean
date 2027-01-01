@@ -1,5 +1,5 @@
 -- lsp-edits: module Late
--- spec 043 FR12: a program adds a constant whose check ends only once a later command says so, as `Environment.addConstAsync` lets it. Whoever compares what the commands above that one left
+-- spec 043 FR12, FR39: a program adds a constant whose check ends only once a later command says so, as `Environment.addConstAsync` lets it. Whoever compares what the commands above that one left
 -- waits for their checks: this one's would never come. Official Lean waits for nothing there.
 import Lean
 open Lean Elab Command

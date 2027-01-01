@@ -3,6 +3,7 @@
 //! additions, and every path of theirs, Lean's panics included, in Rust (the all-Rust binary has no
 //! compiled original to fall back on).
 
+use crate::env::journal::{self, By};
 use lean_obj::closure::Closure;
 use lean_obj::monad::Keeper;
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -122,7 +123,7 @@ fn base_get(env: &LeanEnvironment) -> &KernelEnvironment {
 
 /// Whether `n` is an imported constant of the current scope (`map₁` of its constant map): an
 /// imported constant cannot change while a file elaborates, so its reads are not recorded.
-pub(crate) fn imported(env: &LeanEnvironment, n: &Name) -> bool {
+pub fn imported(env: &LeanEnvironment, n: &Name) -> bool {
     base_get(env).constants_unrecorded().imports(n)
 }
 
@@ -479,6 +480,21 @@ pub fn modify_state_core(
     async_decl: Name,
 ) -> LeanEnvironment {
     record_write(&ext, &env, &f);
+    let Some(before) = journal::Before::of(&env) else {
+        return write_state(ext, env, f, async_mode, async_decl);
+    };
+    let write = journal::Write::of(&ext, &f, async_mode, &async_decl);
+    let now = write_state(ext, env, f, async_mode, async_decl);
+    before.wrote(now, write)
+}
+
+fn write_state(
+    ext: EnvExtension<Obj>,
+    env: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+) -> LeanEnvironment {
     if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
         return write_panic(&env, line, col, &msg);
     }
@@ -606,9 +622,9 @@ pub fn add_entry(
     }
     // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
     let add = ext.add_entry_fn().clone();
-    let f = pea_lam_0_pap(add, b);
+    let f = By::AddEntry.holding([add, b]);
     let e = EnvExtension::<Obj>::from_obj(ext.to_env_extension().clone().into_obj());
-    env_ext_modify_state(e, env, f.into_obj(), async_mode, async_decl)
+    env_ext_modify_state(e, env, f, async_mode, async_decl)
 }
 
 // ----- Persistent extensions (OLeanEntries, PersistentEnvExtension) -----
@@ -1398,7 +1414,7 @@ pub fn is_kernel_env(v: &Obj) -> bool {
 }
 /// Whether the object `v` is an `Environment`: its first field has two kernel environments. (Its shape says little: up to
 /// v4.35.0 it's that of `RecursorInfo`, too.)
-pub(crate) fn is_env(v: &Obj) -> bool {
+pub fn is_env(v: &Obj) -> bool {
     use lean_types::lean::environment::kinds::LeanEnvironment;
     let base = v.downcast::<LeanEnvironment>().map(|e| e.base().as_obj());
     let base = base.and_then(|base| base.ctor()).map(|c| c.fields());
@@ -1661,7 +1677,7 @@ fn find_async_core(
 
 // ----- Environment accessors -----
 
-pub(crate) fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
+pub fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
     env.base().private().header()
 }
 /// `Environment.header env`.
@@ -1765,7 +1781,12 @@ pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
 /// every port of one calls.
 #[lean_obj::lean_export("Lean.Environment.unlockAsync")]
 pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
-    env.with_async_ctx_q(LOption::from_option(None))
+    let before = journal::Before::of(&env).filter(|_| env.async_ctx_q().get().is_some());
+    let now = env.with_async_ctx_q(LOption::from_option(None));
+    match before {
+        Some(before) => before.unlocked(now),
+        None => now,
+    }
 }
 /// `Environment.constants env`: the kernel's (blocks on `checked`), for compiled code: a read of
 /// every constant, whole (as [`to_kernel_env`]).
@@ -2121,6 +2142,14 @@ pub fn async_context_descr(ctx: lean_types::lean::environment::AsyncContext) -> 
     };
     lean_obj::LString::new(&s)
 }
+/// Whether `env`'s branch has a constant called `name`, or one that a user would call so.
+pub fn has_one_called(env: &LeanEnvironment, name: &Name) -> bool {
+    let trie = async_consts(env).normalized_trie().clone();
+    crate::data::data::name_trie::find_q(trie, &private_to_user_name(name))
+        .get()
+        .is_some()
+}
+
 /// `AsyncConsts.add aconsts aconst`: indexed by name and by user name (a duplicate user name is
 /// Lean's panic, then `aconsts`).
 pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts {
@@ -2280,7 +2309,7 @@ pub fn env_ext_set_state(
     s: Obj,
     async_mode: &AsyncMode,
 ) -> LeanEnvironment {
-    let f = ees_lam_0_pap(s).into_obj();
+    let f = By::SetAll.holding([s]);
     env_ext_modify_state(ext, env, f, async_mode, Name::anonymous())
 }
 /// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
@@ -2340,7 +2369,7 @@ pub fn persistent_modify_state(
     async_decl: Name,
 ) -> LeanEnvironment {
     given_state(&ext);
-    let g = pems_lam_0_pap(f).into_obj();
+    let g = By::ModifyState.holding([f]);
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
     env_ext_modify_state(e, env, g, async_mode, async_decl)
 }
@@ -2351,7 +2380,7 @@ pub fn persistent_set_state(
     env: LeanEnvironment,
     s: Obj,
 ) -> LeanEnvironment {
-    let g = pess_lam_0_pap(s).into_obj();
+    let g = By::SetState.holding([s]);
     let mode = ext.to_env_extension().async_mode().clone();
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
     env_ext_modify_state(e, env, g, &mode, Name::anonymous())
@@ -2423,6 +2452,17 @@ pub fn enter_async_realizing(decl_name: Name, env: LeanEnvironment) -> LeanEnvir
         List::cons(decl_name, realizing_stack(&env)),
     );
     with_async_ctx(env, Some(ctx))
+}
+/// The two (private in Lean) called by a program: a step by itself each (spec 043 FR41).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.enterAsync", boxed)]
+pub fn enter_async_by_itself(decl_name: &Name, env: LeanEnvironment) -> LeanEnvironment {
+    journal::by_itself(env, "enterAsync", |env| enter_async(decl_name, env))
+}
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.enterAsyncRealizing")]
+pub fn enter_async_realizing_by_itself(decl_name: Name, env: LeanEnvironment) -> LeanEnvironment {
+    journal::by_itself(env, "enterAsyncRealizing", |env| {
+        enter_async_realizing(decl_name, env)
+    })
 }
 /// `Environment.mkFallbackConstInfo constName kind`: a `sorry`-typed stand-in (Lean's panic for
 /// another kind).
@@ -2519,6 +2559,7 @@ pub fn add_decl_core(
 ) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, LeanEnvironment> {
     use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
     use lean_types::lean::environment::{AsyncContextApi, Exception, ExceptionApi};
+    let before = journal::Before::of(&env);
     if let Some(ctx) = env.async_ctx_q().get() {
         let names = crate::data::vocab::declaration::get_top_level_names(decl.clone());
         if let Some(n) = names.iter().find(|n| !async_context_may_contain(ctx, n)) {
@@ -2561,7 +2602,10 @@ pub fn add_decl_core(
         env = add_sync_async_const(env, info);
     }
     crate::env::claims::note(&env, decl);
-    Except::ok(env)
+    Except::ok(match before {
+        Some(before) => before.declared(env, decl, [max_heartbeats, max_rec_depth], do_check),
+        None => env,
+    })
 }
 
 /// `env.asyncConstsMap.map (·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
@@ -2602,8 +2646,10 @@ fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnviron
     symbol = "lake_environment_add"
 )]
 pub fn lake_add(env: LeanEnvironment, cinfo: ConstantInfo) -> LeanEnvironment {
-    let kenv = kernel_add(env.checked().get().clone(), cinfo.clone());
-    add_sync_async_const(set_checked_sync(env, kenv), cinfo)
+    journal::by_itself(env, "lakeAdd", |env| {
+        let kenv = kernel_add(env.checked().get().clone(), cinfo.clone());
+        add_sync_async_const(set_checked_sync(env, kenv), cinfo)
+    })
 }
 
 /// [`lake_add`] of a constant that the kernel checked in another process, before a pickle was made of it (spec 034): it's as good here
@@ -3450,12 +3496,17 @@ pub fn promise_checked(
         1,
         0,
     ));
+    let before = journal::Before::of(&env);
     let main_env = env.clone().with_checked(main_checked);
     let reserved = Name::str(
         Name::anonymous(),
         lean_obj::LString::new("__reserved__Environment_promiseChecked"),
     );
     let async_env = enter_async(&reserved, env);
+    let [main_env, async_env] = match before {
+        Some(before) => before.split_checked([main_env, async_env]),
+        None => [main_env, async_env],
+    };
     PromiseCheckedResult::mk(main_env, async_env, promise)
 }
 
@@ -3477,6 +3528,7 @@ pub fn promise_checked_result_commit_checked(
         );
         return Obj::boxed(0);
     }
+    journal::checked(res.async_env(), &env);
     lean_types::externs::init::system::promise::resolve(
         env.checked().get().clone(),
         res.checked_env_promise(),
@@ -3548,7 +3600,6 @@ lean_obj::import! {
 lean_obj::import! {
     /// `Task.map f t prio sync` (lean.h's `lean_task_map`: not kept alive).
     fn task_map_core(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_map_core";
-    pap fn kernel_reset_diag_pap() -> Closure = "l_Lean_Kernel_Environment_resetDiag" / 1;
     pap fn set_main_module_lam_0_pap(m: Obj) -> Closure = "l_Lean_Environment_setMainModule___lam__0" / 2;
 }
 
@@ -3573,9 +3624,22 @@ pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
         })
 }
 
+/// [`modify_checked_async`], where that's all that is done.
+pub fn change_kernel(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
+    match journal::Before::of(&env) {
+        Some(before) => before.changed_kernel(modify_checked_async(env, f.clone()), f),
+        None => modify_checked_async(env, f),
+    }
+}
+
 /// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.
 pub fn kernel_reset_diag_env(env: LeanEnvironment) -> LeanEnvironment {
-    modify_checked_async(env, kernel_reset_diag_pap().into_obj())
+    change_kernel(env, By::ResetDiag.holding([]))
+}
+
+/// [`reset_diag`] of the kernel's environment `k`.
+pub(crate) fn kernel_reset_diag_of(k: Obj) -> Obj {
+    reset_diag(KernelEnvironment::from_obj(k)).into_obj()
 }
 
 /// `setMainModule`'s header update (`_lam_0`, given the module): `{ k with header.mainModule := m }`.
@@ -3590,6 +3654,10 @@ pub fn set_main_module_lam_0(m: Obj, k: Obj) -> Obj {
 /// import realization context's environment the updated one.
 #[lean_obj::lean_export("Lean.Environment.setMainModule")]
 pub fn set_main_module(env: LeanEnvironment, m: Name) -> LeanEnvironment {
+    journal::by_itself(env, "setMainModule", |env| main_module_is(env, m))
+}
+
+fn main_module_is(env: LeanEnvironment, m: Name) -> LeanEnvironment {
     use lean_types::lean::environment::RealizationContextApi;
     let env = modify_checked_async(env, set_main_module_lam_0_pap(m.into_obj()).into_obj());
     let ctx =
@@ -3650,13 +3718,18 @@ pub fn enable_realizations_for_const(
     }
     let rc = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
-        opts,
+        opts.clone(),
         realize_map_ref(),
     );
     let m = local_realization_ctxs(&env)
         .clone()
-        .insert(quick_cmp, c, rc);
-    env.with_local_realization_ctx_map(m.into_obj())
+        .insert(quick_cmp, c.clone(), rc);
+    let before = journal::Before::of(&env);
+    let env = env.with_local_realization_ctx_map(m.into_obj());
+    match before {
+        Some(before) => before.enabled(env, opts, c),
+        None => env,
+    }
 }
 
 // ---- `evalConst`, `evalConstCheck` ----
@@ -3753,37 +3826,34 @@ pub fn update_base_after_kernel_add(
     decl: lean_types::lean::declaration::Declaration,
 ) -> LeanEnvironment {
     let t = lean_obj::LTask::pure(kenv.clone());
-    let mut env = env.with_checked(Task::from_obj(t.into_obj()));
-    for n in crate::data::vocab::declaration::get_names(decl).iter() {
-        if !crate::env::module_data::looks_like_old_codegen_name(n) {
-            continue;
+    journal::by_itself(env, "updateBaseAfterKernelAdd", |env| {
+        let mut env = env.with_checked(Task::from_obj(t.into_obj()));
+        for n in crate::data::vocab::declaration::get_names(decl).iter() {
+            if !crate::env::module_data::looks_like_old_codegen_name(n) {
+                continue;
+            }
+            // `kenv.find? n |>.get!`
+            let info = match kernel_find_q(kenv.clone(), n.clone()).get() {
+                Some(info) => info.clone(),
+                None => ConstantInfo::from_obj(crate::compiler_ir::panic_at(
+                    crate::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
+                        .get()
+                        .clone()
+                        .into_obj(),
+                    "Option.get!",
+                    "Init.Data.Option.BasicAux",
+                    22,
+                    14,
+                    "value is none",
+                )),
+            };
+            env = add_sync_async_const(env, info);
         }
-        // `kenv.find? n |>.get!`
-        let info = match kernel_find_q(kenv.clone(), n.clone()).get() {
-            Some(info) => info.clone(),
-            None => ConstantInfo::from_obj(crate::compiler_ir::panic_at(
-                crate::lean_globals::lean::declaration::INST_INHABITED_CONSTANT_INFO
-                    .get()
-                    .clone()
-                    .into_obj(),
-                "Option.get!",
-                "Init.Data.Option.BasicAux",
-                22,
-                14,
-                "value is none",
-            )),
-        };
-        env = add_sync_async_const(env, info);
-    }
-    env
+        env
+    })
 }
 
 // ---- `Kernel.enableDiag`, `Kernel.setDiagnostics`, `Kernel.getDiagnostics` ----
-
-lean_obj::import! {
-    pap fn kernel_enable_diag_lam_0_pap(flag: Obj) -> Closure = "l_Lean_Kernel_enableDiag___lam__0___boxed" / 2;
-    pap fn kernel_set_diagnostics_lam_0_pap(diag: Obj) -> Closure = "l_Lean_Kernel_setDiagnostics___lam__0" / 2;
-}
 
 /// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(·.enableDiag flag)`.
 #[lean_obj::lean_export("Lean.Kernel.enableDiag._lam_0", boxed)]
@@ -3794,10 +3864,7 @@ pub fn kernel_enable_diag_lam_0(flag: u8, k: Obj) -> Obj {
 /// `Kernel.enableDiag env flag`: diagnostics on or off, in both kernel environments.
 #[lean_obj::lean_export("Lean.Kernel.enableDiag", boxed)]
 pub fn kernel_enable_diag(env: LeanEnvironment, flag: bool) -> LeanEnvironment {
-    modify_checked_async(
-        env,
-        kernel_enable_diag_lam_0_pap(Obj::boxed(flag as usize)).into_obj(),
-    )
+    change_kernel(env, By::EnableDiag.holding([Obj::boxed(flag.into())]))
 }
 
 /// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(·.setDiagnostics diag)`.
@@ -3809,10 +3876,7 @@ pub fn kernel_set_diagnostics_lam_0(diag: Obj, k: Obj) -> Obj {
 /// `Kernel.setDiagnostics env diag`: the diagnostics of both kernel environments.
 #[lean_obj::lean_export("Lean.Kernel.setDiagnostics")]
 pub fn kernel_set_diagnostics(env: LeanEnvironment, diag: Diagnostics) -> LeanEnvironment {
-    modify_checked_async(
-        env,
-        kernel_set_diagnostics_lam_0_pap(diag.into_obj()).into_obj(),
-    )
+    change_kernel(env, By::SetDiagnostics.holding([diag.into_obj()]))
 }
 
 /// `Kernel.getDiagnostics env`: the checked environment's diagnostics.
@@ -3821,10 +3885,6 @@ pub fn kernel_get_diagnostics(env: LeanEnvironment) -> Diagnostics {
 }
 
 // ---- `setDefHeightOverride` ----
-
-lean_obj::import! {
-    pap fn sdho_lam_0_pap(decl_name: Obj, height: Obj) -> Closure = "l_Lean_setDefHeightOverride___lam__0___boxed" / 3;
-}
 
 /// `setDefHeightOverride`'s write-once update (`_lam_0`, given the declaration and the height):
 /// the height recorded; a different one already recorded is Lean's panic, then the map.
@@ -3850,11 +3910,11 @@ pub fn set_def_height_override(
         .get()
         .clone();
     let mode = ext.async_mode().clone();
-    let f = sdho_lam_0_pap(decl_name.clone().into_obj(), Obj::boxed(height as usize)).into_obj();
+    let f = By::DefHeight.holding([decl_name.clone().into_obj(), Obj::boxed(height as usize)]);
     env_ext_modify_state(ext, env, f, &mode, Name::anonymous())
 }
 
-// ---- The state updates handed to `modifyStateCore`, as paps of their exported lambdas ----
+// ---- The state updates handed to `modifyStateCore` (`journal::By`) ----
 //
 // An asynchronous extension's update runs in `modifyCheckedAsync`'s task, possibly on the thread
 // that finishes the kernel check: as a Lean closure its fixed arguments are marked multi-threaded
@@ -3864,13 +3924,6 @@ lean_obj::import! {
     /// `Task.bind x f prio sync` (lean.h's `lean_task_bind`: not kept alive).
     fn task_bind_core(x: Obj, f: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj = "lean_task_bind_core";
     pap fn pc_lam_0_pap(env: Obj) -> Closure = "l_Lean_Environment_promiseChecked___lam__0___boxed" / 2;
-    pap fn pea_lam_0_pap(add: Obj, b: Obj) -> Closure =
-        "l_Lean_PersistentEnvExtension_addEntry___redArg___lam__0" / 3;
-    pap fn pems_lam_0_pap(f: Obj) -> Closure =
-        "l_Lean_PersistentEnvExtension_modifyState___redArg___lam__0" / 2;
-    pap fn pess_lam_0_pap(s: Obj) -> Closure =
-        "l_Lean_PersistentEnvExtension_setState___redArg___lam__0" / 2;
-    pap fn ees_lam_0_pap(s: Obj) -> Closure = "l_Lean_EnvExtension_setState___redArg___lam__0___boxed" / 2;
 }
 
 /// `promiseChecked`'s `checked` (`_lam_0`, given the environment): the committed kernel
@@ -4101,6 +4154,12 @@ pub fn add_const_async(
             }
         }
     }
+    let before = journal::Before::of(&env).map(|before| {
+        let exported = &exported_kind_q;
+        let given = (report_exts, check_may_contain);
+        let constant = journal::Constant::of(&const_name, kind, exported, given.0, given.1);
+        (before, constant)
+    });
     let kind_u8 = kind.clone() as u8;
     let sig_promise: lean_types::init::system::promise::Promise<Obj> =
         lean_types::externs::init::system::promise::new();
@@ -4195,6 +4254,10 @@ pub fn add_const_async(
         .with_checked(lean_types::Task::from_obj(checked))
         .with_all_realizations(lean_types::Task::from_obj(all));
     let async_env = enter_async(&const_name, env);
+    let [main_env, async_env] = match before {
+        Some((before, constant)) => before.split([main_env, async_env], constant),
+        None => [main_env, async_env],
+    };
     Ok(AddConstAsyncResult::mk(
         main_env,
         async_env,
@@ -4252,6 +4315,14 @@ pub fn commit_signature(
     res: lean_types::lean::environment::AddConstAsyncResult,
     sig: ConstantVal,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
+    journal::signed(&res, &sig);
+    sign(res, sig)
+}
+
+fn sign(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    sig: ConstantVal,
+) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::AddConstAsyncResultApi;
     if sig.name() != res.const_name() {
         return Err(commit_error(format!(
@@ -4268,6 +4339,16 @@ pub fn commit_signature(
 /// with the constant (found in `env` when not given) after checking it against the reserved
 /// name, kind and signature.
 pub fn commit_const(
+    res: lean_types::lean::environment::AddConstAsyncResult,
+    env: LeanEnvironment,
+    info_q: LOption<ConstantInfo>,
+    exported_info_q: LOption<ConstantInfo>,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    journal::committed(&res, &env, [&info_q, &exported_info_q]);
+    commit(res, env, info_q, exported_info_q)
+}
+
+fn commit(
     res: lean_types::lean::environment::AddConstAsyncResult,
     env: LeanEnvironment,
     info_q: LOption<ConstantInfo>,
@@ -4295,7 +4376,7 @@ pub fn commit_const(
         },
     };
     let val = crate::data::vocab::declaration::to_constant_val(&info);
-    commit_signature(res.clone(), val.clone())?;
+    sign(res.clone(), val.clone())?;
     // As the compiled code does, the fields used below are taken and `res` released before the
     // checks: its main environment, whose tasks map the promises, is then freed before an
     // unresolved promise is (a dropped promise resolves to `none`, and live dependents would build
@@ -4421,6 +4502,7 @@ pub fn commit_check_env(
     env: LeanEnvironment,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::AddConstAsyncResultApi;
+    journal::checked(res.async_env(), &env);
     let then = cce_lam_0_pap(res.all_realizations_promise().clone().into_obj());
     let chain = cce_lam_1_pap(
         res.checked_env_promise().clone().into_obj(),
@@ -4430,7 +4512,7 @@ pub fn commit_check_env(
     if !slean_init::system::init::system::promise::is_resolved(::lean_obj::retype_ref(
         res.const_promise(),
     )) {
-        commit_const(res.clone(), env.clone(), LOption::none(), LOption::none())?;
+        commit(res.clone(), env.clone(), LOption::none(), LOption::none())?;
     }
     slean_rt::task_reads::by_ports(|| {
         slean_init::system::init::system::io::base_io_chain_task(
@@ -4872,10 +4954,7 @@ fn table_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> lean_obj::monad:
 
 /// spec 011 FR30: `save`, with nothing worked out for the constants that `env` imports, as right after its import. (All of
 /// its environments have one table of that, and a snapshot can hold several of them.)
-pub(crate) fn with_nothing_realized<R>(
-    env: Option<&LeanEnvironment>,
-    save: impl FnOnce() -> R,
-) -> R {
+pub fn with_nothing_realized<R>(env: Option<&LeanEnvironment>, save: impl FnOnce() -> R) -> R {
     use lean_types::lean::environment::RealizationContextApi as _;
     let Some(ctx) = env.and_then(|env| env.import_realization_ctx_q().get()) else {
         return save();
@@ -5349,6 +5428,11 @@ fn run_realization(
     let renv = renv
         .with_local_realization_ctx_map(local.into_obj())
         .with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
+    // (what's made there has a journal of its own, also what's made on the way to a value that's none itself: another command can ask for it)
+    let renv = match journal::is_kept(env) {
+        true => journal::aside(renv),
+        false => renv,
+    };
     let (renv, opts) = (renv.into_obj(), ctx.opts().clone().into_obj());
     let run = || Closure::cast_ref(realize).apply3(renv, opts, Obj::boxed(0));
     let res = match imported {
@@ -5374,7 +5458,7 @@ static MADE_OF: lean_obj::session::SessionLocal<
 > = lean_obj::session::SessionLocal::new();
 
 /// `v`, a value just realized for a constant of the file, was made of `of`.
-fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
+pub fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
     // (what goes, and what's asked whether anybody else has it, may lie in a region that another thread frees: that waits, spec 003 FR17)
     regions::reading(|| {
         let mut gone = Vec::new();
@@ -5928,7 +6012,7 @@ pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
 }
 
 /// `Environment.realizeConst`, called by Lean code. Lean's own realizations give the same whoever asks first, a program's needn't: it's
-/// elaborated again after each edit, and so is whoever is given what it worked out (spec 043 FR31).
+/// elaborated again after each edit, and so is whoever is given what it worked out (spec 043 FR31): [`realize_const`] says so of both.
 #[lean_obj::lean_export("Lean.Environment.realizeConst", io, boxed, reads = unseen)]
 pub fn realize_const_of_a_program(
     env: LeanEnvironment,
@@ -5942,7 +6026,15 @@ pub fn realize_const_of_a_program(
     >,
     ExtIoError,
 > {
-    let realize = Closure::from_fn_with(vec![realize], 3, |caps, args| {
+    let held = vec![
+        realize,
+        env.as_obj().clone(),
+        for_const.as_obj().clone(),
+        const_name.as_obj().clone(),
+    ];
+    let realize = Closure::from_fn_with(held, 3, |caps, args| {
+        let [for_const, name] = [2, 3].map(|i| Name::cast_ref(&caps[i]));
+        journal::a_program_realizes(LeanEnvironment::cast_ref(&caps[1]), for_const, name);
         crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
         Closure::cast_ref(&caps[0]).clone().into_apply(args)
     });
@@ -5970,6 +6062,13 @@ pub fn realize_const(
         VisibilityMapApi,
     };
     use lean_types::{Prod, ProdApi};
+    let asked = (for_const.clone(), const_name.clone());
+    let before =
+        journal::Before::of(&env).map(|before| (before, for_const.clone(), const_name.clone()));
+    let realize = match &before {
+        Some((_, for_const, name)) => journal::watched(&env, for_const, name, realize),
+        None => realize,
+    };
     let tn_result = TN_REALIZE_CONST_RESULT.get().clone();
     let f = rc_lam_3_pap(const_name.clone().into_obj(), realize, tn_result.clone());
     let dyn_res = realize_value(
@@ -5994,6 +6093,9 @@ pub fn realize_const(
         return Err(crate::data::panic::unreachable_at(
             error, module, decl, 2757, 48,
         ));
+    }
+    if journal::is_a_programs(&env, &asked.0, &asked.1) {
+        crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
     }
     let res = RealizeConstResult::from_obj(d.snd().clone());
     let ex_promise: lean_types::init::system::promise::Promise<Obj> =
@@ -6051,6 +6153,10 @@ pub fn realize_const(
         .with_checked(Task::from_obj(checked.into_obj()))
         .with_async_consts_map(VisibilityMap::mk(private, public))
         .with_all_realizations(Task::from_obj(all));
+    let env2 = match before {
+        Some((before, for_const, name)) => before.realized(env2, for_const, name),
+        None => env2,
+    };
     let ex = lean_types::externs::init::system::promise::result_q(&ex_promise);
     let dyn_v = {
         use lean_types::lean::environment::{RealizeConstResult, RealizeConstResultApi};
@@ -6278,6 +6384,20 @@ fn rcs_new_consts(old: &AsyncConsts, new: &AsyncConsts) -> Vec<AsyncConst> {
 /// the private ones recorded as realizations.
 #[lean_obj::lean_export("Lean.Environment.replayConsts", world, boxed)]
 pub fn replay_consts(
+    dest: LeanEnvironment,
+    old: LeanEnvironment,
+    new: LeanEnvironment,
+    skip_existing: bool,
+) -> LeanEnvironment {
+    let Some(before) = journal::Before::of(&dest) else {
+        return take_over(dest, old, new, skip_existing);
+    };
+    let lists = [&old, &new].map(journal::kept_list);
+    let now = take_over(dest, old, new, skip_existing);
+    before.took_over(now, lists, skip_existing)
+}
+
+fn take_over(
     dest: LeanEnvironment,
     old: LeanEnvironment,
     new: LeanEnvironment,
@@ -6691,11 +6811,12 @@ fn with_entries_built(s: Obj) -> Obj {
 
 /// `f`, given a state [`with_entries_built`].
 fn on_built_entries(f: Obj) -> Obj {
-    Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
-        let s = args.pop().expect("one argument");
-        Closure::from_obj(caps[0].take()).into_apply1(with_entries_built(s))
-    })
-    .into_obj()
+    By::OnBuiltEntries.holding([f])
+}
+
+/// `f` of the state `s`, [`with_entries_built`].
+pub(crate) fn on_built(f: Obj, s: Obj) -> Obj {
+    Closure::from_obj(f).into_apply1(with_entries_built(s))
 }
 
 /// `EnvExtension.getStateUnsafe` for Lean code ([`get_state_unsafe`]).
@@ -6791,6 +6912,17 @@ pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) ->
         .with_checked(lean_types::Task::pure(new_checked))
 }
 
+/// The same, called by a program: a step by itself (spec 043 FR41).
+#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.setCheckedSync")]
+pub fn set_checked_sync_by_itself(
+    env: LeanEnvironment,
+    new_checked: KernelEnvironment,
+) -> LeanEnvironment {
+    journal::by_itself(env, "setCheckedSync", |env| {
+        set_checked_sync(env, new_checked)
+    })
+}
+
 // ----- `instance (m n) [MonadLift m n] [MonadEnv m] : MonadEnv n` (src/Lean/Environment.lean) -----
 
 lean_obj::import! {
@@ -6840,7 +6972,8 @@ pub fn ensure_extensions_array_size(env: LeanEnvironment) -> Result<LeanEnvironm
     let private = env.base().private();
     let exts = env_ext_ensure_extensions_array_size(private.extensions().clone())?;
     let f = ensure_extensions_array_size_lam_0_pap(exts.into_obj());
-    Ok(modify_checked_async(env, f.into_obj()))
+    let all = |env| modify_checked_async(env, f.into_obj());
+    Ok(journal::by_itself(env, "ensureExtensionsArraySize", all))
 }
 
 /// `ensureExtensionsArraySize`'s `({ · with extensions := exts })` (`_lam_0`).

@@ -9,7 +9,7 @@ use crate::adapter::Error;
 use crate::format::{Ref, value_kind};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::Part;
-use slean_base::number::Natural;
+use slean_base::number::{NatForm, Natural};
 use slean_base::term_data::{self, Levels};
 use slean_olean::decode::tag;
 use slean_olean::image::{TAG_PROMISE, TAG_REF, TAG_TASK, TAG_THUNK};
@@ -92,9 +92,7 @@ impl<'g, 's, G: ObjGraph> Walk<'g, 's, G> {
             Child::Obj(id) => id,
         };
         Ok(match self.g.node(id)? {
-            Node::Mpz(false, limbs)
-                if !matches!(limbs[..], [] | [..0x8000_0000_0000_0000] | [.., 0]) =>
-            {
+            Node::Mpz(neg, limbs) if NatForm::of(neg, &limbs) == NatForm::Leans => {
                 Some(Natural::from_limbs(limbs))
             }
             _ => None,

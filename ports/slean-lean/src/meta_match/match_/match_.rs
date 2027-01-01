@@ -2279,22 +2279,8 @@ pub fn mk_matcher_aux_definition(
                     use lean_types::lean::environment::EnvExtensionApi;
                     // The key and the name are the closure's captures (spec 003 FR13): an
                     // asynchronous extension may run the update on another thread.
-                    let caps = vec![key.clone().into_obj(), name.clone().into_obj()];
-                    let f = lean_obj::closure::Closure::from_fn_with(
-                        caps,
-                        1,
-                        |caps, mut args: Vec<lean_obj::Obj>| {
-                            let s = MatcherCache::from_obj(args.pop().expect("one argument"));
-                            crate::data::data::persistent_hash_map::insert(
-                                crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get().clone(),
-                                crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get().clone(),
-                                s,
-                                lean_obj::Value::from_obj(caps[0].take()),
-                                Name::cast_ref(&caps[1]).clone(),
-                            )
-                            .into_obj()
-                        },
-                    );
+                    let held = [key.clone().into_obj(), name.clone().into_obj()];
+                    let f = crate::env::journal::By::Matcher.holding(held);
                     let ext = crate::lean_globals::lean::meta::r#match::r#match::MATCHER_EXT
                         .get()
                         .clone();
@@ -2303,7 +2289,7 @@ pub fn mk_matcher_aux_definition(
                         crate::env::environment::env_ext_modify_state(
                             ext,
                             env,
-                            f.into_obj(),
+                            f,
                             &mode,
                             crate::meta_match::names::anonymous(),
                         )
@@ -3455,3 +3441,16 @@ pub mod private_entries {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "match_/derived.rs"]
 pub mod derived;
+
+/// The state `s` of `matcherExt`, with the matcher that `held` has behind its key.
+pub(crate) fn with_matcher(held: &mut [lean_obj::Obj], s: lean_obj::Obj) -> lean_obj::Obj {
+    use crate::lean_globals::lean::meta::r#match::r#match as of;
+    crate::data::data::persistent_hash_map::insert(
+        of::INST_B_EQ_MATCHER_KEY.get().clone(),
+        of::INST_HASHABLE_MATCHER_KEY.get().clone(),
+        MatcherCache::from_obj(s),
+        lean_obj::Value::from_obj(held[0].take()),
+        Name::from_obj(held[1].take()),
+    )
+    .into_obj()
+}

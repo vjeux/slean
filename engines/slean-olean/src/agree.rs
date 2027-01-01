@@ -402,22 +402,6 @@ impl<'a> Nodes<'a> {
         Err(corrupt(format!("{what}, but it is {is:#x}")))
     }
 
-    /// The natural number at `p`, which has to be written as Lean writes it: boxed below 2^63, else its digits
-    /// up to the last that isn't 0.
-    fn nat(self, p: Ptr) -> Result<Natural> {
-        let n = self.0.nat(p)?;
-        if !p.is_scalar() {
-            let (_, limbs) = self.0.obj(p)?.mpz_limbs()?;
-            let small = matches!(limbs[..], [] | [..0x8000_0000_0000_0000]);
-            if small || limbs.last() == Some(&0) {
-                return Err(corrupt(format!(
-                    "the number {n} at {p:?} isn't written as Lean does"
-                )));
-            }
-        }
-        Ok(n)
-    }
-
     /// The string at `p`, its length checked.
     fn str(self, p: Ptr) -> Result<&'a str> {
         let s = self.0.str(p)?;
@@ -461,7 +445,7 @@ impl<'a> Nodes<'a> {
                 (NameView::Str(pre, s), lean_string_hash(s))
             }
             _ => {
-                let n = self.nat(o.field(1)?)?;
+                let n = self.0.nat(o.field(1)?)?;
                 let of = n.to_u64().unwrap_or(BIG_NUMBER_HASH);
                 (NameView::Num(pre, n), of)
             }
@@ -548,7 +532,7 @@ impl<'a> Nodes<'a> {
         };
         let (node, is) = match o.tag() {
             tag::EXPR_BVAR => {
-                let i = self.nat(o.field(0)?)?;
+                let i = img.nat(o.field(0)?)?;
                 let past = || corrupt("an index past 64 bits");
                 let is = term_data::expr_bvar(i.to_u64().ok_or_else(past)?)?;
                 (View::BVar(i), is)
@@ -597,7 +581,7 @@ impl<'a> Nodes<'a> {
                 let l = self.ctor(l, "a Literal", |tag| (tag < 2).then_some(1))?;
                 let (node, of) = match l.tag() {
                     0 => {
-                        let n = self.nat(l.field(0)?)?;
+                        let n = img.nat(l.field(0)?)?;
                         let of = term_data::nat_hash(n.limbs());
                         (View::Nat(n), of)
                     }
@@ -613,7 +597,7 @@ impl<'a> Nodes<'a> {
                 (View::MData(o.field(0)?, e), term_data::expr_mdata(d))
             }
             tag::EXPR_PROJ => {
-                let ((s, h), i, (e, d)) = (name(0)?, self.nat(o.field(1)?)?, part(2)?);
+                let ((s, h), i, (e, d)) = (name(0)?, img.nat(o.field(1)?)?, part(2)?);
                 let of = term_data::nat_hash(i.limbs());
                 (View::Proj(s, i, e), term_data::expr_proj(h, of, d))
             }
@@ -643,8 +627,8 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// The name at `p` checked, a tree's key. Where it's one of `unread`, what no store can hold in it isn't looked at, a number below
-    /// zero or a string that is no text, nor what comes after that.
+    /// The name at `p` checked, a tree's key. Where it's one of `unread`, what no store can hold in it isn't looked at, a number that isn't
+    /// written as Lean writes it or a string that is no text, nor what comes after that.
     fn key(&mut self, p: Ptr, unread: &FxHashSet<Ptr>) -> Result<()> {
         let img = self.nodes.0;
         let (mut q, mut from) = (p, p);
@@ -1291,6 +1275,83 @@ mod tests {
         for look in [Look::AtAll, Look::AtItsName] {
             let e = said(trees[0], look);
             assert!(e.contains("negative Nat"), "{e}");
+        }
+    }
+
+    /// spec 014 FR20, FR78: a module's file can have a number as an object where Lean has a scalar, or with zeros above its digits: `unsafe` code makes the one, and a module of official
+    /// Lean's keeps it. To Lean that's another number than the one that the digits say, so nobody who reads a file takes it for that: not in a name, nor as a literal, a variable or a
+    /// field.
+    #[test]
+    fn a_number_in_another_form_is_refused_wherever_it_stands() {
+        use crate::decode::tag::{EXPR_BVAR, EXPR_LIT, EXPR_PROJ};
+        let store = Store::new();
+        let mut b = store.builder();
+        let c = b.mk_name_from_dotted("c");
+        let c = b.mk_const(c, LevelsId::EMPTY);
+        // What the image has: a name, a literal, a variable and a field of each of these, each with the number that Lean keeps beside it.
+        let usual: [&[u64]; 3] = [&[1 << 63], &[u64::MAX], &[0, 1]];
+        let odd: [&[u64]; 7] = [
+            &[],
+            &[0],
+            &[5],
+            &[(1 << 63) - 1],
+            &[5, 0],
+            &[1 << 63, 0],
+            &[0, 1, 0],
+        ];
+        let img = alone(&b, |enc| {
+            let (c, beside) = enc.expr(c).unwrap();
+            let all = usual.iter().chain(&odd).flat_map(|limbs| {
+                let n = Natural::from_limbs(limbs.to_vec());
+                let of_name = n.to_u64().unwrap_or(BIG_NUMBER_HASH);
+                let of_nat = term_data::nat_hash(n.limbs());
+                let big = crate::writer::Says::Big(false, limbs);
+                let big = enc.to.add(big, &[]).unwrap();
+                let literal = enc.ctor(0, &[big], &[]).unwrap();
+                // (Lean makes no variable of such a number: what stands beside it is never asked)
+                let objects = [
+                    (2, vec![ANONYMOUS, big], mix_hash(ANONYMOUS_HASH, of_name)),
+                    (EXPR_LIT, vec![literal], term_data::expr_lit(of_nat)),
+                    (EXPR_BVAR, vec![big], 0),
+                    (
+                        EXPR_PROJ,
+                        vec![ANONYMOUS, big, c],
+                        term_data::expr_proj(ANONYMOUS_HASH, of_nat, beside),
+                    ),
+                ];
+                objects.map(|(tag, fields, number)| {
+                    enc.ctor(tag, &fields, &u64::to_le_bytes(number)).unwrap()
+                })
+            });
+            let all: Vec<_> = all.collect();
+            enc.array(&all).unwrap()
+        });
+        let all: Vec<Ptr> = img.array(img.root()).unwrap().collect();
+        let (terms, nodes) = (Store::new(), Nodes(&img));
+        let mut terms = terms.builder();
+        let mut sink = TermsSink(&mut terms);
+        let mut dec = Decoder::new(&img, &mut sink);
+        let (all, rest) = all.as_chunks::<4>();
+        assert!(rest.is_empty() && all.len() == usual.len() + odd.len());
+        for (i, &[name, literal, variable, field]) in all.iter().enumerate() {
+            let said = [
+                dec.name(name).map(drop),
+                nodes.name(name).map(drop),
+                img.name(name).map(drop),
+                dec.expr(literal).map(drop),
+                nodes.expr(literal).map(drop),
+                nodes.expr(field).map(drop),
+                dec.expr(variable).map(drop),
+                nodes.expr(variable).map(drop),
+                dec.expr(field).map(drop),
+            ];
+            let said = said.map(|r| r.map_or_else(|e| e.to_string(), |()| "right".into()));
+            for (k, said) in said.iter().enumerate() {
+                let is_odd = said.contains("isn't written as Lean does");
+                assert_eq!(is_odd, i >= usual.len(), "{i}, {k}: {said}");
+                // (a variable or a field from 2^32 on is none for the decoder, nor one from 2^20 on for Lean)
+                assert!(is_odd || k >= 6 || said == "right", "{i}, {k}: {said}");
+            }
         }
     }
 

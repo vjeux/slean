@@ -346,6 +346,19 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
     find_files_decl(env, decl_name)
 }
 
+/// Whether the code that [`find_env_decl_ref`] finds of `decl_name` is the file's own, or would be: no import has a constant of that name, nor a function that the code generator made there; or the file had an
+/// import's constant compiled that has no code there.
+pub fn is_the_files_code(env: &LeanEnvironment, decl_name: &Name) -> bool {
+    use slean_rt::containers::asked;
+    asked::by_code(|| {
+        let of = crate::env::environment::get_module_idx_for_q(env, decl_name);
+        let Some(i) = of.get() else {
+            return true;
+        };
+        find_files_decl(env, decl_name).is_some() && module_decl(env, i, decl_name).is_none()
+    })
+}
+
 /// The IR declaration `decl_name` that the file made, if it did.
 pub fn find_files_decl(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
     // spec 031 FR99: a read of the declaration's key only (the local state is a map by name).

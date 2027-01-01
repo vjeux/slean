@@ -865,6 +865,7 @@ pub mod derived;
 #[path = "references/classes.rs"]
 pub mod classes;
 pub mod found;
+pub mod kept;
 pub mod moved;
 
 pub use found::module_refs;

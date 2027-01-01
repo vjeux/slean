@@ -174,8 +174,6 @@ pub mod exports {
             "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 8;
         pap fn erase_pap(ext: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 6;
-        pap fn const_state_pap(s: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 2;
     }
 
     /// Runs a Rust `AttrM` (`CoreM`) body on the raw contexts a compiled caller passes.
@@ -397,14 +395,14 @@ pub mod exports {
                 true,
                 false,
             );
-            let s = crate::simp::simp_theorems::erase_attr_m(core, s, &thm_id)?;
-            let f = const_state_pap(s.into_obj());
+            let gone = crate::simp::simp_theorems::erase_attr_m(core, &s, &thm_id)?;
+            let f = crate::env::journal::By::SimpErased.holding([gone.into_obj()]);
             let ext = ext.clone();
             core.modify_env(|env| {
                 crate::env::scoped_env_extension::modify_state(
                     ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
                     env,
-                    f.into_obj(),
+                    f,
                 )
             });
             Ok(())

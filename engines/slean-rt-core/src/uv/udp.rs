@@ -697,21 +697,21 @@ pub fn lean_uv_udp_send(socket: Borrowed<'_>, data: Owned, opt_addr: Borrowed<'_
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).send(data, opt_addr)
 }
 
 /// `Std.Internal.UV.UDP.Socket.recv (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (ByteArray × Option SocketAddress)))`
 #[abi(frame)]
 pub fn lean_uv_udp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).recv(size)
 }
 
 /// `Std.Internal.UV.UDP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_udp_wait_readable(socket: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     SocketRef::of(socket).wait_readable()
 }
 

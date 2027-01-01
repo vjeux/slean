@@ -1750,8 +1750,8 @@ fn every_table_in_order_is_asked_by_a_name_and_not_built() {
 }
 
 /// spec 017 FR59: names of one hash side by side in a table whose entries wait (`Name.hash` takes every number from 2^64 on for 17): who asks for one of them gets its entry and never another one's, whichever
-/// was asked for before, once and again; and of one that isn't there it's said so. How many entries a name has (`count_named`, spec 015 FR92) is the same before and after they're built. The names are in the order
-/// of `Name.quickCmp`, by hand: by their hashes, then by their last parts.
+/// was asked for before, once and again; and of one that isn't there it's said so, also where its number is the one of another form (spec 014 FR78). How many entries a name has (`count_named`, spec 015 FR92) is the
+/// same before and after they're built. The names are in the order of `Name.quickCmp`, by hand: by their hashes, then by their last parts.
 #[test]
 fn names_of_one_hash_are_told_apart_in_what_waits() {
     use lean_obj::{LArray, Nat, Obj, Value as _};
@@ -1769,7 +1769,9 @@ fn names_of_one_hash_are_told_apart_in_what_waits() {
         of(Part::Big("18446744073709551617")),
         of(Part::Big("18446744073709551618")),
     ];
-    for one in [&big, &bigger, &absent] {
+    // (to Lean an object is no scalar, and its zeros above the digits count)
+    let odd = [&[17][..], &[0, 1, 0]].map(|n| Name::num(name("a"), Nat::object_with(false, n)));
+    for one in [&big, &bigger, &absent, &odd[0], &odd[1]] {
         assert_eq!(small.hash(), one.hash());
     }
     let pairs = [(&small, 1), (&big, 2), (&bigger, 3)];
@@ -1826,7 +1828,12 @@ fn names_of_one_hash_are_told_apart_in_what_waits() {
             for (n, i) in order.map(|k| pairs[k]) {
                 assert_eq!(ask(n), Some(i), "{order:?}");
                 assert_eq!(ask(&absent), None, "{order:?}");
+                assert_eq!(odd.each_ref().map(ask), [None, None], "{order:?}");
             }
+            assert_eq!(
+                odd.each_ref().map(|n| pr::has_name(&of_names, n)),
+                [false; 2]
+            );
             let there = [&small, &big, &bigger, &absent].map(|n| pr::has_name(&of_names, n));
             assert_eq!(there, [true, false, true, false]);
         }

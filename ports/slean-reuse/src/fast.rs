@@ -228,6 +228,10 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Source | Read::IoFile { .. } | Read::Volatile => true,
         // [`slean_record::cells::moved`] looks at the cells.
         Read::Global { .. } => false,
+        // Asked where nobody has any ([`super::given`]).
+        Read::InfoTrees => false,
+        // (`Volatile` is noted with it)
+        Read::Whole => false,
     }
 }
 

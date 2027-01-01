@@ -43,12 +43,11 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
 #[lean_obj::lean_export("Lean.cacheClosedTermName")]
 pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnvironment {
     let x = ext();
-    let env = env;
-    let f = cache_closed_term_name_modify(e.into_obj(), n.into_obj());
+    let f = crate::env::journal::By::ClosedTerm.holding([e.into_obj(), n.into_obj()]);
     crate::env::environment::modify_state_core(
         x.clone(),
         env,
-        f.into_obj(),
+        f,
         &x.async_mode().clone(),
         Name::anonymous(),
     )
@@ -167,8 +166,4 @@ fn with_closed_term(s: ClosedTermCache, e: Expr, n: Name) -> ClosedTermCache {
     })
     .update_const_names(|names| names.insert(quick_cmp, n))
     .update_rev_exprs(|exprs| List::cons(e, exprs))
-}
-
-lean_obj::import! {
-    pap fn cache_closed_term_name_modify(e: Obj, n: Obj) -> Closure = "l_Lean_cacheClosedTermName___lam__0" / 3;
 }
