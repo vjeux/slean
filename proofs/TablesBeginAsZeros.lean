@@ -21,7 +21,7 @@ slots were empty at first, whatever was put and emptied before it, in whatever o
 | the tables' slots at first: `zeros`, and `firstIsNobodys` of two | `engines/slean-kernel/src/nbe/mod.rs` `Buffers::with` | `1f48512c` |
 | that each other slot is zeros | `engines/slean-kernel/src/nbe/mod.rs` `table` | `18708024` |
 | `Op.empty` | `engines/slean-kernel/src/nbe/mod.rs` `Dirty::clear` | `7ff8b64b` |
-| that it gives a slot `u32::MAX`; and that the first value of a session is `Nat` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::start_session` | `248ed9c3` |
+| that it gives a slot `u32::MAX`; and that the first value of a session is `Nat` | `engines/slean-kernel/src/nbe/mod.rs` `Vk::start_session` | `32470975` |
 | `get` of `eval_open` and `eval_closed`, and which of them is asked | `engines/slean-kernel/src/nbe/eval.rs` `Vk::eval_node` | `2b05b75d` |
 | `Op.put` there | `engines/slean-kernel/src/nbe/eval.rs` `Vk::eval_slow` | `fa7eed91` |
 | `get` of `inst_cache` | `engines/slean-kernel/src/nbe/eval.rs` `Vk::inst` | `34e7b5cc` |

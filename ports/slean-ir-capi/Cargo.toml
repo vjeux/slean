@@ -21,6 +21,7 @@ lean-types = { path = "../lean-types" }
 # The ports the entry points call directly (spec 016): the
 # environment's module index, the IR declarations, options.
 slean-lean = { path = "../slean-lean" }
+slean-leanobj = { path = "../slean-leanobj" }
 # How many times regions were released (spec 003 FR17), which empties slean-ir's caches keyed by
 # the addresses of persistent objects (`ByAddr`): registered into slean-ir by `install`.
 slean-rt = { path = "../../engines/slean-rt" }

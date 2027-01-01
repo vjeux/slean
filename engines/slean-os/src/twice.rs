@@ -157,15 +157,11 @@ unsafe fn of_the_system(len: usize) -> Option<Twice> {
 /// The descriptor of a new file in memory, which has nothing in it; below 0 where there's none.
 #[cfg(target_os = "linux")]
 pub(crate) fn new_file() -> libc::c_int {
-    // SAFETY: a new file, whose only descriptor this is.
-    unsafe {
-        // (some systems refuse one that a program could be run from, and older ones don't know the word for that)
-        let made =
-            |besides| libc::memfd_create(c"slean-given".as_ptr(), libc::MFD_CLOEXEC | besides);
-        match made(libc::MFD_NOEXEC_SEAL) {
-            -1 => made(0),
-            file => file,
-        }
+    // (some systems refuse one that a program could be run from, and older ones don't know the word for that)
+    let made = |besides| crate::older_c::memfd_create(c"slean-given", libc::MFD_CLOEXEC | besides);
+    match made(libc::MFD_NOEXEC_SEAL) {
+        -1 => made(0),
+        file => file,
     }
 }
 

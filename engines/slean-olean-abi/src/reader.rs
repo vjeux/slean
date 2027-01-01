@@ -15,6 +15,7 @@ use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
 use slean_rt::lean::*;
 use slean_rt::turns::{Turn, Turns};
+use std::collections::hash_map::Entry;
 #[cfg(unix)]
 use std::ffi::CString;
 #[cfg(unix)]
@@ -433,17 +434,13 @@ pub fn gone_by(
     made: impl FnOnce(&lean_obj::Obj) -> WentBy,
 ) -> std::sync::Arc<WentBy> {
     let key = slean_olean::archive::path_key(path.as_bytes());
-    let table = || shared().read().unwrap_or_else(|e| e.into_inner());
+    let is_its = |r: &&SharedRegion| r.root == root;
     let left = LATER.with_borrow(|l| {
         let l = l.as_ref()?;
         l.at.get(&(key, root)).map(|&i| l.files[i].clone())
     });
     if let Some(file) = left {
-        let guess = {
-            let t = table();
-            let r = t.get(&key).filter(|r| r.root == root);
-            r.and_then(|r| r.went_by.get().cloned())
-        };
+        let guess = SHARED.look(&key, |r| r.filter(is_its)?.went_by.get().cloned());
         if let Some(guess) = guess {
             return guess;
         }
@@ -458,9 +455,11 @@ pub fn gone_by(
     let at = root as *mut lean_object;
     // SAFETY: a region's root, which stays (spec 003 FR17), its bytes a valid region's when it was asked.
     let says = std::sync::Arc::new(made(unsafe { lean_obj::ffi::borrow(&at) }));
-    if let Some(r) = table().get(&key).filter(|r| r.root == root) {
-        let _ = r.went_by.set(says.clone());
-    }
+    SHARED.look(&key, |r| {
+        if let Some(r) = r.filter(is_its) {
+            let _ = r.went_by.set(says.clone());
+        }
+    });
     says
 }
 
@@ -520,15 +519,10 @@ impl SharedRegion {
     }
 }
 
-/// The latest region of each file ([`slean_olean::archive::path_key`] of its path), read by every
-/// read of an import's walk under a shared lock (a mutex, taken twice a read, was the walk's
-/// contended lock: perf-daemon's cold cone profile, Dec 19).
-type SharedRegions = slean_base::hash::table::FxHashMap<u128, SharedRegion>;
-
-fn shared() -> &'static slean_base::sync::RwLock<SharedRegions> {
-    static S: OnceLock<slean_base::sync::RwLock<SharedRegions>> = OnceLock::new();
-    S.get_or_init(Default::default)
-}
+/// The latest region of each file, by [`slean_olean::archive::path_key`] of its path. In shares (spec 010 FR117): every read of an import's walk comes here,
+/// 8.3 million in 1,000 small modules over Mathlib, only to look. That's no wait, but a write into the lock's word, which was one for 176 threads. Whoever asks for
+/// several files finds each as it is at a moment of its own: what a file says is asked of the file, never of two entries at once.
+static SHARED: slean_base::shares::Shares<u128, SharedRegion> = slean_base::shares::Shares::new();
 
 /// How many reads a region an earlier read loaded served (spec 011 FR32).
 static SHARED_READS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -626,12 +620,11 @@ fn leave(path: &str, key: u128, root: usize, read: &Read, compare: bool) -> bool
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them). So an
 /// address in a region stands for one content for the process's life, whatever is kept by it.
 fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
-    let (read, loaded, known, seen) = {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let r = t.get(&key).filter(|r| r.is_there() && r.is_of(deps))?;
+    let (read, loaded, known, seen) = SHARED.look(&key, |r| {
+        let r = r.filter(|r| r.is_there() && r.is_of(deps))?;
         r.is_read();
-        (r.read.clone(), r.loaded(), r.found_the_same(), r.seen)
-    };
+        Some((r.read.clone(), r.loaded(), r.found_the_same(), r.seen))
+    })?;
     let leave = |compare| leave(path, key, loaded.root as usize, &read, compare);
     // (the file is asked outside the table's lock)
     let same = if known {
@@ -679,13 +672,12 @@ pub fn first_changed(
     let mut by_digest = Vec::new();
     for (i, (path, root)) in regions.iter().enumerate() {
         let key = slean_olean::archive::path_key(path.as_bytes());
-        let latest = {
-            let t = shared().read().unwrap_or_else(|e| e.into_inner());
-            t.get(&key).map(|r| {
+        let latest = SHARED.look(&key, |r| {
+            r.map(|r| {
                 let is_it = r.root == *root && r.is_there();
                 (r.read.clone(), is_it, r.found_the_same())
             })
-        };
+        });
         let same = match latest {
             None => other(i),
             Some((r, ..)) if matches!(r.source, Source::Bytes(_)) => other(i),
@@ -730,15 +722,16 @@ pub fn first_changed(
 /// known file any more once the process had read the same file again: a file that nobody had touched counted as changed.)
 pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Told>)>> {
     let key = slean_olean::archive::path_key(path.as_bytes());
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    let r = t.get(&key)?;
-    let Some(SharedRegion { read, .. }) = r.of_root(root) else {
-        return matches!(r.read.source, Source::File(_)).then_some(None);
-    };
-    match read.source {
-        Source::File(id) => Some(Some((id, read.told))),
-        Source::Bytes(_) => None,
-    }
+    SHARED.look(&key, |r| {
+        let r = r?;
+        let Some(SharedRegion { read, .. }) = r.of_root(root) else {
+            return matches!(r.read.source, Source::File(_)).then_some(None);
+        };
+        match read.source {
+            Source::File(id) => Some(Some((id, read.told))),
+            Source::Bytes(_) => None,
+        }
+    })
 }
 
 /// The packs that regions were made from whose paths name no file ([`pack_of`]), by the regions' roots. (In shares, spec 010 FR117: whoever writes a module asks for each region of
@@ -778,11 +771,8 @@ pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
 /// its base address.)
 pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
     let id = file_of(path, root)?;
-    let read = {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-        r.of_root(root)?.read.clone()
-    };
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    let read = SHARED.look(&key, |r| Some(r?.of_root(root)?.read.clone()))?;
     let taken = read.digest.is_some().then(|| read.take_digest()).flatten();
     taken.or_else(|| crate::valid_cache::digest_file(path, &id))
 }
@@ -824,10 +814,11 @@ fn same_identity(path: &str, key: u128, read: &Read) -> Option<bool> {
 
 /// Notes that the file of key `key`, asked from `at` of the [`IMPORT_CLOCK`] on, is as the read `read` had it.
 fn found_the_same(key: u128, read: &Read, at: u64) {
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    if let Some(r) = t.get(&key).filter(|r| r.read.nth == read.nth) {
-        r.same_at.fetch_max(at, std::sync::atomic::Ordering::AcqRel);
-    }
+    SHARED.look(&key, |r| {
+        if let Some(r) = r.filter(|r| r.read.nth == read.nth) {
+            r.same_at.fetch_max(at, std::sync::atomic::Ordering::AcqRel);
+        }
+    });
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, holds the bytes it held at the read `read`: all of
@@ -854,10 +845,13 @@ fn same_digest(path: &str, key: u128, read: &Read) -> bool {
     found_the_same(key, read, at);
     // (by its identity from now on, once that tells)
     if read.told != Some(told) {
-        let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = t.get_mut(&key).filter(|r| r.read.nth == read.nth) {
-            r.read.told = Some(told);
-        }
+        SHARED.change(key, |mut its| {
+            if let Entry::Occupied(its) = &mut its
+                && its.get().read.nth == read.nth
+            {
+                its.get_mut().read.told = Some(told);
+            }
+        });
     }
     true
 }
@@ -883,19 +877,23 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         earlier: Vec::new(),
     };
     region.is_read();
-    let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
-    let Some(mut was) = t.insert(key, region) else {
-        return;
-    };
-    let mut earlier = std::mem::take(&mut was.earlier);
-    if matches!(was.read.source, Source::File(_)) {
-        earlier.push(was);
-    }
-    // (what lay where this one does was the same)
-    earlier.retain(|e| e.buffer != loaded.buffer as usize);
-    if let Some(now) = t.get_mut(&key) {
-        now.earlier = earlier;
-    }
+    SHARED.change(key, |its| {
+        let mut its = match its {
+            Entry::Occupied(its) => its,
+            Entry::Vacant(its) => {
+                its.insert(region);
+                return;
+            }
+        };
+        let mut was = its.insert(region);
+        let mut earlier = std::mem::take(&mut was.earlier);
+        if matches!(was.read.source, Source::File(_)) {
+            earlier.push(was);
+        }
+        // (what lay where this one does was the same)
+        earlier.retain(|e| e.buffer != loaded.buffer as usize);
+        its.get_mut().earlier = earlier;
+    });
 }
 
 /// Where a region's bytes lie.
@@ -967,25 +965,32 @@ pub(crate) unsafe fn close_freed(path: &str, buffer: usize, size: usize) {
 /// region still, as on the other systems, where it stays.
 #[cfg(windows)]
 fn let_go(key: u128, buffer: usize) {
-    let its = |t: &SharedRegions| {
-        let mut all = t.get(&key)?.all();
+    let its = SHARED.look(&key, |r| {
+        let mut all = r?.all();
         let its = all.find(|r| r.buffer == buffer && r.is_in_its_file() && r.is_there())?;
         // (before it goes: the same bytes are known by it, should they be read again)
         Some(its.read.clone())
-    };
-    let Some(read) = its(&shared().read().unwrap_or_else(|e| e.into_inner())) else {
+    });
+    let Some(read) = its else {
         return;
     };
     read.take_digest();
-    // (nobody is given it meanwhile)
-    let t = shared().write().unwrap_or_else(|e| e.into_inner());
-    let mut all = t.get(&key).into_iter().flat_map(SharedRegion::all);
-    let its = all.find(|r| r.read.nth == read.nth && r.is_there());
-    let last = |r: &SharedRegion| r.readers.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) == 1;
-    if its.is_some_and(last) {
-        // SAFETY: a view that `map_at` or `map_again` made, and nothing of slean's reads a region that all have let go of.
-        unsafe { slean_olean::archive::take_out(buffer as *mut u8) };
-    }
+    // (its place is this thread's alone: nobody is given it meanwhile)
+    SHARED.change(key, |now| {
+        let Entry::Occupied(now) = &now else {
+            return;
+        };
+        let its = now
+            .get()
+            .all()
+            .find(|r| r.read.nth == read.nth && r.is_there());
+        let last =
+            |r: &SharedRegion| r.readers.fetch_sub(1, std::sync::atomic::Ordering::Relaxed) == 1;
+        if its.is_some_and(last) {
+            // SAFETY: a view that `map_at` or `map_again` made, and nothing of slean's reads a region that all have let go of.
+            unsafe { slean_olean::archive::take_out(buffer as *mut u8) };
+        }
+    });
 }
 
 /// spec 003 FR17: an import that this process keeps is given to somebody else as well: he was given its regions, too, `regions`, each by its path and its root, and
@@ -994,22 +999,32 @@ pub fn are_read_again(regions: impl Iterator<Item = (String, usize)>) -> bool {
     if !cfg!(windows) {
         return true;
     }
-    // (locked as a whole, so that nobody takes one from its place meanwhile)
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    let mut its = Vec::new();
+    // (each is his from the moment that it's looked at, so nobody takes it from its place while the others are looked at. If one is gone, he gives back those that he had)
+    let mut his = Vec::new();
     for (path, root) in regions {
         let key = slean_olean::archive::path_key(path.as_bytes());
-        // (what was made of a pack's rows is in no file)
-        let Some(latest) = t.get(&key) else {
-            continue;
+        let is_his = SHARED.look(&key, |r| {
+            // (what was made of a pack's rows is in no file)
+            let Some(latest) = r else {
+                return Some(None);
+            };
+            match latest.of_root(root) {
+                Some(r) if r.is_there() => {
+                    r.is_read();
+                    Some(Some((key, r.buffer)))
+                }
+                None if matches!(latest.read.source, Source::Bytes(_)) => Some(None),
+                _ => None,
+            }
+        });
+        let Some(is_his) = is_his else {
+            #[cfg(windows)]
+            his.into_iter()
+                .for_each(|(key, buffer)| let_go(key, buffer));
+            return false;
         };
-        match latest.of_root(root) {
-            Some(r) if r.is_there() => its.push(r),
-            None if matches!(latest.read.source, Source::Bytes(_)) => {}
-            _ => return false,
-        }
+        his.extend(is_his);
     }
-    its.into_iter().for_each(SharedRegion::is_read);
     true
 }
 
@@ -1034,12 +1049,11 @@ fn map_again(
     size: usize,
     base: u64,
 ) -> Option<(*mut u8, [u8; 32])> {
-    let was = {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        let mut all = t.get(&key)?.all();
+    let was = SHARED.look(&key, |r| {
+        let mut all = r?.all();
         let its = all.find(|r| r.buffer as u64 == base && r.size == size && !r.is_there())?;
-        (*its.read.digest.as_ref()?.of.get()?)?
-    };
+        *its.read.digest.as_ref()?.of.get()?
+    })?;
     let at = base as *mut u8;
     // SAFETY: an empty place, and what's put there is read while it's there.
     unsafe {
@@ -1268,10 +1282,7 @@ pub unsafe fn read_file_with(
             && LATER.with_borrow(Option::is_some)
             && told.is_none_or(Told::lasts)
             && crate::valid_cache::known(&file_id, Policy::DATA)
-            && !shared()
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains_key(&key);
+            && SHARED.look(&key, |r| r.is_none());
         let bytes = Bytes {
             at: buffer as usize,
             size,
@@ -1348,13 +1359,10 @@ pub unsafe fn read_bytes_with(
     let source = shareable.then(|| Source::Bytes(slean_base::hash::digest(bytes)));
     let key = slean_olean::archive::path_key(path.as_bytes());
     if let Some(source) = source {
-        let t = shared().read().unwrap_or_else(|e| e.into_inner());
-        if let Some(r) = t
-            .get(&key)
-            .filter(|r| r.read.source == source && r.is_of(&deps))
-        {
+        let its = |r: &&SharedRegion| r.read.source == source && r.is_of(&deps);
+        if let Some(loaded) = SHARED.look(&key, |r| r.filter(its).map(SharedRegion::loaded)) {
             SHARED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            return Ok(r.loaded());
+            return Ok(loaded);
         }
     }
     let dep_views = deps.clone();
@@ -2369,8 +2377,7 @@ mod tests {
                 (by, text_at(root), root)
             };
             let digested = || {
-                let t = shared().read().unwrap();
-                let digest = t[&key].read.digest.clone();
+                let digest = SHARED.look(&key, |r| r.unwrap().read.digest.clone());
                 digest.is_none_or(|d| d.of.get().is_some())
             };
 
@@ -2414,7 +2421,7 @@ mod tests {
             assert_eq!((by_x, walks), (true, 2), "in {dir:?}");
             // damaged: none of its bytes is read before they are compared
             assert_eq!(text_at(read().root as usize), "x");
-            shared().write().unwrap().remove(&key);
+            SHARED.remove(&key);
             assert_eq!(text_at(read().root as usize), "x");
             data(&mut map).fill(0x12);
             let refused = reading_for(an_import(), || {
@@ -2799,10 +2806,14 @@ mod tests {
         // The file has the identity it had, which told little then; the digest of `was` was taken, if any.
         let unseen = |was: Option<&[u8]>| {
             let now = Source::File(slean_base::observe::file_id(&path).unwrap());
-            let mut t = shared().write().unwrap();
-            let r = &mut t.get_mut(&key).expect("read before").read;
-            (r.source, r.told) = (now, Some(Told::Most));
-            r.digest = was.map(|b| taken(slean_base::hash::digest(b)));
+            SHARED.change(key, |its| {
+                let Entry::Occupied(mut its) = its else {
+                    panic!("read before");
+                };
+                let r = &mut its.get_mut().read;
+                (r.source, r.told) = (now, Some(Told::Most));
+                r.digest = was.map(|b| taken(slean_base::hash::digest(b)));
+            });
         };
         let (x, y) = (region(b"x"), region(b"y"));
 
@@ -2876,9 +2887,13 @@ mod tests {
             // SAFETY: regions of the test's own.
             let l = unsafe { read_file_with(&path, vec![], Policy::DATA) };
             let root = l.unwrap().root as usize;
-            let mut t = shared().write().unwrap();
-            let r = &mut t.get_mut(&key).expect("just read").read;
-            (r.told, r.digest) = (None, None);
+            SHARED.change(key, |its| {
+                let Entry::Occupied(mut its) = its else {
+                    panic!("just read");
+                };
+                let r = &mut its.get_mut().read;
+                (r.told, r.digest) = (None, None);
+            });
             root
         };
         let now = || slean_base::observe::file_id(&path).unwrap();
@@ -3075,11 +3090,12 @@ mod tests {
         assert!(same_for(at - 1) && same_for(at) && !same_for(at + 1) && !same_for(0));
         found_the_same(key, &its, at);
         let known_to = |import| {
-            let t = shared().read().unwrap();
-            reading_for(import, || t.get(&key).unwrap().found_the_same())
+            reading_for(import, || {
+                SHARED.look(&key, |r| r.unwrap().found_the_same())
+            })
         };
         assert!(known_to(at - 1) && known_to(at) && !known_to(at + 1) && !known_to(0));
-        shared().write().unwrap().remove(&key);
+        SHARED.remove(&key);
     }
 
     /// `bytes` read as a region file's (`read_bytes_with`, nothing recorded), under `policy`: the

@@ -50,6 +50,13 @@ impl<'a, W: World<'a>> World<'a> for Listed<'_, W> {
         }
         self.w.info(c)
     }
+    fn made(
+        &mut self,
+        c: NameId,
+        make: impl FnOnce(&mut W::Terms) -> Option<ConstantInfo>,
+    ) -> Option<&'a ConstantInfo> {
+        self.w.made(c, make)
+    }
     fn body(&mut self, c: NameId, v: ExprId) -> Option<ExprId> {
         self.w.body(c, v)
     }
@@ -217,14 +224,7 @@ impl Written {
 
     /// The constants that the maker asked for, with what they are at the levels that stand here. None for one that the kernel goes by its name for,
     /// where it isn't Lean's own: what's declared of it isn't what the kernel does with it.
-    fn environment<'a, W: Kernel<'a>>(
-        &mut self,
-        n: &Names,
-        own: &Own,
-        w: &mut W,
-        asked: &[NameId],
-    ) {
-        let by_name = names_of_the_kernels(n, own);
+    fn environment<'a, W: Kernel<'a>>(&mut self, m: &Machine, w: &mut W, asked: &[NameId]) {
         let is_asked: HashSet<NameId> = asked.iter().copied().collect();
         let mut named = asked.iter();
         loop {
@@ -243,7 +243,7 @@ impl Written {
             if !is_asked.contains(&n) {
                 continue;
             }
-            let Some(info) = w.info(n).filter(|_| !by_name.contains(&n)) else {
+            let Some(info) = m.info(w, n) else {
                 continue;
             };
             let (c, cv) = (self.name(w.st(), n), info.cval());
@@ -375,12 +375,10 @@ impl Written {
             m.n.bool_false,
             m.n.bool_true,
             m.n.string,
+            m.n.quot,
         ];
-        let ns = ns.map(|n| self.name(w.st(), n));
-        self.line(format_args!(
-            "k {} {} {} {} {}",
-            ns[0], ns[1], ns[2], ns[3], ns[4]
-        ));
+        let ns = ns.map(|n| self.name(w.st(), n).to_string());
+        self.line(format_args!("k {}", ns.join(" ")));
         self.line(format_args!("N {}", u8::from(own.nat)));
         // order: by the operations' places
         for (n, o) in nat_ops(&m.n)
@@ -412,7 +410,7 @@ impl Written {
             let e = w.st_mut().mk_const(m.cons[c].name, LevelsId::EMPTY);
             self.expr(w.st(), e);
         }
-        self.environment(&m.n, own, w, asked);
+        self.environment(m, w, asked);
         self.places(w, asked);
         self.program(m, w);
     }

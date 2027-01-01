@@ -80,12 +80,14 @@ const BUGS: [(&str, &str, &str); 10] = [
 /// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in
 /// their frame, other functions, functions with fewer counts, loops with their state in variables, functions that
 /// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10), functions in which somebody who's told of the
-/// read of an object's field may look into the object (spec 043 FR20), and places where a field would be taken out (FR22). Each is compiled as it was,
+/// read of an object's field may look into the object (spec 043 FR20), places where a field would be taken out (FR22), and functions in which what an
+/// object has would go over to the function at the object's release (spec 015 FR130). Each is compiled as it was,
 /// which is right and slower, and nothing else says so: these numbers may only fall. (Lean v4.37.0's `Init` has a loop more of the kind than v4.36.0's, `Substring.Raw.splitOn`'s.)
-const REFUSED: [(&str, [usize; 8]); 3] = [
-    ("lib", [0, 0, 0, 0, 0, 1, 0, 0]),
-    ("exe", [0, 0, 0, 10, 0, 1, 0, 0]),
-    ("told", [0, 0, 0, 0, 0, 1, 0, 0]),
+const REFUSED: [(&str, [usize; 9]); 3] = [
+    ("lib", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
+    // (loops: with larger callees' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's.)
+    ("exe", [0, 0, 0, 11, 0, 1, 0, 0, 0]),
+    ("told", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
 ];
 
 /// How long each step may take.
@@ -182,7 +184,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 18;
+const THEOREMS: usize = 21;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -627,7 +629,7 @@ fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
 /// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
 /// as [`REFUSED`] has.
 fn refused(path: &str, log: &str) -> Result<String, String> {
-    const KINDS: [&str; 8] = [
+    const KINDS: [&str; 9] = [
         "with an object in the frame",
         "other functions",
         "with fewer counts",
@@ -636,6 +638,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
         "with others' code",
         "with an object to look into",
         "with a field to take out",
+        "with fields that go over",
     ];
     let kind = |l: &str| {
         let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
@@ -648,6 +651,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
             made("inline: "),
             made("reads: "),
             made("take: "),
+            made("hands: "),
         ];
         is.iter().position(|is| *is)
     };
@@ -866,7 +870,7 @@ mod tests {
     /// so; other lines of the log count for nothing.
     #[test]
     fn a_refusal_more_or_less_than_the_number_fails() {
-        let log = |n: [usize; 8]| {
+        let log = |n: [usize; 9]| {
             let lines = [
                 "as it was (frame): M.f: why\n",
                 "as it was: M.f: why\n",
@@ -876,6 +880,7 @@ mod tests {
                 "inline: M.f refused: why\n",
                 "reads: M.f refused: why\n",
                 "take: M.f refused: why\ntake: M.g: 2 fields\n",
+                "hands: M.f refused: why\nhands: M.g: 2 counts\n",
             ];
             lines
                 .iter()

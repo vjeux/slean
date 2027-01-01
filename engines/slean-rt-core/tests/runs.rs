@@ -226,12 +226,13 @@ fn breaks(how: &str) {
             std::hint::black_box(deep_in_c(0));
         }
         "machine" => {
-            // no more than the process has now; then a block of 1 MiB at a time until the system
-            // refuses one
+            // no more than the process has now; then a block at a time until the system refuses one
             let _taken = memory::refuse(1 << 16);
             loop {
                 // SAFETY: a block nobody uses.
-                unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
+                unsafe {
+                    std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(memory::A_BLOCK))
+                };
             }
         }
         "held" => {

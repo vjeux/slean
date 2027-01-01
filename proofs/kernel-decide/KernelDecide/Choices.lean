@@ -10,7 +10,8 @@ to the same code.
 | `Book.arity` | `engines/slean-kernel/src/rules/make.rs` `Machine::arity` | `8db852cc` |
 | `Table.underFuns` | `engines/slean-kernel/src/rules/make.rs` `Machine::under_funs` | `0fcddd22` |
 | `Book.isProp` | `engines/slean-kernel/src/rules/make.rs` `Machine::is_prop` | `8fdf7ce2` |
-| `Book.idle` | `engines/slean-kernel/src/rules/make.rs` `Machine::idle` | `0e99d598` |
+| `Book.isNoStructure` | `engines/slean-kernel/src/rules/make.rs` `Machine::is_no_structure` | `dccd143b` |
+| `Book.idle` | `engines/slean-kernel/src/rules/make.rs` `Machine::idle` | `06abffb7` |
 | `Book.isNumbers` | `engines/slean-kernel/src/rules/make.rs` `Machine::is_a_numbers` | `766c101e` |
 | `Book.isAProposition` | `engines/slean-kernel/src/rules/kind.rs` `Machine::says_prop` | `ce0eb9a4` |
 | `Book.isProved` | `engines/slean-kernel/src/rules/kind.rs` `Machine::is_proved` | `2a16883c` |
@@ -71,6 +72,9 @@ def Book.isProp (B : Book O) (c : Nat) : Bool := match B.info c with
   | some i => B.isLevel0 (B.t.underPis false (i.type + 1) i.type).2
   | none => false
 
+/-- Whether the kernel answers wherever somebody takes a field of this type (`is_no_structure`). -/
+def Book.isNoStructure (B : Book O) (c : Nat) : Bool := c = B.E.quotient || B.isProp c
+
 /-- Whether `c` with so many arguments is a proposition by its declared type (`is_a_proposition`). -/
 def Book.isAProposition (B : Book O) (c args : Nat) : Bool := match B.info c with
   | none => false
@@ -98,7 +102,7 @@ inductive Idle_ where
 def Book.idle (B : Book O) (e : Nat) : Option Idle_ := match B.t.view (B.t.spine (e + 1) e []).1 with
   | .sort _ | .pi .. => some .type
   | .const c _ => match B.info c with
-    | some { kind := .induct _, .. } => some .type
+    | some { kind := .induct _, .. } | some { kind := .quot, .. } => some .type
     | some { kind := .thm, .. } => some .proof
     | some { kind := .axiom_, type } => if B.isProved type then some .proof else none
     | some { kind := .ctor i .., .. } => if B.isProp i then some .proof else none

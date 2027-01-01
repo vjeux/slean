@@ -352,6 +352,8 @@ pub unsafe fn run_steps(steps: &[Step], builtin: Option<BuiltinRun>) -> Option<*
                     Store::None => {}
                     Store::Obj(g) => {
                         lean_mark_persistent(b);
+                        // spec 043 FR19: whose cell it is, if it's one
+                        slean_rt::cell_reads::a_builtin_made(b);
                         sets(g, b)
                     }
                     Store::U8(g) => sets(g, lean_unbox(b) as u8),

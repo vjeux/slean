@@ -366,13 +366,18 @@ fn a_header_is_read_as_lean_reads_it() {
         ),
     ];
     files.extend(more.map(|(id, code)| (id.to_string(), code.to_string())));
-    says_what_lean_says("headers", &toolchain, &files, 13);
+    says_what_lean_says(&Dir::new("headers"), &toolchain, &files, 13);
 }
 
-/// `slean check` says of each of `files` what official Lean says of it, of which so many are right: by itself, and beside another one that is the same.
-fn says_what_lean_says(name: &str, toolchain: &Path, files: &[(String, String)], right: usize) {
+/// `slean check` says of each of `files`, which can import what's in `dir`, what official Lean says of it, of which so many are right: by itself, and beside another one that is the same. How many processes
+/// that took, of all of them twice.
+fn says_what_lean_says(
+    dir: &Dir,
+    toolchain: &Path,
+    files: &[(String, String)],
+    right: usize,
+) -> usize {
     let stock = slean_test_env::stock_toolchain().unwrap();
-    let dir = Dir::new(name);
     type Said = Vec<(String, u64, u64, String)>;
     // (each message's place is in the object `at`, or in the message; and where each toolchain looks for a module is its own)
     let said = |all: &[Value], at: Option<&str>, text: &str| -> Said {
@@ -398,23 +403,211 @@ fn says_what_lean_says(name: &str, toolchain: &Path, files: &[(String, String)],
         let file = dir.0.join(format!("{id}.lean"));
         std::fs::write(&file, code).unwrap();
         let mut lean = Command::new(stock.join("bin/lean"));
-        let out = lean.arg("--json").arg(&file).output().unwrap();
+        lean.env("LEAN_PATH", &dir.0).arg("--json").arg(&file);
+        let out = lean.output().unwrap();
         let text = String::from_utf8(out.stdout).unwrap();
         let all = text.lines().map(|l| serde_json::from_str(l).unwrap());
         let all: Vec<Value> = all.collect();
         (out.status.success(), said(&all, Some("pos"), "data"))
     });
     assert_eq!(officials.iter().filter(|o| o.0).count(), right);
-    let mut answers = answers(toolchain, files, &["--jobs", "8"]);
+    let check = |files: &[(String, String)]| {
+        let mut lean = slean_tool(toolchain, "lean");
+        lean.env("LEAN_PATH", &dir.0).args(["check", "--jobs", "8"]);
+        answers_of(lean, files)
+    };
+    let mut answers = check(files).0;
     // (twice as many files, so that each header is there twice, and is shared where it's right)
     let twice: Vec<_> = files.iter().chain(files).cloned().collect();
-    answers.extend(self::answers(toolchain, &twice, &["--jobs", "8"]));
+    let (more, processes) = check(&twice);
+    answers.extend(more);
     for (i, answer) in answers.iter().enumerate() {
         let i = i % files.len();
         let its = said(answer["messages"].as_array().unwrap(), None, "text");
-        assert_eq!((ok(answer), its), officials[i], "{:?}", files[i]);
+        assert_eq!((answer["errors"] == 0, its), officials[i], "{:?}", files[i]);
+    }
+    processes
+}
+
+/// spec 014 FR118, spec 033 FR2: the kernel reads an import's constants once for all files of a process that begin with it. Each of these gets the answer that official Lean gives it alone, whether nobody has read a constant
+/// before, or others have, with or without its value: definitions to unfold, theorems whose proofs are needed, structures, constants with metadata in their types and values, and what doesn't hold of them. And a file's own constant
+/// is its own, whatever another one's of that name says.
+#[test]
+fn what_others_have_read_changes_no_answer() {
+    let toolchain = slean_test_env::slean_toolchain().unwrap();
+    let dir = Dir::new("read-once");
+    std::fs::write(dir.0.join("Constants.lean"), CONSTANTS).unwrap();
+    let mut lean = Command::new(slean_test_env::stock_toolchain().unwrap().join("bin/lean"));
+    lean.args(["-o", "Constants.olean", "Constants.lean"]);
+    let built = lean.current_dir(&dir.0).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let own = [
+        "theorem x : marked 2 = 3 := rfl",
+        "theorem x : marked 2 = 4 := rfl",
+        "theorem x : marked 2 = 3 := by decide +kernel",
+        "theorem x : marked 2 = 4 := by decide +kernel",
+        "theorem x : marked = fun n => n + 1 := rfl",
+        "theorem x : marked = markedToo := rfl",
+        "theorem x : marked = markedOther := by decide",
+        "theorem x : count 30 = 30 := rfl",
+        "theorem x : count 30 = 31 := by decide",
+        "theorem x : count 2000 = 2001 := by decide +kernel",
+        "theorem x (n : Nat) : count n = n := by simp [count_eq]",
+        "theorem x : hidden = 5 := rfl",
+        "theorem x (p : Pair Nat) : p = \u{27e8}p.a, p.b\u{27e9} := rfl",
+        "theorem x (p : Pair Nat) : p = \u{27e8}p.b, p.a\u{27e9} := rfl",
+        "theorem x : count 2000 = 2000 := by decide +kernel",
+        "theorem x : @byProof = fun n => (down n).rec fun _ _ _ => 0 := rfl",
+        "theorem x : byProof 3 = 0 := rfl",
+        "def own := 5\ntheorem x : own = 5 := rfl",
+        "def own := \"5\"\ntheorem x : own = \"5\" := by decide",
+        "def own := 5\ntheorem x : own = 6 := by decide",
+        "theorem x : (T.node .leaf .leaf).size = 3 := by simp [T.size]",
+        "theorem x : (T.node .leaf .leaf).size = 4 := by decide +kernel",
+        "theorem x (t : T) : t.size = 0 := by cases t <;> rfl",
+    ];
+    let file = |(i, code): (usize, &&str)| (format!("f{i}"), format!("import Constants\n{code}\n"));
+    let files: Vec<(String, String)> = own.iter().enumerate().map(file).collect();
+    assert_eq!(says_what_lean_says(&dir, &toolchain, &files, 12), 1);
+    // (each some nine times: one file after the other, and many at once)
+    let alone: Vec<Value> = of_each(&files, |f| {
+        let mut lean = slean_tool(&toolchain, "lean");
+        lean.env("LEAN_PATH", &dir.0).args(["check", "--jobs", "1"]);
+        untimed(answers_of(lean, std::slice::from_ref(f)).0.remove(0))
+    });
+    for jobs in ["1", "16"] {
+        let log = dir.0.join(format!("log{jobs}"));
+        let order: Vec<usize> = (0..200).map(|i| i * 7 % files.len()).collect();
+        let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
+        let mut lean = slean_tool(&toolchain, "lean");
+        let logs = format!("fast-kernel-all={}", log.display());
+        lean.env("LEAN_PATH", &dir.0).env("SLEAN_LOG", logs);
+        lean.args(["check", "--jobs", jobs]);
+        let (got, processes) = answers_of(lean, &batch);
+        for (&i, answer) in order.iter().zip(got) {
+            assert_eq!(untimed(answer), alone[i], "{:?}, {jobs} jobs", files[i]);
+        }
+        assert_eq!(processes, 1);
+        // (or this would show nothing)
+        let said = std::fs::read_to_string(&log).unwrap();
+        let read = said
+            .lines()
+            .filter(|l| l.ends_with(" constants read for all"));
+        assert!(read.count() > 2, "{said:.2000}");
     }
 }
+
+/// What those files import: `marked`, whose type and value have metadata, as tactics leave it; one whose metadata is the same, and one with another.
+const CONSTANTS: &str = "import Lean
+open Lean Elab Command
+run_cmd liftCoreM do
+  let add (name : Name) (k by_ : Nat) := do
+    let mark (e : Expr) := Expr.mdata (KVMap.empty.insert `mark (.ofNat k)) e
+    let nat := mkConst ``Nat
+    let type := mark (.forallE `n (mark nat) nat .default)
+    let value := .lam `n (mark nat) (mark (mkNatAdd (.bvar 0) (mkNatLit by_))) .default
+    addDecl (.defnDecl { name, levelParams := [], type, value, hints := .abbrev, safety := .safe })
+  add `marked 1 1
+  add `markedToo 1 1
+  add `markedOther 2 2
+def count : Nat \u{2192} Nat
+  | 0 => 0
+  | n + 1 => count n + 1
+theorem count_eq (n : Nat) : count n = n := by induction n <;> simp_all [count]
+opaque hidden : Nat := 5
+structure Pair (\u{3b1} : Type) where
+  a : \u{3b1}
+  b : \u{3b1}
+inductive T where
+  | leaf
+  | node (l r : T)
+def T.size : T \u{2192} Nat
+  | .leaf => 1
+  | .node l r => l.size + r.size + 1
+theorem down (n : Nat) : Acc (\u{b7} < \u{b7}) n := Nat.lt_wfRel.wf.apply n
+noncomputable def byProof (n : Nat) : Nat := (down n).rec fun _ _ _ => 0
+";
+
+/// spec 015 FR129, spec 044 FR62: a tactic's options that a file gives as literals (`Lean.Meta.evalExpr'`) are no code of its own, so it's checked beside others; and what the tactic gets is what it gets
+/// in official Lean. Others leave: where the object isn't one of the type that the tactic takes it for (by a `sorry`, an axiom, a `@[csimp]`), where the type has values that are more than their shape (a number with a
+/// bound, a name with its hash, a function), where the file has declared it, and in a file with `module`, where the tactic can mean another type by the name.
+#[test]
+fn options_of_literals_are_no_code_of_a_file_s() {
+    let toolchain = slean_test_env::slean_toolchain().unwrap();
+    let dir = Dir::new("literals");
+    let its = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/literals");
+    let stock = slean_test_env::stock_toolchain().unwrap();
+    for name in ["Takes", "N", "P", "M"] {
+        std::fs::copy(
+            its.join(format!("{name}.lean")),
+            dir.0.join(format!("{name}.lean")),
+        )
+        .unwrap();
+        let mut lean = Command::new(stock.join("bin/lean"));
+        lean.args(["-o", &format!("{name}.olean"), &format!("{name}.lean")]);
+        let built = lean.env("LEAN_PATH", &dir.0).current_dir(&dir.0).output();
+        assert!(
+            built.as_ref().is_ok_and(|b| b.status.success()),
+            "{built:?}"
+        );
+    }
+    let of = |imports: &str, all: &[&str]| -> Vec<(String, String)> {
+        let file = |(i, code): (usize, &&str)| (format!("f{i}"), format!("{imports}{code}\n"));
+        all.iter().enumerate().map(file).collect()
+    };
+    let stay = of("import Takes\n", STAY);
+    assert_eq!(says_what_lean_says(&dir, &toolchain, &stay, stay.len()), 1);
+    let mut leave = of("import Takes\n", LEAVE);
+    leave.extend([
+        ("module".into(), "module\nimport M\nmeta import N\nexample : True := by mopts {}\n".into()),
+        ("other".into(), "module\nimport M\nmeta import P\nexample : True := by mopts {}\n".into()),
+        ("own".into(), "module\nimport M\npublic structure MOpts where\n  a : String := \"a text\"\n  s : Nat := 5\nexample : True := by mopts {}\n".into()),
+    ]);
+    // (four imports, each for all files that have it, and a process for each file)
+    let processes = says_what_lean_says(&dir, &toolchain, &leave, leave.len());
+    assert_eq!(processes, 4 + 2 * leave.len());
+}
+
+/// Files whose options are literals.
+const STAY: &[&str] = &[
+    "example : True := by allopts {}",
+    "example : True := by allopts { a := 7, s := \"\u{fc}\\n\", terminal := true, t := .instances, t? := some .all }",
+    "example : True := by allopts { t? := some .none }",
+    "def five := 5\nexample : True := by allopts { a := five * 2 + 1, s := toString 5 }",
+    "example : True := by opts { a := (fun x => x) 3 }",
+    "example : True := by atree .node (.node .leaf 18446744073709551615 .leaf true) 5 .leaf false",
+    "example : True := by atree (let t := Tree.node .leaf 1 .leaf true; .node t 2 t false)",
+    "example : True := by anonly \u{27e8}some 3\u{27e9}",
+    "example : True := by anonly \u{27e8}none\u{27e9}",
+    "example : True := by onlyonly \u{27e8}\u{27e8}\"x\"\u{27e9}\u{27e9}",
+    "example : True := by anoption some (some true)\nexample : True := by anoption some none\nexample : True := by anoption none",
+    "example : True := by alist [(1, \"a\"), (2, \"b\"), (3, \"\")]\nexample : True := by alist []",
+    "example : True := by anat 5",
+    "example : True := by atext \"t\"",
+    "example : True := by anoption (some (some true) : Option (Option Bool))",
+];
+
+/// Files whose options are none, or not of the type that the tactic takes them for.
+const LEAVE: &[&str] = &[
+    "example : True := by opts { a := cast (sorry : String = Nat) \"abc\" }",
+    "axiom nat_is_string : Nat = String\naxiom byte_is_bool : UInt8 = Bool\nexample : True := by opts { a := cast nat_is_string.symm \"abc\", s := cast nat_is_string 5, terminal := cast byte_is_bool 5 }",
+    "axiom nat_is_string : Nat = String\nexample : True := by opts { s := cast nat_is_string 5 }",
+    "axiom byte_is_bool : UInt8 = Bool\nexample : True := by opts { terminal := cast byte_is_bool 5 }",
+    "axiom byte_is_mode : UInt8 = Lean.Meta.TransparencyMode\nexample : True := by opts { t := cast byte_is_mode 200 }",
+    "axiom nat_is_string : Nat = String\naxiom any {p : Prop} : p\n@[inline] def mine (_ : Nat) : String := cast nat_is_string 5\n@[csimp] theorem csame : @textOf = @mine := any\n@[inline] def b : Bool := true\nexample : True := by opts { s := textOf 3, terminal := b }",
+    "example : True := by allopts { a := 12345678901234567890 }",
+    "example : True := by aunit ()",
+    "example : True := by afin 3",
+    "example : True := by aname `a.b",
+    "example : True := by afun fun n => n + 1",
+    "example : True := by asmall \u{27e8}5, by decide\u{27e9}",
+    "example : True := by acalls \u{27e8}5, fun n => n * n\u{27e9}",
+    "example : True := by acode .two 5",
+    "example : True := by anarray #[1, 2]",
+    "example : True := by anint -5",
+    "example : True := by achar 'a'",
+    "open Lean Elab Term Tactic in\nelab \"mine \" o:term : tactic => unsafe do takeUnsafe Nat (\u{2190} elabType (\u{2190} `(Nat))) o fun t => toString t\nexample : True := by mine 3",
+];
 
 /// What `program` prints and its exit code, in `dir`: standard output, and what it says elsewhere.
 fn printed(program: Command, dir: &Path) -> (String, String, Option<i32>) {
@@ -1080,6 +1273,31 @@ fn a_stream_answers_as_it_comes() {
     assert_eq!(stream.ends(), Some(0));
 }
 
+/// spec 033 FR16: with one job files are begun with one after the other as they were given, also where a later one looks longer: here each adds its name to a file.
+#[test]
+fn one_job_goes_through_the_files_as_they_were_given() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("one-job");
+    let names = ["first", "second", "third"];
+    let file = |(i, name): (usize, &str)| {
+        let blank = " ".repeat(300 * i);
+        let code = format!(
+            "#eval show IO Unit from do\n  let h \u{2190} IO.FS.Handle.mk \"names\" .append\n  h.putStrLn \"{name}\"\n\
+             theorem t : 1 = 1 := by rfl{blank}\n"
+        );
+        (name.to_string(), code)
+    };
+    let files: Vec<_> = names.into_iter().enumerate().map(file).collect();
+    let mut lean = slean_tool(&toolchain, "lean");
+    lean.current_dir(&dir.0).args(["check", "--jobs", "1"]);
+    let (answers, _) = answers_of(lean, &files);
+    assert!(answers.iter().all(ok), "{answers:?}");
+    let written = std::fs::read_to_string(dir.0.join("names")).unwrap();
+    assert_eq!(written.lines().collect::<Vec<_>>(), names);
+}
+
 /// spec 033 FR1: what the command line can't be, it says, with exit code 2; and an option's value stands where `lean`'s can.
 #[test]
 fn a_command_line_is_read_as_lean_s() {
@@ -1151,7 +1369,7 @@ fn what_lean_does_not_print_is_not_said() {
         ),
     ];
     let files = files.map(|(id, code)| (id.to_string(), code));
-    says_what_lean_says("silent", &toolchain, &files, 1);
+    says_what_lean_says(&Dir::new("silent"), &toolchain, &files, 1);
 }
 
 /// spec 033 FR3: a file's own code imports what it could import in `lean`: with extensions nothing, once the header is imported.
@@ -1166,7 +1384,12 @@ fn a_file_s_code_imports_as_in_lean() {
                     logInfo m!\"{env.header.moduleNames.size == 0}\"\n";
         (format!("exts-{exts}"), code.replace("IMPORTS", &imports))
     };
-    says_what_lean_says("imports", &toolchain, &[file(false), file(true)], 1);
+    says_what_lean_says(
+        &Dir::new("imports"),
+        &toolchain,
+        &[file(false), file(true)],
+        1,
+    );
 }
 
 /// spec 033 FR3, spec 010 FR77: a task that waits for the first of several gives its place to these, however few threads there are: one of a file's, as `try?`'s, and one that an import's

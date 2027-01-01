@@ -2,7 +2,7 @@
 //! of one workspace and a save between them, stopped at the three moments where one of them could take the other's file for what its own trace
 //! names. Afterwards a theorem must not count as up to date that holds only with another version of what the module imports, or of its text.
 //!
-//! The moments are held by a library that's loaded into a build ([`HOLDS`]): it stops at a file that's opened or renamed until it's told to go
+//! The moments are held by a library that's loaded into a build ([`HOLDS`]): it stops at a file that's renamed or removed until it's told to go
 //! on. (Until Dec 26, 2026 each of them went wrong every time.)
 //!
 //! Two more for a module that would stay above an edit and is only built to see if that's right (spec 043 FR34): what's saved or built meanwhile
@@ -13,12 +13,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Stops the thread that comes to a file whose path ends as `HOLD_AT` says: once it's opened to be read, or before or after another file is
-/// renamed to it, by `HOLD_WHEN`. It makes the file `HOLD_IT`, and waits for `HOLD_GO`. Once in a process.
+/// Stops the thread that comes to a file whose path ends as `HOLD_AT` says: before or after another file is renamed to it, or once it's removed, by
+/// `HOLD_WHEN`. It makes the file `HOLD_IT`, and waits for `HOLD_GO`. Once in a process.
 const HOLDS: &str = r#"#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
-#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -38,16 +37,16 @@ int rename(const char *from, const char *to) {
   if (!made) hold("after", to);
   return made;
 }
-int open64(const char *path, int flags, ...) {
-  int (*real)(const char *, int, ...) = dlsym(RTLD_NEXT, "open64");
-  va_list more;
-  va_start(more, flags);
-  int file = real(path, flags, va_arg(more, int));
-  va_end(more);
-  if (file >= 0 && (flags & O_ACCMODE) == O_RDONLY) hold("open", path);
-  return file;
+int unlink(const char *path) {
+  int (*real)(const char *) = dlsym(RTLD_NEXT, "unlink");
+  int gone = real(path);
+  if (!gone) hold("gone", path);
+  return gone;
 }
 "#;
+
+/// What Lake removes just before the `lean` of `More` runs, and once it has decided that it does: a setup file that an older slean has left there (spec 017 FR102).
+const MAY_RUN: &str = "/More.setup.json";
 
 /// A kind of workspace.
 struct Kind {
@@ -128,6 +127,12 @@ impl Round<'_> {
         let text =
             format!("{public}import Dep\n{public}theorem more : plain 4 = {sum} := by decide\n");
         self.save("More.lean", &text)
+    }
+
+    /// What's at [`MAY_RUN`]. (Without slean's number it would say that stock Lake had been there, spec 017 FR81.)
+    fn leaves_a_setup(&self) -> Result<(), String> {
+        let file = self.ws.join(".lake/build/ir").join(&MAY_RUN[1..]);
+        write(&file, &slean_base::made::signed("{}\n"))
     }
 
     fn command(&self, args: &[&str]) -> Command {
@@ -233,7 +238,8 @@ impl Round<'_> {
     fn another_import(&self) -> Result<Option<String>, String> {
         self.dep(1)?;
         self.more(6)?;
-        let first = self.held("first", "More", "open", "/More.setup.json")?;
+        self.leaves_a_setup()?;
+        let first = self.held("first", "More", "gone", MAY_RUN)?;
         self.dep(2)?;
         let o = self.run(&["build", "Dep"])?;
         if o.code != 0 {
@@ -278,8 +284,8 @@ impl Round<'_> {
             first.goes_on()?;
             self.more(5)?;
         } else {
-            // (its setup file is written once that's decided, just before its `lean` runs)
-            let first = self.held("first", "More", "after", "/More.setup.json")?;
+            self.leaves_a_setup()?;
+            let first = self.held("first", "More", "gone", MAY_RUN)?;
             self.dep(2)?;
             self.run(&["build", "Dep"])?;
             first.goes_on()?;

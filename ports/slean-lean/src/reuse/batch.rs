@@ -9,7 +9,6 @@ use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::elab::frontend::IncrSnapshot;
 use lean_types::lean::environment::LeanEnvironment;
@@ -43,8 +42,6 @@ pub struct CutOff {
     pub is_data: fn(&FilePath, &LeanEnvironment, &HeaderParsedSnapshot) -> Result<(), IoError>,
     pub reset: fn(),
     pub arm: fn(&HeaderParsedSnapshot, &str),
-    pub arm_kept:
-        fn(&HeaderParsedSnapshot, [&FileMap; 2], Arc<Recordings>, crate::reuse::fast::Edit, u64),
     pub try_splice: fn(
         &ModuleParserState,
         &CmdState,
@@ -115,20 +112,6 @@ pub(crate) fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
     }
 }
 
-/// spec 043 FR12: arms the language server's cut-off of a new version, whose text is the second of `texts`, against the one that the file worker kept: `old_snap` processing the first of them, with
-/// its commands' recordings `recs` by position, and `edit` between the two.
-pub(crate) fn arm_kept(
-    old_snap: &HeaderParsedSnapshot,
-    texts: [&FileMap; 2],
-    recs: Arc<Recordings>,
-    edit: crate::reuse::fast::Edit,
-    version: u64,
-) {
-    if let Some(it) = CUT_OFF.get() {
-        (it.arm_kept)(old_snap, texts, recs, edit, version);
-    }
-}
-
 /// spec 043 FR1: at the start of the command that `parser_state` stands before in the new text, which `ctx` holds, after the edited commands left `cmd_state`, those of the later commands that are
 /// given back, with what the run elaborates on with; `None` to elaborate every later command. `edited` holds the commands before, the latest first.
 pub(crate) fn try_splice(
@@ -173,6 +156,7 @@ pub fn install_read_hooks() {
         slean_rt::cell_reads::set_hooks(slean_rt::cell_reads::Hooks {
             read: slean_record::cells::read,
             written: slean_record::cells::written,
+            is_a_cache,
             shared: slean_record::cells::shared,
             asked: slean_record::cells::asked,
             changed: slean_record::cells::changed,
@@ -186,6 +170,33 @@ pub fn install_read_hooks() {
             looked: slean_record::numbers_looked_at,
         });
     });
+}
+
+/// spec 043 FR19: whether the cell at the address `cell`, which one of Lean's own initializers made, is no registry. It keeps what somebody has worked out of the imports, a number that's counted up, or the
+/// generator of `IO.rand`, each draw of which tells by itself: whoever reads it goes by nothing that a command registered. (One that lacks here has commands run again for no reason, and no more.)
+fn is_a_cache(cell: usize) -> bool {
+    use crate::lean_globals::lean as g;
+    use crate::tactic::meta::tactic::{library_search, rewrites};
+    use g::library_suggestions::{sine_qua_non, symbol_frequency};
+    use g::server::completion::eligible_header_decls::ELIGIBLE_HEADER_DECLS_MUTEX as MUTEX;
+    let caches = [
+        &g::server::rpc::basic::FRESH_WITH_RPC_REF_ID,
+        &g::util::path::OLEAN_ROOT_CACHE_REF,
+        &symbol_frequency::SYMBOL_FREQUENCY_MAP_REF,
+        &symbol_frequency::IMPORTED_RELEVANT_CONSTANTS_REF,
+        &sine_qua_non::SINE_QUA_NON_TRIGGERS_REF,
+        &library_search::LIB_SEARCH_EXT,
+        &library_search::STAR_LEMMAS_EXT,
+        &rewrites::RW_EXT,
+        &slean_init::lean_globals::init::data::random::STD_GEN_REF,
+    ];
+    // (one of the initializers may write another's cell before the last of these is there)
+    let mutex = MUTEX
+        .if_there()
+        .and_then(|m| lean_obj::Value::as_obj(m).ctor());
+    let its = mutex.into_iter().flat_map(|m| m.fields());
+    let caches = caches.into_iter().filter_map(|c| c.if_there());
+    caches.chain(its).any(|c| c.addr() == cell)
 }
 
 /// Starts recording every command's reads (spec 031 FR88), its tasks' included, before the

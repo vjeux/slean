@@ -165,6 +165,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// Tests: what this worker makes is held there, as every worker has it that checks something ([`super::decl::Worker::with_loader`]).
+    #[cfg(test)]
+    pub(crate) fn holds_in(&mut self, loading: &'a crate::Loading<L>) {
+        self.loading = Some(loading);
+    }
+
     /// Tests: makes the operations of the built-ins' types native whatever their definitions.
     #[cfg(test)]
     pub(crate) fn trust_builtins(&mut self) {

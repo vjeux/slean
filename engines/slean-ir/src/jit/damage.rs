@@ -551,6 +551,10 @@ fn one_changed(b: &FnBody, others: &Others, reads: &Elements, say: &mut dyn FnMu
                 let (l, r) = alts.split_at_mut(k);
                 let (Alt::Ctor(_, a) | Alt::Default(a)) = &mut l[k - 1];
                 let (Alt::Ctor(_, b2) | Alt::Default(b2)) = &mut r[0];
+                // (two that are the same code are no damage: `break` and `continue` of a `for`'s result)
+                if crate::conv::alpha::alpha_eq(a, b2) {
+                    continue;
+                }
                 std::mem::swap(a, b2);
                 end("a case with two alternatives exchanged", with(*x, alts));
             }

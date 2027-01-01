@@ -1,45 +1,16 @@
-//! Lean/Setup.lean: the artifact accessors (`ImportArtifacts`, `ModuleArtifacts`), plugins
-//! (`Plugin.ofFilePath`, `Plugin.fromJson?`) and `ModuleSetup.load`.
+//! Lean/Setup.lean: plugins (`Plugin.ofFilePath`, `Plugin.fromJson?`) and `ModuleSetup.load`.
 
-use lean_obj::{LArray, LString, Value};
+use lean_obj::LString;
 use lean_types::init::prelude::Except;
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonView};
-use lean_types::lean::setup::{ImportArtifacts, ModuleSetup, Plugin, PluginApi};
+use lean_types::lean::setup::{ModuleSetup, Plugin, PluginApi};
 use lean_types::prelude::*;
+use slean_base::sync::{Arc, Mutex};
 
 type LOption<T> = lean_types::Option<T>;
 
-fn arrays(arts: &ImportArtifacts) -> &LArray<LArray<FilePath>> {
-    LArray::<LArray<FilePath>>::cast_ref(arts.as_obj())
-}
-fn art(arts: &ImportArtifacts, i: usize, j: usize) -> LOption<FilePath> {
-    match arrays(arts).get(i).and_then(|a| a.get(j)) {
-        Some(p) => LOption::some(p.clone()),
-        None => LOption::none(),
-    }
-}
-/// `ImportArtifacts.olean? arts`.
-pub fn olean_q(arts: &ImportArtifacts) -> LOption<FilePath> {
-    art(arts, 0, 0)
-}
-/// `ImportArtifacts.oleanServer? arts`.
-pub fn olean_server_q(arts: &ImportArtifacts) -> LOption<FilePath> {
-    art(arts, 0, 1)
-}
-/// `ImportArtifacts.oleanPrivate? arts`.
-pub fn olean_private_q(arts: &ImportArtifacts) -> LOption<FilePath> {
-    art(arts, 0, 2)
-}
-/// `ImportArtifacts.irSig? arts`.
-pub fn ir_sig_q(arts: &ImportArtifacts) -> LOption<FilePath> {
-    art(arts, 1, 0)
-}
-/// `ImportArtifacts.ir? arts`.
-pub fn ir_q(arts: &ImportArtifacts) -> LOption<FilePath> {
-    art(arts, 1, 1)
-}
 /// `Plugin.ofFilePath path`: the initialization function derived from the library's name.
 #[lean_obj::lean_export("Lean.Plugin.ofFilePath")]
 pub fn plugin_of_file_path(path: FilePath) -> Plugin {
@@ -79,6 +50,15 @@ pub fn plugin_from_json_q(data: Json) -> Except<LString, Plugin> {
         _ => Except::error(LString::new("expected string or object")),
     }
 }
+/// spec 017 FR102: what Lake gives a module's run in memory for its setup file: what the command calls that, and its text.
+static GIVEN: lean_obj::session::SessionLocal<Mutex<Option<(String, Arc<str>)>>> =
+    lean_obj::session::SessionLocal::new();
+
+/// The run finds `text` where its command says `--setup name`.
+pub fn is_given(name: String, text: Arc<str>) {
+    *GIVEN.get().lock().unwrap_or_else(|e| e.into_inner()) = Some((name, text));
+}
+
 /// `ModuleSetup.load path`: the JSON file parsed as a `ModuleSetup`.
 pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
     module_setup_load_as_read(path).map(|(setup, _)| setup)
@@ -88,7 +68,11 @@ pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
 pub(crate) fn module_setup_load_as_read(
     path: &FilePath,
 ) -> Result<(ModuleSetup, LString), IoError> {
-    let contents = slean_init::system::init::system::io::read_file(path)?;
+    let given = GIVEN.with(|g| g.lock().unwrap_or_else(|e| e.into_inner()).take());
+    let contents = match given.filter(|(name, _)| path.to_string().as_str() == name) {
+        Some((_, text)) => LString::new(&text),
+        None => slean_init::system::init::system::io::read_file(path)?,
+    };
     let parsed = crate::data::data::json_parse::parse(contents.clone());
     let r = match parsed.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {

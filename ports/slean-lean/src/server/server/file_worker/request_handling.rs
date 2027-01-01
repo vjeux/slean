@@ -1690,7 +1690,7 @@ pub mod handlers {
             Ok(LArray::<DocumentHighlight>::new().into_obj())
         });
         // (spec 043 FR12: the marks are those in the commands that have ended. In Lean these are all if the client takes the version for processed.)
-        if super::super::fast_report::version().may_still_run() {
+        if super::super::early::version().may_still_run() {
             let commands = doc.to_editable_document_core().cmd_snaps().clone();
             let commands = Value::from_obj(commands.into_obj());
             let all = crate::server::server::async_list::wait_all(commands);

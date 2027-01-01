@@ -4595,7 +4595,7 @@ pub(crate) fn get_declaration_range_q(
 fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        out.push(eval_const(t, n, true)?);
+        out.push(eval_const(t, n, None, true)?);
     }
     Ok(LArray::from_vec(out))
 }
@@ -4604,7 +4604,7 @@ fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
 fn term_eval_const_pairs(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Prod<Name, Obj>>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        let v = eval_const(t, n, true)?;
+        let v = eval_const(t, n, None, true)?;
         out.push(Prod::new(n.clone(), v));
     }
     Ok(LArray::from_vec(out))

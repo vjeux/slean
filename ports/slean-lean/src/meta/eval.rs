@@ -22,9 +22,10 @@ names! {
     O_RELAXED_META_CHECK = "compiler.relaxedMetaCheck";
 }
 
-/// `evalExprCore α value checkType safety checkMeta`: the evaluated value, boxed.
-pub fn eval_expr_core(
+/// `evalExprCore α value checkType safety checkMeta`: the evaluated value, boxed. `checkType` says that it's one of type `expected`.
+fn eval_expr_core(
     m: &mut MetaM<'_>,
+    expected: &Expr,
     value: &Expr,
     check_type: &dyn Fn(&mut MetaM<'_>, &Expr) -> R<()>,
     safety: u8,
@@ -88,28 +89,31 @@ pub fn eval_expr_core(
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {
                     crate::env::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
-                    crate::core::rt::monad_env::eval_const(m, &name, check_meta)
+                    crate::core::rt::monad_env::eval_const(m, &name, Some(expected), check_meta)
                 })
             })
         })
     })
 }
 
-/// `evalExpr' α typeName value safety checkMeta`.
-pub fn eval_expr_prime(
-    m: &mut MetaM<'_>,
-    type_name: &Name,
-    value: &Expr,
-    safety: u8,
-    check_meta: bool,
-) -> R<Obj> {
-    let tn = type_name.clone();
-    eval_expr_core(
-        m,
-        value,
-        &move |m, ty| {
+/// The compiled entries (the value of type `α` is boxed).
+pub mod exports {
+    use super::*;
+    use lean_types::lean::declaration::DefinitionSafety;
+
+    /// `evalExpr' α typeName value safety checkMeta`.
+    #[lean_obj::lean_export("Lean.Meta.evalExpr'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
+    pub fn eval_expr_prime(
+        m: &mut MetaM<'_>,
+        type_name: Name,
+        value: Expr,
+        safety: DefinitionSafety,
+        check_meta: bool,
+    ) -> R<Obj> {
+        let expected = Expr::r#const(type_name.clone(), List::nil());
+        let check_type = |m: &mut MetaM<'_>, ty: &Expr| {
             let ty = crate::meta::imports::whnf_d(m, ty.clone())?;
-            if !matches!(ty.view(), ExprView::Const { decl_name, .. } if *decl_name == tn) {
+            if !matches!(ty.view(), ExprView::Const { decl_name, .. } if *decl_name == type_name) {
                 let msg = m!(
                     "unexpected type at evalExpr",
                     crate::core::rt::message::indent_expr(&ty)
@@ -117,25 +121,20 @@ pub fn eval_expr_prime(
                 return crate::meta::imports::throw_error_meta(m, msg);
             }
             Ok(())
-        },
-        safety,
-        check_meta,
-    )
-}
+        };
+        eval_expr_core(m, &expected, &value, &check_type, safety as u8, check_meta)
+    }
 
-/// `evalExpr α expectedType value safety checkMeta`.
-pub fn eval_expr(
-    m: &mut MetaM<'_>,
-    expected_type: &Expr,
-    value: &Expr,
-    safety: u8,
-    check_meta: bool,
-) -> R<Obj> {
-    let et = expected_type.clone();
-    eval_expr_core(
-        m,
-        value,
-        &move |m, ty| {
+    /// `evalExpr α expectedType value safety checkMeta`.
+    #[lean_obj::lean_export("Lean.Meta.evalExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
+    pub fn eval_expr(
+        m: &mut MetaM<'_>,
+        et: Expr,
+        value: Expr,
+        safety: DefinitionSafety,
+        check_meta: bool,
+    ) -> R<Obj> {
+        let check_type = |m: &mut MetaM<'_>, ty: &Expr| {
             if !m.is_def_eq(ty.clone(), et.clone())? {
                 let detail = crate::meta::check::mk_has_type_but_is_expected_msg(
                     m,
@@ -148,34 +147,7 @@ pub fn eval_expr(
                 return crate::meta::imports::throw_error_meta(m, msg);
             }
             Ok(())
-        },
-        safety,
-        check_meta,
-    )
-}
-
-/// The compiled entries (the value of type `α` is boxed).
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.evalExpr'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
-    pub fn eval_expr_prime(
-        m: &mut MetaM<'_>,
-        type_name: Name,
-        value: Expr,
-        safety: lean_types::lean::declaration::DefinitionSafety,
-        check_meta: bool,
-    ) -> R<Obj> {
-        super::eval_expr_prime(m, &type_name, &value, safety as u8, check_meta)
-    }
-    #[lean_obj::lean_export("Lean.Meta.evalExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
-    pub fn eval_expr(
-        m: &mut MetaM<'_>,
-        expected_type: Expr,
-        value: Expr,
-        safety: lean_types::lean::declaration::DefinitionSafety,
-        check_meta: bool,
-    ) -> R<Obj> {
-        super::eval_expr(m, &expected_type, &value, safety as u8, check_meta)
+        };
+        eval_expr_core(m, &et, &value, &check_type, safety as u8, check_meta)
     }
 }

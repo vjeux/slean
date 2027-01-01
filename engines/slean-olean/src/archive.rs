@@ -574,8 +574,12 @@ pub fn path_key(path: &[u8]) -> u128 {
 /// under a seed drawn when the process starts using it, so that no file can be named, sized or
 /// dated to collide with another in it.
 pub fn key_of(bytes: &[u8]) -> u128 {
-    static SEED: slean_base::sync::OnceLock<u64> = slean_base::sync::OnceLock::new();
-    let seed = *SEED.get_or_init(|| {
+    /// On a cache line of its own: each read of a module's part asks for it, and it never changes. (In 1.30.0 a lock lay beside it that all threads take, and
+    /// a build of 1,000 small modules with 176 threads took a twentieth longer.)
+    #[repr(align(128))]
+    struct Seed(slean_base::sync::OnceLock<u64>);
+    static SEED: Seed = Seed(slean_base::sync::OnceLock::new());
+    let seed = *SEED.0.get_or_init(|| {
         use std::hash::{BuildHasher as _, Hasher as _};
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
         h.write_u32(std::process::id());

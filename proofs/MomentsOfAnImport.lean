@@ -21,11 +21,11 @@ the later one does (`given_again`), whoever asked, and in whichever order. So on
 | `Answer.seen`, `Answer.numbered` | `engines/slean-olean-abi/src/reader.rs` `saw_a_file` | `72c3404b` |
 | `Took.takes` | `engines/slean-olean-abi/src/reader.rs` `takes` | `065dbd26` |
 | `Took.isTooEarly` | `engines/slean-olean-abi/src/reader.rs` `is_too_early` | `40a57165` |
-| `Takes`, of a module's own files; `Answer`: asked again, and the same | `engines/slean-olean-abi/src/reader.rs` `shared_read` | `fdd23512` |
-| `Answer`: read now, and nobody has this version, or nobody has it any more (on Windows, spec 003 FR17) | `engines/slean-olean-abi/src/reader.rs` `shared_note` | `95ca8f55` |
+| `Takes`, of a module's own files; `Answer`: asked again, and the same | `engines/slean-olean-abi/src/reader.rs` `shared_read` | `c163cd61` |
+| `Answer`: read now, and nobody has this version, or nobody has it any more (on Windows, spec 003 FR17) | `engines/slean-olean-abi/src/reader.rs` `shared_note` | `77bb9caa` |
 | `since ≤ asked`, and `Took.isTooEarly` of a region | `engines/slean-olean-abi/src/reader.rs` `SharedRegion::found_the_same` | `49ca9b61` |
 | `Answer.clocked`: what the clock said before the question | `engines/slean-olean-abi/src/reader.rs` `same_identity` | `22cc104f` |
-| the same, where the bytes are compared | `engines/slean-olean-abi/src/reader.rs` `same_digest` | `2335bad2` |
+| the same, where the bytes are compared | `engines/slean-olean-abi/src/reader.rs` `same_digest` | `f69f74ad` |
 | `Took` of an import's walk, and of the one that follows it: `⟨0, 0⟩`; between the two, of each file whose bytes are compared for the second, what the first had taken before it | `engines/slean-olean-abi/src/reader.rs` `reading_for` | `783b80fe` |
 | all of these, of packs | `ports/slean-lean/src/env/fs_view.rs` `pack` | `3fb701b3` |
 | the same, of which file is at a path | `ports/slean-lean/src/env/fs_view.rs` `asked` | `c73cfcfe` |
@@ -34,7 +34,7 @@ the later one does (`given_again`), whoever asked, and in whichever order. So on
 | the same: no directory had the module when the import asked, and one has it now | `ports/slean-lean/src/env/pack_read.rs` `find_at` | `b385e47e` |
 | one version of a package's pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
 | `Answer`: modules' own files, asked for ahead of the walk | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
-| `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `53cc26e1` |
+| `given_again`: each file asked again | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `36041547` |
 | the same: of an environment that a process keeps | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |
 | `given_again`: which imports an answer is for: `began ≤ a.found` | `ports/slean-lean/src/env/session_base.rs` `base_of` | `52e6d427` |
 | `since`, which the clock hadn't come to before | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `5fe4ee73` |

@@ -983,7 +983,7 @@ fn compile_module(
         mv_returns: None,
         inner: FxMap::default(),
         stack_ctors: Default::default(),
-        judged: None,
+        now: None,
         promises: Default::default(),
         alloc_charges: Default::default(),
         meant: Default::default(),

@@ -2,11 +2,7 @@
 //! structure that is handed on is taken apart here by the names of all its fields, without `..`: a field that another Lean adds
 //! doesn't compile until somebody has said how it's compared, or why it needn't be.
 
-use super::lean::{MOD_USES, changed_part, known_by_declaration, same};
-use crate::env::environment::{
-    aconsts_get, async_consts_find, env_extensions, ext_key, local_realization_ctxs,
-    worked_out_by_a_program,
-};
+use super::lean::{changed_part, known_by_declaration};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
@@ -22,6 +18,11 @@ use lean_types::lean::environment::{
 use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
+use slean_lean::env::environment::{
+    aconsts_get, async_consts_find, env_extensions, ext_key, local_realization_ctxs,
+    worked_out_by_a_program,
+};
+use slean_lean::reuse::kept::{MOD_USES, same};
 use slean_record::{ConstPart, Fp, keyed};
 use slean_rt::containers::const_map::ConstMapExt as _;
 use slean_rt::containers::name::quick_cmp;

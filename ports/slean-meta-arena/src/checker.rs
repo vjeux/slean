@@ -1016,6 +1016,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         fits
     }
 
+    /// The frames of a walk of Lean's that isn't made here, one in the other, are taken and given back: at `maxRecDepth`, Lean's error.
+    pub(crate) fn has_frames(&mut self, frames: u32) -> R<()> {
+        match self.fits(frames) {
+            true => Ok(()),
+            false => C::throw_max_rec_depth(self),
+        }
+    }
+
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {

@@ -387,15 +387,16 @@ pub fn throw_abort_command<T>() -> CoreResult<T> {
 
 /// `evalConst α constName checkMeta` (src/Lean/MonadEnv.lean) at a monad at or above `CoreM`: an
 /// aborted command when the constant's compilation already failed, else `ofExcept` of the
-/// environment's value (its error message thrown).
+/// environment's value (its error message thrown). `ty`: the type of which the caller takes it to be, where it says so.
 pub fn eval_const<'a, H: TraceM<'a>>(
     h: &mut H,
     const_name: &Name,
+    ty: Option<&Expr>,
     check_meta: bool,
 ) -> CoreResult<lean_obj::Obj> {
     abort_on_compile_error(h, const_name)?;
     let (env, opts) = env_and_options(h);
-    let r = crate::env::environment::eval_const(&env, &opts, const_name, check_meta);
+    let r = crate::env::environment::eval_const_as(&env, &opts, const_name, ty, check_meta);
     of_except_string(h, r)
 }
 

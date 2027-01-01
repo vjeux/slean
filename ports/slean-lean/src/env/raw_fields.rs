@@ -467,7 +467,7 @@ fn is_task(o: &Obj) -> bool {
     o.tag() == Some(LeanTask)
 }
 
-/// What Lean counts in the environment ([`left`](crate::reuse::left)): a declaration more or less moves nearly all of it,
+/// What Lean counts in the environment (`slean-reuse`'s `left`): a declaration more or less moves nearly all of it,
 /// and Lean's own code asks only whether an instance that was found once can be given again. So no edit is told by it, and a program that
 /// asks is elaborated again after each.
 fn kernel_environment_counts(o: &Obj) {

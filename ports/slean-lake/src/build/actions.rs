@@ -7,10 +7,13 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::{Failed, Log, TRACE};
+use crate::build::lake_workers::setup::Setup;
+use crate::util::elog::{Failed, INFO, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in, proc_unnamed};
+use crate::util::proc::{
+    NoAnswer, cmd_log, has_ended, proc_if_it_ends_well, proc_in, proc_unnamed,
+};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
@@ -22,6 +25,7 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{List, Prod};
 use slean_base::goes::{self, Goes};
 use slean_base::replace;
+use slean_base::sync::Arc;
 use slean_ir::exe_link::bundled::{self, Asked};
 use slean_ir::exe_link::{Stopped, is_of_one_file, planned};
 use std::path::{Path, PathBuf};
@@ -58,13 +62,18 @@ fn worker_output(
     lean: &str,
     args: &[String],
     env: &[(&str, String)],
+    setup: Option<&Setup>,
 ) -> Option<lean_types::init::system::io::Output> {
     if !crate::build::native_slean::own_lean() {
         return None;
     }
-    let ran = crate::build::lake_workers::run(lean, args, env)?;
-    let stdout = String::from_utf8(ran.stdout).ok()?;
-    let stderr = String::from_utf8(ran.stderr).ok()?;
+    let ran = crate::build::lake_workers::run((lean, args, setup), env)?;
+    let of_it = |text| match setup {
+        Some(setup) => setup.said(text),
+        None => text,
+    };
+    let stdout = of_it(String::from_utf8(ran.stdout).ok()?);
+    let stderr = of_it(String::from_utf8(ran.stderr).ok()?);
     Some(lean_types::init::system::io::Output::mk(
         ran.exit,
         LString::new(&stdout),
@@ -335,6 +344,17 @@ pub fn compile_lean_ir(
     leanir: FilePath,
     log: Obj,
 ) -> Obj {
+    compile_lean_ir_of(None, [setup, ir, c], lean_path, leanir, log)
+}
+
+/// [`compile_lean_ir`]; `given` is what the setup file says, where there's none ([`setup_given`]).
+pub(crate) fn compile_lean_ir_of(
+    given: Option<&Setup>,
+    [setup, ir, c]: [FilePath; 3],
+    lean_path: List<FilePath>,
+    leanir: FilePath,
+    log: Obj,
+) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &ir)?;
         create_parent_dirs(log, &c)?;
@@ -343,7 +363,15 @@ pub fn compile_lean_ir(
             vec![s(&setup), s(&ir), s(&c)],
             vec![("LEAN_PATH", search_path_string(&lean_path))],
         );
-        unit(proc_in(log, &args, false, &LOption::none()))
+        let made = crate::util::elog::with_log_error_pos(log, |log| {
+            log.push(TRACE, &cmd_log(&args));
+            let out = apart(log, &args, given)?;
+            has_ended(log, &args, &out, INFO)
+        });
+        if let (Err(_), Some(given)) = (&made, given) {
+            given.stays();
+        }
+        unit(made)
     })
 }
 
@@ -796,19 +824,51 @@ pub(crate) fn setup_text(setup: &Obj, for_a_pack: bool) -> LString {
     }
 }
 
-/// The module setup `setup` written to `file` ([`setup_text`]): what was written.
-pub(crate) fn write_setup(
+/// The module setup `setup`, which `lean` or `leanir` is given as the file `file`: that file where the modules are Lean's files, and where it's `asked` for; none where they're packs (spec
+/// 017 FR102). What's there by that name then is an earlier build's, stock Lake's or that of a command that didn't end well, and goes.
+pub(crate) fn setup_given(
     file: &FilePath,
     setup: &Obj,
-    for_a_pack: bool,
-) -> Result<LString, lean_types::init::system::io_error::Error> {
+    asked: bool,
+) -> Result<Option<Setup>, lean_types::init::system::io_error::Error> {
+    let for_a_pack = crate::build::native_slean::enabled();
     let text = setup_text(setup, for_a_pack);
+    let name = s(file);
     // (what a build that was stopped just then has left goes with an hour, as a pack's does)
-    let at = file.to_string();
-    if let Some(dir) = std::path::Path::new(at.as_str()).parent() {
+    if let Some(dir) = Path::new(&name).parent() {
         super::native_slean::clear_once(dir);
     }
-    crate::util::io::write_text(file, &text).map(|()| text)
+    if asked || !for_a_pack {
+        return crate::util::io::write_text(file, &text).map(|()| None);
+    }
+    crate::build::module_imports::clear_away(Path::new(&name))
+        .map_err(|e| IoError::user_error(LString::new(&format!("{name}: {e}"))))?;
+    Ok(Some(Setup::new(text.as_str(), &name)))
+}
+
+/// Runs the command `args`, which is in the log already, in a process of its own, with the setup that it reads.
+fn apart(
+    log: &mut Log,
+    args: &SpawnArgs,
+    setup: Option<&Setup>,
+) -> Result<lean_types::init::system::io::Output, Failed> {
+    let nothing = LOption::none();
+    let Some(setup) = setup else {
+        return crate::util::proc::raw_proc_in(log, args, true, &nothing);
+    };
+    let its: Vec<String> = args.args().iter().map(|a| a.as_str().into()).collect();
+    let its = setup.for_another_process(&its);
+    let its = its.map_err(|e| log.error(&format!("{}: {e}", setup.name())))?;
+    let its = its.iter().map(|a| LString::new(a)).collect();
+    let args = args.clone().with_args(LArray::from_vec(its));
+    let out = crate::util::proc::raw_proc_in(log, &args, true, &nothing)?;
+    let of_it = |text: &LString| LString::new(&setup.said(text.as_str().to_string()));
+    let (stdout, stderr) = (of_it(out.stdout()), of_it(out.stderr()));
+    Ok(lean_types::init::system::io::Output::mk(
+        out.exit_code(),
+        stdout,
+        stderr,
+    ))
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -831,7 +891,7 @@ pub fn compile_lean_module(
     log: Obj,
 ) -> Obj {
     let of = (lean_file, rel_lean_file, setup, setup_file, arts);
-    compile_lean_module_at(of, lean_args, lean_path, lean, None, None, log)
+    compile_lean_module_at(of, lean_args, lean_path, lean, None, log)
 }
 
 /// spec 031 FR151: what this `lean`, with these arguments and variables, has said by now, in a run ahead of its turn, whose module lies where [`Making`] says.
@@ -908,8 +968,16 @@ pub(crate) fn command_of(
     Command { args, files, env }
 }
 
-/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place. Where `ahead` has it already it isn't made
-/// once more.
+/// What Lake has for a module that it makes itself.
+#[derive(Default)]
+pub(crate) struct ByLake<'a> {
+    /// spec 017 FR88: its pack is written as this says, and the caller puts it in place.
+    pub(crate) making: Option<&'a crate::build::native_slean::Making>,
+    /// Where this has it already it isn't run once more.
+    pub(crate) ahead: Option<Ahead<'a>>,
+}
+
+/// [`compile_lean_module`], with what Lake has for a module of its own (`by_lake`). (None: a lakefile calls it, and finds the setup file there as with stock Lake.)
 pub(crate) fn compile_lean_module_at(
     (lean_file, rel_lean_file, setup, setup_file, arts): (
         FilePath,
@@ -921,10 +989,11 @@ pub(crate) fn compile_lean_module_at(
     lean_args: LArray<LString>,
     lean_path: List<FilePath>,
     lean: FilePath,
-    making: Option<&crate::build::native_slean::Making>,
-    ahead: Option<Ahead<'_>>,
+    by_lake: Option<ByLake<'_>>,
     log: Obj,
 ) -> Obj {
+    let asked = by_lake.is_none();
+    let ByLake { making, ahead } = by_lake.unwrap_or_default();
     run(log, |log| {
         let art = |i: usize| artifact_path(&arts, i);
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
@@ -938,9 +1007,8 @@ pub(crate) fn compile_lean_module_at(
                     &setup_file,
                     &slean_base::part::Part::LEVELS,
                 );
-                // spec 017 FR77: the setup file is replaced as a whole, since the `lean` of another build may be about to read it; and what a pack says that's
-                // there by now is another build's.
-                let setup = std::path::PathBuf::from(s(&setup_file));
+                // (the setup file goes below. And spec 017 FR77: what a pack says that's there by now is another build's.)
+                let setup = PathBuf::from(s(&setup_file));
                 for f in left.into_iter().filter(|f| *f != setup) {
                     crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
@@ -957,13 +1025,14 @@ pub(crate) fn compile_lean_module_at(
             create_parent_dirs(log, file)?;
         }
         let sc = setup.as_obj().ctor().expect("a ModuleSetup");
-        // (a run for the C alone, too, whose module may be in a pack: the module stays slean's)
-        let signed = native || (art(1).is_none() && crate::build::native_slean::enabled());
-        let wrote = log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
-        if let Some(making) = making {
-            making.has_setup(wrote.as_str());
+        let given = log
+            .io(setup_given(&setup_file, setup.as_obj(), asked))?
+            .map(Arc::new);
+        if let (Some(making), Some(given)) = (making, &given) {
+            making.has_setup(given);
         }
-        crate::util::elog::with_log_error_pos(log, |log| {
+        let given = given.as_deref();
+        let made = crate::util::elog::with_log_error_pos(log, |log| {
             // spec 031 FR147
             let imports = slean_rt::containers::tree_map::raw::size(sc.field(3));
             let imports = imports.low_u64();
@@ -971,6 +1040,7 @@ pub(crate) fn compile_lean_module_at(
                 making.is_run_by((&s(&lean), &args, &env), imports);
             }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
+            log.push(TRACE, &cmd_log(&spawn_args));
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
             // spec 031 FR115: its process slot goes first to the module the longest chain of
@@ -981,22 +1051,13 @@ pub(crate) fn compile_lean_module_at(
             let priority = crate::build::lake_workers::schedule::priority(&module);
             let ran = || {
                 let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
-                ahead.or_else(|| worker_output(&s(&lean), &args, &env))
+                ahead.or_else(|| worker_output(&s(&lean), &args, &env, given))
             };
             let out =
                 crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
-                    Some(out) => {
-                        log.push(
-                            crate::util::elog::TRACE,
-                            &crate::util::proc::cmd_log(&spawn_args),
-                        );
-                        Ok(out)
-                    }
+                    Some(out) => Ok(out),
                     None => {
-                        let run = || {
-                            let nothing = LOption::none();
-                            crate::util::proc::raw_proc_in(log, &spawn_args, false, &nothing)
-                        };
+                        let run = || apart(log, &spawn_args, given);
                         crate::build::lake_workers::with_imports(imports, run)
                     }
                 })?;
@@ -1019,7 +1080,11 @@ pub(crate) fn compile_lean_module_at(
             } else {
                 Ok(Obj::boxed(0))
             }
-        })
+        });
+        if let (Err(_), Some(given)) = (&made, given) {
+            given.stays();
+        }
+        made
     })
 }
 
@@ -1085,11 +1150,11 @@ pub(crate) fn run_again(
         .map(|(name, value)| (name.as_str(), value.clone()))
         .collect();
     let mut log = Log::of(LArray::<Obj>::new().into_obj());
-    let in_a_worker = || worker_output(lean, args, &env);
+    let setup = making.setup();
+    let in_a_worker = || worker_output(lean, args, &env, setup);
     let out = (!alone).then(in_a_worker).flatten().or_else(|| {
         let spawn_args = spawn(lean, args.to_vec(), env.clone());
-        let nothing = LOption::none();
-        let run = || crate::util::proc::raw_proc_in(&mut log, &spawn_args, true, &nothing);
+        let run = || apart(&mut log, &spawn_args, setup);
         crate::build::lake_workers::with_imports(imports, run).ok()
     })?;
     say_what_lean_said(&mut log, &out, rel_lean_file);

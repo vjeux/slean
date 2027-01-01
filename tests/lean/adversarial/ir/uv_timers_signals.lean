@@ -46,20 +46,21 @@ def main : IO Unit := do
   t.cancel
   IO.println s!"cancelled: {← st p}, next: {← within 20 (← t.next)}"
   t.stop
-  let t ← Timer.mk 30 false
+  -- (the loop counts from when it last looked at the clock, which may be some time ago on a busy machine: stock Lean's timer of 30 ms came within 25 there)
+  let t ← Timer.mk 300 false
   let _ ← t.next
   t.cancel
   let t0 ← now
   let p ← t.next
-  IO.println s!"started again after a cancel: {← within 2000 p} {decide ((← now) - t0 ≥ 25)}"
+  IO.println s!"started again after a cancel: {← within 2000 p} {decide ((← now) - t0 ≥ 100)}"
   -- reset before a start does nothing; after one, starts over
-  let t ← Timer.mk 60 false
+  let t ← Timer.mk 1000 false
   t.reset
   let t0 ← now
   let p ← t.next
-  IO.sleep 30
+  IO.sleep 300
   t.reset
-  IO.println s!"reset: {← within 2000 p} {decide ((← now) - t0 ≥ 85)}"
+  IO.println s!"reset: {← within 2000 p} {decide ((← now) - t0 ≥ 1150)}"
   -- a repeating one
   for timeout in [0, 7] do
     let t ← Timer.mk timeout true

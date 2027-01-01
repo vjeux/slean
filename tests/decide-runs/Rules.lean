@@ -118,6 +118,11 @@ def inductOf : Nat → Expr → Name
   | n + 1, .forallE _ _ b _ => inductOf n b
   | _, _ => .anonymous
 
+/-- `Quot.lift`'s rule by its declared type: `fun α r β f h a => f a`. -/
+def quotSide : Nat → Expr → Expr
+  | n + 1, .forallE x t b i => .lam x t (quotSide n b) i
+  | _, _ => .lam `a (.bvar 4) (.app (.bvar 2) (.bvar 0)) .default
+
 /-- All that a term leads to is looked up, in the kernel's own table: before Lean 4.35 `Environment.find?` finds nothing that was put in by hand (`addRaw`). -/
 partial def meet (env : Environment) : List (Nat × Nat) → M Unit
   | [] => return
@@ -137,7 +142,13 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
           let all ← t.ctors.mapM name
           modify fun s => { s with firsts := s.firsts.insert c d, ctorsOf := s.ctorsOf.insert c all }
           more := all.map (·, l) ++ more
-      | .quotInfo _ => modify fun s => { s with quots := s.quots.insert c }
+      | .quotInfo q =>
+        let quot ← name ``Quot
+        let mk ← name ``Quot.mk
+        match q.kind with
+        | .ctor => modify fun s => { s with ctors := s.ctors.insert c (quot, 2, 1) }
+        | .lift => modify fun s => { s with recs := s.recs.insert c { params := 2, motives := 1, minors := 2, indices := 0, k := false, of := quot, rules := [(mk, 1)] } }
+        | _ => modify fun s => { s with quots := s.quots.insert c }
       | .recInfo v =>
         let rules ← v.rules.mapM fun ru => return (← name ru.ctor, ru.nfields)
         let ofName := inductOf v.getMajorIdx v.type
@@ -155,6 +166,9 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
           let v ← at_ d.value
           modify fun s => { s with values := s.values.insert (c, l) v }
           more := parts v more
+        | .quotInfo q => if q.kind matches .lift then
+          let t ← at_ (quotSide 5 i.type)
+          modify fun s => { s with sides := s.sides.insert (c, 0, l) t }
         | .recInfo v =>
           for (ru, j) in v.rules.zipIdx do
             let t ← at_ ru.rhs
@@ -181,6 +195,7 @@ def Tab.world (s : Tab) : World String where
   bool b := (s.nameOf[if b then ``Bool.true else ``Bool.false]?).getD 0
   text k := s.texts[k]?
   quot c := s.quots.contains c
+  quotient := (s.nameOf[``Quot]?).getD s.names.size
   type c l := s.types[(c, l)]?
   firstCtor c := s.firsts[c]?
   isZero l := match s.levels[l]? with
@@ -196,12 +211,13 @@ def chance (n : Nat) : R Bool := return (← upTo 100) < n
 
 /-- The types that the terms are made of. -/
 inductive S where
-  | bool | t | n | p2 | nat | list | one | iaa | iab | r | fn (a b : S)
+  | bool | t | n | p2 | nat | list | one | iaa | iab | r | quot | quotR | fn (a b : S)
   deriving BEq, Inhabited, Repr
 
 def c (n : Name) (ls : List Level := []) : Expr := .const n ls
 def S.ex : S → Expr
   | .bool => c ``Bool | .t => c `V.T | .n => c `V.N | .p2 => c `V.P2 | .nat => c ``Nat | .list => .app (c `V.L [0]) (c ``Bool) | .one => c `V.One
+  | .quot => mkApp2 (c ``Quot [1]) (c `V.T) (c `V.never) | .quotR => mkApp2 (c ``Quot [0]) (c `V.R) (c `V.neverR)
   | .r => c `V.R | .iaa => mkApp2 (c `V.I) (c `V.T.a) (c `V.T.a) | .iab => mkApp2 (c `V.I) (c `V.T.a) (c `V.T.b)
   | .fn a b => .forallE `x a.ex b.ex .default
 
@@ -218,15 +234,18 @@ def heads : S → List (Expr × List S)
   | .iaa => [(c `V.paa, []), (.app (c `V.I.mk) (c `V.T.a), [])]
   | .iab => [(c `V.pab, [])]
   | .r => [(c `V.r, []), (c `V.r1, []), (c `V.r2, []), (c `V.rt, []), (c `V.rt1, []), (c `V.R.mk, []), (c `V.rOf, [.t])]
+  | .quot => [(mkApp2 (c ``Quot.mk [1]) (c `V.T) (c `V.never), [.t]), (mkApp2 (c ``Quot.mk [1]) (c `V.T) (c `V.never), [.t]), (c `V.quotOf, [.t]), (c `V.quotA, []), (c `V.anyQuot, []),
+      (c `V.quotMap, [.fn .bool .t, .quot])]
+  | .quotR => [(mkApp2 (c ``Quot.mk [0]) (c `V.R) (c `V.neverR), [.r]), (.app (mkApp2 (c ``Quot.mk [0]) (c `V.R) (c `V.neverR)) (c `V.rt), []), (c `V.anyQuotR, [])]
   | .fn .bool .bool => [(c `V.not, []), (c `V.f, [])]
   | .fn .bool .t => [(c `V.const, [.t])]
   | .fn _ _ => []
 
-def small : List S := [.bool, .bool, .t, .n, .p2, .nat, .list, .one, .iaa, .fn .bool .bool, .fn .t .bool, .fn .bool .t]
+def small : List S := [.bool, .bool, .t, .n, .p2, .nat, .list, .one, .iaa, .quot, .quotR, .fn .bool .bool, .fn .t .bool, .fn .bool .t]
 
 /-- Proofs whose types a recursor of `K`'s kind may be asked for. -/
 def proofs : List (Expr × List S) := [(c `V.paa, []), (c `V.pbb, []), (c `V.pab, []), (c `V.jt, []), (c `V.jf, []), (c `V.k, []), (c `V.three, []), (c `V.four, []), (c `V.qrr, []), (c `V.qrs, []),
-  (c `V.qst, []), (c `V.qmt, []), (c `V.qtm, []), (c `V.qoo, []), (c `V.pall, [.t]), (c `V.nall, [.nat]), (c `V.pd, []), (c `V.pba, []), (c `V.pbb1, []), (c `V.jof, [.bool]), (c `V.joft, [.t]),
+  (c `V.qst, []), (c `V.qmt, []), (c `V.qtm, []), (c `V.qoo, []), (c `V.pall, [.t]), (c `V.nall, [.nat]), (c `V.pd, []), (c `V.pba, []), (c `V.pbb1, []), (c `V.jof, [.bool]), (c `V.joft, [.t]), (c `V.jofq, [.quot]), (c `V.qqrr, []), (c `V.qqrs, []), (c `V.qqra, []), (c `V.QQ.mk, [.quotR]),
   (c `V.jisA, []), (c `V.jisB, []), (c `V.pas, [.t]), (c `V.three', []), (c `V.I.mk, [.t]), (c `V.J.mk, []), (c `V.K.mk, []), (c `V.Num.mk, []), (c `V.Q.mk, [.r]), (c `V.r, []), (c `V.r1, []), (c `V.rt, []),
   (c `V.fq0, []), (c `V.fq1, []), (c `V.fq2, []), (c `V.fi0, []), (c `V.fi1, []), (c `V.fj0, []), (c `V.fj1, [])]
 
@@ -249,7 +268,18 @@ partial def gen (fuel : Nat) (vs : List S) (want : S) : R Expr := do
     return as.foldr (fun a r => .lam `x a.ex r .default) r
   let motive (a : S) : Expr := .lam `x a.ex s.ex .default
   let u : List Level := [1]
-  match ← upTo (if s == .bool then 28 else 20) with
+  let which ← upTo (if s == .bool then 31 else 23)
+  match if s == .bool || which < 20 then which else which + 8 with
+  | 28 | 29 | 30 =>
+    -- what a quotient was made of, given to a function; now and then a quotient with an argument more, or a field of it
+    let ofProofs := which % 3 == 0
+    let (of, ty, u, made, r, h) : S × Expr × Level × S × Name × Name := if ofProofs then (.quotR, c `V.R, 0, .r, `V.neverR, `V.sameR) else (.quot, c `V.T, 1, .t, `V.never, `V.same)
+    let v : Level := match s with | .r | .iaa | .iab | .quotR => 0 | _ => 1
+    let q ← go of
+    let q ← if ← chance 6 then pure (.app q (← go made)) else pure q
+    if ← chance 6 then return .proj ``Quot 0 q
+    let f ← under [made] s
+    return mkAppN (c ``Quot.lift [u, v]) #[ty, c r, s.ex, f, mkApp2 (c h [v]) s.ex f, q]
   | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 =>
     -- a recursor of `K`'s kind on a proof, whose indices the proof has or hasn't
     let (h, as) ← oneOf proofs
@@ -257,10 +287,10 @@ partial def gen (fuel : Nat) (vs : List S) (want : S) : R Expr := do
     let p ← if ← chance 10 then pure (.mdata {} p) else pure p
     let sort (n : Name) : R (List S × Name) := pure (match n with
       | `V.fq0 | `V.fq1 | `V.fq2 => ([.r, .r], `V.onQ) | `V.fj0 | `V.fj1 => ([.bool], `V.onJ)
-      | `V.jt | `V.jf | `V.jof | `V.joft | `V.jisA | `V.jisB | `V.J.mk => ([.bool], `V.onJ) | `V.k | `V.K.mk => ([], `V.onK)
+      | `V.jt | `V.jf | `V.jof | `V.joft | `V.jofq | `V.jisA | `V.jisB | `V.J.mk => ([.bool], `V.onJ) | `V.k | `V.K.mk => ([], `V.onK)
       | `V.three | `V.four | `V.nall | `V.three' | `V.Num.mk => ([.nat], `V.onNum) | `V.qrr | `V.qrs | `V.qst | `V.qmt | `V.qtm | `V.qoo | `V.Q.mk => ([.r, .r], `V.onQ)
-      | `V.r | `V.r1 | `V.rt => ([], `V.onR) | _ => ([.t, .t], `V.onI))
-    let other ← if ← chance 12 then oneOf [`V.jt, `V.paa, `V.k, `V.three, `V.qrr, `V.r] else pure h.constName!
+      | `V.qqrr | `V.qqrs | `V.qqra | `V.QQ.mk => ([.quotR, .quotR], `V.onQQ) | `V.r | `V.r1 | `V.rt => ([], `V.onR) | _ => ([.t, .t], `V.onI))
+    let other ← if ← chance 12 then oneOf [`V.jt, `V.paa, `V.k, `V.three, `V.qrr, `V.r, `V.qqrr] else pure h.constName!
     let (its, on) ← sort other
     return mkAppN (c on) ((← its.mapM go) ++ [p, ← go s]).toArray
   | 0 | 1 | 2 => let a ← oneOf small; return .app (← under [a] s) (← go a)
@@ -581,6 +611,9 @@ structure Case where
 
 def isT (a : List Expr) : Expr := mkAppN (c `V.T.rec [1]) (lam (c `V.T) (c ``Bool) :: a).toArray
 def onType (n : Name) (as : List Expr) : Expr := mkAppN (c n) as.toArray
+/-- `Quot.mk` with these arguments behind the relation, and whether a quotient was made of `V.T.a`. -/
+def quotOf (as : List Expr) : Expr := mkAppN (c ``Quot.mk [1]) (c `V.T :: c `V.never :: as).toArray
+def onQuot (q : Expr) : Expr := mkAppN (c ``Quot.lift [1, 1]) #[c `V.T, c `V.never, c ``Bool, c `V.isA, mkApp2 (c `V.same [1]) (c ``Bool) (c `V.isA), q]
 def on (n : Name) (f : ConstantInfo → ConstantInfo) (i : ConstantInfo) : ConstantInfo := if i.name == n then f i else i
 def says (n : Name) (type : Expr) : ConstantInfo → ConstantInfo := on n fun _ => .axiomInfo { name := n, levelParams := [], type, isUnsafe := false }
 def defines (n : Name) (value : Expr) : ConstantInfo → ConstantInfo := on n fun i => .defnInfo { name := n, levelParams := [], type := i.type, value, hints := .regular 1, safety := .safe }
@@ -601,6 +634,8 @@ def cases : List Case :=
   [{ cond := .closed, what := "a step under a binder, whose argument is that binder's variable", term := lam t (.app (lam t (lam t (.bvar 1))) (.bvar 0)) },
    { cond := .closedAfter, what := "a definition whose value is a loose variable, under a binder", change := defines `V.ab (.bvar 0), term := lam t (c `V.ab) },
    { cond := .itsStructure, what := "a field of another structure", term := .proj `V.One 0 (mkApp2 (c `V.P2.mk) a yes) },
+   { cond := .noQuotient, what := "a field of a quotient", term := .proj ``Quot 0 (quotOf [a]) },
+   { cond := .quotientsArguments, what := "a quotient with an argument more", term := onQuot (quotOf [b, a]) },
    { cond := .aConstructor, what := "a rule for a name that's a definition's", change := defines `V.T.a b, term := isT [yes, no, no, a] },
    { cond := .computed, what := "a rule for the successor of a number that nobody can compute: the kernel computes that first", change := defines `V.P2.mk (.bvar 0),
      term := mkAppN (c `V.natRec [1]) #[lam (c ``Nat) (c ``Bool), yes, lam (c ``Nat) (lam (c ``Bool) no),

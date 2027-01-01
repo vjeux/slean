@@ -471,9 +471,10 @@ fn case() {
                 .collect();
             sleep(if no_desk { 3000 } else { 0 });
             let urgent = std::thread::spawn(|| {
+                let from = Instant::now();
                 for _ in 0..8000 {
-                    drop(later(Kind::ranked(1000), || sleep(1)));
-                    sleep(1);
+                    drop(later(Kind::ranked(1000), move || nap(from, 1)));
+                    nap(from, 1);
                 }
             });
             let done = Arc::new(AtomicUsize::new(0));
@@ -973,9 +974,10 @@ fn case() {
                 sleep(5);
             }
             let urgent = std::thread::spawn(|| {
+                let from = Instant::now();
                 for _ in 0..8000 {
-                    drop(later(Kind::ranked(1000), || sleep(1)));
-                    sleep(1);
+                    drop(later(Kind::ranked(1000), move || nap(from, 1)));
+                    nap(from, 1);
                 }
             });
             holds.store(false, SeqCst);

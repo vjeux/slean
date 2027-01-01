@@ -1168,6 +1168,23 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// Whether the test `test` (its full name) goes on: it does in a process of its own, where no other test starts programs. In the tests' own process that one has run when this is false.
+    pub(crate) fn goes_on_alone(test: &str) -> bool {
+        const ALONE: &str = "THIS_TEST_ALONE";
+        if std::env::var_os(ALONE).is_some() {
+            return true;
+        }
+        let mut its = std::process::Command::new(std::env::current_exe().unwrap());
+        let its = its
+            .args(["--exact", test])
+            .env(ALONE, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&its.stdout);
+        assert!(its.status.success() && said.contains("1 passed"), "{its:?}");
+        false
+    }
+
     /// spec 044 FR51: what a program on Windows is given for its variables is in the order in which Windows looks for them, whatever order they came in; of two names that are one to it the first stays first.
     #[test]
     #[cfg(windows)]

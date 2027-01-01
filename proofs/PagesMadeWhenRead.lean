@@ -143,7 +143,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1bb711d6` |
 | `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `859f3405` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
-| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `b6b66ee8` |
+| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `8bf2edf7` |
 | `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `491de1da` |
 | the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `2ff84fb4` |
 | the page that nobody can ever read: `Layout.Has.never` | `engines/slean-pages/src/memory.rs` `Memory::never` | `d782847d` |
@@ -193,11 +193,13 @@ order, so somebody else can read one page of a range while another one is still 
 | our handler is the first one | `engines/slean-os/src/late.rs` `may_begin` | `fa22f60b` |
 | `Objects.counts` `inc` | `engines/slean-rt-core/src/lean_inline.rs` `lean_inc_ref_n` | `b126958a` |
 | `Objects.counts` `inc` | `engines/slean-rt-core/src/object.rs` `lean_inc_ref_huge_n` | `305338a2` |
-| `Objects.counts` `inc` | `engines/slean-ir/src/jit/mod.rs` `emit_inc` | `aead4f33` |
+| `Objects.counts` `inc` | `engines/slean-ir/src/jit/mod.rs` `emit_inc` | `cc7263fe` |
+| `Objects.counts` `inc`, `dec`: nothing, if it's 0 | `engines/slean-ir/src/jit/mod.rs` `count_of` | `6291f1f9` |
 | `Objects.counts` `dec` | `engines/slean-rt-core/src/lean_inline.rs` `lean_dec_ref` | `bf34eb21` |
 | `Objects.counts` `dec`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_dec_ref_cold` | `18dc366b` |
 | `Objects.counts` `dec`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `dec_todo` | `a6786184` |
-| `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_dec` | `5b851bfc` |
+| `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_one_less` | `592b679d` |
+| `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_dec` | `6259c8f1` |
 | `Objects.unstuck` | `engines/slean-rt-core/src/lean_inline.rs` `lean_is_unstuck_mt` | `3c201712` |
 | `Objects.unshared` | `engines/slean-rt-core/src/object.rs` `is_unshared` | `fb817f99` |
 | `Objects.counts` `persistent`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `bd75d4e1` |

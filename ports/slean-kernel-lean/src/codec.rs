@@ -376,6 +376,11 @@ impl BigFields {
         Some(i)
     }
 
+    /// Whether there's none.
+    pub fn is_empty(&self) -> bool {
+        self.numbers.is_empty()
+    }
+
     /// The `k`th.
     pub fn number(&self, k: u32) -> Option<Nat> {
         self.numbers.get(k as usize).map(|n| n.get().clone())

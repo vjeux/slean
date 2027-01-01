@@ -134,7 +134,7 @@ impl Translator<'_, '_> {
         let Some(f) = self.jit.computed(name_of(self.self_id)) else {
             return Ok(());
         };
-        if let Some((d, _)) = &self.jit.judged {
+        if let Some(super::Defined { judged: d, .. }) = &self.jit.now {
             f.fits(&**d.decl())?;
         }
         let params = self.params.clone();

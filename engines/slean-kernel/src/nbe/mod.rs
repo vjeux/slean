@@ -762,6 +762,8 @@ pub(crate) struct Vk<
     left: Option<closed::Left>,
     /// The rules' machine at work on it, while the check is made again.
     beside: Option<Box<closed::Beside>>,
+    /// This session's constants that the rules' machine takes for something else than they are ([`crate::rules::World::made`]).
+    made_for_the_rules: FxHashMap<NameId, &'a ConstantInfo>,
     /// Tests: how many checks the rules' answer has decided.
     #[cfg(test)]
     by_the_rules: u32,
@@ -1149,6 +1151,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             may_leave: false,
             left: None,
             beside: None,
+            made_for_the_rules: FxHashMap::default(),
             #[cfg(test)]
             by_the_rules: 0,
             asks_apart: false,
@@ -1289,6 +1292,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.keys.clear();
         self.syntax_data.clear();
         self.loaded.clear();
+        self.made_for_the_rules.clear();
         // The overlay's ids are handed out again from the first.
         self.support_local.clear();
         self.wide_sets.clear();

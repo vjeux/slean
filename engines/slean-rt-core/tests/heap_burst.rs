@@ -9,19 +9,18 @@ use slean_rt_core::alloc::{after_declaration, alloc_small, free_small, pool_rese
 use slean_test_env::in_memory;
 
 /// Allocates `mib` MiB of 64-byte blocks, each written so that its page is resident, then frees
-/// them all.
-fn burst(mib: usize) {
-    let n = mib * 1024 * 1024 / 64;
-    let mut blocks: Vec<usize> = Vec::with_capacity(n);
-    for _ in 0..n {
+/// them all. `list` has room for them.
+fn burst(list: &mut [usize], mib: usize) {
+    let blocks = &mut list[..mib * 1024 * 1024 / 64];
+    for place in &mut *blocks {
         // SAFETY: a fresh 64-byte block, written so that its page is resident.
         unsafe {
             let p = alloc_small(64) as *mut u8;
             p.write_bytes(1, 64);
-            blocks.push(p as usize);
+            *place = p as usize;
         }
     }
-    for p in blocks {
+    for &mut p in blocks {
         // SAFETY: allocated above, freed once.
         unsafe { free_small(p as *mut slean_rt_core::lean::lean_object) };
     }
@@ -34,9 +33,11 @@ fn burst(mib: usize) {
 fn a_bursts_memory_goes_back_after_its_declaration() {
     std::thread::spawn(|| {
         let reserve = pool_reserve_segments() * (4 << 20);
+        // (it's there, each page of it, from before the first look to behind the last one: macOS 26 keeps what's freed of the C library's)
+        let mut list = vec![1; (256 << 20) / 64];
         // a small declaration: 8 MiB, under the 16 MiB burst size
         let base = in_memory();
-        burst(8);
+        burst(&mut list, 8);
         after_declaration();
         let small = in_memory().saturating_sub(base);
         assert!(
@@ -46,7 +47,7 @@ fn a_bursts_memory_goes_back_after_its_declaration() {
         );
         // a burst: 256 MiB
         let base = in_memory();
-        burst(256);
+        burst(&mut list, 256);
         let peak = in_memory().saturating_sub(base);
         assert!(
             peak >= 200 << 20,

@@ -160,6 +160,16 @@ noncomputable def len {α : Type u} {n : Nat} (v : Vec α n) : Nat := Vec.rec (m
 noncomputable def places (v : Vec Nat 3) : Nat := Vec.rec (motive := fun _ _ => Nat) 0 (fun {n} a _ r => Nat.add (Nat.mul 10 r) (Nat.add n a)) v
 noncomputable def handed (f : (n : Nat) → Vec Nat n → Nat) : Nat := Nat.add (f 3 v3) (f 0 .nil)
 
+/-! Quotients: `Quot.lift f h (Quot.mk r a)` is `f a`. -/
+def QN : Type := Quot (@Eq Nat)
+def qn (n : Nat) : QN := Quot.mk _ n
+def QN.get (q : QN) : Nat := Quot.lift (fun n => n) (fun _ _ h => h) q
+def QN.map (f : Nat → Nat) (q : QN) : QN := Quot.lift (fun n => qn (f n)) (fun _ _ h => congrArg (fun n => qn (f n)) h) q
+def QN.add (q : QN) (n : Nat) : Nat := Quot.lift (β := Nat → Nat) (fun n m => Nat.add (Nat.mul 10 n) m) (fun _ _ h => congrArg (fun n m => Nat.add (Nat.mul 10 n) m) h) q n
+/-- Both of them handed on as functions. -/
+def ofQ (mk : Nat → QN) (get : QN → Nat) : Nat := Nat.add (get (mk 4)) ((Lst.cons 1 (.cons 2 .nil)).map (fun n => get (mk n)) |>.sum 0)
+axiom anyQ : QN
+
 namespace Yes
 def sum := Nat.beq (sums (upto 100 .nil)) 9900
 def map := Nat.beq (((upto 4 .nil).map (three 1 2)).sum 0) 486
@@ -215,6 +225,13 @@ noncomputable def zero := AtZero.rec (motive := fun _ _ => Bool) true zero0
 noncomputable def conj' := And.rec (motive := fun _ => Bool) (fun _ _ => true) (And.intro number4 number4)
 noncomputable def conj_as_it_stands := And.rec (motive := fun _ => Bool) (fun _ _ => true) conj -- (v4.37: up to v4.36 the kernel can't tell)
 noncomputable def eta := P.rec (motive := fun _ => Bool) (fun _ _ => true) p
+def quotient := Nat.beq (qn 3).get 3
+def quotients := Nat.beq (((qn 3).map (Nat.add 4)).map (Nat.mul 2)).get 14
+def quotient_and_more := Nat.beq ((qn 3).add 5) 35
+def quotients_as_functions := Nat.beq (ofQ (Quot.mk _) (Quot.lift (fun n => n) (fun _ _ h => h))) 7
+def quotients_in_a_list := Nat.beq (((upto 40 .nil).map (fun n => ((qn n).map (Nat.add 1)).get)).sum 0) 820
+/-- (`Quot.rec` changes the type of what it gives, by a proof that two quotients are one.) -/
+def quotient_rec := Quot.rec (motive := fun _ => Bool) (fun n => Nat.beq n 3) (fun a b h => by cases h; rfl) (qn 3)
 end Yes
 namespace No
 def sum := Nat.beq (sums (upto 100 .nil)) 9901
@@ -222,8 +239,10 @@ def again1 := Nat.beq (again (.y 3)) 2021
 def ofE1 := Nat.beq (ofE @E.a) 22
 def before1 := Nat.beq (before 18446744073709551616) 18446744073709551616
 noncomputable def number := Nat.rec (motive := fun _ => Bool) false (fun n _ => Nat.beq n 1208925819614629174706176) 1208925819614629174706176
+def quotient := Nat.beq ((qn 3).map (Nat.add 4)).get 8
 end No
 namespace Neither
+noncomputable def quotient := Nat.beq (anyQ.map (Nat.add 4)).get 8
 noncomputable def number1' := go _ _ number1
 noncomputable def number2' := go _ _ number2
 noncomputable def limbs := go _ _ number7

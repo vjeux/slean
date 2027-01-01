@@ -1,13 +1,11 @@
-//! Unit tests of `slean_lean::reuse::fast`, moved from `src/reuse/fast.rs` (the crate's library has no unit-test
-//! target: spec 004 FR34).
-
-#![allow(unused_imports)]
+//! Unit tests of `slean_reuse::fast` (spec 031 FR99, spec 043).
 
 use slean_base::name;
 use slean_base::names::{Name, NameLit};
-use slean_lean::reuse::fast::*;
+use slean_lean::reuse::shift::{Edit, Moved, edit, line_shift};
 use slean_record::{ConstPart, Fp, Read, Recording};
-use std::collections::{HashMap, HashSet};
+use slean_reuse::fast::*;
+use std::collections::HashSet;
 
 mod tests {
     use super::*;

@@ -299,10 +299,7 @@ pub fn noted_between(
 }
 
 /// The uses that one of the states `a` and `b` has alone, by their keys. `None` where one has no key.
-pub(crate) fn in_one_alone(
-    a: &Obj,
-    b: &Obj,
-) -> Option<std::collections::HashSet<slean_record::Fp>> {
+pub fn in_one_alone(a: &Obj, b: &Obj) -> Option<std::collections::HashSet<slean_record::Fp>> {
     type Keys = std::collections::HashSet<slean_record::Fp>;
     let keys = |s: &Obj| uses_in(s).iter().map(key_of).collect::<Option<Keys>>();
     Some(&keys(a)? ^ &keys(b)?)
