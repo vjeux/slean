@@ -171,6 +171,8 @@ pub enum Read {
     AuxNames,
     /// The info trees that the command made, in what its linters did: nobody has those of a command that's given back out of a module's file.
     InfoTrees,
+    /// What the stateful linters of the command before left for this one's.
+    LinterStates,
     /// The environment's own fields, by loads of a program's own: as whoever makes another environment of it by himself has to, of which no journal of it has a step then.
     Whole,
     /// A file read through I/O.
@@ -272,6 +274,7 @@ impl Read {
             Read::OwnBranch { ext, of } => put(23, &[ext, of]),
             Read::AuxNames => put(24, &[]),
             Read::InfoTrees => put(25, &[]),
+            Read::LinterStates => put(27, &[]),
             Read::Whole => put(26, &[]),
         }
     }
@@ -348,6 +351,7 @@ impl Read {
             },
             24 => Read::AuxNames,
             25 => Read::InfoTrees,
+            27 => Read::LinterStates,
             26 => Read::Whole,
             _ => return None,
         })

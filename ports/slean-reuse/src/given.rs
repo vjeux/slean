@@ -128,6 +128,8 @@ struct Done {
     /// What it found.
     stand: Stand,
     contexts: Shared<TreeSet<Name>>,
+    /// What the stateful linters of the commands above hand on.
+    handed: Shared<States>,
     /// Its environment's journal.
     list: Option<Shared<Obj>>,
     /// Where it was given back: which one it was, how many lines further down it stands now, and what was done again for what it says.
@@ -218,6 +220,59 @@ impl Asks {
         }
         is_so
     }
+}
+
+/// What the stateful linters of the command above have left, as a command's state holds it.
+type States = lean_types::Option<Task<LArray<Obj>>>;
+
+/// What the stateful linters of a command that's given back hand on.
+enum Hands {
+    /// What they did, or there are none.
+    AsBefore,
+    /// Something else, maybe: all of the command runs, and they say it here.
+    Otherwise(Shared<Promise<LArray<Obj>>>),
+    /// Nobody knows it yet, since those above still run, or others of the command's linters.
+    Later(Handed),
+}
+
+/// What stateful linters were handed and left, to be asked once it's known what they'd be handed now.
+struct Handed {
+    /// Both or none: whether the linters of a command above have left anything.
+    now: Option<(Shared<Task<LArray<Obj>>>, Shared<Obj>)>,
+    left: Shared<LArray<Obj>>,
+    env: Shared<LeanEnvironment>,
+    to: Shared<Promise<LArray<Obj>>>,
+}
+
+impl Handed {
+    fn is_the_same(&self) -> bool {
+        let is = |(now, was): &(Shared<Task<LArray<Obj>>>, Shared<Obj>)| {
+            // (not there where it's asked since nobody goes on)
+            let now = now.get().try_get();
+            now.is_some_and(|now| is_handed(self.env.get(), now, was.get()))
+        };
+        self.now.as_ref().is_none_or(is)
+    }
+
+    /// The next command has what they left.
+    fn goes_on(&self) {
+        lean_types::externs::init::system::promise::resolve(self.left.get().clone(), self.to.get());
+    }
+}
+
+/// Whether the linters of a command on `env` that are handed `now` are handed what they `were`.
+fn is_handed(env: &LeanEnvironment, now: &LArray<Obj>, were: &Obj) -> bool {
+    slean_lean::reuse::lints::handed_in(env, now).is_some_and(|now| same(&now, were))
+}
+
+/// What `states`, whose linters have ended, hand to a command on `env`, as a file has it.
+fn handed_to(states: &States, env: &LeanEnvironment, plain: &mut Plain) -> Content {
+    let Some(its) = states.get() else {
+        return Content::First;
+    };
+    let its = slean_lean::reuse::lints::handed_in(env, its.get());
+    let its = its.filter(|its| plain.is_data(its));
+    its.map_or(Content::Untold, |its| Content::Is(Shared::new(its)))
 }
 
 /// The commands that the module's file has, and what became of them so far.
@@ -545,9 +600,7 @@ pub(crate) fn given(
         told(|told| told.cells = Some(run.cells.clone()));
         let outside = outside();
         if let Some(was) = &mut run.was {
-            let why_none = if slean_lean::reuse::lints::hand_something_on(state.env()) {
-                Some("its linters hand something on from command to command")
-            } else if let Err(why) = outside {
+            let why_none = if let Err(why) = outside {
                 Some(why)
             } else if over(state.env(), file) != was.of.over {
                 Some("the module is given something else")
@@ -575,13 +628,24 @@ pub(crate) fn given(
         match was.given(stx, &place, said, state, text, &run.cells, run.done.len()) {
             Ok((k, by, state)) => {
                 was.now[k] = Some(run.done.len());
-                let (again, asks) = was.runs_again(k, &run.cells, state.env(), run.done.len());
+                let (mut again, mut asks) =
+                    was.runs_again(k, &run.cells, state.env(), run.done.len());
+                let (state, hands) = was.hands_on(k, state, &again);
+                if matches!(hands, Hands::Otherwise(_)) && !matches!(again, Again::All { .. }) {
+                    (again, asks) = (was.all_of(k, &run.cells), None);
+                }
                 was.pass(k + 1);
                 let lines = was.lines_of(k, line, &run.done);
                 let refs = was.of.all[k]
                     .refs
                     .tree(lines, stand.fresh.get(), state.env());
-                its = Some(beside(k, &again, asks, (state, refs), run.last.as_ref()));
+                its = Some(beside(
+                    k,
+                    &again,
+                    (asks, hands),
+                    (state, refs),
+                    run.last.as_ref(),
+                ));
                 is = Some((k, by, again));
             }
             Err(why) => log(&format!("{from} runs: {why}")),
@@ -593,6 +657,7 @@ pub(crate) fn given(
         stx: Shared::new(stx.clone()),
         stand,
         contexts: Shared::new(state.used_quot_ctxts().clone()),
+        handed: Shared::new(state.prev_linter_states().clone()),
         list: kept_list(state.env()).map(Shared::new),
         is,
     });
@@ -701,7 +766,7 @@ pub(crate) fn used_cells(stx: &Syntax, linter: &names::Name, frame: u64) {
 pub(crate) fn speaks(stx: &Syntax) {
     told(|told| told.speak.insert(stx.as_obj().addr()));
     log(
-        "a command runs after all: a linter of it says something, looks at its terms, or finds something else in a reference",
+        "a command runs after all: a linter of it says something, looks at its terms, or finds something else in a reference or from above",
     );
 }
 
@@ -786,10 +851,18 @@ fn over(env: &LeanEnvironment, file: &str) -> Digest {
 fn beside(
     k: usize,
     again: &Again,
-    asks: Option<Asks>,
+    (asks, hands): (Option<Asks>, Hands),
     (state, refs): (CmdState, InfoTree),
     last: Option<&Shared<Task<Obj>>>,
 ) -> Given {
+    let (handed, hands_on) = match hands {
+        Hands::AsBefore => (None, None),
+        Hands::Otherwise(to) => (None, Some(to)),
+        Hands::Later(handed) => {
+            let to = handed.to.clone();
+            (Some(handed), Some(to))
+        }
+    };
     let (beside, runs) = match again {
         Again::All { in_order } => {
             let lints = Lints {
@@ -800,7 +873,7 @@ fn beside(
             let how = format!("all of it runs, in order: {in_order}");
             (Beside::All(lints), how)
         }
-        Again::Linters { names, .. } if names.is_empty() && asks.is_none() => {
+        Again::Linters { names, .. } if names.is_empty() && asks.is_none() && handed.is_none() => {
             (Beside::Nothing, "nothing runs".to_string())
         }
         Again::Linters { names, has_turn } => {
@@ -808,9 +881,35 @@ fn beside(
                 only: Some(names.iter().map(lean_types::names::object).collect()),
                 ..Lints::default()
             };
-            let turn = asks.map(|asks| Turn {
-                after: last.and_then(behind).map(Shared::new),
-                stays: Box::new(move || asks.finds_the_same()),
+            let in_order = asks.is_some();
+            let has_any = in_order || handed.is_some();
+            let turn = has_any.then(|| {
+                let now = handed.as_ref().and_then(|its| its.now.as_ref());
+                let states = now.map(|(now, _)| lean_obj::retype(now.get().clone()));
+                let order = last.filter(|_| in_order).map(|last| last.get().clone());
+                let after = match (order, states) {
+                    (Some(order), Some(states)) => {
+                        Some(slean_lean::reuse::lints::behind(order, states))
+                    }
+                    (order, states) => order.or(states),
+                };
+                // (somebody further up may wait for what one of its linters had left in a cell, and the linters that hand something on for him)
+                let after = match in_order {
+                    true => after.and_then(|after| behind(&Shared::new(after))),
+                    false => after,
+                };
+                Turn {
+                    in_order,
+                    after: after.map(Shared::new),
+                    stays: Box::new(move || {
+                        let is_so = handed.as_ref().is_none_or(Handed::is_the_same)
+                            && asks.as_ref().is_none_or(Asks::finds_the_same);
+                        if is_so && let Some(handed) = &handed {
+                            handed.goes_on();
+                        }
+                        is_so
+                    }),
+                }
             });
             let how = format!("{names:?} run, and others have a turn: {has_turn}");
             (Beside::Linters(linted(&state), lints, turn), how)
@@ -821,6 +920,7 @@ fn beside(
         state,
         beside,
         refs,
+        hands_on,
     }
 }
 
@@ -1234,8 +1334,7 @@ impl Was {
         let is_there = |k: &usize| self.now[*k].is_some();
         let is_used = |cell: Fp| self.used.contains(&cell) || cells.is_written(cell);
         let uses = |name: &names::Name| cells_of(c, name).any(is_used);
-        let in_order = c.linted().any(uses);
-        let whole = (Again::All { in_order }, None);
+        let whole = (self.all_of(k, cells), None);
         if c.says.is_some() || self.sees_otherwise(&c.lint) || !c.refs.others.iter().all(is_there) {
             return whole;
         }
@@ -1243,7 +1342,9 @@ impl Was {
             .filter(|l| self.sees_something_else(l))
             .collect();
         // (one that looks at what the command says of its terms needs the command, and one that uses a cell which others write has to wait for these)
-        if run.iter().any(|l| l.read.trees || uses(&l.name)) {
+        // (and the stateful ones never run alone: another command's are handed what they leave)
+        let needs_it = |l: &Linter| l.read.trees || l.read.handed;
+        if run.iter().any(|l| needs_it(l) || uses(&l.name)) {
             return whole;
         }
         let names: Vec<names::Name> = run.into_iter().map(|l| l.name.clone()).collect();
@@ -1283,6 +1384,69 @@ impl Was {
             number,
         });
         (Again::Linters { names, has_turn }, asks)
+    }
+
+    /// All of the command `k`, for what it says.
+    fn all_of(&self, k: usize, cells: &Cells) -> Again {
+        let c = &self.of.all[k];
+        let is_used = |cell: Fp| self.used.contains(&cell) || cells.is_written(cell);
+        let uses = |name: &names::Name| cells_of(c, name).any(is_used);
+        let in_order = c.linted().any(uses);
+        Again::All { in_order }
+    }
+
+    /// The state that the command `k` leaves, with what its stateful linters hand on, where `again` is what runs again of it. (`state` has what those of the command above do.)
+    ///
+    /// They hand on what they did if they're handed what they were, and nothing else that they read is otherwise. They look at what the command and its other linters have said, too, which
+    /// no recording tells: so none of these may say anything else, either.
+    fn hands_on(&self, k: usize, state: CmdState, again: &Again) -> (CmdState, Hands) {
+        use slean_lean::reuse::lints::{handed_later, to_be_handed};
+        let c = &self.of.all[k];
+        let (was, left) = (&c.found.states, &self.of.left(k).states);
+        let now = state.prev_linter_states().get().cloned();
+        if let (None, Content::First, Content::First) = (&now, was, left) {
+            return (state, Hands::AsBefore);
+        }
+        let env = state.env().clone();
+        let left = match left {
+            Content::Is(its) => to_be_handed(&env, its.get()),
+            _ => None,
+        };
+        let on =
+            |state: CmdState, task| state.with_prev_linter_states(lean_types::Option::some(task));
+        let is = match (&now, was) {
+            (None, Content::First) => Some(true),
+            (Some(now), Content::Is(was)) => {
+                now.try_get().map(|now| is_handed(&env, now, was.get()))
+            }
+            _ => Some(false),
+        };
+        let (say_the_same, may_wait) = match again {
+            Again::All { in_order } => {
+                let none_sees = || !c.linters.iter().any(|l| self.sees_something_else(l));
+                let is_so = !in_order && !self.sees_otherwise(&c.lint) && none_sees();
+                (is_so, false)
+            }
+            Again::Linters { names, has_turn } => (names.is_empty() && !has_turn, true),
+        };
+        if let (Some(true), Some(left)) = (is, left.as_ref().filter(|_| say_the_same)) {
+            return (on(state, Task::pure(left.clone())), Hands::AsBefore);
+        }
+        let (to, task) = handed_later();
+        let (state, to) = (on(state, task), Shared::new(to));
+        let hands = match left.filter(|_| may_wait && is != Some(false)) {
+            Some(left) => Hands::Later(Handed {
+                now: match (now, was) {
+                    (Some(now), Content::Is(was)) => Some((Shared::new(now), was.clone())),
+                    _ => None,
+                },
+                left: Shared::new(left),
+                env: Shared::new(env),
+                to,
+            }),
+            None => Hands::Otherwise(to),
+        };
+        (state, hands)
     }
 
     /// The lines on which the command `k` begins, which is `line`, and those in whose text it has references. (0 for one that isn't there: then it runs.)
@@ -1589,15 +1753,19 @@ fn column(text: &str, at: usize) -> Option<usize> {
     begins.then_some(blanks)
 }
 
-/// The state `left` of a command that's given back, as its linters get it. They take their fresh names from where they had taken them: their task had two, its own and that of the hole which stands for
-/// what they say of terms, and one of the auxiliary declarations' numbers.
+/// The state `left` of a command that's given back, as its linters get it. They take their fresh names from where they had taken them: each task of theirs had two, its own and that of the hole which
+/// stands for what they say of terms, and one of the auxiliary declarations' numbers.
 fn linted(left: &CmdState) -> GivenBack {
     use lean_types::lean::elab::info_tree::types::InfoState;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+    // (the stateful ones are a task of their own, which was there as well)
+    let tasks = 1 + usize::from(slean_lean::reuse::lints::hand_something_on(left.env()));
     let (fresh, aux) = (left.ngen(), left.aux_decl_n_gen());
-    let fresh = fresh.clone().with_idx(fresh.idx().sub(&Nat::small(2)));
-    let aux = aux.clone().with_idx(aux.idx().sub(&Nat::small(1)));
+    let fresh = fresh
+        .clone()
+        .with_idx(fresh.idx().sub(&Nat::small(2 * tasks)));
+    let aux = aux.clone().with_idx(aux.idx().sub(&Nat::small(tasks)));
     let trees = InfoState::mk(
         left.info_state().enabled(),
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1620,7 +1788,7 @@ fn commands(
     (file, text): (&str, &FileMap),
     found: &Found,
 ) -> Option<Commands> {
-    let run = RUN.get().lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    let mut run = RUN.get().lock().unwrap_or_else(|e| e.into_inner()).take()?;
     IS_KEPT.with(|is| is.store(false, Relaxed));
     let all = rl::commands(snap)?;
     // (what the run may still end by stays)
@@ -1652,10 +1820,6 @@ fn commands(
     if told.acts {
         // (a run that gave any of these back would end before it, and begin anew)
         log("not kept: something outside Lean was changed");
-        return None;
-    }
-    if slean_lean::reuse::lints::hand_something_on(last.env()) {
-        log("not kept: its linters hand something on from command to command");
         return None;
     }
     let begins: Option<Vec<[usize; 2]>> = {
@@ -1697,6 +1861,19 @@ fn commands(
         used_there.entry(stx).or_default().push((frame, its));
     }
     let mut plain = Plain::new();
+    let mut before = Content::First;
+    for done in &mut run.done {
+        let its = handed_to(done.handed.get(), last.env(), &mut plain);
+        if matches!(its, Content::Untold) {
+            log("not kept: its linters hand on what no file can have");
+            return None;
+        }
+        // (most leave what they were handed, and a file has that once)
+        if !its.is(&before) {
+            before = its;
+        }
+        done.stand.states = before.clone();
+    }
     let mut out = Vec::new();
     // (the last one is the end of the file)
     for (i, done) in run.done.iter().enumerate().take(run.done.len() - 1) {
@@ -2071,7 +2248,7 @@ impl Stash {
             cells.push(cell);
             its.read.any |= times != 0;
         }
-        its.read.any |= rec.wrote_a_cell();
+        its.read.any |= rec.wrote_a_cell() || its.read.handed;
         let runs = its.read.any.then(|| "it reads what can't be told".into());
         // (at which bytes and lines it stands, and its names' numbers, are asked with the rest)
         let read = asked(rec.reads.iter().map(|(read, _)| *read), true);
@@ -2139,8 +2316,11 @@ impl Stash {
             ..Recording::default()
         });
         let is_told = of_all.read == Beyond::default() && of_all.cells.is_empty();
-        let says =
+        let says: Option<String> =
             (linted.in_its_cells || !is_told).then(|| "its linters read what can't be told".into());
+        linters
+            .iter_mut()
+            .for_each(|l| l.read.any |= says.is_some());
         Linted {
             says,
             lint,
@@ -2202,6 +2382,7 @@ impl Stash {
                 Read::Position | Read::Label => its.read.lines = true,
                 Read::FreshIdBase | Read::AuxNames => its.read.numbers = true,
                 Read::InfoTrees => its.read.trees = true,
+                Read::LinterStates => its.read.handed = true,
                 Read::Global { ref_id } => {
                     let times = slean_record::cells::times_since(ref_id, *fp);
                     its.cells.push((self.cells.name(ref_id), times));
@@ -2227,7 +2408,7 @@ fn asked(reads: impl Iterator<Item = Read>, all: bool) -> Recording {
     let mut known = HashSet::new();
     let of_the_environment = |read: &Read| match read {
         Read::Volatile | Read::Source | Read::IoFile { .. } | Read::IoEnv { .. } => false,
-        Read::Global { .. } | Read::InfoTrees => false,
+        Read::Global { .. } | Read::InfoTrees | Read::LinterStates => false,
         Read::Byte | Read::Position | Read::Label | Read::FreshIdBase | Read::AuxNames => all,
         // (compared by themselves)
         Read::Option { .. } => false,

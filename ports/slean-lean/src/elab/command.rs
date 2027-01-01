@@ -2689,6 +2689,8 @@ fn elab_command_top_level_body(
     use lean_types::lean::language::basic::SnapshotBundleApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+    let handed = m.with_state(|s| s.prev_linter_states().clone());
+    let is_given = given.is_some();
     if let Some(given) = given {
         m.state().set(given.clone());
     } else {
@@ -2720,13 +2722,24 @@ fn elab_command_top_level_body(
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {
         return Ok(());
     }
+    // (spec 043 FR21: its linters alone can't run again where it put something of its own there for them)
+    let is_its_own = m.with_state(|s| !s.prev_linter_states().as_obj().ptr_eq(handed.as_obj()));
+    if is_its_own && !is_given && slean_record::active() {
+        slean_record::record(slean_record::Read::Volatile, 0);
+    }
     // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
     // (`Command.tryCatch`: interrupts are not caught).
     let linters = (|| {
-        if !m.ctx().suppress_elab_errors() {
-            crate::elab::command_linters::run_linters_async_of(m, stx.clone(), lints)?;
+        use crate::elab::command_linters::{run_linters_async_of, run_stateful_linters_async_of};
+        // (the stateful ones are never among some that run alone)
+        let alone = lints.as_ref().is_some_and(|lints| lints.only.is_some());
+        let started = match m.ctx().suppress_elab_errors() {
+            false => run_linters_async_of(m, stx.clone(), lints)?,
+            true => Default::default(),
+        };
+        if !alone {
+            run_stateful_linters_async_of(m, stx.clone(), started)?;
         }
-        crate::elab::command_linters::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
     })();
     if let Err(ex) = linters {
