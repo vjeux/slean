@@ -265,7 +265,9 @@ pub(super) fn wrong(
             let exe = ws
                 .join(".lake/build/bin")
                 .join(format!("{p}{}", std::env::consts::EXE_SUFFIX));
-            let ran = format!("{ran}by itself: {}", alone(&exe)?);
+            // (a program that isn't there: why not is what its build said)
+            let itself = alone(&exe).unwrap_or_else(|e| format!("{e}; its build: {built}"));
+            let ran = format!("{ran}by itself: {itself}");
             each.push((p.clone(), linker, ran, of_leans(&exe)));
         }
         sides.push(each);
