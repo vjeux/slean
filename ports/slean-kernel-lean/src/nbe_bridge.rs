@@ -25,6 +25,8 @@
 //! check takes one and gives it back after, so that there are as many as checks run at once, not
 //! one per thread that ever checked.
 
+pub(crate) mod import_terms;
+
 use crate::cases_on::mk_name;
 use crate::environment::{Environment, Found, Imports, constants_of};
 use crate::exception::{NOT_DECIDED, R};
@@ -33,6 +35,7 @@ use crate::open::Open;
 use crate::records::{Read, Record, changed, name_of};
 use crate::stack::room_to_check;
 use crate::unfit::made_of;
+use import_terms::{Asked, Terms as ImportTerms};
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -42,6 +45,7 @@ use lean_types::lean::declaration::{
     ConstructorApi, Declaration as LDecl, DeclarationView as LDeclView,
     DefinitionSafety as LSafety, DefinitionVal as LDefn, InductiveTypeApi,
 };
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView as LExprView};
 use lean_types::lean::level::Level;
 use lean_types::prelude::*;
@@ -55,6 +59,7 @@ use slean_base::regions;
 use slean_base::sync::{Mutex, OnceLock};
 use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
 use slean_kernel::{KernelError, Limit};
+use slean_leanobj::abi::OffTheCount;
 use slean_leanobj::decl::{self as lift, Constant};
 use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
 use slean_pages::{ByRow, Place};
@@ -669,6 +674,11 @@ impl<'a> Metadata<'a> {
 }
 
 impl KvTable {
+    /// Whether no term has anything that's here.
+    fn is_empty(&self) -> bool {
+        self.fields.is_empty() && self.objs.is_empty()
+    }
+
     /// The slot of the object `m`: one for all that are made of the same (spec 014 FR15). An object this does not
     /// hold is found by its content each time, never recorded by its address: once freed, another map could be
     /// there, and got its slot.
@@ -1473,9 +1483,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         let found = env.find(n, || name_fingerprint(self.b, id));
         let is_imported = matches!(found, Some(Found::Imported(_)));
         if let Some(f) = &found
-            && let Some((o, imp)) = known.objs.get(&id)
-            && *imp == is_imported
-            && o.get().ptr_eq(f.info().obj())
+            && known.has_read(id, f.info().obj(), is_imported)
         {
             return;
         }
@@ -1534,9 +1542,8 @@ struct Loader<'e> {
     held: &'e FxHashMap<NameId, (Arc<Record>, ConstantInfo)>,
     /// Lean's names of the store's name ids ([`Known::names`]).
     names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-    /// The imported constants loaded (persistent objects, which their names keep for the rest of
-    /// the process), for the store after the check.
-    imported: std::cell::RefCell<Vec<Obj>>,
+    /// The imported constants loaded (name, constant), for the store after the check.
+    imported: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// This file's constants loaded without one held for their object, for the store
     /// after the check (name, constant).
     fresh: std::cell::RefCell<Vec<(Obj, Arc<Record>)>>,
@@ -1546,8 +1553,8 @@ struct Loader<'e> {
     open: std::cell::RefCell<Vec<Arc<Record>>>,
     /// The values the kernel asked for ([`Loader::value`], for `SLEAN_LOG=fast-kernel-all`).
     values: std::cell::Cell<usize>,
-    /// Their constants (name, constant), for the store after the check.
-    asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
+    /// Their constants (name, constant), and whether it's the imports', for the store after the check.
+    asked: std::cell::RefCell<Vec<(Obj, Obj, bool)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
     kvt: &'e SharedKvTable,
     /// Those the check's own terms hold ([`Reader::own_kvs`]).
@@ -1702,6 +1709,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
     /// The value of the definition, theorem or opaque constant `name` the kernel unfolds, which
     /// its record left out (`Dec::values`): decoded from Lean's environment into the overlay.
     fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String> {
+        let _reads = OffTheCount::from_here();
         crate::ahead::reading(|| self.read_value(name, local))
     }
 }
@@ -1736,6 +1744,7 @@ impl Loader<'_> {
         name: NameId,
         local: &mut slean_term::Local<'_>,
     ) -> Result<Option<(ConstantInfo, Option<Obj>)>, String> {
+        let _reads = OffTheCount::from_here();
         if self.skip.contains(&name) {
             return Ok(None);
         }
@@ -1829,7 +1838,8 @@ impl Loader<'_> {
                 self.fresh.borrow_mut().push((n.into_obj(), r));
             }
         } else {
-            self.imported.borrow_mut().push(n.into_obj());
+            let its = (n.into_obj(), ci.obj().clone());
+            self.imported.borrow_mut().push(its);
         }
         Ok(Some((c, local_const.then(|| ci.into_obj()))))
     }
@@ -1873,7 +1883,9 @@ impl Loader<'_> {
         if !imported {
             self.record_read(&n, Some(&ci), true);
         }
-        self.asked.borrow_mut().push((n.into_obj(), ci.into_obj()));
+        self.asked
+            .borrow_mut()
+            .push((n.into_obj(), ci.into_obj(), imported));
         Ok(e)
     }
 }
@@ -1969,9 +1981,9 @@ mod cache_access {
         fn checkin(known: &mut Known, buffers: Option<Buffers>);
         fn record_loaded(
             known: &mut Known,
-            imported: Vec<Obj>,
+            imported: Vec<(Obj, Obj)>,
             fresh: Vec<(Obj, Arc<Record>)>,
-            asked: Vec<(Obj, Obj)>,
+            asked: Vec<(Obj, Obj, bool)>,
         );
     }
 
@@ -1995,9 +2007,9 @@ mod cache_access {
 
         fn record_loaded(
             known: &mut Known,
-            imported: Vec<Obj>,
+            imported: Vec<(Obj, Obj)>,
             fresh: Vec<(Obj, Arc<Record>)>,
-            asked: Vec<(Obj, Obj)>,
+            asked: Vec<(Obj, Obj, bool)>,
         ) {
             known.keep_loaded(imported, fresh, asked);
         }
@@ -2014,9 +2026,9 @@ mod cache_access {
 
         fn record_loaded(
             known: &mut Known,
-            imported: Vec<Obj>,
+            imported: Vec<(Obj, Obj)>,
             fresh: Vec<(Obj, Arc<Record>)>,
-            asked: Vec<(Obj, Obj)>,
+            asked: Vec<(Obj, Obj, bool)>,
         ) {
             // The store is the check's own, dropped after it.
             known.keep_loaded(imported, fresh, asked);
@@ -2059,9 +2071,9 @@ struct Known {
     /// This file's constants the last checks loaded with none held for their object (name,
     /// constant), decoded into the store before the next check.
     locals_next: Vec<(SharedObj, Arc<Record>)>,
-    /// The constants whose values the last checks' kernel asked for (name, constant): each value
+    /// The constants whose values the last checks' kernel asked for (name, constant, whether it's the imports'): each value
     /// decoded into the store before the next check, with its constant's record there.
-    values_next: Vec<(SharedObj, SharedObj)>,
+    values_next: Vec<(SharedObj, SharedObj, bool)>,
     /// Lean's names of the store's name ids, made for the loads ([`Loader`]).
     names: std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
     /// The imports the store's constants are of ([`Imports::imports_identity`]).
@@ -2069,6 +2081,9 @@ struct Known {
     /// The metadata objects of the store's and the loaded constants' terms, for the terms the fast
     /// kernel gives back ([`KvTable`]).
     kvt: SharedKvTable,
+    /// Where the constants of these imports are read for all files, and those that this store's checks have read by themselves (spec 014 FR118).
+    for_all: Option<Arc<ImportTerms>>,
+    asks: Vec<Asked>,
 }
 
 /// The runtime's count of regions freed (spec 003 FR17): a store that was in use when it moved
@@ -2081,6 +2096,9 @@ impl Drop for Known {
     /// Once a region was freed, an object held here may lie in it, and releasing it reads what the
     /// file holds by now, if anything: the objects are forgotten instead.
     fn drop(&mut self) {
+        if let Some(for_all) = self.for_all.take() {
+            for_all.asks_for(self.epoch, std::mem::take(&mut self.asks));
+        }
         let objects = (
             std::mem::take(&mut self.objs),
             std::mem::take(&mut self.memo),
@@ -2200,7 +2218,12 @@ fn with_known_in<T>(
         prefer,
         imports.as_ref(),
     );
-    let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
+    let mut known = free.unwrap_or_else(|| {
+        Box::new(match imports {
+            Some(imports) => Known::of(theorems, imports),
+            None => Known::new(theorems),
+        })
+    });
     let r = f(&mut known);
     known.memo.collect_grown();
     if known.too_big() {
@@ -2254,22 +2277,56 @@ impl Known {
     fn too_big(&self) -> bool {
         self.store
             .as_ref()
-            .is_some_and(|s| s.expr_capacity() > STORE_EXPRS_MAX)
+            .is_some_and(|s| s.own_exprs() > STORE_EXPRS_MAX)
             || self.memo.keep.len() > KEPT_MAX
     }
 }
 impl Known {
+    /// One for the constants of `imports` ([`Imports::imports_identity`]), which begins with those that were read for all files (spec 014 FR118).
+    fn of(theorems: bool, imports: Obj) -> Known {
+        let import = crate::records::given_by(&imports);
+        let for_all = import.and_then(|import| import.terms.get().cloned());
+        let begun = for_all.as_ref().and_then(|all| all.newest());
+        let mut known = match begun {
+            Some((store, env)) => Known::with(theorems, store, env),
+            None => Known::new(theorems),
+        };
+        known.for_all = for_all;
+        known.imports = Some(lean_obj::Shared::new(imports));
+        known
+    }
+
+    /// Whether it has the constant `id` as it was read from `c`, which is its imports' constant of that name where `is_imported`. (So are those that it began with.)
+    fn has_read(&self, id: NameId, c: &Obj, is_imported: bool) -> bool {
+        match self.objs.get(&id) {
+            Some((o, imported)) => *imported == is_imported && o.get().ptr_eq(c),
+            None => is_imported && self.env.began_with(id),
+        }
+    }
+
+    /// Whether it has a constant `id`.
+    fn holds(&self, id: NameId) -> bool {
+        self.objs.contains_key(&id) || self.env.began_with(id)
+    }
+
+    /// One that begins with nothing.
     fn new(theorems: bool) -> Known {
+        // With the kernel's names, so that every checker on it finds them here.
+        let store = slean_kernel::names::Names::new_store();
+        Known::with(theorems, store, slean_kernel::Env::new())
+    }
+
+    /// One that begins with the constants `env`, whose terms are in `store`.
+    fn with(theorems: bool, store: Store, env: slean_kernel::Env<'static>) -> Known {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Known {
             id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             thaws: 0,
-            // With the kernel's names, so that every checker on it finds them here.
-            store: Some(slean_kernel::names::Names::new_store().freeze()),
+            store: Some(store.freeze()),
             theorems,
             memo: Memo::default(),
             kvt: Default::default(),
-            env: slean_kernel::Env::new(),
+            env,
             objs: FxHashMap::default(),
             buffers: cache_access::SharedBuffers::default(),
             builtins: false,
@@ -2281,6 +2338,8 @@ impl Known {
             values_next: Vec::new(),
             names: Default::default(),
             imports: None,
+            for_all: None,
+            asks: Vec::new(),
         }
     }
 
@@ -2289,18 +2348,29 @@ impl Known {
     /// one checking thread to another, [`KNOWNS`]).
     fn keep_loaded(
         &mut self,
-        imported: Vec<Obj>,
+        imported: Vec<(Obj, Obj)>,
         fresh: Vec<(Obj, Arc<Record>)>,
-        asked: Vec<(Obj, Obj)>,
+        asked: Vec<(Obj, Obj, bool)>,
     ) {
-        let pair = |(n, o): (Obj, Obj)| (lean_obj::Shared::new(n), lean_obj::Shared::new(o));
+        if self.for_all.is_some() {
+            // (each by its constant's own name, which stays as long as the import)
+            let name = |c: &Obj| lean_obj::Shared::new(name_of(LInfo::cast_ref(c)).obj().clone());
+            let stated = imported.iter().map(|(_, c)| (name(c), false));
+            let of_imports = asked.iter().filter(|(_, _, imported)| *imported);
+            let valued = of_imports.map(|(_, c, _)| (name(c), true));
+            self.asks.extend(stated.chain(valued));
+        }
         let fresh = fresh
             .into_iter()
             .map(|(n, r)| (lean_obj::Shared::new(n), r));
-        self.persist
-            .extend(imported.into_iter().map(lean_obj::Shared::new));
+        let names = imported.into_iter().map(|(n, _)| lean_obj::Shared::new(n));
+        self.persist.extend(names);
         self.locals_next.extend(fresh);
-        self.values_next.extend(asked.into_iter().map(pair));
+        self.values_next
+            .extend(asked.into_iter().map(|(n, c, imported)| {
+                let shared = lean_obj::Shared::new;
+                (shared(n), shared(c), imported)
+            }));
     }
 }
 
@@ -2537,6 +2607,7 @@ fn decode(
     store: &Store,
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
+    let _reads = OffTheCount::from_here();
     let mut b = store.builder();
     let kvt = known.kvt.clone();
     let mut dec = Dec::new(
@@ -3140,15 +3211,12 @@ fn bring_base<B: TermsMut>(
     // The values the last checks' kernel asked for go to the store with their constants' records,
     // for the checks after this one to unfold them without decoding them again: a value the
     // kernel needed once it tends to need again, and most it never needs.
-    for (n, o) in std::mem::take(&mut known.values_next) {
+    for (n, o, of_imports) in std::mem::take(&mut known.values_next) {
         let id = dec.name(Name::cast_ref(n.get()));
         if skip.contains(&id) {
             continue;
         }
-        let imported = known
-            .objs
-            .get(&id)
-            .is_some_and(|(h, is_imp)| *is_imp && h.get().ptr_eq(o.get()));
+        let imported = of_imports && known.has_read(id, o.get(), true);
         let held = known.locals_held.get(&id).map(|(r, _)| r);
         let local = held.filter(|r| r.info().obj().ptr_eq(o.get())).cloned();
         if !imported && local.is_none() {
@@ -3176,7 +3244,7 @@ fn bring_base<B: TermsMut>(
         }
     }
     dec.pending.clear();
-    if !known.builtins && builtins.iter().all(|n| known.objs.contains_key(n)) {
+    if !known.builtins && builtins.iter().all(|n| known.holds(*n)) {
         known.builtins = true;
     }
     Ok(skip)
@@ -3468,8 +3536,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx<Object =
     with_known_in(&KNOWNS.get(), false, prefer, Some(env), |known| {
         reset_for(known, env);
         if known.store.is_none() {
-            *known = Known::new(known.theorems);
-            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+            *known = Known::of(known.theorems, env.imports_identity());
         }
         let skip = FxHashSet::default();
         let frozen = known.store.as_ref().expect("a frozen store");
@@ -3538,7 +3605,7 @@ fn thaw_for(known: &mut Known, env: &Imports) -> Store {
     match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,
         _ => {
-            *known = Known::new(known.theorems);
+            *known = Known::of(known.theorems, env.imports_identity());
             known
                 .store
                 .take()
@@ -3557,7 +3624,7 @@ fn thaw_for(known: &mut Known, env: &Imports) -> Store {
 fn reset_for(known: &mut Known, env: &Imports) {
     // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
     if known.epoch != regions_epoch() {
-        *known = Known::new(known.theorems);
+        *known = Known::of(known.theorems, env.imports_identity());
     }
     // A store holds the constants of one set of imports: a check uses an imported constant it
     // holds without asking the environment for it, so an environment of other imports (another
@@ -3584,10 +3651,7 @@ fn adopt_imports(known: &mut Known, imports: Obj) {
     match &known.imports {
         Some(i) if i.get().ptr_eq(&imports) => {}
         None => known.imports = Some(lean_obj::Shared::new(imports)),
-        Some(_) => {
-            *known = Known::new(known.theorems);
-            known.imports = Some(lean_obj::Shared::new(imports));
-        }
+        Some(_) => *known = Known::of(known.theorems, imports),
     }
 }
 
@@ -4060,6 +4124,7 @@ fn decode_query(
     store: &Store,
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
+    let _reads = OffTheCount::from_here();
     let mut b = store.builder();
     let kvt = known.kvt.clone();
     let mut dec = Dec::new(
@@ -4313,7 +4378,7 @@ mod tests {
             &mut known,
             Vec::new(),
             vec![(Obj::boxed(1), a_record(1, 0))],
-            vec![(Obj::boxed(3), Obj::boxed(4))],
+            vec![(Obj::boxed(3), Obj::boxed(4), true)],
         );
         assert_eq!(known.locals_next.len(), 1);
         assert_eq!(known.values_next.len(), 1);
@@ -4624,7 +4689,20 @@ fn in_meta_kvt<R>(f: impl FnOnce(&mut KvTable) -> Option<R>) -> Option<R> {
 /// spec 044 FR47: lets go of what the kernel knows of the environments that nobody else has any more, those of sessions that have
 /// ended. It keeps the maps of constants of each environment that it knows, so it's asked after everybody else who had one.
 pub fn let_go_of_the_ended() {
+    crate::records::reads_for_all();
     crate::records::let_go();
+}
+
+/// spec 014 FR118: many files of this process begin with `env`, an import that it keeps for good: each constant of its that a check reads is read for all of them. Said by whoever begins them, before they begin.
+pub fn reads_once_for_all(env: &LeanEnvironment) {
+    let writes_down = slean_rt::containers::asked::on();
+    assert!(
+        !writes_down,
+        "a run that writes down what it asks its imports has to ask them"
+    );
+    // (each scope has a map of its own)
+    ImportTerms::begin(env.base().private());
+    ImportTerms::begin(env.base().public());
 }
 
 /// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room.

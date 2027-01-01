@@ -310,9 +310,11 @@ const TURNS: [Turn; 11] = [
 /// What a build says: of each job that says anything what that is, whether it was built or is there from before, as a module may stay that stock Lake builds again (spec 043 FR34). Without the order of the jobs, in
 /// which it lists those that failed, too, their numbers, how long each took, and the commands, in which each names its own files.
 fn said(o: &super::Outcome, dir: &Path) -> Vec<String> {
-    let text = super::with_name(&format!("{}{}", o.out, o.err), dir, "<ws>");
+    let [out, err] = [&o.out, &o.err].map(|text| super::with_name(text, dir, "<ws>"));
+    // (standard error is a job of its own here: else it would go with whichever of those that failed is listed last)
+    let lines = out.lines().chain(["- standard error"]).chain(err.lines());
     let mut jobs: Vec<Vec<String>> = vec![Vec::new()];
-    for line in text.lines().filter(|line| !line.starts_with("trace: ")) {
+    for line in lines.filter(|line| !line.starts_with("trace: ")) {
         // `✔ [3/9] Built Lib.Low (276ms)`
         match line
             .split_once("] ")

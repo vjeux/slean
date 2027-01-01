@@ -73,6 +73,77 @@ impl View for Now {
     }
 }
 
+/// The same for one who looks for many modules in one go, all of Lean's for the link of a program, say: each pack is opened once, and of a directory that isn't there nobody asks for a
+/// file. So he sees each of these as it was when he first asked. (Lean's own library is one pack. A link asked thousands of times what that is, and for thousands of files that no
+/// toolchain has.)
+#[derive(Default)]
+pub struct InOneGo {
+    packs: Mutex<FxHashMap<PathBuf, Arc<Pack>>>,
+    /// Whether there's a directory at the path.
+    dirs: Mutex<FxHashMap<PathBuf, bool>>,
+}
+
+impl InOneGo {
+    /// The pack at `path`, if it was opened in this go: a package's, since a module's own is told by its head.
+    pub fn opened(&self, path: &Path) -> Option<Arc<Pack>> {
+        let packs = self.packs.lock().unwrap_or_else(|e| e.into_inner());
+        packs.get(path).cloned()
+    }
+
+    /// Whether the directory that `path` would be in is there. (Windows takes a `..` away with the name before it, which needn't be there: such a path is asked for by itself.)
+    fn is_place(&self, path: &Path) -> bool {
+        let goes_up = path
+            .components()
+            .any(|c| c == std::path::Component::ParentDir);
+        let Some(dir) = path
+            .parent()
+            .filter(|dir| *dir != Path::new("") && !goes_up)
+        else {
+            return true;
+        };
+        if let Some(is) = self.dirs.lock().unwrap_or_else(|e| e.into_inner()).get(dir) {
+            return *is;
+        }
+        let is = self.is_place(dir) && dir.is_dir();
+        let mut dirs = self.dirs.lock().unwrap_or_else(|e| e.into_inner());
+        *dirs.entry(dir.to_path_buf()).or_insert(is)
+    }
+}
+
+impl View for InOneGo {
+    fn exists(&self, path: &Path) -> bool {
+        self.opened(path).is_some() || self.is_place(path) && Now.exists(path)
+    }
+    fn is_dir(&self, path: &Path) -> bool {
+        self.is_place(path) && Now.is_dir(path)
+    }
+    fn is(&self, path: &Path) -> Is {
+        match self.is_place(path) {
+            true => Now.is(path),
+            false => Is::None,
+        }
+    }
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
+        if let Some(pack) = self.opened(path) {
+            return Ok(pack);
+        }
+        let pack = Now.pack(path)?;
+        let mut packs = self.packs.lock().unwrap_or_else(|e| e.into_inner());
+        Ok(packs.entry(path.to_path_buf()).or_insert(pack).clone())
+    }
+    fn real(&self, path: &Path) -> Option<PathBuf> {
+        Now.real(path)
+    }
+    fn start(&self, path: &Path) -> Option<Vec<u8>> {
+        self.is_place(path).then(|| Now.start(path)).flatten()
+    }
+    fn says_another(&self, path: &Path) -> Option<bool> {
+        self.is_place(path)
+            .then(|| Now.says_another(path))
+            .flatten()
+    }
+}
+
 /// The same, what's asked observed (spec 031 FR106: what a recorded `lake build` looked for, absent files included).
 pub struct Observed;
 
@@ -928,6 +999,52 @@ mod tests {
         std::fs::write(d.join("A/C.slean"), b"").unwrap();
         assert_eq!(find(&d, &name!("A.C").into()), None, "the .olean is read");
         assert_eq!(find(&d, &name!("A.D").into()), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR54: whoever looks for many modules in one go finds each where one finds it who asks for that alone; a pack he opens once, and what's put into a directory that wasn't there he
+    /// doesn't see.
+    #[test]
+    fn many_modules_in_one_go_are_found_where_each_is() {
+        let d = std::env::temp_dir().join(format!("slean-pack-go-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("A/C")).unwrap();
+        let module = |m: &names::Name| crate::adapter::empty_module(m, Vec::new());
+        let its = Pack::of_bytes(module(&name!("A.P").into())).unwrap();
+        std::fs::write(
+            d.join(install::CORE),
+            crate::merge::package(&[&its]).unwrap(),
+        )
+        .unwrap();
+        std::fs::write(d.join("A/B.slean"), module(&name!("A.B").into())).unwrap();
+        std::fs::write(d.join("A/C/D.olean"), b"").unwrap();
+        let go = InOneGo::default();
+        let modules = ["A.B", "A.C.D", "A.P", "A.C.No", "B.No", "B.C.No", "core"];
+        let modules = modules.map(|m| m.split('.').map(names::Part::Str).collect::<Name>());
+        let of = |view: &dyn Fn(&Name) -> Result<Option<Found>, Unread>| {
+            modules.each_ref().map(|m| view(m).unwrap())
+        };
+        let alone = of(&|m| module_in(&Now, &d, m));
+        assert_eq!(alone.iter().filter(|found| found.is_some()).count(), 3);
+        for _ in 0..2 {
+            assert_eq!(of(&|m| module_in(&go, &d, m)), alone);
+        }
+        std::fs::remove_file(d.join(install::CORE)).unwrap();
+        std::fs::create_dir_all(d.join("B/C")).unwrap();
+        std::fs::write(d.join("B/C/No.olean"), b"").unwrap();
+        std::fs::write(d.join("A/C/No.olean"), b"").unwrap();
+        assert!(go.exists(&d.join(install::CORE)) && go.pack(&d.join(install::CORE)).is_ok());
+        // (Windows finds the first, and Linux doesn't: as each says to one who asks for that alone)
+        for up in ["Z/../A/B.slean", "A/../A/B.slean"] {
+            assert_eq!(go.exists(&d.join(up)), Now.exists(&d.join(up)), "{up}");
+        }
+        assert_eq!(module_in(&go, &d, &modules[5]).unwrap(), None);
+        assert!(module_in(&go, &d, &modules[3]).unwrap().is_some());
+        assert!(
+            module_in(&InOneGo::default(), &d, &modules[5])
+                .unwrap()
+                .is_some()
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 

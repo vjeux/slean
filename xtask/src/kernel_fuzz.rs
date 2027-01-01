@@ -342,6 +342,12 @@ pub(crate) fn differences(
         .collect()
 }
 
+/// Whether an answer is a yes that says something: one to questions alone that end in an error each (`accept ee …`) is the same on a side that can compute nothing at all.
+fn is_accepted(answer: &str) -> bool {
+    let errors = |said: &str| !said.is_empty() && said.chars().all(|c| c == 'e');
+    answer.starts_with("accept") && !answer.split(' ').nth(1).is_some_and(errors)
+}
+
 /// The cases that one side puts [`ASIDE`].
 fn aside(stock: &Answers, slean: &Answers) -> BTreeSet<u64> {
     let of = |m: &Answers| -> Vec<u64> {
@@ -406,7 +412,7 @@ pub fn run(
                     answers(lean, &file, family, cases, &cache, None, limit)
                 };
                 let (a, b, neither) = both_sides_within_the_limit(ask, at..at + n)?;
-                let accepted = a.values().filter(|x| x.starts_with("accept")).count();
+                let accepted = a.values().filter(|x| is_accepted(x)).count();
                 let mut differ = differences(at..at + n, &a, &b);
                 differ.retain(|(n, ..)| !neither.contains(n));
                 Ok((f, accepted, differ, neither, aside(&a, &b)))
@@ -499,7 +505,7 @@ pub fn run(
                 || (family.name.starts_with("equations") && *accepted as u64 == count))
         {
             return Err(format!(
-                "kernel-fuzz: {}: stock Lean gave every case one verdict",
+                "kernel-fuzz: {}: stock Lean gave every case one verdict, or an error for an answer",
                 family.name
             ));
         }
@@ -537,6 +543,11 @@ mod tests {
             .collect();
         assert_eq!(cases, [2, 3, 5]);
         assert!(differences(1..5, &stock, &stock).is_empty());
+        // (stock Lean 4.37 ended with an error at each of a family's questions, and so did slean: nothing was compared)
+        let says = ["accept", "accept 10 77", "accept e1 77", "accept f e"];
+        assert!(says.into_iter().all(is_accepted));
+        let says_nothing = ["accept ee 77", "accept e", "reject type expected", "limit"];
+        assert!(!says_nothing.into_iter().any(is_accepted));
         // a limit that one side came to says nothing of the other's answer; no answer at all does
         let stock = by_case("1: accept 10\n2: aside\n3: accept 01\n4: aside\n5: aside\n");
         let slean = by_case("1: aside\n2: accept 10\n3: accept 10\n5: aside\n");

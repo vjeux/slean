@@ -3,12 +3,12 @@ import KernelDecide.CheckValues
 
 | here | in the code | as read |
 |---|---|---|
-| `step_` | `engines/slean-kernel/src/rules/make.rs` `Machine::step` | `b7ca7d78` |
+| `step_` | `engines/slean-kernel/src/rules/make.rs` `Machine::step` | `0a4bb332` |
 | `step_`, `.lam` | `engines/slean-kernel/src/rules/make.rs` `Machine::step_beta` | `a4a17340` |
 | `stepSlot` | `engines/slean-kernel/src/rules/make.rs` `Machine::step_field` | `14a59d41` |
 | `fieldOf`, `step_`, `.const` | `engines/slean-kernel/src/rules/make.rs` `Machine::step_projection` | `3f58cf08` |
 | `asCon` | `engines/slean-kernel/src/rules/make.rs` `Machine::as_con` | `3d93470a` |
-| `fieldOf` | `engines/slean-kernel/src/rules/make.rs` `Machine::field_of` | `77c05451` |
+| `fieldOf` | `engines/slean-kernel/src/rules/make.rs` `Machine::field_of` | `7a77b259` |
 -/
 namespace Rules
 variable {O : Type} [DecidableEq O] {F : Fun_ O}
@@ -28,7 +28,7 @@ def fieldOf (B : Book O) (n ls : Nat) : Option (Nat × Nat × Nat × Nat) := mat
     let (k, e) := B.t.underFuns (v + 1) v
     match B.t.view e with
     | .proj s i x => match B.t.view x with
-      | .bvar 0 => if B.isProp s then none else if B.t.isClosed v then some (v, i, s, k) else none
+      | .bvar 0 => if B.isNoStructure s then none else if B.t.isClosed v then some (v, i, s, k) else none
       | _ => none
     | _ => none
   | _, _ => none
@@ -72,7 +72,7 @@ def step_ (F : Fun_ O) (a : Eye) (ctx : List Frame) (S : Knows_) : Knows_ × Boo
     | .bvar i, ctx => match slotOf F.named env i with
       | some s => (S, true, .slot s, ctx)
       | none => (S, false, a, ctx)
-    | .proj s i x, ctx => if F.B.isProp s then (S, false, a, ctx) else (S, true, .term x env, .proj s i :: ctx)
+    | .proj s i x, ctx => if F.B.isNoStructure s then (S, false, a, ctx) else (S, true, .term x env, .proj s i :: ctx)
     | .const n ls, ctx => if F.B.hasOp n then (S, false, a, ctx) else match fieldOf F.B n ls with
       | some (_, i, s, k) => match (argsOf ctx).1[k - 1]? with
         | some last => if 0 < k then (S, true, .slot last, .proj s i :: ctx.drop k) else (S, false, a, ctx)

@@ -27,7 +27,11 @@ use std::sync::atomic::Ordering::Relaxed;
 const MARK: u8 = 0b11_1000;
 const SHIFT: u32 = 3;
 const _: () = assert!(
-    MARK & (crate::session::GLOBAL_CELL | crate::cell_reads::KEPT | LEAN_LINEAR_MARK_MASK) == 0
+    MARK & (crate::session::GLOBAL_CELL
+        | crate::cell_reads::KEPT
+        | crate::cell_reads::BUILTIN
+        | LEAN_LINEAR_MARK_MASK)
+        == 0
 );
 /// The largest kind.
 pub const KINDS: usize = 7;

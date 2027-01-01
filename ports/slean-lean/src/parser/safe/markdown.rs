@@ -962,7 +962,7 @@ pub mod render {
 
     /// `evalConst α d` in `CoreM` (Lean/MonadEnv.lean): slean-core's shared port.
     fn eval_const(m: &mut CoreM<'_>, d: &Name) -> Res<Obj> {
-        crate::core::rt::monad_env::eval_const(m, d, true)
+        crate::core::rt::monad_env::eval_const(m, d, None, true)
     }
 
     /// `inlineRendererForUnsafe type` (private).

@@ -602,6 +602,17 @@ fn scoped_env_extensions_ref() -> lean_obj::monad::LeanRef<
     .expect("scopedEnvExtensionsRef: an IO.Ref")
 }
 
+/// `scopedEnvExtensionsRef.set to`, where a docstring is elaborated, and back again behind it: the registry is then as it was, so nobody is told that it was
+/// written (spec 043 FR19; the editor would elaborate every command below once more after each edit. From v4.36 on Lean leaves the registry alone here).
+fn set_for_a_docstring(
+    exts: &lean_obj::monad::LeanRef<
+        LArray<lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj>>,
+    >,
+    to: LArray<lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj>>,
+) {
+    slean_rt::task_reads::by_ports(|| exts.set(to));
+}
+
 /// `getModState` at `TermElabM` (`DocM.execForModule`'s specialization): the state
 /// `modDocstringStateExt` holds, else one made of the current scope's open declarations, local
 /// context, instances and options, in a fresh top-level scope and with no scoped extensions,
@@ -782,14 +793,14 @@ pub fn doc_m_exec_for_module<T: Value>(
             lean_obj::except::try_finally(
                 t,
                 |t| {
-                    exts.set(st.scoped_exts().clone());
+                    set_for_a_docstring(&exts, st.scoped_exts().clone());
                     let (r, internal, doc_state) = run_doc(t, mode, st.to_state().clone(), act);
                     let v = r?;
                     check_unsolved_doc_m_vars(t, st.to_state().lctx(), &doc_state)?;
                     Ok(Prod::new(v, internal.deferred().clone()))
                 },
                 |_| {
-                    exts.set(sc);
+                    set_for_a_docstring(&exts, sc);
                     Ok(())
                 },
             )
@@ -866,7 +877,7 @@ pub fn doc_m_exec<T: Value>(
                     Ok(Prod::new(v, internal.deferred().clone()))
                 },
                 |_| {
-                    exts.set(sc);
+                    set_for_a_docstring(&exts, sc);
                     Ok(())
                 },
             )
@@ -4433,7 +4444,7 @@ pub(crate) fn get_declaration_range_q(
 fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        out.push(eval_const(t, n, true)?);
+        out.push(eval_const(t, n, None, true)?);
     }
     Ok(LArray::from_vec(out))
 }
@@ -4442,7 +4453,7 @@ fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
 fn term_eval_const_pairs(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Prod<Name, Obj>>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        let v = eval_const(t, n, true)?;
+        let v = eval_const(t, n, None, true)?;
         out.push(Prod::new(n.clone(), v));
     }
     Ok(LArray::from_vec(out))

@@ -7,7 +7,7 @@ output.
 
 Models and formally proves the concurrency, cancellation, splicing, and publication invariants of
 `ports/slean-lean/src/server/server/file_worker.rs`,
-`ports/slean-lean/src/server/server/file_worker/fast_report.rs`,
+`ports/slean-reuse/src/fast_report.rs`,
 `ports/slean-reuse/src/splice.rs`, and
 `ports/slean-lean/src/elab/language/lean/main.rs`:
 

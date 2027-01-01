@@ -25,7 +25,8 @@ pub const USAGE: &str = "  small-modules-over-mathlib [--toolchain DIR] [--older
       as many threads as the machine has processors, 160 at least, by slean's toolchain, by the release before and by stock Lean's,
       N rounds (6 to 20, 6 by default); each round's time and the system's is said. Fails when slean's takes longer than the release
       before by more than a twentieth by the middle one, and chance would have such rounds less than once in twenty times, or is slower
-      than stock Lean's where that wasn't. `release gate` runs it on the release's archive.
+      than stock Lean's where that wasn't. A kind with a line in perf/small-modules-older.tsv may take as long as that says, and a
+      twentieth more. `release gate` runs it on the release's archive.
 ";
 
 /// The file with slean's time over stock Lean's, and the memory that it takes, for each number of threads.
@@ -110,6 +111,9 @@ impl Many {
 /// of five. With both programs the same, whose rounds scatter by 3 to 5%, one release in 40 to 250 is red.)
 const LONGER: f64 = 1.05;
 const CHANCE: f64 = 0.05;
+/// The file with the losses that a release goes out with all the same, since somebody has decided it: a kind of [`Many`] and slean's time over the release
+/// before's.
+const KNOWN: &str = "perf/small-modules-older.tsv";
 const ROUNDS: usize = 6;
 /// And how many are too many: each more doubles the ways to turn them.
 const MOST_ROUNDS: usize = 20;
@@ -141,6 +145,20 @@ struct Cost {
 
 /// By the number of threads.
 type Costs = BTreeMap<usize, Cost>;
+
+/// The lines of [`KNOWN`], which says `list`: how much longer than the release before's a kind's builds are known to take.
+fn known_losses(list: &str) -> Result<Vec<(Many, f64)>, String> {
+    let lines = list
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let line = |l: &str| {
+        let (kind, by) = l.split_once('\t')?;
+        let of = Many::ALL.into_iter().find(|of| of.said() == kind)?;
+        Some((of, by.parse().ok()?))
+    };
+    let read = |l| line(l).ok_or_else(|| format!("{KNOWN}: not `kind<tab>ratio`: {l}"));
+    lines.map(read).collect()
+}
 
 /// What slean's build may take with one number of threads, by [`LIST`].
 #[derive(Debug, PartialEq)]
@@ -394,8 +412,8 @@ const SIDES: [&str; 3] = ["slean", "stock Lean", "the release before"];
 
 /// What the builds of the modules `of` took, by the side, a round after the other: for whoever reads it, and an error where slean's take too long by the
 /// middle one. (The quickest counts for few modules, since another program on the machine only makes a build longer. Here it would hide what's looked for: a
-/// build that goes wrong by chance, five times of six.)
-fn many_said(of: Many, rounds: &[Vec<Took>; 3]) -> (Vec<String>, Vec<String>) {
+/// build that goes wrong by chance, five times of six.) `known`: the kind's line in [`KNOWN`].
+fn many_said(of: Many, rounds: &[Vec<Took>; 3], known: Option<f64>) -> (Vec<String>, Vec<String>) {
     let modules = of.said();
     let middle = |of: &[Took]| slean_oracle::turns::median(of.iter().map(|t| t.wall).collect());
     let all = |of: &[Took]| {
@@ -416,7 +434,7 @@ fn many_said(of: Many, rounds: &[Vec<Took>; 3]) -> (Vec<String>, Vec<String>) {
         .collect();
     let chance = slean_oracle::turns::chance(&quotients);
     if let Some((by, chance)) = slean_oracle::turns::median(quotients).zip(chance)
-        && by > LONGER
+        && by > known.unwrap_or(1.0) * LONGER
         && chance < CHANCE
     {
         let often = (1.0 / chance).round();
@@ -454,6 +472,9 @@ fn many(ws: &Path, sides: &[PathBuf; 3], rounds: usize) -> Result<(), String> {
     println!("small-modules-over-mathlib: {threads} threads");
     // spec 004 FR98: 1.28.0's `lake` runs out of a login's 1,024 open files with so many modules at once, and builds 970 of 1,000.
     crate::checks::many_open_files();
+    let list = crate::util::repo_root().join(KNOWN);
+    let list = std::fs::read_to_string(&list).map_err(|e| format!("{KNOWN}: {e}"))?;
+    let known = known_losses(&list)?;
     let mut slow = Vec::new();
     for of in Many::ALL {
         let ws = match of {
@@ -475,7 +496,17 @@ fn many(ws: &Path, sides: &[PathBuf; 3], rounds: usize) -> Result<(), String> {
                 }
             }
         }
-        let (said, wrong) = many_said(of, &took);
+        let by = known
+            .iter()
+            .find(|(kind, _)| *kind == of)
+            .map(|(_, by)| *by);
+        if let Some(by) = by {
+            println!(
+                "small-modules-over-mathlib: {}: {by:.2} of the release before's time by {KNOWN}",
+                of.said()
+            );
+        }
+        let (said, wrong) = many_said(of, &took, by);
         said.iter()
             .for_each(|l| println!("small-modules-over-mathlib: {l}"));
         slow.extend(wrong);
@@ -660,7 +691,7 @@ mod tests {
             walls.iter().map(one).collect()
         };
         let wrong = |slean: &[f64], stock: &[f64], before: &[f64]| {
-            many_said(Many::OverMathlib, &[of(slean), of(stock), of(before)]).1
+            many_said(Many::OverMathlib, &[of(slean), of(stock), of(before)], None).1
         };
         // Lean 4.36.0: 1.27.0, 1.28.0, and stock Lean's
         let before = [10.8, 10.4, 10.5, 10.2, 10.2, 10.4];
@@ -689,7 +720,7 @@ mod tests {
         let little: Vec<f64> = before.iter().map(|t| t * 1.04).collect();
         assert_eq!(wrong(&little, &stock, &before), [""; 0]);
         let sides = [of(&repaired), of(&stock), of(&before)];
-        let (said, _) = many_said(Many::OverMathlib, &sides);
+        let (said, _) = many_said(Many::OverMathlib, &sides, None);
         assert_eq!(said.len(), 3);
         assert!(said[0].starts_with(
             "1000 modules over Mathlib, slean: 10.6 s by the middle one of 10.6 s (system 70), "
@@ -720,7 +751,7 @@ mod tests {
         let after = of([5.9, 5.7, 5.6, 6.0, 5.8, 5.7]);
         let before = of([4.5, 4.0, 4.0, 4.0, 4.0, 4.0]);
         let stock = of([29.9; 6]);
-        let (said, wrong) = many_said(Many::OverLean, &[after, stock, before]);
+        let (said, wrong) = many_said(Many::OverLean, &[after, stock, before], None);
         assert!(said[0].starts_with(
             "3000 modules that import Lean alone, slean: 5.8 s by the middle one of "
         ));
@@ -730,6 +761,32 @@ mod tests {
                 "3000 modules that import Lean alone: 1.43 of the release before's time by the middle round, and chance has such rounds once in 64 times"
             ]
         );
+    }
+
+    /// spec 004 FR91: a loss that somebody has decided to go out with has a line, which allows that much and no more, and nothing for the other kind. The rounds
+    /// are those of a gate of 1.30.0's for Lean 4.33.1, Dec 31, 2026.
+    #[test]
+    fn a_known_loss_is_allowed_and_no_larger_one() {
+        let known = known_losses("# kind\n1000 modules over Mathlib\t1.05\n").unwrap();
+        assert_eq!(known, [(Many::OverMathlib, 1.05)]);
+        assert!(known_losses("1000 modules over Lean\t1.05\n").is_err());
+        assert!(known_losses("1000 modules over Mathlib\n").is_err());
+        let of = |walls: [f64; 6]| {
+            let system = 70.0;
+            walls.map(|wall| Took { wall, system }).to_vec()
+        };
+        let sides = |more: f64| {
+            let slean = [9.6, 9.4, 9.6, 9.3, 9.4, 9.5].map(|wall| wall * more);
+            let before = [8.9, 9.0, 8.8, 9.7, 8.8, 9.0];
+            [of(slean), of([56.9; 6]), of(before)]
+        };
+        let wrong = |more, by| many_said(Many::OverMathlib, &sides(more), by).1;
+        assert_eq!(wrong(1.0, None).len(), 1);
+        assert_eq!(wrong(1.0, Some(1.05)), [""; 0]);
+        assert_eq!(wrong(1.05, Some(1.05)).len(), 1);
+        // the file that the check reads
+        let there = std::fs::read_to_string(crate::util::repo_root().join(KNOWN)).unwrap();
+        assert!(known_losses(&there).is_ok());
     }
 
     /// spec 004 FR91: what `--write` writes is read back, a line for each number of threads.

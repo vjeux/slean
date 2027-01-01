@@ -13,7 +13,8 @@ pub const USAGE: &str = "  land --words FILE [--branch lean-<version>] [--checke
       them (FR72; SLEAN_DENY_TERMS names the file), when one adds a difference that nobody approved (FR80) or a file
       that a build left (FR83), or names no reader, when it's for another Lean than the branch, and on a version's
       branch when a merge took what is the branch's own (`undone`). --checked: that was right on COMMIT,
-      from which this one differs in documentation alone.
+      from which this one differs in documentation alone, or in what's written down of a version by itself (`merged-away.tsv`,
+      `answered-by-hand.txt`).
       --words: what readers and approvers have themselves told whoever lands, a line each: the commit that they mean, who, and when and
       where, with tabs between. A commit whose message says `Read by X` or `Difference-Approved: X` lands with a line of X's for it, or for
       one with the very same change; on a version's branch also for one on main that adds and takes out the same lines among others. There, one
@@ -42,11 +43,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         true => crate::specs::run(std::iter::empty()),
         false => Err("there are changes beside the commit".into()),
     };
+    let list = crate::checks::reds::has_the_list_of(&dir, "HEAD");
     let ready = asked(&dir, branch, &words);
     for said in &ready.notes {
         println!("land: {said}");
     }
-    let before = [checked, specs].into_iter().filter_map(Result::err);
+    let before = [checked, specs, list].into_iter();
+    let before = before.filter_map(Result::err);
     let wrong: Vec<String> = before.chain(ready.wrong).collect();
     let is_asked = args.has("ask");
     match wrong.len() {
@@ -121,7 +124,7 @@ fn fetch(dir: &Path, branch: &str) -> Result<(), String> {
 }
 
 /// Refuses HEAD unless `right` says that `checked` may land, and HEAD is that commit, or differs from
-/// it in documentation alone.
+/// it in documentation alone, or in the lists that no check reads and this landing does (`refused`, `right`).
 fn checked_as(
     dir: &Path,
     checked: &str,
@@ -133,6 +136,7 @@ fn checked_as(
     let other: Vec<&str> = differs
         .lines()
         .filter(|f| !crate::commits::is_doc_path(f))
+        .filter(|f| !crate::same_but_release::SAID_OF_EACH.contains(f))
         .collect();
     match other[..] {
         [] => Ok(()),
@@ -794,6 +798,12 @@ mod tests {
         assert_eq!(checked_as(&w, "HEAD~1", on), Ok(()));
         r.commit("site/index.html", "<p>a page</p>\n", "the website");
         assert_eq!(checked_as(&w, "HEAD~2", on), Ok(()));
+        // (a reason for a place that a merge took, and a random program that somebody compared by hand: both come once the checks have run)
+        for list in crate::same_but_release::SAID_OF_EACH {
+            r.commit(list, "a line with its reason\n", "a reason");
+            assert_eq!(checked_as(&w, "HEAD~3", on), Ok(()), "{list}");
+            git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
+        }
         git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
         for read in [
             "tests/a.md",
@@ -801,6 +811,7 @@ mod tests {
             "DIFFERENCES.md",
             "stdlib/src/a.md",
             "website/index.html",
+            "specs/036-multi-version-compat/another.tsv",
         ] {
             r.commit(read, "read by a test\n", "a test's file");
             let e = checked_as(&w, "HEAD~2", on).unwrap_err();

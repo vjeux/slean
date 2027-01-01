@@ -1,7 +1,7 @@
 //! The concurrent [`Store`], its per-thread [`Builder`]s and its immutable form
 //! [`Frozen`].
 
-use crate::chunked::Chunked;
+use crate::chunked::{Arrays, Chunked};
 use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
@@ -9,7 +9,7 @@ use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
 use slean_base::number::Natural;
-use slean_base::sync::{Mutex, MutexGuard};
+use slean_base::sync::{Arc, Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 pub(crate) const K_NAME: usize = 0;
@@ -251,6 +251,8 @@ pub(crate) struct Data {
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
     pub(crate) bulk_leaves: slean_base::sync::Mutex<Vec<u32>>,
+    /// The store whose terms these arrays begin with ([`Data::on`]): it has the chunks.
+    begins_with: Option<Arc<Frozen>>,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -260,24 +262,62 @@ unsafe impl Sync for Data {}
 
 impl Data {
     fn new() -> Data {
+        // (nearly every store has some of these kinds)
+        let chunks = [
+            Chunked::<NameNode>::chunk_bytes(),
+            Chunked::<StrEntry>::chunk_bytes(),
+            Chunked::<LevelNode>::chunk_bytes(),
+            Chunked::<ListEntry>::chunk_bytes(),
+            Chunked::<ExprNode>::chunk_bytes(),
+            Chunked::<Cold>::chunk_bytes(),
+            Chunked::<BoxEntry<Natural>>::chunk_bytes(),
+        ];
+        // (and the two others)
+        let mut arrays = Arrays::new(chunks.len() + 2, chunks.iter().sum());
         Data {
-            names: Chunked::new(),
-            strs: Chunked::new(),
-            levels: Chunked::new(),
-            lists: Chunked::new(),
-            exprs: Chunked::new(),
-            colds: Chunked::new(),
+            names: arrays.array(),
+            strs: arrays.array(),
+            levels: arrays.array(),
+            lists: arrays.array(),
+            exprs: arrays.array(),
+            colds: arrays.array(),
             bulk_colds: Default::default(),
             bulk_binders: std::sync::atomic::AtomicBool::new(true),
             cold_table: None,
-            nats: Chunked::new(),
-            mdatas: Chunked::new(),
-            syntaxes: Chunked::new(),
+            nats: arrays.array(),
+            mdatas: arrays.rare(),
+            syntaxes: arrays.rare(),
             next: Default::default(),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
             bulk_leaves: Default::default(),
+            begins_with: None,
         }
+    }
+
+    /// The arrays of a store that begins with the terms of `base`, each with the id that it has there. The next id of each kind is the first of a chunk of its own.
+    fn on(base: &Arc<Frozen>) -> Data {
+        assert!(
+            base.deferred_exprs.is_none(),
+            "a store that finds its terms"
+        );
+        let (its, mut new) = (&base.data, Data::new());
+        assert!(
+            its.cold_table.is_none(),
+            "a store whose terms came one by one"
+        );
+        new.names.begins_with(&its.names, its.len(K_NAME));
+        new.strs.begins_with(&its.strs, its.len(K_STR));
+        new.levels.begins_with(&its.levels, its.len(K_LEVEL));
+        new.lists.begins_with(&its.lists, its.len(K_LIST));
+        new.exprs.begins_with(&its.exprs, its.len(K_EXPR));
+        new.colds.begins_with(&its.colds, its.len(K_EXPR));
+        new.nats.begins_with(&its.nats, its.len(K_NAT));
+        new.mdatas.begins_with(&its.mdatas, its.len(K_MDATA));
+        new.syntaxes.begins_with(&its.syntaxes, its.len(K_SYNTAX));
+        new.next = std::array::from_fn(|kind| AtomicU32::new(base.first_behind(kind)));
+        new.begins_with = Some(base.clone());
+        new
     }
 
     pub(crate) fn len(&self, kind: usize) -> u32 {
@@ -345,8 +385,8 @@ impl Data {
 
 impl Drop for Data {
     fn drop(&mut self) {
-        // SAFETY (every `free` below): the store owns every entry and nothing can use them any
-        // more.
+        // SAFETY (every `free` below): the store owns every entry in the chunks of its own, to which alone
+        // `for_each_slot` goes, and nothing can use them any more.
         let n = self.len(K_STR);
         self.strs.for_each_slot(n, |_, e| unsafe { e.free() });
         let n = self.len(K_LIST);
@@ -494,6 +534,15 @@ fn new_shards() -> Box<[Shard]> {
     (0..SHARDS).map(|_| Shard::new()).collect()
 }
 
+/// Shards with the tables that `shards` have, a frozen store's.
+fn copied(shards: &[Shard]) -> Box<[Shard]> {
+    let copy = |its: &Shard| Shard {
+        lock: Mutex::new(()),
+        table: std::cell::UnsafeCell::new(its.frozen().clone()),
+    };
+    shards.iter().map(copy).collect()
+}
+
 /// A concurrent, append-only store of interned names, levels and expressions.
 ///
 /// All interning goes through [`Builder`]s (one per thread, see [`Store::builder`]);
@@ -504,6 +553,8 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
+    /// The store that's asked for a term first ([`Store::on`]): `index` has none of those that are there.
+    asked_first: Option<Arc<Frozen>>,
 }
 
 impl Default for Store {
@@ -519,6 +570,7 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
+            asked_first: None,
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -539,6 +591,27 @@ impl Store {
         ins(K_LEVEL, d.levels.get(0).hash);
         ins(K_LIST, h);
         store
+    }
+
+    /// spec 014 FR118: a store that begins with the terms of `base`, each with the id that it has there: for one of many that begin with these. It copies nothing. `base` is asked first for each term, so
+    /// what's there has that one id here, too.
+    pub fn on(base: &Arc<Frozen>) -> Store {
+        assert!(base.asked_first.is_none(), "a store that has one index");
+        Store {
+            data: Data::on(base),
+            index: std::array::from_fn(|_| new_shards()),
+            asked_first: Some(base.clone()),
+        }
+    }
+
+    /// The same for the one that goes on from there until others begin with it in turn: with one index for all of its terms, for which `base`'s is copied.
+    pub fn going_on(base: &Arc<Frozen>) -> Store {
+        assert!(base.asked_first.is_none(), "a store that has one index");
+        Store {
+            data: Data::on(base),
+            index: std::array::from_fn(|kind| copied(&base.index[kind])),
+            asked_first: None,
+        }
     }
 
     /// Reserves one contiguous block for the expressions with ids below `n`, so that the
@@ -588,7 +661,11 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store { mut data, index } = self;
+        let Store {
+            mut data,
+            index,
+            asked_first,
+        } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -606,6 +683,7 @@ impl Store {
             data,
             index,
             deferred_exprs: None,
+            asked_first,
         }
     }
 
@@ -616,6 +694,11 @@ impl Store {
     /// its compound terms their own ids even where the store has the same term, so code that
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32) -> Frozen {
+        // (put off, it finds what the bulk load has made, and none of the terms of a store that this one began with)
+        assert!(
+            self.data.begins_with.is_none(),
+            "a store with terms of its own alone"
+        );
         // The bulk load's builders found the leaves when they built every expression.
         let built = self.bulk_built() == n;
         let mut ids = std::mem::take(
@@ -647,6 +730,12 @@ impl Store {
         eq: impl Fn(&T) -> bool,
         make: impl FnOnce() -> T,
     ) -> u32 {
+        // (its terms have the same places in `table`)
+        if let Some(first) = &self.asked_first
+            && let Some(id) = first.find_own(kind, table, hash, &eq)
+        {
+            return id;
+        }
         let mut t = self.index[kind][shard_of(hash)].lock();
         if let Some(&id) = t.find(hash, |&id| eq(table.get(id))) {
             return id;
@@ -923,6 +1012,11 @@ impl TermsMut for Builder<'_> {
         let d = &self.store.data;
         let (node, cold) = ExprNode::build(v, &Env(d));
         let hash = node.hash_cold(|| cold);
+        if let Some(first) = &self.store.asked_first
+            && let Some(id) = first.find_own_expr(&node, cold, hash)
+        {
+            return id;
+        }
         let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
         if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
             return ExprId(id);
@@ -988,6 +1082,8 @@ pub struct Frozen {
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
+    /// The one that's asked for a term first ([`Store::on`]).
+    asked_first: Option<Arc<Frozen>>,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -1133,8 +1229,17 @@ impl Frozen {
         if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen { data, index, .. } = self;
-        Ok(Store { data, index })
+        let Frozen {
+            data,
+            index,
+            asked_first,
+            ..
+        } = self;
+        Ok(Store {
+            data,
+            index,
+            asked_first,
+        })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1168,7 +1273,24 @@ impl Frozen {
         self.data.len(K_EXPR)
     }
 
-    /// Calls `f` on every expression, in id order.
+    /// The same of those that it didn't begin with ([`Store::on`]).
+    pub fn own_exprs(&self) -> u32 {
+        let its = self.data.begins_with.as_ref();
+        self.expr_capacity() - its.map_or(0, |its| its.first_behind(K_EXPR))
+    }
+
+    /// The first id of `kind` that a store gives which begins with these terms.
+    fn first_behind(&self, kind: usize) -> u32 {
+        // (a chunk has as many entries, whatever they are)
+        Chunked::<u32>::behind(self.data.len(kind))
+    }
+
+    /// The first name that a store gives which begins with these terms.
+    pub fn first_name_behind(&self) -> NameId {
+        NameId(self.first_behind(K_NAME))
+    }
+
+    /// Calls `f` on every expression that it didn't begin with, in id order.
     pub fn for_each_expr(&self, mut f: impl FnMut(ExprId, &ExprNode)) {
         self.data
             .exprs
@@ -1179,7 +1301,7 @@ impl Frozen {
             });
     }
 
-    /// Calls `f` on every name, in id order.
+    /// Calls `f` on every name that it didn't begin with, in id order.
     pub fn for_each_name(&self, mut f: impl FnMut(NameId, &NameNode)) {
         self.data
             .names
@@ -1201,6 +1323,23 @@ impl Frozen {
 
     #[inline]
     fn find<T: Copy>(
+        &self,
+        kind: usize,
+        table: &Chunked<T>,
+        hash: u64,
+        eq: impl Fn(&T) -> bool,
+    ) -> Option<u32> {
+        if let Some(first) = &self.asked_first
+            && let Some(id) = first.find_own(kind, table, hash, &eq)
+        {
+            return Some(id);
+        }
+        self.find_own(kind, table, hash, eq)
+    }
+
+    /// [`Frozen::find`] by its own index.
+    #[inline]
+    fn find_own<T: Copy>(
         &self,
         kind: usize,
         table: &Chunked<T>,
@@ -1232,6 +1371,17 @@ impl Frozen {
                 .copied()
                 .map(ExprId);
         }
+        if let Some(first) = &self.asked_first
+            && let Some(id) = first.find_own_expr(node, cold, hash)
+        {
+            return Some(id);
+        }
+        self.find_own_expr(node, cold, hash)
+    }
+
+    /// [`Frozen::find_expr`] by its own index.
+    #[inline]
+    fn find_own_expr(&self, node: &ExprNode, cold: Cold, hash: u64) -> Option<ExprId> {
         let d = &self.data;
         self.index[K_EXPR][shard_of(hash)]
             .frozen()
@@ -1366,6 +1516,28 @@ mod freeze_tests {
 #[cfg(test)]
 mod give_back_tests {
     use super::*;
+
+    /// spec 014 FR8: a small store asks for memory once, with terms of the kinds that a file has, and also as it's frozen and thawed. (Red first: 15 times.)
+    #[test]
+    fn a_small_store_is_one_block() {
+        use crate::chunked::BLOCKS;
+        let before = BLOCKS.get();
+        let store = Store::new();
+        let mut b = store.builder();
+        let (x, none) = (b.mk_name_from_dotted("a.b"), b.intern_levels(&[]));
+        let (n, c, s) = (b.mk_nat_small(3), b.mk_const(x, none), b.mk_str_lit("s"));
+        let app = b.mk_app(c, n);
+        let lam = b.mk_lam(x, app, s, crate::BinderInfo::Default);
+        let app = b.mk_app(lam, n);
+        assert_eq!(BLOCKS.get() - before, 1);
+        let store = store
+            .freeze()
+            .thaw()
+            .ok()
+            .expect("nothing waits for an index");
+        assert!(!store.data.expr(app).is_hole());
+        assert_eq!(BLOCKS.get() - before, 1, "frozen and thawed");
+    }
 
     /// spec 014 FR15: a builder gives back the ids it reserved and did not use: after three
     /// expressions the store counts three, and the next builder's first id follows them.

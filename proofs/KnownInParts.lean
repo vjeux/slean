@@ -51,9 +51,11 @@ the count before it reads that. So where the count is two and the map is said to
 | `s.table p` | `ports/slean-kernel-lean/src/known.rs` `Known::each` | `74b6fcd6` |
 | who asks: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
-| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f8f5b67c` |
-| who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `0921d645` |
+| who notes: an import | `ports/slean-kernel-lean/src/records.rs` `note_import` | `4eb21b17` |
+| who asks: an import | `ports/slean-kernel-lean/src/records.rs` `import` | `036451b4` |
+| the same: by its map | `ports/slean-kernel-lean/src/records.rs` `given_by` | `9d452f30` |
 | who walks: the environments of one import | `ports/slean-kernel-lean/src/records.rs` `over` | `4dccb563` |
+| who walks: the imports whose constants are read once for all, which stay | `ports/slean-kernel-lean/src/records.rs` `reads_for_all` | `0b17da77` |
 | who walks: whether there are any of another one | `ports/slean-kernel-lean/src/records.rs` `are_others` | `b43d3d80` |
 -/
 

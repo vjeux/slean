@@ -104,16 +104,12 @@ structure Asked (second : String → Option String) (P Q : Prog) : Prop where
 section
 variable {second : String → Option String} {P Q : Prog}
 
-/-- What a run of `Q` is to `P`. -/
-def InOld (second : String → Option String) (P : Prog) (n : Nat) : Conf → Out → Prop
-  | .call f H vs, r => r ≠ .bad → Run P n (.call f H vs) r
-  | .code g' H e is' t', r => ∀ g xs is t, g'.sig = g.sig → g'.body = onceB second xs g.body → is' = onceI second xs is → t' = onceT second xs t →
-      r ≠ .bad → Run P n (.code g H e is t) r
-
 /-- **A run of the new code that doesn't go bad is one of the old:** as long, with the same result and the same objects in memory. -/
-theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second P n c r := by
-  have hsig : Q.sig = P.sig := by rw [h.world]
-  have hext : Q.extern = P.extern := by rw [h.world]
+theorem in_old_code (h : Asked second P Q) {C D : CallsDo}
+    (hC : ∀ {n f0 f H vs r}, (f = f0 ∨ second f0 = some f) → C n f H vs r → r ≠ .bad → D n f0 H vs r)
+    {g' : Fn} {n H e is' t' r} (hr : Code Q C g' n H e is' t' r) :
+    ∀ g xs is t, g'.sig = g.sig → g'.body = onceB second xs g.body → is' = onceI second xs is → t' = onceT second xs t →
+      r ≠ .bad → Code P D g n H e is t r := by
   have happ : Q.apply = P.apply := by rw [h.world]
   -- the first instruction, and what comes after it
   have cons : ∀ {xs j js is}, j :: js = onceI second xs is → ∃ i is0, is = i :: is0 ∧ j = once1 second xs i ∧ js = onceI second xs is0 := by
@@ -148,43 +144,8 @@ theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second 
       | none => rw [h1] at e; exact .inl e
       | some f1 => rw [h1] at e; exact .inr (by rw [e]; rfl)
     · exact .inl e
-  -- a call of a second form is one of the first
-  have form : ∀ {f0 f H vs m r}, (f = f0 ∨ second f0 = some f) → InOld second P m (.call f H vs) r → r ≠ .bad → Run P m (.call f0 H vs) r := by
-    intro f0 f H vs m r hf ih hb
-    rcases hf with e | hf
-    · subst e; exact ih hb
-    · obtain ⟨h1, h2, h3⟩ := h.forms f0 f hf
-      have h4 := ih hb
-      cases h4 with
-      | stop => exact .stop
-      | fn hg => rw [h2] at hg; cases hg
-      | dangling => exact absurd rfl hb
-      | misgiven ha => exact .misgiven (by rw [← h3.args]; exact ha)
-      | miscounted hl => exact .miscounted (by rw [← h3.length]; exact hl)
-      | extern _ ha hl hh hx =>
-        exact .extern h1 (by rw [← h3.args]; exact ha) (by rw [← h3.length]; exact hl) (by rw [h3.any]; intro a hm; cases hm) (h3.does hh hx)
-      | unheld => exact absurd rfl hb
   induction hr with
-  | @stop c => cases c with
-    | call => intro _; exact .stop
-    | code => intro _ _ _ _ _ _ _ _ _; exact .stop
-  | @fn N f H vs g' r hf hl ha _ ih =>
-    intro hb
-    rcases h.fns f with ⟨_, h1⟩ | ⟨g, g1, xs, h1, h2, h3, h4⟩
-    · rw [h1] at hf; cases hf
-    · rw [h2] at hf; cases hf
-      rw [h3] at hl ih
-      exact .fn h1 hl (by rw [← hsig]; exact ha) (ih g xs _ _ h3 h4 (by rw [h4, once_is]) (by rw [h4, once_tm]) hb)
-  | dangling | unheld => intro hb; exact absurd rfl hb
-  | misgiven ha => intro _; exact .misgiven (by rw [← hsig]; exact ha)
-  | miscounted hl => intro _; exact .miscounted (by rw [← hsig]; exact hl)
-  | @extern f H vs H' v hf ha hl hh hx =>
-    intro _
-    have h1 : P.fns f = none := by
-      rcases h.fns f with ⟨h1, _⟩ | ⟨_, _, _, _, h2, _⟩
-      · exact h1
-      · rw [h2] at hf; cases hf
-    exact .extern h1 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) (by rw [← hsig]; exact hh) (by rw [← hext]; exact hx)
+  | stop => intro _ _ _ _ _ _ _ _ _; exact .stop
   | bad | callBad | applyDangling | setBad | setTagBad | ssetBad | incBad | decBad | delBad | caseBad =>
     intro _ _ _ _ _ _ _ _ hb; exact absurd rfl hb
   | confused hx =>
@@ -199,26 +160,26 @@ theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second 
     intro g xs is t h1 h2 hi ht hb
     obtain ⟨i, is0, rfl, e, hj⟩ := cons hi
     rw [lets e (fun f ys e => by subst e; cases hx)]; exact .bind (eval_world h.world hx) ho (ih g xs is0 t h1 h2 hj ht hb)
-  | callConfused _ ih =>
+  | callConfused hc =>
     intro g xs is t _ _ hi _ _
     obtain ⟨i, is0, rfl, e, _⟩ := cons hi
     obtain ⟨f0, rfl, hf⟩ := calls e
-    exact .callConfused (form hf ih (by simp))
-  | callMore _ ih =>
+    exact .callConfused (hC hf hc (by simp))
+  | callMore hc =>
     intro g xs is t _ _ hi _ _
     obtain ⟨i, is0, rfl, e, _⟩ := cons hi
     obtain ⟨f0, rfl, hf⟩ := calls e
-    exact .callMore (form hf ih (by simp))
-  | call _ ho _ ih1 ih2 =>
+    exact .callMore (hC hf hc (by simp))
+  | call hc ho _ ih2 =>
     intro g xs is t h1 h2 hi ht hb
     obtain ⟨i, is0, rfl, e, hj⟩ := cons hi
     obtain ⟨f0, rfl, hf⟩ := calls e
-    exact .call (form hf ih1 (by simp)) ho (ih2 g xs is0 t h1 h2 hj ht hb)
-  | callMistyped _ hv ih =>
+    exact .call (hC hf hc (by simp)) ho (ih2 g xs is0 t h1 h2 hj ht hb)
+  | callMistyped hc hv =>
     intro g xs is t _ _ hi _ _
     obtain ⟨i, is0, rfl, e, _⟩ := cons hi
     obtain ⟨f0, rfl, hf⟩ := calls e
-    exact .callMistyped (form hf ih (by simp)) hv
+    exact .callMistyped (hC hf hc (by simp)) hv
   | apply hx ho _ ih =>
     intro g xs is t h1 h2 hi ht hb
     obtain ⟨i, is0, rfl, e, hj⟩ := cons hi
@@ -327,7 +288,7 @@ theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second 
     cases nil hi
     cases t <;> simp only [onceT, reduceCtorEq] at ht
     exact .unreachable
-  | @jmp N g' H e j ys b r hj hl _ ih =>
+  | @jmp N H e j ys b r hj hl _ ih =>
     intro g xs is t h1 h2 hi ht hb
     cases nil hi
     cases t <;> simp only [onceT, reduceCtorEq, Term.jmp.injEq] at ht
@@ -335,7 +296,7 @@ theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second 
     rw [h2] at hj
     obtain ⟨b1, h3, rfl⟩ := once_find _ _ hj
     exact .jmp h3 hl (ih g xs _ _ h1 h2 (by simp only [onceBlock, once_is]) (by simp only [onceBlock, once_tm]) hb)
-  | @lost g' H e j ys hj =>
+  | @lost H e j ys hj =>
     intro g xs is t _ h2 hi ht _
     cases nil hi
     cases t <;> simp only [onceT, reduceCtorEq, Term.jmp.injEq] at ht
@@ -383,6 +344,47 @@ theorem in_old (h : Asked second P Q) {n c r} (hr : Run Q n c r) : InOld second 
     obtain ⟨rfl, rfl, rfl⟩ := h4
     exact .caseKind ht' h3 hne
 
+/-- A call of a function without code that's made of a second form is one of the first. -/
+theorem in_first (h : Asked second P Q) {n f0 f H vs r} (hf : second f0 = some f) (hr : Run P n (.call f H vs) r) (hb : r ≠ .bad) : Run P n (.call f0 H vs) r := by
+  obtain ⟨h1, h2, h3⟩ := h.forms f0 f hf
+  cases hr with
+  | stop => exact .stop
+  | fn hg => rw [h2] at hg; cases hg
+  | dangling | unheld => exact absurd rfl hb
+  | misgiven ha => exact .misgiven (by rw [← h3.args]; exact ha)
+  | miscounted hl => exact .miscounted (by rw [← h3.length]; exact hl)
+  | extern _ ha hl hh hx =>
+    exact .extern h1 (by rw [← h3.args]; exact ha) (by rw [← h3.length]; exact hl) (by rw [h3.any]; intro a hm; cases hm) (h3.does hh hx)
+
+/-- **A call in the new program that doesn't go bad is one in the old:** as long, with the same result and the same objects in memory. -/
+theorem in_old (h : Asked second P Q) {f H vs r} (n) (hr : Run Q n (.call f H vs) r) (hb : r ≠ .bad) : Run P n (.call f H vs) r := by
+  have hsig : Q.sig = P.sig := by rw [h.world]
+  have hext : Q.extern = P.extern := by rw [h.world]
+  induction n using Nat.strongRecOn generalizing f H vs r with
+  | _ n ih =>
+    cases hr with
+    | stop => exact .stop
+    | @fn N _ _ _ g' _ hf hl ha hr =>
+      rcases h.fns f with ⟨_, h1⟩ | ⟨g, g1, xs, h1, h2, h3, h4⟩
+      · rw [h1] at hf; cases hf
+      · rw [h2] at hf; cases hf
+        have key := in_old_code (C := fun k f H vs r => k ≤ N ∧ Run Q k (.call f H vs) r) (D := Calls P) h (fun {k f0 f H vs r} hf hc hb => by
+          have := ih k (by omega) hc.2 hb
+          rcases hf with e | hf
+          · subst e; exact this
+          · exact in_first h hf this hb) (hr.within (Nat.le_refl _)) g xs _ _ h3 h4 (by rw [h4, once_is]) (by rw [h4, once_tm]) hb
+        rw [h3] at hl key
+        exact .fn h1 hl (by rw [← hsig]; exact ha) key.run
+    | dangling | unheld => exact absurd rfl hb
+    | misgiven ha => exact .misgiven (by rw [← hsig]; exact ha)
+    | miscounted hl => exact .miscounted (by rw [← hsig]; exact hl)
+    | extern hf ha hl hh hx =>
+      have h1 : P.fns f = none := by
+        rcases h.fns f with ⟨h1, _⟩ | ⟨_, _, _, _, h2, _⟩
+        · exact h1
+        · rw [h2] at hf; cases hf
+      exact .extern h1 (by rw [← hsig]; exact ha) (by rw [← hsig]; exact hl) (by rw [← hsig]; exact hh) (by rw [← hext]; exact hx)
+
 end
 
 /-! ## A whole program -/
@@ -428,7 +430,7 @@ theorem once_ok (hP : ProgOk P) (hw : SameWorld P Q) (hc : ∀ f, Q.fns f = P.fn
   -- a call that doesn't go bad is one of `Q`'s, and so one of `P`'s
   have old : ∀ {k f H vs r F top W}, (P.sig f).params.length = vs.length → Pre P H F top W (P.sig f).params vs →
       Run R k (.call f H vs) r → r ≠ .bad → ∃ m, k ≤ many * m ∧ Run P m (.call f H vs) r :=
-    fun hl hpre hr hb => code_ok hP hw hc hpre hl (in_old ha hr hb)
+    fun hl hpre hr hb => code_ok hP hw hc hpre hl (in_old ha _ hr hb)
   have calls : ∀ n f H vs r, Run R n (.call f H vs) r → Safe R (.call f H vs) r := by
     intro n
     induction n using Nat.strongRecOn with
@@ -459,7 +461,7 @@ theorem once_ok (hP : ProgOk P) (hw : SameWorld P Q) (hc : ∀ f, Q.fns f = P.fn
       rw [hsig] at hl hpre ⊢
       have hpre := hpre.world hw'.symm
       have hs := hP.sig f old1 h.was
-      obtain ⟨m, _, h1⟩ := call_same hP hw' h' (has hP hw' h' n fun k hk f H vs r F top W hl hpre hr => by
+      obtain ⟨m, _, h1⟩ := call_same hP hw' h' (has hP hw' h' n <| .of fun k hk f H vs r F top W hl hpre hr => by
         obtain ⟨m, h1, h2⟩ := old hl hpre hr (ih k hk f H vs r hr F top W (by rw [hsig]; exact hl) (by rw [hsig]; exact hpre.world hw')).1
         exact ⟨m, h1, h2⟩) (by rw [← hs]; exact hpre) (by rw [← hs]; exact hl) hr
       exact safe hP h1 F top W hl hpre

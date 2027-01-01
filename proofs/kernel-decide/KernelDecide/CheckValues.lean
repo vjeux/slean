@@ -8,6 +8,7 @@ the next one there. Each part gives what it did with the proof that it's by the 
 | here | in the code | as read |
 |---|---|---|
 | `wordFor` | `engines/slean-kernel/src/rules/make.rs` `Machine::at_once` | `8eb37c84` |
+| the same, `.con0` | `engines/slean-kernel/src/rules/make.rs` `Machine::nothing_in_it` | `5d94112f` |
 | `closed_` | `engines/slean-kernel/src/rules/make.rs` `Machine::closed` | `310b2c84` |
 | `var_` | `engines/slean-kernel/src/rules/make.rs` `Machine::var` | `6c746293` |
 | `varNow` | `engines/slean-kernel/src/rules/make.rs` `Machine::var_now` | `8e59ee0a` |

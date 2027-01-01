@@ -11,16 +11,20 @@ pub(crate) fn forget_session(id: Option<u64>) {
     slean_olean_abi::import::let_go_of_maps();
 }
 
-/// spec 044 FR1: sets up a process whose runs are sessions (a lake worker): Lean's runtime as `lean`
-/// sets it up, the builtin initialization once, then its reference cells frozen as the global cells
-/// every session copies on first use (FR2, FR3).
+/// spec 044 FR1: sets up a process whose runs are sessions, Lake's worker's modules, which write down what they ask.
 /// Returns how many cells are global.
 pub(crate) fn set_up() -> Result<usize, String> {
-    set_up_with(|| {})
+    set_up_as(write_down_what_runs_ask, || {})
 }
 
-/// [`set_up`], where each session begins with what `make` made.
+/// The same for sessions that begin with what `make` made, and write down nothing: `slean check`'s files.
 pub(crate) fn set_up_with(make: impl FnOnce()) -> Result<usize, String> {
+    set_up_as(|| {}, make)
+}
+
+/// Lean's runtime as `lean` sets it up, the builtin initialization once, then its reference cells frozen as the global cells
+/// every session copies on first use (FR2, FR3). `begins` runs before any code is compiled, `make` with all that set up.
+fn set_up_as(begins: fn(), make: impl FnOnce()) -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
     slean_rt::own_pid::set_idle(idle_process);
@@ -32,7 +36,7 @@ pub(crate) fn set_up_with(make: impl FnOnce()) -> Result<usize, String> {
     slean_olean_abi::reader::share_regions();
     // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
     slean_frontend::set_up();
-    write_down_what_runs_ask();
+    begins();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -84,7 +88,7 @@ pub(crate) fn threads_change_sessions() {
     ]);
     slean_rt::session::on_sleep_after_a_session(vec![
         slean_lean::data::names::release_thread_names,
-        slean_lean::session::release_kernel_tables,
+        slean_lean::session::release_thread_tables,
     ]);
 }
 

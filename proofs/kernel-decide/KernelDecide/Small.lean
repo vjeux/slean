@@ -26,6 +26,7 @@ def world : World Unit where
   bool b := if b then 1 else 0
   text _ := none
   quot _ := false
+  quotient := 0
   type _ _ := none
   firstCtor _ := none
   isZero _ := false

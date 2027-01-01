@@ -22,22 +22,21 @@ fn whole_free_ranges_go_back_after_one_purge_delay() {
     unsafe { std::env::set_var("SLEAN_TUNE", "purge-delay-ms=200") };
     std::thread::spawn(|| {
         const N: usize = 2 * 1024 * 1024;
-        let mut blocks: Vec<usize> = Vec::with_capacity(N);
+        // (the list is there, each page of it, from before the first look to behind the last one: macOS 26 keeps what's freed of the C library's)
+        let mut blocks: Vec<usize> = vec![1; N];
         let base = in_memory();
-        for _ in 0..N {
+        for place in &mut blocks {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
             unsafe {
                 let p = alloc_small(64) as *mut u8;
                 p.write_bytes(1, 64);
-                blocks.push(p as usize);
+                *place = p as usize;
             }
         }
         let grown = in_memory() - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
-        let (second, first): (Vec<usize>, Vec<usize>) =
-            blocks.iter().partition(|&&p| p % SEG >= RANGE);
-        drop(blocks);
-        for &p in &second {
+        let is_second = |p: &&usize| **p % SEG >= RANGE;
+        for &p in blocks.iter().filter(is_second) {
             // SAFETY: freed once, on the thread that allocated it.
             unsafe { free_small(p as *mut lean_object) };
         }
@@ -54,7 +53,7 @@ fn whole_free_ranges_go_back_after_one_purge_delay() {
             back >> 20,
             grown >> 20
         );
-        for &p in &first {
+        for &p in blocks.iter().filter(|p| !is_second(p)) {
             // SAFETY: freed once, on the thread that allocated it.
             unsafe { free_small(p as *mut lean_object) };
         }

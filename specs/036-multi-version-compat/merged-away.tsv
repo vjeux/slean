@@ -1,3 +1,3 @@
-before	f6319e5b06ec77adf8153976c2ba4f305058112d
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	2420d5e22f85	meant: `of_lean` reads the same field of this version's `ModulePreSetup`, before it takes the setup's parts
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	45b20dafe9f8	meant: `of_lean` reads both programs of the workspace's Lean, by the same fields, and `build_lean_in` has them from there
+before	3f2aec29e48ec4aef26f51d5673c611cf17b6889
+ports/slean-lean/src/reuse/lean.rs	-	41f2d340bf6b	meant: the file is slean-reuse's now (`ports/slean-reuse/src/lean.rs`), and what this version has of its own in it came along, line for line
+ports/slean-lean/src/reuse/left.rs	-	68108f0908f0	meant: the file is slean-reuse's now (`ports/slean-reuse/src/left.rs`), and what this version has of its own in it came along, line for line

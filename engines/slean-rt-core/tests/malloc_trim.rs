@@ -13,13 +13,14 @@ const BIG: usize = 48 << 10;
 /// spec 010 FR19: 8 threads each take 1,000 blocks of 48 KiB from glibc, each followed by a small
 /// block they keep, write them and free the big ones: 375 MiB of free pages between live blocks,
 /// in arenas whose threads have exited, stay resident until `collect_all` trims the C library's
-/// heap.
+/// heap. Then no more than a quarter of that is left (glibc gives back 11 of a block's 12 pages).
 #[test]
 fn collect_all_gives_the_c_librarys_free_memory_back() {
     // (wine's heap keeps it, and nobody has asked Windows' own yet)
     if cfg!(any(windows, target_env = "musl")) {
         return;
     }
+    let at_first = in_memory();
     let kept: Vec<Vec<usize>> = (0..THREADS)
         .map(|_| {
             std::thread::spawn(|| {
@@ -47,14 +48,16 @@ fn collect_all_gives_the_c_librarys_free_memory_back() {
         .map(|h| h.join().unwrap())
         .collect();
     let freed = THREADS * BLOCKS * BIG;
-    let before = in_memory();
-    // the positive control: the freed blocks are still resident before the trim
-    assert!(before > freed / 2, "{before} resident, {freed} freed");
+    let more = || in_memory().saturating_sub(at_first);
+    let before = more();
+    // the positive control: the freed blocks are still resident before the trim. (macOS 15 has taken them by itself then, in three runs of five: 4 MiB were left.)
+    let still_there = before > freed / 2 || cfg!(target_os = "macos");
+    assert!(still_there, "{before} resident, {freed} freed");
     slean_rt_core::task::collect_all();
-    let after = in_memory();
+    let after = more();
     assert!(
-        before.saturating_sub(after) > freed / 2,
-        "{before} -> {after} resident after collect_all ({freed} freed)"
+        after < freed / 4,
+        "{at_first}: {before} -> {after} resident after collect_all ({freed} freed)"
     );
     for p in kept.into_iter().flatten() {
         // SAFETY: each block taken above, freed once.

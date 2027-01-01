@@ -23,6 +23,7 @@ use crate::build::ahead::{self, Key};
 use crate::build::in_memory::Cx;
 use crate::build::job_m::{JobM, Store};
 use crate::build::job_monad::{is_done, wait};
+use crate::build::lake_workers::setup::Setup;
 use crate::build::lake_workers::{self, Ran};
 use crate::build::module_imports::{self, OfLean};
 use crate::build::native_slean::{self, Making};
@@ -38,11 +39,9 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePathApi as _;
 use lean_types::init::system::io::{Output, OutputApi as _};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::part::Part;
 use slean_base::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard};
 use slean_pack::made_of::{self, Given};
 use slean_rt::session::Session;
-use std::path::PathBuf;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -104,8 +103,7 @@ impl By {
 struct Early {
     by: By,
     given: Given,
-    /// What its setup file says. (That's there while it runs, and no longer.)
-    setup: String,
+    setup: Arc<Setup>,
     state: Mutex<State>,
     ended: Condvar,
 }
@@ -205,31 +203,16 @@ impl Early {
             _ => false,
         };
         let By(lean, args, env) = &self.by;
-        // (beside the pack, by a name that's told from a user's: `made_of::is_in_the_making`)
-        let name = Part::Setup.beside(
-            &making
-                .made
-                .with_file_name(making.own.file_name().unwrap_or_default()),
-        );
-        let setup = Setup(slean_base::replace::beside(&name));
-        let (Some(made), Some(at)) = (making.made.to_str(), setup.0.to_str()) else {
+        let Some(made) = making.made.to_str() else {
             return;
         };
-        crate::plan::obs::mutate("write", &setup.0);
-        if std::fs::write(&setup.0, &self.setup).is_err() {
-            return;
-        }
-        let mut args = args.clone();
-        if let Some(i) = args.iter().position(|arg| arg == "--setup") {
-            args[i + 1] = at.to_string();
-        }
         let mut env = env.clone();
         env.push((
             slean_base::env::SLEAN_INTERNAL_MADE_AT.name.into(),
             made.into(),
         ));
         let since = slean_rt::io::mono_ms();
-        let ran = lake_workers::run_ahead(lean, &args, &env, &begun);
+        let ran = lake_workers::run_ahead((lean, args, Some(&self.setup)), &env, &begun);
         let ms = slean_rt::io::mono_ms().saturating_sub(since);
         slean_base::logln!(
             "lake-ahead",
@@ -251,15 +234,6 @@ impl Early {
             State::Done(made) => Some((made?, waited)),
             _ => None,
         }
-    }
-}
-
-/// The setup file of an early run: gone with this.
-struct Setup(PathBuf);
-
-impl Drop for Setup {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -419,14 +393,16 @@ fn prepares(jm: &mut JobM<'_>, m: &Obj, presetup: &Obj, source: u64) -> Result<(
         return Ok(());
     }
     let setup = crate::build::actions::setup_text(setup.as_obj(), true);
-    making.has_setup(setup.as_str());
+    let setup = Setup::new(setup.as_str(), setup_file.to_string().as_str());
+    let setup = Arc::new(setup);
+    making.has_setup(&setup);
     let Some(given) = making.is_given(source) else {
         return Ok(());
     };
     let early = Arc::new(Early {
         by: By::of(lean.to_string().as_str(), &command.args, &command.env),
         given,
-        setup: setup.as_str().to_string(),
+        setup,
         state: Mutex::new(State::Waits),
         ended: Condvar::new(),
     });

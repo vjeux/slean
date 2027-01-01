@@ -12,6 +12,8 @@ use crate::lean::{
 };
 use slean_base::sync::{Mutex, MutexGuard};
 use slean_os::twice::Twice;
+use std::cell::Cell;
+use std::mem::ManuallyDrop;
 use std::sync::atomic::Ordering::{AcqRel, Acquire, Release, SeqCst};
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize};
 
@@ -147,17 +149,14 @@ impl Stretch {
 /// While the process forks nobody gives an object what it holds. The new process gets the bytes that are there then, for itself: else what one of the two wrote later would be the other's as well, with
 /// objects in it that this one hasn't got. And it has all objects that anybody knew of when it began: who has made some meanwhile says so to nobody before that's over ([`make`]). (What other threads
 /// were making at that moment is nobody's in the new process, and stays writable there.)
-type Forks = MutexGuard<'static, Copies>;
+type Forks = ManuallyDrop<MutexGuard<'static, Copies>>;
 
 thread_local! {
-    static FORKS: std::cell::RefCell<Option<Forks>> = const { std::cell::RefCell::new(None) };
+    /// (It's there as long as the thread, which may fork as it ends.)
+    static FORKS: Cell<Option<Forks>> = const { Cell::new(None) };
 }
 
-extern "C" fn before_a_fork() {
-    // (each of the three may be called twice, one after the other: two threads that begin at once both ask for them)
-    if FORKS.with_borrow(Option::is_some) {
-        return;
-    }
+pub(crate) fn before_a_fork() {
     let mut copies = one_at_a_time();
     FORKING.store(true, SeqCst);
     // (whoever found that it isn't so has said by then that his objects are there: all that he wrote is there from here on)
@@ -165,20 +164,22 @@ extern "C" fn before_a_fork() {
     for (its, copied) in all().zip(copies.iter_mut()) {
         *copied = its.twice().copied(its.taken.len(), its.taken.bytes());
     }
-    FORKS.set(Some(copies));
+    FORKS.set(Some(ManuallyDrop::new(copies)));
 }
 
-extern "C" fn after_a_fork() {
-    if let Some(mut copies) = FORKS.take() {
+pub(crate) fn after_a_fork() {
+    if let Some(copies) = FORKS.take() {
+        let mut copies = ManuallyDrop::into_inner(copies);
         copies.fill_with(|| None);
         FORKING.store(false, SeqCst);
     }
 }
 
-extern "C" fn in_the_new_process() {
-    let Some(mut copies) = FORKS.take() else {
+pub(crate) fn in_the_new_process() {
+    let Some(copies) = FORKS.take() else {
         return;
     };
+    let mut copies = ManuallyDrop::into_inner(copies);
     for (stretch, copied) in all().zip(copies.iter_mut()) {
         let mut its = stretch.twice();
         let is_its_own = its.writes == its.reads;
@@ -194,24 +195,13 @@ extern "C" fn in_the_new_process() {
 
 /// Until this is dropped nobody else makes a new stretch, here or in [`crate::for_good`], and the process doesn't fork.
 pub(crate) fn alone() -> MutexGuard<'static, Copies> {
-    knows_of_forks();
+    crate::forks::are_known();
     one_at_a_time()
-}
-
-/// Has the three called around each `fork` from now on.
-fn knows_of_forks() {
-    // (no `Once`: a process that comes out of this one while another thread is in there would wait for that one for ever)
-    static ARE_CALLED: AtomicBool = AtomicBool::new(false);
-    if !ARE_CALLED.load(SeqCst)
-        && slean_os::fork::around(before_a_fork, after_a_fork, in_the_new_process)
-    {
-        ARE_CALLED.store(true, SeqCst);
-    }
 }
 
 /// `size` new bytes, a multiple of 8, zeros at a multiple of 8, both where they're read and where they're written.
 fn take(size: usize) -> Twice {
-    knows_of_forks();
+    crate::forks::are_known();
     let of_the_last = || last().and_then(|its| its.part(size));
     if let Some(its) = of_the_last() {
         return its;

@@ -1466,6 +1466,16 @@ const BUILD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1800);
 /// a program with 1,298 panics took it 57 s and slean 2, so it was over [`RUN_TIMEOUT`] beside other work; without traces both take under one.)
 const NO_TRACES: &str = "0";
 
+/// What `SLEAN_TUNE` says for the engine that compiles just in time: each function at its first call, and what the command's own says besides
+/// (`jit-tier2=0`: thoroughly at once).
+fn just_in_time(own: Option<&str>) -> String {
+    let own = own.map(str::trim).filter(|own| !own.is_empty());
+    std::iter::once("jit-threshold=1")
+        .chain(own)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 fn run_lean_file(
     lean_bin: &Path,
     cwd: &Path,
@@ -2892,6 +2902,11 @@ pub fn run_ir_fuzz(
     cases: Option<usize>,
     family: Option<usize>,
 ) -> Result<(), String> {
+    let own = std::env::var("SLEAN_TUNE").ok();
+    println!(
+        "ir-fuzz: just in time with SLEAN_TUNE={}",
+        just_in_time(own.as_deref())
+    );
     let t0 = Instant::now();
     let (slean, stock, _stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
     let num_cases = cases.unwrap_or(20).max(1);
@@ -3275,13 +3290,14 @@ fn run_round(
                     ));
                 }
 
-                // Engine 2: slean Cranelift JIT (`SLEAN_TUNE=jit-threshold=1`)
+                // Engine 2: slean Cranelift JIT ([`just_in_time`])
+                let tune = just_in_time(std::env::var("SLEAN_TUNE").ok().as_deref());
                 let (jc, jout, jerr) = match run_lean_file(
                     &slean.lean,
                     tmp_root,
                     &file,
                     &slean_lib,
-                    &[("SLEAN_TUNE", "jit-threshold=1")],
+                    &[("SLEAN_TUNE", &tune)],
                     &xdg_j,
                 ) {
                     Ok(v) => v,
@@ -3363,6 +3379,20 @@ mod tests {
             Some("program 612")
         );
         assert_eq!(of("lake build: no space"), None);
+    }
+
+    /// spec 040 FR98: what the command is told of the just-in-time compiler is what that gets, behind the driver's own.
+    #[test]
+    fn what_is_asked_of_the_just_in_time_engine_reaches_it() {
+        assert_eq!(just_in_time(None), "jit-threshold=1");
+        assert_eq!(just_in_time(Some(" ")), "jit-threshold=1");
+        let both = just_in_time(Some("jit-tier2=0"));
+        assert_eq!(both, "jit-threshold=1,jit-tier2=0");
+        let gets = |key| slean_base::env::tune_in::<u32>(Some(both.as_ref()), key);
+        assert_eq!(
+            [gets("jit-threshold"), gets("jit-tier2")],
+            [Some(1), Some(0)]
+        );
     }
 
     /// spec 040 FR98: a seed names its programs: the same ones each time, other ones for another

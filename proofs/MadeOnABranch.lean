@@ -33,18 +33,18 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: which states a branch has | `ports/slean-lean/src/env/environment.rs` `is_own` | `4e1f9b06` |
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
-| `Fine` | `ports/slean-lean/src/reuse/fast.rs` `conflicts` | `0f47037b` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-lean/src/reuse/lean.rs` `changes` | `507201bb` |
+| `Fine` | `ports/slean-reuse/src/fast.rs` `conflicts` | `0f47037b` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `4481afcc` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `d7b8c482` |
 | `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |
 | the same: of a branch that left such a one | `ports/slean-lean/src/env/environment.rs` `Above::made_for` | `886e8a05` |
-| `patched`: constants | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `7fc69134` |
+| `patched`: constants | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `2e5c9dbe` |
 | the same: what the extensions keep by their names | `ports/slean-lean/src/env/environment.rs` `replace_checked_map_keys` | `688433df` |
 | the same: a constant is taken out of what the kernel has | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |
 | `Step.workedOut`, `Step.aside`: who asks the kernel for a module's use | `ports/slean-lean/src/env/extra_mod_uses.rs` `asks_who_noted` | `6d0c88dd` |
 | the same: which uses are new there | `ports/slean-lean/src/env/extra_mod_uses.rs` `noted_since` | `f5edbaf1` |
-| `Same`: the uses that one of the two runs has alone | `ports/slean-lean/src/env/extra_mod_uses.rs` `in_one_alone` | `7608a4b9` |
+| `Same`: the uses that one of the two runs has alone | `ports/slean-lean/src/env/extra_mod_uses.rs` `in_one_alone` | `4ba0f0f0` |
 | the same: or a command in between noted it | `ports/slean-lean/src/env/extra_mod_uses.rs` `noted_between` | `efb4ddce` |
 | `patchedUses` | `ports/slean-lean/src/env/environment.rs` `patch_dedup_list` | `4fcfb2e8` |
 -/

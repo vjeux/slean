@@ -70,6 +70,16 @@ fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
     v
 }
 
+/// What tells the C compiler of the toolchain `root` for Windows that its system is there, as `leanc`'s line for a program does (spec 035 FR11). It takes that of a MinGW
+/// whose `gcc` is on the `PATH` otherwise, and what slean links of its own code alone would be another file on each machine.
+fn its_own_system(root: &str) -> Vec<String> {
+    ["--sysroot", root, "-L"]
+        .map(String::from)
+        .into_iter()
+        .chain([format!("{root}/lib")])
+        .collect()
+}
+
 /// The symbols that slean's DLLs have code or a value for, together (spec 035 FR10 on Windows), from the toolchain's
 /// `bin` beside `lib_dir` (its `lib/lean`).
 fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
@@ -97,9 +107,8 @@ fn static_symbols(lib_dir: &Path) -> Result<Arc<FxSet<String>>, String> {
     for flag in STATIC_LIBS {
         let path = lib_dir.join(format!("lib{}.a", flag.trim_start_matches("-l")));
         let why = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-        let file = std::fs::File::open(&path).map_err(|e| why(&e))?;
-        let cache = object::read::ReadCache::new(file);
-        let archive = object::read::archive::ArchiveFile::parse(&cache).map_err(|e| why(&e))?;
+        let bytes = whole(&path)?;
+        let archive = object::read::archive::ArchiveFile::parse(&bytes[..]).map_err(|e| why(&e))?;
         let index = archive.symbols().map_err(|e| why(&e))?;
         for s in index.ok_or_else(|| why(&"no index"))? {
             let s = s.map_err(|e| why(&e))?;
@@ -340,6 +349,11 @@ fn change(
         let object = dir.join("lean.o");
         parts.take(&wanted, &object)?;
         more.push(object.display().to_string());
+        // (macOS has the C++ library itself, and C's compiler names it for C++ alone. The others have it in the parts.)
+        let cxx = "-lc++".to_string();
+        if cfg!(target_vendor = "apple") && !args.contains(&cxx) {
+            more.push(cxx);
+        }
         return Ok(Some(Change {
             not_static: true,
             before: Vec::new(),
@@ -372,7 +386,9 @@ fn change(
         };
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
-            shared_link_flags(&lib_dir.display().to_string(), true)
+            let root = lib_dir.ancestors().nth(2).unwrap_or(lib_dir);
+            let own = its_own_system(&root.display().to_string());
+            [own, shared_link_flags(&lib_dir.display().to_string(), true)].concat()
         } else {
             vec![]
         };
@@ -1688,6 +1704,16 @@ fn units_of<'a>(
     places.iter().map(of).collect()
 }
 
+/// All of the library at `path`, one of the toolchain's, mapped: whoever wants its names reads them all. (Until Dec 31, 2026 each of `libleanshared`'s 115,000 names was a seek and a read
+/// of its own, for each program that imports Lean.) Where the system gives the process no mapping more, it's read into memory.
+fn whole(path: &Path) -> Result<Box<dyn std::ops::Deref<Target = [u8]>>, String> {
+    if let Some(map) = slean_olean::archive::map_readonly(path) {
+        return Ok(Box::new(map));
+    }
+    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Box::new(bytes))
+}
+
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
 /// many executables in one).
 pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
@@ -1707,9 +1733,8 @@ pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
         .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
     {
         use object::read::Object as _;
-        let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let cache = object::read::ReadCache::new(file);
-        let f = object::File::parse(&cache).map_err(|e| format!("{}: {e}", path.display()))?;
+        let bytes = whole(path)?;
+        let f = object::File::parse(&bytes[..]).map_err(|e| format!("{}: {e}", path.display()))?;
         // (those that slean has no native code for lie in a section of their own: xtask's `win_dll`)
         use object::read::ObjectSection as _;
         let lacks = f.section_by_name(".lacks");
@@ -1741,9 +1766,8 @@ pub fn library_symbols(path: &Path) -> Result<Arc<FxSet<String>>, String> {
             .insert(path.to_path_buf(), syms.clone());
         return Ok(syms);
     }
-    let file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let cache = cranelift_object::object::read::ReadCache::new(file);
-    let f = cranelift_object::object::File::parse(&cache)
+    let bytes = whole(path)?;
+    let f = cranelift_object::object::File::parse(&bytes[..])
         .map_err(|e| format!("{}: {e}", path.display()))?;
     // A Mach-O library's exports are its symbol table's global definitions, named with a leading
     // underscore (spec 035 FR7).
@@ -2514,7 +2538,25 @@ mod tests {
             assert_eq!(lean_lib_dir(&dirs), Some(own.clone()));
         }
         assert_eq!(lean_lib_dir(&strs(&["-L", &another])), None);
+        // (what only asks the compiler something links nothing, with Lean's own flags around it, too. Red first: it was linked with `LeanExport`'s `main`, and had a DLL made beside it on Windows)
+        for asks in ["--version", "-print-search-dirs", "-dumpmachine"] {
+            let c = strs(&[asks, "-L", &dir, "-lslean_rt_static", "-lInit"]);
+            assert_eq!(run_with(&c).unwrap(), c);
+        }
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10, FR11: what slean links on Windows of its own code finds the C library in the toolchain, as a program by `leanc` does.
+    #[test]
+    fn a_shim_for_windows_is_linked_as_the_program() {
+        let own = its_own_system("C:/t");
+        assert_eq!(own, ["--sysroot", "C:/t", "-L", "C:/t/lib"]);
+        let of_leanc = "--sysroot ROOT -L ROOT/lib".replace("ROOT", "C:/t");
+        assert_eq!(own.join(" "), of_leanc);
+        #[cfg(windows)]
+        assert!(
+            crate::leanc::LEANC_INTERNAL_LINKER_FLAGS.starts_with("--sysroot ROOT -L ROOT/lib ")
+        );
     }
 
     /// spec 035 FR46: a link has no `main` where each of its files says so. Where one says nothing, or a library of the system's isn't there

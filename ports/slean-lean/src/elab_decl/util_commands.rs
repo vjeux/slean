@@ -86,7 +86,8 @@ fn test_extern_body(tm: &mut TermM<'_>, t: Syntax) -> TermResult<()> {
 
     let bool_ty = crate::data::vocab::expr::mk_const(N_BOOL.get().clone(), lean_types::List::nil());
     // `evalExpr Bool (.const ``Bool []) r` (`safety := .safe`, `checkMeta := true`).
-    let ok = crate::meta::eval::eval_expr(tm.inner_mut(), &bool_ty, &r, 0, true)?;
+    let safe = lean_types::lean::declaration::DefinitionSafety::from_repr(0);
+    let ok = crate::meta::eval::exports::eval_expr(tm.inner_mut(), bool_ty, r, safe, true)?;
     if ok.unbox() == Some(0) {
         return throw_error(
             tm,

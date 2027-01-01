@@ -550,7 +550,7 @@ pub mod entries_basic {
         if crate::data::vocab::expr::is_const_of(&ty, &lean_name("ParserDescr"))
             || crate::data::vocab::expr::is_const_of(&ty, &lean_name("TrailingParserDescr"))
         {
-            let d = eval_const(m, &k, true)?;
+            let d = eval_const(m, &k, None, true)?;
             return <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&interp)
                 .call(m, vec![d])
                 .map_err(Exception::from_obj);

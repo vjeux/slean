@@ -24,10 +24,11 @@
 //! and uses after a block left the quarantine.
 
 use crate::lean::lean_object;
-use slean_base::sync::{Mutex, OnceLock};
-use std::cell::Cell;
+use slean_base::sync::{Mutex, MutexGuard, OnceLock};
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, c_char};
+use std::mem::ManuallyDrop;
 
 /// What a freed block is filled with.
 pub const POISON_BYTE: u8 = 0xDB;
@@ -141,6 +142,41 @@ static SITES: OnceLock<Vec<Mutex<HashMap<usize, Site>>>> = OnceLock::new();
 
 fn sites(p: usize) -> &'static Mutex<HashMap<usize, Site>> {
     &SITES.get_or_init(|| (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect())[shard(p)]
+}
+
+type OfAll<T> = RefCell<[Option<ManuallyDrop<MutexGuard<'static, T>>>; SHARDS]>;
+
+thread_local! {
+    /// The locks of [`QUARANTINE`] and [`SITES`], while this thread forks the process. (They're there as long as the thread, which may fork as it ends.)
+    static HAS_QUARANTINE: OfAll<Quarantine> = const { RefCell::new([const { None }; SHARDS]) };
+    static HAS_SITES: OfAll<HashMap<usize, Site>> = const { RefCell::new([const { None }; SHARDS]) };
+}
+
+/// spec 010 FR126: these stay as they are until [`after_a_fork`]. Nobody has two of them at once; who has one may ask for the heap's locks around one word ([`crate::alloc::before_a_fork`]). (No memory is taken for it.)
+pub(crate) fn before_a_fork() {
+    fn all<T>(of: &'static [Mutex<T>], to: &OfAll<T>) {
+        let locks = of
+            .iter()
+            .map(|its| its.lock().unwrap_or_else(|e| e.into_inner()));
+        to.borrow_mut()
+            .iter_mut()
+            .zip(locks)
+            .for_each(|(to, its)| *to = Some(ManuallyDrop::new(its)));
+    }
+    // (what's read once is read by then)
+    let _ = guarded(|| config().sites.then(|| sites(0)));
+    HAS_QUARANTINE.with(|to| all(&QUARANTINE, to));
+    HAS_SITES.with(|to| all(SITES.get().map_or(&[], |its| its), to));
+}
+
+pub(crate) fn after_a_fork() {
+    fn none<T>(of: &OfAll<T>) {
+        let mut of = of.borrow_mut();
+        let its = of.iter_mut().filter_map(Option::take);
+        its.for_each(|its| drop(ManuallyDrop::into_inner(its)));
+    }
+    HAS_QUARANTINE.with(none);
+    HAS_SITES.with(none);
 }
 
 struct Config {
@@ -529,6 +565,26 @@ mod tests {
 
     fn in_child() -> bool {
         std::env::var_os("SLEAN_INTERNAL_MEMCHECK_CHILD").is_some()
+    }
+
+    /// spec 010 FR126: whichever lock of the checker's another thread has as the process forks, the new process finds all of them free, and goes on with the heap.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_process_finds_each_lock_of_the_checker_free() {
+        const NAME: &str = "a_new_process_finds_each_lock_of_the_checker_free";
+        use crate::task::tests::{alone_in, forks_beside};
+        let goes_on = || {
+            // SAFETY: its own objects, each with one reference.
+            (0..1 << 10).for_each(|_| unsafe { lean_dec(object()) });
+            super::QUARANTINE.iter().for_each(|its| drop(its.lock()));
+        };
+        alone_in("memcheck", NAME, || {
+            goes_on();
+            for its in &super::QUARANTINE {
+                forks_beside(|| its.lock(), goes_on);
+            }
+            forks_beside(|| super::sites(0).lock(), || drop(super::sites(0).lock()));
+        });
     }
 
     /// A constructor with one boxed field, count 1.

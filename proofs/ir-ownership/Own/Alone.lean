@@ -1,3 +1,4 @@
+import Own.With
 import Own.Two
 
 /-! # What one code does alone -/
@@ -482,11 +483,11 @@ theorem newJump (hr : RelX P s H H' e e') {c : Both} {is t l zs s1 js1 u1}
     · cases h
 
 /-- **A step the new code takes alone** leads to a state that `s1` tells of; it may be a jump. -/
-theorem newOnly_ok {Q : Prog} {new : Fn} (hr : RelX P s H H' e e') {c : Both} (hc : c.news = blocksB new.body) {is t js u s1 js1 u1 r N}
-    (h : newOnly c s is t js u = some (.ok (s1, js1, u1))) (hrun : Run Q N (.code new H' e' js u) r) :
-    (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js1 u1) r := by
-  have on : ∀ {H1' e1' s1 js1 u1}, RelX P s1 H H1' e e1' → Run Q N (.code new H1' e1' js1 u1) r →
-      (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js1 u1) r :=
+theorem newOnly_ok {Q : Prog} {C : CallsDo} {new : Fn} (hr : RelX P s H H' e e') {c : Both} (hc : c.news = blocksB new.body) {is t js u s1 js1 u1 r N}
+    (h : newOnly c s is t js u = some (.ok (s1, js1, u1))) (hrun : Code Q C new N H' e' js u r) :
+    (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Code Q C new N1 H1' e1' js1 u1 r := by
+  have on : ∀ {H1' e1' s1 js1 u1}, RelX P s1 H H1' e e1' → Code Q C new N H1' e1' js1 u1 r →
+      (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Code Q C new N1 H1' e1' js1 u1 r :=
     fun h1 h2 => .inr ⟨_, _, _, Nat.le_refl _, Nat.le_succ _, h1, h2⟩
   cases js with
   | nil =>
@@ -579,7 +580,7 @@ theorem newOnly_ok {Q : Prog} {new : Fn} (hr : RelX P s H H' e e') {c : Both} (h
       -- (it gives `w`, and leaves the heap as it is)
       have go : ∀ {w s1}, (∀ r', Eval Q H' e' ex r' → r' = .ok H' w) → (isPtr w = true → o = true) → RelX P s1 H H' e (upd e' v w) →
           (∀ f ys, ex ≠ .call f ys) → (∀ f ys, ex ≠ .ap f ys) →
-          (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Run Q N1 (.code new H1' e1' js u) r := by
+          (r = .more ∧ N = 0) ∨ ∃ N1 H1' e1', N1 ≤ N ∧ N ≤ N1 + 1 ∧ RelX P s1 H H1' e e1' ∧ Code Q C new N1 H1' e1' js u r := by
         intro w s1 h1 h2 h3 h4 h5
         cases hrun with
         | stop => exact .inl ⟨rfl, rfl⟩

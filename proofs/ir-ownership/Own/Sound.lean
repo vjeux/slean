@@ -1,3 +1,4 @@
+import Own.With
 import Own.Jump
 
 /-! # The theorem
@@ -408,14 +409,9 @@ theorem argsOk_given (vs : List V) : argsOk (given vs) vs = true := by
 
 end
 
-/-- What is shown of code that runs in up to `N` steps. -/
-def SafeIn (P : Prog) (N n : Nat) : Conf → Out → Prop
-  | .call .., _ => True
-  | .code g H e is t, r => n ≤ N → Safe P (.code g H e is t) r
-
 /-- Code that the check has accepted does what it's shown to do, if the calls that it makes do. -/
-theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → ∀ f H vs r, Run P k (.call f H vs) r → Safe P (.call f H vs) r)
-    {n c r} (hr : Run P n c r) : SafeIn P N n c r := by
+theorem safe_code {P : Prog} (hW : WorldOk P) {C : CallsDo} {N} (hcalls : ∀ k, k ≤ N → ∀ f H vs r, C k f H vs r → Safe P (.call f H vs) r)
+    {g : Fn} {n H e is t r} (hr : Code P C g n H e is t r) : n ≤ N → Safe P (.code g H e is t) r := by
   -- a step that leaves `H1` and state `q`, and then the rest of the run
   have next : ∀ {g : Fn} {cert H F top W α e p i is t H1 F1 α1 e1 q r} {L : Nat → Nat} {top1},
       FnOk P g cert → Sat P H F top W [] α e p →
@@ -446,12 +442,8 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
     simp only [chkI] at hq
     obtain ⟨q, h1, _⟩ := bind_ok hq; exact ⟨q, h1⟩
   induction hr with
-  | @stop c =>
-    cases c with
-    | call => trivial
-    | code => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+  | stop => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | callMore => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | fn | dangling | misgiven | miscounted | extern | unheld => trivial
   | bad hx =>
     intro hle cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
@@ -471,7 +463,7 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
     obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     exact absurd rfl (hcalls _ hle _ _ _ _ hrun F1 top _ hl hpre).1
   | callConfused => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | call hrun ho _ _ ih2 =>
+  | call hrun ho _ ih2 =>
     intro hle cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨F1, W1, hl, hpre, hk⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
@@ -589,7 +581,7 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
     cases e; exact ret_ok h hq
   | retConfused => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | unreachable => intro _ _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
-  | @jmp _ g H e j ys b r hb _ _ ih =>
+  | @jmp _ H e j ys b r hb _ _ ih =>
     intro hle cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
     obtain ⟨q, F1, L, α', h1, a1, s1⟩ := jump_ok h hq hb
@@ -645,7 +637,7 @@ theorem safe_code {P : Prog} (hW : WorldOk P) {N} (hcalls : ∀ k, k ≤ N → �
       obtain ⟨h5, h6⟩ := ih hle cert F1 top W α q hg s1 h4
       exact ⟨h5, fun H' v e => ⟨(h6 H' v e).1.step0 h a1, (h6 H' v e).2⟩⟩
     · cases hq
-  | @caseDefault _ g H e x as t r b _ ht hp _ ih =>
+  | @caseDefault _ H e x as t r b _ ht hp _ ih =>
     intro hle cert F top W α p hg h hq
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
@@ -687,7 +679,7 @@ theorem safe_call {P : Prog} (hW : WorldOk P) {n f H vs r} (hf : ∀ g, P.fns f 
       (fun a ha => (hpre.priv a ha).2.2.2.2) hpre.held
     rw [chkB_mk] at h1
     rw [hsig]
-    exact safe_code hW (fun k hk => hcalls k (Nat.lt_succ_of_le hk)) hr (Nat.le_refl _) cert F top W α' _ hg s1 h1
+    exact safe_code hW (fun k hk => hcalls k (Nat.lt_succ_of_le hk)) (hr.code rfl) (Nat.le_refl _) cert F top W α' _ hg s1 h1
   | dangling ha hl hf hn =>
     obtain ⟨c, hc⟩ := hpre.closed hl ha hf
     rw [hn] at hc; cases hc
@@ -703,7 +695,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     | _ n ih => exact fun f H vs r hr => safe_call hP.world (fun g hg => ⟨hP.sig f g hg, hP.fns f g hg⟩) ih hr
   cases c with
   | call => exact calls _ _ _ _ _ hr
-  | code => exact safe_code hP.world (fun k _ => calls k) hr (Nat.le_refl _)
+  | code => exact safe_code hP.world (fun k _ => calls k) (hr.code rfl) (Nat.le_refl _)
 
 /-- A heap in which every reference is counted: those in its objects' fields, and `held`. -/
 def Counted (H : Heap) (held : Nat → Nat) : Prop :=

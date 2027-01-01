@@ -135,7 +135,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
     rcases List.mem_cons.1 m with rfl | m
     · trivial
     · exact th.2 f m
-  | @field s t i ctx _ c its _ x np nf h ctor get =>
+  | @field s t i ctx _ c its _ x np nf h ctor nq get =>
     obtain ⟨D', al, ok', l, hi, u, ⟨ls, ps, s', np', nf', ct, lp, rfl, cp, _⟩, eq⟩ := h.right ok
     rw [ctor] at ct; cases ct
     have th' := th.more l
@@ -147,7 +147,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
       · exact cp a m
       · exact slots_closed D' its a m
     have q := Theory.Same.proj (frames_ok D' good) eq
-    refine frames_same D' good (.trans q (.step (q.good (frames_ok D' good)) (.field ctor ?_) ca (D' x).2))
+    refine frames_same D' good (.trans q (.step (q.good (frames_ok D' good)) (.field ctor nq ?_) ca (D' x).2))
     rw [List.getElem?_append_right (by omega), show np + i - ps.length = i by omega, List.getElem?_map, get]
     rfl
   | @projection c ls v k t i env _ _ last value cl u l more =>
@@ -206,7 +206,7 @@ theorem step_right {named : List Nat} {at_ at' : Look_} {ctx ctx' : List Frame} 
       have tk : (argsOf ctx).1.take (r.major + 1) = (argsOf ctx).1.take r.major ++ [major] := by
         rw [List.take_add_one, m]; rfl
       rw [tk, List.map_append, Tm.apps_append] at k0 ⊢
-      have R := Red.rule (E := E) (R := T.eq) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) (by rw [ct]; rfl) ns first it s (by simp [l])
+      have R := Red.rule (E := E) (R := T.eq) (ls' := ls') (as := ((argsOf ctx).1.take r.major).map fun s => (D' s).1) (ps := ps) (fs := its.map fun s => (D' s).1) rec_ nk (by simp; omega) ct (fun _ => lp) ns first it s (by simp [l])
       have q := Theory.Same.app k0 (.refl _) eq
       refine .trans q (.trans (.step (q.good k0) R (rule_closed (slots_closed D' _) cp (slots_closed D' _)) (side_closed cl (slots_closed D' _) (slots_closed D' _))) ?_)
       rw [← List.map_take, List.take_take, Nat.min_eq_left fm, List.map_append]

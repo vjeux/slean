@@ -222,9 +222,12 @@ unsafe fn go_in(home: Obj, slot: &'static EntrySlot, args: &[Obj]) -> Obj {
         let cur = CURRENT.get().as_ref();
         let here = is_home(cur, a, b);
         if let Some(on) = cur.filter(|on| on.rechecks && on.home.get() == home) {
-            let native = on.jit_native(code).filter(|_| on.is_at(home));
+            // (who compiles a function has others call its entry first, and says only then in the function's code that there is one. Until that's
+            // said the interpreter runs the body, which does the same.)
+            let is_said = code.jit.get().is_some();
+            let enters = || on.jit_native(code).is_some_and(|n| !n.boxed);
             assert!(
-                native.is_some_and(|n| !n.boxed),
+                on.is_at(home) && slot.entry() != 0 && (!is_said || enters()),
                 "a closure that would go straight into the code of `{}`",
                 code.name
             );
