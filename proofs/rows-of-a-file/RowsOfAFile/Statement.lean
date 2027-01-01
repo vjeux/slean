@@ -543,7 +543,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `de673be2` |
 | `PartIs`: the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `Builder::arrays` | `20ea4803` |
 | the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `7751c40d` |
-| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `85ac8345` |
+| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `cd233602` |
 | `PartIs`: the `ModuleData` | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `natObj` | `engines/lean-obj/src/num.rs` `Nat::imported` | `188f8568` |
