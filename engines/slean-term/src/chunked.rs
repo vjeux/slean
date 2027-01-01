@@ -2,6 +2,7 @@
 
 use std::alloc::{self, Layout};
 use std::ptr;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 /// log2 of the entries per chunk.
@@ -20,6 +21,8 @@ const MAX_CHUNKS: usize = 1 << (31 - CHUNK_BITS);
 /// zeroed.
 pub(crate) struct Chunked<T: Copy> {
     chunks: Table<T>,
+    /// Room in the store's block for the chunk that's made first, whichever it is, until that's made; or null.
+    room: AtomicPtr<T>,
     /// One past the last slot of `chunks` that may hold a chunk: what [`Drop`] scans. Scanning all
     /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
     /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
@@ -33,6 +36,10 @@ pub(crate) struct Chunked<T: Copy> {
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
     unmapped: slean_base::sync::Mutex<Vec<usize>>,
+    /// The store's block: `chunks` lies there, and the chunk that was made first.
+    block: Arc<Block>,
+    /// So many chunks, the first ones, are another array's, which frees them ([`Chunked::begins_with`]).
+    others: usize,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -71,6 +78,8 @@ fn page_layout(size: usize) -> Layout {
 /// `size` bytes of zeroes ([`map_zeroed`]), or the allocator's zeroed block where the system maps
 /// none (`false`), or the allocation error. Freed by [`free_zeroed`].
 fn zeroed_block(size: usize, huge: bool) -> (*mut u8, bool) {
+    #[cfg(test)]
+    BLOCKS.set(BLOCKS.get() + 1);
     let p = map_zeroed(size, huge);
     if !p.is_null() {
         return (p, true);
@@ -82,6 +91,12 @@ fn zeroed_block(size: usize, huge: bool) -> (*mut u8, bool) {
         alloc::handle_alloc_error(layout);
     }
     (p, false)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many blocks the calling thread has asked for.
+    pub(crate) static BLOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Frees `p`, the `size` bytes [`zeroed_block`] gave, `mapped` as it said.
@@ -98,67 +113,125 @@ unsafe fn free_zeroed(p: *mut u8, size: usize, mapped: bool) {
     }
 }
 
-/// A table of chunk pointers, all null at first: zeroed by mapping ([`map_zeroed`]), so that its
-/// pages take memory only once a chunk pointer in them is stored (a store with a few chunks per
-/// kind holds one page of each of its eight 256 KiB tables).
-struct Table<T> {
-    ptr: *mut AtomicPtr<T>,
-    len: usize,
-    /// Whether `ptr` is a mapping ([`zeroed_block`]).
+/// The zeroes that a store's arrays begin with ([`Arrays`]). Whichever of the arrays goes last frees them.
+struct Block {
+    /// (exposed: [`Block::part`])
+    at: usize,
+    size: usize,
+    /// Whether it's a mapping ([`zeroed_block`]).
     mapped: bool,
 }
 
-impl<T> Table<T> {
-    fn null(len: usize) -> Table<T> {
-        let size = len * std::mem::size_of::<AtomicPtr<T>>();
-        assert!(size > 0, "a table of chunk pointers is not empty");
-        let (ptr, mapped) = zeroed_block(size, false);
-        Table {
-            ptr: ptr.cast(),
-            len,
-            mapped,
+impl Block {
+    fn part(&self, from: usize) -> *mut u8 {
+        ptr::with_exposed_provenance_mut(self.at + from)
+    }
+
+    /// Whether `p` lies in it.
+    fn has<T>(&self, p: *const T) -> bool {
+        (self.at..self.at + self.size).contains(&p.addr())
+    }
+}
+
+impl Drop for Block {
+    fn drop(&mut self) {
+        // SAFETY: from `Arrays::new` with this size; no array has it any more.
+        unsafe { free_zeroed(self.part(0), self.size, self.mapped) };
+    }
+}
+
+/// Makes the arrays of a store (spec 014 FR8). Their tables, and room for one chunk of most, lie in one block for all of them, so that a small store asks the system for memory once. For each call that makes, marks or
+/// frees a mapping, all other threads of the process wait that ask for memory, and these were 15 mappings and more: `slean check` with 4,000 small files and 176 threads spent half of its time so.
+pub(crate) struct Arrays {
+    block: Arc<Block>,
+    used: usize,
+}
+
+impl Arrays {
+    /// For `n` arrays, and chunks of so many bytes in all.
+    pub(crate) fn new(n: usize, chunks: usize) -> Arrays {
+        let size = n * TABLE + chunks;
+        let (at, mapped) = zeroed_block(size, false);
+        let at = at.expose_provenance();
+        Arrays {
+            block: Arc::new(Block { at, size, mapped }),
+            used: 0,
         }
     }
-}
 
-impl<T> std::ops::Deref for Table<T> {
-    type Target = [AtomicPtr<T>];
-    #[inline(always)]
-    fn deref(&self) -> &[AtomicPtr<T>] {
-        // SAFETY: `len` zeroed `AtomicPtr`s (all zero bits are the null pointer, and `AtomicPtr<T>`
-        // has the size, alignment and bit validity of `*mut T`), from `null` for the table's life.
-        unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
+    /// The next `size` bytes: a whole number of 64 KiB, so that each part begins where a page of the system's does.
+    fn part<T>(&mut self, size: usize) -> *mut T {
+        let from = self.used;
+        self.used += size;
+        assert!(
+            self.used <= self.block.size,
+            "more arrays than there's room for"
+        );
+        self.block.part(from).cast()
     }
-}
 
-impl<T> Drop for Table<T> {
-    fn drop(&mut self) {
-        // SAFETY: from `Table::null` with this size; the table goes with its array.
-        unsafe {
-            free_zeroed(
-                self.ptr.cast(),
-                self.len * std::mem::size_of::<AtomicPtr<T>>(),
-                self.mapped,
-            )
-        };
+    /// The next array, with room for the chunk that it makes first.
+    pub(crate) fn array<T: Copy>(&mut self) -> Chunked<T> {
+        let array = self.rare();
+        let room = self.part(Chunked::<T>::chunk_bytes());
+        array.room.store(room, Ordering::Release);
+        array
     }
-}
 
-impl<T: Copy> Chunked<T> {
-    pub(crate) fn new() -> Self {
+    /// The next array, of something that few stores have any of: without that room.
+    pub(crate) fn rare<T: Copy>(&mut self) -> Chunked<T> {
         Chunked {
-            chunks: Table::null(MAX_CHUNKS),
+            chunks: Table(self.part(TABLE)),
+            room: AtomicPtr::new(ptr::null_mut()),
             used: AtomicUsize::new(0),
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
             unmapped: slean_base::sync::Mutex::new(Vec::new()),
+            block: self.block.clone(),
+            others: 0,
         }
     }
+}
 
+/// The bytes of a table of chunk pointers.
+const TABLE: usize = MAX_CHUNKS * std::mem::size_of::<usize>();
+
+/// A table of [`MAX_CHUNKS`] chunk pointers, all null at first. Its pages take memory only once a chunk pointer in them is stored: a store with a few chunks per
+/// kind holds one page of each.
+struct Table<T>(*const AtomicPtr<T>);
+
+impl<T> std::ops::Deref for Table<T> {
+    type Target = [AtomicPtr<T>];
+    #[inline(always)]
+    fn deref(&self) -> &[AtomicPtr<T>] {
+        // SAFETY: that many zeroed `AtomicPtr`s (all zero bits are the null pointer, and `AtomicPtr<T>`
+        // has the size, alignment and bit validity of `*mut T`), in the block that its array keeps.
+        unsafe { std::slice::from_raw_parts(self.0, MAX_CHUNKS) }
+    }
+}
+
+impl<T: Copy> Chunked<T> {
     /// The bytes of a chunk.
-    fn chunk_bytes() -> usize {
+    pub(crate) const fn chunk_bytes() -> usize {
         CHUNK * std::mem::size_of::<T>()
+    }
+
+    /// The first entry of the first chunk that has none of the first `len`.
+    pub(crate) const fn behind(len: u32) -> u32 {
+        // fits: `len` is at most 2^31, and that is a chunk's first
+        (len as usize).next_multiple_of(CHUNK) as u32
+    }
+
+    /// This array, which has nothing yet, begins with the first `len` entries of `of`, which nobody writes any more: their chunks are its first ones, and `of` has to last as long. What's written
+    /// here goes [`Chunked::behind`] them.
+    pub(crate) fn begins_with(&mut self, of: &Chunked<T>, len: u32) {
+        assert_eq!(*self.used.get_mut(), 0, "an array that has something");
+        self.others = Self::behind(len) as usize / CHUNK;
+        *self.used.get_mut() = self.others;
+        for (to, from) in self.chunks.iter().zip(of.chunks.iter()).take(self.others) {
+            to.store(from.load(Ordering::Acquire), Ordering::Release);
+        }
     }
 
     /// The base pointers of the chunks holding the first `len` entries, in order, up to the last
@@ -299,8 +372,13 @@ impl<T: Copy> Chunked<T> {
     #[inline(never)]
     fn allocate_chunk(&self, k: u32) -> *mut T {
         let cell = &self.chunks[k as usize];
+        // (one thread alone gets it)
+        let room = self.room.swap(ptr::null_mut(), Ordering::AcqRel);
         // The first chunk of a kind is all a small store has of it: no huge page for it.
-        let (fresh, mapped) = zeroed_block(Self::chunk_bytes(), k > 0);
+        let (fresh, mapped) = match room.is_null() {
+            true => zeroed_block(Self::chunk_bytes(), k as usize > self.others),
+            false => (room.cast(), true),
+        };
         let fresh = fresh as *mut T;
         match cell.compare_exchange(ptr::null_mut(), fresh, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => {
@@ -314,18 +392,22 @@ impl<T: Copy> Chunked<T> {
                 fresh
             }
             Err(existing) => {
-                // SAFETY: `fresh` came from `zeroed_block` above with this size, never shared.
-                unsafe { free_zeroed(fresh as *mut u8, Self::chunk_bytes(), mapped) };
+                match room.is_null() {
+                    // SAFETY: `fresh` came from `zeroed_block` above with this size, never shared.
+                    true => unsafe { free_zeroed(fresh as *mut u8, Self::chunk_bytes(), mapped) },
+                    // (nobody has written there: it's the next chunk's)
+                    false => self.room.store(room, Ordering::Release),
+                }
                 existing
             }
         }
     }
 
-    /// Allocates (zeroed) every missing chunk holding an entry below `len`, so that each of
+    /// Allocates (zeroed) every missing chunk of its own holding an entry below `len`, so that each of
     /// those entries can be read: one never written reads as the zeroed, unused slot. For an
     /// array no thread writes any more (a store being frozen).
     pub(crate) fn allocate_chunks_below(&self, len: u32) {
-        for c in 0..(len as usize).div_ceil(CHUNK) {
+        for c in self.others..(len as usize).div_ceil(CHUNK) {
             if self.chunks[c].load(Ordering::Acquire).is_null() {
                 let _ = self.slot((c * CHUNK) as u32);
             }
@@ -358,9 +440,10 @@ impl<T: Copy> Chunked<T> {
         }
     }
 
-    /// Calls `f` on every slot of every allocated chunk below `len`.
+    /// Calls `f` on every slot of every allocated chunk of its own below `len`.
     pub(crate) fn for_each_slot(&self, len: u32, mut f: impl FnMut(u32, &T)) {
-        let mut i = 0u32;
+        // fits: a chunk's first entry
+        let mut i = (self.others * CHUNK) as u32;
         while i < len {
             match self.try_get(i) {
                 Some(_) => {
@@ -387,9 +470,9 @@ impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
         let used = *self.used.get_mut();
         let unmapped = std::mem::take(self.unmapped.get_mut().unwrap_or_else(|e| e.into_inner()));
-        for c in self.chunks[..used].iter() {
+        for c in self.chunks.iter().take(used).skip(self.others) {
             let p = c.load(Ordering::Acquire);
-            if !p.is_null() && !self.in_region(p) {
+            if !p.is_null() && !self.in_region(p) && !self.block.has(p) {
                 let mapped = !unmapped.contains(&(p as usize));
                 // SAFETY: from `allocate_chunk` (`zeroed_block`) with this size, `mapped` as it
                 // said; the array is going.
@@ -408,6 +491,51 @@ impl<T: Copy> Drop for Chunked<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl<T: Copy> Chunked<T> {
+        /// An array by itself.
+        fn new() -> Chunked<T> {
+            Arrays::new(1, Chunked::<T>::chunk_bytes()).array()
+        }
+    }
+
+    /// spec 014 FR8: the room in the store's block goes to the chunk that an array makes first, whichever that is, and to no other. What isn't written reads as zeros there, too. An array without such room makes each
+    /// chunk by itself. And with many threads that make one chunk at the same time, one of them makes it, and all write there.
+    #[test]
+    fn the_room_in_the_block_goes_to_the_first_chunk() {
+        for first in [0u32, 5] {
+            let mut arrays = Arrays::new(2, Chunked::<u64>::chunk_bytes());
+            let (a, rare): (Chunked<u64>, Chunked<u32>) = (arrays.array(), arrays.rare());
+            drop(arrays);
+            let before = BLOCKS.get();
+            a.write(first * CHUNK as u32 + 3, 7);
+            assert_eq!(BLOCKS.get(), before, "chunk {first}");
+            assert!(a.block.has(a.slot(first * CHUNK as u32)));
+            a.write((first + 1) * CHUNK as u32, 8);
+            rare.write(1, 9);
+            assert_eq!(BLOCKS.get(), before + 2, "a chunk each");
+            let read = [3, 4].map(|i| *a.get(first * CHUNK as u32 + i));
+            assert_eq!((read, *a.get((first + 1) * CHUNK as u32)), ([7, 0], 8));
+            // (the block goes with the last of the arrays)
+            drop(a);
+            assert_eq!([0, 1].map(|i| *rare.get(i)), [0, 9]);
+        }
+        for _ in 0..200 {
+            let a: Chunked<u64> = Chunked::new();
+            let go = std::sync::Barrier::new(4);
+            slean_base::sync::scope(|s| {
+                for i in 0..4 {
+                    let (a, go) = (&a, &go);
+                    s.spawn(move || {
+                        go.wait();
+                        a.write(CHUNK as u32 * (i % 2) + i, u64::from(i) + 1);
+                    });
+                }
+            });
+            let read = |i: u32| *a.get(CHUNK as u32 * (i % 2) + i);
+            assert_eq!([0, 1, 2, 3].map(read), [1, 2, 3, 4]);
+        }
+    }
 
     #[test]
     fn region_all_inside() {

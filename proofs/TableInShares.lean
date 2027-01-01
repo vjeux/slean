@@ -16,7 +16,8 @@ What has to hold, for any keys, any way to spread them, and any threads:
 
 Not here: that a lock keeps others out (std's `RwLock`), that equal keys have equal hashes (each key's `Hash` is derived), and that two things done to different keys at one moment
 aren't seen as one: who asks for two keys may find the one from before a change and the other from after it. Nobody who asks for several needs that: what's put into those tables stays
-there, or goes with the run that had it, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys.) And `build_all` doesn't look at all if no entries wait: that's
+there, or goes with the run that had it, and each entry is right by itself. (From `Turns` entries go, but nobody asks it for two keys. A file's region gives way to a later one of the same path; whoever asks for the regions of many files asks each
+file besides whether it's still what was read, and MomentsOfAnImport.lean says of that why it may be done one after the other.) And `build_all` doesn't look at all if no entries wait: that's
 `one_of_them_sees` once more, since `defer` raises their count before it puts them there and asks after both.
 
 | here | in the code | as read |
@@ -36,6 +37,11 @@ there, or goes with the run that had it, and each entry is right by itself. (Fro
 | the same: each by itself | `ports/slean-lean/src/env/pack_read.rs` `Job::is_built` | `214bb9fa` |
 | the same: each by itself | `engines/slean-olean-abi/src/reader.rs` `pack_of` | `91d1658c` |
 | `puts`: the pack of a region, before its reader has it | `engines/slean-olean-abi/src/reader.rs` `note_pack` | `79438fee` |
+| `Shares.get`: the region of a file that was read before, by its path, and what's known of it, each by itself | `engines/slean-olean-abi/src/reader.rs` `shared_read` | `c163cd61` |
+| `Shares.does`: a region that's read now, with those that the path had before | `engines/slean-olean-abi/src/reader.rs` `shared_note` | `77bb9caa` |
+| `Shares.get`: each file of an import that's kept, one after the other | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `36041547` |
+| `Shares.does`, on Windows: each region of an import is counted as given in its own share; if one is gone, those before it are given back | `engines/slean-olean-abi/src/reader.rs` `are_read_again` | `3dbd29d0` |
+| the same: one is given back, and goes from its file with the last who had it | `engines/slean-olean-abi/src/reader.rs` `let_go` | `6ab41c9b` |
 | `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `1004fd36` |
 | `Shares.get`: whether a cell is a registry's | `engines/slean-rt-core/src/init_watch.rs` `watch_write` | `1ea28fc7` |
 | `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |

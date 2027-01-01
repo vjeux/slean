@@ -315,7 +315,12 @@ pub(crate) fn proc_unnamed(log: &mut Log, args: &SpawnArgs) -> Result<(), Failed
 }
 
 /// What the command `args` wrote (`out`) goes into the log, by `level` where it ended well; an error where it didn't.
-fn has_ended(log: &mut Log, args: &SpawnArgs, out: &Output, level: u8) -> Result<(), Failed> {
+pub(crate) fn has_ended(
+    log: &mut Log,
+    args: &SpawnArgs,
+    out: &Output,
+    level: u8,
+) -> Result<(), Failed> {
     if out.exit_code() == 0 {
         log_output(log, out, level);
         return Ok(());

@@ -38,6 +38,7 @@ const TEST_FEATURES: &[(&str, &str)] = &[
     ("slean-frontend", "slean-runtime"),
     ("slean-lean", "test-runtime"),
     ("slean-record", "keyed"),
+    ("slean-reuse", "test-runtime"),
     ("slean-rt", "abi"),
 ];
 
@@ -50,7 +51,6 @@ const NO_TESTS: &[&str] = &[
     "lean-glue",
     "slean-lean-capi",
     "slean-leanexport",
-    "slean-reuse",
     "slean-rt-static",
     "slean-shared",
     "slean-start",

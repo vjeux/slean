@@ -34,7 +34,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 
-type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
+pub type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 type Cmds = AsyncList<IoError, Snapshot>;
 
 /// `mutex.atomically k` at `BaseIO`: `k` with the mutex's state reference, the mutex held.
@@ -225,7 +225,7 @@ pub fn editable_document_core_update(
 }
 
 /// The version's messages that `doc` has become what `by` makes of them, and are published all together next. Gives those that it had.
-pub(crate) fn replace_diagnostics(
+pub fn replace_diagnostics(
     doc: &EditableDocumentCore,
     by: impl FnOnce(&[InteractiveDiagnostic]) -> Vec<InteractiveDiagnostic>,
 ) -> Vec<InteractiveDiagnostic> {

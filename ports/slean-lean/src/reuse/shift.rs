@@ -5,7 +5,6 @@
 //!
 //! A line is a number of any size (spec 002 FR35): a program can name whatever line it likes.
 
-use super::fast::{Edit, Moved};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRanges};
 use lean_types::lean::data::lsp::basic_aux as lsp;
@@ -17,6 +16,54 @@ use lean_types::prelude::*;
 
 /// Why a splice ends at a command that names a place in the edited commands' lines ([`Shift::line`]).
 pub const LOST: &str = "a later command names a place in the edited commands' lines";
+
+/// The bytes that differ between two texts: the edit replaced `old[start..old_end]` by
+/// `new[start..new_end]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edit {
+    pub start: usize,
+    pub old_end: usize,
+    pub new_end: usize,
+}
+
+/// The edit that turns `old` into `new` (the common prefix and suffix left out, the suffix not
+/// overlapping the prefix), or `None` for equal texts.
+pub fn edit(old: &str, new: &str) -> Option<Edit> {
+    let (a, b) = (old.as_bytes(), new.as_bytes());
+    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    if start == a.len() && start == b.len() {
+        return None;
+    }
+    let max_suffix = a.len().min(b.len()) - start;
+    let suffix = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(max_suffix)
+        .take_while(|(x, y)| x == y)
+        .count();
+    Some(Edit {
+        start,
+        old_end: a.len() - suffix,
+        new_end: b.len() - suffix,
+    })
+}
+
+/// How many lines the edit adds (removes, when negative): every later line moves by as many, and
+/// so do the later commands' messages (their columns stay).
+pub fn line_shift(old: &str, new: &str, e: &Edit) -> i64 {
+    let breaks = |s: &[u8]| s.iter().filter(|&&c| c == b'\n').count() as i64;
+    breaks(&new.as_bytes()[e.start..e.new_end]) - breaks(&old.as_bytes()[e.start..e.old_end])
+}
+
+/// Where the commands below an edit stand, beside where they stood.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Moved {
+    /// On other lines.
+    pub lines: bool,
+    /// At other bytes: on other lines, or on the same below a line that got longer or shorter.
+    pub bytes: bool,
+}
 
 /// The line that the byte `at` of `text` is on, from 0.
 pub fn line_of(text: &str, at: usize) -> u64 {
@@ -66,7 +113,7 @@ impl Shift {
             column: first.chars().count() as u64,
             character: slean_base::utf16::columns_of(first),
             below: line_of(old, below),
-            by: super::fast::line_shift(old, new, e),
+            by: line_shift(old, new, e),
         })
     }
 

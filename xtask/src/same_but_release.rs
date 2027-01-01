@@ -17,8 +17,8 @@ pub(crate) const VALUES: &str = "engines/slean-base/src/lean_release.rs";
 pub(crate) const HEADER: &str = "engines/slean-rt/include/lean/version.h";
 
 /// What is written down of each version by itself, and no check's answer goes by: what its last merge left away, and the random programs whose
-/// two answers somebody compared by hand, a line for each version's own number.
-const SAID_OF_EACH: [&str; 2] = [
+/// two answers somebody compared by hand, a line for each version's own number. (A landing reads them itself: [`crate::land`].)
+pub(crate) const SAID_OF_EACH: [&str; 2] = [
     "specs/036-multi-version-compat/merged-away.tsv",
     "xtask/data/answered-by-hand.txt",
 ];

@@ -152,7 +152,6 @@ slean-lake	build::actions	Own	drop	apart	Lake's own work around a build's jobs, 
 slean-lake	build::ahead	Ahead	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::ahead::at_it	Before	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::creating::Creating::find_or_create	Done	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
-slean-lake	build::early	Setup	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::early	Turn	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::early::Early::runs	Ends	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers	ModuleProcess	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
@@ -161,6 +160,7 @@ slean-lake	build::lake_workers::modules	OnesPlace	drop	apart	Lake's own work aro
 slean-lake	build::lake_workers::machine_lanes	Lane	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::muxed	Place	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::schedule::with_priority	Restore	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::lake_workers::setup	Setup	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::module_imports	Lent	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::native_slean	Making	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
@@ -348,7 +348,11 @@ slean-rt-core	making	CALLS	thread-local	apart	around slean's own work: making ob
 slean-rt-core	making	ON	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	making	SCOPES	thread-local	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	given	FORKS	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
-slean-rt-core	making::knows_of_forks	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	making	LOCKED	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	forks	FORKS	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	alloc	HAS_BIG	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	memcheck	HAS_QUARANTINE	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
+slean-rt-core	memcheck	HAS_SITES	thread-local	apart	around the process's `fork`: nothing of a user's runs meanwhile
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone
@@ -373,6 +377,7 @@ slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: com
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
+slean-rt-core	task	APART	thread-local	thread	the queue of the task that has this thread for itself, set before that begins and taken after its end
 slean-rt-core	task	LENT	thread-local	apart	around a whole run, or a wait
 slean-rt-core	task	SERVES	thread-local	thread	the queue of the task that the worker runs, set before that begins and taken after its end
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once
@@ -384,7 +389,7 @@ slean-rt-core	time_task	CURRENT	thread-local	noted	put back
 slean-rt-core	uv::event_loop	HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	uv::stream::at_once	thread_local!	thread-local	thread	an address of the thread's own stack, which only goes up: what holds for the whole thread
 slean-term	chunked	Chunked	drop	memory	a store of terms, or a part of one
-slean-term	chunked	Table	drop	memory	a store of terms, or a part of one
+slean-term	chunked	Block	drop	memory	a store of terms, or a part of one
 slean-term	local	Local	drop	memory	a store of terms, or a part of one
 slean-term	local	LocalParts	drop	memory	a store of terms, or a part of one
 slean-term	store	Data	drop	memory	a store of terms, or a part of one

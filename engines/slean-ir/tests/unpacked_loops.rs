@@ -550,3 +550,52 @@ fn lengths_are_asked_for_before_the_array_is_given_away() {
     assert!(said.contains("a task's: "), "{said}");
     built.same(&["one"]);
 }
+
+/// spec 015 FR130: in the program of `tests/lean/adversarial/ir/fields_change_hands.lean` the fields of objects that go away change hands, in those of its functions that are to do that
+/// and in no other, and it prints what Lean's C code prints: also whether anybody else holds what an object has held.
+#[test]
+fn fields_change_hands_where_their_object_goes_away() {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/lean/adversarial/ir/fields_change_hands.lean");
+    let src = std::fs::read_to_string(file).unwrap();
+    let (src, _) = src.split_once("\n#eval ").expect("its `#eval`");
+    let built = Built::new("hands", src, ("", ""), &[]);
+    let said = built.said("hands: ");
+    // (how many counts go with each release that some go with)
+    let of = |f: &str| -> Vec<u32> {
+        let its = said.iter().filter_map(|l| l.split_once(": "));
+        let its = its.filter(|(name, _)| *name == f);
+        let n = |(_, n): (_, &str)| n.strip_suffix(" counts")?.parse().ok();
+        its.map(|its| n(its).expect("a number")).collect()
+    };
+    let expected: [(&str, &[u32]); 20] = [
+        ("first", &[1]),
+        ("second", &[1]),
+        ("both", &[2]),
+        ("crossed", &[2]),
+        ("oneTwice", &[1]),
+        ("oneThrice", &[2]),
+        ("onSomeWays", &[2]),
+        ("behind", &[2]),
+        ("ofMany", &[2]),
+        ("withFunction", &[2]),
+        ("deeper", &[1, 1]),
+        ("inner", &[1]),
+        // (its own code is in it once more, spec 048 FR10)
+        ("Tree.flat", &[3, 3]),
+        // (of two fields one is read before the question whether the list ends there)
+        ("lastTwo", &[1, 1]),
+        ("main.ofTwoOfThreads", &[2]),
+        ("neither", &[]),
+        ("sum", &[]),
+        ("more", &[]),
+        ("apply", &[]),
+        ("Tree.build", &[]),
+    ];
+    for (f, releases) in expected {
+        assert_eq!(of(f), releases, "{f}: {said:#?}");
+    }
+    assert!(!said.iter().any(|l| l.contains(" refused: ")), "{said:#?}");
+    built.same(&[]);
+    built.same(&["one"]);
+}

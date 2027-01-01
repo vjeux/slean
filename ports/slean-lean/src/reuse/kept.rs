@@ -22,7 +22,7 @@
 
 use crate::data::data::position::to_position;
 use crate::env::raw_fields;
-use lean_obj::graph::{Node, node};
+use lean_obj::graph::{Node, Walk, node};
 use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::{
@@ -35,19 +35,80 @@ use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q;
-use slean_record::{Fp, Read};
+use slean_record::{Fp, Read, keyed};
 use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
 
 /// How many objects of one that's given are looked through; what is larger may hold anything.
 const BUDGET: usize = 1_000_000;
 
+/// The node budget of a structural comparison: past it, the states count as different.
+pub const COMPARED: usize = 200_000;
+
+/// Whether two objects have the same content (within the budget), whatever in either is one object at several places: that
+/// can change from run to run, as an answer of the engine's is made of objects that an earlier answer left.
+pub fn same(a: &Obj, b: &Obj) -> bool {
+    Walk::new(COMPARED).closures().thunks().same(a, b)
+}
+
+/// Where the declarations stand, which an edit moves key by key.
+pub const RANGES: NameLit = name!("Lean.declRangeExt");
+
+/// A file's plain documentation, whose places an edit moves too.
+pub const MODULE_DOCS: NameLit = name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt");
+
+/// Of which kind a constant was declared, where a module exports it as another.
+pub const CONST_KINDS: NameLit =
+    name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
+
+/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks its own branch for one of them to add none twice,
+/// and slean knows what it would have added after an edit (`patch_dedup_list`), so that question is no key that an edit changes. Who
+/// asks for all of them, or says in a trace which one it adds, does read them; and who has something worked out for a constant asks for each that comes with it
+/// (`asks_who_noted`).
+pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
+
+/// Extensions that know something of each declaration, in a map by its name: the fields of the state that lead there, and whether the map
+/// is hashed. Slean records a question for one declaration by its name (`keyed::read`), so that an edit is told by the declarations of
+/// which it changes what's known. These are what an edit of a proof changes: where declarations stand, and what the matchers have
+/// that the proof makes. (Below an edit of anything but a proof every command is elaborated again.)
+pub const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
+    (RANGES, &[1], false),
+    (CONST_KINDS, &[1], false),
+    // (what is worked out for a constant, by the name of what came out: `f.eq_1`, `f.congr_simp`)
+    (name!("Lean.defeqAttr"), &[1], false),
+    (name!("Lean.backwardDefeqAttr"), &[1], false),
+    (name!("Lean.Meta.congrKindsExt"), &[1], false),
+    (name!("reducibilityCore"), &[1], false),
+    (name!("Lean.Compiler.inlineAttrs"), &[1], false),
+    (name!("Lean.Meta.matcherLikeExt"), &[1, 1], false),
+    (
+        name!("Lean.Meta.Match.Extension.extension"),
+        &[1, 1, 1],
+        true,
+    ),
+];
+
+/// Whether `slean-reuse` says of the extension `ext` of which names it knows something else, where only what's known of some of them is another. Who changes such a state by a function that isn't
+/// an entry of one name has read all of it then: that function may put in one name by what's there of another.
+pub(crate) fn is_told_by_name(ext: Fp) -> bool {
+    static ALL: crate::sync::OnceLock<FxHashSet<Fp>> = crate::sync::OnceLock::new();
+    let all = || {
+        let names = BY_DECLARATION.iter().map(|(name, ..)| *name);
+        let names = names.chain([MOD_USES]);
+        names
+            .map(|n| keyed::ext_fp(&lean_types::names::of(n)))
+            .collect()
+    };
+    ALL.get_or_init(all).contains(&ext)
+}
+
 /// Whether slean moves the places in the state of the extension with the key `ext` with an edit (FR3).
 fn is_moved(ext: Fp) -> bool {
     static MOVED: crate::sync::OnceLock<[Fp; 2]> = crate::sync::OnceLock::new();
     let moved = MOVED.get_or_init(|| {
-        [super::lean::RANGES, super::lean::MODULE_DOCS]
-            .map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)))
+        [RANGES, MODULE_DOCS].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)))
     });
     moved.contains(&ext)
 }
@@ -62,7 +123,7 @@ pub fn changed_by_a_function(ext: Fp) {
     if is_moved(ext) {
         super::batch::log("a command changes places that move by a function");
         slean_record::record(Read::Volatile, 0);
-    } else if super::lean::is_told_by_name(ext) {
+    } else if is_told_by_name(ext) {
         slean_record::record_ext(ext);
     }
 }

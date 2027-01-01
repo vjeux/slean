@@ -9,6 +9,7 @@ pub mod descriptors;
 pub mod fault;
 pub mod files;
 pub mod fork;
+pub mod large_blocks;
 pub mod late;
 pub mod lend;
 pub mod next;
@@ -1184,6 +1185,23 @@ pub fn page_size() -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// Whether the test `test` (its full name) goes on: it does in a process of its own, where no other test starts programs. In the tests' own process that one has run when this is false.
+    pub(crate) fn goes_on_alone(test: &str) -> bool {
+        const ALONE: &str = "THIS_TEST_ALONE";
+        if std::env::var_os(ALONE).is_some() {
+            return true;
+        }
+        let mut its = std::process::Command::new(std::env::current_exe().unwrap());
+        let its = its
+            .args(["--exact", test])
+            .env(ALONE, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&its.stdout);
+        assert!(its.status.success() && said.contains("1 passed"), "{its:?}");
+        false
+    }
+
     /// spec 044 FR51: what a program on Windows is given for its variables is in the order in which Windows looks for them, whatever order they came in; of two names that are one to it the first stays first.
     #[test]
     #[cfg(windows)]
@@ -1204,25 +1222,28 @@ mod tests {
     /// spec 010 FR116: a processor that a thread of this process is at isn't one that has nothing to do, on every system.
     #[test]
     fn a_processor_with_a_thread_at_it_has_something_to_do() {
+        use std::sync::atomic::{AtomicBool, Ordering};
         use std::time::{Duration, Instant};
         let n = super::processors_online().expect("some");
-        let mut load = super::Load::new();
-        let end = Instant::now() + Duration::from_millis(400);
-        let spins = move || {
-            while Instant::now() < end {
+        let (mut load, mut all) = (super::Load::new(), Vec::new());
+        static IS_OVER: AtomicBool = AtomicBool::new(false);
+        let spins = || {
+            while !IS_OVER.load(Ordering::Relaxed) {
                 core::hint::spin_loop();
             }
         };
         let others: Vec<_> = (1..n)
             .map(|_| std::thread::Builder::new().spawn(spins).unwrap())
             .collect();
-        let mut all = Vec::new();
-        while Instant::now() + super::Load::HOLDS < end {
+        // (from now on, however long it took to start them)
+        let end = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < end {
             std::thread::sleep(super::Load::HOLDS);
             all.push(load.idle(n).expect("the system says it"));
         }
+        IS_OVER.store(true, Ordering::Relaxed);
         others.into_iter().for_each(|t| t.join().unwrap());
-        // (the first ones as the threads begin, the last ones as they end; and this one sleeps)
+        // (the first ones as the last threads begin; and this one sleeps)
         all.sort_unstable();
         assert!(all[all.len() / 2] <= 1 + n / 4, "of {n}: {all:?}");
     }

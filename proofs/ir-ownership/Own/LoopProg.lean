@@ -20,7 +20,7 @@ theorem code_ok (hP : ProgOk P) (hw : SameWorld P Q)
   · exact .inl ⟨rfl, h, hP.sig f, hP.fns f, fun _ _ _ _ _ => rfl⟩
   · refine .inr fun n hcalls H vs r F top W hl hpre hrun => ?_
     rw [hP.sig f old h.was] at hpre hl
-    exact call_same hP hw h (has hP hw h n hcalls) hpre hl hrun
+    exact call_same hP hw h (has hP hw h n (.of hcalls)) hpre hl hrun
 
 /-- And what `P`'s certificate promises holds of `Q`: no run of it touches an object that is not there, or frees or changes one
 something else holds. -/

@@ -34,7 +34,7 @@ session is over (its number is nobody's then, so it goes to the door); that the 
 | `State.homeOf`, outside a session and in one | `engines/slean-ir/src/interp/home.rs` `Interp::home` | `6d44ef46` |
 | `State.make` | `engines/slean-ir/src/interp/home.rs` `Interp::closure_at_home` | `c583f08b` |
 | `taken` | `engines/slean-ir/src/interp/home.rs` `Interp::takes` | `efe692a2` |
-| `State.door` | `engines/slean-ir/src/interp/home.rs` `go_in` | `f722a357` |
+| `State.door` | `engines/slean-ir/src/interp/home.rs` `go_in` | `8f7a1f42` |
 | `State.names` | `engines/slean-ir/src/interp/home.rs` `context` | `a344700b` |
 | `State.evaluate`: in the one that's on | `engines/slean-ir/src/interp.rs` `is_home` | `3bd06db1` |
 | `State.evaluate`: in one of the same environment, or in none | `engines/slean-ir/src/interp.rs` `run_elsewhere` | `33159a99` |

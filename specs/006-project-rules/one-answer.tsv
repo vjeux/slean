@@ -26,7 +26,7 @@ systems	engines/slean-olean/src/file.rs	6
 systems	engines/slean-olean/src/leantar/lgz.rs	1
 systems	engines/slean-olean/src/valid_cache.rs	1
 systems	engines/slean-pages/src/lib.rs	10
-systems	engines/slean-rt-core/src/alloc.rs	12
+systems	engines/slean-rt-core/src/alloc.rs	9
 systems	engines/slean-rt-core/src/heap_sites.rs	1
 systems	engines/slean-rt-core/src/init.rs	3
 systems	engines/slean-rt-core/src/io.rs	8
@@ -106,7 +106,7 @@ at-once	engines/slean-os/src/lib.rs	3
 at-once	engines/slean-os/src/pages.rs	1
 at-once	engines/slean-pack/src/cdn/install.rs	1
 at-once	engines/slean-pages/src/region.rs	1
-at-once	engines/slean-rt-core/src/alloc.rs	4
+at-once	engines/slean-rt-core/src/alloc.rs	3
 at-once	engines/slean-rt-core/src/init.rs	2
 at-once	engines/slean-rt-core/src/task.rs	4
 at-once	ports/slean-kernel-lean/src/ahead.rs	1
@@ -167,7 +167,7 @@ timed-wait	ports/slean-lake/src/build/creating.rs	1
 timed-wait	ports/slean-lake/src/build/machine_lanes.rs	1
 timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-lean/src/reuse/batch.rs	1
-timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
+timed-wait	ports/slean-reuse/src/fast_report.rs	1
 kept	specs/044-session-isolated-refs/global-state.tsv	128
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
@@ -175,7 +175,7 @@ closed-term	engines/slean-ir/src/jit/aot.rs	1
 closed-term	engines/slean-ir/src/probe.rs	1
 closed-term	engines/slean-rt/src/containers/const_map.rs	1
 closed-term	ports/slean-lean/src/compiler_ir/compiler/name_demangling.rs	1
-closed-term	ports/slean-lean/src/reuse/lean.rs	1
+closed-term	ports/slean-reuse/src/lean.rs	1
 name-of-text	engines/slean-rt-core/src/rc_census.rs	1
 name-of-text	ports/slean-lake/src/build/module_imports.rs	1
 name-of-text	ports/slean-lake/src/cli/main.rs	1
@@ -551,10 +551,8 @@ number-zero	ports/slean-lean/src/grind/match_cond.rs	2
 number-zero	ports/slean-lean/src/meta_match/shell.rs	1
 number-zero	ports/slean-lean/src/pp/delab_builtins.rs	3
 number-zero	ports/slean-lean/src/pp/formatter.rs	1
-number-zero	ports/slean-lean/src/reuse/lean.rs	8
 number-zero	ports/slean-lean/src/server/server/async_list.rs	1
 number-zero	ports/slean-lean/src/server/server/file_worker.rs	3
-number-zero	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 number-zero	ports/slean-lean/src/server/server/file_worker/inlay_hints.rs	2
 number-zero	ports/slean-lean/src/server/server/file_worker/request_handling.rs	1
 number-zero	ports/slean-lean/src/sym/cadical/basic.rs	1
@@ -564,6 +562,8 @@ number-zero	ports/slean-lean/src/sym/elab/pre_definition/wf/fix.rs	1
 number-zero	ports/slean-lean/src/sym/lit_values.rs	2
 number-zero	ports/slean-lean/src/tactic/elab/tactic/builtin_tactic.rs	1
 number-zero	ports/slean-lean/src/tactic/elab/tactic/ext.rs	1
+number-zero	ports/slean-reuse/src/fast_report.rs	1
+number-zero	ports/slean-reuse/src/lean.rs	8
 number-zero	ports/slean-reuse/src/rebase.rs	1
 number-end	engines/slean-rt/src/containers/hash_map.rs	1
 number-end	ports/slean-init/src/arith/init/data/bit_vec/basic.rs	2

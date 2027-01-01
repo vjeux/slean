@@ -16,6 +16,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
 
+/// A priority above the highest: the task has a thread of its own.
+const DEDICATED: u32 = 9;
+
 /// The runtime with three workers.
 fn start() {
     // SAFETY: once per process: the runtime's handle class and default streams.
@@ -38,8 +41,8 @@ fn keep(promise: usize) {
     unsafe { resolve_promise(lean_box(0), promise as *mut lean_object) };
 }
 
-/// A task that calls `f` with `n` and is kept.
-fn by_a_task(f: fn(usize), n: usize) {
+/// A task that calls `f` with `n` and is kept, with a thread of its own (`DEDICATED`) or a worker's.
+fn by_a_task(f: fn(usize), n: usize, prio: u32) {
     unsafe extern "C-unwind" fn run(
         f: *mut lean_object,
         n: *mut lean_object,
@@ -54,7 +57,7 @@ fn by_a_task(f: fn(usize), n: usize) {
         let c = lean_alloc_closure(run as *mut std::ffi::c_void, 3, 2);
         lean_closure_set(c, 0, lean_box(f as usize));
         lean_closure_set(c, 1, lean_box(n));
-        lean_task_spawn_core(c, 0, false);
+        lean_task_spawn_core(c, prio, false);
     }
 }
 
@@ -99,7 +102,7 @@ fn two_commands(takes: u64, lints: fn(usize), end: impl FnOnce() + Send + 'stati
         let _bound = session.map(slean_rt_core::session::bind);
         sleep(20);
         keep(first);
-        by_a_task(lints, linted);
+        by_a_task(lints, linted, 0);
         end()
     });
     // SAFETY: tasks of live promises.
@@ -142,6 +145,7 @@ fn what_is_done_is_said_before_the_end() {
             ("exit", 3, true),
             ("task", 3, true),
             ("two tasks", 3, true),
+            ("a task with a thread of its own", 3, true),
             ("panic", 1, true),
             ("busy", 3, false),
         ] {
@@ -182,10 +186,11 @@ fn what_is_done_is_said_before_the_end() {
         eprintln!("the end comes at {}", clock());
         match &how[..] {
             "panic" => slean_rt_core::object::internal_panic(b"boom"),
-            "task" => by_a_task(exits, 3),
+            "task" => by_a_task(exits, 3, 0),
             "two tasks" => [exits, exits]
                 .into_iter()
-                .for_each(|exits| by_a_task(exits, 3)),
+                .for_each(|exits| by_a_task(exits, 3, 0)),
+            "a task with a thread of its own" => by_a_task(exits, 3, DEDICATED),
             _ => exits(3),
         }
     });

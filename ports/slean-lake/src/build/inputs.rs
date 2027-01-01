@@ -950,19 +950,13 @@ impl Inputs for ModuleC {
         // for a slot, and a session of this process would need the threads that other modules' waiting `:c`
         // jobs hold (a static library livelocked).
         w.run(|log| {
+            let setup = lean_types::lean::setup::ModuleSetup::from_obj(setup);
+            let files = lean_types::lean::setup::ModuleArtifacts::from_obj(files);
+            let of = (src, rel, setup, md::setup_file(m.clone()), files);
+            let (args, path) = (common::la(args), lean_types::List::from_obj(path));
+            let own = Some(actions::ByLake::default());
             crate::build::lake_workers::out_of_process(|| {
-                actions::compile_lean_module(
-                    src,
-                    rel,
-                    lean_types::lean::setup::ModuleSetup::from_obj(setup),
-                    md::setup_file(m.clone()),
-                    lean_types::lean::setup::ModuleArtifacts::from_obj(files),
-                    common::la(args),
-                    lean_types::List::from_obj(path),
-                    lean,
-                    leanir,
-                    log,
-                )
+                actions::compile_lean_module_at(of, args, (path, lean, leanir), own, log)
             })
         })
         .map(drop)

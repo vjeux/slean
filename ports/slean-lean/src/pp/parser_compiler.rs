@@ -677,7 +677,7 @@ pub fn run_decl_for(
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let env = m.with_state(|s| s.env().clone());
     match attribute_entries::get_decl_for_q(&attr, env.clone(), &parser_decl).get() {
-        Some(d) => crate::core::rt::monad_env::eval_const(m, d, true),
+        Some(d) => crate::core::rt::monad_env::eval_const(m, d, None, true),
         None => {
             let attr_name = attr.r#impl().to_attribute_impl_core().name().clone();
             let msg = [

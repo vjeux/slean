@@ -8,7 +8,7 @@ task begins to wait. The queue does all of that in the step in which it's handed
 
 **How the code's steps are steps here.**
 * A step is seen by all others at once. In the code an end holds the ended task's own lock from before its first change until the value is there, and whoever finds no value in a task looks at that lock first
-  (`add_dep`, `wait_for`, `no_end_is_under_way`, `get_task_state`, `deactivate_task`). And a task that's on its way to the queue, or that's claimed and whose place isn't drawn yet, says neither that it waits nor
+  (`add_dep`, `wait_for`, `wait_any`, `get_task_state`, `deactivate_task`). And a task that's on its way to the queue, or that's claimed and whose place isn't drawn yet, says neither that it waits nor
   that it runs, nor may it die: whoever asks for that waits as well.
 * A queued task begins as it's claimed, and a thread comes for it later (`LTh.ready`). Which of slean's threads that is, whether it sleeps, and who wakes it isn't here: that one always comes is proved in
   `proofs/TaskWakeups.lean`. Nor is what's freed: `proofs/TaskOwnership.lean`.
@@ -24,36 +24,35 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `98bae32b` |
+| `Act.spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `d24d9458` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `Act.dep`, `LFr.adds` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
 | `Act.retTask`, `LFr.looked` | `engines/slean-rt-core/src/task.rs` `task_bind_fn1` | `ea0ccada` |
-| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `b1a79276` |
+| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `f19854fe` |
 | `LFr.runs`, one above the other: the `sync` ones after an end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_begun` | `29ecf322` |
-| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `ca45f219` |
+| `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `235a8ede` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `5ee6de9b` |
 | `begins`, or it's dead | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
-| `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `3adbe2ec` |
-| `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `89f55d32` |
-| `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
+| `LTh.ready`: a worker comes for its task, or one whose own has ended goes on with it | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `598fd259` |
+| `end_`, `upTo`, `through1`, `tells`, `tellsEarly` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `c68deda8` |
+| `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `00ce2f93` |
 | `end_`: a `sync` one begins in that step | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::those_that_waited_go_on` | `ca1147c8` |
-| `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `d9a1d4bb` |
+| `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `ce544e44` |
 | `Entry`; `hand`: whether it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::goes` | `21fa536e` |
-| `Entry`: all of it at once, `late` as well | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `85b5ed61` |
-| `hand`: one of the others has a thread of its own, or is dropped | `engines/slean-rt-core/src/task.rs` `TaskManager::after_that` | `1af4779c` |
-| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `9ff92f07` |
-| `Act.wait`, `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `66227d04` |
-| `Act.waitAny` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `5b86284b` |
-| `Act.waitAny`: who finds no value waits until no end is under way | `engines/slean-rt-core/src/task.rs` `TaskManager::no_end_is_under_way` | `c4791362` |
+| `Entry`: all of it at once, `late` as well | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `efda36cb` |
+| `hand`: one of the others has a thread of its own, or is dropped | `engines/slean-rt-core/src/task.rs` `TaskManager::after_that` | `e734f6df` |
+| `Act.wait` | `engines/slean-rt-core/src/task.rs` `Borrowed::task_get` | `d9aa1b62` |
+| `Act.wait`, `Entry.waits` | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_for` | `21c4a55b` |
+| `Act.waitAny`: who finds no value in one waits until no end of that is under way, and is noted there: `told`, once one of them has ended | `engines/slean-rt-core/src/task.rs` `TaskManager::wait_any` | `09293c68` |
 | `Act.phase` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_get_task_state_core` | `1a27b901` |
 | `Act.phase` | `engines/slean-rt-core/src/task.rs` `TaskManager::get_task_state` | `b6266549` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `Borrowed::io_cancel_core` | `007c4c95` |
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `TaskManager::cancel` | `fb4770fb` |
 | `Act.canceled` | `engines/slean-rt-core/src/task.rs` `lean_io_check_canceled_core` | `ba2800f0` |
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |
-| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `05a9d646` |
+| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f4f163aa` |
 | `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
 | `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
 | `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |

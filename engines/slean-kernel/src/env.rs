@@ -3,7 +3,7 @@
 use crate::builtins::{Builtins, asked_for};
 use crate::names::Names;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::sync::OnceLock;
+use slean_base::sync::{Arc, OnceLock};
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -39,7 +39,7 @@ fn place(at: usize) -> u32 {
 /// place, from the declarations the environment was built from ([`Env::of_decls`]): copying them
 /// held Mathlib's 739 K constants twice (78 MB of entries and 41 MB of their lists). Every other
 /// constant (an inductive block's, one added later) is the environment's own.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Env<'d> {
     decls: &'d [ExportDecl],
     owned: Vec<ConstantInfo>,
@@ -57,6 +57,16 @@ pub struct Env<'d> {
     builtins: OnceLock<Option<Builtins>>,
     /// What [`Env::checked`] keeps.
     checked: OnceLock<Builtins>,
+    /// The constants that it began with ([`Env::on`]).
+    began: Option<Began>,
+}
+
+/// Constants that others have, too.
+#[derive(Clone)]
+struct Began {
+    env: Arc<Env<'static>>,
+    /// The first name that isn't of their store.
+    first: NameId,
 }
 
 /// The largest name id the dense index covers (larger and local ids use the map).
@@ -76,14 +86,24 @@ impl<'d> Env<'d> {
         }
     }
 
+    /// spec 014 FR118: an environment that begins with the constants of `env`, for a store that begins with their terms and whose first name of its own is `first` ([`Store::on`](slean_term::Store::on)). What's added or
+    /// replaced here is this one's alone.
+    pub fn on(env: Arc<Env<'static>>, first: NameId) -> Env<'d> {
+        assert!(env.began.is_none(), "constants that are all its own");
+        Env {
+            began: Some(Began { env, first }),
+            ..Env::default()
+        }
+    }
+
     /// The number of constants.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.iter().count()
     }
 
     /// Whether there is no constant.
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.iter().next().is_none()
     }
 
     /// The constant of slot `s`.
@@ -109,27 +129,36 @@ impl<'d> Env<'d> {
         }
     }
 
-    /// Whether names `n` go to the dense index.
+    /// Where the name `n` is in the dense index, if it goes there: it begins with the first name that isn't of the store that this one began with.
     #[inline]
-    fn is_dense(n: NameId) -> bool {
-        n.0 < DENSE_NAMES
+    fn dense_place(&self, n: NameId) -> Option<usize> {
+        let first = self.began.as_ref().map_or(0, |its| its.first.0);
+        let place = n.0.checked_sub(first)?;
+        (n.0 < DENSE_NAMES).then_some(place as usize)
     }
 
-    /// The slot of the constant named `n`.
+    /// The slot of the constant named `n`, one of its own.
     #[inline]
     fn slot_of(&self, n: NameId) -> Option<u32> {
-        if Self::is_dense(n) {
-            let i = *self.dense.get(n.0 as usize)?;
-            (i != u32::MAX).then_some(i)
-        } else {
-            self.map.get(&n).copied()
+        match self.dense_place(n) {
+            Some(place) => Some(*self.dense.get(place)?).filter(|i| *i != u32::MAX),
+            None => self.map.get(&n).copied(),
         }
+    }
+
+    /// Whether the constant named `n` is one that this environment began with ([`Env::on`]).
+    pub fn began_with(&self, n: NameId) -> bool {
+        let began = self.began.as_ref();
+        began.is_some_and(|its| its.env.get(n).is_some())
     }
 
     /// The constant named `n`, whatever its order.
     #[inline]
     pub fn get(&self, n: NameId) -> Option<Entry<'_>> {
-        self.slot_of(n).map(|i| self.entry(i))
+        match self.slot_of(n) {
+            Some(i) => Some(self.entry(i)),
+            None => self.began.as_ref()?.env.get(n),
+        }
     }
 
     /// Those of `names` that are a Lean release's own here, with all that they're made of ([`crate::own`]): found once, for whoever asks. The
@@ -176,34 +205,36 @@ impl<'d> Env<'d> {
         self.checked = OnceLock::new();
     }
 
-    /// Records slot `s` for name `n`; false if the name is taken.
-    fn push(&mut self, n: NameId, s: Slot) -> bool {
-        if self.slot_of(n).is_some() {
-            return false;
-        }
+    /// Records slot `s` for name `n`, which has none here.
+    fn put(&mut self, n: NameId, s: Slot) {
         self.changes();
         let i = place(self.entries.len());
-        if Self::is_dense(n) {
-            if self.dense.len() <= n.0 as usize {
-                self.dense.resize(n.0 as usize + 1, u32::MAX);
+        match self.dense_place(n) {
+            Some(place) => {
+                if self.dense.len() <= place {
+                    self.dense.resize(place + 1, u32::MAX);
+                }
+                self.dense[place] = i;
             }
-            self.dense[n.0 as usize] = i;
-        } else {
-            self.map.insert(n, i);
+            None => _ = self.map.insert(n, i),
         }
         self.entries.push(s);
-        true
+    }
+
+    /// The constant `info` in a slot of its own.
+    fn put_own(&mut self, info: ConstantInfo, order: u32) {
+        let (n, at) = (info.name(), place(self.owned.len()) | OWNED);
+        self.owned.push(info);
+        self.put(n, Slot { at, order });
     }
 
     /// Adds a constant; returns false if the name is taken.
     pub fn add(&mut self, info: ConstantInfo, order: u32) -> bool {
-        let n = info.name();
-        if self.slot_of(n).is_some() {
-            return false;
+        let is_free = self.get(info.name()).is_none();
+        if is_free {
+            self.put_own(info, order);
         }
-        let at = place(self.owned.len()) | OWNED;
-        self.owned.push(info);
-        self.push(n, Slot { at, order })
+        is_free
     }
 
     /// Adds the constant declaration `k` of [`Env::of_decls`]' declarations declares (an
@@ -212,44 +243,49 @@ impl<'d> Env<'d> {
         let ExportDecl::Constant(c) = &self.decls[k] else {
             unreachable!("declaration {k} declares one constant");
         };
-        self.push(
-            c.name(),
-            Slot {
-                at: place(k),
-                order,
-            },
-        )
+        let (n, at) = (c.name(), place(k));
+        let is_free = self.get(n).is_none();
+        if is_free {
+            self.put(n, Slot { at, order });
+        }
+        is_free
     }
 
-    /// Replaces a constant in place (same name).
+    /// Replaces a constant in place (same name). One that this environment began with stays as it is for the others.
     pub fn replace(&mut self, info: ConstantInfo) {
-        if let Some(i) = self.slot_of(info.name()) {
+        let n = info.name();
+        if let Some(i) = self.slot_of(n) {
             self.changes();
             let at = place(self.owned.len()) | OWNED;
             self.owned.push(info);
             self.entries[i as usize].at = at;
+        } else if let Some(order) = self.get(n).map(|its| its.order) {
+            self.put_own(info, order);
         }
     }
 
     /// Removes constant `n`: it is no longer found (its entry stays, out of reach). Whether it
-    /// was there.
+    /// was there. (One that the environment began with isn't its own to remove: what it had of its own in place of that goes, and that is found again.)
     pub fn hide(&mut self, n: NameId) -> bool {
         self.changes();
-        if Self::is_dense(n) {
-            match self.dense.get_mut(n.0 as usize) {
-                Some(slot) if *slot != u32::MAX => {
-                    *slot = u32::MAX;
-                    true
-                }
-                _ => false,
+        match self.dense_place(n) {
+            Some(place) => {
+                let slot = self.dense.get_mut(place);
+                slot.is_some_and(|slot| std::mem::replace(slot, u32::MAX) != u32::MAX)
             }
-        } else {
-            self.map.remove(&n).is_some()
+            None => self.map.remove(&n).is_some(),
         }
     }
 
-    /// Iterates over the constants in insertion order.
+    /// Iterates over the constants, those that it began with first, each in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = Entry<'_>> {
+        let began = self.began.iter().flat_map(|its| its.env.iter_own());
+        let began = began.filter(|e| self.slot_of(e.info.name()).is_none());
+        began.chain(self.iter_own())
+    }
+
+    /// Those of its own.
+    fn iter_own(&self) -> impl Iterator<Item = Entry<'_>> {
         (0..self.entries.len() as u32)
             .map(|i| (i, self.entry(i)))
             .filter(|(i, e)| self.slot_of(e.info.name()) == Some(*i))
@@ -260,6 +296,7 @@ impl<'d> Env<'d> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use slean_base::random::Random;
 
     fn axiom(n: u32, ty: ExprId) -> ConstantInfo {
         ConstantInfo::Axiom(AxiomVal {
@@ -405,6 +442,85 @@ pub(crate) mod tests {
         // a store without the names
         let without = slean_term::Store::new().freeze();
         assert_eq!(Env::new().builtins(&without), None);
+    }
+
+    /// spec 014 FR118: an environment that begins with others' constants answers as one that has all of them itself, whatever is added, replaced and hidden in it, in any order; and what others began with is as it was. Its own index
+    /// has places from its store's first own name on, so what a file adds takes no more than that.
+    #[test]
+    fn an_environment_on_anothers_constants_answers_as_one_with_all_of_them() {
+        // (a name's number, and what its constant says)
+        const FIRST: u32 = 1 << 16;
+        let says =
+            |env: &Env<'_>, n: u32| env.get(NameId(n)).map(|e| (e.info.cval().ty.0, e.order));
+        let mut theirs = Env::new();
+        (0..60).for_each(|n| assert!(theirs.add(axiom(3 * n, ExprId(n)), 0)));
+        let theirs = Arc::new(theirs);
+        let mut random = Random::new(118);
+        for _ in 0..200 {
+            let mut env = Env::on(theirs.clone(), NameId(FIRST));
+            let mut alone = Env::new();
+            (0..60).for_each(|n| assert!(alone.add(axiom(3 * n, ExprId(n)), 0)));
+            for step in 0..60 {
+                let n = match random.below(3) {
+                    0 => 3 * random.below(60) as u32,
+                    1 => random.below(180) as u32,
+                    _ => FIRST + random.below(40) as u32,
+                };
+                let c = axiom(n, ExprId(1000 + step));
+                let is_theirs = theirs.get(NameId(n)).is_some();
+                match random.below(3) {
+                    0 => assert_eq!(env.add(c.clone(), step), alone.add(c, step)),
+                    1 => {
+                        env.replace(c.clone());
+                        alone.replace(c);
+                    }
+                    _ if is_theirs => {
+                        // (what the environment had in its place goes: it's theirs again)
+                        env.hide(NameId(n));
+                        alone.replace(axiom(n, ExprId(n / 3)));
+                    }
+                    _ => assert_eq!(env.hide(NameId(n)), alone.hide(NameId(n))),
+                }
+                assert_eq!(env.began_with(NameId(n)), is_theirs);
+            }
+            let names = (0..200).chain(FIRST..FIRST + 50);
+            names.for_each(|n| assert_eq!(says(&env, n), says(&alone, n), "{n}"));
+            let all = |env: &Env<'_>| {
+                let mut all: Vec<_> = env.iter().map(|e| e.info.name().0).collect();
+                all.sort_unstable();
+                all
+            };
+            assert_eq!(all(&env), all(&alone));
+            assert_eq!((env.len(), env.is_empty()), (alone.len(), alone.is_empty()));
+            assert!(env.dense.len() <= 50);
+        }
+        assert_eq!(says(&theirs, 3), Some((1, 0)));
+        assert_eq!(theirs.len(), 60);
+        let none = Env::on(Arc::new(Env::new()), NameId(FIRST));
+        assert!(none.is_empty() && none.get(NameId(0)).is_none());
+    }
+
+    /// spec 014 FR118, FR29: which built-ins there are is found again where one is added to those that an environment began with, or stands in the place of one of these.
+    #[test]
+    fn the_built_ins_are_of_what_it_began_with_too() {
+        let lean = Lean::new();
+        let (store, n) = (&lean.store, &lean.names);
+        let (mut theirs, all) = (Env::new(), lean.constants());
+        let (last, first) = all.split_last().expect("some");
+        first.iter().for_each(|c| assert!(theirs.add(c.clone(), 0)));
+        // (nobody finds them there, and that's kept)
+        assert_eq!(theirs.builtins(store), None);
+        let mut env = Env::on(Arc::new(theirs), store.first_name_behind());
+        assert_eq!(env.builtins(store), None);
+        assert!(env.add(last.clone(), 0));
+        let is = |env: &Env<'_>| env.builtins(store).map(|b| b.nat);
+        assert_eq!(is(&env), Some(true));
+        env.replace(lean.nat(vec![n.nat_succ, n.nat_zero]));
+        assert_eq!(is(&env), Some(false), "another one in its place");
+        assert!(env.hide(n.nat));
+        assert_eq!(is(&env), Some(true), "the one that it began with");
+        assert!(env.hide(last.name()));
+        assert_eq!(is(&env), None);
     }
 
     /// spec 014 FR69, FR20: a declared constant is read in place from its declaration, an added one is

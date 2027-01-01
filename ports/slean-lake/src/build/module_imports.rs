@@ -2735,8 +2735,10 @@ fn build_lean_in(
                     ),
                     LArray::from_vec(largs.iter().cloned().map(LString::from_obj).collect()),
                     (lean_path, lean, leanir),
-                    made.as_deref(),
-                    Some(&ran_early),
+                    Some(crate::build::actions::ByLake {
+                        making: made.as_deref(),
+                        ahead: Some(&ran_early),
+                    }),
                     log,
                 );
                 jm.add_build_time(longer.get());
@@ -3181,7 +3183,7 @@ fn put_restored(src: &std::path::Path, dst: &std::path::Path, hash: u64) -> std:
 
 /// Removes the file at `path`, if there's one. (There's none with a name that's longer than a disk takes: a module's name may be so long that
 /// its hash's file has no place, spec 031 FR131.)
-fn clear_away(path: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn clear_away(path: &std::path::Path) -> std::io::Result<()> {
     use std::io::ErrorKind::{InvalidFilename, NotFound};
     let none = |e: &std::io::Error| matches!(e.kind(), NotFound | InvalidFilename);
     if crate::plan::obs::symlink_metadata(path).is_err_and(|e| none(&e)) {
@@ -3516,13 +3518,6 @@ fn restore_native_in(
     let own = fp(crate::build::native_slean::output_file(&olean));
     let setup = md::setup_file(m.clone());
     let mut left = crate::build::native_slean::left_of_before(&olean, &setup, parts);
-    // (a setup file of slean's Lake says nothing of the module's files, and a `lean` may be about to read it)
-    let ours = |file: &std::path::Path| {
-        let says = crate::plan::obs::read(file).ok();
-        says.is_some_and(|says| slean_base::made::after_the_number(&says).is_some())
-    };
-    let setup = fp(setup);
-    left.retain(|file| *file != setup || !ours(file));
     // (spec 031 FR118: an `.ilean` that the pack has is no file)
     if slean_pack::ilean::is_in(&pack) {
         for (_, _, file, hash) in files.extract_if(.., |(part, ..)| *part == Part::Ilean) {

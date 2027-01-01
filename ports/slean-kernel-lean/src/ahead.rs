@@ -953,7 +953,7 @@ pub(crate) fn let_go() {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::records::tests::a_record;
     use lean_obj::Nat;
@@ -1494,7 +1494,10 @@ mod tests {
     }
 
     /// An environment over the imported constants `imports`, as another object than any other one.
-    fn an_environment(imports: &lean_types::compat::KernelConstants, own: Records) -> Environment {
+    pub(crate) fn an_environment(
+        imports: &lean_types::compat::KernelConstants,
+        own: Records,
+    ) -> Environment {
         let no_objects = || lean_obj::LArray::<Obj>::from_vec(Vec::new());
         let header = crate::headers::tests::header(false, &[], &[]);
         let env = lean_types::compat::kernel_env_mk(

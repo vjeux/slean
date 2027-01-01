@@ -17,7 +17,7 @@ The controls: without the questions a run is taken that has read a file which a 
 waits for its end (`bug_nobody_waits`).
 
 **Taken as given:**
-* What a run is given: the program, its arguments, its variables, its setup file, and its source, and of each module that it imports the pack that this build's traces name (`Given`, `Names::are`, spec 017 FR88).
+* What a run is given: the program, its arguments, its variables, its setup, and its source, and of each module that it imports the pack that this build's traces name (`Given`, `Names::are`, spec 017 FR88).
   Its working directory and what else a process has are one process's here: the same for both.
 * That its record has every question that a program put to what's outside Lean, or says that nobody can say it (`Record::whole`; proofs/ChangedNames.lean, `Record.noted`). One that was asked twice with two answers
   is of the latter kind.
@@ -27,10 +27,10 @@ waits for its end (`bug_nobody_waits`).
 |---|---|---|
 | `Run`, `given`: the command that the run and the turn each have | `ports/slean-lake/src/build/actions.rs` `command_of` | `e06c123e` |
 | the same: compared, without the name that the pack is written by | `ports/slean-lake/src/build/early.rs` `By::of` | `82754634` |
-| the same: the text of the setup file | `ports/slean-lake/src/build/actions.rs` `setup_text` | `d45d9068` |
+| the same: the text of the setup | `ports/slean-lake/src/build/actions.rs` `setup_text` | `d45d9068` |
 | `right`: all that's asked at the turn before the result is taken | `ports/slean-lake/src/build/early.rs` `Turn::takes` | `d322e7d8` |
 | the same: each question once more | `ports/slean-lake/src/build/kept.rs` `moved` | `e406a542` |
-| `Act.begins`, `Act.writes`, `Act.ends` | `ports/slean-lake/src/build/early.rs` `Early::runs` | `8dcefeac` |
+| `Act.begins`, `Act.writes`, `Act.ends` | `ports/slean-lake/src/build/early.rs` `Early::runs` | `40ee5393` |
 | the same: that it has written nothing where it left | `engines/slean-rt-core/src/runs.rs` `asks_to_write_its_result` | `ae86b5b2` |
 | the same: from there on nobody else ends it | `engines/slean-rt-core/src/session.rs` `writes_its_own` | `821a2420` |
 | the same: it can be told to leave until then, and leaves by itself at any time | `engines/slean-rt-core/src/session.rs` `Session::leaves_from` | `242a91eb` |
@@ -40,7 +40,7 @@ waits for its end (`bug_nobody_waits`).
 | the turn comes once | `ports/slean-lake/src/build/early.rs` `comes` | `7e0037d0` |
 | the build's end | `ports/slean-lake/src/build/early.rs` `ends` | `4940f265` |
 | which roots run early, and that nothing of them is in the build's store | `ports/slean-lake/src/build/early.rs` `begins` | `9d8a6cdc` |
-| the same, once their imports are there | `ports/slean-lake/src/build/early.rs` `prepares` | `f2bae906` |
+| the same, once their imports are there | `ports/slean-lake/src/build/early.rs` `prepares` | `1590d9a6` |
 | the same: only one that `lean` runs for in any case | `ports/slean-lake/src/build/kept.rs` `runs_for_sure` | `f7696115` |
 -/
 

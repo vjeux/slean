@@ -4,8 +4,8 @@
 //! that loads the snapshot ([`arm`]) reuses the commands before the edit (Lean's own reuse) and
 //! elaborates the edited commands again; when the first command after them is reached, it
 //! decides ([`try_splice`]) whether the later commands read anything the edited commands changed
-//! (the language server's decisions, spec 031 FR99, in [`slean_lean::reuse::fast`] and
-//! [`slean_lean::reuse::lean`]). Those before the first that did are not elaborated: their snapshots
+//! (the language server's decisions, spec 031 FR99, in [`crate::fast`] and
+//! [`crate::lean`]). Those before the first that did are not elaborated: their snapshots
 //! are the loaded ones, the state after them the loaded one patched by what the edited commands
 //! changed (FR3), and the run elaborates on from there. The end of the input is always
 //! elaborated: its linters read the whole file.
@@ -22,6 +22,7 @@
 //! the next version continues from them.
 
 use crate::rebase::Rebase;
+use crate::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
 use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -40,8 +41,8 @@ use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
 use slean_lean::env::extra_mod_uses::noted_between;
 use slean_lean::reuse::batch::{IleanShift, Next, Recordings, Splice, log, settle, with_stash};
-use slean_lean::reuse::shift::{LOST, Said, Shift};
-use slean_lean::reuse::{fast, lean as rl};
+use slean_lean::reuse::kept::{MOD_USES, MODULE_DOCS, RANGES, same};
+use slean_lean::reuse::shift::{Edit, LOST, Said, Shift, edit};
 use slean_record::{CollectedCommand, Fp, Read, Recording};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -165,7 +166,7 @@ struct Armed {
     new_text: String,
     old_snap: Shared<HeaderParsedSnapshot>,
     recs: Arc<Recordings>,
-    edit: fast::Edit,
+    edit: Edit,
     /// The language server's splice ([`arm_kept`]).
     lsp: Option<LspVersion>,
     /// The edited commands, `first..after` among the old text's commands.
@@ -242,7 +243,7 @@ pub fn arm_kept(
     old_snap: &HeaderParsedSnapshot,
     [old_file_map, new_file_map]: [&lean_types::lean::data::position::FileMap; 2],
     recs: Arc<Recordings>,
-    e: fast::Edit,
+    e: Edit,
     version: u64,
 ) {
     use lean_types::lean::data::position::FileMapApi as _;
@@ -300,7 +301,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         log("a command of the snapshot wrote a global reference: no cut-off");
         return;
     }
-    let Some(e) = fast::edit(&old_text, new_text) else {
+    let Some(e) = edit(&old_text, new_text) else {
         log("the text is the snapshot's");
         return;
     };
@@ -464,7 +465,7 @@ fn splice(
     }
     // Every later line moves by as many lines as the edit adds, its columns kept.
     let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, spans[i].0, spans[j].0)?;
-    if !slean_lean::reuse::left::parses_alike([oc.parser_before(j), parser_state]) {
+    if !crate::left::parses_alike([oc.parser_before(j), parser_state]) {
         return Err(rl::PARSED_OTHERWISE.into());
     }
     // The new edited commands, once they and their kernel checks are done: those whose syntax was
@@ -553,9 +554,9 @@ fn splice(
     // whose linters alone did is given back, and they run again (FR21).
     let opts = slean_lean::elab::command::options_of(new_state);
     let [ranges_key, uses_key] =
-        [rl::RANGES, rl::MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
+        [RANGES, MOD_USES].map(|n| slean_record::keyed::ext_fp(&lean_types::names::of(n)));
     let uses_before = |at: usize| {
-        let idx = index_of(rl::MOD_USES).ok()?;
+        let idx = index_of(MOD_USES).ok()?;
         let before = oc.state_before(at);
         before.env().checked().get().extensions().get(idx).cloned()
     };
@@ -677,10 +678,10 @@ fn splice(
     // The patch of a later command's state, the final one's (FR3), and in the language server
     // every spliced command's (FR12): the next version continues from the state of the command
     // before its edit, which must hold the edited constants as they are now.
-    let decl_range_idx = index_of(rl::RANGES)?;
-    let module_doc_idx = index_of(rl::MODULE_DOCS)?;
+    let decl_range_idx = index_of(RANGES)?;
+    let module_doc_idx = index_of(MODULE_DOCS)?;
     let dedup_idx = match changed.exts.contains_key(&uses_key) {
-        true => Some(index_of(rl::MOD_USES)?),
+        true => Some(index_of(MOD_USES)?),
         false => None,
     };
     let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
@@ -761,7 +762,7 @@ fn splice(
                 before_j.env(),
                 new_state.env(),
                 idx,
-                &rl::same,
+                &same,
             )?;
         }
         Ok(env)
@@ -946,7 +947,7 @@ impl Numbers {
     /// has set it back.
     fn new(states: [&CmdState; 3]) -> Option<Numbers> {
         let [before, was, now] = states.map(Numbers::of);
-        let alike = |[a, b, c]: [&Obj; 3]| rl::same(a, b) && rl::same(a, c);
+        let alike = |[a, b, c]: [&Obj; 3]| same(a, b) && same(a, c);
         let go_on = (0..3).all(|i| before.1[i] <= was.1[i] && before.1[i] <= now.1[i]);
         let named = alike([&before.0, &was.0, &now.0]);
         let all = std::array::from_fn(|i| [was.1[i].clone(), now.1[i].clone()]);

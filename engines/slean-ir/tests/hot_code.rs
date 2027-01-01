@@ -65,6 +65,36 @@ fn a_batch_has_only_what_ran() {
     }
 }
 
+/// spec 015 FR130: code compiled just in time has fields go over, too, compiled quickly or thoroughly at once, in every function that the check of ownership is asked about, and
+/// the program says what it says where the interpreter runs all of it. (That this is what official Lean says, `oracle slean-tests` asks.)
+#[test]
+fn fields_change_hands_just_in_time() {
+    const NAME: &str = "fields_change_hands";
+    let Some(by_interpreter) = run(NAME, "", &[("SLEAN_JIT", "0")]) else {
+        return;
+    };
+    for tune in ["jit-threshold=1", "jit-threshold=1,jit-tier2=0"] {
+        let r = run(NAME, tune, &[]).expect("the toolchain");
+        assert_eq!(r.said, by_interpreter.said, "{tune}");
+        for f in [
+            "both",
+            "crossed",
+            "oneThrice",
+            "ofMany",
+            "withFunction",
+            "deeper",
+        ] {
+            let of = format!("hands: {f}: ");
+            assert!(
+                r.log.lines().any(|l| l.starts_with(&of)),
+                "{tune}: {f}\n{}",
+                r.log
+            );
+        }
+        assert!(!r.log.contains("refused"), "{tune}\n{}", r.log);
+    }
+}
+
 /// spec 015 FR12: loop iterations count as runs: `loop`, called once, is compiled at the threshold that slean has
 /// anyway, while it runs, and ends in its native code.
 #[test]
