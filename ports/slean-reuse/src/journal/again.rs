@@ -70,6 +70,9 @@ pub(crate) struct Others {
 }
 
 /// `on` after `steps`, believed, and what of it nobody can say. An error where one of them makes a constant that `on` has already: an edit has put another command before it.
+///
+/// It's only done to see what's otherwise, so nobody hears what a step says. One can find there what it was to put there, by another name, since a command of the edit's has come first: Lean's function says a panic then, and leaves
+/// what's there (`mkSparseCasesOn`). That's the edit's own, and told of as that. And an import's function can print something as it puts an entry into its table.
 pub(crate) fn replay_and_tell(on: LeanEnvironment, steps: &Obj) -> Done<(LeanEnvironment, Others)> {
     let again = Again {
         whole: Whole::new(),
@@ -78,7 +81,8 @@ pub(crate) fn replay_and_tell(on: LeanEnvironment, steps: &Obj) -> Done<(LeanEnv
         of: None,
         others: Some(RefCell::default()),
     };
-    let now = again.all(on, steps)?;
+    let all = || slean_rt::panics::unheard(|| again.all(on, steps));
+    let now = slean_lean::env::isolated_streams::unheard(all)?;
     let others = again.others.map(RefCell::into_inner);
     Ok((now, others.unwrap_or_default()))
 }

@@ -364,6 +364,7 @@ slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: 
 slean-rt-core	observe	OWN	thread-local	noted	put back
 slean-rt-core	observe	MOVES	thread-local	noted	put back
 slean-rt-core	panics	SAID	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	panics	UNHEARD	thread-local	noted	put back
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	runs::noted	DOES	thread-local	noted	put back
 slean-rt-core	runs::end	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
