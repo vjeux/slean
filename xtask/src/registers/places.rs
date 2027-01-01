@@ -3,14 +3,18 @@
 //! the same symbols written into it at the same places; nothing may stand around it but the byte that nobody runs, and who looks for its
 //! frame has to find it where it begins. (Its jumps say how far they go, so each lands where it did.)
 
-use super::{LIMIT, LINUX, run_capture};
+use super::{LIMIT, run_capture};
 use object::{Object as _, ObjectSection as _, ObjectSymbol as _, RelocationTarget, SectionIndex};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const WINDOWS: (&str, &str) = ("Windows x86-64", "x86_64-pc-windows-gnu");
+/// The platforms whose objects are looked at.
+pub(super) const RUNS: [(&str, &str); 2] = [
+    ("Linux x86-64", "x86_64-unknown-linux-gnu"),
+    ("Windows x86-64", "x86_64-pc-windows-gnu"),
+];
 
 /// How long a function is, and the hashes of its code and of what the linker writes into that.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -214,47 +218,49 @@ fn held(found: Vec<Found>, made: &str) -> Result<(usize, usize), String> {
     }
 }
 
-/// Holds every function that `slean_ir` puts into `Init`'s objects to what it says of it as it's made.
-pub(super) fn run(stock: &Path, slean_ir: &Path, dir: &Path) -> Result<(), String> {
-    let linux = (LINUX.0, LINUX.2.expect("a platform"));
-    for (name, platform) in [linux, WINDOWS] {
-        let failed = |e: String| format!("places: {name}: {e} ({} kept)", dir.display());
-        let (log, objects) = (dir.join("places.log"), dir.join("objects"));
-        let _ = std::fs::remove_dir_all(&objects);
-        let _ = std::fs::remove_file(&log);
-        let mut cmd = Command::new(slean_ir);
-        cmd.args(["lower", "exe", "Init"])
-            .arg(&objects)
-            .env("LEAN_SYSROOT", stock)
-            .env("SLEAN_LOG", format!("places={}", log.display()))
-            .env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, platform);
-        let (code, out) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
-        if code != 0 {
-            let why = format!("slean-ir lower ended with {code}:\n{out}");
-            return Err(failed(why));
-        }
-        let made = std::fs::read_to_string(&log).map_err(|e| failed(e.to_string()))?;
-        let files = std::fs::read_dir(&objects).map_err(|e| failed(e.to_string()))?;
-        let files = files.map(|f| f.map(|f| f.path()));
-        let files: Vec<PathBuf> = files
-            .collect::<Result<_, _>>()
-            .map_err(|e| failed(e.to_string()))?;
-        let read = |f: &PathBuf| {
-            let bytes = std::fs::read(f).map_err(|e| e.to_string());
-            let found = bytes.and_then(|bytes| functions(&bytes));
-            found.map_err(|e| format!("{}: {e}", f.display()))
-        };
-        let read: Result<Vec<_>, String> = files.par_iter().map(read).collect();
-        let found = read.map_err(failed)?.into_iter().flatten().collect();
-        let (all, placed) = held(found, &made).map_err(failed)?;
-        if all < 20_000 || placed < 1_000 {
-            return Err(failed(format!("{all} functions, {placed} of them placed")));
-        }
-        println!(
-            "places: {name}: {all} functions are what Cranelift made, {placed} at a place of their own"
-        );
+/// Holds every function that `slean_ir` puts into `Init`'s objects for `platform`, called `name`, to what it says of it as it's made, in the
+/// directory `dir`.
+pub(super) fn run(
+    name: &str,
+    platform: &str,
+    stock: &Path,
+    slean_ir: &Path,
+    dir: &Path,
+) -> Result<String, String> {
+    let failed = |e: String| format!("places: {name}: {e} ({} kept)", dir.display());
+    std::fs::create_dir_all(dir).map_err(|e| failed(e.to_string()))?;
+    let (log, objects) = (dir.join("places.log"), dir.join("objects"));
+    let mut cmd = Command::new(slean_ir);
+    cmd.args(["lower", "exe", "Init"])
+        .arg(&objects)
+        .env("LEAN_SYSROOT", stock)
+        .env("SLEAN_LOG", format!("places={}", log.display()))
+        .env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, platform);
+    let (code, out) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
+    if code != 0 {
+        let why = format!("slean-ir lower ended with {code}:\n{out}");
+        return Err(failed(why));
     }
-    Ok(())
+    let made = std::fs::read_to_string(&log).map_err(|e| failed(e.to_string()))?;
+    let files = std::fs::read_dir(&objects).map_err(|e| failed(e.to_string()))?;
+    let files = files.map(|f| f.map(|f| f.path()));
+    let files: Vec<PathBuf> = files
+        .collect::<Result<_, _>>()
+        .map_err(|e| failed(e.to_string()))?;
+    let read = |f: &PathBuf| {
+        let bytes = std::fs::read(f).map_err(|e| e.to_string());
+        let found = bytes.and_then(|bytes| functions(&bytes));
+        found.map_err(|e| format!("{}: {e}", f.display()))
+    };
+    let read: Result<Vec<_>, String> = files.par_iter().map(read).collect();
+    let found = read.map_err(failed)?.into_iter().flatten().collect();
+    let (all, placed) = held(found, &made).map_err(failed)?;
+    if all < 20_000 || placed < 1_000 {
+        return Err(failed(format!("{all} functions, {placed} of them placed")));
+    }
+    Ok(format!(
+        "places: {name}: {all} functions are what Cranelift made, {placed} at a place of their own"
+    ))
 }
 
 #[cfg(test)]

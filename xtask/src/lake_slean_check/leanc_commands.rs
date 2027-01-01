@@ -38,6 +38,10 @@ const COMMANDS: &[&str] = &[
     "--language=c text --output=p",
     "@args -o p",
     // The commands that link nothing.
+    "--version",
+    "-print-search-dirs",
+    "-dumpmachine five.c -o p",
+    "-v",
     "-c five.c -o five.o",
     "-c five.c one/x.c",
     "-S five.c -o five.s",
@@ -254,8 +258,8 @@ fn does(
         .output()
         .map_err(|e| format!("{}: {e}", tool.display()))?;
     let mut made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
-    // (slean's own library beside a program that calls Lean's functions, which is in the program on Linux alone: DIFFERENCES.md)
-    made.retain(|file| cfg!(target_os = "linux") || !file.starts_with("SleanExeShim_"));
+    // (slean's own library beside a program that calls Lean's functions, on macOS, where no program has them within it: DIFFERENCES.md)
+    made.retain(|file| !cfg!(target_os = "macos") || !file.starts_with("SleanExeShim_"));
     let program = ["p", "a.out"]
         .map(|p| at.join(p))
         .into_iter()

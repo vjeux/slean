@@ -38,7 +38,7 @@ before it's used, and one that isn't is brought again (`it_has_what_there_is` ho
 | the same: what's brought | `ports/slean-meta-arena/src/checker.rs` `Checker::bring` | `2521d242` |
 | the answer | `ports/slean-meta-arena/src/checker.rs` `Checker::constant` | `af8d753e` |
 | the same: of the engine's own environment, the file, an import | `ports/slean-meta-arena/src/checker.rs` `Checker::held_const` | `42d02792` |
-| `there` | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::load_from` | `f0bfb64c` |
+| `there` | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::load_from` | `d2cdeda8` |
 | whether `there` has this object | `ports/slean-lean/src/meta/arena.rs` `Constants::has` | `05fc2ad7` |
 | the same, by the name | `ports/slean-lean/src/env/environment.rs` `holds_now` | `64f60dc5` |
 | when a session goes on, and in what | `ports/slean-lean/src/meta/arena.rs` `enter_session` | `5cf50a3a` |

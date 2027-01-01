@@ -2,6 +2,7 @@
 //! own.
 
 use slean_base::json::Tree;
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 /// Options that change the process rather than one run: such a request is declined. (A limit on the memory, `-M`, an exit on panic, `-e`, and
@@ -22,8 +23,9 @@ pub const PROCESS_WIDE: &[&str] = &[
 /// changes the process ([`PROCESS_WIDE`]), or a setup file (`--setup FILE`, as Lake passes a
 /// module's plugins and dynamic libraries) that loads plugins or dynamic libraries, which would
 /// stay in the worker for its later runs (a plugin's linter forbade options in other packages'
-/// modules), or that cannot be read (the `lean` the build then runs says why).
-pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
+/// modules), or that cannot be read (the `lean` the build then runs says why). `setup`: what that file would say, where
+/// Lake gives it in memory.
+pub fn declined(argv: &[String], cwd: &Path, setup: Option<&str>) -> Option<String> {
     let is = |a: &str, o: &str| {
         a.strip_prefix(o)
             .is_some_and(|r| r.is_empty() || r.starts_with('='))
@@ -32,7 +34,10 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
         return Some(format!("{a} changes the process"));
     }
     let path = setup_path(argv, cwd)?;
-    let text = std::fs::read_to_string(&path).ok();
+    let text = match setup {
+        Some(given) => Some(given.into()),
+        None => std::fs::read_to_string(&path).ok().map(Cow::Owned),
+    };
     let Some(json) = text.as_deref().and_then(|t| Tree::of(t).ok()) else {
         return Some(format!("its setup file {} cannot be read", path.display()));
     };

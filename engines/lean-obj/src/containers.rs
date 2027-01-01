@@ -1069,6 +1069,16 @@ impl<T: Value> LTask<T> {
         has_one.then(|| self.get())
     }
 
+    /// [`LTask::get_to_report`], which returns `None` where the task has no value and nobody goes on who could give it one, and `Some(None)` where the end comes.
+    pub fn get_to_report_while_somebody_goes_on(
+        &self,
+        reporting: &slean_rt::reporting::Reporting,
+    ) -> Option<Option<&T>> {
+        // SAFETY: as above.
+        let has_one = unsafe { reporting.has_more_while_somebody_goes_on(self.task()) }?;
+        Some(has_one.then(|| self.get()))
+    }
+
     /// The same once the end comes, of a task that stands before something that was there by then: none when nobody works on it.
     pub fn get_before_the_end(&self, reporting: &slean_rt::reporting::Reporting) -> Option<&T> {
         // SAFETY: as above.
@@ -1079,6 +1089,12 @@ impl<T: Value> LTask<T> {
     /// The task's value if it has finished (`IO.hasFinished`), without waiting for it.
     pub fn try_get(&self) -> Option<&T> {
         self.value(false)
+    }
+
+    /// Waits until the task has its value, for as long as anything of the session's works that may give it one: whether it has one ([`slean_rt::task::ends_if_nobody_goes_on`]).
+    pub fn ends_if_nobody_goes_on(&self) -> bool {
+        // SAFETY: a task object (checked), borrowed for the call.
+        unsafe { slean_rt::task::ends_if_nobody_goes_on(self.task()) }
     }
 
     /// The task object: whoever made this said that it's one.

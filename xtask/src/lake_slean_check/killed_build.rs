@@ -24,9 +24,9 @@ struct Before {
 
 /// What a build does to a module in its pack: a copy of the old one is kept for its comparison with the new one (spec 043 FR34), and the old one is none any more from then on.
 const IN_A_PACK: &[(&str, &str)] = &[
+    ("unlink", "A.setup.json"),
     ("rename", "A.slean.last"),
     ("write", "A.slean"),
-    ("rename", "A.setup.json"),
     ("rename", "A.slean"),
     ("unlink", "A.slean.last"),
 ];
@@ -55,7 +55,7 @@ const BEFORE: [Before; 4] = [
         asked: &[
             ("write", "A.slean"),
             ("unlink", "A.trace"),
-            ("rename", "A.setup.json"),
+            ("unlink", "A.setup.json"),
             ("rename", "A.slean"),
         ],
     },
@@ -294,6 +294,11 @@ impl Case<'_> {
         }
         if self.of.taken {
             by_stock()?;
+        }
+        if self.of.packs {
+            // (what an older slean has left there goes as a build makes the module: spec 017 FR102)
+            let setup = kept.join(".lake/build/ir/E/A.setup.json");
+            write(&setup, &slean_base::made::signed("{}\n"))?;
         }
         let was = self.found(&kept)?;
         if was != (!self.of.taken).then_some(1) {

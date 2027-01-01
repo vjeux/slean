@@ -23,11 +23,11 @@ each module that was taken is current when the object is made. Which modules are
 | here | in the code | as read |
 |---|---|---|
 | the moment `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::begin` | `8979d1f2` |
-| `Holds`: somebody has read it, or whoever asks does; `Current` by the reading itself, where its `at` isn't before `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::get` | `bc4a9634` |
-| the same: what somebody has read, for one who won't read it himself | `engines/slean-ir/src/fileenv/modules.rs` `Modules::known` | `5058d916` |
-| `work`: a module's reading, every file noted before it | `engines/slean-ir/src/fileenv/modules.rs` `Modules::module` | `0ad75737` |
-| `work`: which directory a package is in | `engines/slean-ir/src/fileenv/modules.rs` `Modules::dir` | `dcae1be0` |
-| `noted`: what a path is, before it's asked for more | `engines/slean-ir/src/fileenv/modules.rs` `Asked::noted` | `2c162f62` |
+| `Holds`: somebody has read it, or whoever asks does; `Current` by the reading itself, where its `at` isn't before `since` | `engines/slean-ir/src/fileenv/modules.rs` `Modules::get` | `fe621760` |
+| the same: what somebody has read, for one who won't read it himself | `engines/slean-ir/src/fileenv/modules.rs` `Modules::known` | `b79d00a3` |
+| `work`: a module's reading, every file noted before it | `engines/slean-ir/src/fileenv/modules.rs` `Modules::module` | `042d472b` |
+| `work`: which directory a package is in | `engines/slean-ir/src/fileenv/modules.rs` `Modules::dir` | `de44ecf9` |
+| `noted`: what a path is, before it's asked for more | `engines/slean-ir/src/fileenv/modules.rs` `Asked::noted` | `9031ceb2` |
 | `noted` | `engines/slean-ir/src/fileenv/modules.rs` `Noted::of` | `55aacfcf` |
 | `tells` | `engines/slean-ir/src/fileenv/modules.rs` `Noted::shows` | `730a7afa` |
 | `Current`: each path is still what it was | `engines/slean-ir/src/fileenv/modules.rs` `Noted::is_same` | `3f76facc` |
@@ -47,6 +47,10 @@ later than all before it, so what the path was doesn't come back. On other file 
 unless a program stores into it through a mapping (spec 011 FR33); a loose file isn't shared there. A pack that Lake writes its records
 into holds the module that it held: its content id covers all else (spec 017 FR74). Left out is a directory that is moved away, has another
 one in its place while one module of it is read, and is moved back.
+
+Whoever shares his modules with nobody (`Modules::default`: a program's link, `lean --run`) reads the files himself, and is none of `Took`: he's in `Gives`.
+He opens each pack once, and asks once whether a directory is there, when he first comes to it (`slean_pack::held::InOneGo`): so all that he reads of one of
+these has one moment, which `Gives` allows as it allows any other between `since` and `now`.
 
 An object's making asks one thing that no module says: whether the names of the C functions that it calls are free in the C compiler's
 headers (spec 003 FR26). `making` is the making with these answers, and the same question is taken to have the same answer while an object

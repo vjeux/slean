@@ -9,7 +9,7 @@ use super::*;
 use slean_base::file::{FileId, Kind};
 use slean_base::sync::Mutex;
 use slean_olean::file::{Told, Version};
-use slean_pack::held::{Is, Unread, View};
+use slean_pack::held::{InOneGo, Is, Unread, View};
 use slean_pack::raw::Pack;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
@@ -23,7 +23,8 @@ pub(super) type Time = u64;
 /// Modules, each read once from its files for all environments that take it, while these stay as they are ([`Modules::shared`]). The other
 /// kind is one environment's own: that reads each module itself, and has it here for nobody.
 pub struct Modules {
-    shared: bool,
+    /// How an environment whose own this is sees the files, which looks for all of its modules at once.
+    alone: Option<InOneGo>,
     begun: AtomicU64,
     /// The directory that the modules of each package are in, of each search path that they're looked for in.
     dirs: Slots<Vec<PathBuf>, PathBuf>,
@@ -142,8 +143,9 @@ impl Noted {
 }
 
 /// The file system as it is, with a list of what it's asked for, where somebody else may take what comes of it.
+#[derive(Default)]
 struct Asked {
-    notes: Option<RefCell<Vec<Noted>>>,
+    notes: RefCell<Vec<Noted>>,
     packs: RefCell<Vec<Arc<Pack>>>,
 }
 
@@ -151,7 +153,6 @@ impl Asked {
     /// What's at `path`.
     fn note(&self, path: &Path) -> Option<FileId> {
         self.noted(path, |noted| noted.id)
-            .unwrap_or_else(|| FileId::at(path, true))
     }
 
     /// Whether there's a file at `path`, which may be asked for more.
@@ -170,14 +171,14 @@ impl Asked {
         self.noted(path, |noted| noted.whole = true);
     }
 
-    fn noted<T>(&self, path: &Path, k: impl FnOnce(&mut Noted) -> T) -> Option<T> {
-        let mut notes = self.notes.as_ref()?.borrow_mut();
+    fn noted<T>(&self, path: &Path, k: impl FnOnce(&mut Noted) -> T) -> T {
+        let mut notes = self.notes.borrow_mut();
         let at = notes.iter().position(|noted| noted.path == path);
         let at = at.unwrap_or_else(|| {
             notes.push(Noted::of(path));
             notes.len() - 1
         });
-        Some(k(&mut notes[at]))
+        k(&mut notes[at])
     }
 }
 
@@ -210,7 +211,6 @@ impl View for Asked {
     fn real(&self, path: &Path) -> Option<PathBuf> {
         let real = || Now.real(path);
         self.noted(path, |noted| noted.real.get_or_insert_with(real).clone())
-            .unwrap_or_else(real)
     }
     fn start(&self, path: &Path) -> Option<Vec<u8>> {
         if !self.is_file(path) {
@@ -237,7 +237,7 @@ impl View for Asked {
 impl Default for Modules {
     fn default() -> Modules {
         Modules {
-            shared: false,
+            alone: Some(InOneGo::default()),
             begun: AtomicU64::new(0),
             dirs: Slots::default(),
             modules: Slots::default(),
@@ -250,9 +250,8 @@ impl Default for Modules {
 impl Modules {
     /// Modules that many environments take.
     pub fn shared() -> Modules {
-        let shared = true;
         Modules {
-            shared,
+            alone: None,
             ..Modules::default()
         }
     }
@@ -276,10 +275,20 @@ impl Modules {
         m: &Name,
         since: Option<Time>,
     ) -> Result<GotModule, String> {
+        let not_found = || format!("module {m} not found in {}", dir.display());
+        let read = |place: Place, (img, olean): (Src, Olean)| {
+            Module::read(m.clone(), Some(place.dir), img, olean, &mut Decoder::new())
+        };
+        if let Some(go) = &self.alone {
+            let place = Place::in_dir(go, dir, m)?.ok_or_else(not_found)?;
+            let opened = place.read(&mut |p| match go.opened(p) {
+                Some(pack) => PackSrc::of(p, pack),
+                None => PackSrc::open(p),
+            })?;
+            return Ok(Got::Own(read(place, opened)?));
+        }
         let find = |asked: &Asked| {
-            let place = Place::in_dir(asked, dir, m)?;
-            let place =
-                place.ok_or_else(|| format!("module {m} not found in {}", dir.display()))?;
+            let place = Place::in_dir(asked, dir, m)?.ok_or_else(not_found)?;
             // (each of Lean's own files that's read then, or later on for the module's attributes)
             if let Some(ir) = &place.ir {
                 for file in [&Part::IrSig.beside(ir), ir] {
@@ -294,9 +303,6 @@ impl Modules {
             Ok(place)
         };
         let open = |place: &Place| place.read(&mut |p| PackSrc::open(p));
-        let read = |place: Place, (img, olean): (Src, Olean)| {
-            Module::read(m.clone(), Some(place.dir), img, olean, &mut Decoder::new())
-        };
         let share = |place: Place, before: Option<&(Number, Arc<Module>)>| {
             let opened = open(&place)?;
             let is_same = |(_, m): &&(Number, Arc<Module>)| m.is_in(&opened.0, &opened.1);
@@ -323,7 +329,10 @@ impl Modules {
 
     /// The module `m` as [`Modules::module`] gives it, if somebody has read it.
     pub(super) fn known(&self, dir: &Path, m: &Name, since: Option<Time>) -> Option<GotModule> {
-        let slot = self.shared.then(|| self.slot_of(dir, m))?;
+        if self.alone.is_some() {
+            return None;
+        }
+        let slot = self.slot_of(dir, m);
         let last = slot.lock().unwrap();
         self.will_do(last.as_ref(), since, is_whole).map(Got::Kept)
     }
@@ -353,11 +362,15 @@ impl Modules {
     ) -> Result<Got<PathBuf, PathBuf>, String> {
         let root = m.parts().next().unwrap_or(names::Part::Str(""));
         let package = Name::from(names::Name::ANONYMOUS.with(root));
-        let find = |asked: &Asked| {
-            let found = directory(asked, dirs, root).map_err(|e| e.to_string())?;
+        let of = |found: Result<Option<&Path>, Unread>| {
+            let found = found.map_err(|e| e.to_string())?;
             let found = found.ok_or_else(|| format!("module {m} not found in {dirs:?}"))?;
-            Ok(found.to_path_buf())
+            Ok::<_, String>(found.to_path_buf())
         };
+        if let Some(go) = &self.alone {
+            return Ok(Got::Own(of(directory(go, dirs, root))?));
+        }
+        let find = |asked: &Asked| of(directory(asked, dirs, root));
         let slot = || slot(&self.dirs, &package, |of| of == dirs, || dirs.to_vec());
         self.get(slot, since, |_| true, find, |dir, _| Ok(dir))
     }
@@ -373,29 +386,22 @@ impl Modules {
         find: impl FnOnce(&Asked) -> Result<U, String>,
         share: impl FnOnce(U, Option<&T>) -> Result<T, String>,
     ) -> Result<Got<T, U>, String> {
-        let slot = self.shared.then(slot);
-        let mut last = slot.as_ref().map(|slot| slot.lock().unwrap());
-        let before = last.as_deref().and_then(Option::as_ref);
-        if let Some(kept) = self.will_do(before, since, &is_whole) {
+        let slot = slot();
+        let mut last = slot.lock().unwrap();
+        if let Some(kept) = self.will_do(last.as_ref(), since, &is_whole) {
             return Ok(Got::Kept(kept));
         }
-        let before = before.filter(|kept| is_whole(&kept.is)).cloned();
+        let before = last.as_ref().filter(|kept| is_whole(&kept.is)).cloned();
         let at = AtomicU64::new(self.begun.load(SeqCst));
-        let asked = Asked {
-            notes: self.shared.then(RefCell::default),
-            packs: RefCell::default(),
-        };
+        let asked = Asked::default();
         let found = find(&asked)?;
         let packs = asked.packs.into_inner().into_iter();
         let packs = packs.map(|pack| (Arc::as_ptr(&pack) as usize, pack));
         self.packs.lock().unwrap().extend(packs);
-        let files = asked.notes.map(RefCell::into_inner).unwrap_or_default();
-        let last = last
-            .as_deref_mut()
-            .filter(|_| files.iter().all(Noted::shows));
-        let Some(last) = last else {
+        let files = asked.notes.into_inner();
+        if !files.iter().all(Noted::shows) {
             return Ok(Got::Own(found));
-        };
+        }
         let new = Arc::new(Kept {
             is: share(found, before.as_ref().map(|before| &before.is))?,
             files,

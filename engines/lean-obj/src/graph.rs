@@ -4,8 +4,8 @@
 //! their contents; a scalar its value. Shared subobjects are walked once per call (memoized by
 //! address), so a DAG costs its size, not its paths. Closures, thunks and references have an
 //! identity only, unless [`Walk::contents`] digests them by function pointer and captured
-//! arguments, and by the value they hold; tasks, promises, big numbers and external objects
-//! always do. (Where two objects are compared, big numbers are by their value: [`Walk::same`].)
+//! arguments, and by the value they hold; tasks, promises and external objects
+//! always do. Big numbers are by their value, here and where two objects are compared ([`Walk::same`]).
 //!
 //! The walk reads objects of every kind, so its reader ([`node`]) is tier 1 (SAFETY.md); the
 //! walks themselves are safe code over its [`Node`]s.
@@ -45,7 +45,7 @@ pub enum Node<'a> {
     /// A thunk's value once computed.
     Thunk(Option<&'a Obj>),
     Ref(&'a Obj),
-    /// Tasks, promises, big numbers, external objects: an identity only.
+    /// Tasks, promises, external objects: an identity only. And big numbers, by whoever wants their value ([`crate::Nat::parts`]).
     Opaque(u8),
 }
 
@@ -502,6 +502,15 @@ impl Walk {
             Node::Ref(v) if self.contents => {
                 self.scratch.push(LeanRef);
                 self.field_digests(std::slice::from_ref(v), by_ref)?;
+            }
+            // (a number that's no scalar, by its value: spec 002 FR35)
+            Node::Opaque(tag) if tag == LeanMPZ => {
+                let (is_below_zero, limbs) = crate::Nat::cast_ref(o).parts()?;
+                self.scratch
+                    .extend_from_slice(&[LeanMPZ, u8::from(is_below_zero)]);
+                for limb in limbs {
+                    self.scratch.extend_from_slice(&limb.to_le_bytes());
+                }
             }
             Node::Closure { .. } | Node::Thunk(_) | Node::Ref(_) | Node::Opaque(_) => {
                 return None;
@@ -1232,6 +1241,21 @@ mod tests {
         }
         assert!(Walk::new(5).fingerprint(&o).is_none());
         assert!(Walk::new(10).fingerprint(&o).is_some());
+    }
+
+    /// spec 002 FR35: a number from 2^64 on is known by its value, wherever it lies; another one, or the same below zero, isn't it.
+    #[test]
+    fn a_big_number_is_known_by_its_value() {
+        let of = |o: &Obj| Walk::new(10).fingerprint(o).expect("a number is data");
+        let big = |limbs: &[u64]| crate::Nat::from_limbs(limbs).into_obj();
+        let (one, again, other) = (big(&[7, 1]), big(&[7, 1]), big(&[8, 1]));
+        assert!(!one.is_scalar() && !one.ptr_eq(&again));
+        assert_eq!(of(&one), of(&again));
+        assert_ne!(of(&one), of(&other));
+        assert_ne!(of(&one), of(&big(&[7, 1, 1])));
+        let below = crate::Int::from_obj(big(&[7, 1])).neg().into_obj();
+        assert_ne!(of(&one), of(&below));
+        assert_eq!(of(&pair(one, s("x"))), of(&pair(again, s("x"))));
     }
 
     /// Objects with an identity only have no digest, and equal only themselves: a closure Rust

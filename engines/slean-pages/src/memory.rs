@@ -146,8 +146,9 @@ impl Memory {
         // SAFETY: a new descriptor, whose only owner this is. The mapping takes the place of the process's late memory, in which nobody has an address yet.
         let file = unsafe {
             // (some systems refuse one that a program could be run from, and older ones don't know the word for that)
-            let made =
-                |besides| libc::memfd_create(c"slean-terms".as_ptr(), libc::MFD_CLOEXEC | besides);
+            let made = |besides| {
+                slean_os::older_c::memfd_create(c"slean-terms", libc::MFD_CLOEXEC | besides)
+            };
             let file = match made(libc::MFD_NOEXEC_SEAL) {
                 -1 => made(0),
                 file => file,

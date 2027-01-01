@@ -214,12 +214,10 @@ pub fn unnamed(among: Option<&Path>) -> Result<File> {
     {
         use std::os::fd::FromRawFd as _;
         let _ = among;
-        // SAFETY: a name that ends in a null, for `/proc`; then a new descriptor that nobody else owns.
-        unsafe {
-            match libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) {
-                -1 => Err(Error::last_os_error()),
-                file => Ok(File::from_raw_fd(file)),
-            }
+        match crate::older_c::memfd_create(c"slean", libc::MFD_CLOEXEC) {
+            -1 => Err(Error::last_os_error()),
+            // SAFETY: a new descriptor, which nobody else owns.
+            file => Ok(unsafe { File::from_raw_fd(file) }),
         }
     }
     #[cfg(not(target_os = "linux"))]
@@ -545,6 +543,10 @@ mod tests {
     /// other opening of it.
     #[test]
     fn a_lock_keeps_nobody_from_the_file() {
+        // (a program that another test starts has all files of this process for a moment, and so their locks)
+        if !crate::tests::goes_on_alone("files::tests::a_lock_keeps_nobody_from_the_file") {
+            return;
+        }
         let path = std::env::temp_dir().join(format!("slean-os-lock-{}", std::process::id()));
         std::fs::write(&path, "before").unwrap();
         let open = || File::options().read(true).write(true).open(&path).unwrap();

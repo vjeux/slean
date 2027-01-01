@@ -3,8 +3,7 @@
 use lean_obj::Nat;
 use lean_types::lean::data::lsp::basic_aux as lsp;
 use lean_types::prelude::*;
-use slean_lean::reuse::fast::edit;
-use slean_lean::reuse::shift::{Said, Shift};
+use slean_lean::reuse::shift::{Said, Shift, edit};
 
 /// A text of nine lines whose edited command begins on the line 3, after another one, and ends with the line 4; the one
 /// that begins there has a character of two UTF-16 units.

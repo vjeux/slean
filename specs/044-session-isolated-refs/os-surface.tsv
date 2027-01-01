@@ -13,7 +13,6 @@ engines/slean-os/src/files.rs	read_only::replace_in_two	std::fs::set_permissions
 engines/slean-os/src/files.rs	read_only::replace_in_two	std::process::id	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::rename	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
 engines/slean-os/src/files.rs	rename	std::fs::symlink_metadata	process	two names of slean's own files that the caller hands over (spec 035 FR24: a file that was made whole takes the place of another; the process's id only for a name that nobody else takes meanwhile): no state of the process's
-engines/slean-os/src/files.rs	unnamed	libc::memfd_create	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
 engines/slean-os/src/files.rs	unnamed	std::env::temp_dir	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7). (The directory, where whoever asks gives none: `virtual_open` gives its session's.)
 engines/slean-os/src/files.rs	unnamed	std::fs::File::from_raw_fd	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
 engines/slean-os/src/files.rs	unnamed	std::fs::File::options	process	a new file that no path names, which its one user has: in memory, or a temporary one whose name is gone at once (what a module's run wrote, spec 044 FR7)
@@ -491,7 +490,6 @@ engines/slean-os/src/pages.rs	advise	libc::madvise	process	advice about pages of
 engines/slean-os/src/twice.rs	Copied::drop	libc::close	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	has_room	libc::ftruncate	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	has_room	libc::getrlimit	process	how long a file of the process's may get (`ulimit -f`), asked before one gets longer (spec 003 FR33): the process's limit
-engines/slean-os/src/twice.rs	new_file	libc::memfd_create	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	new_file	libc::shm_open	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	new_file	libc::shm_unlink	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	new_file	std::process::id	process	a name that no other process gives one, gone again at once (macOS, spec 003 FR33)
@@ -504,8 +502,8 @@ engines/slean-os/src/fork.rs	imp::Mark::new	libc::pthread_atfork	process	the sam
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::SYS_close_range	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::close	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)
 engines/slean-os/src/older_c.rs	slean_closefrom	libc::syscall	subprocess-only	the child of a program that slean is linked into, between `fork` and `exec` (CaDiCaL's pipes, spec 035 FR51)
-engines/slean-os/src/older_c.rs	slean_memfd_create	libc::SYS_memfd_create	process	a new file in memory that no path names, which its one user has (as the C library's `memfd_create`)
-engines/slean-os/src/older_c.rs	slean_memfd_create	libc::syscall	process	a new file in memory that no path names, which its one user has (as the C library's `memfd_create`)
+engines/slean-os/src/older_c.rs	memfd_create	libc::SYS_memfd_create	process	a new file in memory that no path names, which its one user has: memory that the process has twice (spec 003 FR33), what a module's run wrote (spec 044 FR7)
+engines/slean-os/src/older_c.rs	memfd_create	libc::syscall	process	a new file in memory that no path names, which its one user has: memory that the process has twice (spec 003 FR33), what a module's run wrote (spec 044 FR7)
 engines/slean-os/src/older_c.rs	slean_strtoul	libc::strtoul	process	reads a number out of a text: nothing of the process's (the C++ library reads a setting so as it starts)
 engines/slean-rt-core/src/io.rs	fd_of	libc::fileno	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	stream_over	libc::fdopen	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's

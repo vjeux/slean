@@ -200,8 +200,8 @@ impl Judged {
         })
     }
 
-    /// What compares two codes says something of the new one where the check says yes to the old one.
-    fn right(&self, sigs: &Sigs) -> Result<(), String> {
+    /// Whether the first check says yes to the function as it is. What compares two codes says something of the new one where it does of the old one.
+    pub fn right(&self, sigs: &Sigs) -> Result<(), String> {
         match self.checked {
             true => Ok(()),
             false => own::certify(&self.decl, &self.frame, sigs).map(drop),
@@ -226,7 +226,7 @@ impl Judged {
         Ok(Judged {
             decl: Arc::new(new.decl().clone()),
             frame: FxSet::default(),
-            checked: true,
+            checked: false,
         })
     }
 

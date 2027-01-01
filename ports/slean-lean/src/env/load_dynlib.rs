@@ -37,18 +37,15 @@ pub fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
     Ok(LString::new(&format!("initialize_{s}")))
 }
 
-/// spec 035 FR10: whether `path` (a real path) is this toolchain's own `libleanshared`, which Lake
-/// names as a plugin under a stock name (`lib/lean/libLake_shared.so`, a link to it): Lean and
-/// Lake are this process, already loaded.
-fn is_own_library(path: &FilePath) -> bool {
-    let own = slean_base::toolchain::Toolchain::own().map(|own| own.library("leanshared"));
-    own.and_then(|own| std::fs::canonicalize(own).ok())
-        .is_some_and(|own| own == std::path::Path::new(path.to_string().as_str()))
+lean_obj::import! {
+    /// spec 035 FR10: whether `path` is slean's own library, by whichever of Lean's names: Lean and Lake are this process, already loaded (slean's).
+    fn slean_is_own_library(path: &FilePath) -> u8 = "slean_is_own_library";
 }
 
 /// `loadPlugin path initFn?`: loads the library at `path`'s real path and runs its initializer
 /// (`initFn?`, else [`default_init_fn`]), the handle marked persistent first so that what the
-/// initializer stores is never collected with it. This toolchain's own library is this process
+/// initializer stores is never collected with it. slean's own library, which Lake names as a
+/// plugin (`lib/lean/libLake_shared.so`), is this process
 /// (spec 035 FR10): loaded under the name given (which reveals the package it stands for, the
 /// `Dynlib.load` of slean-frontend) and asked for that name's initializer, `initialize_Lake` for
 /// `libLake_shared`, which runs as any plugin's does.
@@ -81,10 +78,10 @@ pub(crate) fn open_plugin(path: &FilePath) -> Result<(), IoError> {
     open(if own { path } else { &real }).map(|_| ())
 }
 
-/// The real path of the library `path`, and whether it is this toolchain's own.
+/// The real path of the library `path`, and whether it is slean's own.
 pub(crate) fn real_library(path: &FilePath) -> Result<(FilePath, bool), IoError> {
     let real = lean_types::externs::init::system::io::real_path(path.clone())?;
-    let own = is_own_library(&real);
+    let own = slean_is_own_library(&real) != 0;
     Ok((real, own))
 }
 

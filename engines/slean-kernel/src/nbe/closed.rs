@@ -75,6 +75,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> World<'a>
         self.decl(c)
     }
 
+    fn made(
+        &mut self,
+        c: NameId,
+        make: impl FnOnce(&mut Local<'a>) -> Option<ConstantInfo>,
+    ) -> Option<&'a ConstantInfo> {
+        if let Some(is) = self.made_for_the_rules.get(&c) {
+            return Some(is);
+        }
+        let loading = self.loading?;
+        let is = loading.hold(make(&mut self.st)?);
+        self.made_for_the_rules.insert(c, is);
+        Some(is)
+    }
+
     fn body(&mut self, c: NameId, v: ExprId) -> Option<ExprId> {
         self.def_value(c, v).ok()
     }
@@ -382,18 +396,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
     /// The machine for the question whether `of` is `true`.
     fn ask_the_rules(&mut self, of: V) -> Option<Box<Machine>> {
         let e = self.as_a_question(of)?;
+        let (n, own) = (self.names.clone(), self.own_for_the_rules());
+        Some(Box::new(Machine::new(self, n, own, e)))
+    }
+
+    /// What's Lean's own here, as the machine has to know it.
+    fn own_for_the_rules(&mut self) -> Own {
         let b = self.builtins();
         let ops = nat_ops(&self.names).into_iter().zip(NAT_OPS).enumerate();
-        let own = Own {
+        Own {
             nat: b.nat,
             strings: b.string_expand && self.texts,
             ops: ops
                 .filter(|(i, _)| b.nat_op(*i))
                 .map(|(_, op)| op)
                 .collect(),
-        };
-        let n = self.names.clone();
-        Some(Box::new(Machine::new(self, n, own, e)))
+        }
     }
 
     /// The bytes that the machine at work holds.
@@ -447,16 +465,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> crate::rules::foll
     for Vk<'a, OVERLAY, FLAT, L>
 {
     fn own_of_the_rules(&mut self) -> Own {
-        let b = self.builtins();
-        let ops = nat_ops(&self.names).into_iter().zip(NAT_OPS).enumerate();
-        Own {
-            nat: b.nat,
-            strings: b.string_expand && self.texts,
-            ops: ops
-                .filter(|(i, _)| b.nat_op(*i))
-                .map(|(_, op)| op)
-                .collect(),
-        }
+        self.own_for_the_rules()
     }
 
     fn major_of(&mut self, r: &slean_term::decl::RecursorVal) -> Option<NameId> {
@@ -496,7 +505,9 @@ mod tests {
             let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
             let ex = slean_olean::ndjson::read_bytes(&text).expect("read the export");
             let env = crate::build_env(&ex.store, &ex.decls).expect("the environment");
+            let loading = crate::Loading::new(crate::NoLoader);
             let mut w = Vk::new(&ex.store, &env);
+            w.holds_in(&loading);
             w.set_stack_room(STACK);
             f(&mut w);
         };
@@ -604,7 +615,7 @@ mod tests {
                 .map(|e| w.name_str(e.info.name()))
                 .filter(bools)
                 .collect();
-            assert_eq!(names.len(), 72);
+            assert_eq!(names.len(), 80);
             let mut decided = 0;
             for name in &names {
                 // (`Yes.long` with a poll at every step takes minutes)

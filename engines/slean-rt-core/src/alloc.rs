@@ -16,6 +16,7 @@ use crate::layout;
 #[cfg(feature = "runtime")]
 use crate::lean::*;
 use core::cell::Cell;
+use core::mem::ManuallyDrop;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use slean_os::large_blocks::{self, HUGE_PAGE};
@@ -314,7 +315,6 @@ const fn empty_page() -> *mut Page {
 pub const PURGE_DELAY_MS: u32 = 5000;
 
 /// Reads the allocator's settings, which it otherwise reads as it first needs each.
-#[cfg(feature = "runtime")]
 pub(crate) fn read_settings() {
     purge_delay_ms();
     now_ms();
@@ -1338,6 +1338,33 @@ impl Drop for WordGuard<'_> {
 thread_local! {
     /// How many [`WordLock`]s this thread holds, or is about to.
     static LOCKS_HERE: Cell<u32> = const { Cell::new(0) };
+    /// [`BIG`]'s lock, while this thread forks the process. (It's there as long as the thread, which may fork as it ends.)
+    static HAS_BIG: Cell<Option<ManuallyDrop<Big>>> = const { Cell::new(None) };
+}
+
+/// The heap's locks around one word, in the order that [`before_a_fork`] says.
+fn word_locks() -> impl Iterator<Item = &'static WordLock> {
+    let its_own = [&REGIONS, &SEGMENTS, &POOL.newest];
+    crate::heap_sites::locks().chain(&ABANDONED).chain(its_own)
+}
+
+/// spec 010 FR126: the heap stays as it is until [`after_a_fork`], but for each thread's own, for which there's no lock.
+///
+/// Who has [`BIG`]'s lock may take memory and give some back, and so may who has one of the memory checker's: these come first, and he may ask for each of the others then. Of the others nobody has two at once but
+/// [`heap_stats`], [`SEGMENTS`]' and then [`POOL`]'s.
+pub(crate) fn before_a_fork() {
+    HAS_BIG.set(Some(ManuallyDrop::new(big())));
+    #[cfg(feature = "memcheck")]
+    crate::memcheck::before_a_fork();
+    word_locks().for_each(|its| core::mem::forget(its.lock()));
+}
+
+/// In both processes, by the thread that forked.
+pub(crate) fn after_a_fork() {
+    word_locks().for_each(|its| drop(WordGuard(its)));
+    #[cfg(feature = "memcheck")]
+    crate::memcheck::after_a_fork();
+    drop(HAS_BIG.take().map(ManuallyDrop::into_inner));
 }
 
 /// spec 044 FR10: whether this thread may hold one of the allocator's locks, which every thread comes
@@ -1781,12 +1808,18 @@ static BIG: slean_base::sync::Mutex<std::collections::BTreeMap<usize, (usize, us
 /// How many they are.
 static BIGS: AtomicUsize = AtomicUsize::new(0);
 
+type Big = slean_base::sync::MutexGuard<'static, std::collections::BTreeMap<usize, (usize, usize)>>;
+
+fn big() -> Big {
+    BIG.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// A large object of `sz` bytes made in [`persistent`].
 #[cfg(feature = "runtime")]
 fn big_persistent(sz: usize) -> *mut lean_object {
     let pages = Pages::new(sz);
     let its = (pages.end - pages.start, thread_id());
-    let mut big = BIG.lock().unwrap_or_else(|e| e.into_inner());
+    let mut big = big();
     big.insert(pages.start, its);
     BIGS.store(big.len(), Ordering::Relaxed);
     pages.start as *mut lean_object
@@ -1795,11 +1828,7 @@ fn big_persistent(sz: usize) -> *mut lean_object {
 /// Whether the object at `p` is one of [`BIG`].
 #[cfg(feature = "runtime")]
 fn is_big(p: usize) -> bool {
-    BIGS.load(Ordering::Relaxed) != 0
-        && BIG
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains_key(&p)
+    BIGS.load(Ordering::Relaxed) != 0 && big().contains_key(&p)
 }
 
 /// Gives the pages of the object at `p` back, if it's one of [`BIG`]: whether it was. (An import that failed.)
@@ -1808,7 +1837,7 @@ fn free_big(p: usize) -> bool {
     if BIGS.load(Ordering::Relaxed) == 0 {
         return false;
     }
-    let mut big = BIG.lock().unwrap_or_else(|e| e.into_inner());
+    let mut big = big();
     let Some((len, _)) = big.remove(&p) else {
         return false;
     };
@@ -1835,7 +1864,7 @@ fn close_big() {
         return;
     }
     let me = thread_id();
-    let mut big = BIG.lock().unwrap_or_else(|e| e.into_inner());
+    let mut big = big();
     let mine: Vec<(usize, (usize, usize))> = big.extract_if(.., |_, its| its.1 == me).collect();
     BIGS.store(big.len(), Ordering::Relaxed);
     drop(big);
@@ -1860,6 +1889,8 @@ unsafe fn init_heap() -> *mut Heap {
     // segments are retagged with this thread's id, or a fresh heap from the C library, fully
     // written before it is installed in `TLS`.
     unsafe {
+        // (before there's any memory of the heap's that somebody could have, and so before anybody has one of its locks)
+        crate::forks::are_known();
         let heap = new_heap();
         TLS.with(|t| {
             t.heap.set(heap);
@@ -3719,6 +3750,59 @@ unsafe impl core::alloc::GlobalAlloc for HugePageAlloc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 010 FR126: whichever lock of the heap's another thread has as the process forks, the new process finds all of them free, and goes on with the heap.
+    #[cfg(all(unix, feature = "runtime"))]
+    #[test]
+    fn a_new_process_finds_each_lock_of_the_heap_free() {
+        const NAME: &str = "a_new_process_finds_each_lock_of_the_heap_free";
+        use crate::task::tests::{alone_in, forks_beside};
+        /// Forks as its thread ends, when what else is the thread's is gone.
+        struct AtItsEnd(fn());
+        impl Drop for AtItsEnd {
+            fn drop(&mut self) {
+                forks_beside(|| SEGMENTS.lock(), self.0);
+            }
+        }
+        thread_local! {
+            static AT_ITS_END: Cell<Option<AtItsEnd>> = const { Cell::new(None) };
+        }
+        let goes_on = || {
+            word_locks().for_each(|its| drop(its.lock()));
+            drop(big());
+            // (some segments of the heap's)
+            use core::alloc::GlobalAlloc as _;
+            let l = core::alloc::Layout::from_size_align(4 << 10, 8).unwrap();
+            // SAFETY: blocks of that size, each freed once.
+            unsafe {
+                let all: Vec<_> = (0..3 << 10).map(|_| RustAlloc.alloc(l)).collect();
+                all.into_iter().for_each(|p| RustAlloc.dealloc(p, l));
+            }
+        };
+        alone_in("alloc", NAME, || {
+            // (the C library is told as the first heap begins)
+            goes_on();
+            for at in 0..word_locks().count() {
+                forks_beside(|| word_locks().nth(at).map(WordLock::lock), goes_on);
+            }
+            forks_beside(big, goes_on);
+            // (one that this thread has itself, as a signal's handler may find it)
+            let mut its = Some(SEGMENTS.lock());
+            forks_beside(
+                || (),
+                || {
+                    its.take();
+                    goes_on();
+                },
+            );
+            drop(its);
+            let ends = slean_base::thread::spawn(move || {
+                AT_ITS_END.set(Some(AtItsEnd(goes_on)));
+                forks_beside(|| SEGMENTS.lock(), goes_on);
+            });
+            ends.join().expect("a thread that forks as it ends");
+        });
+    }
 
     /// spec 010 FR13, FR120: a thread leaves each of its heaps to later threads of the same kind though none of its thread-local variables is as it was by then: on macOS their memory has been given back before the C
     /// library calls [`abandon_at_exit`], and whoever asks for one gets it as in a new thread. Here the thread itself puts them to that, and in the second round takes a block once more behind it, as a thread's other

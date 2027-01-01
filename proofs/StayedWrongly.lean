@@ -48,7 +48,7 @@ find is out of date (`isOut`), and none stays by what such a run asked (`goes`).
 | the same: both of one write, or neither | `engines/slean-pack/src/lake_traces.rs` `traces_in` | `fd499f04` |
 | the same: read again once nobody writes | `engines/slean-pack/src/lake_traces.rs` `read_whole` | `68939dbb` |
 | the same: a module's entry in the cache | `ports/slean-lake/src/build/module_imports.rs` `own_entry` | `6d281996` |
-| the same: the one that comes out of there | `ports/slean-lake/src/build/module_imports.rs` `restore_native_in` | `994e1467` |
+| the same: the one that comes out of there | `ports/slean-lake/src/build/module_imports.rs` `restore_native_in` | `7931cb52` |
 | the same: what's kept of that | `ports/slean-lake/src/build/kept.rs` `of_cached` | `b31ac347` |
 | the same: `leaves` counts only where the run knew of the last find | `ports/slean-lake/src/build/kept.rs` `decided` | `7ff0b535` |
 | the same: what a run keeps | `ports/slean-lake/src/build/kept.rs` `of_made` | `155b8370` |

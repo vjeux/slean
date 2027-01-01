@@ -309,14 +309,16 @@ Who gets at what an environment has of its imports, each with its question, and 
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_an_import_s` | `ed74c793` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `is_given_by` | `7fcb3090` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note` | `bf60197f` |
-| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `f27b38ff` |
+| which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `note_import` | `c42881d6` |
+| nobody asks: which map it is, for constants that are read once for several files, and never where a run has a record | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Terms::begin` | `12018ac7` |
+| the same: who says so, and stops where there are records | `ports/slean-kernel-lean/src/nbe_bridge.rs` `reads_once_for_all` | `5e370290` |
 | which object it is, or whether it has any constant | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `is_kernel_env` | `4eadaeec` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `modules_id` | `472e885b` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/env/environment.rs` `StatesSince::up_to_now` | `952dba92` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `idle_key` | `339c62f9` |
 | which object it is, or whether it has any constant | `ports/slean-lean/src/elab/frontend.rs` `load_snapshot_libraries` | `71ca74b1` |
-| which object it is, or whether it has any constant | `ports/slean-lean/src/reuse/left.rs` `fields` | `19edaa0a` |
+| which object it is, or whether it has any constant | `ports/slean-reuse/src/left.rs` `fields` | `19edaa0a` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `constants_up_to` | `cab76db7` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `imported_entries` | `c81153a4` |
 | hands it on: its callers stand here | `ports/slean-lean/src/env/environment.rs` `every_imported_entries` | `dbe94944` |

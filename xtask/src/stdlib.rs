@@ -1198,6 +1198,7 @@ pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result
     crate::rt_names::make_ours(&archive)?;
     // spec 010 FR67: and call the C library's math functions. (An archiver writes the index anew, by the names that are there now.)
     crate::c_math::drop_from_archive(&archive)?;
+    crate::older_c::check(&archive)?;
     Ok(archive)
 }
 

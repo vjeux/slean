@@ -14,8 +14,8 @@ variable {O : Type}
 inductive Cond where
   /-- A step is one of a closed term's, to a closed term. -/
   | closed | closedAfter
-  /-- A projection takes a field of its own structure's constructor. -/
-  | itsStructure
+  /-- A projection takes a field of its own structure's constructor, and none of a quotient's. -/
+  | itsStructure | noQuotient
   /-- What a recursor finds a rule for is a constructor. -/
   | aConstructor
   /-- It isn't `Nat.succ`: what's behind that is computed first, and then it's a number. -/
@@ -30,6 +30,8 @@ inductive Cond where
   | fields
   /-- A number has a rule for `Nat.zero` without fields, for `Nat.succ` with one. -/
   | numbersFields
+  /-- Of a quotient's constructor all the arguments are there. -/
+  | quotientsArguments
   /-- `Nat`'s operations and constructors have no levels. -/
   | noLevels
   /-- For `K`: the recursor is of that kind; it has all its arguments; the proof's type is the recursor's; its first constructor is taken, which is a constructor; the first rule of that
@@ -40,7 +42,7 @@ inductive Cond where
   | oneType | proposition | oneProp | still | sort
   deriving DecidableEq, Repr
 
-def Cond.all : List Cond := [.closed, .closedAfter, .itsStructure, .aConstructor, .computed, .notK, .arguments, .firstRule, .fields, .numbersFields, .noLevels,
+def Cond.all : List Cond := [.closed, .closedAfter, .itsStructure, .noQuotient, .quotientsArguments, .aConstructor, .computed, .notK, .arguments, .firstRule, .fields, .numbersFields, .noLevels,
   .isK, .kArguments, .itsType, .firstOfType, .kConstructor, .kFirstRule, .kFields, .oneType, .proposition, .oneProp, .still, .sort]
 
 theorem spine_apps {f : Tm} : ∀ (as bs : List Tm), (f.apps as).spine bs = f.spine (as ++ bs) := by
@@ -90,6 +92,11 @@ theorem rulesFor_iff {r : Recursor} {d j nf : Nat} : (j, nf) ∈ r.rulesFor none
 
 variable (w : Option Cond) (E : World O)
 
+/-- Whether as many arguments are there as there have to be for a rule with `nf` fields. -/
+def enough (d nf n : Nat) : Bool := nf ≤ n && match E.ctor d with
+  | some (s, np, _) => s != E.quotient || n == np + nf
+  | none => true
+
 /-- By a recursor's rule for a constructor, or for a number. -/
 def recSteps (g p : Tm) : List (String × Tm) := match g.spine [] with
   | (.const c ls, as) => match E.recursor c with
@@ -110,7 +117,7 @@ def recSteps (g p : Tm) : List (String × Tm) := match g.spine [] with
           | (.const d ls', bs) =>
             if ((E.ctor d).isSome ∨ w = some .aConstructor) ∧ (¬(E.succ = some d ∧ ls' = E.noLevels) ∨ w = some .computed) then
               (r.rulesFor w d).filterMap fun (j, nf) => match E.side c j ls with
-                | some side => if nf ≤ bs.length ∨ w = some .fields then some ("rule", side.apps (as.take r.first ++ bs.drop (bs.length - nf))) else none
+                | some side => if enough E d nf bs.length = true ∨ w = some .fields ∨ w = some .quotientsArguments ∧ nf ≤ bs.length then some ("rule", side.apps (as.take r.first ++ bs.drop (bs.length - nf))) else none
                 | none => none
             else []
           | _ => []
@@ -142,7 +149,7 @@ def steps (t : Tm) : List (String × Tm) := numberSteps w E t ++ match t with
     | none => []
   | .proj s i x => match x.spine [] with
     | (.const c _, as) => match E.ctor c with
-      | some (s', np, _) => if s' = s ∨ w = some .itsStructure then match as[np + i]? with
+      | some (s', np, _) => if (s' = s ∨ w = some .itsStructure) ∧ (s ≠ E.quotient ∨ w = some .noQuotient) then match as[np + i]? with
           | some a => [("field", a)]
           | none => []
         else []
@@ -160,8 +167,8 @@ theorem steps_all {R : Tm → Tm → Prop} {a b : Tm} (h : Red E R a b) (nk : �
   | zeta _ => exact ⟨"zeta", by simp [steps]⟩
   | data => exact ⟨"data", by simp [steps]⟩
   | delta h => exact ⟨"delta", by simp [steps, h]⟩
-  | field h at_ => exact ⟨"field", by simp [steps, spine_const, h, at_]⟩
-  | @rule c ls r j d ls' nf side as ps fs h k n is_ ns first it s l =>
+  | field h nq at_ => exact ⟨"field", by simp [steps, spine_const, h, at_, nq]⟩
+  | @rule c ls r j d ls' ty np n' nf side as ps fs h k n is_ whole ns first it s l =>
     refine ⟨"rule", List.mem_append_right _ ?_⟩
     have go : ("rule", side.apps (as.take r.first ++ fs)) ∈ recSteps none E ((Tm.const c ls).apps as) ((Tm.const d ls').apps (ps ++ fs)) := by
       unfold recSteps
@@ -177,10 +184,15 @@ theorem steps_all {R : Tm → Tm → Prop} {a b : Tm} (h : Red E R a b) (nk : �
       · rename_i e; exact absurd e shape
       · rw [spine_const]
         simp only
-        rw [ite_eq_left ⟨.inl is_, .inl ns⟩]
+        rw [ite_eq_left ⟨.inl (by rw [is_]; rfl), .inl ns⟩]
         refine List.mem_filterMap.2 ⟨(j, nf), rulesFor_iff.2 ⟨first, it⟩, ?_⟩
         simp only [s]
-        rw [ite_eq_left (.inl (by simp; omega))]
+        rw [ite_eq_left (.inl (by
+          simp only [enough, is_, List.length_append, l, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq]
+          refine ⟨by omega, ?_⟩
+          by_cases q : ty = E.quotient
+          · exact .inr (by rw [whole q])
+          · exact .inl q))]
         have : (ps ++ fs).drop ((ps ++ fs).length - nf) = fs := by
           rw [List.length_append, l, Nat.add_sub_cancel, List.drop_left']; rfl
         rw [this]

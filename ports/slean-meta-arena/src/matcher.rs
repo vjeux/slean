@@ -4,13 +4,15 @@
 //! (`whnfMatcher`). A result headed by an alternative's variable selects it.
 
 use crate::infer::{has_plain_levels, matcher_alternatives};
-use crate::{ArenaCtx, Below, Checker, Config, R, Throw, Transparency, Vars};
+use crate::{ArenaCtx, Below, Checker, Config, FxHashMap, FxHashSet, R, Throw, Transparency, Vars};
 use slean_base::name;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::{instantiate_lparams, replace};
 use slean_kernel::walk;
-use slean_term::{BinderInfo, ExprId, ExprView, LevelsId, NameId, Terms, TermsMut as _};
-use std::cell::Cell;
+use slean_term::{
+    BinderInfo, ExprId, ExprView, LevelId, LevelView, LevelsId, NameId, Terms, TermsMut as _,
+};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// What a matcher takes, as its `MatcherInfo` says.
@@ -44,6 +46,93 @@ pub struct Matcher {
     body: Option<Body>,
     /// What's below the `fun`s of the term that's reduced, [`Body::lam`] or the value.
     below: Option<Below>,
+    /// The value before that, where it has a `dite` in it.
+    dites: Option<Dites>,
+}
+
+/// A matcher's value with an application of `dite` in it. Lean goes through all of it again for each reduction below `default` (`unfoldNestedDIte`, a `Core.transform`), and each part that isn't like one before is a
+/// frame of Meta's recursion. What comes of it is kept here, but as many frames have to be free.
+struct Dites {
+    value: ExprId,
+    /// How many it takes where each level is a name by itself. It's then the same whatever the names are.
+    at_names: Cell<Option<u32>>,
+    /// And at other levels: two parts can be the same there that aren't by their names.
+    at_others: RefCell<FxHashMap<LevelsId, u32>>,
+}
+
+impl Dites {
+    fn of(value: ExprId) -> Dites {
+        Dites {
+            value,
+            at_names: Cell::new(None),
+            at_others: Default::default(),
+        }
+    }
+
+    /// How many frames Lean takes at the levels `us`, in the places of `params`.
+    fn frames<C: ArenaCtx>(
+        &self,
+        chk: &mut Checker<'_, C>,
+        params: &[NameId],
+        us: LevelsId,
+    ) -> u32 {
+        let levels = chk.st.levels(us).to_vec();
+        let is_name = |&l: &LevelId| {
+            let l = chk.st.level_view(l);
+            matches!(l, LevelView::Param(_) | LevelView::MVar(_))
+        };
+        let twice = (1..levels.len()).any(|i| levels[..i].contains(&levels[i]));
+        let at_names = !twice && levels.iter().all(is_name);
+        let known = match at_names {
+            true => self.at_names.get(),
+            false => self.at_others.borrow().get(&us).copied(),
+        };
+        if let Some(n) = known {
+            return n;
+        }
+        // (with the levels in it also where they're names: they're simplified as they're put in, and `max w w` is a `w` like others then)
+        let value = chk.instantiate_level_params(self.value, params, &levels);
+        let n = frames_of_a_walk(chk, value);
+        match at_names {
+            true => self.at_names.set(Some(n)),
+            false => _ = self.at_others.borrow_mut().insert(us, n),
+        }
+        n
+    }
+}
+
+/// How many frames of Meta's recursion `Core.transform` takes at the most as it goes through `e`: into an application's head and its arguments, a binder's type and body, a `let`'s value between these, and what's
+/// below metadata or a projection, in this order. A part that's like one before takes none.
+fn frames_of_a_walk<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> u32 {
+    // (as `ExprStructEq` has it)
+    let e = crate::structural_key_of(chk, e);
+    let st = &chk.st;
+    let mut seen = FxHashSet::default();
+    let mut next = vec![(e, 1)];
+    let mut most = 0;
+    while let Some((e, frames)) = next.pop() {
+        if !seen.insert(e) {
+            continue;
+        }
+        most = most.max(frames);
+        // (the last of them first: what's on top is next)
+        let mut into = |parts: &[ExprId]| next.extend(parts.iter().map(|&p| (p, frames + 1)));
+        match st.expr_view(e) {
+            ExprView::App(mut f, last) => {
+                into(&[last]);
+                while let ExprView::App(g, a) = st.expr_view(f) {
+                    into(&[a]);
+                    f = g;
+                }
+                into(&[f]);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => into(&[b, t]),
+            ExprView::Let(_, t, v, b, _) => into(&[b, v, t]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => into(&[b]),
+            _ => {}
+        }
+    }
+    most
 }
 
 /// A term with a matcher's universe parameters, and what it was with the levels that it was last asked for at in their places: most
@@ -116,6 +205,10 @@ pub fn reduce_matcher<C: ArenaCtx>(
         return Ok(Matched::Not);
     };
     let params = &*matcher.params;
+    if let Some(dites) = &matcher.dites {
+        let frames = dites.frames(chk, params, us);
+        chk.has_frames(frames)?;
+    }
     // `forallBoundedTelescope (← inferType auxApp) numAlts`, `auxApp` the value applied to the prefix: a variable for each
     // alternative.
     let value = |chk: &mut Checker<'_, C>| matcher.value.at(chk, params, us);
@@ -198,9 +291,11 @@ fn matcher<C: ArenaCtx>(
         value = chk.instantiate_level_params(value, &params, &us);
         params.clear();
     }
+    let before = value;
     if let Some(dite) = dite {
         value = unfold_nested_dite(chk, dite, value);
     }
+    let dites = (value != before).then(|| Dites::of(before));
     let body = shared.then(|| body(chk, value, shape)).flatten();
     let below = Below::of(&chk.st, body.as_ref().map_or(value, |b| b.lam.term));
     let matcher = Rc::new(Matcher {
@@ -209,6 +304,7 @@ fn matcher<C: ArenaCtx>(
         shape,
         body,
         below,
+        dites,
     });
     if shared {
         C::keep_matcher(chk, c, reducible, matcher.clone());

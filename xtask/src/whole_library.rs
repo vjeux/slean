@@ -180,15 +180,18 @@ pub fn complete(
     Ok(())
 }
 
-/// spec 035 FR51: whether a toolchain for `platform` has the library in parts, too, for programs that run without it.
+/// spec 035 FR51: whether a toolchain for `platform` has the library in parts, too, for programs that run without it. (macOS' has none for now: on ARM
+/// some functions of Rust's standard library got a wrong place for the routine that deals with a panic, Jan 1, 2027.)
 pub fn has_parts(platform: Platform) -> bool {
-    platform.is_linux()
+    !platform.is_mac()
 }
 
 /// The file `name` that the C compiler of [`made_for`] links with, if it has one.
-fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
+pub(crate) fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
     let cc = match is_elsewhere() {
         true => crate::kit::compiler()?,
+        // (no compiler on Windows has the name `cc`)
+        false if cfg!(windows) => "clang".into(),
         false => "cc".into(),
     };
     let asked = Command::new(&cc)
@@ -199,76 +202,132 @@ fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
     Ok(file.is_absolute().then_some(file))
 }
 
-/// The C++ library that goes into the parts with CaDiCaL: an archive. A toolchain that's built where the compiler has none has no parts, and no
-/// release is such a one ([`check_parts`]).
-fn cxx() -> Result<Option<PathBuf>, String> {
-    match has_parts(made_for()) {
-        true => of_cc("libstdc++.a"),
-        false => Ok(None),
+/// The C++ library that goes into the parts with CaDiCaL, and on Windows what unwinds the stack, which its programs have no other of: archives. (macOS has both
+/// itself.) A toolchain that's built where the compiler has none has no parts, and no release is such a one ([`check_parts`]).
+fn cxx() -> Result<Option<Vec<PathBuf>>, String> {
+    let names: &[&str] = match made_for() {
+        platform if !has_parts(platform) => return Ok(None),
+        platform if platform.is_mac() => &[],
+        platform if platform.is_windows() => &["libc++.a", "libunwind.a"],
+        _ => &["libstdc++.a"],
+    };
+    names.iter().map(|name| of_cc(name)).collect()
+}
+
+/// What the library calls by these names, and a program has in their place: the set-up, which is another in a program, and on Linux what the C library
+/// got after 2.26, the version that stock Lean's `clang` links with (slean-os's `older_c`).
+fn instead() -> &'static [(&'static str, &'static str)] {
+    const ALL: [(&str, &str); 4] = [
+        ("slean_library_setup", "slean_program_setup"),
+        ("closefrom", "slean_closefrom"),
+        ("__libc_single_threaded", "slean_single_threaded"),
+        ("__isoc23_strtoul", "slean_strtoul"),
+    ];
+    match made_for().is_linux() {
+        true => &ALL,
+        false => &ALL[..1],
     }
 }
 
-/// What the library calls by these names, and a program has in their place: the set-up, which is another in a program, and what the C library
-/// got after 2.26, the version that stock Lean's `clang` links with (slean-os's `older_c`).
-const INSTEAD: [(&str, &str); 5] = [
-    ("slean_library_setup", "slean_program_setup"),
-    ("memfd_create", "slean_memfd_create"),
-    ("closefrom", "slean_closefrom"),
-    ("__libc_single_threaded", "slean_single_threaded"),
-    ("__isoc23_strtoul", "slean_strtoul"),
-];
+/// The libraries that every host has which links programs, whose names the parts leave to them: the C library's and an unwinder; on Windows the archives of
+/// the C library and those that name the system's DLLs, all of which a program's link has (slean-ir's `LEANC_STATIC_LINKER_FLAGS`, and clang's own). (What
+/// macOS' have is in a list of the repository's: [`crate::kit::in_macos_libraries`].)
+fn of_every_host() -> &'static [&'static str] {
+    match made_for() {
+        platform if platform.is_mac() => &[],
+        Platform::Windows => &[
+            "libmingw32.a",
+            "libmingwex.a",
+            "libmsvcrt.a",
+            "libkernel32.a",
+            "libadvapi32.a",
+            "libshell32.a",
+            "libuser32.a",
+            "libntdll.a",
+            "libsynchronization.a",
+            "libpsapi.a",
+            "libiphlpapi.a",
+            "libuserenv.a",
+            "libws2_32.a",
+            "libdbghelp.a",
+            "libole32.a",
+            "libbcrypt.a",
+            "libucrtbase.a",
+        ],
+        Platform::LinuxAarch64 => &[
+            "libc.so.6",
+            "libm.so.6",
+            "libc_nonshared.a",
+            "ld-linux-aarch64.so.1",
+            "libgcc_s.so.1",
+        ],
+        _ => &[
+            "libc.so.6",
+            "libm.so.6",
+            "libc_nonshared.a",
+            "ld-linux-x86-64.so.2",
+            "libgcc_s.so.1",
+        ],
+    }
+}
+
+/// The names that the library `library` gives a program: Lean's, those by which its object code calls slean's, and the runtime's others: in C++, and those of
+/// mimalloc's that C code compiled against Lean's own `lean.h` calls (spec 010 FR92). (Of slean's own, `main` is each program's.)
+fn given(library: &Path) -> Result<Vec<String>, String> {
+    let mut given = match made_for().is_windows() {
+        // (a DLL has too few exports for them: they're in the table beside it)
+        true => {
+            let table = library.with_file_name("win_symtab.txt");
+            let names = std::fs::read_to_string(&table);
+            let names = names.map_err(|e| format!("{}: {e}", table.display()))?;
+            names.lines().map(str::to_string).collect()
+        }
+        false => shared_lib::called_by_c(library)?,
+    };
+    given.remove(shared_lib::ENTRY);
+    Ok(given.into_iter().collect())
+}
 
 /// spec 035 FR51: makes the file `out` with the library `library` and `cxx` in parts, from what the link `args` made it of, packed at zstd's
 /// `level`.
 fn in_parts(
     args: &[String],
     library: &Path,
-    cxx: PathBuf,
+    cxx: Vec<PathBuf>,
     (out, level): (&Path, i32),
 ) -> Result<(), String> {
     let start = std::time::Instant::now();
-    // (the first of a Rust link names the exported symbols, and nothing else)
+    // (the first of a Rust link names the exported symbols, and nothing else, and so does Windows' table)
     let is_input = |a: &&String| {
         let name = Path::new(a)
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
         let is = [".o", ".rlib", ".a"].iter().any(|e| name.ends_with(e));
-        is && !name.ends_with("symbols.o") && Path::new(a).is_file()
+        let names_alone = ["symbols.o", "win_symtab.o"]
+            .iter()
+            .any(|n| name.ends_with(n));
+        is && !names_alone && Path::new(a).is_file()
     };
     let mut files: Vec<PathBuf> = args.iter().filter(is_input).map(PathBuf::from).collect();
-    files.push(cxx);
+    files.extend(cxx);
     let nothing: Vec<String> = crate::abi_gen::noop_initializers()?;
-    // It gives a program Lean's names, those by which its object code calls slean's, and the runtime's others: in C++, and those of
-    // mimalloc's that C code compiled against Lean's own `lean.h` calls (spec 010 FR92). (Of slean's own, `main` is each program's.)
-    let of_the_runtime = |n: &String| n.starts_with("_ZN4lean") || n.starts_with("mi_");
-    let mut given = shared_lib::exported(library)?;
-    let others = shared_lib::all_exported(library)?.into_iter();
-    given.extend(others.filter(of_the_runtime));
-    given.remove(shared_lib::ENTRY);
-    let given: Vec<String> = given.into_iter().collect();
-    // What every host has that links programs: the C library's, by the compiler's own answer, and an unwinder.
+    let given = given(library)?;
     let mut outside = Vec::new();
-    let loader = match made_for() {
-        Platform::LinuxAarch64 => "ld-linux-aarch64.so.1",
-        _ => "ld-linux-x86-64.so.2",
-    };
-    for name in [
-        "libc.so.6",
-        "libm.so.6",
-        "libc_nonshared.a",
-        loader,
-        "libgcc_s.so.1",
-    ] {
+    for name in of_every_host() {
         outside.push(of_cc(name)?.ok_or_else(|| format!("cc finds no {name}"))?);
     }
     let made = slean_ir::parts::make::make(
         &slean_ir::parts::make::Library {
             files: &files,
             given: &given,
-            instead: &INSTEAD,
+            instead: instead(),
             nothing: (&nothing, crate::stdlib::NOOP),
             outside: &outside,
+            named: &match made_for().is_mac() {
+                true => crate::kit::in_macos_libraries()?,
+                false => Vec::new(),
+            },
             level,
         },
         out,

@@ -1,29 +1,6 @@
-//! Unit tests of `slean_lean::reuse::lean`, moved from `src/reuse/lean.rs` (the crate's library has no unit-test
-//! target: spec 004 FR34).
+//! Unit tests of `slean_reuse::lean`: what a later message's text shows (spec 031 FR99, spec 043 FR24).
 
-#![allow(unused_imports)]
-
-use lean_obj::graph::Walk;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::Boxed;
-use lean_types::Option as LOption;
-use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::Name;
-use lean_types::lean::data::kv_map::DataValueView;
-use lean_types::lean::data::options::Options;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::elab::command::State as CmdState;
-use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
-use lean_types::lean::language::basic::SnapshotTree;
-use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
-use lean_types::lean::message::{MessageLog, MessageSeverity};
-use lean_types::prelude::*;
-use slean_lean::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use slean_lean::reuse::fast::Changed;
-use slean_lean::reuse::lean::*;
-use slean_record::{ConstPart, Fp, Recording, keyed};
-use slean_rt::containers::PersistentHashMapExt;
-use std::collections::{HashMap, HashSet};
+use slean_reuse::lean::*;
 
 mod tests {
     use super::*;

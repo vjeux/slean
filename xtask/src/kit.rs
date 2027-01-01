@@ -390,25 +390,43 @@ fn apples(platform: Platform) -> &'static str {
     }
 }
 
+/// The names in `names`, the text of [`MACOS_NAMES`], that `platform`'s libraries have, each behind its library.
+fn names_of_macos(names: &str, platform: Platform) -> Result<Vec<(&str, &str)>, String> {
+    let is_one = |of: &str| MACOS_LIBRARIES.iter().any(|(l, ..)| *l == of);
+    let mut its = Vec::new();
+    for line in names
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let words: Vec<&str> = line.split(' ').collect();
+        match words[..] {
+            [of, name] if is_one(of) => its.push((of, name)),
+            [of, name, only] if is_one(of) && only == apples(platform) => its.push((of, name)),
+            [of, _, "x86_64" | "arm64"] if is_one(of) => {}
+            _ => return Err(format!("{MACOS_NAMES}: not a library and a name: {line}")),
+        }
+    }
+    Ok(its)
+}
+
+/// The names that a program for [`made_for`], a Mac, finds in macOS' own libraries, as C has them, each with whether that's the C library.
+pub fn in_macos_libraries() -> Result<Vec<(String, bool)>, String> {
+    let file = crate::util::repo_root().join(MACOS_NAMES);
+    let names = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let its = names_of_macos(&names, made_for())?.into_iter();
+    let bare = |name: &str| name.strip_prefix('_').unwrap_or(name).to_string();
+    Ok(its
+        .map(|(of, name)| (bare(name), of == "libSystem"))
+        .collect())
+}
+
 /// Writes into `kit` what lld reads of each of [`MACOS_LIBRARIES`]: the names in it by `names` ([`MACOS_NAMES`]).
 fn write_macos_libraries(names: &str, platform: Platform, kit: &Path) -> Result<(), String> {
     let arch = apples(platform);
+    let all = names_of_macos(names, platform)?;
     for (library, at, version) in MACOS_LIBRARIES {
-        let mut its: Vec<&str> = Vec::new();
-        for line in names
-            .lines()
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        {
-            let words: Vec<&str> = line.split(' ').collect();
-            match words[..] {
-                [of, name] if of == library => its.push(name),
-                [of, name, only] if of == library && only == arch => its.push(name),
-                [of, _] | [of, _, "x86_64" | "arm64"]
-                    if MACOS_LIBRARIES.iter().any(|(l, ..)| *l == of) => {}
-                _ => return Err(format!("{MACOS_NAMES}: not a library and a name: {line}")),
-            }
-        }
-        let its: Vec<String> = its.iter().map(|name| format!("'{name}'")).collect();
+        let its = all.iter().filter(|(of, _)| *of == library);
+        let its: Vec<String> = its.map(|(_, name)| format!("'{name}'")).collect();
         let text = format!(
             "--- !tapi-tbd\ntbd-version: 4\ntargets: [ {arch}-macos ]\ninstall-name: '{at}'\ncurrent-version: {version}\n\
              compatibility-version: 1\nexports:\n  - targets: [ {arch}-macos ]\n    symbols: [ {} ]\n...\n",

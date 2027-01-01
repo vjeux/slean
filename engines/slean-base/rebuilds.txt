@@ -43,3 +43,4 @@ release 1.28.0
 release 1.29.0
 2026-12-30
 release 1.30.0
+2026-12-31 a module that main built that day can hold a theorem that Lean's kernel refuses

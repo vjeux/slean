@@ -69,6 +69,12 @@ struct Tables {
 static TABLES: AtomicUsize = AtomicUsize::new(0);
 static ENTRY_LOCKS: [WordLock; SHARDS] = [const { WordLock::new(0) }; SHARDS];
 static SITE_LOCKS: [WordLock; SITE_SHARDS] = [const { WordLock::new(0) }; SITE_SHARDS];
+
+/// All of these: nobody has two of them at once, or asks for any other lock while he has one.
+pub(crate) fn locks() -> impl Iterator<Item = &'static WordLock> {
+    ENTRY_LOCKS.iter().chain(&SITE_LOCKS)
+}
+
 /// Samples dropped because the live samples' table was full (reported, so that a report says it is
 /// partial).
 static DROPPED: AtomicU64 = AtomicU64::new(0);

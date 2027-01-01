@@ -98,4 +98,23 @@ def onK (h : K) (x : Bool) : Bool := K.rec (motive := fun _ => Bool) x h
 def onNum (n : Nat) (h : Num n) (x : Bool) : Bool := Num.rec (motive := fun _ _ => Bool) x h
 def onQ (s t : R) (h : Q s t) (x : Bool) : Bool := Q.rec (motive := fun _ _ => Bool) x h
 def onR (h : R) (x : Bool) : Bool := R.rec (motive := fun _ => Bool) x h
+/-! Quotients, of values and of proofs. No relation makes two of these one, so each function can be asked for them. -/
+def never (_ _ : T) : Prop := False
+def neverR (_ _ : R) : Prop := False
+theorem same {β : Sort v} (f : T → β) (s t : T) (h : never s t) : f s = f t := False.elim h
+theorem sameR {β : Sort v} (f : R → β) (s t : R) (h : neverR s t) : f s = f t := False.elim h
+axiom anyQuot : Quot never
+axiom anyQuotR : Quot neverR
+def quotOf (t : T) : Quot never := Quot.mk never t
+def quotA : Quot never := Quot.mk never .a
+def quotMap (f : Bool → T) (q : Quot never) : Quot never := Quot.lift (fun t => Quot.mk never (f (isA t))) (same _) q
+/-- A type of `K`'s kind by what a quotient was made of. -/
+def JofQ (q : Quot never) : Prop := Quot.lift (fun t => J (isA t)) (same _) q
+axiom jofq : ∀ q, JofQ q
+/-- One over quotients of proofs, which are proofs. -/
+inductive QQ : Quot neverR → Quot neverR → Prop where | mk (q : Quot neverR) : QQ q q
+axiom qqrr : QQ (Quot.mk _ r) (Quot.mk _ r)
+axiom qqrs : QQ (Quot.mk _ r) (Quot.mk _ r1)
+axiom qqra : QQ (Quot.mk _ rt) anyQuotR
+def onQQ (s t : Quot neverR) (h : QQ s t) (x : Bool) : Bool := QQ.rec (motive := fun _ _ => Bool) x h
 end V

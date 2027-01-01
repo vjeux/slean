@@ -1,4 +1,4 @@
-before	7532d51219bf1dbd59093118f0532c82c45d7c04
-engines/slean-base/src/env.rs	DEBUG_FLAGS	6bc0ef99140f	meant: modules stay on 4.37, too, since spec 043's FR34 is on here, so the help of `all-again` no longer says that none does
-ports/slean-lake/src/build/kept.rs	is_on	ff67ac54e1c9	meant: spec 043's FR34 is on for 4.37, too: what a run asked of this version's tree of constants is noted now
-ports/slean-lean/src/meta/whnf.rs	to_ctor_if_lit	51ccbf57dc61	meant: `get_structural_rec_arg_pos_q`, which stood after it, is gone; nothing called it since the ports went onto the functions themselves
+before	2781d77fb15950b5d7a6bbaca4addfc7e4cddbd3
+ports/slean-lean/src/reuse/left.rs	-	144c2c7434cd	meant: the file is `ports/slean-reuse/src/left.rs` since `main`'s e765451947, and what 4.37 has of its own in it (`imported_extra_consts`, `leading_start_pos_q`) stands there
+ports/slean-kernel-lean/src/records.rs	note_import	e0a8a2039250	meant: `main` has one more field there (`terms`, 8a3100b84b), and the one that 4.37 hasn't (`modules`) stays out
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	9f5c03d790cd	meant: `compile_lean_module_at` takes what Lake hands over as one value (`ByLake`) since `main`'s 3091714e52, here, too

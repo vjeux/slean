@@ -59,6 +59,7 @@ mod divisor;
 pub(crate) mod escape;
 mod frames;
 mod given;
+mod hands;
 mod inline;
 mod ir_dump;
 mod known_words;
@@ -544,8 +545,8 @@ fn hot_batch(
         }
     };
     let addr: FxMap<Name, usize> = compiled.into_iter().collect();
-    // Every entry slot first: quick code calls its own batch through them, and none of it runs
-    // before its `Code::jit` is set below.
+    // Every entry slot first: quick code calls its own batch through them, and a closure goes to the entry of its function's slot, which has to be
+    // there as soon as `Code::jit`, set below, says that there's code. (What was compiled before calls these functions from here on.)
     let mut published = Vec::new();
     for n in &names {
         if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n)))
@@ -1295,6 +1296,15 @@ enum Backend {
     Aot(Box<aot::Unit>),
 }
 
+/// The function being defined, and what's asked of it once anybody needs it.
+struct Defined {
+    judged: Judged,
+    /// Which of its calls [`Judged::once`] finds ([`Jit::once`]).
+    once: std::cell::OnceCell<crate::code::FxSet<VarId>>,
+    /// Whether the check of ownership says yes to it as it is ([`Jit::right_to_hand_over`]).
+    right: std::cell::OnceCell<bool>,
+}
+
 /// A compiler of IR declarations to native code, just in time ([`Jit::new`]) or ahead of time
 /// ([`aot::compile_executable_module`]).
 pub struct Jit {
@@ -1345,8 +1355,7 @@ pub struct Jit {
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
-    /// The function being defined, and which of its calls [`Judged::once`] finds, once anybody asks ([`Jit::once`]).
-    judged: Option<(Judged, std::cell::OnceCell<crate::code::FxSet<VarId>>)>,
+    now: Option<Defined>,
     /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
     promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
@@ -1639,36 +1648,48 @@ enum RcAmount {
     Var(ir::Value),
 }
 
+/// The count of `o`, a tagged scalar perhaps if `check`. A scalar and a persistent object have none: they go on at `done`.
+///
+/// spec 015 FR62: whether the object is persistent (`m_rc` 0: a constant's value, what a module's initializer built) is asked first. That isn't
+/// rare, and by one jump it's done, with no other code behind that, nor moves of the register allocator's, which places them in cold blocks.
+fn count_of(b: &mut FunctionBuilder, o: ir::Value, check: bool, done: ir::Block) -> ir::Value {
+    if check {
+        let object = b.create_block();
+        // (of a byte: a program has very many of these, and the instruction is 3 bytes shorter)
+        let low = b.ins().ireduce(types::I8, o);
+        let scalar = b.ins().band_imm_u(low, 1);
+        b.ins().brif(scalar, done, &[], object, &[]);
+        b.switch_to_block(object);
+    }
+    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
+    let counted = b.create_block();
+    let persistent = b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
+    b.ins().brif(persistent, done, &[], counted, &[]);
+    b.switch_to_block(counted);
+    rc
+}
+
 /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n`:
 /// single-threaded counts are incremented (wrapping into the sticky range on overflow),
 /// thread-shared counts above `LEAN_RC_STICKY` atomically decremented, persistent and
 /// stuck ones left alone.
 fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     let done = b.create_block();
-    if check {
-        let obj_blk = b.create_block();
-        let scalar = b.ins().band_imm_u(o, 1);
-        b.ins().brif(scalar, done, &[], obj_blk, &[]);
-        b.switch_to_block(obj_blk);
-    }
-    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
-    let st = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
-    let fast = b.create_block();
-    let slow = b.create_block();
-    let atomic = b.create_block();
-    // spec 015 FR62: only the thread-shared count is cold. A persistent object's (`m_rc` 0, a
-    // constant's value, what a module's initializer built) takes `slow` at every increment in a
-    // program reading its constants, and the register allocator places its moves in cold blocks.
+    let rc = count_of(b, o, check, done);
+    let [one, many, atomic] = [(); 3].map(|()| b.create_block());
+    // (many threads')
+    b.set_cold_block(many);
     b.set_cold_block(atomic);
-    b.ins().brif(st, fast, &[], slow, &[]);
-    b.switch_to_block(fast);
+    let shared = b.ins().icmp_imm_s(IntCC::SignedLessThan, rc, 0);
+    b.ins().brif(shared, many, &[], one, &[]);
+    b.switch_to_block(one);
     let rc2 = match n {
         RcAmount::Const(n) => b.ins().iadd_imm_s(rc, n as i64),
         RcAmount::Var(n) => b.ins().iadd(rc, n),
     };
     b.ins().store(NOTRAP, rc2, o, 0);
     b.ins().jump(done, &[]);
-    b.switch_to_block(slow);
+    b.switch_to_block(many);
     let unstuck = b.ins().icmp_imm_u(
         IntCC::UnsignedGreaterThan,
         rc,
@@ -1686,31 +1707,29 @@ fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
     b.switch_to_block(done);
 }
 
+/// `lean_dec` (`check`: `o` may be a tagged scalar) but for a last reference and a thread-shared one: `b` goes on in the block that these come
+/// to, a cold one, with the count of `o`; and where everything goes on behind that.
+fn emit_one_less(b: &mut FunctionBuilder, o: ir::Value, check: bool) -> (ir::Value, ir::Block) {
+    let done = b.create_block();
+    let rc = count_of(b, o, check, done);
+    let [others, last] = [(); 2].map(|()| b.create_block());
+    b.set_cold_block(last);
+    let is_last = b.ins().icmp_imm_s(IntCC::SignedLessThanOrEqual, rc, 1);
+    b.ins().brif(is_last, last, &[], others, &[]);
+    b.switch_to_block(others);
+    // (half as long as with -1 added)
+    let one = b.ins().iconst(types::I32, 1);
+    let rc2 = b.ins().isub(rc, one);
+    b.ins().store(NOTRAP, rc2, o, 0);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(last);
+    (rc, done)
+}
+
 /// `lean_dec` (`check`: `o` may be a tagged scalar), calling `cold` (`lean_dec_ref_cold`) for a
 /// last reference or a thread-shared one.
 fn emit_dec(b: &mut FunctionBuilder, o: ir::Value, check: bool, cold: ir::FuncRef) {
-    let done = b.create_block();
-    if check {
-        let obj_blk = b.create_block();
-        let scalar = b.ins().band_imm_u(o, 1);
-        b.ins().brif(scalar, done, &[], obj_blk, &[]);
-        b.switch_to_block(obj_blk);
-    }
-    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
-    let shared = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
-    let fast = b.create_block();
-    let other = b.create_block();
-    let cold_blk = b.create_block();
-    b.set_cold_block(cold_blk);
-    b.ins().brif(shared, fast, &[], other, &[]);
-    b.switch_to_block(fast);
-    let rc2 = b.ins().iadd_imm_s(rc, -1);
-    b.ins().store(NOTRAP, rc2, o, 0);
-    b.ins().jump(done, &[]);
-    b.switch_to_block(other);
-    let persistent = b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
-    b.ins().brif(persistent, done, &[], cold_blk, &[]);
-    b.switch_to_block(cold_blk);
+    let (_, done) = emit_one_less(b, o, check);
     b.ins().call(cold, &[o]);
     b.ins().jump(done, &[]);
     b.switch_to_block(done);
@@ -1908,7 +1927,7 @@ impl Jit {
             mv_returns: None,
             inner: FxMap::default(),
             stack_ctors: Default::default(),
-            judged: None,
+            now: None,
             promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
@@ -2300,11 +2319,23 @@ impl Jit {
         let mut right = FxMap::default();
         let mut with_others = |i: usize, code: &[Arc<Decl>]| {
             let callee = |f: &Name| at.get(f).map(|i| code[*i].clone());
-            let (new, charges) = self.inlined(&funcs[i], &callee, &mut right)?;
-            let new = self.judge(&funcs[i], Arc::new(new), Default::default())?;
-            Some((new, charges))
+            let mut with = |most: usize| self.inlined(&funcs[i], &callee, most, &mut right);
+            let most = match inline::only_calls(funcs[i].decl()) {
+                true => inline::SMALL_CALLEE,
+                false => inline::MAX_CALLEE,
+            };
+            let why = match with(most)? {
+                Ok(new) => return Some(new),
+                Err(why) => why,
+            };
+            let small = with(inline::SMALL_CALLEE).and_then(Result::ok);
+            let but = small
+                .as_ref()
+                .map_or("", |_| " (it has small callees alone)");
+            let name = funcs[i].decl().name();
+            slean_base::logln!("jit", "inline: {name} refused: {why}{but}");
+            small
         };
-        let on_words = |f: &Name| self.on_words(f);
         let mut code: Vec<Arc<Decl>> = funcs.iter().map(|d| d.decl().clone()).collect();
         let mut all = vec![None; funcs.len()];
         let mut done = vec![false; funcs.len()];
@@ -2319,7 +2350,7 @@ impl Jit {
             all[i] = with_others(i, &code);
             if let Some((new, charges)) = &all[i]
                 && charges.is_empty()
-                && inline::is_put_in_place(new.decl(), &on_words)
+                && inline::is_put_in_place(new.decl(), inline::MAX_CALLEE)
             {
                 code[i] = new.decl().clone();
             }
@@ -2335,13 +2366,8 @@ impl Jit {
         all.map(|(new, d)| new.unwrap_or_else(|| was(d))).collect()
     }
 
-    /// Whether the function `f` takes words, leaves one and is instructions of compiled code's own.
-    fn on_words(&self, f: &Name) -> bool {
-        c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
-    }
-
-    /// spec 015 FR23, spec 048 FR10: `was` with the code of small functions in the place of calls, if there are any and the
-    /// check accepts it, and what that exposed made shorter: the constructors that aren't made any more are the second part.
+    /// spec 015 FR23, spec 048 FR10: `was` with the code of functions of up to `most` instructions in the place of calls, if there are any, and what that exposed made
+    /// shorter: the constructors that aren't made any more are the second part. An error says why a check refuses it.
     /// `callee`: the code of the functions compiled together, as it is so far; `right`: which of them are known
     /// to be right. What is put in the place of a call is what the call would have run: both find a function by its name among
     /// those that this unit defines ([`Jit::callee`]).
@@ -2349,8 +2375,9 @@ impl Jit {
         &self,
         was: &Judged,
         callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+        most: usize,
         right: &mut FxMap<Name, bool>,
-    ) -> Option<(Decl, crate::code::FxSet<VarId>)> {
+    ) -> Option<Result<(Judged, crate::code::FxSet<VarId>), String>> {
         // (one that asks the runtime does that where it's called; and a lookup in a map is known by its name, in the middle of another function it would
         // show where a key is: spec 043 FR38)
         let by = was.decl().name();
@@ -2360,9 +2387,7 @@ impl Jit {
             let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
             (here && !shows(f)).then(|| callee(f)).flatten()
         };
-        let on_words = |f: &Name| self.on_words(f);
-        let new = Arc::new(inline::with_callees(was.decl(), callee, &on_words)?);
-        let name = was.decl().name();
+        let new = Arc::new(inline::with_callees(was.decl(), callee, most)?);
         let sigs = |f: &Name| self.called(f);
         if let Some(log) = slean_base::log("ir-inline") {
             log.write(&ir_dump::damaged_inline(
@@ -2374,13 +2399,12 @@ impl Jit {
                 &sigs,
             ));
         }
-        match was.inlined(new, callee, &sigs, right) {
-            Ok(new) => Some(inline::shorter(new.decl())),
-            Err(why) => {
-                slean_base::logln!("jit", "inline: {name} refused: {why}");
-                None
-            }
-        }
+        Some(was.inlined(new, callee, &sigs, right).and_then(|new| {
+            let (new, charges) = inline::shorter(new.decl());
+            let new = was.changed(Arc::new(new), Default::default(), &sigs);
+            let new = new.map_err(|why| format!("by the first check: {why}"))?;
+            Ok((new, charges))
+        }))
     }
 
     /// The path that functions are compiled on, as [`ir_dump`] writes it.
@@ -2886,10 +2910,14 @@ impl Jit {
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().unwrap_or(d);
         self.stack_ctors.clone_from(d.frame());
-        self.judged = Some((d.clone(), Default::default()));
+        self.now = Some(Defined {
+            judged: d.clone(),
+            once: Default::default(),
+            right: Default::default(),
+        });
         let r = self.define_judged(d.decl(), func, how);
         self.stack_ctors.clear();
-        self.judged = None;
+        self.now = None;
         r
     }
 
@@ -2897,8 +2925,9 @@ impl Jit {
     /// what is lowered in their place needs not ask. Few functions have a call that could be one: where the first is lowered, all are
     /// worked out.
     fn once(&self) -> Option<&crate::code::FxSet<VarId>> {
-        let (d, once) = self.judged.as_ref()?;
-        Some(once.get_or_init(|| d.once(&|f: &Name| self.called(f))))
+        let d = self.now.as_ref()?;
+        let once = || d.judged.once(&|f: &Name| self.called(f));
+        Some(d.once.get_or_init(once))
     }
 
     /// Whether `a` and `b`, the same code up to the names that they bind, ask in the same places whether something else holds an array
@@ -2929,7 +2958,7 @@ impl Jit {
     /// spec 043 FR20: whether the check of ownership says that each object which somebody may look into by `reads` has all its parts there. Asked where the
     /// first such look is lowered, of the whole function.
     fn right_to_look(&self, reads: &Reads) -> bool {
-        let Some((d, _)) = &self.judged else {
+        let Some(Defined { judged: d, .. }) = &self.now else {
             return false;
         };
         let sigs = |f: &Name| self.called(f);
@@ -2938,6 +2967,21 @@ impl Jit {
             slean_base::logln!("jit", "reads: {} refused: {why}", d.decl().name());
         }
         said.is_ok()
+    }
+
+    /// spec 015 FR130: whether the check of ownership says yes to the function being defined, as it is.
+    fn right_to_hand_over(&self) -> bool {
+        let Some(Defined { judged, right, .. }) = &self.now else {
+            return false;
+        };
+        *right.get_or_init(|| {
+            let said = judged.right(&|f: &Name| self.called(f));
+            if let Err(why) = &said {
+                let name = judged.decl().name();
+                slean_base::logln!("jit", "hands: {name} refused: {why}");
+            }
+            said.is_ok()
+        })
     }
 
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
@@ -4108,8 +4152,23 @@ impl Translator<'_, '_> {
         let mut emitted = 0;
         // spec 043 FR20: the reads of one object of which the first has told
         let mut told = 0;
+        // spec 015 FR130: the counts that go with the release of an object behind them
+        let mut hands = hands::Hands::default();
         for (k, instr) in b.instrs[..end].iter().enumerate() {
             if k < emitted {
+                continue;
+            }
+            if hands.is_over(k) && matches!(instr, Instr::Inc { .. }) {
+                hands = self.hands(&b.instrs[..end], k);
+            }
+            if hands.has(k) {
+                continue;
+            }
+            if let Instr::Dec { x, .. } = instr
+                && hands.is_release(k)
+            {
+                let (objs, _) = self.facts.ctors[x];
+                self.hand_over(&hands, *x, objs);
                 continue;
             }
             match instr {
@@ -4736,30 +4795,24 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`
     /// object fields: exclusive, each field's `lean_dec` and the object freed
-    /// (`lean_free_object`) here; otherwise `lean_dec_ref` (`check`: `o` may be a tagged scalar).
+    /// (`lean_free_object`) here, as cold code (FR62); otherwise `lean_dec_ref` (`check`: `o` may be a tagged scalar).
     fn dec_ref_known(&mut self, o: ir::Value, objs: u32, check: bool) {
-        let done = self.b.create_block();
-        if check {
-            let object = self.b.create_block();
-            let scalar = self.b.ins().band_imm_u(o, 1);
-            self.b.ins().brif(scalar, done, &[], object, &[]);
-            self.b.switch_to_block(object);
-        }
-        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-        let excl = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
-        let free = self.b.create_block();
-        let shared = self.b.create_block();
-        self.b.ins().brif(excl, free, &[], shared, &[]);
-        self.b.switch_to_block(free);
-        for i in 0..objs {
-            let f = self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
-            self.dec(f, true);
-        }
-        self.c_call(lean_free_object, &[types::I64], types::INVALID, &[o]);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(shared);
-        self.dec(o, false);
-        self.b.ins().jump(done, &[]);
+        let (rc, done) = emit_one_less(&mut self.b, o, check);
+        self.cold_code(|t| {
+            let [free, many] = [(); 2].map(|()| t.b.create_block());
+            let excl = t.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
+            t.b.ins().brif(excl, free, &[], many, &[]);
+            t.b.switch_to_block(free);
+            for i in 0..objs {
+                let f = t.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32);
+                t.dec(f, true);
+            }
+            t.c_call(lean_free_object, &[types::I64], types::INVALID, &[o]);
+            t.b.ins().jump(done, &[]);
+            t.b.switch_to_block(many);
+            t.c_call(lean_dec_ref_cold, &[types::I64], types::INVALID, &[o]);
+            t.b.ins().jump(done, &[]);
+        });
         self.b.switch_to_block(done);
     }
 
@@ -6258,6 +6311,73 @@ mod entry_slot_tests {
         }
     }
 
+    /// What the test `name` of this module gives in a process of its own, where slean looks at its own steps: whether it's right, and what it says.
+    /// (The switch is read once.) `None`: that's this process.
+    fn rechecked(name: &str) -> Option<(bool, String)> {
+        if std::env::var_os("SLEAN_DEBUG").is_some() {
+            return None;
+        }
+        let mut own = std::process::Command::new(std::env::current_exe().unwrap());
+        let own = own.args(["--exact", "--nocapture"]);
+        let own = own.arg(format!("jit::entry_slot_tests::{name}"));
+        let out = own.env("SLEAN_DEBUG", "recheck").output();
+        let out = out.expect("it runs");
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        Some((out.status.success(), said))
+    }
+
+    /// What a closure over a function gives for 7 that's made while others can call the function's compiled code and its [`Code::jit`] doesn't say
+    /// yet that there is any. The function gives back what it gets. `before`: what's done to its slot before the closure runs.
+    fn of_a_closure_made_early(before: impl FnOnce(&EntrySlot)) -> usize {
+        let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");
+        /// What's the function's compiled code here.
+        extern "C" fn native(x: abi::Obj) -> abi::Obj {
+            x
+        }
+        let d = function("entrySlotTest.same", &[]);
+        let env = environment(&[&d], &mut FxMap::default());
+        let code = env.given(d.name()).unwrap();
+        let jit = Jit::new(env.clone(), env.clone()).unwrap();
+        let slot = publish(&jit, &code, native as *const () as usize).expect("its slot");
+        assert!(code.jit.get().is_none(), "nobody has said so yet");
+        let of = interp::with_interpreter(env, None, |_| {
+            // SAFETY: the function takes and gives an object.
+            let c = unsafe { interp::home::closure(slot.key(), 1, &[]) };
+            let c = c.expect("there is an entry");
+            before(slot);
+            // SAFETY: a new closure that lacks one argument.
+            unsafe { abi::lean_apply_n(c, 1, [abi::lean_box(7)].as_mut_ptr()) }
+        });
+        abi::lean_unbox(of)
+    }
+
+    /// spec 015 FR9: whoever compiles a function has others call its entry first and says then in the function's code that there is one. A closure that
+    /// somebody makes in between goes to the same function, and `SLEAN_DEBUG=recheck` has nothing against it.
+    #[test]
+    fn a_closure_made_before_its_functions_code_says_that_its_compiled_is_right() {
+        const NAME: &str =
+            "a_closure_made_before_its_functions_code_says_that_its_compiled_is_right";
+        match rechecked(NAME) {
+            Some((is_right, said)) => assert!(is_right, "{said}"),
+            None => assert_eq!(of_a_closure_made_early(|_| ()), 7),
+        }
+    }
+
+    /// The same: it has against one that goes where no code is.
+    #[test]
+    fn a_closure_that_goes_where_no_code_is_is_stopped() {
+        match rechecked("a_closure_that_goes_where_no_code_is_is_stopped") {
+            Some((is_right, said)) => {
+                assert!(!is_right && said.contains("would go straight"), "{said}");
+            }
+            None => {
+                let gone = |slot: &EntrySlot| slot.addr.store(0, Ordering::Release);
+                of_a_closure_made_early(gone);
+            }
+        }
+    }
+
     /// spec 015 FR12: code compiled quickly counts its runs up to the [`tier2_runs`]th, and no further. From then on it looks at each
     /// run whether the function's thorough code is there, and goes on in that: here nobody compiles it, and it comes later, as from
     /// another thread.
@@ -6922,6 +7042,126 @@ mod all_inlined_tests {
         assert_eq!(ring[1], ["M.b", "UInt64.mul", "UInt64.mul"]);
     }
 
+    /// One that only calls another function, as a boxed version does, has that one's code if it's small, and else calls it.
+    #[test]
+    fn what_only_calls_another_function_has_no_large_ones_code() {
+        let adds = |f: &str, n: u32| {
+            let instrs = (1..=n).map(|x| call(x + 1, "UInt64.add", &[x, 1]));
+            function(f, instrs.collect(), n + 1)
+        };
+        let boxed = |f: &str, of: &str| {
+            let Decl::Fdecl { name, info, .. } = &*function(f, vec![], 1) else {
+                unreachable!()
+            };
+            let param = Param {
+                ty: IrType::Object,
+                ..param(1)
+            };
+            let instrs = vec![
+                Instr::Vdecl(2, WORD, Expr::Unbox(1)),
+                Instr::Dec {
+                    x: 1,
+                    n: 1,
+                    check: true,
+                    persistent: false,
+                },
+                call(3, of, &[2]),
+                Instr::Vdecl(4, IrType::Object, Expr::Box(WORD, 3)),
+            ];
+            Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params: vec![param],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs,
+                    term: Terminal::Ret(Arg::Var(4)),
+                },
+                info: info.clone(),
+            })
+        };
+        let small = inline::SMALL_CALLEE as u32 - 1;
+        let all = calls(&[
+            adds("M.small", small),
+            adds("M.large", small + 1),
+            boxed("M.small._boxed", "M.small"),
+            boxed("M.large._boxed", "M.large"),
+            function(
+                "M.does",
+                vec![
+                    call(2, "M.large", &[1]),
+                    call(3, "UInt64.mul", &[2, 1]),
+                    call(4, "UInt64.mul", &[3, 1]),
+                ],
+                4,
+            ),
+        ]);
+        assert_eq!(all[2], vec!["UInt64.add"; small as usize]);
+        assert_eq!(all[3], ["M.large"]);
+        assert!(!all[4].contains(&"M.large".to_string()));
+    }
+
+    /// A function that the checks refuse with its larger callees in it has the small ones' code all the same.
+    #[test]
+    fn what_is_refused_with_larger_callees_has_the_small_ones() {
+        let twice = function("M.twice", vec![call(2, "UInt64.add", &[1, 1])], 2);
+        // (it releases an object that it only borrows: the check of ownership says no to it, and so to whoever has its code)
+        let mut instrs: Vec<Instr> = (2..=30)
+            .map(|x| call(x + 1, "UInt64.mul", &[x, x]))
+            .collect();
+        instrs.push(Instr::Dec {
+            x: 1,
+            n: 1,
+            check: true,
+            persistent: false,
+        });
+        let Decl::Fdecl { name, info, .. } = &*function("M.wrong", vec![], 1) else {
+            unreachable!()
+        };
+        let object = |borrow| Param {
+            borrow,
+            ty: IrType::Object,
+            ..param(1)
+        };
+        let of = |name: &Name, params: Vec<Param>, instrs: Vec<Instr>, ret: VarId| {
+            Arc::new(Decl::Fdecl {
+                name: name.clone(),
+                params,
+                ty: WORD,
+                body: FnBody {
+                    instrs,
+                    term: Terminal::Ret(Arg::Var(ret)),
+                },
+                info: info.clone(),
+            })
+        };
+        let wrong = of(name, vec![object(true), param(2)], instrs, 31);
+        let does = vec![call(3, "M.twice", &[2]), call(4, "M.wrong", &[1, 3])];
+        let both = of(
+            &Name::from_dotted("M.both"),
+            vec![object(true), param(2)],
+            does,
+            4,
+        );
+        let all = calls(&[twice, wrong, both]);
+        assert_eq!(all[2], ["UInt64.add", "M.wrong"]);
+    }
+
+    /// Larger callees have a budget of their own: however many a function calls, its small ones go in.
+    #[test]
+    fn larger_callees_keep_no_small_one_out() {
+        let instrs = (1..=40).map(|x| call(x + 1, "UInt64.mul", &[x, 1]));
+        let large = function("M.large", instrs.collect(), 41);
+        let small = function("M.small", vec![call(2, "UInt64.add", &[1, 1])], 2);
+        let mut instrs: Vec<Instr> = (1..=20).map(|x| call(x + 1, "M.large", &[x])).collect();
+        instrs.extend((21..=40).map(|x| call(x + 1, "M.small", &[x])));
+        let most = function("M.most", instrs, 41);
+        let all = calls(&[large, small, most]);
+        let of = |f: &str| all[2].iter().filter(|g| *g == f).count();
+        assert_eq!((of("M.small"), of("UInt64.add")), (0, 20));
+        // (of the 20 larger ones 9 go in, of 41 each)
+        assert_eq!((of("M.large"), of("UInt64.mul")), (11, 9 * 40));
+    }
+
     /// Each step puts in the code that the functions have by then, as the proof has it. Of three in a ring the third comes first, when the
     /// first has no other's code yet. That makes it too large to be put in the place of a call, so it's changed in the last step alone,
     /// and has there what the first one has become.
@@ -6936,7 +7176,7 @@ mod all_inlined_tests {
         let all = calls(&[
             of("M.first", "M.second", 2),
             of("M.second", "M.third", 4),
-            of("M.third", "M.first", 15),
+            of("M.third", "M.first", 58),
         ]);
         let with = |f: &str, n: usize| {
             let muls = vec!["UInt64.mul".to_string(); n];
@@ -6944,8 +7184,8 @@ mod all_inlined_tests {
         };
         assert_eq!(all[0], with("M.third", 2 + 4));
         // (the third one's as it was: that is not changed before the last step)
-        assert_eq!(all[1], with("M.first", 4 + 15));
-        assert_eq!(all[2], with("M.third", 15 + 2 + 4));
+        assert_eq!(all[1], with("M.first", 4 + 58));
+        assert_eq!(all[2], with("M.third", 58 + 2 + 4));
     }
 }
 

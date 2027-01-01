@@ -98,6 +98,18 @@ pub fn empty() -> ConstMap {
     )
 }
 
+/// The map that an import of modules with these constants gives: `{ cache? := none, tree := .mod 0 t }`, as if one module had them all.
+pub fn imported(constants: impl IntoIterator<Item = (Name, ConstantInfo)>) -> ConstMap {
+    use lean_obj::Obj;
+    let all = constants.into_iter();
+    let (names, infos): (Vec<Obj>, Vec<Obj>) =
+        all.map(|(n, c)| (n.into_obj(), c.into_obj())).unzip();
+    let tree = crate::containers::const_trie::of_arrays(&names, &infos);
+    let tree = Obj::new_ctor(0, [Obj::boxed(0), tree], 0).finish();
+    let map1 = Obj::new_ctor(0, [Obj::boxed(0), tree], 0).finish();
+    empty().with_map1(Value::from_obj(map1))
+}
+
 /// `ImportedConsts.empty`'s object: `{ cache? := none, tree := .merged .anonymous none #[] }`.
 pub fn empty_imported_obj() -> lean_obj::Obj {
     use lean_obj::Obj;

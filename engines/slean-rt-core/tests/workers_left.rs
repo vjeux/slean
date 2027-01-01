@@ -12,8 +12,8 @@ use slean_base::desks::nobodys;
 use slean_rt_core::lean::*;
 use slean_rt_core::session::Session;
 use slean_rt_core::task::{
-    lean_init_task_manager_using, lean_io_promise_new, lean_io_promise_resolve,
-    lean_task_spawn_core, workers_left,
+    ends_if_nobody_goes_on, lean_init_task_manager_using, lean_io_promise_new,
+    lean_io_promise_resolve, lean_task_spawn_core, workers_left,
 };
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -105,4 +105,49 @@ fn a_worker_is_left_where_no_task_computes() {
     }
     left_comes_to(3, 0);
     comes_to(|| session.as_a_run().tasks(), 0);
+    nobody_waits_for_what_nobody_ends();
+}
+
+/// The value that the promise is given.
+const GIVEN: usize = 5;
+
+/// It ends the promise after a while.
+extern "C" fn ends_it(_unit: *mut lean_object) -> *mut lean_object {
+    std::thread::sleep(Duration::from_millis(100));
+    // SAFETY: the promise, which the test keeps alive, and an owned value for it.
+    unsafe {
+        let promise = PROMISE.load(Ordering::SeqCst) as *mut lean_object;
+        lean_io_promise_resolve(lean_box(GIVEN), promise)
+    }
+}
+
+/// It waits for the promise if nobody goes on without that, and says whether that has ended.
+extern "C" fn waits_unless(_unit: *mut lean_object) -> *mut lean_object {
+    let promise = PROMISE.load(Ordering::SeqCst) as *mut lean_object;
+    // SAFETY: the promise's task, which the test keeps alive.
+    let has_ended = unsafe { ends_if_nobody_goes_on(lean_io_promise_result_opt(promise)) };
+    lean_box(usize::from(has_ended))
+}
+
+/// spec 010 FR128: a promise that something at work ends is waited for, one that nothing does isn't: by a task and by a thread of its own, and one that has its value is there at once.
+fn nobody_waits_for_what_nobody_ends() {
+    let ends = |with_one_at_work: bool, by_a_task: bool| {
+        // SAFETY: a new promise, kept for as long as the process, and tasks spawned here.
+        unsafe {
+            PROMISE.store(lean_io_promise_new() as usize, Ordering::SeqCst);
+            let task = with_one_at_work.then(|| spawn(ends_it));
+            let has_ended = match by_a_task {
+                true => lean_unbox(lean_task_get_own(spawn(waits_unless))),
+                false => lean_unbox(waits_unless(lean_box(0))),
+            };
+            if let Some(task) = task {
+                lean_dec(lean_task_get_own(task));
+            }
+            let again = lean_unbox(waits_unless(lean_box(0)));
+            assert_eq!(again, usize::from(with_one_at_work));
+            has_ended
+        }
+    };
+    let all = [(true, true), (true, false), (false, true), (false, false)];
+    assert_eq!(all.map(|(one, task)| ends(one, task)), [1, 1, 0, 0]);
 }

@@ -181,7 +181,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if let Some(name) = slean_base::env::settled_otherwise(&env) {
         return Err(format!("{name} differs from the worker's"));
     }
-    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
+    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd), None) {
         return Err(why);
     }
     // spec 044 FR8 (prototype): every session runs in the worker's directory, which is the build's
@@ -345,8 +345,7 @@ pub fn freeze_in_process_sessions() {
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
 /// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
 pub fn run_in_process(
-    lean: &str,
-    args: &[String],
+    (lean, args, setup): slean_lake::build::lake_workers::Command<'_>,
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
     begun: Option<slean_lake::build::lake_workers::Begun<'_>>,
@@ -382,7 +381,9 @@ pub fn run_in_process(
         );
         return None;
     }
-    if let Some(why) = crate::worker_decline::declined(args, &cwd) {
+    let given = setup.map(|setup| (setup.name().to_owned(), setup.text().clone()));
+    let text = given.as_ref().map(|(_, text)| &**text);
+    if let Some(why) = crate::worker_decline::declined(args, &cwd, text) {
         slean_base::logln!("lake-worker", "in-process decline {file} {why}");
         return None;
     }
@@ -424,6 +425,9 @@ pub fn run_in_process(
     // stack, say, stops there, and this thread, Lake's, reports it
     let ended = match run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv_owned);
+        if let Some((name, text)) = given {
+            slean_lean::env::setup::is_given(name, text);
+        }
         if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return 1;

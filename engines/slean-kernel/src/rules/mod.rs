@@ -18,6 +18,7 @@
 pub(crate) mod followed;
 mod kind;
 mod make;
+mod quotient;
 mod run;
 
 use crate::builtins::{NatOp, nat_ops};
@@ -230,6 +231,13 @@ pub trait World<'a> {
     fn st_mut(&mut self) -> &mut Self::Terms;
     /// The constant of this name, if whoever asks may see it.
     fn info(&mut self, c: NameId) -> Option<&'a ConstantInfo>;
+    /// What the constant `c` is to the machine where that's something else than what it is: made once, and kept for as long as its terms are there. `None`: nobody
+    /// keeps it.
+    fn made(
+        &mut self,
+        c: NameId,
+        make: impl FnOnce(&mut Self::Terms) -> Option<ConstantInfo>,
+    ) -> Option<&'a ConstantInfo>;
     /// The value `v` of the definition `c`, or what it is where that isn't loaded yet.
     fn body(&mut self, c: NameId, v: ExprId) -> Option<ExprId>;
     /// `e` with the levels `ls` for the parameters `ps`, and how many of its parts were looked at for that; `None` where it's nested deeper than the
@@ -287,7 +295,7 @@ fn names_of_the_kernels(n: &Names, own: &Own) -> FxHashSet<NameId> {
     let ops = ops.filter(|c| !own.ops.contains_key(c));
     let numbers = [n.nat_zero, n.nat_succ].into_iter();
     let numbers = numbers.filter(|_| !own.nat);
-    let all = ops.chain(numbers).chain([n.quot_lift, n.quot_ind]);
+    let all = ops.chain(numbers).chain([n.quot_ind]);
     all.chain(names_with_a_rule(n)).collect()
 }
 
@@ -335,9 +343,16 @@ impl Machine {
         m
     }
 
-    /// The constant `c`, for whoever goes by what it is. One that the kernel goes by its name for isn't known here.
+    /// The constant `c`, for whoever goes by what it is. One that the kernel goes by its name for isn't known here, but for a quotient's
+    /// ([`quotient`]).
     fn info<'a, W: World<'a>>(&self, w: &mut W, c: NameId) -> Option<&'a ConstantInfo> {
-        (!self.by_name.contains(&c)).then(|| w.info(c))?
+        if self.by_name.contains(&c) {
+            return None;
+        }
+        if c == self.n.quot_mk || c == self.n.quot_lift {
+            return self.of_a_quotient(w, c);
+        }
+        w.info(c)
     }
 
     /// The steps that it took so far.
@@ -381,7 +396,9 @@ mod tests {
                 continue;
             }
             // (a worker as an export's check has it: its own terms are none of the store's)
+            let loading = crate::Loading::new(crate::NoLoader);
             let mut w: Vk<'_> = Vk::new(&ex.store, &env);
+            w.holds_in(&loading);
             let machine = |w: &mut Vk<'_>| {
                 let n = Names::new(w.st_mut());
                 let own = Own {
@@ -395,12 +412,12 @@ mod tests {
             f(&name, &machine, &mut w);
             asked += 1;
         }
-        assert_eq!(asked, 72);
+        assert_eq!(asked, 80);
     }
 
     /// The right ones that only the kernel's own way knows: a recursor on a proof with fields, a structure's on a value that is no constructor; and
     /// `K`'s where the proof's type isn't the constructor's own as it stands: where something has to be computed or compared for it.
-    const THE_KERNELS: [&str; 16] = [
+    const THE_KERNELS: [&str; 17] = [
         "Yes.conj'",
         "Yes.conj_as_it_stands",
         "Yes.eta",
@@ -417,6 +434,7 @@ mod tests {
         "Yes.by_a_field",
         "Yes.by_a_field'",
         "Yes.two_names",
+        "Yes.quotient_rec",
     ];
 
     /// spec 014 FR111, spec 006 FR19: the programs are what `proofs/kernel-decide` proves right, each function's code by the kernel's steps from its term, and
@@ -427,6 +445,7 @@ mod tests {
         what_a_declaration_says_wrongly_is_taken_as_the_kernel_takes_it();
         a_name_that_the_kernel_goes_by_is_known_only_where_it_is_leans();
         each_text_is_the_constructor_that_it_comes_to();
+        a_quotient_is_taken_as_the_kernel_takes_it();
         what_a_function_has_no_room_for_is_called();
         let over_wrong_ones = WRITTEN.take().expect("the programs");
         let trace = RefCell::new(over_wrong_ones);
@@ -555,8 +574,11 @@ mod tests {
         }
         assert_eq!(changed, those.len(), "{those:?}");
         let store = store.freeze();
-        let env = crate::build_env(&store, &decls).expect("the environment");
+        // (an import can have anything by the names of the quotients')
+        let env = crate::constants_env(&store, &decls).expect("the environment");
+        let loading = crate::Loading::new(crate::NoLoader);
         let mut w: Vk<'_> = Vk::new(&store, &env);
+        w.holds_in(&loading);
         // (as on `addDecl`: what a text is goes by the shapes of `String` and `String.ofList`)
         w.trust_builtins();
         let n = Names::new(w.st_mut());
@@ -723,6 +745,24 @@ mod tests {
             rec(c, &|r| r.rules[0].ctor = n);
         });
         assert_eq!(zero, Some(Ended::Left));
+        // a successor that says it has no field: to the kernel that's no constructor that is nothing but its name, but what comes before a number
+        for stands_there in [false, true] {
+            let those = ["Yes.numbers", "Nat.succ"];
+            let successor = with_others("Yes.numbers", &those, |c, st| match c {
+                ConstantInfo::Ctor(k) => k.num_fields = 0,
+                // `beq (succ 2) 3`, and `beq succ succ`
+                c => {
+                    let [beq, succ] = ["Nat.beq", "Nat.succ"].map(|n| con(st, n, &[]));
+                    let (two, three) = (number(st, 2), number(st, 3));
+                    let args = match stands_there {
+                        true => [succ; 2],
+                        false => [st.mk_app(succ, two), three],
+                    };
+                    is(c, st.mk_apps(beq, &args));
+                }
+            });
+            assert_eq!(successor, Some(Ended::Left), "by itself: {stands_there}");
+        }
         // more levels than there are
         let levels = with_another("Yes.field", "P.read", |c, st| {
             let u = st.mk_name_from_dotted("u");
@@ -1159,11 +1199,19 @@ mod tests {
     #[test]
     fn a_name_that_the_kernel_goes_by_is_known_only_where_it_is_leans() {
         let named = |name: &str| {
-            with_others("Yes.bound", &["mine", "Yes.bound"], |c, st| {
-                let ConstantInfo::Defn(d) = c else {
-                    unreachable!("a definition")
-                };
+            // (the quotients' own of that name, if it's one of these, has another one)
+            let those = ["mine", "Yes.bound", name];
+            let those = &those[..if name == "mine" { 2 } else { 3 }];
+            with_others("Yes.bound", those, |c, st| {
                 let n = st.mk_name_from_dotted(name);
+                let d = match c {
+                    ConstantInfo::Defn(d) => d,
+                    ConstantInfo::Quot(q) => {
+                        q.cval.name = st.mk_name_str(n, "own");
+                        return;
+                    }
+                    _ => unreachable!("a definition, or a quotient's"),
+                };
                 if st.name_to_string(d.cval.name) == "mine" {
                     d.cval.name = n;
                 } else {
@@ -1200,6 +1248,106 @@ mod tests {
             })
         };
         assert_eq!(zero([false, false]), Some(Ended::Left));
+    }
+
+    /// spec 014 FR111: a quotient's function is asked for the value that the quotient was made of, where the constants are the quotients' own, as Lean's kernel goes by them: `Quot.lift`
+    /// takes `Quot.mk` with its three arguments, and nobody takes a field of it.
+    #[test]
+    fn a_quotient_is_taken_as_the_kernel_takes_it() {
+        use slean_term::decl::QuotKind;
+        const Q: &str = "Yes.quotients";
+        assert_eq!(with_others(Q, &[], |_, _| {}), Some(Ended::True));
+        // another constant of the quotients' in their places
+        for (of, kind) in [
+            ("Quot.mk", QuotKind::Ind),
+            ("Quot.mk", QuotKind::Lift),
+            ("Quot.mk", QuotKind::Type),
+            ("Quot.lift", QuotKind::Ind),
+            ("Quot.lift", QuotKind::Ctor),
+        ] {
+            let other = with_another(Q, of, |c, _| match c {
+                ConstantInfo::Quot(q) => q.kind = kind,
+                _ => unreachable!("a quotient's"),
+            });
+            assert_eq!(other, Some(Ended::Left), "{of}: {kind:?}");
+        }
+        // an axiom, and a definition: it's unfolded, and what comes out is no quotient
+        for is_unfolded in [false, true] {
+            let other = with_another(Q, "Quot.mk", |c, st| {
+                let cval = c.cval().clone();
+                let a = st.mk_bvar(0);
+                let (n, given) = (NameId::ANONYMOUS, slean_term::BinderInfo::Default);
+                let sort = st.mk_sort(LevelId::ZERO);
+                let value = (0..3).fold(a, |b, _| st.mk_lam(n, sort, b, given));
+                *c = match is_unfolded {
+                    false => ConstantInfo::Axiom(slean_term::decl::AxiomVal {
+                        cval,
+                        is_unsafe: false,
+                    }),
+                    true => ConstantInfo::Defn(slean_term::decl::DefinitionVal {
+                        cval,
+                        value,
+                        hints: slean_term::decl::ReducibilityHints::Abbrev,
+                        safety: slean_term::decl::DefinitionSafety::Safe,
+                        all: Vec::new(),
+                    }),
+                };
+            });
+            assert_eq!(other, Some(Ended::Left), "unfolded: {is_unfolded}");
+        }
+        // a type that has too few binders for its arguments
+        let short = with_another(Q, "Quot.lift", |c, st| match c {
+            ConstantInfo::Quot(q) => q.cval.ty = st.mk_sort(LevelId::ZERO),
+            _ => unreachable!("a quotient's"),
+        });
+        assert_eq!(short, Some(Ended::Left));
+        // `Quot.mk` with an argument more or less, and a field of one, that stands there and by a variable
+        type St<'a, 'b> = &'a mut slean_term::Builder<'b>;
+        let con = |st: St<'_, '_>, n: &str| {
+            let n = st.mk_name_from_dotted(n);
+            st.mk_const(n, LevelsId::EMPTY)
+        };
+        for (args, field, by_a_variable, want) in [
+            (3, false, false, Ended::True),
+            (4, false, false, Ended::Left),
+            (2, false, false, Ended::Left),
+            (3, false, true, Ended::True),
+            (4, false, true, Ended::Left),
+            (3, true, false, Ended::Left),
+            (3, true, true, Ended::Left),
+        ] {
+            let ended = with_another("Yes.quotient", "Yes.quotient", |c, st| {
+                let ConstantInfo::Defn(d) = c else {
+                    unreachable!("a definition")
+                };
+                let one = st.mk_succ(LevelId::ZERO);
+                let (mk, one) = (st.mk_name_from_dotted("Quot.mk"), st.intern_levels(&[one]));
+                let (mk, nat, three) = (st.mk_const(mk, one), con(st, "Nat"), st.mk_nat_small(3));
+                let made = st.mk_apps(mk, &[nat, nat, three, three][..args]);
+                let of = if by_a_variable { st.mk_bvar(0) } else { made };
+                let quot = st.mk_name_from_dotted("Quot");
+                let is = match field {
+                    true => st.mk_proj(quot, 0, of),
+                    false => {
+                        let get = con(st, "QN.get");
+                        st.mk_app(get, of)
+                    }
+                };
+                let beq = con(st, "Nat.beq");
+                let is = st.mk_apps(beq, &[is, three]);
+                d.value = match by_a_variable {
+                    true => {
+                        let given = slean_term::BinderInfo::Default;
+                        let f = st.mk_lam(NameId::ANONYMOUS, nat, is, given);
+                        st.mk_app(f, made)
+                    }
+                    false => is,
+                };
+            });
+            let which =
+                format!("{args} arguments, a field: {field}, by a variable: {by_a_variable}");
+            assert_eq!(ended, Some(want), "{which}");
+        }
     }
 
     /// spec 014 FR111: an operation on long numbers counts what it reads, also where it makes no number of them. (perf-jit, Dec 29, 2026: `Nat.beq` and

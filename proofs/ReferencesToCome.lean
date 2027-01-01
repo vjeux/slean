@@ -60,12 +60,12 @@ have changed hasn't said that this version is processed, for it ends before the 
 | `Step.come`: a piece | `ports/slean-lean/src/server/server/watchdog.rs` `handle_ilean_info_update` | `144cc5b0` |
 | `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_update_worker_refs` | `73ea80b9` |
 | `State.come` | `ports/slean-lean/src/server/server/references.rs` `references_finalize_worker_refs` | `8dd1be30` |
-| `Step.say` | `ports/slean-lean/src/server/server/file_worker.rs` `report_handle_tasks` | `776b7ec4` |
+| `Step.say` | `ports/slean-lean/src/server/server/file_worker.rs` `report_handle_tasks` | `61b2d96f` |
 | `Step.say`: a piece | `ports/slean-lean/src/server/server/file_worker.rs` `report_new_refs` | `7e22d9d6` |
 | `Step.say`: all that there are | `ports/slean-lean/src/server/server/file_worker.rs` `report_whole_refs` | `70a8f502` |
-| `Step.say`: the last ones | `ports/slean-lean/src/server/server/file_worker.rs` `report_snapshots_fast` | `a2449fe8` |
-| `Step.say`: a fast report | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::poll` | `7a69ab5d` |
-| `Step.say`: a fast report's references | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::send_refs` | `4648e9db` |
+| `Step.say`: the last ones | `ports/slean-lean/src/server/server/file_worker.rs` `report_snapshots_fast` | `587a5e05` |
+| `Step.say`: a fast report | `ports/slean-reuse/src/fast_report.rs` `Reporting::poll` | `764ce390` |
+| `Step.say`: a fast report's references | `ports/slean-reuse/src/fast_report.rs` `Reporting::send_refs` | `f8ecd0b6` |
 -/
 
 namespace ReferencesToCome

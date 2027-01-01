@@ -80,6 +80,17 @@ fn own_library_package(file: &str) -> Option<String> {
     (!package.is_empty()).then(|| package.to_string())
 }
 
+/// spec 035 FR10: whether the library `path` (`System.FilePath`) is slean's own, this toolchain's or another's ([`slean_ir::abi::is_slean_library`]).
+///
+/// # Safety
+/// Called with a valid borrowed object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_is_own_library(path: *mut lean_object) -> u8 {
+    // SAFETY: a borrowed Lean string (the caller's contract), its C string valid while it lives.
+    let path = unsafe { CStr::from_ptr(lean_string_cstr(path) as *const c_char) };
+    slean_ir::abi::is_slean_library(Path::new(&*path.to_string_lossy())).into()
+}
+
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;

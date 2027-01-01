@@ -33,28 +33,26 @@ fn idle_heaps_give_free_pages_back() {
         // 64-byte blocks: 128 MiB of them, one kept per 16,384 (per MiB)
         const N: usize = 2 * 1024 * 1024;
         const KEEP_EVERY: usize = 16 * 1024;
-        let mut blocks: Vec<usize> = Vec::with_capacity(N);
+        // (the list is there, each page of it, from before the first look to behind the last one: macOS 26 keeps what's freed of the C library's)
+        let mut blocks: Vec<usize> = vec![1; N];
         let base = in_memory();
-        for _ in 0..N {
+        for place in &mut blocks {
             // SAFETY: a fresh 64-byte block, written so that its page is resident.
             unsafe {
                 let p = alloc_small(64) as *mut u8;
                 p.write_bytes(1, 64);
-                blocks.push(p as usize);
+                *place = p as usize;
             }
         }
         let peak = in_memory();
         let grown = peak - base;
         assert!(grown >= 120 << 20, "the blocks made {grown} bytes resident");
-        let kept: Vec<usize> = blocks.iter().copied().step_by(KEEP_EVERY).collect();
         for (i, &p) in blocks.iter().enumerate() {
             if i % KEEP_EVERY != 0 {
                 // SAFETY: freed once, on the thread that allocated it.
                 unsafe { free_small(p as *mut lean_object) };
             }
         }
-        // the C library unmaps the 16 MiB vector, so only the heap's pages stay counted
-        drop(blocks);
         assert!(collect(), "freed just now: kept for later");
         let kept_now = in_memory();
         assert!(
@@ -72,7 +70,7 @@ fn idle_heaps_give_free_pages_back() {
             (partly - base) >> 20,
             grown >> 20
         );
-        for &p in &kept {
+        for &p in blocks.iter().step_by(KEEP_EVERY) {
             // SAFETY: freed once, on the thread that allocated it.
             unsafe { free_small(p as *mut lean_object) };
         }
@@ -83,7 +81,7 @@ fn idle_heaps_give_free_pages_back() {
         assert!(
             after < base + grown / 16,
             "with every block freed, collect left {} MiB of the {} MiB the blocks made resident",
-            (after - base) >> 20,
+            after.saturating_sub(base) >> 20,
             grown >> 20
         );
     })

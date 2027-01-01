@@ -100,177 +100,169 @@ structure Replaced (P Q : Prog) (of : String → String) : Prop where
   /-- A changed function: a call of it in `n` steps is one of `P`'s, if every call in fewer is. -/
   fns : ∀ f, Unchanged P Q of f ∨ ∀ n, (∀ k, k < n → ∀ h, CallOk P Q of h k) → CallOk P Q of f n
 
-/-- What is shown of code that is in both programs, in up to `N` steps. -/
-def UnchangedDoes (P : Prog) (of : String → String) (N n : Nat) : Conf → Out → Prop
-  | .call .., _ => True
-  | .code g H e is t, r => n ≤ N → (∀ h σ, (h, σ) ∈ g.callees → of h = h) → ∀ cert F top W α p, FnOk P g cert →
-      Sat P H F top W [] α e p → chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ p is t = .ok () → Old P 0 n (.code g H e is t) r
-
 /-- Code that is in both programs does in `P` what it does in `Q`, if the calls that it makes do. -/
-theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcalls : ∀ k, k ≤ N → ∀ h, CallOk P Q of h k) {n c r}
-    (hr : Run Q n c r) : UnchangedDoes P of N n c r := by
+theorem unchanged_does {of : String → String} (hw : SameWorld P Q) (hW : WorldOk P) {C : CallsDo} {N}
+    (hcalls : ∀ k, k ≤ N → ∀ h {H vs r F top W}, (P.sig h).params.length = vs.length → Pre P H F top W (P.sig h).params vs → C k h H vs r → Old P 0 k (.call (of h) H vs) r)
+    (hpost : ∀ k, k ≤ N → ∀ h {m H vs H' v F top W}, (P.sig h).params.length = vs.length → Pre P H F top W (P.sig h).params vs → C k h H vs (.ok H' v) →
+      Run P m (.call (of h) H vs) (.ok H' v) → Post H F W H' v ∧ HeldRet (P.sig h).held H' v) {g : Fn} (hnm : ∀ h σ, (h, σ) ∈ g.callees → of h = h) {cert} (hg : FnOk P g cert)
+    {n H e is t r} (hr : Code Q C g n H e is t r) : n ≤ N → ∀ F top W α p, Sat P H F top W [] α e p →
+      chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ p is t = .ok () → Old P 0 n (.code g H e is t) r := by
   induction hr with
-  | @stop c => cases c with
-    | call => trivial
-    | code => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .stop⟩
-  | fn => trivial
-  | dangling => trivial
-  | misgiven | miscounted => trivial
-  | extern | unheld => trivial
-  | bad hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .bad (eval_world hR.world hx)⟩
-  | confused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .confused (eval_world hR.world hx)⟩
-  | mistyped hx hv => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .mistyped (eval_world hR.world hx) hv⟩
+  | stop => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .stop⟩
+  | bad hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .bad (eval_world hw hx)⟩
+  | confused hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .confused (eval_world hw hx)⟩
+  | mistyped hx hv => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .mistyped (eval_world hw hx) hv⟩
   | bind hx ho _ ih =>
-    intro hle hnm cert F top W α p hg h hq
-    have hx := eval_world hR.world hx
+    intro hle F top W α p h hq
+    have hx := eval_world hw hx
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨q1, w, h2, e1⟩ := chk_let h1
     subst e1
     obtain ⟨F1, top1, α1, _, s1, _, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).2 _ _ rfl ho
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top1 _ α1 _ hg (bind_env s1 hw) hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top1 _ α1 _ (bind_env s1 hw) hq
     exact ⟨m, h3, .bind hx ho h4⟩
-  | @callBad _ _ _ _ _ _ _ _ _ _ hrun _ =>
-    intro hle hnm cert F top W α p hg h hq
+  | callBad hrun =>
+    intro hle F top W α p h hq
     obtain ⟨q, h1, _⟩ := chk_step hq
     obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     obtain ⟨σ, hσ⟩ := chk_callee h1
     obtain ⟨m, h3, h4⟩ := hcalls _ hle _ hl hpre hrun
     rw [hnm _ σ hσ] at h4
     exact ⟨m, h3, .callBad h4⟩
-  | callConfused hrun _ =>
-    intro hle hnm cert F top W α p hg h hq
+  | callConfused hrun =>
+    intro hle F top W α p h hq
     obtain ⟨q, h1, _⟩ := chk_step hq
     obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     obtain ⟨σ, hσ⟩ := chk_callee h1
     obtain ⟨m, h3, h4⟩ := hcalls _ hle _ hl hpre hrun
     rw [hnm _ σ hσ] at h4
     exact ⟨m, h3, .callConfused h4⟩
-  | callMore hrun _ =>
-    intro hle hnm cert F top W α p hg h hq
+  | callMore hrun =>
+    intro hle F top W α p h hq
     obtain ⟨q, h1, _⟩ := chk_step hq
     obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     obtain ⟨σ, hσ⟩ := chk_callee h1
     obtain ⟨m, h3, h4⟩ := hcalls _ hle _ hl hpre hrun
     rw [hnm _ σ hσ] at h4
     exact ⟨m, h3, .callMore h4⟩
-  | callMistyped hrun hv _ =>
-    intro hle hnm cert F top W α p hg h hq
+  | callMistyped hrun hv =>
+    intro hle F top W α p h hq
     obtain ⟨q, h1, _⟩ := chk_step hq
     obtain ⟨F1, W1, hl, hpre, _⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     obtain ⟨σ, hσ⟩ := chk_callee h1
     obtain ⟨m, h3, h4⟩ := hcalls _ hle _ hl hpre hrun
     rw [hnm _ σ hσ] at h4
     exact ⟨m, h3, .callMistyped h4 hv⟩
-  | call hrun ho _ _ ih2 =>
-    intro hle hnm cert F top W α p hg h hq
+  | call hrun ho _ ih2 =>
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, W1, hl, hpre, hk⟩ := chk_call (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h h1
     obtain ⟨σ, hσ⟩ := chk_callee h1
     obtain ⟨m, h3, h4⟩ := hcalls _ (by omega) _ hl hpre hrun
-    obtain ⟨F2, top2, L, α', s2, _⟩ := hk _ _ (hR.post hl hpre hrun h4) ho
-    obtain ⟨m', h5, h6⟩ := ih2 (by omega) hnm cert F2 top2 _ α' q hg s2 hq
+    obtain ⟨F2, top2, L, α', s2, _⟩ := hk _ _ (hpost _ (by omega) _ hl hpre hrun h4) ho
+    obtain ⟨m', h5, h6⟩ := ih2 (by omega) F2 top2 _ α' q s2 hq
     rw [hnm _ σ hσ] at h4
     exact ⟨m + m', old_add h3 h5, .call h4 ho h6⟩
   | apply hx ho _ ih =>
-    intro hle hnm cert F top W α p hg h hq
-    rw [show Q.apply = P.apply by rw [hR.world]] at hx
+    intro hle F top W α p h hq
+    rw [show Q.apply = P.apply by rw [hw]] at hx
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, W1, hpre, hk⟩ := chk_apply h h1
-    obtain ⟨F2, top2, L, α', s2, _⟩ := hk _ _ (hR.world_ok.apply hx hpre) ho
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F2 top2 _ α' q hg s2 hq
+    obtain ⟨F2, top2, L, α', s2, _⟩ := hk _ _ (hW.apply hx hpre) ho
+    obtain ⟨m, h3, h4⟩ := ih hle F2 top2 _ α' q s2 hq
     exact ⟨m, h3, .apply hx ho h4⟩
-  | applyDangling hf hn => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .applyDangling hf hn⟩
+  | applyDangling hf hn => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .applyDangling hf hn⟩
   | applyMistyped hx hv =>
-    intro _ _ _ _ _ _ _ _ _ _ _
-    rw [show Q.apply = P.apply by rw [hR.world]] at hx
+    intro _ _ _ _ _ _ _ _
+    rw [show Q.apply = P.apply by rw [hw]] at hx
     exact ⟨0, Nat.le_refl _, .applyMistyped hx hv⟩
   | jdecl _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     simp only [step] at h1; cases h1
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F top W α _ hg h hq
+    obtain ⟨m, h3, h4⟩ := ih hle F top W α _ h hq
     exact ⟨m, h3, .jdecl h4⟩
   | set hx hc h0 hi _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, s1, _⟩ := set_ok h h1 hx hc hi
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .set hx hc h0 hi h4⟩
-  | setBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setBad hx hc⟩
-  | setConfused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setConfused hx⟩
+  | setBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setBad hx hc⟩
+  | setConfused hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setConfused hx⟩
   | setTag hx hc h0 _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, s1, _⟩ := setTag_ok h h1 hx hc
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .setTag hx hc h0 h4⟩
-  | setTagBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagBad hx hc⟩
+  | setTagBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagBad hx hc⟩
   | sset hx hc h0 hy hw _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, s1, _⟩ := sset_ok h h1 hx hc
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .sset hx hc h0 hy hw h4⟩
-  | ssetBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetBad hx hc⟩
-  | ssetConfused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetConfused hx⟩
-  | setTagImm hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagImm hx⟩
-  | ssetImm hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetImm hx⟩
-  | lost hb => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .lost hb⟩
+  | ssetBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetBad hx hc⟩
+  | ssetConfused hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetConfused hx⟩
+  | setTagImm hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagImm hx⟩
+  | ssetImm hx => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetImm hx⟩
+  | lost hb => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .lost hb⟩
   | incImm hx _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨F1, s1, _⟩ := (inc_step h h1).1 _ hx
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .incImm hx h4⟩
   | incPers hx hc h0 _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨c, hc', h2, _⟩ := (inc_step h h1).2 _ hx
     rw [hc] at hc'; cases hc'
     obtain ⟨F1, s1, _⟩ := h2 h0
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .incPers hx hc h0 h4⟩
   | inc hx hc h0 _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨c, hc', _, h2⟩ := (inc_step h h1).2 _ hx
     rw [hc] at hc'; cases hc'
     obtain ⟨F1, s1, _⟩ := h2 h0
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .inc hx hc h0 h4⟩
-  | incBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .incBad hx hc⟩
+  | incBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .incBad hx hc⟩
   | dec hd _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨H1, F1, e1, s1, _⟩ := dec_step h h1 hd
     cases e1
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .dec hd h4⟩
-  | decBad hd => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .decBad hd⟩
+  | decBad hd => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .decBad hd⟩
   | delImm hx _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F top W α q hg ((del_step h h1).1 _ hx) hq
+    obtain ⟨m, h3, h4⟩ := ih hle F top W α q ((del_step h h1).1 _ hx) hq
     exact ⟨m, h3, .delImm hx h4⟩
   | del hx hc h0 _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨_, F1, s1, _⟩ := (del_step h h1).2 _ hx
-    obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top W α q hg s1 hq
+    obtain ⟨m, h3, h4⟩ := ih hle F1 top W α q s1 hq
     exact ⟨m, h3, .del hx hc h0 h4⟩
-  | delBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .delBad hx hc⟩
-  | ret hv => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ret hv⟩
-  | retConfused h1 h2 => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .retConfused h1 h2⟩
-  | unreachable => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .unreachable⟩
+  | delBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .delBad hx hc⟩
+  | ret hv => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ret hv⟩
+  | retConfused h1 h2 => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .retConfused h1 h2⟩
+  | unreachable => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .unreachable⟩
   | jmp hb hl _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     simp only [chkI, chkT] at hq
     obtain ⟨q, F1, L, α', h1, _, s1⟩ := jump_ok h hq hb
-    obtain ⟨m, h3, h4⟩ := ih (by omega) hnm cert F1 top _ α' q hg s1 (cert_mem hg.certified h1 hb)
+    obtain ⟨m, h3, h4⟩ := ih (by omega) F1 top _ α' q s1 (cert_mem hg.certified h1 hb)
     exact ⟨m + 1, old_succ h3, .jmp hb hl h4⟩
-  | caseBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseBad hx hc⟩
+  | caseBad hx hc => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseBad hx hc⟩
   | caseCtor ht hp _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+    intro hle F top W α p h hq
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
     split at hq
@@ -279,11 +271,11 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
       obtain ⟨q, F1, e1, s1, _⟩ := enter_ctor h (var_ok h h1) h2 ht
       have h4 := h3 q e1
       rw [chkB_mk] at h4
-      obtain ⟨m, h5, h6⟩ := ih hle hnm cert F1 top W α q hg s1 h4
+      obtain ⟨m, h5, h6⟩ := ih hle F1 top W α q s1 h4
       exact ⟨m, h5, .caseCtor ht hp h6⟩
     · cases hq
-  | @caseDefault _ g H e x as t r b _ ht hp _ ih =>
-    intro hle hnm cert F top W α p hg h hq
+  | @caseDefault _ H e x as t r b _ ht hp _ ih =>
+    intro hle F top W α p h hq
     simp only [chkI, chkT] at hq
     obtain ⟨w, h1, hq⟩ := bind_ok hq
     split at hq
@@ -293,11 +285,11 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
       obtain ⟨q, F1, e1, s1, _⟩ := enter_default h (var_ok h h1) h2 ht hn
       have h4 := h3 q e1
       rw [chkB_mk] at h4
-      obtain ⟨m, h5, h6⟩ := ih hle hnm cert F1 top W α q hg s1 h4
+      obtain ⟨m, h5, h6⟩ := ih hle F1 top W α q s1 h4
       exact ⟨m, h5, .caseDefault ht hp h6⟩
     · cases hq
-  | caseNone h1 h2 => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseNone h1 h2⟩
-  | caseKind h1 h2 h3 => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseKind h1 h2 h3⟩
+  | caseNone h1 h2 => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseNone h1 h2⟩
+  | caseKind h1 h2 h3 => intro _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .caseKind h1 h2 h3⟩
 
 /-- **Every call of `Q` is one of `P`:** what it returns or where it goes wrong, the heap that it leaves, in at least one step for
 `many` of `Q`'s, so that `Q` ends where `P` does. -/
@@ -320,7 +312,8 @@ theorem calls_ok {of : String → String} (hR : Replaced P Q of) (n : Nat) : ∀
       rw [hs] at hpre ha
       obtain ⟨cert, hg⟩ := hk.ok g hf
       obtain ⟨p, α, s1, h1⟩ := fn_start hg.certified hl ha hpre
-      obtain ⟨m, h2, h3⟩ := unchanged_does hR (N := N) (fun k hk h => ih k (by omega) h) hrun (Nat.le_refl _) (hk.callees g hf) cert F top W α p hg s1 h1
+      obtain ⟨m, h2, h3⟩ := unchanged_does hR.world hR.world_ok (C := Calls Q) (N := N) (fun k hk h _ _ _ _ _ _ hl hpre hr => ih k (by omega) h hl hpre hr)
+        (fun _ _ _ _ _ _ _ _ _ _ _ hl hpre hr hm => hR.post hl hpre hr hm) (hk.callees g hf) hg (hrun.code rfl) (Nat.le_refl _) F top W α p s1 h1
       exact ⟨m + 1, old_succ h2, .fn hf hl ha' h3⟩
     | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.le_refl _, .dangling ha hl hf hn⟩
     | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.le_refl _, .misgiven ha⟩
