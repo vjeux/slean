@@ -35,31 +35,55 @@ pub fn is_large(size: usize) -> bool {
     size > above().max(HUGE_PAGE)
 }
 
-/// The C library has just given the block at `p`, where it was asked for `size` bytes.
+/// The C library has just given the block at `p`, or another size to it: it was asked for `asked` bytes, and `size` of them are needed.
 ///
-/// - Linux is asked for huge pages for a large one: many systems give such only to who asks. (What the block gets later, as it grows, are such, too.)
+/// - Linux is asked for huge pages for those of a large one that are needed whole: many systems give such only to who asks. The rest comes by small ones ([`partly_needed`]).
 /// - macOS is told that a large one's pages are in use again ([`goes`]). No byte of them changes.
 ///
 /// # Safety
 /// As it says, and only the caller has the block.
 #[inline]
-pub unsafe fn comes(p: *mut u8, size: usize) {
-    if !is_large(size) {
+pub unsafe fn comes(p: *mut u8, asked: usize, size: usize) {
+    if !is_large(asked) {
         return;
     }
-    let (from, to) = (p.addr(), p.addr() + size);
     match cfg!(target_os = "macos") {
         true => {
-            let (from, to) = whole_pages(from, to);
+            let (from, to) = whole_pages(p.addr(), p.addr() + asked);
             // SAFETY: whole pages of the block's.
             unsafe { crate::take_back(from, to - from) };
         }
         // (from the beginning of its mapping on, where the C library has a few words of its own)
         false => {
-            let from = from & !(crate::page_size() - 1);
-            crate::pages::on_huge_pages(from, to - from);
+            let from = p.addr() & !(crate::page_size() - 1);
+            let (rest, to) = partly_needed(p.addr(), asked, size);
+            crate::pages::on_huge_pages(from, rest - from);
+            if rest < to {
+                crate::pages::is_sparse(rest, to - rest);
+            }
         }
     }
+}
+
+/// The block at `p`, for which [`comes`] was told of these numbers, is about to get another size (`realloc`). Linux moves a mapping only where all of it has the same pages: otherwise glibc takes a new one and copies.
+///
+/// # Safety
+/// As it says, and only the caller has the block.
+#[inline]
+pub unsafe fn gets_another_size(p: *mut u8, asked: usize, size: usize) {
+    if cfg!(target_os = "linux") && is_large(asked) {
+        let (rest, to) = partly_needed(p.addr(), asked, size);
+        if rest < to {
+            crate::pages::on_huge_pages(rest, to - rest);
+        }
+    }
+}
+
+/// What a large block has behind its last huge page that's needed whole, up to the end of its last page. Tables are mostly as long as a few huge pages, and glibc's own words come before them: so they need the first bytes
+/// of one more, and on a huge page all of its 2 MiB are memory once one of these is written.
+fn partly_needed(p: usize, asked: usize, size: usize) -> (usize, usize) {
+    let to = (p + asked).next_multiple_of(crate::page_size());
+    ((p + size) & !(HUGE_PAGE - 1), to)
 }
 
 /// The block at `p`, for which the C library was asked for `size` bytes, is about to be freed: macOS is told that a large one's pages are free.

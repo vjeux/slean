@@ -2767,7 +2767,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
             if p.is_null() {
                 out_of_memory(sz, last_error());
             }
-            large_blocks::comes(p.cast(), asked_of_c(sz));
+            large_blocks::comes(p.cast(), asked_of_c(sz), sz);
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
             p
@@ -2884,14 +2884,15 @@ pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut 
         return None;
     }
     // SAFETY: I5: a block of the C library's ([`raw_alloc`]), which only the caller has.
-    let p = unsafe { libc::realloc(o as *mut libc::c_void, asked_of_c(more)) };
+    let p = unsafe {
+        large_blocks::gets_another_size(o.cast(), asked_of_c(sz), sz);
+        libc::realloc(o as *mut libc::c_void, asked_of_c(more))
+    };
     if p.is_null() {
         out_of_memory(more, last_error());
     }
-    if !large_blocks::is_large(sz) {
-        // SAFETY: the block that has just come.
-        unsafe { large_blocks::comes(p.cast(), asked_of_c(more)) };
-    }
+    // SAFETY: the block that has just come.
+    unsafe { large_blocks::comes(p.cast(), asked_of_c(more), more) };
     Some(p as *mut lean_object)
 }
 
@@ -3528,7 +3529,7 @@ unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
                 if error != 0 {
                     out_of_memory(l.size(), error);
                 }
-                large_blocks::comes(p.cast(), asked_of_c(l.size()));
+                large_blocks::comes(p.cast(), asked_of_c(l.size()), l.size());
                 p as *mut u8
             };
             #[cfg(windows)]
@@ -3639,7 +3640,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if p.is_null() {
                     out_of_memory(l.size(), last_error());
                 }
-                large_blocks::comes(p, asked_of_c(l.size()));
+                large_blocks::comes(p, asked_of_c(l.size()), l.size());
                 if crate::heap_sites::on() {
                     sites_alloc(p, l.size());
                 }
@@ -3680,13 +3681,12 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 && l.align() <= 16
                 && large_blocks::may_get_another_size(l.size())
             {
+                large_blocks::gets_another_size(p, asked_of_c(l.size()), l.size());
                 let q = libc::realloc(p as *mut libc::c_void, asked_of_c(new_size)) as *mut u8;
                 if q.is_null() {
                     out_of_memory(new_size, last_error());
                 }
-                if !large_blocks::is_large(l.size()) {
-                    large_blocks::comes(q, asked_of_c(new_size));
-                }
+                large_blocks::comes(q, asked_of_c(new_size), new_size);
                 if crate::heap_sites::on() {
                     crate::heap_sites::forget(p);
                     sites_alloc(q, new_size);
