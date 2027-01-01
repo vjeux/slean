@@ -521,8 +521,8 @@ impl Names {
 pub(crate) struct Making {
     pub(crate) made: PathBuf,
     pub(crate) own: PathBuf,
-    /// The setup that `lean` is given, and the digest of its text.
-    setup: OnceLock<(Arc<Setup>, slean_base::hash::Digest)>,
+    /// The setup that `lean` is given.
+    setup: OnceLock<Arc<Setup>>,
     /// The `lean` that makes it, its arguments and the variables that it's given.
     by: OnceLock<By>,
     /// `lean` has said what's wrong with the module.
@@ -627,13 +627,12 @@ impl Making {
 
     /// `lean` is given the setup `setup`.
     pub(crate) fn has_setup(&self, setup: &Arc<Setup>) {
-        let digest = slean_base::hash::digest(setup.text().as_bytes());
-        let _ = self.setup.set((setup.clone(), digest));
+        let _ = self.setup.set(setup.clone());
     }
 
     /// The setup that `lean` is given.
     pub(crate) fn setup(&self) -> Option<&Setup> {
-        self.setup.get().map(|(setup, _)| &**setup)
+        self.setup.get().map(|setup| &**setup)
     }
 
     /// The module's `lean` has ended with errors that it found in the module.
@@ -646,10 +645,9 @@ impl Making {
         self.refused.get().is_some()
     }
 
-    /// What the module's `lean` is to be given: this setup file, and a source whose text has the hash `source`.
-    pub(crate) fn is_given(&self, source: u64) -> Option<slean_pack::made_of::Given> {
-        let (_, setup) = *self.setup.get()?;
-        Some(slean_pack::made_of::Given { source, setup })
+    /// Whether `given` is what the module's `lean` is to be given: this setup, and a source whose text has the hash `source`.
+    pub(crate) fn is_given(&self, given: slean_pack::made_of::Given, source: u64) -> bool {
+        given.source == source && self.setup().is_some_and(|setup| setup.is_what(given.setup))
     }
 }
 

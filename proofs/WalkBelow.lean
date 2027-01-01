@@ -20,8 +20,8 @@ Not here: that the walk ends (Lake's is a `partial def`; ours takes as many step
 
 | here | in the code | as read |
 |---|---|---|
-| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `458c0037` |
-| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `40ee511d` |
+| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `7031bbdb` |
+| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `47ba3a9e` |
 | `firsts` | `ports/slean-lake/src/build/below.rs` `packs_below` | `58484d7f` |
 | the same: the pack of a module's files | `ports/slean-lake/src/build/below.rs` `Below::rows` | `26861395` |
 | `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `bd5a3119` |
@@ -32,7 +32,7 @@ Not here: that the walk ends (Lake's is a `partial def`; ours takes as many step
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
 | the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `adecd9cd` |
 | which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `8e86e005` |
-| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `d4e75e60` |
+| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `24ba96d0` |
 | the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `06252db6` |
 -/
 

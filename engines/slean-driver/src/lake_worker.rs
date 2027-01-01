@@ -181,7 +181,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if let Some(name) = slean_base::env::settled_otherwise(&env) {
         return Err(format!("{name} differs from the worker's"));
     }
-    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd), None) {
+    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
         return Err(why);
     }
     // spec 044 FR8 (prototype): every session runs in the worker's directory, which is the build's
@@ -381,9 +381,26 @@ pub fn run_in_process(
         );
         return None;
     }
-    let given = setup.map(|setup| (setup.name().to_owned(), setup.text().clone()));
-    let text = given.as_ref().map(|(_, text)| &**text);
-    if let Some(why) = crate::worker_decline::declined(args, &cwd, text) {
+    if setup.is_some_and(|setup| setup.in_memory().is_none()) {
+        slean_base::logln!(
+            "lake-worker",
+            "in-process decline {file}: its setup's text reads otherwise"
+        );
+        return None;
+    }
+    let given = setup.and_then(|setup| Some((setup.name().to_owned(), setup.in_memory()?.clone())));
+    let why = match &given {
+        Some((_, setup)) => crate::worker_decline::changes_the_process(args).or_else(|| {
+            use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+            use lean_types::lean::setup::{ModuleSetupApi as _, PluginApi as _};
+            let path = |p: &FilePath| p.to_string().as_str().to_owned();
+            let (plugins, dynlibs) = (setup.get().plugins(), setup.get().dynlibs());
+            let plugins = plugins.iter().map(|p| path(p.path()));
+            crate::worker_decline::loads(plugins, dynlibs.iter().map(path))
+        }),
+        None => crate::worker_decline::declined(args, &cwd),
+    };
+    if let Some(why) = why {
         slean_base::logln!("lake-worker", "in-process decline {file} {why}");
         return None;
     }
@@ -425,8 +442,8 @@ pub fn run_in_process(
     // stack, say, stops there, and this thread, Lake's, reports it
     let ended = match run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv_owned);
-        if let Some((name, text)) = given {
-            slean_lean::env::setup::is_given(name, text);
+        if let Some((name, setup)) = given {
+            slean_lean::env::setup::is_given(name, setup);
         }
         if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");

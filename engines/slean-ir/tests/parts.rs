@@ -1,7 +1,7 @@
 //! spec 035 FR51: a library in parts (`slean_ir::parts`), of C and C++ files made for it: a program gets what it reaches and no more, and
 //! it runs as with the library's object files.
 #![cfg(all(
-    target_os = "linux",
+    any(target_os = "linux", target_os = "macos"),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 
@@ -43,9 +43,14 @@ impl Dir {
             "-ffunction-sections",
             "-fdata-sections",
         ];
-        let compiler = if name.ends_with("cpp") { "c++" } else { "cc" };
+        // (Apple's compiler takes C++ as it was in 1998 unless it's told)
+        let (compiler, language) = match name.ends_with("cpp") {
+            true => ("c++", "-std=gnu++17"),
+            false => ("cc", "-std=gnu17"),
+        };
         run(Command::new(compiler)
             .args(options)
+            .arg(language)
             .arg(&source)
             .arg("-o")
             .arg(&object));
@@ -66,8 +71,29 @@ fn run(cmd: &mut Command) -> String {
     said
 }
 
-/// The libraries that this host's compiler links programs with.
-fn outside() -> Vec<PathBuf> {
+/// The libraries that this host's compiler links programs with, and the names that such ones have: macOS has no files of its own.
+#[cfg(target_os = "macos")]
+fn outside() -> (Vec<PathBuf>, Vec<(String, bool)>) {
+    let sdk = run(Command::new("xcrun").arg("--show-sdk-path"));
+    let lists = std::fs::read_dir(Path::new(sdk.trim()).join("usr/lib")).unwrap();
+    let mut named = Vec::new();
+    for list in lists.map(|list| list.unwrap().path()) {
+        let library = list.file_name().unwrap().to_string_lossy();
+        let is_cs = library.starts_with("libSystem.");
+        if !is_cs && !library.starts_with("libc++") || !library.ends_with(".tbd") {
+            continue;
+        }
+        // (each is a list of names, and C's have a line before them)
+        let text = std::fs::read_to_string(&list).unwrap();
+        let words = text.split(|c: char| !c.is_ascii_alphanumeric() && !"_$.".contains(c));
+        let names = words.filter_map(|word| word.strip_prefix('_'));
+        named.extend(names.map(|name| (name.to_string(), is_cs)));
+    }
+    (Vec::new(), named)
+}
+
+#[cfg(target_os = "linux")]
+fn outside() -> (Vec<PathBuf>, Vec<(String, bool)>) {
     let names = [
         "libc.so.6",
         "libm.so.6",
@@ -80,19 +106,21 @@ fn outside() -> Vec<PathBuf> {
         },
     ];
     let found = names.map(|name| run(Command::new("cc").arg(format!("-print-file-name={name}"))));
-    found.iter().map(|f| PathBuf::from(f.trim())).collect()
+    let found = found.iter().map(|f| PathBuf::from(f.trim()));
+    (found.collect(), Vec::new())
 }
 
 /// The library of `files`, which gives `given`, in `dir`.
 fn library(dir: &Dir, files: &[PathBuf], given: &[&str]) -> Result<take::Library, String> {
     let given: Vec<String> = given.iter().map(|g| g.to_string()).collect();
+    let (outside, named) = outside();
     let library = make::Library {
         files,
         given: &given,
         instead: &[("set_up", "set_up_a_program")],
         nothing: (&["initialize_nothing".to_string()], "nothing"),
-        outside: &outside(),
-        named: &[],
+        outside: &outside,
+        named: &named,
         level: 1,
     };
     make::make(&library, &dir.file(slean_ir::parts::FILE))?;
@@ -115,7 +143,13 @@ fn functions(object: &Path) -> BTreeSet<String> {
     let of = file
         .symbols()
         .filter(|s| s.kind() == object::SymbolKind::Text && s.is_definition());
-    of.map(|s| s.name().unwrap().to_string()).collect()
+    of.map(|s| bare(s.name().unwrap()).to_string()).collect()
+}
+
+/// A name as C has it: on macOS there's a line before it.
+fn bare(name: &str) -> &str {
+    let its = name.strip_prefix('_');
+    its.filter(|_| cfg!(target_os = "macos")).unwrap_or(name)
 }
 
 const FIRST: &str = r#"
@@ -226,7 +260,14 @@ int main(void) { fprintf(where(), "%d %d %d\n", asks(), held() == puts, where() 
 "#;
     let main = dir.object("main.c", main);
     let program = dir.file("program");
-    run(Command::new("cc").args([&main, &object, Path::new("-o"), &program]));
+    // (Apple's linker has to be told which names may be nobody's)
+    let nobodys: &[&str] = match cfg!(target_os = "macos") {
+        true => &["-Wl,-U,_nobody", "-Wl,-U,_nobodys_value"],
+        false => &[],
+    };
+    run(Command::new("cc")
+        .args([&main, &object, Path::new("-o"), &program])
+        .args(nobodys));
     assert_eq!(run(&mut Command::new(&program)), "0 1 1\nsaid\n");
 }
 
@@ -269,14 +310,21 @@ extern "C" int again(int n) { try { return shared(n) + 1; } catch (int thrown) {
     let main = "#include <stdio.h>\nint catches(int); int both(int); int again(int);\nint main(void) { \
                 printf(\"%d %d %d\\n\", catches(2), both(3), again(4)); return 0; }\n";
     let main = dir.object("main.c", main);
-    for linker in ["bfd", "lld"] {
-        let program = dir.file(linker);
+    // (each with whether every host has it. On macOS Apple's, as slean's own links ask for it, too, without what nobody refers to; and the one that it had before.)
+    let linkers = match cfg!(target_os = "macos") {
+        true => &[
+            ("", true),
+            ("-Wl,-dead_strip", true),
+            ("-Wl,-ld_classic", false),
+        ][..],
+        false => &[("-fuse-ld=bfd", true), ("-fuse-ld=lld", false)],
+    };
+    for (i, (linker, has_to)) in linkers.iter().enumerate() {
+        let program = dir.file(&format!("program-{i}"));
         let mut link = Command::new("c++");
-        link.arg(format!("-fuse-ld={linker}"))
-            .args([&main, &object]);
-        link.arg("-o").arg(&program);
-        // (a host may have one of the two alone)
-        if linker == "lld" && !link.output().unwrap().status.success() {
+        link.args(Some(linker).filter(|its| !its.is_empty()));
+        link.args([&main, &object]).arg("-o").arg(&program);
+        if !has_to && !link.output().unwrap().status.success() {
             continue;
         }
         run(&mut link);
@@ -327,6 +375,42 @@ fn says(name: &str, files: &[(&str, &str)], wanted: &[&str]) -> String {
     by_parts
 }
 
+/// A panic passes functions of Rust's own library that have something to do then: each finds the routine that deals with it. (Red first on ARM Macs: how the library says there which one it is was read
+/// as another place, and Apple's linker refused the program. A larger one it took.)
+#[test]
+fn a_panic_passes_functions_of_rusts_own_library() {
+    // The first panic passes a function of `Once`'s, which notes it. So the second call panics, too, and the third one is told.
+    const LIBRARY: &str = r#"
+use std::panic::catch_unwind;
+use std::sync::Once;
+#[unsafe(no_mangle)]
+pub extern "C" fn asks(n: i32) -> i32 {
+    static ONCE: Once = Once::new();
+    std::panic::set_hook(Box::new(|_| {}));
+    let first = catch_unwind(|| ONCE.call_once(|| panic!("{n}"))).unwrap_err();
+    let second = catch_unwind(|| ONCE.call_once(|| {}));
+    let mut is_told = false;
+    ONCE.call_once_force(|state| is_told = state.is_poisoned());
+    let said: i32 = first.downcast_ref::<String>().unwrap().parse().unwrap();
+    said * 100 + i32::from(second.is_err()) * 10 + i32::from(is_told)
+}
+"#;
+    let dir = Dir::new("rusts");
+    let (source, archive) = (dir.file("library.rs"), dir.file("liblibrary.a"));
+    std::fs::write(&source, LIBRARY).unwrap();
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    run(Command::new(rustc)
+        .args(["--edition=2024", "--crate-type=staticlib", "-Copt-level=1"])
+        .arg(&source)
+        .arg("-o")
+        .arg(&archive));
+    let files = [archive.clone(), dir.object("nothing.c", NOTHING)];
+    let object = taken(&dir, &library(&dir, &files, &["asks"]).unwrap(), &["asks"]);
+    for with in [archive, object] {
+        assert_eq!(calls(&dir, &[with], &["asks"]), "511\n");
+    }
+}
+
 /// What a file does before `main` is done where a linker would take the file, not for a constant or an inline function that others have as well. (Red first: each program with Lean's code had CaDiCaL's
 /// own tester within it and made its data as it began, for a constant of one byte.) And what makes a variable is there where the variable is, if they're in one group: the file that asks for it may have
 /// had the same group, which is gone.
@@ -356,6 +440,10 @@ int NAME(int n) { return made + n; }
     let files = [("one.cpp", &*one), ("two.cpp", &*two)];
     assert_eq!(says("first", &files, &["two"]), "two's own\n15\n");
     assert_eq!(says("first", &files, &["one"]), "one's own\n15\n");
+    // (macOS' object files have no groups)
+    if cfg!(target_os = "macos") {
+        return;
+    }
     // (once: the second file's group is gone)
     let files = [("one.c", &*three), ("two.c", &*four)];
     assert_eq!(says("first", &files, &["two"]), "47\n");
@@ -408,13 +496,18 @@ extern "C" int done;
 extern "C" void deals() {}
 struct First { First() { done = 300; } } first;
 "#;
-    const SAYS: &str = r#"
-extern int done;
-int says_who(int n) { __asm__ volatile(".cfi_personality 0x1b,deals"); return done + n; }
-"#;
-    let files = [("deals.cpp", DEALS), ("says.c", SAYS)];
+    let says_who = format!(
+        "extern int done;\nint says_who(int n) {{ __asm__ volatile(\"{DEALT_WITH}\"); return done + n; }}\n"
+    );
+    let files = [("deals.cpp", DEALS), ("says.c", &says_who)];
     assert_eq!(says("asked", &files, &["says_who"]), "305\n");
 }
+
+/// What a function's record says who deals with a panic there: `deals`.
+const DEALT_WITH: &str = match cfg!(target_os = "macos") {
+    true => ".cfi_personality 0x9b,_deals",
+    false => ".cfi_personality 0x1b,deals",
+};
 
 /// Where one file's inline function stands for another's, it's asked what the other one's own copy asks for, which can be more: what the first file has, too, or has alone. And where each file has a
 /// variable of its own, as of a header's, the one that's used is made.
@@ -502,12 +595,14 @@ void may_throw(int n);
     assert_eq!(says("copies", &files, &["two"]), "105\n");
 
     // (and who deals with what's thrown there, which its record says)
-    const SAYS: &str = "__attribute__((noinline)) inline int uses(int n) { __asm__ volatile(\".cfi_personality 0x1b,deals\"); return n; }\n";
+    let says_who = format!(
+        "__attribute__((noinline)) inline int uses(int n) {{ __asm__ volatile(\"{DEALT_WITH}\"); return n; }}\n"
+    );
     let one = format!(
-        "extern \"C\" __attribute__((used)) inline void deals() {{}}\n{SAYS}{FIRST}int one(int n) {{ return uses(n); }}\n"
+        "extern \"C\" __attribute__((used)) inline void deals() {{}}\n{says_who}{FIRST}int one(int n) {{ return uses(n); }}\n"
     );
     let two = format!(
-        "extern \"C\" int done;\n{SAYS}extern \"C\" int two(int n) {{ return uses(n) + done; }}\n"
+        "extern \"C\" int done;\n{says_who}extern \"C\" int two(int n) {{ return uses(n) + done; }}\n"
     );
     let files = [("one.cpp", &*one), ("two.cpp", &*two)];
     assert_eq!(says("copies", &files, &["two"]), "105\n");
@@ -530,18 +625,35 @@ extern "C" int NAME(int n) { return uses(n) + done; }
     assert_eq!(says("copies", &files, &["two"]), "1105\n");
     assert_eq!(says("copies", &files, &["one", "two"]), "1105\n1105\n");
 
-    // (the library has one file's function in the place of another's: it's made as that one is)
-    let dir = Dir::new("weak");
-    let strong = format!("{FIRST}extern \"C\" int other(int n) {{ return n * 3; }}\n");
-    let weak = "extern int done;\n__attribute__((weak)) int other(int n) { return n; }\nint asks(int n) { return other(n) + done; }\n";
-    let files = [
-        dir.object("nothing.c", NOTHING),
-        dir.object("weak.c", weak),
-        dir.object("strong.cpp", &strong),
-    ];
-    let object = taken(&dir, &library(&dir, &files, &["asks"]).unwrap(), &["asks"]);
-    assert_eq!(calls(&dir, &files, &["asks"]), "115\n");
-    assert_eq!(calls(&dir, &[object], &["asks"]), "115\n");
+    // (the library has one file's function in the place of another's, a weak one or an inline one of C++'s: it's made as that one is)
+    const WEAK: &str = "__attribute__((weak))";
+    const INLINE_ONE: &str = "__attribute__((noinline)) inline";
+    for (goes_before, gives_way) in [("", WEAK), ("", INLINE_ONE), (WEAK, INLINE_ONE)] {
+        // (macOS' object files have one word for these two: there the one is taken for a copy of the other)
+        let is_first = !goes_before.is_empty();
+        if is_first && cfg!(target_os = "macos") {
+            continue;
+        }
+        let dir = Dir::new("weak");
+        let other =
+            format!("{FIRST}extern \"C\" {goes_before} int other(int n) {{ return n * 3; }}\n");
+        let asks = format!(
+            "extern \"C\" {{\nextern int done;\n{gives_way} int other(int n) {{ return n; }}\nint asks(int n) {{ return other(n) + done; }}\n}}\n"
+        );
+        let mut files = [
+            dir.object("nothing.c", NOTHING),
+            dir.object("asks.cpp", &asks),
+            dir.object("other.cpp", &other),
+        ];
+        // (of two that give way it's the first one's)
+        if is_first {
+            files.swap(1, 2);
+        }
+        let object = taken(&dir, &library(&dir, &files, &["asks"]).unwrap(), &["asks"]);
+        for with in [&files[..], &[object]] {
+            assert_eq!(calls(&dir, with, &["asks"]), "115\n", "{other}{asks}");
+        }
+    }
 }
 
 /// A file that is cut or has another byte somewhere is an error, and never another program.
@@ -598,7 +710,7 @@ fn a_set_up_that_nobody_calls_by_its_name() {
     let dir = Dir::new("set-up");
     let made = |calls: &str| {
         let text = format!(
-            "static int done;\nvoid set_up(void) {{ done = 1; }}\nvoid set_up_a_program(void) {{ done = 2; }}\n\
+            "static int done;\n__attribute__((noinline)) void set_up(void) {{ done = 1; }}\nvoid set_up_a_program(void) {{ done = 2; }}\n\
              int f(int n) {{ {calls}; return n + done; }}\nvoid nothing(void) {{}}\n"
         );
         let object = dir.object("one.c", &text);
@@ -610,7 +722,8 @@ fn a_set_up_that_nobody_calls_by_its_name() {
 }
 
 /// A build with a profile leaves a section for the linker whose relocations have no addends, and no program has it: 1.25.0's trained build stopped
-/// there. Where a function's have none, the library isn't made.
+/// there. Where a function's have none, the library isn't made. (macOS' never say it: what's added is in the bytes.)
+#[cfg(target_os = "linux")]
 #[test]
 fn relocations_without_addends() {
     let dir = Dir::new("rel");
@@ -634,6 +747,7 @@ void set_up_a_program(void) {}
 }
 
 /// Has the relocations of the section `of` in the object file `bytes` be of the kind without addends.
+#[cfg(target_os = "linux")]
 fn without_addends(bytes: &mut [u8], of: &str) {
     let number = |bytes: &[u8], at: usize, len: usize| {
         let its = bytes[at..at + len].iter().rev();
@@ -655,7 +769,8 @@ fn without_addends(bytes: &mut [u8], of: &str) {
     bytes[at + 4] = sht_rel;
 }
 
-/// A part without a byte, the last of its section and the first of its megabyte: the space before it is in the file, too.
+/// A part without a byte, the last of its section and the first of its megabyte: the space before it is in the file, too. (Compilers for macOS put a byte there.)
+#[cfg(target_os = "linux")]
 #[test]
 fn a_part_without_a_byte() {
     let dir = Dir::new("empty");
@@ -709,6 +824,7 @@ fn a_function_of_the_c_librarys_that_an_archive_has_too() {
 
 /// A toolchain's `lib/lean` with all that a program's link asks of it: the library `library.c`, linked and in parts, and archives with next to
 /// nothing.
+#[cfg(target_os = "linux")]
 fn toolchain(dir: &Dir, text: &str, given: &[&str]) -> PathBuf {
     let lib = dir.file("lib/lean");
     std::fs::create_dir_all(&lib).unwrap();
@@ -736,6 +852,8 @@ fn toolchain(dir: &Dir, text: &str, given: &[&str]) -> PathBuf {
 
 /// spec 035 FR51: what a link of a program says so that the program has what it uses of slean's library within it. A weak reference counts:
 /// a module calls the initializer of one that only its `meta import all` names so (spec 023 FR120), and nobody would miss it as it's linked.
+/// (What the link says here is Linux' way.)
+#[cfg(target_os = "linux")]
 #[test]
 fn a_program_has_what_it_asks_for_weakly() {
     let dir = Dir::new("weakly");
