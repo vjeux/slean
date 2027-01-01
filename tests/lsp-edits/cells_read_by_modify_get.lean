@@ -1,5 +1,6 @@
 -- lsp-edits: module ByModifyGet
 -- `modifyGet`, `modify` and `swap` read a cell as `get` does: a command and a linter that go by nothing else than what they give.
+-- (Linters run beside one another, and a cell's number goes on from one version to the next: each `noted` waits for the linter of the theorem above it.)
 import Lean
 open Lean Elab Command
 initialize seen : IO.Ref Nat ← IO.mkRef 0
@@ -50,9 +51,9 @@ noted 1
 theorem a2 : 1 = 1 := rfl
 noted 2
 theorem a4 : 1 = 1 := rfl
-noted 3
+noted 7
 theorem a5 : 1 = 1 := rfl
-noted 4
+noted 8
 theorem a6 : 1 = 1 := rfl
 adds 2
 counts
@@ -67,9 +68,9 @@ noted 1
 theorem a2 : 1 = 1 := rfl
 noted 2
 theorem a4 : 1 = 1 := rfl
-noted 3
+noted 7
 theorem a5 : 1 = 1 := rfl
-noted 4
+noted 8
 theorem a6 : 1 = 1 := rfl
 adds 2
 counts
@@ -82,9 +83,9 @@ import ByModifyGet
 theorem a1 : 1 = 1 := rfl
 noted 1
 theorem a4 : 1 = 1 := rfl
-noted 2
+noted 10
 theorem a5 : 1 = 1 := rfl
-noted 3
+noted 11
 theorem a6 : 1 = 1 := rfl
 adds 2
 counts
