@@ -3,8 +3,8 @@
 //! decided and why.
 
 use crate::reuse::shift::Shift;
+use lean_obj::LString;
 use lean_obj::session::SessionLocal;
-use lean_obj::{LString, Obj};
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::init::system::file_path::FilePath;
@@ -198,13 +198,7 @@ pub fn begin_recording() {
         return;
     }
     install_read_hooks();
-    let (capture, enter, exit, release) = slean_record::task_context_hooks();
-    slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
-        capture,
-        enter,
-        exit,
-        release,
-    });
+    slean_rt::task_context::set_task_context_hooks(slean_record::task_context_hooks());
     slean_record::collect_commands(true);
 }
 
@@ -297,38 +291,6 @@ pub struct Splice {
     pub cmd_state: CmdState,
     /// Every command before it, the latest first.
     pub rev_cmds: lean_types::List<lean_types::init::prelude::Syntax>,
-}
-
-/// Waits until the commands whose syntax is `stxs`, all of which ended, do nothing any more: a task of theirs, a kernel check or a
-/// linter, may still run when the next command starts, and write a global reference. `Err` after `wait`, once `superseded`, and at
-/// once when one has no recording: a command's frame is collected when it ends, one a splice gave back has the recording it had, and
-/// no later wait would give it one.
-pub fn settle(
-    stxs: &[Obj],
-    wait: std::time::Duration,
-    superseded: impl Fn() -> bool,
-) -> Result<(), String> {
-    let deadline = std::time::Instant::now() + wait;
-    loop {
-        let settled = with_stash(|stash| {
-            let mine: Option<Vec<&CollectedCommand>> = stxs
-                .iter()
-                .map(|stx| stash.iter().find(|c| c.is_for(stx)))
-                .collect();
-            let mine = mine.ok_or("an edited command was not recorded")?;
-            Ok::<_, String>(mine.iter().all(|c| c.settled()))
-        })?;
-        if settled {
-            return Ok(());
-        }
-        if std::time::Instant::now() > deadline {
-            return Err("an edited command's recording did not settle".into());
-        }
-        if superseded() {
-            return Err("a newer version superseded it".into());
-        }
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
 }
 
 /// spec 043 FR2: the commands a splice gave back whose bytes the edit moved, for the `.ilean`: their

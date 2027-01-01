@@ -26,7 +26,7 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
 use slean_base::sync::{Arc, Mutex};
-use slean_lean::reuse::batch::{Recordings, install_read_hooks, settle, with_stash};
+use slean_lean::reuse::batch::{Recordings, install_read_hooks, with_stash};
 use slean_lean::reuse::shift::{Edit, Said, Shift, edit, line_of};
 use slean_lean::server::server::file_worker::utils::{InteractiveDiagnostic, replace_diagnostics};
 use slean_lean::server::server::file_worker::{self as worker, early};
@@ -98,13 +98,7 @@ pub fn begin() {
         return;
     }
     install_read_hooks();
-    let (capture, enter, exit, release) = slean_record::task_context_hooks();
-    slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
-        capture,
-        enter,
-        exit,
-        release,
-    });
+    slean_rt::task_context::set_task_context_hooks(slean_record::task_context_hooks());
     slean_record::collect_commands(true);
     dlog("recording every command's reads from the file's opening on");
 }
@@ -483,12 +477,13 @@ fn decide(
         .map(|c| c.stx().as_obj().clone())
         .collect();
     // A newer version's decision started, or the client went away: no one waits for this one.
-    settle(&stxs, Duration::from_secs(2), || {
+    rl::settle(&stxs, Duration::from_secs(2), || {
         FAST.get().generation.load(Ordering::Relaxed) != generation
             || slean_rt::session::interrupted()
     })?;
     let states = [oc.state_before(i), oc.state_before(j), nc.state_before(k)];
     let [before, was, now] = &states;
+    rl::are_through(&[before, was, now])?;
     let effects = rl::changes(
         before,
         was,

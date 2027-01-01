@@ -2629,6 +2629,7 @@ slean-rt-core	second_stack	FREE	thread-local	thread	the second stacks this threa
 slean-rt-core	second_stack	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began
 slean-rt-core	second_stack	LEFT	lock	session-scoped	a SessionLocal: the stacks that errors left in the session, for as long as something of its may refer to them (spec 015 FR90)
 slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
+slean-rt-core	task_context	BY_A_PROGRAM	thread-local	thread	whether the task that this thread makes now is a program's own: set for the call and put back after it
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count

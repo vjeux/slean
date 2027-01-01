@@ -2971,7 +2971,7 @@ pub fn lean_option_get_or_block(o: Owned) -> Owned {
 /// `asTask {α : Type} (act : BaseIO α) (prio : Nat) : BaseIO (Task α)`
 #[abi(frame)]
 pub fn lean_io_as_task(act: Owned, prio: Owned) -> Owned {
-    crate::observe::races();
+    let _its = crate::observe::about_tasks();
     act.io_as_task(prio)
 }
 
@@ -2984,7 +2984,7 @@ pub fn slean_io_as_task(act: Owned, prio: Owned) -> Owned {
 /// `mapTask (f : α → BaseIO β) (t : Task α) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
-    crate::observe::races();
+    let _its = crate::observe::about_tasks();
     f.io_map_task(t, prio, sync)
 }
 
@@ -2997,7 +2997,7 @@ pub fn slean_io_map_task(f: Owned, t: Owned, prio: Owned, sync: u8) -> Owned {
 /// `bindTask (t : Task α) (f : α → BaseIO (Task β)) (prio : Nat) (sync : Bool) : BaseIO (Task β)`
 #[abi(frame)]
 pub fn lean_io_bind_task(t: Owned, f: Owned, prio: Owned, sync: u8) -> Owned {
-    crate::observe::races();
+    let _its = crate::observe::about_tasks();
     t.io_bind_task(f, prio, sync)
 }
 

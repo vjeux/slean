@@ -72,8 +72,11 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     // The parent's cancellation sets the child's token too.
     let set = set_hook(&cancel_token);
     if let Some(parent) = m.ctx().to_cold().cancel_tk_q().get() {
-        let _ =
-            slean_init::system::init::system::cancel_token::on_set(parent, set.clone().into_obj());
+        // (spec 043 FR12: that waits for as long as anybody has the command, which ends without it. Its recording, for which others wait, isn't held by it.)
+        let sets = || {
+            slean_init::system::init::system::cancel_token::on_set(parent, set.clone().into_obj())
+        };
+        slean_record::unrecorded(sets);
     }
     // `task.map (sync := true) fun result => match result with | .ok (a, s) => do set s; return a
     // | .error e => throw e`.

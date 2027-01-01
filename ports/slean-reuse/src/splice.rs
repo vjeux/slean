@@ -40,7 +40,7 @@ use lean_types::prelude::*;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
 use slean_lean::env::extra_mod_uses::noted_between;
-use slean_lean::reuse::batch::{IleanShift, Next, Recordings, Splice, log, settle, with_stash};
+use slean_lean::reuse::batch::{IleanShift, Next, Recordings, Splice, log, with_stash};
 use slean_lean::reuse::kept::{MOD_USES, MODULE_DOCS, RANGES, same};
 use slean_lean::reuse::shift::{Edit, LOST, Said, Shift, edit};
 use slean_record::{CollectedCommand, Fp, Read, Recording};
@@ -471,7 +471,7 @@ fn splice(
     }
     // The new edited commands, once they and their kernel checks are done: those whose syntax was
     // collected (a version the language server cancelled may have left frames of its own commands at the same positions), all of them.
-    let _ = new_state.env().checked().get();
+    rl::are_through(&[&oc.state_before(i), &oc.state_before(j), new_state])?;
     // Those of them that start at or after the first edited command's start are the edited ones, each matched to the frame
     // of its own elaboration by its syntax (a version cancelled midway may have left a frame for the same text at the same
     // position, missing the reads it never made).
@@ -491,7 +491,7 @@ fn splice(
         }
     }
     let wait = std::time::Duration::from_secs(5);
-    settle(&wanted, wait, slean_rt::session::interrupted)?;
+    rl::settle(&wanted, wait, slean_rt::session::interrupted)?;
     let mut effects = rl::changes(
         &oc.state_before(i),
         &oc.state_before(j),

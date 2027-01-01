@@ -61,7 +61,7 @@ pub fn is_set_by_lean(tk: &CancelToken) -> bool {
 /// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's
 /// optional result, so that it runs inline in `set` (or when the token is dropped), at once if the
 /// token is already set.
-#[lean_obj::lean_export("IO.CancelToken.onSet", world, boxed)]
+#[lean_obj::lean_export("IO.CancelToken.onSet", world, boxed, reads = threads)]
 pub fn on_set(tk: &CancelToken, action: Obj) {
     let k = Closure::from_fn_with(vec![action], 2, |caps, _args| {
         // `fun _ => action`, run in `BaseIO` (its world argument)

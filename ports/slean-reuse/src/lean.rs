@@ -23,13 +23,15 @@ use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
 use slean_lean::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use slean_lean::env::extra_mod_uses::in_one_alone;
+use slean_lean::reuse::batch::with_stash;
 use slean_lean::reuse::kept::{BY_DECLARATION, COMPARED, CONST_KINDS, MOD_USES, RANGES, same};
 use slean_lean::reuse::shift::Moved;
-use slean_record::{ConstPart, Fp, Recording, keyed};
+use slean_record::{CollectedCommand, ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 /// Why nothing is kept where the parser goes on otherwise from the edited commands ([`parses_alike`](super::left::parses_alike)).
 pub const PARSED_OTHERWISE: &str = "the parser goes on otherwise from the edited commands";
@@ -246,6 +248,68 @@ pub(super) fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
         _ => return Some(ConstPart::Interface),
     }
     (!same(old, new)).then_some(ConstPart::Body)
+}
+
+/// Waits until the commands whose syntax is `stxs`, all of which ended, do nothing any more: a task of theirs, a kernel check or a
+/// linter, may still run when the next command starts, and write a global reference. `Err` after `wait`, once `superseded`, and at
+/// once when one has no recording: a command's frame is collected when it ends, one a splice gave back has the recording it had, and
+/// no later wait would give it one. Nor does anybody wait for a task that a program made: Lean's next command begins while it runs, and may ask whether it does. And once nobody goes on (spec 010 FR128) such
+/// a task waits for what a command below is to do, which begins only behind this.
+pub(super) fn settle(
+    stxs: &[Obj],
+    wait: Duration,
+    superseded: impl Fn() -> bool,
+) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    // (none of them waits for anything that this thread does)
+    slean_rt::task::asks_in_vain();
+    let settled = || loop {
+        // (asked first: a task that has ended holds nothing any more)
+        let somebody_goes_on = slean_rt::task::does_anybody_go_on();
+        let settled = with_stash(|stash| {
+            let mine: Option<Vec<&CollectedCommand>> = stxs
+                .iter()
+                .map(|stx| stash.iter().find(|c| c.is_for(stx)))
+                .collect();
+            let mine = mine.ok_or("an edited command was not recorded")?;
+            if mine.iter().any(|c| c.waits_for_a_program()) {
+                return Err("a task that an edited command made still runs".into());
+            }
+            Ok::<_, String>(mine.iter().all(|c| c.settled()))
+        })?;
+        if settled {
+            return Ok(());
+        }
+        if !somebody_goes_on {
+            return Err(
+                "a proof or a linter of an edited command waits for a command below".into(),
+            );
+        }
+        if Instant::now() > deadline {
+            return Err("an edited command's recording did not settle".into());
+        }
+        if superseded() {
+            return Err("a newer version superseded it".into());
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    let settled = settled();
+    slean_rt::task::has_an_answer();
+    settled
+}
+
+/// Waits until the environments that `states` have are as the kernel and what's worked out for others leave them, which whoever compares them asks for. An error where they'd never be, for somebody
+/// waits for what a command below does, whose turn comes only behind this: a program can hold the check of a constant back as long as it likes (`Environment.addConstAsync`), and a proof can
+/// wait for a promise.
+pub(super) fn are_through(states: &[&CmdState]) -> Result<(), String> {
+    let all = states.iter().map(|s| s.env());
+    let is_through = |env: &LeanEnvironment| {
+        env.checked().ends_if_nobody_goes_on() && env.all_realizations().ends_if_nobody_goes_on()
+    };
+    match all.into_iter().all(is_through) {
+        true => Ok(()),
+        false => Err("the check of a constant waits for a command below".into()),
+    }
 }
 
 /// What the edited command changed against the previous run: the constants it added (by part),
