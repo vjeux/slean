@@ -1198,6 +1198,8 @@ pub enum Op {
     Let(u32, Ty, Ex),
     /// The call that comes next gives a place in the file, which only goes on ([`crate::places`]): that function, and those that it goes to.
     PlaceMoves(Box<[FnId]>),
+    /// The object that's made next is a place in a text ([`crate::places::makes_one`]).
+    PlaceMade,
     Set(u32, u32, A),
     SetTag(u32, u32),
     USet(u32, u32, u32),
@@ -1265,7 +1267,7 @@ impl Body {
     pub(crate) fn reads_alone(&self, is: &dyn Fn(FnId) -> bool) -> bool {
         fn block(b: &Block, is: &dyn Fn(FnId) -> bool) -> bool {
             b.ops.iter().all(|op| match op {
-                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) => false,
+                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) | Op::PlaceMade => false,
                 Op::Let(_, _, Ex::Const(f)) => is(*f),
                 _ => true,
             }) && match &b.term {
@@ -1290,14 +1292,19 @@ impl Body {
 
     /// Calls `f` with each expression that it binds.
     pub(crate) fn for_each(&self, f: &mut dyn FnMut(&Ex)) {
+        self.for_each_op(&mut |op| {
+            if let Op::Let(_, _, e) = op {
+                f(e);
+            }
+        });
+    }
+
+    /// Calls `f` with each of its operations.
+    pub(crate) fn for_each_op(&self, f: &mut dyn FnMut(&Op)) {
         let mut todo = vec![&self.entry];
         todo.extend(self.jps.iter().map(|j| &j.body));
         while let Some(b) = todo.pop() {
-            for op in &b.ops {
-                if let Op::Let(_, _, e) = op {
-                    f(e);
-                }
-            }
+            b.ops.iter().for_each(&mut *f);
             if let Term::Case(_, _, alts) = &b.term {
                 todo.extend(alts.iter().map(|(_, b)| b));
             }
@@ -1791,6 +1798,11 @@ impl Compiler<'_> {
                             ex => ex,
                         }),
                     };
+                    if let Expr::Ctor(i, _) | Expr::Reuse(_, i, ..) = e
+                        && crate::places::makes_one(i)
+                    {
+                        ops.push(Op::PlaceMade);
+                    }
                     if let Some(all) = self.reads.places.get(x) {
                         ops.push(Op::PlaceMoves(all.iter().map(|f| self.meant(f)).collect()));
                     }

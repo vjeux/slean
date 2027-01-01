@@ -325,9 +325,15 @@ def messageEnd (w : Syntax) : CommandElabM String := do return s!"{[message w].m
 -- reads: a place
 ask messageEnd abc
 
+-- (who makes the message makes its place, and that counts by itself: see below)
 def messageData (w : Syntax) : CommandElabM String := do return s!"{← (message w).data.toString} {(message w).fileName}"
--- reads: no place
+-- reads: a place
 ask messageData abc
+
+def messageDataOfAnothers (_ : Syntax) : CommandElabM String := do
+  return s!"{← (default : Message).data.toString} {(default : Message).fileName}"
+-- reads: no place
+ask messageDataOfAnothers abc
 
 def nested (w : Syntax) : CommandElabM String := do
   try throwErrorAt w "x" catch e => withRef .missing do (← nestedExceptionToMessageData e).toString
@@ -553,6 +559,44 @@ def nothing (n : Nat) : Nat := n + 1
 
 -- reads: no place
 #check nothing
+
+/-! By code that makes a place in a text itself: a line of its own numbers, whatever stands there. -/
+
+/-- Shown by a function that the compiler doesn't put in here: else it works out the text, and nobody makes a place. -/
+@[noinline] def shownByItself (p : Position) : String := s!"{p}"
+def ownPlace (_ : Syntax) : CommandElabM String := do return shownByItself ⟨3, 0⟩
+-- reads: a place
+ask ownPlace abc
+
+def workedOut (_ : Syntax) : CommandElabM String := do return s!"{(⟨3, 0⟩ : Position)}"
+-- reads: no place
+ask workedOut abc
+
+def ownPlaceOf (n : Nat) : Position := ⟨n, n + 1⟩
+def anothersPlace (w : Syntax) : CommandElabM String := do return s!"{(ownPlaceOf w.getNumArgs).line}"
+-- reads: a place
+ask anothersPlace abc
+
+@[noinline] def lastLine (r : DeclarationRange) : Nat := r.endPos.line
+def ownRange (_ : Syntax) : CommandElabM String := do
+  return s!"{lastLine { pos := ⟨1, 0⟩, charUtf16 := 0, endPos := ⟨2, 0⟩, endCharUtf16 := 0 }}"
+-- reads: a place
+ask ownRange abc
+
+def theSecondLine : Position := ⟨2, 0⟩
+def constantPlace (_ : Syntax) : CommandElabM String := do return s!"{theSecondLine.line}"
+-- reads: a place
+ask constantPlace abc
+
+def nextLine (p : Position) : Position := { p with line := p.line + 1 }
+def changedPlace (_ : Syntax) : CommandElabM String := do return s!"{(nextLine (nextLine theSecondLine)).line}"
+-- reads: a place
+ask changedPlace abc
+
+def nullPlace (_ : Syntax) : CommandElabM String := do return s!"{(default : Position) == default}"
+def twoNumbers (_ : Syntax) : CommandElabM String := do return s!"{(⟨1, 2⟩ : Nat × Nat).1}"
+-- reads: no place
+ask twoNumbers abc
 
 /-! What a command leaves in an option, which the commands below it get; and one that something can be worked out for later has
 the options with it. -/

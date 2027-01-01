@@ -1018,6 +1018,7 @@ mod rt {
                 crate::field_reads::tell as *const u8,
             ),
             ("slean_ir_rt_place_moves", crate::places::moves as *const u8),
+            ("slean_ir_rt_place_made", crate::places::made as *const u8),
             ("slean_ir_rt_sees", crate::numbers::sees as *const u8),
             ("slean_ir_rt_looks", crate::numbers::looks_into as *const u8),
             (
@@ -1976,6 +1977,7 @@ impl Jit {
             ("slean_ir_rt_tier_up", &[I64, I32], &[]),
             ("slean_ir_rt_field_read", &[I64, I32], &[]),
             ("slean_ir_rt_place_moves", &[], &[]),
+            ("slean_ir_rt_place_made", &[], &[]),
             ("slean_ir_rt_sees", &[I64], &[]),
             ("slean_ir_rt_looks", &[I64], &[]),
             ("slean_ir_rt_looks_opened", &[I64, I32], &[]),
@@ -4176,6 +4178,13 @@ impl Translator<'_, '_> {
                 Instr::Vdecl(x, _, _) if self.asks.answers(*x) => {}
                 Instr::Vdecl(x, t, e) => {
                     self.tell_what_it_sees(*x, e, t);
+                    // (an object file is for any process, and one that records nothing would ask for nothing)
+                    if let Expr::Ctor(i, _) | Expr::Reuse(_, i, ..) = e
+                        && !self.jit.is_aot()
+                        && crate::places::makes_one(i)
+                    {
+                        self.call_rt("slean_ir_rt_place_made", &[]);
+                    }
                     if let Expr::Proj(_, y) = e
                         && k >= told
                     {
