@@ -900,7 +900,9 @@ impl Record {
     /// with whatever numbers, as it's asked with the same ones until it's right. Or else what was found last.
     fn of(&self, row: &str, given: Option<u64>) -> Option<&Found> {
         let every = || self.every().filter(|(r, _)| *r == row).map(|(_, f)| f);
-        let is_open = |f: &&Found| !f.right && !every().any(|o| o.right && o.seed == f.seed);
+        let is_answered =
+            |f: &Found| every().any(|o| o.right && o.seed == f.seed) || reds::is_by_hand(row, f);
+        let is_open = |f: &&Found| !f.right && !is_answered(f);
         let first = match given {
             Some(seed) => every().find(|f| f.seed == Some(seed)),
             None => every().find(is_open),
@@ -1540,7 +1542,9 @@ pub(crate) fn needs_a_release(row: &str) -> bool {
 }
 
 /// spec 004 FR89: what `record`, a file that a full check wrote on the machine `by`, says of its commit: nothing where it's none, and of a
-/// landing's nothing that takes a release's build. Of each check what was found last, or, of another machine's, whatever `every` run found.
+/// landing's nothing that takes a release's build. Of each check what was found last, or, of another machine's, whatever `every` run found. One that was wrong
+/// with its random numbers only where somebody has looked at it by hand ([`reds::is_by_hand`]) is right, and says so: else it would be asked with these for good, and never with
+/// others.
 pub(crate) fn found_in(record: &[u8], by: &str, every: bool) -> Vec<(String, Said)> {
     let Ok(mut record) = serde_json::from_slice::<Record>(record) else {
         return vec![];
@@ -1550,9 +1554,16 @@ pub(crate) fn found_in(record: &[u8], by: &str, every: bool) -> Vec<(String, Sai
     let counts = |row: &str| !record.landing || needs(row) != Needs::Release;
     let found = record.every().filter(|(row, _)| counts(row));
     let said = |(row, f): (&String, &Found)| {
+        let is_by_hand = !f.right && reds::is_by_hand(row, f);
         let said = Said {
-            ended: if f.right { Ended::Right } else { Ended::Wrong },
-            text: f.said.clone(),
+            ended: match f.right || is_by_hand {
+                true => Ended::Right,
+                false => Ended::Wrong,
+            },
+            text: match is_by_hand {
+                true => format!("answered by hand (answered-by-hand.txt): {}", f.said),
+                false => f.said.clone(),
+            },
             seed: f.seed,
             by: by.to_string(),
             log: None,
@@ -2009,7 +2020,7 @@ fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found
     found
         .iter()
         .filter(move |(row, f)| !f.right && f.seed.is_some() && !answers(row, f.seed))
-        .filter(|(_, f)| !reds::is_by_hand(f))
+        .filter(|(row, f)| !reds::is_by_hand(row, f))
 }
 
 /// Why `row` was not right.
@@ -2158,8 +2169,14 @@ fn crashes(row: &str, left: &str) -> Vec<String> {
         .collect()
 }
 
+/// The random numbers that `row` is asked with once more: those that it `was` wrong with, as long as nobody has answered that by hand.
+fn asked_again(row: &str, was: Option<&Found>) -> Option<u64> {
+    let is_open = |f: &&Found| !f.right && !reds::is_by_hand(row, f);
+    was.filter(is_open).and_then(|f| f.seed)
+}
+
 /// Runs the check `row` of about `minutes`, on the processors `cpus` where only some are its own, and ends it after four
-/// times that and half an hour. Its log is in `logs`. (One that goes by random numbers and `was` wrong gets the same again.)
+/// times that and half an hour. Its log is in `logs`. (One that goes by random numbers and `was` wrong gets the same again, until that's answered.)
 fn check(
     root: &Path,
     places: &Places,
@@ -2168,9 +2185,8 @@ fn check(
     cpus: Option<&(String, usize)>,
     logs: &Path,
 ) -> Found {
-    let same = was.filter(|f| !f.right).and_then(|f| f.seed);
     let given = places.seeds.get(row).copied();
-    let seed = given.or(same).unwrap_or(places.seed);
+    let seed = given.or(asked_again(row, was)).unwrap_or(places.seed);
     let name = file_name(row);
     let (log, ends) = (
         logs.join(format!("{name}.log")),
@@ -4541,7 +4557,7 @@ pub(crate) mod tests {
     /// spec 004 FR93: what random numbers found and somebody has answered by hand is no longer in a release's way.
     #[test]
     fn a_case_answered_by_hand_holds_no_release() {
-        let Some((seed, case)) = reds::one_by_hand() else {
+        let Some((seed, check, case)) = reds::one_by_hand() else {
             return;
         };
         let of = |cases: &[&str]| Found {
@@ -4557,9 +4573,27 @@ pub(crate) mod tests {
                 left_out: Default::default(),
             }),
         };
-        let stands = |cases: &[&str]| unanswered(&[("a row".into(), of(cases))]).count();
-        assert_eq!(stands(&[case]), 0);
-        assert_eq!(stands(&[case, "another.lean 1"]), 1);
+        let stands = |row: &str, cases: &[&str]| unanswered(&[(row.into(), of(cases))]).count();
+        assert_eq!(stands(check, &[case]), 0);
+        assert_eq!(stands(check, &[case, "another.lean 1"]), 1);
+        assert_eq!(stands("a row", &[case]), 1);
+
+        // and the cycle doesn't ask the check with these numbers for ever (spec 004 FR89)
+        let ended = |cases: &[&str]| {
+            let found = BTreeMap::from([(check.to_string(), of(cases))]);
+            let record = Record {
+                commit: "c".into(),
+                found,
+                ..Record::default()
+            };
+            let said = found_in(&serde_json::to_vec(&record).unwrap(), "m", false);
+            // (nor does a machine that has that record, where it's given no numbers)
+            let again = asked_again(check, record.of(check, None));
+            (said[0].1.ended, said[0].1.seed, again)
+        };
+        assert_eq!(ended(&[case]), (Ended::Right, Some(seed), None));
+        let with_another = ended(&[case, "another.lean 1"]);
+        assert_eq!(with_another, (Ended::Wrong, Some(seed), Some(seed)));
     }
 
     /// spec 035 FR34, spec 036 FR15: a release that has another's answers takes what was found of that one's commit, where nothing but its values

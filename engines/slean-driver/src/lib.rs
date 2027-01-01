@@ -401,13 +401,7 @@ pub fn carry_frames_to_tasks() -> bool {
     #[cfg(feature = "slean-runtime")]
     {
         slean_lean::reuse::batch::install_read_hooks();
-        let (capture, enter, exit, release) = slean_record::task_context_hooks();
-        slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
-            capture,
-            enter,
-            exit,
-            release,
-        });
+        slean_rt::task_context::set_task_context_hooks(slean_record::task_context_hooks());
         true
     }
     #[cfg(not(feature = "slean-runtime"))]

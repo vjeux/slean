@@ -9,7 +9,7 @@ through.)
 A prelude is drawn first: `Bool`, `List` and `String` with their constructors in any order and with others beside them, what `String.ofList` gives for some
 characters (another text's literal among that), and functions over these and over nested, mutual and indexed types, quotients and types in several universes. Then `EACH` closed `Bool`s are drawn: recursors,
 casts along equations that hold and such that are only said to (by an axiom), fields, `let`s, texts and numbers around the places where one no longer fits into a
-machine's word. A case is one of them: its number divided by `EACH` is its prelude's. Asked is whether it equals `true` by `rfl`, and whether its negation does:
+machine's word, and terms at whose comparison the kernel ends with an error though their values are equal (`byHidden`; perf-db found that none had been drawn). A case is one of them: its number divided by `EACH` is its prelude's. Asked is whether it equals `true` by `rfl`, and whether its negation does:
 `1` for yes, `0` for no. `aside`: it came to a limit, and these aren't the same on both sides.
 
 `KERNEL_FUZZ_SEED` (the first case), `KERNEL_FUZZ_COUNT` (how many), `KERNEL_FUZZ_SHOW` (the prelude and the terms). `KERNEL_FUZZ_TEXTS`: mostly texts.
@@ -79,6 +79,30 @@ def locals (goal : Expr) : M (Array (Expr × Option Expr)) := do
         if ← withReducible (isDefEq b goal) then found := found.push (d.toExpr, some a)
   return found
 
+/-- `use`, a function of a `t`, gets `a`, and is told a type that comes to `t`. `a` is of one that's the same only by proof irrelevance, and comes to nothing: each part is right, and where `use` has
+been applied there's an `a` of which the kernel finds no function type any more, or no type at all. (Up to v4.36.0 a recursor is stuck on a proof that's an axiom, from v4.37.0 on on any that isn't
+the constructor as it stands, but there `PU`'s value is taken for its constructor. `Quot.lift` is stuck on an axiom, by way of a quotient of proofs.) -/
+def byHidden (t a use : Expr) : M Expr := do
+  let .lam n _ b i := use | throwError "a function"
+  let (at0, one) := (Level.zero, Level.succ .zero)
+  let quotient := (`HidQu, [], mkApp3 (mkConst `Quot.mk [at0]) (mkConst `True) (mkConst `anyTwo) (mkConst `True.intro))
+  let pu (k : Level) := (`HidPU, [k], mkConst `PU.unit [k])
+  let at_ (k : Level) := (`HidAt, [k], mkConst `At.mk [k])
+  let (hide, hid, k, made) ← pick #[(`hideAx, pu at0), (`hidePU, pu at0), (`hidePU, pu one), (`hideAt, at_ at0), (`hideBy, at_ at0), (`hideBy, at_ one), (`hideQu, quotient), (`hideQu, quotient),
+    (`hideQuBy, quotient)]
+  -- (a proposition has functions of its own: what's in a universe above it would be no proposition)
+  let (own, w) : (Name → Name) × List Level := match ← getLevel t with
+    | .succ w => (id, [w])
+    | _ => (fun n => .str n "ofProp", [])
+  let ofAxiom := hide == `hideAx || hide == `hideAt || hide == `hideQu || hide == `hideQuBy
+  return mkApp (.lam n (mkApp2 (mkConst (own hid) (w ++ k)) t made) b i) (mkApp2 (mkConst (own hide) (w ++ if ofAxiom then [] else k)) t a)
+
+/-- `m`, of the type `goal`, cast along `h : x = y`, two terms of the type `a`, whose universe is `u`. -/
+def castBy (goal a x y m h : Expr) (u : Option Level := none) : M Expr := do
+  let (u, v) := (← match u with | some u => pure u | none => getLevel a, ← getLevel goal)
+  let motive := Expr.lam `b a (.lam `h (mkApp3 (mkConst `Eq [u]) a x (.bvar 0)) goal .default) .default
+  return mkAppN (mkConst `Eq.rec [v, u]) #[a, x, motive, m, y, h]
+
 mutual
 /-- A term of this type that's soon at its end: past so many of its parts within one another it takes what has none. -/
 partial def small (goal : Expr) (deep : Nat := 8) : M Expr := do
@@ -138,7 +162,7 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
     return ← withLocalDecl n bi d fun x => do mkLambdaFVars #[x] (← gen (b.instantiate1 x) fuel)
   if goal.isAppOfArity `Eq 3 then return ← proof goal
   let less + 1 := fuel | small goal
-  match ← rnd 21 with
+  match ← rnd 23 with
   | 0 => small goal
   | 1 | 2 | 3 =>
     if let some a := isQuotient goal then return quotientMade goal (← gen a less)
@@ -173,15 +197,23 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
     -- `K` by an equation, true or not
     let a ← pick (← get).types
     let x ← gen a less
-    let y ← match ← rnd 5 with
+    let y ← match ← rnd 7 with
       | 0 | 1 => pure x
+      | 5 | 6 => again a x less
       | 2 => pure (mkApp (.lam `i a (.bvar 0) .default) x)
       | 3 => pure (.mdata {} x)
       | _ => gen a less
-    let (u, v) := (← getLevel a, ← getLevel goal)
+    let u ← getLevel a
+    -- (both beside a number that nobody needs for them: the kernel compares the two numbers first, and ends there if they're past its limits)
+    let far (k : Nat) := mkApp2 (mkConst `Nat.pow) (mkRawNatLit 2) (mkApp2 (mkConst `Nat.pow) (mkRawNatLit k) (mkRawNatLit 40))
+    let isFar := (← getEnv).contains `Nat.pow && (← oneIn 10)
+    let (x, y) ← match isFar, u with
+      | true, .succ w =>
+        let to (n x : Expr) := mkApp3 (mkConst `beside [w]) a n x
+        pure (to (far 2) x, to (← pick #[far 3, mkRawNatLit 3]) y)
+      | _, _ => pure (x, y)
     let h ← proof (mkApp3 (mkConst `Eq [u]) a x y)
-    let motive := Expr.lam `b a (.lam `h (mkApp3 (mkConst `Eq [u]) a x (.bvar 0)) goal .default) .default
-    return mkAppN (mkConst `Eq.rec [v, u]) #[a, x, motive, ← gen goal less, y, h]
+    castBy goal a x y (← gen goal less) h
   | 16 =>
     let v ← getLevel goal
     let yes := mkConst `Bool.true
@@ -223,6 +255,7 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
           let y ← if count then pure (mkRawNatLit (← rnd 70)) else gen (mkConst `Nat) less
           return mkApp2 (mkConst n) (← gen (mkConst `Nat) less) y
     ofRec goal less
+  | 21 | 22 => throughHidden goal less
   | 20 =>
     -- a function of what a quotient was made of, often of its own type: then no type shows whether anybody asked it
     let a ← if ← oneIn 2 then pure goal else pick (← get).inductives
@@ -232,6 +265,83 @@ partial def gen (goal : Expr) (fuel : Nat) : M Expr := do
   | _ => match ← ofPool goal less with
     | some e => return e
     | none => ofRec goal less
+
+/-- A term of this type that has something of a type which is that one only by proof irrelevance (`byHidden`), for whoever looks at it there. -/
+partial def throughHidden (goal : Expr) (less : Nat) : M Expr := do
+  match ← rnd 7 with
+  | 0 =>
+    -- a function by way of such a type, for whoever calls it here
+    let a ← pick (← get).types
+    let b ← pick (← get).types
+    let t := Expr.forallE `z a b .default
+    let f ← gen t less
+    withLocalDeclD `g t fun g => do byHidden t f (← mkLambdaFVars #[g] (← gen goal less))
+  | 1 | 2 =>
+    -- `K` by a proof that's handed on so: its type is asked for first
+    let a ← pick (← get).types
+    let x ← gen a less
+    let y ← if ← oneIn 2 then pure x else gen a less
+    let b ← pick (← get).types
+    let arg ← gen b less
+    let eq := mkApp3 (mkConst `Eq [← getLevel a]) a x y
+    let t := Expr.forallE `z b eq .default
+    let f := Expr.lam `z b (← proof eq) .default
+    let m ← gen goal less
+    withLocalDeclD `g t fun g => do byHidden t f (← mkLambdaFVars #[g] (← castBy goal a x y m (mkApp g arg)))
+  | 3 =>
+    -- an inductive type that's one only so: whoever looks at a term of it asks for its type
+    let t ← pick (← get).types
+    let x ← gen t less
+    withLocalDeclD `g t fun g => do byHidden t x (← mkLambdaFVars #[g] (← gen goal less))
+  | 4 =>
+    -- an equation itself
+    let a ← pick (← get).types
+    let x ← gen a less
+    let y ← if ← oneIn 2 then pure x else gen a less
+    let eq := mkApp3 (mkConst `Eq [← getLevel a]) a x y
+    let m ← gen goal less
+    let h ← proof eq
+    withLocalDeclD `g eq fun g => do byHidden eq h (← mkLambdaFVars #[g] (← castBy goal a x y m g))
+  | _ =>
+    -- a sort that's one only so: two functions of such a type are compared
+    let (one, types) := (Level.succ .zero, (← get).types)
+    let as ← types.filterM fun a => return (← getLevel a) == one
+    if as.isEmpty then return ← small goal
+    let a ← pick as
+    let b ← pick types
+    let (x, y) := (← gen b less, ← gen b less)
+    let y ← if ← oneIn 2 then pure x else pure y
+    let m ← gen goal less
+    let u := (Level.max one (← getLevel b)).normalize
+    withLocalDeclD `g (.sort one) fun g => do
+      let fn := Expr.forallE `z g b .default
+      let (x, y) := (Expr.lam `z g x .default, Expr.lam `z g y .default)
+      byHidden (.sort one) a (← mkLambdaFVars #[g] (← castBy goal fn x y m (mkApp3 (mkConst `anyEq [u]) fn x y) (some u)))
+
+/-- `x` by what a hidden function gives, or one of its fields if it's a constructor. -/
+partial def again (a x : Expr) (fuel : Nat) : M Expr := do
+  let args := x.getAppArgs
+  let c ← match x.getAppFn with
+    | .const c _ => try some <$> getConstInfoCtor c catch _ => pure none
+    | _ => pure none
+  let fields := match c with
+    | some c => (Array.range args.size).filter (· ≥ c.numParams)
+    | none => #[]
+  let own ← fields.filterM fun i => do
+    let t ← inferType args[i]!
+    return (← getLevel t) != .zero && !t.isSort && !(← inferType (mkAppN x.getAppFn args[:i].toArray)).bindingBody!.hasLooseBVars
+  let at_ ← if own.isEmpty || (← oneIn 3) then pure none else some <$> pick own
+  let part := (at_.map (args[·]!)).getD x
+  let of ← inferType part
+  let b ← pick (← get).types
+  let t := Expr.forallE `z b of .default
+  let arg ← gen b fuel
+  withLocalDeclD `g t fun g => do
+    let here := mkApp g arg
+    let whole := match at_ with
+      | some i => mkAppN x.getAppFn (args.set! i here)
+      | none => here
+    byHidden t (.lam `z b part .default) (← mkLambdaFVars #[g] whole)
 
 /-- A constant with arguments, as many as it takes for this type; one of these, if there are any. -/
 partial def ofPool (goal : Expr) (fuel : Nat) (these : Array (Expr × Expr) := #[]) : M (Option Expr) := do
@@ -261,7 +371,8 @@ partial def ofRec (goal : Expr) (fuel : Nat) : M Expr := do
     if let some c := d.type.getAppFn.constName? then
       if (← get).inductives.any (·.getAppFn.constName? == some c) then vars := vars.push d.toExpr
   let major ← if !vars.isEmpty && (← rnd 3) != 0 then pick vars else gen (← pick (← get).inductives) fuel
-  let of := (← inferType major).headBeta
+  -- (computed: it can be one that `byHidden` made)
+  let of ← whnf (← inferType major)
   let iv ← getConstInfoInduct of.getAppFn.constName!
   let ri ← getConstInfoRec (mkRecName iv.name)
   let us := of.getAppFn.constLevels!
@@ -355,6 +466,8 @@ inductive Pr (α : Type u) (β : Type v) : Type (max u v) where | mk (fst : α) 
 inductive Op (α : Type u) : Type u where | none : Op α | some (val : α) : Op α
 set_option bootstrap.inductiveCheckResultingUniverse false in
 inductive PU : Sort u where | unit : PU
+set_option bootstrap.inductiveCheckResultingUniverse false in
+inductive At : Bool → Sort u where | mk : At Bool.true
 inductive Rose (α : Type u) : Type u where | node (a : α) (its : Op (Rose α)) (more : List (Rose α)) : Rose α
 noncomputable def swap.{a, b} {α : Type a} {β : Type b} (p : Pr α β) : Pr β α := @Pr.rec.{(max a b) + 1, a, b} α β (fun _ => Pr β α) (fun x y => Pr.mk y x) p
 noncomputable def iter.{w} {α : Type w} (f : α → α) (n : Nat) (x : α) : α := @Nat.rec.{w + 1} (fun _ => α) x (fun _ y => f y) n
@@ -368,6 +481,32 @@ noncomputable def Fam (b : Bool) : Type := @Bool.rec.{2} (fun _ => Type) @FAM@ b
 noncomputable def not_ (b : Bool) : Bool := @Bool.rec.{1} (fun _ => Bool) @NOT@ b
 noncomputable def skipB (_ : Bool) (n : Nat) : Nat := n
 noncomputable def cast_ {a b : Bool} (h : Eq a b) (n : Nat) : Nat := @Eq.rec.{1, 1} Bool a (fun _ _ => Nat) n b h
+def anyTwo (_ _ : True) : Prop := True
+axiom puAx : PU.{0}
+axiom puAt.{k} : PU.{k}
+axiom atAx : At.{0} Bool.true
+noncomputable def atBy.{k} : At.{k} Bool.true := At.mk
+noncomputable def HidPU.{w, k} (α : Type w) (p : PU.{k}) : Type w := @PU.rec.{w + 2, k} (fun _ => Type w) α p
+noncomputable def HidAt.{w, k} (α : Type w) (p : At.{k} Bool.true) : Type w := @At.rec.{w + 2, k} (fun _ _ => Type w) α Bool.true p
+noncomputable def hideAx.{w} {α : Type w} (a : HidPU.{w, 0} α PU.unit) : HidPU.{w, 0} α puAx := a
+noncomputable def hidePU.{w, k} {α : Type w} (a : HidPU.{w, k} α PU.unit) : HidPU.{w, k} α puAt.{k} := a
+noncomputable def hideAt.{w} {α : Type w} (a : HidAt.{w, 0} α At.mk) : HidAt.{w, 0} α atAx := a
+noncomputable def hideBy.{w, k} {α : Type w} (a : HidAt.{w, k} α At.mk) : HidAt.{w, k} α atBy.{k} := a
+axiom quAx : @Quot.{0} True anyTwo
+noncomputable def quBy : @Quot.{0} True anyTwo := Quot.mk anyTwo True.intro
+noncomputable def HidQu.{w} (α : Type w) (q : @Quot.{0} True anyTwo) : Type w := @Quot.lift.{0, w + 2} True anyTwo (Type w) (fun _ => α) (fun _ _ _ => Eq.refl α) q
+noncomputable def hideQu.{w} {α : Type w} (a : HidQu.{w} α (Quot.mk anyTwo True.intro)) : HidQu.{w} α quAx := a
+noncomputable def hideQuBy.{w} {α : Type w} (a : HidQu.{w} α (Quot.mk anyTwo True.intro)) : HidQu.{w} α quBy := a
+noncomputable def HidPU.ofProp.{k} (α : Prop) (p : PU.{k}) : Prop := @PU.rec.{1, k} (fun _ => Prop) α p
+noncomputable def HidAt.ofProp.{k} (α : Prop) (p : At.{k} Bool.true) : Prop := @At.rec.{1, k} (fun _ _ => Prop) α Bool.true p
+noncomputable def HidQu.ofProp (α : Prop) (q : @Quot.{0} True anyTwo) : Prop := @Quot.lift.{0, 1} True anyTwo Prop (fun _ => α) (fun _ _ _ => Eq.refl α) q
+theorem hideAx.ofProp {α : Prop} (a : HidPU.ofProp.{0} α PU.unit) : HidPU.ofProp.{0} α puAx := a
+theorem hidePU.ofProp.{k} {α : Prop} (a : HidPU.ofProp.{k} α PU.unit) : HidPU.ofProp.{k} α puAt.{k} := a
+theorem hideAt.ofProp {α : Prop} (a : HidAt.ofProp.{0} α At.mk) : HidAt.ofProp.{0} α atAx := a
+theorem hideBy.ofProp.{k} {α : Prop} (a : HidAt.ofProp.{k} α At.mk) : HidAt.ofProp.{k} α atBy.{k} := a
+theorem hideQu.ofProp {α : Prop} (a : HidQu.ofProp α (Quot.mk anyTwo True.intro)) : HidQu.ofProp α quAx := a
+axiom hideQuBy.ofProp {α : Prop} (a : HidQu.ofProp α (Quot.mk anyTwo True.intro)) : HidQu.ofProp α quBy
+noncomputable def beside.{w} {α : Type w} (_ : Nat) (a : α) : α := a
 noncomputable def castU.{w} {α : Type w} {a b : α} (h : Eq a b) (n : Bool) : Bool := @Eq.rec.{1, w + 1} α a (fun _ _ => Bool) n b h
 inductive Tree : Type where | node : List Tree → Nat → Tree
 inductive W : Type where | leaf : Bool → W | sup : (Bool → W) → W
@@ -521,8 +660,9 @@ def hidden (env its : Environment) (pool : Array (Expr × Expr)) : Array (Expr �
   | _ => false
 
 def writeModule (dir : System.FilePath) (name : String) (imports : Array Import) (its : Array ConstantInfo) : IO Unit :=
-  saveModuleData (dir / (name ++ ".olean")) (.mkSimple name)
-    { isModule := false, imports, constNames := its.map (·.name), constants := its, extraConstNames := #[], entries := #[] }
+  -- (by the parts, though there's one: `saveModuleData` would leave out the trees of names by which Lean finds the constants from v4.37.0 on)
+  saveModuleDataParts (.mkSimple name) #[(dir / (name ++ ".olean"),
+    { isModule := false, imports, constNames := its.map (·.name), constants := its, extraConstNames := #[], entries := #[] })]
 
 /-- The import `Prelude7` that's written there, with what `constantsOf` gives. -/
 def asImport (dir : System.FilePath) (i : Nat) (env : Environment) (forged gone : Bool) : M Environment := do
@@ -692,8 +832,11 @@ def over (i from_ to_ : Nat) (dir : Option System.FilePath) (shown : Bool) : IO 
       | _, _ => IO.println s!"{n}: aside"
     if let some dir := dir then
       let its ← asImport dir i env forged false
-      -- (one that Lean's kernel doesn't come to an end with is nobody's to follow)
-      asked ← asked.filterM fun t => return (← says its t).isSome
+      -- (one that Lean's kernel doesn't come to an end with is nobody's to follow. Nor is one that it refuses over a right prelude: whoever follows a check wants it accepted there, and that slean
+      -- refuses it, too, is asked where both kernels are)
+      asked ← asked.filterM fun t => return match ← says its t with
+        | none => false
+        | some it => forged || it == "1"
       writeModule dir s!"Asked{i}" #[{ module := .mkSimple s!"Prelude{i}" }] (asked.map .thmInfo)
   discard <| ((go.run' g).run' {}).toIO ctx { env }
 

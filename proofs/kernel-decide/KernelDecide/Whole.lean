@@ -3,6 +3,18 @@ import KernelDecide.Read
 # The check of a whole program
 
 The tables of what was written down, as the environment and the program that the proof speaks of; and that each function's code, each first look and each word in the code is by the rules.
+
+What `File.world` has of a constant is what the maker was told of it, by the functions below. This proof takes their word, so nothing here holds them to the kernel's own rules: they were read beside
+official Lean's kernel. (`names_of_the_kernels` has some names of each release's own, `names_with_a_rule`. What a constant's value is, and what it becomes at other levels, the kernel says.)
+
+| here | in the code | as read |
+|---|---|---|
+| `World.ctor`, `World.recursor`, `World.quot` | `engines/slean-kernel/src/rules/mod.rs` `Machine::info` | `954696f9` |
+| who isn't told of: no operation on numbers, `Nat.zero` or `Nat.succ` that isn't Lean's own; never `Quot.ind`, nor a name that this release's kernel has a rule for | `engines/slean-kernel/src/rules/mod.rs` `names_of_the_kernels` | `470ed725` |
+| `World.ctor` of `Quot.mk` (`quotient`, two parameters, one field), if it's the quotients' own; else what it is, and `Quot.lift` isn't told of | `engines/slean-kernel/src/rules/quotient.rs` `Machine::of_a_quotient` | `8da49c16` |
+| `World.recursor` and `World.side` of `Quot.lift`: two parameters, a motive, two minor premises, no index; one rule, `fun α r β f h a => f a`, for `Quot.mk`; not of `K`'s kind (`quot_reduce_rec`) | `engines/slean-kernel/src/rules/quotient.rs` `lift` | `b0646692` |
+| `World.type`, `World.value`, `World.side`: only of a term that has no variable which nothing binds, no free one and no metavariable | `engines/slean-kernel/src/rules/mod.rs` `stands_alone` | `0d22f2a3` |
+| `World.op`, `World.zero`, `World.succ`, `World.text`: which operations are Lean's own, whether `Nat` is, and whether a text may be taken apart | `engines/slean-kernel/src/nbe/closed.rs` `Vk::own_for_the_rules` | `ee12cc45` |
 -/
 open Std
 namespace Rules

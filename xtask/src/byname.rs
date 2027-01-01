@@ -56,7 +56,6 @@ const CALLS: &[(&str, usize)] = &[
     ("dlsym", 1),
     ("dlopen", 0),
     ("objects::symbol", 0),
-    ("objects::symbol_of_others", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
     ("lookup_declared", 0),

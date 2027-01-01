@@ -1041,7 +1041,7 @@ pub(crate) fn compile_lean_module_at(
                 }
                 return Err(failed);
             }
-            // v4.33.1 runs `leanir` here (from v4.35.0, `compileLeanIR` does).
+            // v4.33.1 runs `leanir` here (from v4.36.0, `compileLeanIR` does).
             if is_postponed(&setup)
                 && let (Some(ir_file), Some(c_file)) = (art(6), art(7))
             {
