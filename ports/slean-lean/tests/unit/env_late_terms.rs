@@ -709,41 +709,57 @@ fn a_library_with_a_signal_handler_finds_every_term() {
     let Some(packed) = Packed::new("library") else {
         return;
     };
-    // (`own`: takes the handler as it's loaded, and hands on what it doesn't know. `late`: takes it when it's asked to, by a name that it
-    // looks up, so that nothing in the file tells. `blocks`: a thread with every signal blocked, `holds` and `sets` by the C library's older
-    // calls)
+    // (`own`: takes the handler as it's loaded, and hands on what it doesn't know. `number`: the same by the system call's number, so that
+    // nothing in its file tells. `blocks`: a thread with every signal blocked, `holds` and `sets` by the C library's older calls. `loads`:
+    // has no handler, and loads `keeps` later, which takes it and hands nothing on)
     let c = r#"#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 static struct sigaction before;
 int handled;
 static char *own_page;
 static void mine(int n, siginfo_t *i, void *c) {
   if ((char *)i->si_addr == (char *)16) { handled++; _Exit(handled == 1 ? 77 : 78); }
+#ifdef KEEPS
+  _Exit(79);
+#endif
   if (before.sa_flags & SA_SIGINFO) before.sa_sigaction(n, i, c);
   else { signal(n, SIG_DFL); }
 }
+#if defined(BY_NUMBER) && defined(__x86_64__)
+// (what a handler goes back by: the system has that on ARM)
+extern void goes_back(void);
+__asm__(".text\n.local goes_back\ngoes_back: mov $15, %eax\nsyscall\n");
+#endif
 static void take(void) {
   struct sigaction a; memset(&a, 0, sizeof a);
   a.sa_sigaction = mine; a.sa_flags = SA_SIGINFO | SA_ONSTACK;
-#ifdef LOOKED_UP
-  char name[] = "tjhbdujpo"; for (char *p = name; *p; p++) *p -= 1;
-  int (*set)(int, const struct sigaction *, struct sigaction *) = dlsym(RTLD_DEFAULT, name);
-  set(SIGSEGV, &a, &before);
+#ifdef BY_NUMBER
+  struct { void *to; unsigned long flags; void (*back)(void); unsigned long mask; } its = {mine, a.sa_flags, 0, 0}, was;
+#ifdef __x86_64__
+  its.flags |= 0x04000000; its.back = goes_back;
+#endif
+  syscall(SYS_rt_sigaction, SIGSEGV, &its, &was, sizeof its.mask);
+  before.sa_sigaction = was.to; before.sa_flags = was.flags;
 #else
   sigaction(SIGSEGV, &a, &before);
 #endif
 }
-#if !defined(BLOCKS) && !defined(HOLDS) && !defined(SETS)
+#if !defined(BLOCKS) && !defined(HOLDS) && !defined(SETS) && !defined(LOADS)
 __attribute__((constructor)) static void start(void) { take(); }
 #endif
 static void (*job)(void *); static void *with;
 static void *thread(void *x) { job(with); return x; }
 void on_a_thread(void (*f)(void *), void *x) {
   job = f; with = x; pthread_t t;
+#ifdef LOADS
+  if (!dlopen("./libkeeps.so", RTLD_NOW)) _Exit(80);
+#endif
 #ifdef BLOCKS
   sigset_t all, was; sigfillset(&all); pthread_sigmask(SIG_SETMASK, &all, &was);
 #endif
@@ -769,10 +785,12 @@ void on_a_thread(void (*f)(void *), void *x) {
     std::fs::write(packed.0.join("own.c"), c).unwrap();
     for (name, with) in [
         ("own", ""),
-        ("looked", "-DLOOKED_UP"),
+        ("number", "-DBY_NUMBER"),
         ("blocks", "-DBLOCKS"),
         ("holds", "-DHOLDS"),
         ("sets", "-DSETS"),
+        ("keeps", "-DKEEPS"),
+        ("loads", "-DLOADS"),
     ] {
         let mut cc = std::process::Command::new("cc");
         cc.args(["-shared", "-fPIC", "-O1", "-w", "own.c", "-o"]);

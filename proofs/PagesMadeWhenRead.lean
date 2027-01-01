@@ -91,12 +91,13 @@ order, so somebody else can read one page of a range while another one is still 
 * **Our handler is still the first one that's called, and SIGSEGV isn't blocked** where an object of the range can be touched. It's so only in
   slean's own programs, unless whoever started it has the signal blocked or ignored there (`is_ours_in_place` asks both); in one that a user
   compiled everything is made at once. A library in whose table of names is one of a function by which
-  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or that doesn't say its names, makes all pages
+  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or by which one gets at such a function, or at a library that has one, without its name there
+  (`dlsym`, `dlopen`), or that doesn't say its names, makes all pages
   be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for SIGSEGV itself
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
-  handler there while it's being opened, and another thread touches a page in that moment; or one finds such a function by its name long after it
-  was opened (`dlsym`), or asks the kernel by a number. There's room on the stack for the handler's frame (of the 65,536 bytes
+  handler there while it's being opened, and another thread touches a page in that moment; or one asks the kernel by a number long after it
+  was opened. There's room on the stack for the handler's frame (of the 65,536 bytes
   of a thread's signal stack it took 28,336 at most, in a build without optimisation, where a piece was read for it; 7,808 with it, on ARM; `a_handler_has_room_for_it`), and it leaves `errno` as it was.
 * **The handler** takes no lock, allocates nothing by the program's allocator, and touches no address of any range: the signal is blocked then. It
   has a place to work before anybody has an address (`Rooms`), never asks for a second one, and waits for one only so long.
