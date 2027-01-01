@@ -1578,18 +1578,15 @@ fn column(text: &str, at: usize) -> Option<usize> {
     begins.then_some(blanks)
 }
 
-/// The state `left` of a command that's given back, as its linters get it. (They take their fresh names from where the command itself had taken its last one: the one behind
-/// that stands for what they say of terms.)
+/// The state `left` of a command that's given back, as its linters get it. They take their fresh names from where they had taken them: their task had two, its own and that of the hole which stands for
+/// what they say of terms, and one of the auxiliary declarations' numbers.
 fn linted(left: &CmdState) -> GivenBack {
     use lean_types::lean::elab::info_tree::types::InfoState;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let fresh = left.ngen();
-    let at = fresh.idx().to_u64().and_then(|at| at.checked_sub(1));
-    let fresh = match at {
-        Some(at) => fresh.clone().with_idx(Nat::from_u64(at)),
-        None => fresh.clone(),
-    };
+    let (fresh, aux) = (left.ngen(), left.aux_decl_n_gen());
+    let fresh = fresh.clone().with_idx(fresh.idx().sub(&Nat::small(2)));
+    let aux = aux.clone().with_idx(aux.idx().sub(&Nat::small(1)));
     let trees = InfoState::mk(
         left.info_state().enabled(),
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1597,7 +1594,9 @@ fn linted(left: &CmdState) -> GivenBack {
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
     GivenBack {
-        left: left.clone().with_info_state(trees).with_ngen(fresh),
+        left: (left.clone().with_info_state(trees))
+            .with_ngen(fresh)
+            .with_aux_decl_n_gen(aux),
         rec: Arc::default(),
         state: left.clone(),
     }
