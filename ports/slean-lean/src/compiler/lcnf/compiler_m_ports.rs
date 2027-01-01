@@ -1292,9 +1292,15 @@ pub mod m_entries {
         a: Obj,
         b: Obj,
     ) -> Res<()> {
+        let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
+        cache_extension_change(m, ext, f);
+        Ok(())
+    }
+
+    /// `modifyEnv (ext.modifyState · f)`.
+    pub(crate) fn cache_extension_change(m: &mut CoreM<'_>, ext: CacheExtension<Obj, Obj>, f: Obj) {
         use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
         let ext = EnvExtension::<Obj>::from_obj(ext.into_obj());
-        let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
         m.modify_env(|env| {
             let env = if lean_types::lean::environment::EnvExtensionApi::log_writes(&ext) {
                 crate::env::environment::panic_unlogged_write(ext.clone(), &env)
@@ -1310,7 +1316,6 @@ pub mod m_entries {
                 true,
             )
         });
-        Ok(())
     }
 
     /// `CacheExtension.insert._redArg._lam_0 a beq hash b s`: `(a :: s.1, s.2.insert a b)`.

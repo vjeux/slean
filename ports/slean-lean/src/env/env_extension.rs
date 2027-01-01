@@ -7,6 +7,7 @@
 //! `mkTagDeclarationExtension`, `mkMapDeclarationExtension`), `replayOfFilter` and the
 //! `Inhabited` instances stay Lean's (forwarded by the generated exports).
 
+use crate::env::journal::By;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::compat::write_log_decl;
@@ -242,13 +243,6 @@ fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironmen
     )
 }
 
-lean_obj::import! {
-    pap fn spes_lam_0_pap(s: Obj) -> Closure =
-        "l_Lean_SimplePersistentEnvExtension_setState___redArg___lam__0" / 2;
-    pap fn spems_lam_0_pap(f: Obj) -> Closure =
-        "l_Lean_SimplePersistentEnvExtension_modifyState___redArg___lam__0" / 2;
-}
-
 /// `SimplePersistentEnvExtension.setState`'s update (`_lam_0`, given the state):
 /// `fun (entries, _) => (entries, s)`.
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.setState._redArg._lam_0")]
@@ -268,13 +262,13 @@ pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
 /// `SimplePersistentEnvExtension.setState ext env s`.
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.setState", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn simple_set_state(ext: Obj, environment: LeanEnvironment, s: Obj) -> LeanEnvironment {
-    modify_pair(ext, environment, spes_lam_0_pap(s).into_obj())
+    modify_pair(ext, environment, By::SimpleSetState.holding([s]))
 }
 
 /// `SimplePersistentEnvExtension.modifyState ext env f`.
 #[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.modifyState", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn simple_modify_state(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironment {
-    modify_pair(ext, environment, spems_lam_0_pap(f).into_obj())
+    modify_pair(ext, environment, By::SimpleModifyState.holding([f]))
 }
 
 /// A tag extension's state default: `([], {})`.

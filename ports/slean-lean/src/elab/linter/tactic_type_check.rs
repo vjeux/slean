@@ -266,6 +266,7 @@ pub fn run(m: &mut CommandM<'_>, _cmd_stx: &Syntax) -> R<()> {
     ) {
         return Ok(());
     }
+    crate::env::raw_fields::looked_at_info_trees();
     let trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree> = m.with_state(|st| {
         st.info_state().trees().foldl(Vec::new(), |mut v, t| {
             v.push(t.clone());

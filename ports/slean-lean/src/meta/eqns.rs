@@ -196,7 +196,6 @@ fn do_realize(m: &mut MetaM<'_>, name: &Name, info: &DefinitionVal) -> R<()> {
 
 /// `mkSimpleEqThm declName name`.
 pub fn mk_simple_eq_thm(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> R<Option<Name>> {
-    use lean_obj::closure::Closure;
     use lean_types::monad::MetaFamily;
     let Some(c) = crate::meta::imports::environment_find_q(&m.env(), decl_name) else {
         return Ok(None);
@@ -439,35 +438,10 @@ pub fn is_eqn_thm(env: &Environment, thm_name: &Name) -> bool {
 pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name]) {
     // `modifyState` may apply the function on another thread: its Lean values are the closure's
     // captures (spec 003 FR13).
-    let caps = vec![
+    let f = crate::env::journal::By::EqnThms.holding([
         decl_name.clone().into_obj(),
         LArray::from_vec(eq_thms.to_vec()).into_obj(),
-    ];
-    let f = Closure::from_fn_with(caps, 1, |caps, mut args| {
-        let d = Name::cast_ref(&caps[0]);
-        let thms = LArray::<Name>::cast_ref(&caps[1]);
-        let st = EqnsExtState::from_obj(args.remove(0));
-        let mut m = map_inv(&st);
-        for eq_thm in thms.iter() {
-            let prev = m.find(eq_thm).cloned();
-            match prev {
-                Some(prev) => {
-                    if prev != *d {
-                        let msg = format!(
-                            "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
-                            eq_thm, prev
-                        );
-                        m = lean_types::externs::init::prelude::panic_core(
-                            &lean_types::init::prelude::Inhabited::mk(m.clone()),
-                            lean_obj::LString::new(&msg),
-                        );
-                    }
-                }
-                None => m = m.insert(eq_thm.clone(), d.clone()),
-            }
-        }
-        EqnsExtState::mk(m.into_obj()).into_obj()
-    });
+    ]);
     let ext = crate::lean_globals::lean::meta::eqns::EQNS_EXT
         .get()
         .clone();
@@ -475,7 +449,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
         crate::env::typed::env_ext_modify_state(
             ext.clone(),
             env,
-            f.clone().into_obj(),
+            f.clone(),
             ext.async_mode(),
             Name::anonymous(),
             true,
@@ -743,4 +717,31 @@ pub mod exports {
             super::get_unfold_eqn_for_q(m, &decl_name, non_rec)?,
         ))
     }
+}
+
+/// The state `s` of `eqnsExt`, with the equations that `held` has behind their declaration.
+pub(crate) fn with_eqn_thms(held: &mut [Obj], s: Obj) -> Obj {
+    let d = Name::cast_ref(&held[0]);
+    let thms = LArray::<Name>::cast_ref(&held[1]);
+    let st = EqnsExtState::from_obj(s);
+    let mut m = map_inv(&st);
+    for eq_thm in thms.iter() {
+        let prev = m.find(eq_thm).cloned();
+        match prev {
+            Some(prev) => {
+                if prev != *d {
+                    let msg = format!(
+                        "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
+                        eq_thm, prev
+                    );
+                    m = lean_types::externs::init::prelude::panic_core(
+                        &lean_types::init::prelude::Inhabited::mk(m.clone()),
+                        lean_obj::LString::new(&msg),
+                    );
+                }
+            }
+            None => m = m.insert(eq_thm.clone(), d.clone()),
+        }
+    }
+    EqnsExtState::mk(m.into_obj()).into_obj()
 }

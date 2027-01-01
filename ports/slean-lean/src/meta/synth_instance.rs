@@ -273,7 +273,7 @@ pub mod cache {
     /// logged since, nothing can have changed; else every recorded extension generation, every
     /// recorded class's instance changes (usually the very list recorded) and the declaration log
     /// still agree.
-    fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
+    pub fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
         (*deps.base_tracked_gen() == lean::environment_tracked_gen(env)
             && deps.base_change_log_pos() == env.decl_change_log().size())
             || (deps
@@ -339,7 +339,7 @@ pub mod cache {
     }
 
     /// `a == b` on `SynthInstanceRelevantLocalInsts` (its derived `BEq`).
-    pub(crate) fn relevant_beq(
+    pub fn relevant_beq(
         a: &SynthInstanceRelevantLocalInsts,
         b: &SynthInstanceRelevantLocalInsts,
     ) -> bool {
@@ -361,14 +361,14 @@ pub mod cache {
     }
 
     /// `sameOptionAccesses a b`: the same option lookups with the same answers.
-    fn same_option_accesses(a: &SynthInstanceCacheEntry, b: &SynthInstanceCacheEntry) -> bool {
+    pub fn same_option_accesses(a: &SynthInstanceCacheEntry, b: &SynthInstanceCacheEntry) -> bool {
         same_names(a.deps().options(), b.deps().options())
             && same_options(a.deps().base(), b.deps().base())
     }
 
     /// `SynthInstanceCache.insertRaw c key entry`: `entry` first in `c.raw`, then the entries of
     /// `key` that recorded other option lookups or answers.
-    pub fn insert_raw(
+    pub(crate) fn insert_raw(
         c: SynthInstanceCache,
         key: SynthInstanceCacheKey,
         entry: SynthInstanceCacheEntry,
@@ -432,16 +432,28 @@ pub mod cache {
             == Some(1)
     }
 
-    /// `modifySynthCache f (persist := true)`'s write to the persistent tier (not through `Meta.modifyEnv`, which would
-    /// clear `Meta.Cache`).
-    pub(crate) fn modify_persistent(m: &mut MetaM<'_>, f: impl Fn(Cache) -> Cache) {
+    /// An entry for Meta's resolution cache: its key's in `raw`, or its type's in `shared`.
+    pub enum NewEntry {
+        Raw(SynthInstanceCacheKey, SynthInstanceCacheEntry),
+        Shared(SynthInstanceCacheKey, SynthInstanceSharedEntry),
+    }
+
+    impl NewEntry {
+        /// `c` with the entry (`insertRaw`, `insertShared`).
+        pub(crate) fn insert(&self, c: Cache) -> Cache {
+            match self {
+                NewEntry::Raw(k, e) => insert_raw(c, k.clone(), e.clone()),
+                NewEntry::Shared(k, e) => insert_shared(c, k.clone(), e.clone()),
+            }
+        }
+    }
+
+    /// `modifySynthCache f (persist := true)`'s write to the persistent tier, where `f` adds `new` (not through
+    /// `Meta.modifyEnv`, which would clear `Meta.Cache`).
+    pub(crate) fn insert_persistent(m: &mut MetaM<'_>, new: &NewEntry) {
         m.inner_mut().state().update(|s| {
             let env = s.env().clone();
-            let c = crate::meta::cache_keys::environment_synth_cache(&env);
-            s.with_env(crate::meta::cache_keys::environment_set_synth_cache(
-                env,
-                f(c),
-            ))
+            s.with_env(crate::env::journal::answers::with_answer(env, new))
         });
     }
 
@@ -482,6 +494,7 @@ pub mod cache {
             });
         }
         let env_cache = crate::meta::cache_keys::environment_synth_cache(env);
+        crate::env::journal::answers::asked_for(key);
         find(&env_cache).map(|entry| Found {
             entry,
             persistent: true,
@@ -489,7 +502,7 @@ pub mod cache {
     }
 
     /// The entry as it's put back when the environment moved on since its dependencies were looked at.
-    pub(crate) fn stamped(
+    pub fn stamped(
         entry: &SynthInstanceCacheEntry,
         env: &Environment,
     ) -> Option<SynthInstanceCacheEntry> {
@@ -514,6 +527,7 @@ pub mod cache {
         base_key: &SynthInstanceCacheKey,
     ) -> Vec<SynthInstanceSharedEntry> {
         let persistent = crate::meta::cache_keys::environment_synth_cache(env);
+        crate::env::journal::answers::asked_for(base_key);
         let mut out = Vec::new();
         for c in [transient, &persistent] {
             if let Some(es) = c.shared().find(base_key) {

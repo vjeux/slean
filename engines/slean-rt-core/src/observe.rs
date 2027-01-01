@@ -100,6 +100,28 @@ pub fn looks_into_a_proof(name: u64) {
     }
 }
 
+/// Whom Lean code tells before it looks at what may be otherwise in a moment ([`looks_or_sleeps`]): set in a process that keeps a module's commands, and in no other.
+static LOOKS_HOOK: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
+
+/// Sets the hook called as [`looks_or_sleeps`] says.
+pub fn set_looks_hook(hook: fn()) {
+    let _ = LOOKS_HOOK.set(hook);
+}
+
+/// Whether anybody hears of that.
+pub(crate) fn hears_of_looks() -> bool {
+    LOOKS_HOOK.get().is_some()
+}
+
+/// spec 043 FR39: Lean code on this thread is about to sleep for a time, to wait for a child process, a pipe or a file's lock, or asks for the time, whether it's canceled, or whether a task has ended. So
+/// whatever it waits for without a word to anybody, looking again and again or once after a while, it says so here first: code that does none of this and still looks for what another thread does burns a
+/// processor for as long. (The hook may end the run.)
+pub fn looks_or_sleeps() {
+    if let Some(hook) = LOOKS_HOOK.get() {
+        hook();
+    }
+}
+
 /// Lean code makes a task, or asks if one has ended: what comes of that can go by which thread is first ([`Asked::races`]). (slean's own code makes its tasks by
 /// functions of its own, `slean_io_as_task` and its like, and what comes of those doesn't.)
 pub(crate) fn races() {
@@ -168,6 +190,8 @@ pub enum Reads {
     /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28). Or a copy was
     /// refused since a thunk, a task or a promise had no value yet (`Runtime.deepCopy`), and it can have one the next time.
     Unseen,
+    /// Whether one of its threads is through: a program asks if a task has ended ([`races`], [`looks_or_sleeps`]).
+    Ended,
 }
 
 /// spec 043 FR23, FR24: called whenever Lean code asks one of Lean's functions for something of the file ([`Reads`]): a
@@ -182,6 +206,10 @@ pub fn set_reads_hook(hook: fn(Reads)) {
 /// Lean code asks for `what`.
 #[inline]
 pub fn reads(what: Reads) {
+    if what == Reads::Ended {
+        looks_or_sleeps();
+        return races();
+    }
     let moves = what == Reads::Place && MOVES.take();
     if let Some(hook) = READS_HOOK.get().filter(|_| !moves) {
         hook(what);
@@ -398,6 +426,13 @@ pub(crate) fn accessed(path: &[u8], follow: bool, at: (i64, i64)) {
 pub fn outside() -> Outside {
     effect(Effect::Other);
     Outside(core::panic::Location::caller())
+}
+
+/// [`outside`], where what's asked for may be otherwise in a moment, or comes some time ([`looks_or_sleeps`]): the time, whether a process has ended, what the event loop has.
+#[track_caller]
+pub fn looks_outside() -> Outside {
+    looks_or_sleeps();
+    outside()
 }
 
 /// spec 031 FR106: Lean code got an object's address, as unsafe code can: another in each process, and

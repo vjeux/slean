@@ -71,7 +71,7 @@ is any order of all their steps.
 | `gives`: `exportEntriesFn` | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a454ca44` |
 | `gives`: `statsFn` | `ports/slean-lean/src/env/environment.rs` `display_stats` | `1bc43603` |
 | `gives`: `EnvExtension.getState`, `modifyState`: the whole state | `ports/slean-lean/src/env/environment.rs` `with_entries_built` | `b425be1a` |
-| the same, where a function gets it | `ports/slean-lean/src/env/environment.rs` `on_built_entries` | `44afe4ba` |
+| the same, where a function gets it | `ports/slean-lean/src/env/environment.rs` `on_built_entries` | `52506f8b` |
 | `World.makeAll`: all places of a state, or of what was made of the entries; `World.stepOnce`: unless this thread has gone through them | `ports/slean-lean/src/env/pack_read.rs` `build_in_state` | `3d3dfee3` |
 | `seen`, by the array that has them | `engines/slean-rt/src/containers/id_memo.rs` `id_memo_peek` | `062bbf9b` |
 | the same: what's remembered, and what's forgotten for it | `engines/slean-rt/src/containers/id_memo.rs` `id_memoized_read` | `023a5cfa` |

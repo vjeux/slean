@@ -1,2 +1,6 @@
-before	feab296e004c9091b2b916da0d19077148d12416
-ports/slean-lake/src/build/module_imports.rs	build_lean_in	d4eb8eac9c63	meant: Lake also says whether `lean` would read the setup so from its text (`reads_back` in `ByLake`) since `main`'s ad67a647cc, here, too
+before	8f67ed234e182a158620ef76d5f49a9be5c0befe
+ports/slean-lean/src/meta/cache_keys.rs	-	ebb34ff4f1fc	meant: an import that `main`'s f2242867f3 has, too: both tables of answers are made by it here
+ports/slean-lean/src/meta/synth_instance.rs	holds	52bb980ed214	meant: this version's rules for both tables stand there as they did; `same_option_accesses`, `relevant_beq` and `valid_env_deps` are `pub` now, since slean-reuse asks them (spec 043 FR6, FR41)
+ports/slean-lean/src/meta/synth_instance.rs	find_entry	1b55560cdde9	meant: a command that looks for a kept answer says so in its recording since `main`'s f2242867f3, here for both tables
+ports/slean-lean/src/meta/synth_shadow.rs	-	8bed03aa305b	meant: `NewEntry` stands in `meta/synth_instance.rs` now, where the journal's step takes it, too
+ports/slean-lean/src/simp/attr.rs	const_state_pap	769da1863b8a	meant: an erased `simp` lemma goes by `By::SimpErased` since `main`'s f2242867f3, so nobody makes Lean's closure for it, here `_lam__2`

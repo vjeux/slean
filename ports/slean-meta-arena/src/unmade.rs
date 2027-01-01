@@ -9,12 +9,13 @@
 use crate::checker::Checker;
 use crate::ctx::{Head, ReduceCtx};
 use crate::error::R;
-use slean_kernel::expr::{fill_loose_bvars, instantiate_lparams};
+use slean_kernel::expr::{fill_loose_bvars, instantiate_lparams, terms_of_values};
 use slean_kernel::level::LevelOps as _;
 use slean_term::{ExprId, ExprView, LevelId, LevelsId, Local, NameId, Terms as _, TermsMut as _};
 
-/// An application is wide from so many arguments on: below, what isn't made costs less than keeping it.
-pub(crate) const WIDE: usize = 16;
+/// An application is wide from so many arguments on. A `match` of two alternatives has four of them at each step; below that there's nearly nothing to drop. (With 16, as it was until Jan 1, 2027, a long
+/// `by decide` made 592,000 terms in place of 328,000. 400 files of Mathlib, drawn at random, took the same time within 0.3%.)
+pub(crate) const WIDE: usize = 4;
 
 /// The most steps at once: so deep can a value be in another one that isn't made either.
 const STEPS: usize = 64;
@@ -173,6 +174,14 @@ impl Machine {
         head
     }
 
+    /// The heartbeats of what `Machine::take` gave as `head`: Lean's `betaRev` makes its terms, one for each part with a value in it and
+    /// for each argument that's left (spec 001 FR5, [`Checker::beta_body`]).
+    fn count<C: ReduceCtx>(&self, chk: &mut Checker<'_, C>, head: Scoped) {
+        let taken = self.scopes[head.scope as usize].values.len() as u32;
+        let made = terms_of_values(&mut chk.st, head.term, taken);
+        chk.ctx.made(u64::from(made) + self.stack.len() as u64);
+    }
+
     fn at(&self, part: Scoped) -> At {
         At {
             part,
@@ -301,6 +310,7 @@ pub(crate) fn reduce<C: ReduceCtx>(
             ExprView::Lam(..) if !m.stack.is_empty() => {
                 again = step(chk);
                 head = m.take(&chk.st, head);
+                m.count(chk, head);
                 at = m.at(head);
             }
             ExprView::Const(c, ls) if m.stack.len() >= WIDE => {
@@ -321,7 +331,9 @@ pub(crate) fn reduce<C: ReduceCtx>(
                     }
                     Head::Unfolds(value, params) => {
                         let value = m.at_levels(value, params, ls);
-                        m.take(&chk.st, value)
+                        let value = m.take(&chk.st, value);
+                        m.count(chk, value);
+                        value
                     }
                     Head::Rule(r, params) => {
                         let first = m.stack.split_off(n - r.before);

@@ -502,17 +502,14 @@ pub mod generic {
     lean_obj::import! {
         pap fn order_lam_0_pap() -> Closure = "l_Lean_getStructureResolutionOrder___redArg___lam__0___boxed" / 1;
         pap fn parents_lam_0_pap(beq: Obj, n: Obj) -> Closure = "l_Lean_getAllParentStructures___redArg___lam__0" / 3;
-        pap fn set_order_lam_0_pap(beq: Obj, hash: Obj, n: Obj, order: Obj) -> Closure = "l___private_Lean_Structure_0__Lean_setStructureResolutionOrder___redArg___lam__0" / 5;
         pap fn set_order_lam_1_pap(f: Obj) -> Closure = "l___private_Lean_Structure_0__Lean_setStructureResolutionOrder___redArg___lam__1" / 2;
         pap fn name_beq_pap() -> Closure = "l_Lean_Name_beq___boxed" / 2;
-        pap fn name_hash_pap() -> Closure = "l_Lean_Name_hash___override___boxed" / 1;
     }
 
     /// `getStructureResolutionOrder._closed_0`: `fun r => r.resolutionOrder`.
     static ORDER_OF: LeanLazy<Obj> = LeanLazy::new(|| order_lam_0_pap().into_obj());
     /// `setStructureParents._closed_0/_1`: `Name`'s `BEq` and `Hashable` closures.
     static NAME_BEQ: LeanLazy<Obj> = LeanLazy::new(|| name_beq_pap().into_obj());
-    static NAME_HASH: LeanLazy<Obj> = LeanLazy::new(|| name_hash_pap().into_obj());
 
     fn map_of(inst: &Monad<Obj>) -> &Closure {
         Closure::cast_ref(inst.to_applicative().to_functor().map())
@@ -554,13 +551,8 @@ pub mod generic {
         n: Name,
         order: LArray<Name>,
     ) -> Obj {
-        let f = set_order_lam_0_pap(
-            NAME_BEQ.get().clone(),
-            NAME_HASH.get().clone(),
-            n.into_obj(),
-            order.into_obj(),
-        );
-        let g = set_order_lam_1_pap(f.into_obj());
+        let f = crate::env::journal::By::ResolutionOrder.holding([n.into_obj(), order.into_obj()]);
+        let g = set_order_lam_1_pap(f);
         Closure::cast_ref(inst_env.modify_env()).apply1(g.into_obj())
     }
 
@@ -759,10 +751,8 @@ pub mod set_parents {
     }
 
     /// `registerStructure._lam_0 addEntryFn e` as a closure of the state.
-    fn register_lam_0_closure(add_entry_fn: Obj, e: Obj) -> Closure {
-        Closure::from_fn_with(vec![add_entry_fn, e], 1, |c, mut a| {
-            register_structure_lam_0(c[0].take(), c[1].take(), a.pop().expect("the state"))
-        })
+    fn register_lam_0_closure(add_entry_fn: Obj, e: Obj) -> Obj {
+        crate::env::journal::By::StructureEntry.holding([add_entry_fn, e])
     }
 
     pub mod lambdas {
@@ -1215,6 +1205,16 @@ pub mod resolution_order {
 /// `CoreM`-based handle (`CoreM`, `MetaM` and the stacks over `MetaM`; PLAN Phase 1 #5): `getEnv`
 /// reads the `CoreM` state, `modifyEnv` is the monad's (`TraceM::modify_env_m`, which clears
 /// `MetaM`'s caches as its instance does).
+/// The state `s` of `structureResolutionExt`, with the order of the structure `n`.
+pub(crate) fn with_order(n: Obj, order: Obj, s: Obj) -> Obj {
+    generic::lambdas::set_order_lam_0(Obj::boxed(0), Obj::boxed(0), n, order, s)
+}
+
+/// The state `s` of `structureExt`, with the entry `e` by the extension's function.
+pub(crate) fn with_structure(add_entry: Obj, e: Obj, s: Obj) -> Obj {
+    set_parents::register_structure_lam_0(add_entry, e, s)
+}
+
 pub mod direct {
     use super::*;
     use crate::core::rt::trace::TraceM;
@@ -1289,25 +1289,10 @@ pub mod direct {
 
     /// `setStructureResolutionOrder structName order` (private).
     fn set_structure_resolution_order<'a, H: TraceM<'a>>(h: &mut H, n: &Name, order: LArray<Name>) {
-        use lean_obj::closure::Closure;
-        let f = Closure::from_fn_with(
-            vec![n.clone().into_obj(), order.into_obj()],
-            1,
-            |c, mut a| {
-                super::generic::lambdas::set_order_lam_0(
-                    Obj::boxed(0),
-                    Obj::boxed(0),
-                    c[0].take(),
-                    c[1].take(),
-                    a.pop().expect("the state"),
-                )
-            },
-        );
+        let held = [n.clone().into_obj(), order.into_obj()];
+        let f = crate::env::journal::By::ResolutionOrder.holding(held);
         h.modify_env_m(|env| {
-            LeanEnvironment::from_obj(super::generic::lambdas::set_order_lam_1(
-                f.into_obj(),
-                env.into_obj(),
-            ))
+            LeanEnvironment::from_obj(super::generic::lambdas::set_order_lam_1(f, env.into_obj()))
         });
     }
 }

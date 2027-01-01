@@ -750,10 +750,11 @@ pub fn with_cache_fn(
     })
 }
 
-/// `s.toErrorMsg ctx`.
+/// `s.toErrorMsg ctx`. (Its places are of the file, or of a text of its own: nobody here knows which.)
 pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
     let mut out = String::new();
     for (p, err) in all_errors(s) {
+        crate::env::raw_fields::wrote_its_line();
         if !out.is_empty() {
             out.push('\n');
         }

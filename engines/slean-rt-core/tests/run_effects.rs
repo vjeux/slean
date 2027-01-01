@@ -57,6 +57,7 @@ fn a_run_s_effects_are_noted_before_they_happen() {
     for (how, has) in [
         ("read", false),
         ("outputs", false),
+        ("outputs-by-relative-names", false),
         ("temporary", false),
         ("write", true),
         ("remove", true),
@@ -119,6 +120,17 @@ fn effects_of(how: &str, dir: &Path) {
             write_to(&ilean);
             write_to(&dir.join("Pk/Foo.olean.private"));
             remove(&bytes(&ilean));
+        }
+        // (as `lean -o Pk/Foo.olean` has them)
+        "outputs-by-relative-names" => {
+            let before = std::env::current_dir().unwrap();
+            std::env::set_current_dir(dir).unwrap();
+            runs::writes_outputs_of(&["-o".into(), "Pk/Bar.olean".into()]);
+            for name in ["Pk/Foo.olean", "Pk/Bar.olean"] {
+                write_to(name.as_ref());
+                runs::asks_to_write(name.as_ref()).unwrap();
+            }
+            std::env::set_current_dir(before).unwrap();
         }
         "temporary" => {
             let file = {

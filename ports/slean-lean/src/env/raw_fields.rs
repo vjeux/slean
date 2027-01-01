@@ -251,6 +251,7 @@ const KEPT_QUESTIONS: &[Held] = &[a_constructor(0), that_or_none(1)];
 const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
 const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
 const TREES: &[Held] = &[an(2, LeanThunk)];
+const INFO_STATES: &[Held] = &[a_constructor(0), a_constructor(1), a_constructor(2)];
 const DATA: &[Held] = &[
     an(0, LeanArray),
     an(1, LeanArray),
@@ -318,7 +319,7 @@ pub static ALWAYS: [(Field, Makes); 6] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 38] = [
+pub static RECORDING: [Field; 39] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `extGens` and `trackedGen`, and `declChangeLog`, `recordingConstGen`, `constAddedGens` and `constGen`: what Lean counts
@@ -409,6 +410,12 @@ pub static RECORDING: [Field; 38] = [
     },
     // `reportingRange`: where the editor shows that a task still runs
     of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task, SNAPSHOTS),
+    // `trees`: what the command says of each term and tactic
+    noted::<lean_types::lean::elab::info_tree::types::kinds::InfoState>(
+        2,
+        Notes::OfValue(info_trees),
+        INFO_STATES,
+    ),
     // `data`: a term's metadata, a syntax or a recursive call's byte in it
     Field {
         shape: METADATA,
@@ -476,9 +483,11 @@ fn kernel_environment_counts(o: &Obj) {
     }
 }
 
+/// (Whoever makes another environment of it by himself reads at least three of these four.)
 fn environment_counts(o: &Obj) {
     if slean_record::active() && crate::env::environment::is_env(o) {
         read_of_the_file(Reads::Unseen);
+        slean_record::record(slean_record::Read::Whole, 0);
     }
 }
 
@@ -500,6 +509,22 @@ fn is_async_const(o: &Obj) -> bool {
 fn async_const_states(o: &Obj) {
     if slean_record::active() && is_async_const(o) {
         slean_record::record(slean_record::Read::Volatile, 0);
+    }
+}
+
+/// What an `InfoState` has behind two maps, a persistent array: the trees. (Whoever changes them takes them out of it.)
+fn info_trees(trees: &Obj) {
+    let is_one =
+        || trees.is_exactly(0, 4, 8) && trees.ctor().is_some_and(|c| c.field(1).is_array());
+    if slean_record::active() && is_one() {
+        looked_at_info_trees();
+    }
+}
+
+/// Whoever is recorded has looked at the command's info trees.
+pub(crate) fn looked_at_info_trees() {
+    if slean_record::active() {
+        slean_record::record(slean_record::Read::InfoTrees, 0);
     }
 }
 
@@ -935,6 +960,8 @@ pub(crate) fn read_of_the_file(what: Reads) {
             Reads::File | Reads::Unseen => slean_record::Read::Volatile,
             Reads::Place => slean_record::Read::Byte,
             Reads::Line => slean_record::Read::Position,
+            // (told by itself: nothing of the file)
+            Reads::Ended => return,
         };
         slean_record::record(read, 0);
     }

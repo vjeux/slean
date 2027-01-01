@@ -152,6 +152,23 @@ fn a_childs_parent_is_who_started_it() {
     assert!(said.contains(&own), "{own} {said}");
 }
 
+/// A program with Lean's runtime has Windows' error mode that libuv sets with its first loop, which stock Lean's runtime makes as it begins: no window asks about an error, a crash or a file that isn't there. (It had only what
+/// `main` sets before that: no window for a drive that isn't ready.)
+#[test]
+fn the_error_mode_is_libuvs() {
+    use windows_sys::Win32::System::Diagnostics::Debug as debug;
+    slean_rt_core::init::prepare_console();
+    // SAFETY: the runtime's initializer, which every test here may call; and a question.
+    let mode = unsafe {
+        slean_rt_core::init::lean_initialize_runtime_module();
+        debug::GetErrorMode()
+    };
+    let all = debug::SEM_FAILCRITICALERRORS
+        | debug::SEM_NOGPFAULTERRORBOX
+        | debug::SEM_NOOPENFILEERRORBOX;
+    assert_eq!(mode, all);
+}
+
 /// A panic is its message alone, as object.cpp has it where the C library gives no stack.
 #[test]
 fn a_panic_is_its_message_alone() {

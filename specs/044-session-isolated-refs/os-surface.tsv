@@ -134,6 +134,7 @@ engines/slean-os/src/objects.rs	base_of	libc::dlinfo	process	the libraries of th
 engines/slean-os/src/objects.rs	be_told	extern "C" fn _dyld_register_func_for_add_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	be_told	extern "C" fn _dyld_register_func_for_remove_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	build_id	libc::_dyld_get_image_header	process	the program itself, which is never unloaded: which build of it runs
+engines/slean-os/src/objects.rs	build_id	libc::_dyld_image_count	process	how many images the process has: which of them is the program
 engines/slean-os/src/objects.rs	came_with_this	libc::getauxval	process	where the kernel's own library is
 engines/slean-os/src/objects.rs	close	libc::dlclose	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	elf::each	libc::dl_iterate_phdr	process	the libraries of the process, which no session loads (FR12): asked, or held while they are

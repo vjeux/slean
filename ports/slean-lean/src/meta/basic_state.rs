@@ -37,12 +37,9 @@ pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
 /// `resetSynthInstanceCache`: the environment's cached synthesis results go, then the cache's.
 pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
     use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
     m.inner_mut().state().update(|s| {
-        let env = lean_types::lean::core_m::StateApi::env(&s)
-            .clone()
-            .with_synth_cache_raw_q(lean_types::Option::none());
-        s.with_env(env)
+        let env = lean_types::lean::core_m::StateApi::env(&s).clone();
+        s.with_env(crate::env::journal::answers::without_answers(env))
     });
 
     modify_cache(m, |c| c.with_synth_instance(empty_synth_instance_cache()));

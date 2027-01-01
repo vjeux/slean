@@ -42,6 +42,8 @@ pub enum Subst {
     LParams(bool),
     /// Loose bound variables by terms (`instantiate_rev`).
     Rev,
+    /// The first so many loose bound variables by any terms, which nobody makes: only how many terms Lean's makes is kept.
+    Unmade,
 }
 
 impl Subst {
@@ -50,6 +52,7 @@ impl Subst {
             Subst::LParams(false) => 0,
             Subst::LParams(true) => 1,
             Subst::Rev => 2,
+            Subst::Unmade => 3,
         }
     }
 }

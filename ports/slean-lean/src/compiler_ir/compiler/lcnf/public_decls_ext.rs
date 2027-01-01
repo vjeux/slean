@@ -133,7 +133,7 @@ pub fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n: &Name)
 pub fn env_ext_modify_state(
     env: LeanEnvironment,
     e: &EnvExtension<Obj>,
-    f: Closure,
+    f: Obj,
 ) -> LeanEnvironment {
     let env = if lean_types::lean::environment::EnvExtensionApi::log_writes(e) {
         crate::env::environment::panic_unlogged_write(e.clone(), &env)
@@ -143,7 +143,7 @@ pub fn env_ext_modify_state(
     crate::env::environment::modify_state_core(
         e.clone(),
         env,
-        f.into_obj(),
+        f,
         e.async_mode(),
         Name::anonymous(),
         true,
@@ -152,16 +152,16 @@ pub fn env_ext_modify_state(
 
 /// `ext.modifyState env fun s => (n :: s.1, s.2.insert n)` for an ordered declaration set.
 pub fn decl_set_insert(env: LeanEnvironment, e: &EnvExtension<Obj>, n: Name) -> LeanEnvironment {
-    let f = Closure::from_fn_with(vec![n.into_obj()], 1, |caps, a| {
-        let n = <Name as lean_obj::Value>::cast_ref(&caps[0]);
-        let s = a[0].ctor().unwrap();
-        let (fst, snd) = (s.field(0).clone(), s.field(1).clone());
-        let names =
-            lean_types::List::<Name>::cons(n.clone(), lean_types::List::<Name>::from_obj(fst));
-        lean_types::Prod::<lean_types::List<Name>, Obj>::new(names, name_set_insert(snd, n.clone()))
-            .into_obj()
-    });
+    let f = crate::env::journal::By::DeclInSet.holding([n.into_obj()]);
     env_ext_modify_state(env, e, f)
+}
+
+/// The state `s` of an ordered declaration set, with `n` in front.
+pub(crate) fn with_decl(n: Obj, s: Obj) -> Obj {
+    let (n, s) = (Name::from_obj(n), s.ctor().expect("a pair"));
+    let (fst, snd) = (s.field(0).clone(), s.field(1).clone());
+    let names = lean_types::List::<Name>::cons(n.clone(), lean_types::List::<Name>::from_obj(fst));
+    lean_types::Prod::<lean_types::List<Name>, Obj>::new(names, name_set_insert(snd, n)).into_obj()
 }
 
 /// `isDeclPublic env declName`.

@@ -1653,25 +1653,25 @@ pub fn erase(m: &mut MetaM<'_>, d: SimpTheorems, thm_id: &Origin) -> R<SimpTheor
 }
 
 /// `SimpTheorems.erase d thmId` at `AttrM` (`CoreM`, as `mkSimpAttr`'s erase runs it): as
-/// [`erase`], the warning logged through CoreM's `logWarning`.
+/// [`erase`], the warning logged through CoreM's `logWarning`. Which one `d` loses ([`without`]), if any.
 pub(crate) fn erase_attr_m(
     core: &mut crate::core::rt::core_m::CoreM<'_>,
-    d: SimpTheorems,
+    d: &SimpTheorems,
     thm_id: &Origin,
-) -> crate::core::rt::core_m::CoreResult<SimpTheorems> {
-    let direct = is_lemma(&d, thm_id)
+) -> crate::core::rt::core_m::CoreResult<lean_types::Option<Origin>> {
+    let direct = is_lemma(d, thm_id)
         || match thm_id.view() {
             OriginView::Decl { decl_name, .. } => {
-                is_decl_to_unfold(&d, decl_name) || to_unfold_thms(&d).contains(decl_name)
+                is_decl_to_unfold(d, decl_name) || to_unfold_thms(d).contains(decl_name)
             }
             _ => false,
         };
     if direct {
-        return Ok(erase_core(d, thm_id));
+        return Ok(lean_types::Option::some(thm_id.clone()));
     }
     if let Some(o) = origin_converse(thm_id) {
-        if is_lemma(&d, &o) {
-            return Ok(erase_core(d, &o));
+        if is_lemma(d, &o) {
+            return Ok(lean_types::Option::some(o));
         }
     }
     let msg = m!(
@@ -1697,7 +1697,16 @@ pub(crate) fn erase_attr_m(
     lean_obj::closure::Closure::from_obj(act)
         .into_call(core, vec![])
         .map_err(lean_obj::Value::from_obj)?;
-    Ok(d)
+    Ok(lean_types::Option::none())
+}
+
+/// The state `s` of a set of simp lemmas without the one that `held` says, if any.
+pub(crate) fn without(held: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    match lean_types::Option::<Origin>::cast_ref(held).get() {
+        Some(o) => erase_core(SimpTheorems::from_obj(s), o).into_obj(),
+        None => s,
+    }
 }
 
 /// `SimpTheorems.addSimpEntry d e`.

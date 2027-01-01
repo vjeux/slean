@@ -1,5 +1,5 @@
 -- lsp-edits: module Gate
--- spec 043 FR12: a proof waits for a promise that a command below resolves. That one gets its turn, since a theorem's proof runs beside the commands below it. Whoever
+-- spec 043 FR12, FR39: a proof waits for a promise that a command below resolves. That one gets its turn, since a theorem's proof runs beside the commands below it. Whoever
 -- compares what the commands above it left waits for their proofs: this one's would never end.
 import Lean
 open Lean Elab Command Tactic

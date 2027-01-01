@@ -54,7 +54,7 @@ fn a_process_that_crashes_leaves_a_line() {
     );
     let deep = "partial def f (n : Nat) : Nat := f (n + 1) + 1\n#eval f 0\n";
     let (code, left) = run(deep);
-    assert_eq!(code, None, "a signal ends it");
+    assert_eq!(code, slean_test_env::ABORTED);
     assert!(left[0].contains("A.lean: stack overflow"), "{left:?}");
 
     assert_eq!(run("example : False := trivial\n"), (Some(1), vec![]));
@@ -461,7 +461,7 @@ fn a_process_on_another_toolchains_library_leaves_a_line() {
     let program = dir.0.join(program);
     let run = |sysroot: &Path| {
         let _ = std::fs::remove_file(&crashes);
-        let out = slean_test_env::tools::users_command(&program)
+        let out = slean_test_env::tools::users_program(&toolchain, &program)
             .env("SLEAN_INTERNAL_CRASHES", &crashes)
             .env("LEAN_SYSROOT", sysroot)
             .output()

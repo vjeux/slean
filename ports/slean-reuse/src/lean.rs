@@ -5,7 +5,6 @@
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
 use crate::fast::Changed;
-use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
@@ -24,7 +23,7 @@ use slean_base::names::{self, NameLit, Part};
 use slean_lean::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use slean_lean::env::extra_mod_uses::in_one_alone;
 use slean_lean::reuse::batch::with_stash;
-use slean_lean::reuse::kept::{BY_DECLARATION, COMPARED, CONST_KINDS, MOD_USES, RANGES, same};
+use slean_lean::reuse::kept::{BY_DECLARATION, CONST_KINDS, MOD_USES, RANGES, same};
 use slean_lean::reuse::shift::Moved;
 use slean_record::{CollectedCommand, ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
@@ -168,10 +167,6 @@ impl Commands {
     }
 }
 
-fn fingerprint(o: &Obj) -> Option<u128> {
-    Walk::new(COMPARED).closures().thunks().fingerprint(o)
-}
-
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax
 /// they hold (`variable` binders, `attribute` instances, compared by `Syntax.structEq`): an edit
 /// that only moves such syntax (a blank line before a `variable`) reaches later commands through
@@ -244,7 +239,8 @@ pub(super) fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
     // parameters, type).
     let val = |c: lean_obj::Ctor<'_>| c.field(0).ctor().map(|v| v.field(0).clone());
     match (val(o), val(n)) {
-        (Some(a), Some(b)) if fingerprint(&a).is_some() && fingerprint(&a) == fingerprint(&b) => {}
+        // (by the numbers' values: a statement can have one from 2^64 on)
+        (Some(a), Some(b)) if same(&a, &b) => {}
         _ => return Some(ConstPart::Interface),
     }
     (!same(old, new)).then_some(ConstPart::Body)
@@ -335,6 +331,9 @@ fn states_of(lit: NameLit, envs: [&LeanEnvironment; 2]) -> (Option<usize>, [[Opt
     (idx, [own, checked])
 }
 
+/// Why nothing is given back below an edit of the parser: every later command is parsed with the one that the edit leaves.
+pub const ANOTHER_PARSER: &str = "the edit changed the parser";
+
 /// What the edited command changed against the previous run: the constants it added (by part),
 /// the extension states it left, with the keys that differ in them where they're maps, and whether the later commands stand
 /// elsewhere (`moved`). `Err`
@@ -379,6 +378,7 @@ pub fn changes(
     };
     let (mut beyond_proofs, mut definition) = (None, None);
     let (mut ranges, mut maps, mut uses) = (Vec::new(), Vec::new(), None);
+    let mut parser = false;
     let (oenv, nenv) = (was.env, now.env);
     let mut parts = super::left::Parts::default();
     let compared = super::left::compared(before.env(), [oenv, nenv], &mut parts)?;
@@ -491,10 +491,7 @@ pub fn changes(
         let ext_n = lean_types::compat::env_ext_name(ext);
         // (an extension of a program's own may have the name of one of Lean's, but not its key)
         let is = |lit| ext_fp == keyed::ext_fp(&lean_types::names::of(lit));
-        // Every later command is parsed with the parser the edit leaves.
-        if is(PARSER) {
-            return Err("the edit changed the parser".into());
-        }
+        parser |= is(PARSER);
         changed
             .names
             .insert(ext_fp, lean_types::names::kept(&ext_n));
@@ -530,10 +527,8 @@ pub fn changes(
     }
     changed.branches = compared.branches;
     changed.const_set |= compared.reordered;
-    // (where a definition is another now, nothing is kept anyway)
-    if definition.is_none() {
-        changed.realized = super::left::kept_otherwise(before.env(), [oenv, nenv]);
-    }
+    changed.realized = super::left::kept_otherwise(before.env(), [oenv, nenv]);
+    changed.answers = super::answers::answers_changed(before.env(), [oenv, nenv]);
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
     Ok(Effects {
         changed,
@@ -546,6 +541,7 @@ pub fn changes(
         uses,
         beyond_proofs,
         definition,
+        parser,
     })
 }
 
@@ -554,6 +550,9 @@ impl Effects {
     pub fn in_the_way(&self, in_the_editor: bool) -> Option<String> {
         // (What a proof made on a branch of its own is in the kernel's environment, and nobody below has it on his: the editor's states get
         // it and lose it. A build writes all that's there into its file, in an order that isn't known here.)
+        if self.parser {
+            return Some(ANOTHER_PARSER.into());
+        }
         if self.own_set || (self.changed.const_set && !in_the_editor) {
             return Some("the set of constants or their order changed".into());
         }
@@ -633,6 +632,7 @@ impl Effects {
             uses,
             beyond_proofs: None,
             definition: None,
+            parser: false,
         })
     }
 }
@@ -665,6 +665,8 @@ pub struct Effects {
     pub beyond_proofs: Option<(String, ConstPart)>,
     /// The first of these that's no theorem.
     pub definition: Option<String>,
+    /// Whether the parser is another now, by which every later command is parsed.
+    pub parser: bool,
 }
 
 /// Whether a change to the extension `name` cannot change how a message prints: messages are
@@ -827,20 +829,31 @@ pub fn shows_positions(s: &str) -> bool {
 /// "_hygCtx"`, as (module, idx).
 pub type QuotContext = (names::Name, u64);
 
+/// The quotation context that the name `n` is, if it's one.
+pub fn quot_context(n: &Name) -> Option<QuotContext> {
+    use lean_types::init::prelude::NameView;
+    match n.view() {
+        NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
+            NameView::Num { pre, i } => i.to_u64().map(|i| (lean_types::names::kept(pre), i)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The name of the quotation context `i` of `module`.
+pub fn quot_context_name(module: &names::Name, i: u64) -> Name {
+    let context = Name::num(lean_types::names::object(module), Nat::from_u64(i));
+    Name::str(context, LString::new("_hygCtx"))
+}
+
 /// The quotation contexts a command state took (`usedQuotCtxts`); `Err` for a name of another
 /// shape.
 pub fn quot_contexts(s: &CmdState) -> Result<HashSet<QuotContext>, String> {
-    use lean_types::init::prelude::NameView;
     use slean_rt::containers::TreeSetExt;
     s.used_quot_ctxts().foldl(Ok(HashSet::new()), |acc, n| {
         let mut acc = acc?;
-        let ctx = match n.view() {
-            NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
-                NameView::Num { pre, i } => i.to_u64().map(|i| (lean_types::names::kept(pre), i)),
-                _ => None,
-            },
-            _ => None,
-        };
+        let ctx = quot_context(n);
         acc.insert(ctx.ok_or_else(|| format!("quotation context {}", n))?);
         Ok(acc)
     })
@@ -864,9 +877,13 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
 
 /// Whether two states of the extension `ext` have the same content. Of a map by names that's what is under each: one that an edit was put into has them in another tree than one that a run made name
 /// by name, and nobody can tell that.
-pub(super) fn same_state(ext: Fp, [a, b]: [&Obj; 2]) -> bool {
-    let by_name = || declarations_changed(ext, a, b).is_some_and(|all| all.is_empty());
-    same(a, b) || is_a_name_map(ext) && by_name()
+fn same_state(ext: Fp, [a, b]: [&Obj; 2]) -> bool {
+    same(a, b) || same_by_name(ext, [a, b])
+}
+
+/// Whether they're such maps, with the same under each name.
+pub(super) fn same_by_name(ext: Fp, [a, b]: [&Obj; 2]) -> bool {
+    is_a_name_map(ext) && declarations_changed(ext, a, b).is_some_and(|all| all.is_empty())
 }
 
 /// Whether all of the state of `ext`, one of [`BY_DECLARATION`], is a map or a set by the name.
