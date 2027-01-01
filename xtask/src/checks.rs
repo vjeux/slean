@@ -171,7 +171,7 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 12, Merge),
     ),
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),
-    ("oracle registers", Full(Lean, 6, Cycle)),
+    ("oracle registers", Full(Lean, 2, Cycle)),
     ("oracle lcnf --slean {lean}", Full(Lean, 1, Cycle)),
     ("oracle library --slean {lean}", Full(Lean, 1, Cycle)),
     (
@@ -1076,7 +1076,7 @@ const SECONDS: &[(&str, u64)] = &[
     // (where a proof changes that these are built from)
     ("oracle ir-ownership", 150),
     ("oracle lcnf", 30),
-    ("oracle registers", 200),
+    ("oracle registers", 120),
     // (of six crates that the commits change, compiled while the toolchain is being built)
     ("crate-tests", 165),
     ("crate-tests xtask", 35),

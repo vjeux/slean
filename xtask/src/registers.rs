@@ -28,20 +28,21 @@ struct Proof {
     checks: &'static [Checked],
 }
 
+/// What is compiled: a name, how (`slean-ir lower`), and the platform of an object file (`None`: this one's).
+type Run = (&'static str, &'static str, Option<&'static str>);
+
 struct Checked {
     /// The area of `SLEAN_LOG` that has its functions, which the proof's `tie` is given first.
     area: &'static str,
-    /// What is compiled: a name, how (`slean-ir lower`), and the platform of an object file (`None`: this one's).
-    runs: &'static [(&'static str, &'static str, Option<&'static str>)],
+    runs: &'static [Run],
     /// The kinds of faults that must be in each run and be refused; those of an x86-64 processor's.
     faults: (&'static [&'static str], &'static [&'static str]),
 }
 
-const LINUX: (&str, &str, Option<&str>) = ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu"));
-const LINUX_ARM: (&str, &str, Option<&str>) =
-    ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu"));
-const IN_TIME: (&str, &str, Option<&str>) = ("just in time", "jit", None);
-const QUICK: (&str, &str, Option<&str>) = ("just in time, quick", "quick", None);
+const LINUX: Run = ("Linux x86-64", "exe", Some("x86_64-unknown-linux-gnu"));
+const LINUX_ARM: Run = ("Linux ARM64", "exe", Some("aarch64-unknown-linux-gnu"));
+const IN_TIME: Run = ("just in time", "jit", None);
+const QUICK: Run = ("just in time, quick", "quick", None);
 
 const REGISTERS: Checked = Checked {
     area: "registers",
@@ -244,19 +245,49 @@ pub fn run(stock: &Path) -> Result<(), String> {
     if code != 0 {
         return Err(format!("building slean-ir failed:\n{said}"));
     }
-    let slean_ir = target.join("release").join("slean-ir");
-    for proof in &PROOFS {
-        proof.run(stock, &slean_ir, &root, &dir.join(proof.dir))?;
+    let slean_ir = &target.join("release").join("slean-ir");
+    let built = t0.elapsed().as_secs_f64();
+    let proofs = PROOFS.par_iter();
+    let proofs = proofs.map(|p| p.build(stock, &root, &dir.join(p.dir)));
+    let proofs: Vec<String> = proofs.collect::<Result<_, _>>()?;
+    println!("slean-ir: built ({built:.0} s)\n{}", proofs.join("\n"));
+    // (each compiles `Init` on one processor, for one platform and one check: one after the other they were six minutes, and a landing has five)
+    let mut jobs: Vec<Job> = Vec::new();
+    for (name, platform) in places::RUNS {
+        let dir = dir.join(format!("places-{platform}"));
+        jobs.push(Box::new(move || {
+            places::run(name, platform, stock, slean_ir, &dir)
+        }));
     }
-    places::run(stock, &slean_ir, &dir)?;
+    for proof in &PROOFS {
+        for check in proof.checks {
+            for &of in check.runs {
+                let dir = dir.join(proof.dir);
+                jobs.push(Box::new(move || check.run(of, stock, slean_ir, &dir)));
+            }
+        }
+    }
+    let said: Vec<String> = (jobs.par_iter())
+        .map(|job| timed(job))
+        .collect::<Result<_, _>>()?;
+    println!("{}", said.join("\n"));
     let _ = std::fs::remove_dir_all(&dir);
     println!("registers: OK in {:.0} s", t0.elapsed().as_secs_f64());
     Ok(())
 }
 
+/// One thing of those that are asked side by side, in a directory of its own, which says what it found.
+type Job<'a> = Box<dyn Fn() -> Result<String, String> + Send + Sync + 'a>;
+
+/// What `job` says, and how long it took beside the others.
+fn timed(job: &Job) -> Result<String, String> {
+    let t0 = Instant::now();
+    Ok(format!("{} ({:.0} s)", job()?, t0.elapsed().as_secs_f64()))
+}
+
 impl Proof {
-    /// Holds the checks of `slean_ir` to the proved ones, in the directory `dir`.
-    fn run(&self, stock: &Path, slean_ir: &Path, root: &Path, dir: &Path) -> Result<(), String> {
+    /// Builds the proved checks in the directory `dir` by stock Lean, with their proofs.
+    fn build(&self, stock: &Path, root: &Path, dir: &Path) -> Result<String, String> {
         let t0 = Instant::now();
         let proof = self.dir;
         let out = crate::ir_ownership::build_proofs(&root.join("proofs").join(proof), stock, dir)?;
@@ -267,67 +298,64 @@ impl Proof {
                 "{proof}: {proved} theorems with their axioms, not {all}:\n{out}"
             ));
         }
-        println!(
+        Ok(format!(
             "{proof}: the proof holds, on Lean's three axioms ({:.0} s)",
             t0.elapsed().as_secs_f64()
-        );
-        let tie = dir.join(".lake").join("build").join("bin").join("tie");
-        self.checks
-            .iter()
-            .try_for_each(|c| c.run(stock, slean_ir, &tie, dir))
+        ))
     }
 }
 
 impl Checked {
-    /// Holds the check of `slean_ir` to the proved one, by `tie`, in the directory `dir`.
-    fn run(&self, stock: &Path, slean_ir: &Path, tie: &Path, dir: &Path) -> Result<(), String> {
-        let check = self.area;
-        for &(name, how, platform) in self.runs {
-            let log = dir.join("functions.log");
-            let _ = std::fs::remove_file(&log);
-            let mut cmd = Command::new(slean_ir);
-            cmd.args(["lower", how, "Init"])
-                .env("LEAN_SYSROOT", stock)
-                .env("SLEAN_LOG", format!("{check}={}", log.display()));
-            cmd.env_remove(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name);
-            if let Some(p) = platform {
-                cmd.env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, p);
-            }
-            let failed =
-                |e: String| format!("{check}: {name}: FAILED ({} kept): {e}", dir.display());
-            let (code, said) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
-            if code != 0 {
-                return Err(failed(format!("slean-ir lower ended with {code}:\n{said}")));
-            }
-            let file = |k: usize| dir.join(format!("part-{k}"));
-            let made = (0..PARTS).map(|k| std::fs::File::create(file(k)).map(BufWriter::new));
-            let mut parts = made
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|e| e.to_string())?;
-            let read =
-                std::fs::File::open(&log).map_err(|e| failed(format!("{}: {e}", log.display())))?;
-            let counted = count(BufReader::new(read), &mut parts).map_err(failed)?;
-            drop(parts);
-            has_faults(self, name, &counted).map_err(failed)?;
-            let one = |k: usize| -> Result<usize, String> {
-                let mut cmd = Command::new(tie);
-                cmd.arg(check).arg(file(k));
-                let log: PathBuf = file(k).with_extension("log");
-                let (_, said) = run_capture(cmd, &log, LIMIT, true)?;
-                agreed(&said)
-            };
-            let asked = (0..PARTS)
-                .into_par_iter()
-                .map(one)
-                .collect::<Result<Vec<_>, _>>();
-            let asked: usize = asked.map_err(failed)?.iter().sum();
-            println!(
-                "{check}: {name}: {} functions right; {} copies that go wrong refused; the proved check says the same of {asked}",
-                counted.compiled,
-                counted.refused.values().sum::<usize>()
-            );
+    /// Holds the check of `slean_ir` to the proved one, which its proof built in the directory `proof`, for one platform.
+    fn run(&self, of: Run, stock: &Path, slean_ir: &Path, proof: &Path) -> Result<String, String> {
+        let (check, (name, how, platform)) = (self.area, of);
+        // (`SLEAN_LOG` has commas between its areas, so no name with one)
+        let dir = proof.join(format!("{check}-{how}-{}", platform.unwrap_or("here")));
+        let failed = |e: String| format!("{check}: {name}: FAILED ({} kept): {e}", dir.display());
+        std::fs::create_dir_all(&dir).map_err(|e| failed(e.to_string()))?;
+        let log = dir.join("functions.log");
+        let mut cmd = Command::new(slean_ir);
+        cmd.args(["lower", how, "Init"])
+            .env("LEAN_SYSROOT", stock)
+            .env("SLEAN_LOG", format!("{check}={}", log.display()));
+        cmd.env_remove(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name);
+        if let Some(p) = platform {
+            cmd.env(slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name, p);
         }
-        Ok(())
+        let (code, said) = run_capture(cmd, &dir.join("lower.log"), LIMIT, false)?;
+        if code != 0 {
+            return Err(failed(format!("slean-ir lower ended with {code}:\n{said}")));
+        }
+        let file = |k: usize| dir.join(format!("part-{k}"));
+        let made = (0..PARTS).map(|k| std::fs::File::create(file(k)).map(BufWriter::new));
+        let mut parts = made
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        let read =
+            std::fs::File::open(&log).map_err(|e| failed(format!("{}: {e}", log.display())))?;
+        let counted = count(BufReader::new(read), &mut parts).map_err(failed)?;
+        drop(parts);
+        has_faults(self, name, &counted).map_err(failed)?;
+        let tie = proof.join(".lake").join("build").join("bin").join("tie");
+        let one = |k: usize| -> Result<usize, String> {
+            let mut cmd = Command::new(&tie);
+            cmd.arg(check).arg(file(k));
+            let log: PathBuf = file(k).with_extension("log");
+            let (_, said) = run_capture(cmd, &log, LIMIT, true)?;
+            agreed(&said)
+        };
+        let asked = (0..PARTS)
+            .into_par_iter()
+            .map(one)
+            .collect::<Result<Vec<_>, _>>();
+        let asked: usize = asked.map_err(failed)?.iter().sum();
+        // (the logs of all of them are some GiB)
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(format!(
+            "{check}: {name}: {} functions right; {} copies that go wrong refused; the proved check says the same of {asked}",
+            counted.compiled,
+            counted.refused.values().sum::<usize>()
+        ))
     }
 }
 
