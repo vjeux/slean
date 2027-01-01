@@ -120,7 +120,9 @@ impl First {
                 continue;
             };
             let anothers = place.filter(|place| place.of != file.number);
-            if let Some(place) = anothers.filter(|_| !symbol.shared) {
+            // (One is a copy of the other where both say that whoever has the name has the same. An inline function gives way to one that isn't as well, and isn't a copy of that.)
+            let is_another = |place: &Place| !(symbol.shared && place.shared);
+            if let Some(place) = anothers.filter(is_another) {
                 // Another file's goes before its own, and is another thing.
                 all.extend(self.with(&place));
                 continue;

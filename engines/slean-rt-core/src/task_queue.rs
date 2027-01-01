@@ -209,19 +209,28 @@ struct Moves {
     /// One has come to rest and kept its place, and was woken from that ([`Queue::rests`], [`Queue::wakes`]).
     fell: AtomicI64,
     woke: AtomicI64,
+    /// One that goes on asks in vain, and doesn't any more ([`Queue::asks_in_vain`], [`Queue::has_an_answer`]).
+    in_vain: AtomicI64,
+    answered: AtomicI64,
 }
 
 /// A thread that asks whether anybody goes on ([`Queue::asks`]).
 pub(crate) struct Asker {
     thread: std::thread::Thread,
-    /// Nobody did. (From then on it counts as one that goes on itself, until it's through with that.)
+    /// Nobody did. (From then on he counts as one that goes on himself, until he's through with that.)
     pub(crate) is_told: AtomicBool,
+    /// He's told only if a task has come to rest after this many did: what was so by then he knows.
+    after: Option<u64>,
+    /// How many had as he was told.
+    at: AtomicU64,
 }
 
-/// Who asks whether any of a queue's tasks goes on ([`Queue::asks`]), and how many do.
+/// Who asks whether any of a queue's tasks goes on ([`Queue::asks`]), and how many do, with those that will ask again ([`Queue::counts_rests`]).
 #[derive(Default)]
 struct Askers {
     many: AtomicUsize,
+    /// How often a task has come to rest while there were any ([`Queue::has_come_to_rest`]).
+    rests: AtomicU64,
     all: Mutex<Vec<Arc<Asker>>>,
 }
 
@@ -483,8 +492,19 @@ impl Queue {
         self.counted().unwrap_or_else(had).max(0) as usize
     }
 
-    /// How many of its tasks go on, as it is now: those that are queued or have a place, with those that waited and are about to go on, and without those that rest ([`Queue::rests`]).
+    /// How many of its tasks go on, as it is now: those that are queued or have a place, with those that waited and are about to go on, and without those that rest ([`Queue::rests`]) or ask in vain
+    /// ([`Queue::asks_in_vain`]).
     pub(crate) fn busy(&self) -> usize {
+        self.goes_by(|rest, in_vain| rest + in_vain)
+    }
+
+    /// The same with those that ask in vain: they sleep or compute, and end by themselves, for all that's known.
+    pub(crate) fn at_work(&self) -> usize {
+        self.goes_by(|rest, _| rest)
+    }
+
+    /// How many of them are queued or have a place.
+    fn has_begun_or_will(&self) -> i64 {
         // (not [`Queue::tasks`]: whoever has the lock may only look, and others have ended since it was given back last)
         let with_the_lock = || {
             let l = self.opens();
@@ -492,26 +512,23 @@ impl Queue {
             self.closes(l);
             n
         };
-        self.goes_by(|| self.counted().unwrap_or_else(with_the_lock))
+        self.counted().unwrap_or_else(with_the_lock)
     }
 
-    /// How many of its tasks go on, where `tasks` says how many are queued or have a place. It's never fewer: whoever has another one go on says so while he still counts himself (`told`, `woke`), and
-    /// one that takes its place back is off `told` only once it has that. So where neither of the two went up from the first look to the last one, none is missed. One that comes to rest meanwhile
-    /// may be counted all the same: it looks itself after that ([`Queue::looks`]).
-    fn goes_by(&self, tasks: impl Fn() -> i64) -> usize {
-        let Moves {
-            told: tells,
-            went_on,
-            fell,
-            woke: wakes,
-        } = &self.moves.0;
+    /// How many of its tasks go on, where `less` says how many of those that are queued or have a place don't, by how many rest and how many ask in vain. It's never fewer: whoever has another one go on says
+    /// so while he still counts himself (`told`, `woke`), one that has an answer says so as it goes on, and one that takes its place back is off `told` only once it has that. So where none of the three went up
+    /// from the first look to the last one, none is missed. One that comes to rest meanwhile may be counted all the same: it looks itself after that ([`Queue::looks`]).
+    fn goes_by(&self, less: fn(i64, i64) -> i64) -> usize {
+        let m = &self.moves.0;
+        let let_on = || [&m.told, &m.woke, &m.answered].map(|n| n.load(SC));
         loop {
-            let (told, woke) = (tells.load(SC), wakes.load(SC));
-            let on_their_way = told - went_on.load(SC);
-            let rest = fell.load(SC) - woke;
-            let n = tasks();
-            if (tells.load(SC), wakes.load(SC)) == (told, woke) {
-                return (n + on_their_way - rest).max(0) as usize;
+            let before = let_on();
+            let [told, woke, answered] = before;
+            let on_their_way = told - m.went_on.load(SC);
+            let less = less(m.fell.load(SC) - woke, m.in_vain.load(SC) - answered);
+            let n = self.has_begun_or_will();
+            if let_on() == before {
+                return (n + on_their_way - less).max(0) as usize;
             }
         }
     }
@@ -529,13 +546,13 @@ impl Queue {
     /// One that went on without a place does so no longer: it's over, or counted in the queue from before that.
     pub(crate) fn is_through(&self) {
         self.has_gone_on();
-        self.looks();
+        self.has_come_to_rest();
     }
 
     /// One of its tasks sleeps until another one wakes it, and keeps its place.
     pub(crate) fn rests(&self) {
         self.moves.0.fell.fetch_add(1, SC);
-        self.looks();
+        self.has_come_to_rest();
     }
 
     /// That one is woken: said once for each [`Queue::rests`], before whoever wakes it is counted out, and maybe before it sleeps.
@@ -543,13 +560,32 @@ impl Queue {
         self.moves.0.woke.fetch_add(1, SC);
     }
 
+    /// One of its tasks goes on, and asks in vain for what another one may change ([`crate::task::asks_in_vain`]).
+    pub(crate) fn asks_in_vain(&self) {
+        self.moves.0.in_vain.fetch_add(1, SC);
+        self.has_come_to_rest();
+    }
+
+    /// It does so no longer.
+    pub(crate) fn has_an_answer(&self) {
+        self.moves.0.answered.fetch_add(1, SC);
+    }
+
     /// spec 010 FR128: `f`, given the calling thread as one who is told as soon as none of its tasks goes on: none is queued, and each that has begun has ended or sleeps until another one wakes it.
     /// Nobody looks from time to time: whoever comes to rest looks if somebody asks. (He counts himself out and then looks for those who ask, and who asks says so and then counts: so one of the
     /// two sees the other.)
-    pub(crate) fn asks<R>(&self, f: impl FnOnce(&Asker) -> R) -> R {
+    ///
+    /// With `after`, what's so already doesn't count: he's told once a task has come to rest after so many did, and none goes on then. Beside `f`'s answer: how many had as he was told, if he was.
+    pub(crate) fn asks<R>(
+        &self,
+        after: Option<u64>,
+        f: impl FnOnce(&Asker) -> R,
+    ) -> (R, Option<u64>) {
         let me = Arc::new(Asker {
             thread: std::thread::current(),
             is_told: AtomicBool::new(false),
+            after,
+            at: AtomicU64::new(0),
         });
         lock(&self.askers.0.all).push(me.clone());
         self.askers.0.many.fetch_add(1, SC);
@@ -557,25 +593,52 @@ impl Queue {
         let r = f(&me);
         self.askers.0.many.fetch_sub(1, SC);
         lock(&self.askers.0.all).retain(|a| !Arc::ptr_eq(a, &me));
-        if me.is_told.load(SC) {
-            // (it may be no task's, and another one may have asked meanwhile)
-            self.is_through();
+        let is_told = me.is_told.load(SC);
+        if is_told {
+            // (it may be no task's, and another one may have asked meanwhile. No task has come to rest by that.)
+            self.has_gone_on();
+            self.looks();
         }
-        r
+        (r, is_told.then(|| me.at.load(SC)))
     }
 
-    /// One of its tasks has ended, has come to rest, or died in the queue, or its session has ended: those who ask are told if none goes on now. (Once its session has ended none does for anybody.)
-    pub(crate) fn looks(&self) {
+    /// From now on, until [`Queue::counts_no_rests`], it's counted how often a task comes to rest: for who asks again and again ([`Queue::asks`]), so that he hears of each that did between two times.
+    pub(crate) fn counts_rests(&self) {
+        self.askers.0.many.fetch_add(1, SC);
+    }
+
+    pub(crate) fn counts_no_rests(&self) {
+        self.askers.0.many.fetch_sub(1, SC);
+    }
+
+    /// One of its tasks has ended, has come to rest, or died in the queue: those who ask are told if none goes on now.
+    pub(crate) fn has_come_to_rest(&self) {
+        if self.askers.0.many.load(SC) > 0 {
+            // (after it was counted out: whoever finds that nobody goes on, and not this, leaves it to this thread)
+            self.askers.0.rests.fetch_add(1, SC);
+            self.looks();
+        }
+    }
+
+    /// Those who ask are told if none of its tasks goes on now. (Once its session has ended none does for anybody.)
+    fn looks(&self) {
         let nobody = || self.is_left() || self.busy() == 0;
         if self.askers.0.many.load(SC) == 0 || !nobody() {
             return;
         }
         // (and once more, now that nobody else begins to ask: whoever has asked since then hears of what's so by now)
         let askers = lock(&self.askers.0.all);
+        // (read before that: one that comes to rest meanwhile counts for the next time, too)
+        let rests = self.askers.0.rests.load(SC);
         if nobody() {
-            for asker in askers.iter().filter(|a| !a.is_told.load(SC)) {
+            let hears = |a: &&Arc<Asker>| {
+                let is_new = self.is_left() || a.after.is_none_or(|n| rests > n);
+                is_new && !a.is_told.load(SC)
+            };
+            for asker in askers.iter().filter(hears) {
                 // (he goes on from now on, whatever he is, and may say that he's through with it as soon as he knows)
                 self.goes_on();
+                asker.at.store(rests, SC);
                 asker.is_told.store(true, SC);
                 asker.thread.unpark();
             }
@@ -813,7 +876,7 @@ impl Queue {
 
     pub(crate) fn begins_to_wait(self: &Arc<Queue>, pool: &Pool) {
         self.hands(pool, &Hands::default(), How::Waits, || ());
-        self.looks();
+        self.has_come_to_rest();
     }
 
     pub(crate) fn wait_is_over(&self) {
@@ -920,7 +983,7 @@ mod tests {
         queue.closes(queue.opens());
         (0..2).for_each(|_| queue.begins_at_once(0, How::Ends).expect("closed"));
         assert_eq!((queue.had.load(SC), queue.busy()), (3, 1));
-        queue.asks(|me| {
+        queue.asks(None, |me| {
             assert!(!me.is_told.load(SC), "one goes on");
             let looks = queue.opens();
             let its = queue.clone();

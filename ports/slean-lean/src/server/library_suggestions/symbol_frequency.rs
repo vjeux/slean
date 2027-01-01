@@ -61,12 +61,13 @@ fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R
     let result = lean_types::externs::init::system::promise::new::<LOption<LOption<Obj>>>();
     // The callbacks run on other threads: what they capture is marked multi-threaded first.
     let r1 = Shared::new(result.clone());
-    slean_init::system::init::system::cancel_token::on_set(
-        &tk,
-        base_io(move || {
-            lean_types::externs::init::system::promise::resolve(LOption::none(), r1.get());
-        }),
-    );
+    let told = base_io(move || {
+        lean_types::externs::init::system::promise::resolve(LOption::none(), r1.get());
+    });
+    // (spec 043 FR12: that waits for as long as anybody has the command, and holds nothing of its recording)
+    slean_record::unrecorded(|| {
+        slean_init::system::init::system::cancel_token::on_set(&tk, told);
+    });
     let r2 = Shared::new(result.clone());
     let k = crate::server::support::closure_fn(2, move |a| {
         lean_types::externs::init::system::promise::resolve(

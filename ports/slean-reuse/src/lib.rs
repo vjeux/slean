@@ -27,6 +27,7 @@ pub fn install() {
         reset,
         arm,
         try_splice,
+        left,
         save_allowed,
         encode,
         ilean_shift,

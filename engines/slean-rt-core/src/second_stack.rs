@@ -55,6 +55,7 @@ fn note() -> PutBack {
         PutBack::only_if(move || session == crate::session::bound_session_id()),
         crate::runs::noted::note(),
         crate::task::note(),
+        crate::task_context::note(),
         crate::task_reads::note(),
         crate::observe::note(),
         crate::time_task::note(),

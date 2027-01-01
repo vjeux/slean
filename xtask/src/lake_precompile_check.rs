@@ -1009,7 +1009,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         declined.extend(
             mine.err
                 .lines()
-                .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("its setup loads "))
                 .map(String::from),
         );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;

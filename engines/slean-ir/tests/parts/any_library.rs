@@ -1,7 +1,7 @@
 //! Random C++ libraries in parts (spec 035 FR51): a program with what it uses of one within it says what the program says that the host's linker makes of the same object files in an archive, and
 //! has what each file does before `main` that its code asks for by name. (By the session that read the parts. Whoever changes the rule, `parts/first.rs`, takes some thousand for [`MANY`] once.)
 
-use super::{Dir, library, run, taken};
+use super::{Dir, bare, library, run, taken};
 use object::read::{Object as _, ObjectSection as _, ObjectSymbol as _};
 use slean_base::random::Random;
 use slean_base::sync::Mutex;
@@ -203,64 +203,149 @@ fn text(by: &mut Random, file: usize, files: usize, has: &[Has], functions: &[Fu
     s
 }
 
+/// Something in a file that a linker takes or leaves by itself, by its section and where it begins there. On Linux that's a section: each function and each variable has one. On macOS it's what begins at a
+/// name.
+type Thing = (usize, u64);
+
+/// An object file, and where its things begin.
+struct Parsed<'a> {
+    file: object::File<'a>,
+    begins: BTreeSet<Thing>,
+    /// What belongs to a function though that doesn't refer to it: its table for what's thrown there.
+    beside: BTreeMap<Thing, Vec<Thing>>,
+}
+
+impl<'a> Parsed<'a> {
+    fn of(data: &'a [u8]) -> Parsed<'a> {
+        let file = object::File::parse(data).unwrap();
+        let sections = file.sections().map(|s| (s.index().0, s.address()));
+        let mut begins: BTreeSet<Thing> = sections.collect();
+        if cfg!(target_os = "macos") {
+            let named = file.symbols();
+            begins.extend(named.filter_map(|s| Some((s.section_index()?.0, s.address()))));
+        }
+        let mut made = Parsed {
+            file,
+            begins,
+            beside: BTreeMap::new(),
+        };
+        made.beside = match cfg!(target_os = "macos") {
+            true => made.by_lines(),
+            false => made.by_names(),
+        };
+        made
+    }
+
+    /// Of the sections' names: a function's table has the function's.
+    fn by_names(&self) -> BTreeMap<Thing, Vec<Thing>> {
+        let sections = self.file.sections();
+        let sections: BTreeMap<&str, usize> =
+            sections.map(|s| (s.name().unwrap(), s.index().0)).collect();
+        let table = |(name, at): (&&str, &usize)| {
+            let of = name.strip_prefix(".text.")?;
+            let table = sections.get(&*format!(".gcc_except_table.{of}"))?;
+            Some(((*at, 0), vec![(*table, 0)]))
+        };
+        sections.iter().filter_map(table).collect()
+    }
+
+    /// Of the unwinder's lines, each of 32 bytes: the function at its begin, and its table 24 bytes behind that.
+    fn by_lines(&self) -> BTreeMap<Thing, Vec<Thing>> {
+        let mut all = BTreeMap::new();
+        for s in self.file.sections() {
+            if s.name().unwrap() != "__compact_unwind" {
+                continue;
+            }
+            let data = s.data().unwrap();
+            let mut leads = BTreeMap::new();
+            for (at, relocation) in s.relocations() {
+                let there = data[at as usize..][..8].try_into().unwrap();
+                let there = u64::from_le_bytes(there);
+                let to = match relocation.target() {
+                    object::RelocationTarget::Symbol(s) => {
+                        let s = self.file.symbol_by_index(s).unwrap();
+                        s.section_index()
+                            .map(|of| self.thing(of.0, s.address() + there))
+                    }
+                    object::RelocationTarget::Section(of) => Some(self.thing(of.0, there)),
+                    _ => None,
+                };
+                leads.extend(to.map(|to| (at, to)));
+            }
+            for (at, function) in leads.iter().filter(|(at, _)| **at % 32 == 0) {
+                let table = leads.get(&(at + 24)).copied();
+                all.insert(*function, table.into_iter().collect());
+            }
+        }
+        all
+    }
+
+    /// What's at the address `at` of the section `of`.
+    fn thing(&self, of: usize, at: u64) -> Thing {
+        *self.begins.range(..=(of, at)).next_back().unwrap()
+    }
+
+    /// The symbols that `thing` refers to. (What goes by a place alone is a text or a number.)
+    fn asks(&self, thing: Thing) -> Vec<object::Symbol<'a, '_>> {
+        let of = object::SectionIndex(thing.0);
+        let section = self.file.section_by_index(of).unwrap();
+        let its = section.relocations().filter(|(at, _)| {
+            // (on macOS counted from the section's begin, and a thing's address isn't)
+            self.thing(thing.0, section.address() + at) == thing
+        });
+        let named = its.filter_map(|(_, relocation)| match relocation.target() {
+            object::RelocationTarget::Symbol(s) => Some(self.file.symbol_by_index(s).unwrap()),
+            _ => None,
+        });
+        named.collect()
+    }
+
+    /// What it does before `main`.
+    fn first(&self) -> Vec<Thing> {
+        let is = |name: &str| name.starts_with(".init_array") || name == "__mod_init_func";
+        let sections = self.file.sections().filter(|s| is(s.name().unwrap()));
+        let sections: BTreeSet<usize> = sections.map(|s| s.index().0).collect();
+        let its = self.begins.iter().filter(|(of, _)| sections.contains(of));
+        its.copied().collect()
+    }
+}
+
 /// The files that the code which `wanted` reach asks for, each by its first name's: what's in a file itself is that one's, and so is what a function of its own asks for where another file's stands for
 /// it. By the object files alone.
 fn asked_for(files: &[PathBuf], wanted: &[&str]) -> BTreeSet<usize> {
     let data: Vec<Vec<u8>> = files.iter().map(|f| std::fs::read(f).unwrap()).collect();
-    let parsed = data.iter().map(|d| object::File::parse(&**d).unwrap());
-    let objects: Vec<object::File<'_>> = parsed.collect();
-    let (mut defined, mut tables) = (BTreeMap::new(), Vec::new());
+    let objects: Vec<Parsed<'_>> = data.iter().map(|d| Parsed::of(d)).collect();
+    let mut defined = BTreeMap::new();
     for (f, o) in objects.iter().enumerate() {
-        for s in o.symbols().filter(|s| s.is_global()) {
+        for s in o.file.symbols().filter(|s| s.is_global()) {
             if let Some(of) = s.section_index() {
-                defined.entry(s.name().unwrap()).or_insert((f, of.0));
+                let its = (f, o.thing(of.0, s.address()));
+                defined.entry(bare(s.name().unwrap())).or_insert(its);
             }
         }
-        // (a function's table for what's thrown there, which goes by its name)
-        let sections = o.sections().map(|s| (s.name().unwrap(), s.index().0));
-        let sections: BTreeMap<&str, usize> = sections.collect();
-        let table = |(name, at): (&&str, &usize)| {
-            let of = name.strip_prefix(".text.")?;
-            let table = sections.get(&*format!(".gcc_except_table.{of}"))?;
-            Some((*at, *table))
-        };
-        tables.push(
-            sections
-                .iter()
-                .filter_map(table)
-                .collect::<BTreeMap<_, _>>(),
-        );
     }
     let (mut all, mut seen) = (BTreeSet::new(), BTreeSet::new());
-    let mut next: Vec<(usize, usize, bool)> = Vec::new();
+    let mut next: Vec<(usize, Thing, bool)> = Vec::new();
     for name in wanted {
-        let (f, of) = defined[*name];
-        next.push((f, of, true));
+        let (f, its) = defined[*name];
+        next.push((f, its, true));
     }
-    while let Some((f, of, by_name)) = next.pop() {
+    while let Some((f, thing, by_name)) = next.pop() {
+        let of = &objects[f];
         if by_name && all.insert(f) {
-            let first = objects[f]
-                .sections()
-                .filter(|s| s.name().unwrap().starts_with(".init_array"));
-            next.extend(first.map(|s| (f, s.index().0, false)));
+            next.extend(of.first().into_iter().map(|its| (f, its, false)));
         }
-        if !seen.insert((f, of)) {
+        if !seen.insert((f, thing)) {
             continue;
         }
-        next.extend(tables[f].get(&of).map(|table| (f, *table, false)));
-        let section = objects[f]
-            .section_by_index(object::SectionIndex(of))
-            .unwrap();
-        for (_, relocation) in section.relocations() {
-            let object::RelocationTarget::Symbol(s) = relocation.target() else {
-                continue;
-            };
-            let s = objects[f].symbol_by_index(s).unwrap();
+        let beside = of.beside.get(&thing).into_iter().flatten();
+        next.extend(beside.map(|table| (f, *table, false)));
+        for s in of.asks(thing) {
             next.extend(match s.section_index() {
-                Some(own) => Some((f, own.0, false)),
+                Some(own) => Some((f, of.thing(own.0, s.address()), false)),
                 None => defined
-                    .get(s.name().unwrap())
-                    .map(|(f, of)| (*f, *of, true)),
+                    .get(bare(s.name().unwrap()))
+                    .map(|(f, its)| (*f, *its, true)),
             });
         }
     }

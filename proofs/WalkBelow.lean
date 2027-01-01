@@ -21,8 +21,8 @@ the same whether Lake has it from the snapshot of the store that it takes first,
 
 | here | in the code | as read |
 |---|---|---|
-| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `943cd3ec` |
-| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `40ee511d` |
+| `flatStep`, but for the map | `ports/slean-lake/src/build/below.rs` `visit_below` | `52de4f53` |
+| `flatStep`'s map: `putAll` | `ports/slean-lake/src/build/below.rs` `trans_import_arts` | `47ba3a9e` |
 | `firsts` | `ports/slean-lake/src/build/below.rs` `packs_below` | `58484d7f` |
 | the same: the pack of a module's files | `ports/slean-lake/src/build/below.rs` `Below::rows` | `26861395` |
 | `pushes` | `ports/slean-lake/src/build/below.rs` `Walk::enqueue` | `ba374190` |
@@ -33,7 +33,7 @@ the same whether Lake has it from the snapshot of the store that it takes first,
 | `numbered` | `ports/slean-lake/src/build/below.rs` `Table::imports` | `fdcaa560` |
 | the table is one build's | `ports/slean-lake/src/build/fetch.rs` `kept_in` | `c0b72423` |
 | which jobs are asked | `ports/slean-lake/src/build/module_imports.rs` `from_here` | `f1934615` |
-| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `81bf6721` |
+| what the setup's walk begins with | `ports/slean-lake/src/build/module_imports.rs` `module_setup` | `68b8c2b5` |
 | the same, without a setup | `ports/slean-lake/src/build/module_imports.rs` `packs_below` | `c13cbcb2` |
 -/
 

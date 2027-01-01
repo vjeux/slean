@@ -13,9 +13,9 @@ use slean_rt_core::mutex::*;
 use slean_rt_core::reporting::Reporting;
 use slean_rt_core::session::Session;
 use slean_rt_core::task::{
-    blocking, ends_if_nobody_goes_on, lean_init_task_manager_using, lean_io_get_task_state_core,
-    lean_io_promise_new, lean_io_promise_resolve, lean_io_wait_any, lean_task_map_core,
-    lean_task_spawn_core,
+    asks_in_vain, blocking, does_anybody_go_on, ends_if_nobody_goes_on, has_an_answer,
+    lean_init_task_manager_using, lean_io_get_task_state_core, lean_io_promise_new,
+    lean_io_promise_resolve, lean_io_wait_any, lean_task_map_core, lean_task_spawn_core,
 };
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
@@ -232,9 +232,152 @@ fn who_asks_is_told_once_nobody_goes_on() {
         }
     }
     one_after_the_other(&reporting);
+    who_asks_in_vain_is_at_rest(&reporting);
+    it_waits_for_the_next_rest(&reporting);
     a_session_ends();
     many_come_to_rest_at_once(&reporting);
 }
+
+/// What a task that looks for it waits for; and that it has seen it.
+static IS_THERE: AtomicBool = AtomicBool::new(false);
+static HAS_SEEN: AtomicBool = AtomicBool::new(false);
+
+/// It looks again and again until that's there, and says at each turn that it asks in vain. It sleeps in between, where `how` is odd. Then it has an answer, or has run a task by itself, at the end of a promise that it
+/// keeps; and 20 ms later it gives the promise that's asked for its value.
+fn looks_for_it(how: usize) {
+    while !IS_THERE.load(SeqCst) {
+        asks_in_vain();
+        sleeps(how % 2);
+    }
+    match how / 2 {
+        0 => has_an_answer(),
+        _ => gives(&OTHERS[1]),
+    }
+    HAS_SEEN.store(true, SeqCst);
+    sleeps(20);
+    gives(&ASKED);
+}
+
+/// A task that says that it asks in vain is at rest for whoever asks, though it sleeps or computes. It counts again once it has an answer, or has run another one by itself; and its end leaves nothing of that behind: one
+/// that comes after it is waited for.
+fn who_asks_in_vain_is_at_rest(reporting: &Reporting) {
+    extern "C" fn nothing(_: O) -> O {
+        lean_box(0)
+    }
+    // (it puts there what the other one looks for, and goes on until that has seen it)
+    let sets = |_| {
+        sleeps(30);
+        IS_THERE.store(true, SeqCst);
+        while !HAS_SEEN.load(SeqCst) {
+            sleeps(1);
+        }
+    };
+    for (how, prio) in (0..4).flat_map(|how| [(how, 0), (how, DEDICATED)]) {
+        for goes_on in [false, true] {
+            IS_THERE.store(false, SeqCst);
+            HAS_SEEN.store(false, SeqCst);
+            promised(&ASKED);
+            OTHERS.iter().for_each(promised);
+            // SAFETY: a fresh closure of arity 1 and an owned task, both moved into a new one, which runs where that one ends.
+            let beside = unsafe {
+                let c = lean_alloc_closure(nothing as *mut c_void, 1, 0);
+                lean_task_map_core(c, task_of(&OTHERS[1]), 0, true, false)
+            };
+            let begun = Instant::now();
+            let its = spawn(looks_for_it, how, prio);
+            let other = goes_on.then(|| spawn(sets, 0, 0));
+            assert_eq!(asks(reporting), goes_on, "{how} {prio}");
+            if goes_on {
+                let took = begun.elapsed();
+                assert!(took >= Duration::from_millis(45), "{how} {prio}: {took:?}");
+            } else {
+                assert!(!does_anybody_go_on());
+                sets(0);
+                assert!(asks(reporting), "{how} {prio}: it counts again");
+            }
+            // (what the one beside it waits for, where that hasn't come yet)
+            gives(&OTHERS[1]);
+            // SAFETY: owned tasks.
+            unsafe {
+                [Some(its), other, Some(beside)]
+                    .into_iter()
+                    .flatten()
+                    .for_each(|t| lean_dec(lean_task_get_own(t)));
+            }
+            promised(&ASKED);
+            let gives_it = |_| {
+                sleeps(10);
+                gives(&ASKED);
+            };
+            let next = spawn(gives_it, 0, prio);
+            assert!(does_anybody_go_on());
+            assert!(asks(reporting), "{how} {prio}: what comes after it counts");
+            // SAFETY: an owned task.
+            unsafe { lean_dec(lean_task_get_own(next)) };
+        }
+    }
+}
+
+/// Who has been told that nobody goes on, and can't do anything about it, waits until one more has come to rest. He hears of each time that none goes on after that, also of one that came while he was at something
+/// else; and none of a time twice.
+fn it_waits_for_the_next_rest(reporting: &Reporting) {
+    /// Eight times it asks in vain, and has an answer as this thread puts one there.
+    fn goes_on_again_and_again(_: usize) {
+        for turn in 0..8 {
+            asks_in_vain();
+            while TURN.load(SeqCst) <= turn {
+                sleeps(1);
+            }
+            has_an_answer();
+            sleeps(turn % 3);
+        }
+        gives(&ASKED);
+    }
+    for round in 0..40 {
+        TURN.store(0, SeqCst);
+        promised(&ASKED);
+        let task = task_of(&ASKED);
+        // SAFETY: a live task, borrowed.
+        let now = || unsafe { reporting.has_more_while_somebody_goes_on(task) };
+        // SAFETY: as above.
+        let next = || unsafe { reporting.has_more_at_the_next_rest(task) };
+        let its = spawn(
+            goes_on_again_and_again,
+            0,
+            if round % 2 == 0 { 0 } else { DEDICATED },
+        );
+        assert_eq!(now(), None);
+        assert_eq!(now(), None, "nothing is otherwise");
+        for turn in 1..8 {
+            let puts = slean_base::thread::spawn(move || {
+                sleeps(turn % 2 * 3);
+                TURN.store(turn, SeqCst);
+            });
+            if turn % 3 == 0 {
+                // (it may have come to rest by then)
+                sleeps(5);
+            }
+            let begun = Instant::now();
+            assert_eq!(next(), None, "{round} {turn}");
+            assert!(
+                TURN.load(SeqCst) == turn,
+                "{round} {turn}: it was told of the same time"
+            );
+            assert!(begun.elapsed() < Duration::from_secs(5));
+            puts.join().unwrap();
+        }
+        TURN.store(8, SeqCst);
+        assert_eq!(next(), Some(true), "it has its value");
+        // SAFETY: owned tasks.
+        unsafe {
+            lean_dec(task);
+            lean_dec(lean_task_get_own(its));
+        }
+    }
+}
+
+/// How many answers there are for the task of this round.
+static TURN: AtomicUsize = AtomicUsize::new(0);
 
 /// Once its session has ended nobody goes on for anybody: whoever asks there is told, though a task of it still runs.
 fn a_session_ends() {

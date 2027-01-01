@@ -2004,7 +2004,7 @@ fn trans_import_arts(
     store: &Store,
     ctx: &Obj,
     log: Obj,
-) -> Result<(Obj, Obj), Obj> {
+) -> Result<((Obj, bool), Obj), Obj> {
     from_here(
         roots,
         importer,
@@ -2081,7 +2081,7 @@ pub fn fetch_trans_import_arts(
         ctx,
         log,
     ) {
-        Ok((s, log)) => eresult(0, s, log),
+        Ok(((s, _), log)) => eresult(0, s, log),
         Err(r) => r,
     }
 }
@@ -2114,7 +2114,7 @@ fn setup_of(
 }
 
 /// `mkModuleSetup mod presetup`: the module's name, `isModule`, package id, the transitive import artifacts (v4.37: at
-/// `importLevel isModule (inServer := false)`), its dynlib and plugin paths and options.
+/// `importLevel isModule (inServer := false)`), its dynlib and plugin paths and options. And whether `lean` would read it so from its text ([`setup_reads_back`]).
 #[allow(clippy::too_many_arguments)]
 fn module_setup(
     m: &Obj,
@@ -2125,12 +2125,12 @@ fn module_setup(
     store: &Store,
     ctx: &Obj,
     log: Obj,
-) -> Result<(Obj, Obj), Obj> {
+) -> Result<((Obj, bool), Obj), Obj> {
     let pc = presetup.ctor().expect("a ModulePreSetup");
     let is_module = pc.u8(0) != 0;
     let mut roots = Roots::default();
     let log = roots.with(m, log)?;
-    let (arts, log) = trans_import_arts(
+    let ((arts, arts_do), log) = trans_import_arts(
         roots,
         &path_s(&crate::config::module::module_rel_lean_file(m.clone())),
         LArray::<Obj>::cast_ref(pc.field(4)),
@@ -2149,7 +2149,34 @@ fn module_setup(
     };
     let package = crate::config::package::id_q(field(field(m, 0), 0).clone()).into_obj();
     let of = [field(m, 1).clone(), package, arts, pc.field(8).clone()];
-    Ok((setup_of(of, &list(7), &list(6), is_module), log))
+    let setup = setup_of(of, &list(7), &list(6), is_module);
+    let read_back = arts_do && setup_reads_back(&setup);
+    Ok(((setup, read_back), log))
+}
+
+/// spec 017 FR102: whether `lean` would read the setup `setup` of Lake's from its text as it is, but for the files of the modules below, of which that's known
+/// ([`below::trans_import_arts`]): each name as [`below::name_reads_back`], and the strings are text.
+fn setup_reads_back(setup: &Obj) -> bool {
+    use lean_types::init::system::file_path::FilePathApi as _;
+    use lean_types::lean::setup::{ModuleSetup, ModuleSetupApi as _, PluginApi as _};
+    use lean_types::lean::util::lean_options::{LeanOptionValue, LeanOptionValueView};
+    let setup = ModuleSetup::cast_ref(setup);
+    let options = slean_rt::containers::tree_map::raw::foldl;
+    let option = |all: bool, name: &Obj, value: &Obj| {
+        let value = match LeanOptionValue::cast_ref(value).view() {
+            LeanOptionValueView::OfString { s } => s.is_text(),
+            LeanOptionValueView::OfNat { n } => !n.is_below_zero(),
+            _ => true,
+        };
+        all && value && below::name_reads_back(Name::cast_ref(name))
+    };
+    let mut plugins = setup.plugins().iter();
+    below::name_reads_back(setup.name())
+        && setup.imports_q().get().is_none()
+        && setup.package_q().get().is_none_or(LString::is_text)
+        && setup.dynlibs().iter().all(|p| p.to_string().is_text())
+        && plugins.all(|p| p.path().to_string().is_text() && p.init_fn_q().get().is_none())
+        && options(setup.options().as_obj(), true, option)
 }
 
 /// [`module_setup`] within a job.
@@ -2161,11 +2188,15 @@ fn module_setup_in(
     pkg: &LOption<Obj>,
     stack: &Obj,
     store: &Store,
-) -> Result<Obj, crate::util::elog::Failed> {
+) -> Result<(Obj, bool), crate::util::elog::Failed> {
     let (ctx, log) = (jm.ctx, jm.log.take());
     let r = module_setup(m, presetup, fetch, pkg, stack, store, ctx, log);
-    jm.log
-        .adopt(r.map_or_else(|e| e, |(s, log)| eresult(0, s, log)))
+    let mut read_back = false;
+    let r = r.map(|((setup, is), log)| {
+        read_back = is;
+        eresult(0, setup, log)
+    });
+    Ok((jm.log.adopt(r.unwrap_or_else(|e| e))?, read_back))
 }
 
 /// [`module_setup`] of the module `m`, for a job that makes something of it ([`crate::build::inputs::Work`]).
@@ -2173,7 +2204,7 @@ pub(crate) fn module_setup_of(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-) -> Result<Obj, crate::util::elog::Failed> {
+) -> Result<(Obj, bool), crate::util::elog::Failed> {
     let (f, st, sto) = jm.fetch_ctx();
     let pkg = jm.pkg_q();
     module_setup_in(jm, m, presetup, &f, &pkg, &st, Store::cast_ref(&sto))
@@ -2193,7 +2224,7 @@ pub fn mk_module_setup(
     log: Obj,
 ) -> Obj {
     let r = module_setup(&m, &presetup, &fetch, pkg, stack, store, ctx, log);
-    r.map_or_else(|e| e, |(s, log)| eresult(0, s, log))
+    r.map_or_else(|e| e, |((s, _), log)| eresult(0, s, log))
 }
 
 /// `Module.recFetchSetup mod`: the module's setup from its pre-setup, registered as
@@ -2244,6 +2275,7 @@ pub fn module_rec_fetch_setup(
                         &st,
                         Store::cast_ref(&sto),
                     )
+                    .map(|(setup, _)| setup)
                 };
                 let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
                 let j = crate::build::common::map_job_kind_sync(
@@ -2892,6 +2924,8 @@ pub(crate) fn lean_args_of(m: &Obj) -> Vec<Obj> {
 pub(crate) struct OfLean {
     pub(crate) source: lean_types::init::system::file_path::FilePath,
     pub(crate) setup: lean_types::lean::setup::ModuleSetup,
+    /// Whether it would read `setup` so from its text ([`setup_reads_back`]).
+    pub(crate) reads_back: bool,
     pub(crate) arts: lean_types::lean::setup::ModuleArtifacts,
     pub(crate) lean_path: lean_types::List<lean_types::init::system::file_path::FilePath>,
     pub(crate) lean: lean_types::init::system::file_path::FilePath,
@@ -2906,12 +2940,13 @@ pub(crate) fn of_lean(
     use lean_types::init::system::file_path::FilePath;
     let pc = presetup.ctor().expect("a ModulePreSetup");
     let source = FilePath::cast_ref(pc.field(3)).clone();
-    let setup = module_setup_of(jm, m, presetup)?;
+    let (setup, reads_back) = module_setup_of(jm, m, presetup)?;
     let arts = crate::build::module_misc::mk_artifacts(m.clone(), source.clone(), pc.u8(0) != 0);
     let ws = field(jm.ctx, 1);
     Ok(OfLean {
         source,
         setup: lean_types::lean::setup::ModuleSetup::from_obj(setup),
+        reads_back,
         arts: lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
         lean_path: crate::config::workspace::lean_path(ws),
         lean: FilePath::cast_ref(field(field(field(ws, 0), 1), 7)).clone(),
@@ -2978,6 +3013,7 @@ fn build_lean_in(
             let OfLean {
                 source: src,
                 setup,
+                reads_back,
                 arts,
                 lean_path,
                 lean,
@@ -3040,6 +3076,7 @@ fn build_lean_in(
                 Some(crate::build::actions::ByLake {
                     making: made.as_deref(),
                     ahead: Some(&ran_early),
+                    reads_back,
                 }),
                 log,
             );
@@ -3610,7 +3647,7 @@ fn is_of_its_trace(
     made_of: &slean_pack::made_of::MadeOf,
 ) -> Result<bool, crate::util::elog::Failed> {
     let source = source_read(jm, m)?;
-    Ok(making.is_given(source) == Some(made_of.given)
+    Ok(making.is_given(made_of.given, source)
         && crate::build::native_slean::names_of(jm.store()).are(&made_of.packs))
 }
 
@@ -6206,7 +6243,7 @@ fn server_setup_body(
         jm.ctx,
         jm.log.take(),
     );
-    let r = r.map_or_else(|e| e, |(a, log)| eresult(0, a, log));
+    let r = r.map_or_else(|e| e, |((a, _), log)| eresult(0, a, log));
     let arts = jm.log.adopt(r)?;
     let of = [name, package, arts, options];
     Ok(setup_of(of, &ds, &ps, is_module))
@@ -6973,6 +7010,225 @@ pub mod derived;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lean_types::lean::setup::ModuleSetup;
+    use slean_base::random::Random;
+
+    /// A setup's strings: what a name, a path or an option may have in it.
+    const STRINGS: [&str; 22] = [
+        "Mathlib",
+        "Order",
+        "a b",
+        "b.c",
+        "",
+        "a»b",
+        "«x»",
+        "_hyg",
+        "_inaccessible",
+        "#a",
+        "?u",
+        "_",
+        "[anonymous]",
+        "é",
+        "∀ x 𝔸",
+        "1",
+        "x✝",
+        "/w/.lake/build/lib/lean/A.slean",
+        "C:\\w\\\"A\"",
+        "two\nlines\r\t",
+        "\u{1}\u{1f}\u{7f}",
+        "null",
+    ];
+
+    fn string(r: &mut Random) -> LString {
+        LString::new(r.pick(&STRINGS))
+    }
+
+    fn name(r: &mut Random) -> Name {
+        use lean_types::init::prelude::NameApi as _;
+        (0..r.below(4)).fold(Name::anonymous(), |n, _| match r.below(6) {
+            0 => Name::num(n, lean_obj::Nat::small(r.below(4))),
+            1 => Name::num(
+                n,
+                lean_obj::Nat::from_decimal(b"9000000000000000000007").unwrap(),
+            ),
+            _ => Name::str(n, string(r)),
+        })
+    }
+
+    /// A setup as Lake makes them, with such names.
+    fn setup(r: &mut Random) -> Obj {
+        use lean_types::lean::util::lean_options::{LeanOptionValue, LeanOptionValueApi as _};
+        let map = |r: &mut Random, value: &mut dyn FnMut(&mut Random) -> Obj| {
+            let cmp = |a: &Obj, b: &Obj| {
+                slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+            };
+            let n = r.below(5);
+            (0..n).fold(slean_rt::containers::tree_map::raw::empty(), |m, _| {
+                let (k, v) = (name(r).into_obj(), value(r));
+                slean_rt::containers::tree_map::raw::insert(&cmp, m, k, v)
+            })
+        };
+        let files = |r: &mut Random| {
+            let n = r.below(4);
+            LArray::from_vec((0..n).map(|_| string(r)).collect::<Vec<_>>())
+        };
+        let arts = map(r, &mut |r| {
+            LArray::from_vec(vec![files(r), files(r)]).into_obj()
+        });
+        let options = map(r, &mut |r| match r.below(4) {
+            0 => LeanOptionValue::of_bool(true).into_obj(),
+            1 => LeanOptionValue::of_nat(lean_obj::Nat::small(r.below(2000))).into_obj(),
+            2 => {
+                let n = lean_obj::Nat::from_decimal(b"123456789012345678901234567890");
+                LeanOptionValue::of_nat(n.unwrap()).into_obj()
+            }
+            _ => LeanOptionValue::of_string(string(r)).into_obj(),
+        });
+        let package = match r.below(3) {
+            0 => LOption::none(),
+            _ => LOption::some(string(r)),
+        };
+        let libs = |r: &mut Random| -> Vec<Obj> {
+            let lib = |p: LString| Obj::new_ctor(0, [p.into_obj()], 0).finish();
+            files(r).iter().cloned().map(lib).collect()
+        };
+        let (dynlibs, plugins) = (libs(r), libs(r));
+        let of = [name(r).into_obj(), package.into_obj(), arts, options];
+        setup_of(of, &dynlibs, &plugins, r.below(2) == 0)
+    }
+
+    /// What `setup` has, a line for each thing, each string by its bytes, and each map in its order: as the Lean program in
+    /// [`a_setup_in_memory_is_the_one_that_its_text_says`] writes it.
+    fn said(setup: &Obj) -> String {
+        use lean_types::init::prelude::NameView;
+        use lean_types::init::system::file_path::FilePathApi as _;
+        use lean_types::lean::setup::{ModuleSetupApi as _, PluginApi as _};
+        use lean_types::lean::util::lean_options::{LeanOptionValue, LeanOptionValueView};
+        use slean_rt::containers::tree_map::raw::foldl;
+        let setup = ModuleSetup::cast_ref(setup);
+        let hex =
+            |s: &LString| -> String { s.as_bytes().iter().map(|b| format!("{b:02x}")).collect() };
+        fn parts(n: &Name, hex: &dyn Fn(&LString) -> String) -> String {
+            match n.view() {
+                NameView::Anonymous => String::new(),
+                NameView::Str { pre, str } => format!("{}/{}", parts(pre, hex), hex(str)),
+                NameView::Num { pre, i } => format!("{}#{i}", parts(pre, hex)),
+                _ => unreachable!("a name has three constructors"),
+            }
+        }
+        let parts = |n: &Name| parts(n, &hex);
+        let mut all = format!("name {}\n", parts(setup.name()));
+        let package = setup.package_q().get().map_or("none".into(), hex);
+        all += &format!("package {package}\nisModule {}\n", setup.is_module());
+        all += &format!("imports {}\n", setup.imports_q().get().is_some());
+        for p in setup.dynlibs().iter() {
+            all += &format!("dynlib {}\n", hex(&p.to_string()));
+        }
+        for p in setup.plugins().iter() {
+            let init = p.init_fn_q().get().is_some();
+            all += &format!("plugin {} {init}\n", hex(&p.path().to_string()));
+        }
+        all = foldl(setup.options().as_obj(), all, |all, n, v| {
+            let value = match LeanOptionValue::cast_ref(v).view() {
+                LeanOptionValueView::OfString { s } => format!("text {}", hex(s)),
+                LeanOptionValueView::OfBool { b } => b.to_string(),
+                LeanOptionValueView::OfNat { n } => n.to_string(),
+                _ => unreachable!("an option has three kinds of values"),
+            };
+            format!("{all}option {} {value}\n", parts(Name::cast_ref(n)))
+        });
+        foldl(setup.import_arts(), all, |all, n, v| {
+            let files = LArray::<LArray<LString>>::cast_ref(v).iter().map(|files| {
+                let files: String = files.iter().map(|f| format!(" {}", hex(f))).collect();
+                format!("[{files}]")
+            });
+            let files: String = files.collect();
+            format!("{all}below {} {files}\n", parts(Name::cast_ref(n)))
+        })
+    }
+
+    /// spec 017 FR102, proofs/SetupInMemory.lean: a setup that a run gets in memory is the one that `lean` reads from its text. Stock Lean reads the text of each
+    /// (`ModuleSetup.load`), and slean's `lean` reads the same there, whatever that is; where Lake gives the setup itself, it's that one. Some of these names read otherwise, or aren't read at all.
+    #[test]
+    fn a_setup_in_memory_is_the_one_that_its_text_says() {
+        let Some(lean) = slean_test_env::need("stock Lean", slean_test_env::stock_toolchain())
+        else {
+            return;
+        };
+        use lean_types::lean::setup::ModuleSetupApi as _;
+        let dir = std::env::temp_dir().join(format!("slean-setups-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut r = Random::new(0x5e70_9a11_2027_0101);
+        const N: usize = 600;
+        let all: Vec<Obj> = (0..N).map(|_| setup(&mut r)).collect();
+        for (i, setup) in all.iter().enumerate() {
+            let text = crate::build::actions::setup_text(setup, i % 2 == 0);
+            std::fs::write(dir.join(format!("{i}.json")), text.as_bytes()).unwrap();
+        }
+        let program = "import Lean.Setup
+open Lean
+def hex (s : String) : String := s.toUTF8.foldl (fun t b => t ++ String.ofList [Nat.digitChar (b.toNat / 16), Nat.digitChar (b.toNat % 16)]) \"\"
+def parts : Name → String
+  | .anonymous => \"\"
+  | .str p s => parts p ++ \"/\" ++ hex s
+  | .num p n => parts p ++ \"#\" ++ toString n
+def main (args : List String) : IO Unit := do
+  for i in [0:args[1]!.toNat!] do
+    IO.println s!\"== {i}\"
+    let s ← try ModuleSetup.load (args[0]! ++ s!\"/{i}.json\") catch _ => IO.println \"refused\"; continue
+    IO.println s!\"name {parts s.name}\\npackage {match s.package? with | none => \"none\" | some p => hex p}\\nisModule {s.isModule}\\nimports {s.imports?.isSome}\"
+    for p in s.dynlibs do IO.println s!\"dynlib {hex p.toString}\"
+    for p in s.plugins do IO.println s!\"plugin {hex p.path.toString} {p.initFn?.isSome}\"
+    for (n, v) in s.options.values do
+      let v := match v with | .ofString s => \"text \" ++ hex s | .ofBool b => toString b | .ofNat n => toString n
+      IO.println s!\"option {parts n} {v}\"
+    for (n, arts) in s.importArts do
+      let files := arts.toArrays.foldl (fun t a => t ++ \"[\" ++ a.foldl (fun t p => t ++ \" \" ++ hex p.toString) \"\" ++ \"]\") \"\"
+      IO.println s!\"below {parts n} {files}\"
+";
+        std::fs::write(dir.join("Reads.lean"), program).unwrap();
+        let out = std::process::Command::new(lean.join("bin/lean"))
+            .arg("--run")
+            .arg(dir.join("Reads.lean"))
+            .arg(&dir)
+            .arg(N.to_string())
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{errors}");
+        let out = String::from_utf8(out.stdout).unwrap();
+        let mut by_lean = out.split("== ").skip(1);
+        let (mut given, mut another, mut refused) = (0, 0, 0);
+        for (i, setup) in all.iter().enumerate() {
+            let text = by_lean.next().expect("one for each");
+            let right = text.split_once('\n').expect("its number").1.trim_end();
+            let file = dir.join(format!("{i}.json"));
+            let file = lean_types::init::system::file_path::FilePath::mk(LString::new(
+                &file.to_string_lossy(),
+            ));
+            let read = slean_lean::env::setup::module_setup_load(&file);
+            let read = read.map_or("refused\n".into(), |read| said(read.as_obj()));
+            assert_eq!(read.trim_end(), right, "{i}: slean reads it otherwise");
+            let arts = ModuleSetup::cast_ref(setup).import_arts().clone();
+            let below = |all: bool, n: &Obj, a: &Obj| all && below::reads_back(n, a);
+            let arts = slean_rt::containers::tree_map::raw::foldl(&arts, true, below);
+            let its = said(setup);
+            match (arts && setup_reads_back(setup), right) {
+                (true, _) => {
+                    assert_eq!(its.trim_end(), right, "{i}: given in memory");
+                    given += 1;
+                }
+                (false, "refused") => refused += 1,
+                (false, _) => another += usize::from(its.trim_end() != right),
+            }
+        }
+        // (each of the three is there, or the test asks nothing)
+        assert!(
+            given > 50 && another > 20 && refused > 50,
+            "{given} given, {another} read as another, {refused} refused"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 015 FR82: the C beside a module's `.olean` counts where the trace says that the last build wrote it, and that
     /// this slean or stock Lean made it (spec 017 FR73).

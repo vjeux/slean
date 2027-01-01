@@ -102,7 +102,7 @@ impl By {
 /// A root's early run.
 struct Early {
     by: By,
-    given: Given,
+    source: u64,
     setup: Arc<Setup>,
     state: Mutex<State>,
     ended: Condvar,
@@ -372,6 +372,7 @@ fn prepares(jm: &mut JobM<'_>, m: &Obj, presetup: &Obj, source: u64) -> Result<(
     let OfLean {
         source: file,
         setup,
+        reads_back,
         arts,
         lean_path,
         lean,
@@ -391,16 +392,13 @@ fn prepares(jm: &mut JobM<'_>, m: &Obj, presetup: &Obj, source: u64) -> Result<(
     if !has("-c") || has("-b") {
         return Ok(());
     }
-    let setup = crate::build::actions::setup_text(setup.as_obj(), true);
-    let setup = Setup::new(setup.as_str(), setup_file.to_string().as_str());
+    let name = setup_file.to_string();
+    let setup = crate::build::actions::setup_called((setup.as_obj(), reads_back), name.as_str());
     let setup = Arc::new(setup);
     making.has_setup(&setup);
-    let Some(given) = making.is_given(source) else {
-        return Ok(());
-    };
     let early = Arc::new(Early {
         by: By::of(lean.to_string().as_str(), &command.args, &command.env),
-        given,
+        source,
         setup,
         state: Mutex::new(State::Waits),
         ended: Condvar::new(),
@@ -470,8 +468,8 @@ impl Turn {
         (lean, args, env): (&str, &[String], &[(&str, String)]),
         (making, source): (&Making, u64),
     ) -> Result<(Output, u64), &'static str> {
-        let given = making.is_given(source).ok_or("no setup")?;
-        if self.0.given != given {
+        let setup = making.setup().ok_or("no setup")?;
+        if self.0.source != source || self.0.setup.text() != setup.text() {
             return Err("another source or setup");
         }
         if self.0.by != By::of(lean, args, env) {
@@ -488,6 +486,10 @@ impl Turn {
         let read = made_of::read(&its.made).map_err(|_| "no pack")?;
         let record = read.asked.filter(|record| record.whole.is_empty());
         let record = record.ok_or("nobody knows what it asked")?;
+        let given = Given {
+            source,
+            setup: None,
+        };
         if read.given != given || !native_slean::names_of(jm.store()).are(&read.packs) {
             return Err("made of something else");
         }

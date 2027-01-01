@@ -110,6 +110,12 @@ pub(crate) fn races() {
     }
 }
 
+/// The same of Lean code that calls one of Lean's functions for tasks (`reads = threads` in its `#[lean_export]`): those that are made until the guard drops are a program's.
+pub fn about_tasks() -> slean_base::scoped::Set<bool> {
+    races();
+    crate::task_context::by_a_program()
+}
+
 /// Lean code is given the count of heartbeats.
 pub(crate) fn counted() {
     if let Some(asked) = ASKED.get() {
@@ -162,8 +168,6 @@ pub enum Reads {
     /// otherwise, and what an initializer made, neither of which is looked through where a command keeps it (spec 043 FR28). Or a copy was
     /// refused since a thunk, a task or a promise had no value yet (`Runtime.deepCopy`), and it can have one the next time.
     Unseen,
-    /// Which of its threads comes first: a program makes a task, or asks if one has ended ([`races`]).
-    Threads,
 }
 
 /// spec 043 FR23, FR24: called whenever Lean code asks one of Lean's functions for something of the file ([`Reads`]): a
@@ -178,9 +182,6 @@ pub fn set_reads_hook(hook: fn(Reads)) {
 /// Lean code asks for `what`.
 #[inline]
 pub fn reads(what: Reads) {
-    if what == Reads::Threads {
-        return races();
-    }
     let moves = what == Reads::Place && MOVES.take();
     if let Some(hook) = READS_HOOK.get().filter(|_| !moves) {
         hook(what);
