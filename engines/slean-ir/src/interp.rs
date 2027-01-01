@@ -1948,10 +1948,13 @@ struct State {
     stubs: StubCodes,
 }
 
-/// spec 015 FR85: the functions of the stub closures called lately, by the declaration that such a
-/// closure holds: finding one ([`Env::stub_code`]) takes a thousand instructions, more than most
-/// callbacks. Each is found again for as long as the interpreter lives, its environment's answer staying
-/// the same; a reference to the declaration keeps another object from taking its address.
+/// spec 015 FR85: the functions of the stub closures that the interpreter called, by the declaration that such a closure holds: finding one ([`Env::stub_code`]) takes a
+/// thousand instructions, more than most callbacks. Each is found once for as long as somebody else has the declaration, its environment's answer staying the same; a reference
+/// to the declaration keeps another object from taking its address. (There were 16 places for them, by four bits of that address, and two functions that a loop calls by turns
+/// could have the same one. Then each call found its function anew: 33 million times in a file that reads and writes a list of 16 million. Which ones met went by where the
+/// objects happened to lie.)
+///
+/// What nobody else has any more goes before the table grows: a closure can hold an object that was made for it alone.
 ///
 /// spec 003 FR17: an imported declaration can lie in a region, which `Environment.freeRegions` unmaps
 /// whoever refers to it. So all of them are forgotten once [`generation`] moved, none
@@ -1960,49 +1963,65 @@ struct State {
 /// [`generation`]: slean_base::regions::generation
 struct StubCodes {
     generation: u64,
-    codes: [Option<(Obj, Arc<Code>)>; 16],
+    codes: FxMap<usize, Arc<Code>>,
 }
 
 impl StubCodes {
     fn new() -> StubCodes {
         StubCodes {
             generation: slean_base::regions::generation(),
-            codes: Default::default(),
+            codes: FxMap::default(),
         }
     }
 
     /// The function of the declaration `d`, where it is kept.
     fn get(&mut self, d: Obj) -> Option<&Arc<Code>> {
-        match self.at(d) {
-            Some((o, code)) if *o == d => Some(code),
-            _ => None,
+        self.current().get(&(d as usize))
+    }
+
+    /// Keeps `code`, the function of the declaration `d`, and gives back what's to be let go of for that ([`StubCodes::let_go`]).
+    ///
+    /// # Safety
+    /// `d` is a number, or an object with a reference for this.
+    unsafe fn keeps(&mut self, d: Obj, code: Arc<Code>) -> Vec<(usize, Arc<Code>)> {
+        self.current();
+        let StubCodes { generation, codes } = self;
+        let mut gone = Vec::new();
+        if codes.len() == codes.capacity() {
+            // (another thread may free a region just now)
+            gone = slean_base::regions::letting_go(*generation, |may_read| {
+                // SAFETY: each is a number, or an object of which this has a reference. Where that's the only one nobody gets another, on no thread.
+                let is_alone = |d: Obj| unsafe {
+                    !abi::lean_is_scalar(d) && abi::lean_internal_get_rc(d).unsigned_abs() == 1
+                };
+                let alone = codes.extract_if(|d, _| may_read && is_alone(*d as Obj));
+                alone.collect()
+            });
+            // (so what's looked at here is no more than what has come since the last time)
+            codes.reserve(codes.len().max(1));
         }
+        codes.insert(d as usize, code);
+        gone
     }
 
-    /// Where the function of the declaration `d` is kept, if it is: another's may be there.
-    fn at(&mut self, d: Obj) -> &mut Option<(Obj, Arc<Code>)> {
-        &mut self.current()[d as usize >> 4 & 15]
-    }
-
-    /// Lets go of what was kept here till now: another thread may free a region just now.
+    /// Lets go of what was kept till now, since [`generation`] was `since`: another thread may free a region just now.
     ///
     /// # Safety
     /// Each has a reference to its declaration, which nobody else gives up.
-    unsafe fn lets_go(&self, of: impl IntoIterator<Item = (Obj, Arc<Code>)>) {
-        let of: Vec<_> = of.into_iter().collect();
-        slean_base::regions::letting_go(self.generation, |may_read| {
+    unsafe fn let_go(since: u64, of: Vec<(usize, Arc<Code>)>) {
+        slean_base::regions::letting_go(since, |may_read| {
             if !may_read {
                 return std::mem::forget(of);
             }
             for (d, _) in of {
                 // SAFETY: the caller's.
-                unsafe { abi::lean_dec(d) };
+                unsafe { abi::lean_dec(d as Obj) };
             }
         });
     }
 
     /// All it keeps, forgotten first if regions were released since.
-    fn current(&mut self) -> &mut [Option<(Obj, Arc<Code>)>; 16] {
+    fn current(&mut self) -> &mut FxMap<usize, Arc<Code>> {
         if self.generation != slean_base::regions::generation() {
             std::mem::forget(std::mem::replace(self, StubCodes::new()));
         }
@@ -3765,9 +3784,9 @@ impl Interp {
             let code = self.env.stub_code(d);
             abi::lean_inc(d);
             let stubs = &mut self.st().stubs;
-            let before = stubs.at(d).replace((d, code.clone()));
-            if before.is_some() {
-                stubs.lets_go(before);
+            let (gone, since) = (stubs.keeps(d, code.clone()), stubs.generation);
+            if !gone.is_empty() {
+                StubCodes::let_go(since, gone);
             }
             code
         }
@@ -3859,9 +3878,9 @@ impl Drop for Interp {
             if !may_read {
                 return std::mem::forget(held);
             }
-            for (d, _) in held.0.iter().flatten() {
+            for d in held.0.keys() {
                 // SAFETY: the table's own reference.
-                unsafe { abi::lean_dec(*d) };
+                unsafe { abi::lean_dec(*d as Obj) };
             }
             if !both.is_null() {
                 // SAFETY: the reference that [`Interp::home`] left here.
@@ -4541,22 +4560,67 @@ mod stub_codes_tests {
     #[test]
     fn a_stubs_function_is_forgotten_once_regions_are_released() {
         let _regions = crate::code::regions_test_lock();
+        let code = code();
+        // (nothing reads what is there)
+        let (d, other) = (0x1000 as Obj, 0x2000 as Obj);
+        let mut kept = StubCodes::new();
+        // SAFETY: nothing else is kept, and this one is never let go of.
+        assert!(unsafe { kept.keeps(d, code.clone()) }.is_empty());
+        assert!(kept.get(d).is_some() && kept.get(other).is_none());
+        slean_base::regions::count_freed();
+        assert!(kept.current().is_empty());
+        assert!(kept.get(d).is_none());
+        assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
+    }
+
+    /// spec 003 FR17, spec 015 FR85: before the table grows it asks of each declaration whether anybody else has it. Another thread frees the region just then in which they lie: nothing of it is
+    /// read once it's gone. (Red first, the process ended.)
+    #[test]
+    fn a_table_that_grows_reads_no_region_that_another_thread_frees() {
+        let _regions = crate::code::regions_test_lock();
+        let (code, apart) = (code(), 64);
+        for _ in 0..100 {
+            let mut kept = StubCodes::new();
+            // (one of its capacities)
+            let many = 7 << 10;
+            let len = (many + 1) * apart;
+            let region = slean_os::pages::new(len).expect("memory");
+            let goes = std::sync::atomic::AtomicBool::new(false);
+            let its = |k: usize| {
+                let d = (region + k * apart) as Obj;
+                // SAFETY: memory of this test's, where nothing else is: an object that somebody else has, too.
+                unsafe { (*d).m_rc = 2 };
+                d
+            };
+            // SAFETY: as above.
+            (0..many).for_each(|k| unsafe { drop(kept.keeps(its(k), code.clone())) });
+            assert_eq!(kept.codes.len(), kept.codes.capacity(), "it's full");
+            let last = its(many);
+            slean_base::sync::scope(|s| {
+                s.spawn(|| {
+                    while !goes.load(Ordering::Relaxed) {
+                        std::hint::spin_loop();
+                    }
+                    slean_base::regions::count_freed();
+                    // SAFETY: all of it, which nobody reads from now on.
+                    unsafe { slean_os::pages::free(region, len) };
+                });
+                goes.store(true, Ordering::Relaxed);
+                // SAFETY: as above.
+                let gone = unsafe { kept.keeps(last, code.clone()) };
+                assert!(gone.is_empty(), "somebody else has each of them");
+            });
+        }
+    }
+
+    fn code() -> Arc<Code> {
         let d = crate::types::Decl::Extern {
             name: Name::from_dotted("Stubs.f"),
             params: Vec::new(),
             ty: crate::types::IrType::Object,
             ext: Vec::new(),
         };
-        let code = Arc::new(crate::code::compile(&d).unwrap());
-        // (addresses with one place in the table; nothing reads what is there)
-        let (d, other) = (0x1000 as Obj, 0x2000 as Obj);
-        let mut kept = StubCodes::new();
-        *kept.at(d) = Some((d, code.clone()));
-        assert!(kept.get(d).is_some() && kept.get(other).is_none());
-        slean_base::regions::count_freed();
-        assert!(kept.current().iter().all(Option::is_none));
-        assert!(kept.get(d).is_none());
-        assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
+        Arc::new(crate::code::compile(&d).unwrap())
     }
 }
 
@@ -4852,6 +4916,54 @@ pub(crate) mod session_stub_tests {
                 abi::lean_dec(o);
                 abi::lean_dec(o);
             }
+        }
+    }
+
+    /// spec 015 FR85: what the interpreter keeps of the closures that it ran goes with them: of 10,000 that each hold an object of their own, one after the other, it has a few at
+    /// any time, and each that somebody still has stays, with what it's over. (It had 16 at the most, whoever had them.)
+    #[test]
+    fn a_closures_function_is_kept_as_long_as_somebody_has_the_closure() {
+        let _turn = alone();
+        // (what's kept is forgotten once a region was freed, as another test does)
+        let _regions = crate::code::regions_test_lock();
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
+        let f = intern(&Name::from_dotted("fr85Kept.unary"));
+        let env = ObjEnv {
+            env: abi::lean_box(1) as usize,
+            opts: abi::lean_box(0) as usize,
+            owning: false,
+            only: None,
+            decl_objects: true,
+        };
+        // SAFETY: fresh objects that say which declaration they are, each with a reference of this test's until it gives that up.
+        unsafe {
+            let object = |_| {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::lean_box(f as usize));
+                o
+            };
+            let i = Interp::new(Arc::new(env));
+            let held = [(); 100].map(object);
+            held.iter().for_each(|o| _ = i.stub_code(*o));
+            abi::lean_mark_mt(held[0]);
+            for k in 0..10_000 {
+                let o = object(());
+                if k % 2 == 1 {
+                    abi::lean_mark_mt(o);
+                }
+                i.stub_code(o);
+                abi::lean_dec(o);
+                assert!(i.st().stubs.codes.len() < 500, "after {k}");
+            }
+            let counts = || held.map(|o| (*o).m_rc.unsigned_abs());
+            assert!(held.iter().all(|o| i.st().stubs.get(*o).is_some()));
+            assert_eq!(counts(), [2; 100], "the interpreter's");
+            drop(i);
+            assert_eq!(counts(), [1; 100], "let go of");
+            held.iter().for_each(|o| abi::lean_dec(*o));
         }
     }
 

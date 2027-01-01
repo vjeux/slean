@@ -1201,6 +1201,29 @@ fn a_closures_function_is_looked_up_once_where_no_interpreter_is_on() {
     assert_eq!((made.map(apply), looked_up()), ([7, 8], 1));
 }
 
+/// spec 015 FR85: so is the function of each of 40 closures that are called by turns, wherever the objects lie that say which function it is. (There were 16 places for them,
+/// and those that had one place sent each other away at every call.)
+#[test]
+fn closures_that_are_called_by_turns_are_looked_up_once_each() {
+    setup();
+    bind(0);
+    let mut decls = HashMap::new();
+    let makers: [Name; 40] = std::array::from_fn(|k| {
+        let (its, [_, mk]) = makes_closures(&format!("Turn{k}"));
+        decls.extend(its.1.decls.clone());
+        mk
+    });
+    let env = Registered::new(decls);
+    slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        let closure = |mk| i.call_values(intern(mk), &[abi::lean_box(7) as u64]) as Obj;
+        let all = makers.each_ref().map(closure);
+        for _ in 0..3 {
+            assert_eq!(all.map(apply), [7; 40]);
+        }
+    });
+    assert_eq!(env.2.load(Ordering::Relaxed), 40);
+}
+
 /// How often `At.next` was called, which gives that.
 static NEXT: AtomicUsize = AtomicUsize::new(100);
 
