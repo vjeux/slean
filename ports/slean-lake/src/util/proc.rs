@@ -16,6 +16,7 @@ use lean_types::init::system::io::{
 };
 use lean_types::init::system::io_error::Error as IoError;
 use slean_base::chars::trim_ascii;
+use slean_base::imported::GoesBy;
 
 pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
@@ -129,11 +130,11 @@ lean_obj::import! {
 }
 
 /// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
-/// FR66).
+/// FR66); and how far a module's `lean` came with what it was given (spec 043 FR39).
 fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
-) -> Result<Output, lean_types::init::system::io_error::Error> {
+) -> Result<(Output, GoesBy), lean_types::init::system::io_error::Error> {
     use crate::build::lake_workers::{Kind, ModuleProcess, goes_apart, with_slot_again};
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
     let kind = Kind::of(args.cmd().as_str());
@@ -165,13 +166,17 @@ fn io_output(
         };
         let changed = may_have_changed(noted.as_ref().map(|(_, run)| run));
         if kind == Kind::Lean && !changed && was_refused(&out) {
-            return Err(Ok(out));
+            return Err(Ok((out, GoesBy::Nothing)));
         }
         if kind == Kind::Lean && out.exit_code() == 0 {
             let argv = args.args().iter().map(|a| a.as_str().to_string());
             slean_rt::runs::ended_well_alone(&argv.collect::<Vec<_>>());
         }
-        Ok(Ok(out))
+        // (one that nobody can ask counts for nothing, too)
+        let goes_by = asked
+            .as_ref()
+            .map_or(Ok(GoesBy::Nothing), |(_, asked)| asked.goes_by());
+        Ok(Ok((out, goes_by.unwrap_or(GoesBy::Them))))
     })
 }
 
@@ -213,9 +218,17 @@ pub(crate) fn raw_proc_in(
             log.push(TRACE, &cmd_log(args));
         }
         match io_output(args.clone(), input) {
-            Ok(out) => Ok(out),
+            Ok((out, _)) => Ok(out),
             Err(e) => Err(log.error(&not_executed(args, e))),
         }
+    })
+}
+
+/// spec 043 FR39: what the module's `lean` answers that `args` starts, and how far it came with what it was given.
+pub(crate) fn run_module(log: &mut Log, args: &SpawnArgs) -> Result<(Output, GoesBy), Failed> {
+    elog::with_log_error_pos(log, |log| {
+        let ran = io_output(args.clone(), &LOption::none());
+        ran.map_err(|e| log.error(&not_executed(args, e)))
     })
 }
 
@@ -370,7 +383,7 @@ pub(crate) fn capture_proc_prime_in(log: &mut Log, args: &SpawnArgs) -> Result<O
 #[lean_obj::lean_export("Lake.captureProc?", world, boxed)]
 pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
     match io_output(args, &LOption::none()) {
-        Ok(out) if out.exit_code() == 0 => {
+        Ok((out, _)) if out.exit_code() == 0 => {
             LOption::some(LString::new(trim_ascii(out.stdout().as_str())))
         }
         _ => LOption::none(),
@@ -425,7 +438,7 @@ pub(crate) fn spawn_args(
 /// `captureProc?` of spawn arguments: the trimmed output of a successful run.
 pub(crate) fn capture_proc_opt(args: SpawnArgs) -> Option<String> {
     match io_output(args, &LOption::none()) {
-        Ok(out) if out.exit_code() == 0 => Some(trim_ascii(out.stdout().as_str()).to_string()),
+        Ok((out, _)) if out.exit_code() == 0 => Some(trim_ascii(out.stdout().as_str()).to_string()),
         _ => None,
     }
 }

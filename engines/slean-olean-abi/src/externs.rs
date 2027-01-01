@@ -352,9 +352,28 @@ pub fn module_file(
     parts: &[(String, u8, &lean_obj::Obj)],
     extra: &[slean_pack::write::Section],
 ) -> Result<Option<Vec<u8>>, String> {
+    parts.iter().for_each(|(path, ..)| is_written(path));
+    file_of(module, keys, parts, extra)
+}
+
+/// spec 043 FR39: `data`, a `ModuleData` that no module has, in the form of a module's own file ([`module_file`]), for whoever keeps it beside the module `module`; `key` is that
+/// one's name in Lean's memory.
+pub fn beside_a_module(
+    module: &slean_base::names::Name,
+    key: &lean_obj::Obj,
+    data: &lean_obj::Obj,
+) -> Result<Option<Vec<u8>>, String> {
+    file_of(module, [key; 2], &[(String::new(), 0, data)], &[])
+}
+
+fn file_of(
+    module: &slean_base::names::Name,
+    keys: [&lean_obj::Obj; 2],
+    parts: &[(String, u8, &lean_obj::Obj)],
+    extra: &[slean_pack::write::Section],
+) -> Result<Option<Vec<u8>>, String> {
     use slean_pack::format::{Level, Profile};
     let raw = |o: &lean_obj::Obj| o.addr() as *mut lean_object;
-    parts.iter().for_each(|(path, ..)| is_written(path));
     let roots: Vec<usize> = parts.iter().map(|(_, _, data)| data.addr()).collect();
     let graph = LiveGraph {
         deps: &[],

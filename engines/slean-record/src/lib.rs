@@ -11,7 +11,7 @@
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
 use slean_base::hash::table::FxHashMap;
-use slean_base::names::{self, Part};
+use slean_base::names::{self, Name, Part};
 use slean_base::number::Natural;
 use slean_base::sync::{Arc, Mutex};
 use slean_rt_core::task_context::TaskContextHooks;
@@ -168,6 +168,10 @@ pub enum Read {
     FreshIdBase,
     /// How far the file's own counter of auxiliary declarations (`auxDeclNGen`) was at the command's start: the command has a name of it.
     AuxNames,
+    /// The info trees that the command made, in what its linters did: nobody has those of a command that's given back out of a module's file.
+    InfoTrees,
+    /// The environment's own fields, by loads of a program's own: as whoever makes another environment of it by himself has to, of which no journal of it has a step then.
+    Whole,
     /// A file read through I/O.
     IoFile { path: Fp },
     /// An environment variable.
@@ -218,11 +222,13 @@ pub struct Linted {
     /// Whether they read or wrote a reference cell of the command's own, which it makes anew when it is
     /// elaborated again.
     pub in_its_cells: bool,
+    /// What each of them read and wrote, by its name, where that was asked for ([`one_linter`]).
+    pub each: Vec<(Name, Recording)>,
 }
 
 impl PartialEq for Linted {
     fn eq(&self, other: &Linted) -> bool {
-        self.rec == other.rec && self.in_its_cells == other.in_its_cells
+        self.rec == other.rec && self.in_its_cells == other.in_its_cells && self.each == other.each
     }
 }
 
@@ -264,6 +270,8 @@ impl Read {
             Read::Checked { name, part } => put(22, &[name, part as u128]),
             Read::OwnBranch { ext, of } => put(23, &[ext, of]),
             Read::AuxNames => put(24, &[]),
+            Read::InfoTrees => put(25, &[]),
+            Read::Whole => put(26, &[]),
         }
     }
 }
@@ -338,6 +346,8 @@ impl Read {
                 of: field()?,
             },
             24 => Read::AuxNames,
+            25 => Read::InfoTrees,
+            26 => Read::Whole,
             _ => return None,
         })
     }
@@ -523,6 +533,8 @@ struct FrameState {
     lints: Option<u64>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
+    /// In that frame, those of its linters that are recorded one by one ([`one_linter`]).
+    each: Vec<(Name, Frame)>,
     /// Where its command stands, and the file's map, held ([`stands_at`]).
     stands: Option<(Stands, Held)>,
     /// The values that it was given while work on them still ran ([`given`]).
@@ -597,6 +609,15 @@ pub struct Noted {
 }
 
 impl Noted {
+    /// What a command made that had read what `rec` says.
+    pub fn of(rec: &Recording) -> Arc<Noted> {
+        Arc::new(Noted {
+            reads: Mutex::new(rec.reads.iter().copied().collect()),
+            given: Mutex::default(),
+            running: std::sync::Weak::new(),
+        })
+    }
+
     /// Whether a task of the work may still read.
     fn runs(&self) -> bool {
         self.running.strong_count() > 0
@@ -722,6 +743,7 @@ impl Frame {
             linters: None,
             lints: None,
             in_its_cells: false,
+            each: Vec::new(),
             stands: None,
             given: Vec::new(),
             own_tasks: Arc::new(()),
@@ -766,6 +788,7 @@ impl Frame {
             let st = self.0.lock().unwrap();
             let linters = st.linters.as_ref();
             linters.is_none_or(|(l, _)| l.settled())
+                && st.each.iter().all(|(_, l)| l.settled())
                 && !with_theirs(&st.given).iter().any(|of| of.runs())
         }
     }
@@ -783,8 +806,9 @@ impl Frame {
         if all != 1 + own || with_theirs(&st.given).iter().any(|of| of.runs()) {
             return None;
         }
-        let theirs = st.linters.iter().map(|(l, _)| l.held_by_programs());
-        theirs.fold(Some(own), |n, of| Some(n? + of?))
+        let linters = st.linters.iter().map(|(l, _)| l);
+        let theirs = linters.chain(st.each.iter().map(|(_, l)| l));
+        theirs.fold(Some(own), |n, l| Some(n? + l.held_by_programs()?))
     }
 
     fn into_recording(self) -> Recording {
@@ -800,11 +824,28 @@ impl Frame {
             whole: st.whole.clone(),
             frame: self.1,
             linters: st.linters.as_ref().map(|(l, from)| {
-                let in_its_cells = l.0.lock().unwrap().in_its_cells;
+                let (mut in_its_cells, each) = {
+                    let st = l.0.lock().unwrap();
+                    (st.in_its_cells, st.each.clone())
+                };
+                let each = each.into_iter().map(|(name, l)| {
+                    in_its_cells |= l.0.lock().unwrap().in_its_cells;
+                    (name, l.into_recording())
+                });
+                let each: Vec<_> = each.collect();
+                let own = l.clone().into_recording();
+                let rec = match each.is_empty() {
+                    true => own,
+                    false => Recording {
+                        frame: own.frame,
+                        ..Recording::of_all(std::iter::once(&own).chain(each.iter().map(|e| &e.1)))
+                    },
+                };
                 Arc::new(Linted {
-                    rec: l.clone().into_recording(),
+                    rec,
                     from: from.clone(),
                     in_its_cells,
+                    each,
                 })
             }),
         }
@@ -971,6 +1012,13 @@ impl CollectedCommand {
         is_syntax(&self.stx, stx)
     }
 
+    /// The address of the command's syntax, for who has it.
+    #[cfg(feature = "keyed")]
+    pub fn syntax_at(&self) -> Option<usize> {
+        let held = self.stx.as_ref().and_then(slean_base::regions::Kept::held);
+        held.map(|stx| stx.get().addr())
+    }
+
     /// Whether nothing but this frame holds the command's syntax any more: the snapshot that held
     /// it is gone (a cancelled version's, an earlier version's not reused), so no version can ask
     /// for this frame. (So, too, once a region was freed: nothing is read of the syntax then, and a version that isn't done with it
@@ -1102,6 +1150,28 @@ pub fn in_linters<T>(f: impl FnOnce() -> T) -> T {
         Some(l) => with_frame(l, f),
         None => f(),
     }
+}
+
+/// Runs the linter `name`, one of those that [`in_linters`] runs, whose reads and writes are noted of it alone, too ([`Linted::each`]); the number of
+/// its frame, by which it's known what it did with cells ([`cells::meets`]); and whether it looked at the command's info trees. (Where nobody records the linters, it just runs.)
+pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, u64, bool) {
+    // (what the one before asked in vain is nothing to this one)
+    slean_rt_core::task::has_an_answer();
+    let all = current_frame().filter(|all| active() && all.0.lock().unwrap().lints.is_some());
+    let Some(all) = all else {
+        return (f(), 0, false);
+    };
+    let own = Frame::of_a_part();
+    {
+        let mut st = all.0.lock().unwrap();
+        let mut its = own.0.lock().unwrap();
+        (its.thread, its.lints, its.stands) = (None, st.lints, st.stands.clone());
+        st.each.push((name.clone(), own.clone()));
+    }
+    let r = with_frame(own.clone(), f);
+    let st = own.0.lock().unwrap();
+    let looked = st.reads.iter().any(|(read, _)| *read == Read::InfoTrees);
+    (r, own.1, looked)
 }
 
 /// The command just begun is one given back, whose linters alone run again: `rec` is what it did itself.
@@ -2977,25 +3047,42 @@ mod tests {
     }
 
     /// spec 043 FR19: where only a program's tasks still run of a command, nobody waits for it. Where one that slean's own code made does as well, somebody does, until that has ended. What a program's
-    /// task has slean make tasks for is that task's; and a linter's counts for its command.
+    /// task has slean make tasks for is that task's; and a linter's counts for its command, also where each linter is recorded by itself.
     #[test]
     fn a_programs_task_is_nobodys_to_wait_for() {
         let _turn = collecting();
         let hooks = task_context_hooks();
         // (`more`: that task makes another one, not a program's)
-        let command = |tasks: &[bool], in_a_linter: bool, more: bool| {
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        enum By {
+            Command,
+            Linters,
+            OneLinter,
+        }
+        let command = |tasks: &[bool], by: By, more: bool| {
+            let makes = || {
+                let mut tokens: Vec<usize> = tasks.iter().map(|by| (hooks.capture)(*by)).collect();
+                if more {
+                    (hooks.enter)(tokens[0]);
+                    tokens.push((hooks.capture)(false));
+                    (hooks.exit)(tokens[0]);
+                }
+                tokens
+            };
             push_frame();
-            if in_a_linter {
+            if by != By::Command {
                 push_frame();
             }
-            let mut tokens: Vec<usize> = tasks.iter().map(|by| (hooks.capture)(*by)).collect();
-            if more {
-                (hooks.enter)(tokens[0]);
-                tokens.push((hooks.capture)(false));
-                (hooks.exit)(tokens[0]);
-            }
+            let tokens = match by {
+                By::OneLinter => {
+                    let all = current_frame().expect("pushed");
+                    all.0.lock().unwrap().lints = Some(1);
+                    one_linter(&Name::default(), makes).0
+                }
+                By::Command | By::Linters => makes(),
+            };
             let mut frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
-            if in_a_linter {
+            if by != By::Command {
                 let linter = frame;
                 frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
                 frame.0.lock().unwrap().linters = Some((linter, Arc::new(())));
@@ -3003,7 +3090,7 @@ mod tests {
             collected(1, 1, frame, Default::default());
             (take_collected().pop().expect("collected"), tokens)
         };
-        for in_a_linter in [false, true] {
+        for by in [By::Command, By::Linters, By::OneLinter] {
             for (tasks, more, waits) in [
                 (&[][..], false, &[false][..]),
                 (&[false], false, &[false, false]),
@@ -3012,7 +3099,7 @@ mod tests {
                 (&[false, true], false, &[false, true, false]),
                 (&[true, false], false, &[false, false, false]),
             ] {
-                let (c, tokens) = command(tasks, in_a_linter, more);
+                let (c, tokens) = command(tasks, by, more);
                 let mut said = vec![c.waits_for_a_program()];
                 for token in tokens {
                     assert!(!c.settled());
@@ -3024,7 +3111,7 @@ mod tests {
                     said.push(c.waits_for_a_program());
                 }
                 assert!(c.settled());
-                assert_eq!(said, waits, "{tasks:?} {in_a_linter} {more}");
+                assert_eq!(said, waits, "{tasks:?} {by:?} {more}");
             }
         }
     }
@@ -3121,7 +3208,7 @@ mod tests {
         let again = command(&stx, &|| {
             given_back(&rec);
             assert!(begin_linters(&stx, || Arc::new(6_u8)));
-            in_linters(|| cells::read(mine));
+            in_linters(|| cells::read(mine, false));
         });
         assert_eq!((&again.reads, again.frame), (&rec.reads, rec.frame));
         let linted = again.linters.as_ref().expect("a part of their own");

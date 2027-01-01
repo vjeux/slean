@@ -17,6 +17,8 @@ use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,
 };
 use crate::env::fs_view::Whose;
+use crate::reuse::beside::{GivenBack, beside};
+use crate::reuse::lints::Lints;
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
@@ -64,7 +66,7 @@ fn private_desc(parts: &[&str]) -> LString {
 
 macro_rules! desc {
     ($name:ident = $($part:literal),+) => {
-        static $name: LeanLazy<LString> = LeanLazy::new(|| private_desc(&[$($part),+]));
+        pub(crate) static $name: LeanLazy<LString> = LeanLazy::new(|| private_desc(&[$($part),+]));
     };
 }
 
@@ -83,7 +85,7 @@ static TRUNCATE_TO_HEADER_DESC: LeanLazy<LString> = LeanLazy::new(|| {
 });
 
 /// `{ diagnostics, infoTree?, traces, isFatal }` with the given `desc`.
-fn snapshot(
+pub(crate) fn snapshot(
     desc: &'static LeanLazy<LString>,
     diagnostics: lean_types::lean::language::basic::Diagnostics,
     info_tree_q: LOption<lean_types::lean::elab::info_tree::types::InfoTree>,
@@ -100,7 +102,7 @@ fn snapshot(
 }
 
 /// `{ diagnostics := .empty }` with the given `desc`.
-fn empty_snapshot(desc: &'static LeanLazy<LString>) -> Snapshot {
+pub(crate) fn empty_snapshot(desc: &'static LeanLazy<LString>) -> Snapshot {
     snapshot(
         desc,
         diagnostics_empty(),
@@ -505,12 +507,14 @@ pub fn process_do_elab(
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
     ctx: &LeanProcessingContext,
 ) -> lean_types::lean::elab::command::State {
-    do_elab(stx, cmds, cmd_state, begin_pos, snap, cancel_tk, None, ctx)
+    do_elab(
+        stx, cmds, cmd_state, begin_pos, snap, cancel_tk, None, None, ctx,
+    )
 }
 
 /// [`process_do_elab`]; spec 043 FR21: with `given`, the command isn't elaborated, and only its linters run.
 #[allow(clippy::too_many_arguments)]
-fn do_elab(
+pub(crate) fn do_elab(
     stx: Syntax,
     cmds: LArray<Syntax>,
     cmd_state: lean_types::lean::elab::command::State,
@@ -520,6 +524,7 @@ fn do_elab(
     >,
     cancel_tk: lean_types::init::system::cancel_token::CancelToken,
     given: Option<GivenBack>,
+    lints: Option<Lints>,
     ctx: &LeanProcessingContext,
 ) -> lean_types::lean::elab::command::State {
     use lean_types::lean::elab::command::State as CommandState;
@@ -530,6 +535,11 @@ fn do_elab(
         let env = cmd_state.env().clone();
         cmd_state = cmd_state.with_env(crate::env::environment::states_for_next_command(env));
     }
+    if crate::reuse::commands::writes_down() {
+        let env = cmd_state.env().clone();
+        cmd_state = cmd_state.with_env(crate::env::journal::next_command(env));
+    }
+    let before = crate::reuse::commands::is_compared().then(|| cmd_state.clone());
     let scopes = cmd_state.scopes().clone();
     let scope = head_scope(&scopes);
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
@@ -590,6 +600,7 @@ fn do_elab(
                     stx.clone(),
                     cmds.clone(),
                     given,
+                    lints,
                 )
             })();
             // `withLoggingExceptions`: `withLogging` (`Command.tryCatch`), then
@@ -635,9 +646,27 @@ fn do_elab(
         drop(lean_obj::Shared::new(cmd_state.clone()));
     }
     let cmd_state = record_imports::slean_record_command_end(begin_pos.byte_idx(), cmd_state);
+    if let Some(before) = before {
+        crate::reuse::commands::compares(&before, &cmd_state, &begin_pos);
+    }
     // definitely resolve eventually
     let leaf = lean_types::lean::language::basic::SnapshotLeaf::mk(empty_snapshot(&DO_ELAB_DESC));
-    let dynamic = crate::elab::language::basic::dynamic_snapshot_of_typed(
+    let dynamic = dynamic_leaf(leaf);
+    lean_types::externs::init::system::promise::resolve(dynamic, snap.new());
+    // spec 010 FR31: a declaration that grew this thread's heap by a burst gives the burst's
+    // memory back now (a long-lived LSP worker, REPL or build keeps no peak until it idles); any
+    // other declaration costs a comparison
+    crate::meta::arena::declaration_done();
+    // The reported `cmdState` in the snapshot may be minimized, so the full state is returned
+    // here for further processing on the same thread.
+    cmd_state
+}
+
+/// `DynamicSnapshot.ofTyped leaf`.
+pub(crate) fn dynamic_leaf(
+    leaf: lean_types::lean::language::basic::SnapshotLeaf,
+) -> lean_types::lean::language::basic::DynamicSnapshot {
+    crate::elab::language::basic::dynamic_snapshot_of_typed(
         lean_types::init::dynamic::TypeName::from_obj(
             crate::lean_globals::lean::language::basic::INST_TYPE_NAME_SNAPSHOT_LEAF
                 .get()
@@ -651,24 +680,16 @@ fn do_elab(
                 .into_obj(),
         ),
         leaf.into_obj(),
-    );
-    lean_types::externs::init::system::promise::resolve(dynamic, snap.new());
-    // spec 010 FR31: a declaration that grew this thread's heap by a burst gives the burst's
-    // memory back now (a long-lived LSP worker, REPL or build keeps no peak until it idles); any
-    // other declaration costs a comparison
-    crate::meta::arena::declaration_done();
-    // The reported `cmdState` in the snapshot may be minimized, so the full state is returned
-    // here for further processing on the same thread.
-    cmd_state
+    )
 }
 
 /// `IO.Promise.new`.
-fn new_promise<T: Value>() -> lean_types::init::system::promise::Promise<T> {
+pub(crate) fn new_promise<T: Value>() -> lean_types::init::system::promise::Promise<T> {
     lean_types::externs::init::system::promise::new()
 }
 
 /// `prom.result!`.
-fn promise_result<T: Value>(
+pub(crate) fn promise_result<T: Value>(
     prom: &lean_types::init::system::promise::Promise<T>,
 ) -> lean_types::Task<T> {
     ::lean_obj::retype(slean_init::system::init::system::promise::result_bang(
@@ -677,7 +698,7 @@ fn promise_result<T: Value>(
 }
 
 /// `prom.resolve a`.
-fn resolve<T: Value>(prom: &lean_types::init::system::promise::Promise<T>, a: T) {
+pub(crate) fn resolve<T: Value>(prom: &lean_types::init::system::promise::Promise<T>, a: T) {
     lean_types::externs::init::system::promise::resolve(a, prom);
 }
 
@@ -954,7 +975,20 @@ fn parse_cmd(command: ToParse, sync: bool, ctx: &LeanProcessingContext) -> Optio
         );
         return None;
     }
-    slean_record::parsed(stx.as_obj(), frame);
+    // spec 043 FR39: a command that would do again what it did when the module was built last
+    let given = match [begin_pos.byte_idx(), parser_state.pos().byte_idx()].map(|at| at.to_small())
+    {
+        [Some(from), Some(to)] if old_q.is_none() => {
+            let said = crate::data::vocab::message::has_unreported(&msg_log);
+            let text = (ictx.file_name().as_str(), ictx.input_string().as_str());
+            crate::reuse::commands::given(&stx, [from, to], said, &cmd_state, text)
+        }
+        _ => None,
+    };
+    // (where the commands are kept each is parsed anew, and known by what comes of that)
+    if !crate::reuse::commands::is_kept() {
+        slean_record::parsed(stx.as_obj(), frame);
+    }
     // Start new task when leaving fast-forwarding path; see "General notes" above
     let args = ParseCmdElab {
         old_q,
@@ -968,12 +1002,13 @@ fn parse_cmd(command: ToParse, sync: bool, ctx: &LeanProcessingContext) -> Optio
         begin_pos,
         scope,
     };
-    if !sync {
-        return parse_cmd_elab(args, ctx);
+    if !sync || given.is_some() {
+        return parse_cmd_elab(args, given, ctx);
     }
     let act = Closure::from_fn_with(args.into_captures(ctx), 1, |caps, _| {
         let (args, ctx) = ParseCmdElab::of_captures(caps);
-        parse_from(parse_cmd_elab(args, &ctx), false, &ctx);
+        crate::reuse::commands::goes_on_here(&args.stx);
+        parse_from(parse_cmd_elab(args, None, &ctx), false, &ctx);
         Obj::boxed(0)
     });
     let _ = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
@@ -1070,8 +1105,12 @@ fn info_message(
 
 /// `parseCmd`'s elaboration part: the command's snapshot resolved (its elaboration, result, info
 /// tree and report tasks as promises), the command elaborated, the promises resolved as their
-/// data arrives; what's to be parsed next.
-fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) -> Option<ToParse> {
+/// data arrives; what's to be parsed next. spec 043 FR39: of a command that's `given` back, what's left to be done of that runs beside those below it.
+fn parse_cmd_elab(
+    a: ParseCmdElab,
+    given: Option<crate::reuse::commands::Given>,
+    ctx: &LeanProcessingContext,
+) -> Option<ToParse> {
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // definitely resolved in `doElab` task
     let to = Reports::new();
@@ -1160,23 +1199,33 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) -> Option<ToPars
             old.elab_snap().elab_snap().clone(),
         )
     }));
-    let cmd_state = elab_and_report(
-        &to,
-        Elaboration {
-            stx: a.stx.clone(),
-            kept_stx: stx2,
-            begin_pos: a.begin_pos,
-            before: a.cmd_state,
-            scope: a.scope,
-            cmds: a.cmds.clone(),
-            old: old_bundle,
-            cancel_tk: elab_cmd_cancel_tk.clone(),
-            init_range,
-            given: None,
-            given_tree: LOption::none(),
-        },
-        ctx,
-    );
+    let elaboration = Elaboration {
+        stx: a.stx.clone(),
+        kept_stx: stx2,
+        begin_pos: a.begin_pos,
+        before: a.cmd_state,
+        scope: a.scope,
+        cmds: a.cmds.clone(),
+        old: old_bundle,
+        cancel_tk: elab_cmd_cancel_tk.clone(),
+        init_range,
+        given: None,
+        lints: None,
+        given_tree: LOption::none(),
+    };
+    let cmd_state = match given {
+        None => elab_and_report(&to, elaboration, ctx),
+        Some(given) => {
+            beside(
+                to,
+                elaboration,
+                given.beside,
+                (&given.state, given.refs),
+                ctx,
+            );
+            given.state
+        }
+    };
     // We're definitely off the fast-forwarding path now
     let (states, cmds) = ((a.parser_state, cmd_state), a.cmds.push(a.stx));
     next_q.map(|next| (None, states, next, elab_cmd_cancel_tk, cmds))
@@ -1184,7 +1233,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) -> Option<ToPars
 
 /// `parseCmd`'s call of `doElab` for the command `e` and what it reports of it, resolving `to`; the state after
 /// it.
-fn elab_and_report(
+pub(crate) fn elab_and_report(
     to: &Reports,
     e: Elaboration,
     ctx: &LeanProcessingContext,
@@ -1197,6 +1246,7 @@ fn elab_and_report(
         lean_types::lean::language::basic::SnapshotBundle::mk(e.old, to.elab.clone()),
         e.cancel_tk,
         e.given,
+        e.lints,
         ctx,
     );
     let cmd_state = crate::reuse::batch::left(&e.begin_pos, cmd_state, ctx);
@@ -1354,15 +1404,15 @@ fn elab_and_report(
 }
 
 /// The parts of a command's snapshots that its elaboration resolves.
-struct Reports {
-    elab: Promise<lean_types::lean::language::basic::DynamicSnapshot>,
-    result: Promise<CommandResultSnapshot>,
-    finished: Promise<lean_types::lean::language::basic::SnapshotLeaf>,
-    report: Promise<SnapshotTree>,
+pub(crate) struct Reports {
+    pub elab: Promise<lean_types::lean::language::basic::DynamicSnapshot>,
+    pub result: Promise<CommandResultSnapshot>,
+    pub finished: Promise<lean_types::lean::language::basic::SnapshotLeaf>,
+    pub report: Promise<SnapshotTree>,
 }
 
 impl Reports {
-    fn new() -> Reports {
+    pub(crate) fn new() -> Reports {
         Reports {
             elab: new_promise(),
             result: new_promise(),
@@ -1372,84 +1422,30 @@ impl Reports {
     }
 }
 
-/// spec 043 FR21: what a command of an earlier version of the file left when its linters were about to start
-/// (moved onto this one's text), and its recording.
-pub struct GivenBack {
-    pub left: lean_types::lean::elab::command::State,
-    pub rec: std::sync::Arc<slean_record::Recording>,
-    /// What it leaves in this version: the commands below take their names' numbers from there. (Its linters take theirs from `left`, behind those that the
-    /// command had: spec 043 FR38.)
-    pub state: lean_types::lean::elab::command::State,
-}
-
 /// A command to elaborate ([`elab_and_report`]).
-struct Elaboration {
-    stx: Syntax,
+pub(crate) struct Elaboration {
+    pub stx: Syntax,
     /// `stx` as its snapshots keep it.
-    kept_stx: Syntax,
-    begin_pos: PosRaw,
-    before: lean_types::lean::elab::command::State,
+    pub kept_stx: Syntax,
+    pub begin_pos: PosRaw,
+    pub before: lean_types::lean::elab::command::State,
     /// `before`'s.
-    scope: Scope,
+    pub scope: Scope,
     /// The commands before it.
-    cmds: LArray<Syntax>,
-    old: LOption<
+    pub cmds: LArray<Syntax>,
+    pub old: LOption<
         lean_types::lean::language::basic::SyntaxGuarded<
             SnapshotTask<lean_types::lean::language::basic::DynamicSnapshot>,
         >,
     >,
-    cancel_tk: lean_types::init::system::cancel_token::CancelToken,
-    init_range: lean_types::lean::language::basic::ReportingRange,
+    pub cancel_tk: lean_types::init::system::cancel_token::CancelToken,
+    pub init_range: lean_types::lean::language::basic::ReportingRange,
     /// Its elaboration, where it isn't elaborated: only its linters run.
-    given: Option<GivenBack>,
+    pub given: Option<GivenBack>,
+    /// Which of its linters run, where that's known.
+    pub lints: Option<Lints>,
     /// Its info tree of the version before then.
-    given_tree: LOption<lean_types::lean::elab::info_tree::types::InfoTree>,
-}
-
-/// spec 043 FR21: `cmd`, a command of an earlier version (moved onto the text of `ctx`), given back but for its
-/// linters, which run again: they see the state of the process as it is now, as they do in Lean, which
-/// elaborates the command again. `before` is the state before it, `cmds` the commands.
-pub fn lint_again(
-    cmd: CommandParsedSnapshot,
-    given: GivenBack,
-    begin_pos: PosRaw,
-    before: lean_types::lean::elab::command::State,
-    cmds: LArray<Syntax>,
-    ctx: &LeanProcessingContext,
-) -> (
-    CommandParsedSnapshot,
-    lean_types::lean::elab::command::State,
-) {
-    let to = Reports::new();
-    let elab = cmd.elab_snap().clone();
-    resolve(&to.elab, elab.elab_snap().task().get().clone());
-    let e = Elaboration {
-        stx: cmd.stx().clone(),
-        kept_stx: cmd.stx().clone(),
-        begin_pos,
-        scope: head_scope(before.scopes()),
-        before,
-        cmds,
-        old: LOption::none(),
-        cancel_tk: slean_init::system::init::system::cancel_token::new(),
-        init_range: elab.report_snap().reporting_range().clone(),
-        given: Some(given),
-        given_tree: elab
-            .info_tree_snap()
-            .task()
-            .get()
-            .to_snapshot()
-            .info_tree_q()
-            .clone(),
-    };
-    let state = elab_and_report(&to, e, ctx);
-    let (result, info) = (elab.result_snap().clone(), elab.info_tree_snap().clone());
-    let report = elab.report_snap().clone();
-    let elab = elab
-        .with_result_snap(result.with_task(promise_result(&to.result)))
-        .with_info_tree_snap(info.with_task(promise_result(&to.finished)))
-        .with_report_snap(report.with_task(promise_result(&to.report)));
-    (cmd.with_elab_snap(elab), state)
+    pub given_tree: LOption<lean_types::lean::elab::info_tree::types::InfoTree>,
 }
 
 /// `{ ctx with options := opts : Core.Context }`: the file name and map of the input context,

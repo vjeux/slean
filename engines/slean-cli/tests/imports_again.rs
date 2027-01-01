@@ -31,19 +31,21 @@ unsafe def main : IO Unit := do
   repeat
     let line := (← (← IO.getStdin).getLine).trimAsciiEnd.toString
     if line.isEmpty then break
+    -- (outside of the `try`, which would keep `envs` as it was, with this one in it, until the import is freed, and let it go then)
+    if line == "free" then
+      let some env := envs.back? | throw <| IO.userError "no import"
+      envs := envs.pop
+      env.freeRegions
+      IO.println "freed"
+      (← IO.getStdout).flush
+      continue
     try
-      if line == "free" then
-        let some env := envs.back? | throw <| IO.userError "no import"
-        envs := envs.pop
-        env.freeRegions
-        IO.println "freed"
-      else
-        if line != "again" then
-          enableInitializersExecution
-          let imports := (line.splitOn " ").toArray.map fun m => { module := m.toName : Import }
-          envs := envs.push (← importModules imports {} (loadExts := true))
-        let some env := if line == "again" then envs[0]? else envs.back? | throw <| IO.userError "no import"
-        IO.println (← told env)
+      if line != "again" then
+        enableInitializersExecution
+        let imports := (line.splitOn " ").toArray.map fun m => { module := m.toName : Import }
+        envs := envs.push (← importModules imports {} (loadExts := true))
+      let some env := if line == "again" then envs[0]? else envs.back? | throw <| IO.userError "no import"
+      IO.println (← told env)
     catch e => IO.println s!"no: {e}"
     (← IO.getStdout).flush
 "#;

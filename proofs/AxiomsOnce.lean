@@ -35,7 +35,7 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | the names in a text, each by its parts | `engines/slean-kernel/src/said.rs` `Text::names` | `7d90d0e5` |
 | the same | `engines/slean-kernel/src/said.rs` `NamesOf::get` | `474d77fd` |
 | one number for one name | `ports/slean-kernel-lean/src/names.rs` `NamesOnce::number` | `f7c94aa0` |
-| the same, by its parts | `ports/slean-kernel-lean/src/names.rs` `NamesOnce::name` | `a44035c6` |
+| the same, by its parts | `ports/slean-kernel-lean/src/names.rs` `NamesOnce::name` | `e265d235` |
 | `round`, and `ours` by `rounds_are_ours` | `ports/slean-kernel-lean/src/rests_on.rs` `RestsOn::collect` | `44b2bb5d` |
 | `known` | `ports/slean-kernel-lean/src/rests_on.rs` `RestsOn::known` | `939ee8fe` |
 | `begins` | `ports/slean-kernel-lean/src/rests_on.rs` `RestsOn::begins` | `f230d6a0` |

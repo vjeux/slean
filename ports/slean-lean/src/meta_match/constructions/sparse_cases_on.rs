@@ -2,7 +2,6 @@
 //! `casesOn` combinators, with the listed constructors and one catch-all alternative.
 
 use super::*;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::BinderInfo;
@@ -210,14 +209,15 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
         // The state update is the compiled code's `_lam_0` over the key and the name: an async
         // extension may run it on another thread, where only a Lean closure's captures are
         // marked shared.
-        let f = cache_lam_0_pap(key.clone().into_obj(), decl_name.clone().into_obj());
+        let held = [key.clone().into_obj(), decl_name.clone().into_obj()];
+        let f = crate::env::journal::By::SparseCasesOn.holding(held);
         let ext = crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_CACHE_EXT.get().clone();
         modify_env(m, |env| {
             let mode = ext.async_mode().clone();
             crate::env::environment::env_ext_modify_state(
                 ext,
                 env,
-                f.into_obj(),
+                f,
                 &mode,
                 crate::meta_match::names::anonymous(),
             )
@@ -321,11 +321,6 @@ pub mod queries {
             super::get_sparse_cases_on_info_core(&env, &name),
         ))
     }
-}
-
-lean_obj::import! {
-    /// `mkSparseCasesOn`'s cache update, over the key and the declaration name.
-    pap fn cache_lam_0_pap(key: Obj, decl_name: Obj) -> Closure = "l_Lean_Meta_mkSparseCasesOn___lam__0" / 3;
 }
 
 /// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`.

@@ -27,7 +27,7 @@ texts are (`BEq` derived, and `key`).
 | `Classes.join` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::join` | `a727d807` |
 | `Classes.best`, and `Classes.asks` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::becomes` | `1da5f340` |
 | `Classes.sets` | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::put_into` | `af7a1361` |
-| `l`: the pairs, in Lean's order: what's at one place first, then what the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Found::into_lsp` | `5fb272b4` |
+| `l`: the pairs, in Lean's order: what's at one place first, then what the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Found::into_lsp` | `f03433bb` |
 | the same: those that the info trees say | `ports/slean-lean/src/server/server/references/found.rs` `Walk::node` | `aa3ceb6a` |
 | what's done with what `ours` says | `ports/slean-lean/src/server/server/references/classes.rs` `Classes::in_leans_order` | `eba72d09` |
 -/

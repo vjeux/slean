@@ -2341,6 +2341,35 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
     }
 }
 
+/// The mark in a promise's header (`m_other`, which nothing else uses) of one that slean's own code made for a cancellation token. The work that the token is for asks at its steps whether it's still wanted, and waits for
+/// nothing by that (spec 043 FR39).
+const OF_A_TOKEN_OF_SLEANS: u8 = 0x01;
+
+/// # Safety
+/// `p` is a live promise.
+unsafe fn marks_of_promise<'a>(p: b_lean_obj_arg) -> &'a AtomicU8 {
+    // SAFETY: a live promise (the caller's contract), whose header's byte is changed and read through this alone.
+    unsafe { AtomicU8::from_ptr(&raw mut (*p).m_other) }
+}
+
+/// The promise `p` is that of a cancellation token of slean's own.
+///
+/// # Safety
+/// `p` is a live promise.
+pub unsafe fn is_for_a_token_of_sleans(p: b_lean_obj_arg) {
+    // SAFETY: the caller's contract.
+    unsafe { marks_of_promise(p) }.fetch_or(OF_A_TOKEN_OF_SLEANS, Ordering::Relaxed);
+}
+
+/// Whether [`is_for_a_token_of_sleans`] was said of the promise `p`.
+///
+/// # Safety
+/// `p` is a live promise.
+pub unsafe fn is_of_a_token_of_sleans(p: b_lean_obj_arg) -> bool {
+    // SAFETY: the caller's contract.
+    unsafe { marks_of_promise(p) }.load(Ordering::Relaxed) & OF_A_TOKEN_OF_SLEANS != 0
+}
+
 /// The dead promise `p` is freed. Its reference to its task is the caller's to release, as what [`deactivate_task`] gives.
 #[must_use]
 pub(crate) unsafe fn deactivate_promise(p: *mut lean_promise_object) -> *mut lean_object {
@@ -2403,6 +2432,7 @@ unsafe fn io_bind_task_raw(
 
 #[abi]
 pub extern "C-unwind" fn lean_io_check_canceled() -> u8 {
+    crate::observe::looks_or_sleeps();
     // (whoever cancels it may look first)
     slean_base::goes::now();
     lean_io_check_canceled_core() as u8
@@ -2456,6 +2486,7 @@ pub fn workers_left() -> Option<usize> {
 
 /// Lean's `dbgSleep` and `IO.sleep` ([`waiting`]).
 pub fn sleep(ms: u32) {
+    crate::observe::looks_or_sleeps();
     let sleep = || std::thread::sleep(Duration::from_millis(u64::from(ms)));
     match ms {
         // (it gives its processor up, no more)
@@ -3014,7 +3045,7 @@ pub fn lean_io_cancel(t: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_task_state(t: Borrowed<'_>) -> u8 {
-    crate::observe::races();
+    crate::observe::reads(crate::observe::Reads::Ended);
     asked(t);
     t.io_get_task_state()
 }

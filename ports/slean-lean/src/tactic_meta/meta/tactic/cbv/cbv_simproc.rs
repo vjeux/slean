@@ -232,20 +232,12 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
     c.modify_env(|env| {
         let ext = decl_ext();
         let mode = ext.to_env_extension().async_mode().clone();
-        let caps = vec![n.clone().into_obj(), ks.clone().into_obj()];
-        let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |caps, mut args| {
-            let s = CbvSimprocDeclExtState::from_obj(args.pop().expect("one argument"));
-            let entries = PersistentHashMap::<Name, Keys>::from_obj(s.new_entries().clone());
-            let entries = entries.insert(
-                Name::from_obj(caps[0].take()),
-                Keys::from_obj(caps[1].take()),
-            );
-            s.with_new_entries(entries.into_obj()).into_obj()
-        });
+        let held = [n.clone().into_obj(), ks.clone().into_obj()];
+        let f = crate::env::journal::By::CbvSimprocDecl.holding(held);
         crate::env::environment::persistent_modify_state(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
             env,
-            f.into_obj(),
+            f,
             &mode,
             crate::tactic_meta::ext::anonymous(),
         )

@@ -102,6 +102,10 @@ slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by p
 slean-lean	env::import_walk	NAMED	once	immutable	a module's name by its number, which is the name's for good (spec 012 FR2), and what the pack says that had the module last, compared with the pack's key (spec 017 FR74) at each use: the same whatever ran before
 slean-lean	env::import_walk::number	GIVEN	atomic	process	how many names of modules have a number (spec 012 FR2): which one a name gets doesn't show in what an import gives
 slean-lean	env::import_walk::number	NUMBERS	static	immutable	the numbers of the modules' names (spec 012 FR2): which number a name gets doesn't show in what an import gives
+slean-lean	env::journal	BY_A_PROGRAM	lock	session-scoped	a SessionLocal: which realizations of a run a program's code made (spec 043 FR39), forgotten as the next run begins
+slean-lean	env::journal	EVENTS	lock	immutable	held while one event of a branch is written down (spec 043 FR41): it guards nothing of its own, the events lie in each branch's own reference
+slean-lean	env::journal	REALIZED	lock	session-scoped	a SessionLocal: what each realization of a run did, for the module's file (spec 043 FR41), forgotten as the next run begins
+slean-lean	env::journal::by::By::of	CODE	once	immutable	where the code of slean's own named functions lies in this process (spec 043 FR41)
 slean-lean	env::native_slean	TEXTS	lock	session-scoped	a SessionLocal: the .ilean data and the C of the module that each session writes (spec 017 FR62, FR69; FR3)
 slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read	LOOKED_THROUGH	thread-local	immutable	spec 003 FR22: an IdMemo (by the identity of the array of all modules' entries, which it holds, so no address is reused while an entry lives): it says that this thread has looked through that array, whose entries are built once for good; released when the worker goes idle (spec 010 FR24)
@@ -1264,6 +1268,7 @@ slean-lean	reuse::batch	MINIMAL	atomic	session-scoped	a SessionLocal: whether ea
 slean-lean	reuse::batch	STASH	lock	session-scoped	a SessionLocal: each run's collected commands (spec 031 FR88)
 slean-lean	reuse::batch::begin_recording	ON	atomic	process	whether the recording hooks are installed, once a process; each run's collection is its session's (slean-record's COLLECTING)
 slean-lean	reuse::batch::install_read_hooks	ON	once	immutable	installs the hooks of effects and of task values once (spec 043 FR3, FR5), which record into the bound session's own tables and the current frame only
+slean-lean	reuse::commands	KEEPER	once	immutable	who keeps a module's commands (slean-reuse's functions), named once a process
 slean-lean	reuse::kept::is_moved	MOVED	once	immutable	the fingerprints of two names compiled in (spec 043 FR30): the same whatever ran before
 slean-lean	reuse::kept::is_told_by_name	ALL	once	immutable	the keys of the tables that an edit is told of by names (spec 043 FR40), a constant list hashed once
 slean-lean	server::server::file_worker::early	NOW	lock	session-scoped	a SessionLocal: the version of each file worker's file as its client sees it (spec 043 FR12)
@@ -2353,8 +2358,16 @@ slean-record	keyed	WALK	thread-local	thread	emptied tables this thread's calls r
 slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint, computed once
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
+slean-reuse	cells	VALUES	once	immutable	who says which values initializers gave to constants (slean-ir-capi's function), named once a process
+slean-reuse	check::is_compared	ON	once	immutable	whether SLEAN_DEBUG has `journal`, read once
+slean-reuse	check::of_the_file	ON	once	immutable	whether SLEAN_DEBUG has `journal-file`, read once
 slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
 slean-reuse	lean::changes	ONE_BY_ONE	lock	session-scoped	a SessionLocal: the turn of whoever compares what two runs of a command left (spec 043 FR42)
+slean-reuse	given	OUTSIDE	lock	session-scoped	a SessionLocal: what the initializers of a run's imports asked outside Lean (spec 043 FR39), forgotten as the next run begins
+slean-reuse	given	IS_KEPT	atomic	session-scoped	a SessionLocal: whether a run keeps its commands (spec 043 FR39)
+slean-reuse	given	RUN	lock	session-scoped	a SessionLocal: a run's commands so far, and those of the module's last build (spec 043 FR39)
+slean-reuse	given	TOLD	lock	session-scoped	a SessionLocal: what a run's tasks say of its commands' linters (spec 043 FR39)
+slean-reuse	journal::again	REFUSED	lock	session-scoped	a SessionLocal: why something that a task did again was refused in this run (spec 043 FR41)
 slean-reuse	proofs	*	lazy	immutable	LeanLazy closed terms: names, built once from constants, persistent
 slean-reuse	proofs	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-reuse	proofs	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob
@@ -2476,6 +2489,7 @@ slean-rt-core	object::frame_line	OWN	lock	process	what the C library says of add
 slean-rt-core	object::frame_line	OWN_FILE	once	immutable	the path of slean's own file as a backtrace says it: the same whatever ran before
 slean-rt-core	object	FIELDS	once	immutable	what gives an object that waits for its fields these (spec 017 FR101), one function of slean's own, set with the first such object: the same whatever ran before
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	observe	LOOKS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	observe	READS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	ASKED	once	immutable	registered once at start-up, before any session: the same whatever ran before (spec 043 FR34)

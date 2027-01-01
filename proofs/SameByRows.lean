@@ -46,7 +46,7 @@ That's right only in the end, when none is left: `closed_is_right`.
 | `type_is_right`: who asks that of a constant's type, and asks the object where the row says nothing | `ports/slean-lean/src/data/vocab/declaration.rs` `type_is` | `2478671f` |
 | the same of a constant that `ByName::row` finds in a file (`proofs/FoundByOneLook.lean`), of several names in their order: the type's row stands in the constant's | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::type_among` | `15ca9bc8` |
 | the same: the imports' constant first, where they have one, as `find` does; else the object that this finds, by `type_is` | `ports/slean-lean/src/env/environment.rs` `type_among` | `282477f8` |
-| the same: whether the name's row is the name (`Pack.cmp_is` of `proofs/EntriesByName.lean`) | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
+| the same: whether the name's row is the name (`Pack.cmp_is` of `proofs/EntriesByName.lean`) | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `6224437f` |
 -/
 
 namespace SameByRows

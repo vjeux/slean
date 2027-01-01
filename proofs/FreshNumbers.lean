@@ -69,7 +69,7 @@ their limit, has asked for something that isn't here.
 | the same: in a constant | `ports/slean-lean/src/reuse/kept.rs` `look_at_declaration` | `dd0a4fd8` |
 | the same: in a scope | `ports/slean-lean/src/reuse/kept.rs` `look_at_scopes` | `07047c98` |
 | the same: in an option | `ports/slean-lean/src/reuse/kept.rs` `look_at_options` | `df2f9b9c` |
-| `Allowed`: what's asked before something is given back | `ports/slean-reuse/src/fast.rs` `conflicts` | `0f47037b` |
+| `Allowed`: what's asked before something is given back | `ports/slean-reuse/src/fast.rs` `conflicts` | `59b5e0a1` |
 | `State.after`: the generators go on | `ports/slean-reuse/src/splice.rs` `Numbers::behind` | `1e0af4ee` |
 | the same: they count alike before and now | `ports/slean-reuse/src/splice.rs` `Numbers::new` | `e82d0f77` |
 -/

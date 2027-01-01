@@ -1207,6 +1207,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-os",
  "slean-pack",
+ "slean-reuse",
  "slean-rt",
  "slean-tables",
  "slean-test-env",
@@ -1607,6 +1608,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "slean-base",
+ "slean-os",
 ]
 
 [[package]]

@@ -7,6 +7,7 @@
 //! place, and of several at one place the first stays. `proofs/ReferencesOnce.lean` proves that this gives what Lean's maps do.
 
 use super::classes::Classes;
+use super::kept::given_in;
 use super::moved::{Below, Numbers, numbers_of};
 use super::{Decls, LspModuleRefs, decl_info, get_module_containing_decl_q};
 use crate::data::data::lsp_utf16::Positions;
@@ -35,9 +36,10 @@ use slean_init::core_data::init::data::to_string::name::name_to_string;
 use slean_init::core_data::init::prelude::{syntax_head_info, syntax_tail_pos};
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 use slean_rt::containers::tree_map::TreeMapExt;
+use std::ops::Range as Span;
 
 /// A `Lsp.Range`: the lines and columns of its two ends. They're in the order in which Lean compares ranges (`instOrdRange`).
-type Place = [Nat; 4];
+pub(super) type Place = [Nat; 4];
 
 fn place_of(r: &Range) -> Place {
     let [start, end] = [r.start(), r.end()];
@@ -50,15 +52,16 @@ fn range_of([line, character, end_line, end_character]: Place) -> Range {
 }
 
 /// A reference: to which identifier, whether it's what defines that, where it stands, and in which of the declarations.
-struct One {
-    ident: usize,
-    is_binder: bool,
-    place: Place,
-    parent: Option<usize>,
+pub(super) struct One {
+    pub ident: usize,
+    pub is_binder: bool,
+    pub place: Place,
+    pub parent: Option<usize>,
 }
 
-/// A declaration with references in it: its name's text, that text's number, and where it is, if the environment behind its command says so.
+/// A declaration with references in it: its name and that one's text, that text's number, and where it is, if the environment behind its command says so.
 struct Parent {
+    decl: Name,
     name: LString,
     text: usize,
     info: Option<DeclInfo>,
@@ -66,30 +69,54 @@ struct Parent {
 
 /// What stands around a node of an info tree, as far as a reference needs it (`ContextInfo`).
 #[derive(Clone, Copy)]
-struct Around<'t> {
-    env: &'t LeanEnvironment,
-    cmd_env: Option<&'t LeanEnvironment>,
-    parent: Option<&'t Name>,
+pub(super) struct Around<'t> {
+    pub env: &'t LeanEnvironment,
+    pub cmd_env: Option<&'t LeanEnvironment>,
+    pub parent: Option<&'t Name>,
+}
+
+/// What a run that keeps its commands knows of the references beside ([`super::kept`]).
+#[derive(Default)]
+pub(super) struct Kept {
+    /// The identifiers, by their numbers.
+    pub named: Vec<Named>,
+    /// What came of each tree, by its address.
+    pub pieces: FxHashMap<usize, Piece>,
+}
+
+pub(super) enum Named {
+    Constant { module: Name, name: Name },
+    Variable(Name),
+}
+
+/// What was found in one tree.
+pub(super) struct Piece {
+    pub refs: Span<usize>,
+    pub aliases: Span<usize>,
+    /// Whether Lean's walk panics about it.
+    pub is_unexpected: bool,
 }
 
 /// The references that were found so far, in the order in which Lean's walks find them.
 #[derive(Default)]
 pub struct Found {
     classes: Classes,
-    refs: Vec<One>,
+    pub(super) refs: Vec<One>,
     /// The variables that the trees say are one, two by two (`FVarAliasInfo`).
-    aliases: Vec<[usize; 2]>,
+    pub(super) aliases: Vec<[usize; 2]>,
     parents: Vec<Parent>,
     texts: FxHashMap<Box<[u8]>, usize>,
     /// What Lean's walk panics about: a part of a context that has none around it, or a node without a context.
     unexpected: Vec<Option<PartialContextInfo>>,
     /// Something of the commands below an edit isn't known: a place in the edited commands or a variable of theirs.
     is_unknown: bool,
+    /// Where the run keeps its commands.
+    pub(super) kept: Option<Kept>,
 }
 
 /// A walk through the info trees of one text, in the order in which `findReferences` has them.
 pub struct Walk<'a> {
-    found: Found,
+    pub(super) found: Found,
     positions: Positions<'a>,
     /// Where these are commands below an edit: what became of them, and the text now.
     below: Option<(&'a Below, &'a FileMap)>,
@@ -121,8 +148,39 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Whoever asks for the references wants to know what each command's are, too ([`super::kept`]).
+    pub fn keeps(&mut self) {
+        self.found.kept = Some(Kept::default());
+    }
+
     /// The next tree. (Each is there until the walk is over: names and environments are known again by where they lie.)
     pub fn tree(&mut self, t: &'a InfoTree) {
+        let from = [
+            self.found.refs.len(),
+            self.found.aliases.len(),
+            self.found.unexpected.len(),
+        ];
+        self.its(t);
+        let found = &mut self.found;
+        if let Some(kept) = &mut found.kept {
+            let piece = Piece {
+                refs: from[0]..found.refs.len(),
+                aliases: from[1]..found.aliases.len(),
+                is_unexpected: from[2] != found.unexpected.len(),
+            };
+            kept.pieces.insert(t.as_obj().addr(), piece);
+        }
+    }
+
+    fn its(&mut self, t: &'a InfoTree) {
+        if let Some(given) = given_in(t) {
+            self.moved = None;
+            self.variables.clear();
+            if self.given(given).is_none() {
+                self.found.is_unknown = true;
+            }
+            return;
+        }
         let moved = numbers_of(t);
         if moved != self.moved {
             // (what has one name in two commands may be two variables)
@@ -134,6 +192,10 @@ impl<'a> Walk<'a> {
 
     pub fn is_over(self) -> Found {
         self.found
+    }
+
+    pub fn so_far(&self) -> &Found {
+        &self.found
     }
 }
 
@@ -237,19 +299,22 @@ impl Walk<'_> {
     }
 
     /// The number of a constant, `RefIdent.const`. `None`: its module has no name.
-    fn constant(&mut self, around: &Around<'_>, name: &Name) -> Option<usize> {
+    pub(super) fn constant(&mut self, around: &Around<'_>, name: &Name) -> Option<usize> {
         let env = around.env;
         let make = || {
             let module = get_module_containing_decl_q(env, name).get()?.clone();
-            let [module, name] = [module, name.clone()].map(|n| name_to_string(n, true));
-            Some((self.found.classes).number(&RefIdent::r#const(module, name)))
+            let texts = [&module, name].map(|n| name_to_string(n.clone(), true));
+            let [text_of_module, text] = texts;
+            let ident = RefIdent::r#const(text_of_module, text);
+            let name = name.clone();
+            Some((self.found).number(&ident, || Named::Constant { module, name }))
         };
         let key = (crate::env::environment::modules_id(env), name.clone());
         *self.constants.entry(key).or_insert_with(make)
     }
 
     /// The number of a variable, `RefIdent.fvar`. `None`: it's one of the commands that an edit replaced.
-    fn variable(&mut self, around: &Around<'_>, name: &Name) -> Option<usize> {
+    pub(super) fn variable(&mut self, around: &Around<'_>, name: &Name) -> Option<usize> {
         let main = crate::env::environment::header_ref(around.env).main_module();
         let make = || {
             let [module, id] = [main, name].map(|n| name_to_string(n.clone(), true));
@@ -262,14 +327,15 @@ impl Walk<'_> {
                 Some((below, _)) => below.ident(&ident)?,
                 None => ident,
             };
-            Some(self.found.classes.number(&ident))
+            let named = || Named::Variable(name.clone());
+            Some(self.found.number(&ident, named))
         };
         let key = (main.as_obj().addr(), name.clone());
         *self.variables.entry(key).or_insert_with(make)
     }
 
     /// The number of the declaration that's around.
-    fn parent(&mut self, around: &Around<'_>) -> Option<usize> {
+    pub(super) fn parent(&mut self, around: &Around<'_>) -> Option<usize> {
         let name = around.parent?;
         let behind = around.cmd_env.map_or(0, |env| env.as_obj().addr());
         let new = self.found.parents.len();
@@ -280,10 +346,15 @@ impl Walk<'_> {
                 Some((below, _)) => info.and_then(|was| below.decl_info(&was, name)),
                 None => info,
             };
-            let name = name_to_string(name.clone(), true);
+            let (decl, name) = (name.clone(), name_to_string(name.clone(), true));
             let more = self.found.texts.len();
             let text = *(self.found.texts.entry(name.as_bytes().into())).or_insert(more);
-            self.found.parents.push(Parent { name, text, info });
+            self.found.parents.push(Parent {
+                decl,
+                name,
+                text,
+                info,
+            });
         }
         Some(number)
     }
@@ -298,6 +369,23 @@ fn where_it_stands(stx: &Syntax) -> Option<[&PosRaw; 2]> {
 }
 
 impl Found {
+    /// The number of `ident`, which is `named` this.
+    fn number(&mut self, ident: &RefIdent, named: impl FnOnce() -> Named) -> usize {
+        let number = self.classes.number(ident);
+        if let Some(kept) = &mut self.kept
+            && kept.named.len() == number
+        {
+            kept.named.push(named());
+        }
+        number
+    }
+
+    /// The declaration with this number, and where it is.
+    pub(super) fn parent(&self, number: usize) -> (&Name, Option<&DeclInfo>) {
+        let its = &self.parents[number];
+        (&its.decl, its.info.as_ref())
+    }
+
     /// `combineIdents`, `dedupReferences`, `ModuleRefs.addRef` for each, and `toLspModuleRefs`; without `local_vars` the constants alone. `None`:
     /// something of the commands below an edit isn't known.
     pub fn into_lsp(self, local_vars: bool) -> Option<Prod<LspModuleRefs, Decls>> {
@@ -309,6 +397,7 @@ impl Found {
             texts,
             unexpected,
             is_unknown,
+            kept: _,
         } = self;
         // (Lean goes through the trees twice, the second time for the aliases)
         for part in unexpected.iter().chain(&unexpected) {

@@ -197,7 +197,9 @@ impl ByName {
     fn settled_as(&self, hash: u64, n: &Name) -> Option<&Shared> {
         let mut its = self.settled.get(&hash)?.iter();
         let kept = lean_types::names::kept(n);
-        its.find(|its| its.name == kept)
+        let its = its.find(|its| its.name == kept)?;
+        // (a number that `unsafe` code made an object of isn't the one that its digits say, by which slean keeps it: [`slean_base::number::NatForm`])
+        (lean_types::names::object(&its.name) == *n).then_some(its)
     }
 
     /// Whether what's at `at` has the name `n`.

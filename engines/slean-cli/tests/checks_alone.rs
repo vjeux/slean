@@ -7,7 +7,7 @@ use slean_test_env::slean_tool;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A directory of the test's own, gone when it drops.
 struct Dir(PathBuf);
@@ -2251,16 +2251,22 @@ fn a_session_outlives_what_never_ends() {
         let start = "import Lean\ntheorem t : 1 + 1 = 2 := by\n  sorry";
         assert_eq!(r.ask(json!({"cmd": start}))["env"], 0);
         let is_late = |a: &Value| a["slean"]["timeout"] == true;
-        let mut env = 0;
+        let on = |cmd: &str| json!({"cmd": cmd, "env": 0});
+        let ordinary = ["def a := 1", "theorem b : 2 + 2 = 4 := by decide"].map(on);
+        // (a limit that what's ordinary keeps on this machine, which may be a slow one with little to spare)
+        let begun = Instant::now();
+        let a = r.ask(json!({"slean": {"commands": &ordinary}}));
+        assert_eq!(a["slean"]["results"][1]["env"], 2, "{a}");
+        let limit = (4 * begun.elapsed().as_millis() as u64).max(300);
+        let mut env = 2;
         for round in 0..threads + 2 {
-            let on = |cmd: &str| json!({"cmd": cmd, "env": 0});
-            let ordinary = ["def a := 1", "theorem b : 2 + 2 = 4 := by decide"];
-            let commands = [on(command), on(ordinary[0]), on(ordinary[1])];
-            let a = r.ask(json!({"slean": {"timeoutMs": 300, "commands": commands}}));
+            let commands = [on(command), ordinary[0].clone(), ordinary[1].clone()];
+            let a = r.ask(json!({"slean": {"timeoutMs": limit, "commands": commands}}));
             let results = a["slean"]["results"].as_array().unwrap();
             assert!(is_late(&results[0]), "{threads}, {round}: {a}");
-            assert_eq!([&results[1]["env"], &results[2]["env"]], [env + 1, env + 2]);
-            let a = r.ask(json!({"proofState": 0, "slean": {"timeoutMs": 300, "tactics": ["rfl", tactic, "decide"]}}));
+            let envs = [&results[1]["env"], &results[2]["env"]];
+            assert_eq!(envs, [env + 1, env + 2], "{threads}, {round}: {a}");
+            let a = r.ask(json!({"proofState": 0, "slean": {"timeoutMs": limit, "tactics": ["rfl", tactic, "decide"]}}));
             let results = a["slean"]["results"].as_array().unwrap();
             assert!(is_late(&results[1]), "{threads}, {round}: {a}");
             for k in [0, 2] {
@@ -2270,9 +2276,10 @@ fn a_session_outlives_what_never_ends() {
                 );
             }
             // each by itself, too
-            let a = r.ask(json!({"cmd": command, "env": 0, "slean": {"timeoutMs": 300}}));
+            let a = r.ask(json!({"cmd": command, "env": 0, "slean": {"timeoutMs": limit}}));
             assert!(is_late(&a), "{threads}, {round}: {a}");
-            let a = r.ask(json!({"proofState": 0, "tactic": tactic, "slean": {"timeoutMs": 300}}));
+            let a =
+                r.ask(json!({"proofState": 0, "tactic": tactic, "slean": {"timeoutMs": limit}}));
             assert!(is_late(&a), "{threads}, {round}: {a}");
             // one that names an environment of its own batch is checked in its turn, with the same limit
             let on = |env: u64, cmd: &str| json!({"cmd": cmd, "env": env});
@@ -2281,7 +2288,7 @@ fn a_session_outlives_what_never_ends() {
                 on(env + 3, command),
                 on(env + 3, "def e := d"),
             ];
-            let a = r.ask(json!({"slean": {"timeoutMs": 300, "commands": commands}}));
+            let a = r.ask(json!({"slean": {"timeoutMs": limit, "commands": commands}}));
             let results = a["slean"]["results"].as_array().unwrap();
             assert!(is_late(&results[1]), "{threads}, {round}: {a}");
             assert_eq!([&results[0]["env"], &results[2]["env"]], [env + 3, env + 4]);

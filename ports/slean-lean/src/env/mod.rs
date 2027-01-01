@@ -38,6 +38,7 @@ pub mod import_needs;
 pub mod import_walk;
 pub mod internal_exception_id;
 pub mod isolated_streams;
+pub mod journal;
 pub mod keyed_decls_attribute;
 pub mod label_attribute;
 pub mod label_attribute_startup;

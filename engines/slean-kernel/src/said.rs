@@ -750,6 +750,7 @@ mod tests {
     use super::*;
     use crate::fingerprint::{Fingerprints, flags};
     use slean_base::hash::table::FxHashMap;
+    use slean_base::number::NatForm;
     use slean_base::random::Random;
     use slean_term::decl::{
         ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal, QuotKind, QuotVal,
@@ -1659,7 +1660,7 @@ mod tests {
         let free = b.intern_expr(ExprView::FVar(FVarId(3)));
         let long = b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, 1 << 31, sort));
         let short = b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, 7, sort));
-        let field = |i: u32| (i >= 1 << 31).then(|| (false, Natural::from(1u64 << 40)));
+        let field = |i: u32| (i >= 1 << 31).then(|| (NatForm::Leans, vec![1 << 40]));
         let mut all = Fingerprints::default();
         let mut keeps = |ty, value| {
             let cval = ConstantVal {

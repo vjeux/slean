@@ -375,19 +375,20 @@ pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr>
             .clone(),
     );
     // `fun s => { s with state := addEntryFn s.state (declName, type) }` (its `_lam_0`).
-    let f = lean_obj::closure::Closure::from_fn_with(
-        vec![decl_name.into_obj(), ty.clone().into_obj(), add_entry],
-        1,
-        |caps, a| {
-            let s = a[0].ctor().expect("a PersistentEnvExtensionState");
-            let entry = lean_obj::Obj::new_ctor(0, [caps[0].take(), caps[1].take()], 0).finish();
-            let state = lean_obj::closure::Closure::from_obj(caps[2].take())
-                .into_apply(vec![s.field(1).clone(), entry]);
-            lean_obj::Obj::new_ctor(0, [s.field(0).clone(), state], 0).finish()
-        },
-    );
+    let held = [decl_name.into_obj(), ty.clone().into_obj(), add_entry];
+    let f = crate::env::journal::By::MonoType.holding(held);
     m.modify_env(|env| {
         crate::compiler_ir::compiler::lcnf::public_decls_ext::env_ext_modify_state(env, &env_ext, f)
     });
     Ok(ty)
+}
+
+/// The state `s` of `monoTypeExt` with a declaration's type: `held` is that, the type and the extension's function for an entry.
+pub(crate) fn with_type(held: &mut [lean_obj::Obj], s: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let s = s.ctor().expect("a PersistentEnvExtensionState");
+    let entry = lean_obj::Obj::new_ctor(0, [held[0].take(), held[1].take()], 0).finish();
+    let state = lean_obj::closure::Closure::from_obj(held[2].take())
+        .into_apply(vec![s.field(1).clone(), entry]);
+    lean_obj::Obj::new_ctor(0, [s.field(0).clone(), state], 0).finish()
 }

@@ -11,16 +11,17 @@
 
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
-use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLinterApi, State};
+use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLinterApi};
 
 use crate::core::rt::log::LogM as _;
 use crate::core::rt::trace::{TraceResultKind, now};
 use crate::elab::port_util::text;
+use crate::reuse::lints::{LintersFrom, Lints, behind, lints_as_a_task, recorded};
 use lean_types::lean::elab::info_tree::types::InfoState;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::message::{MessageData, TraceData};
@@ -28,7 +29,7 @@ use lean_types::lean::util::trace::TraceElem;
 use lean_types::monad::{CommandFamily, CommandM};
 use lean_types::prelude::*;
 
-type R<T> = Result<T, Exception>;
+pub(crate) type R<T> = Result<T, Exception>;
 
 fn name(parts: &[&str]) -> Name {
     crate::elab::options::name_of(parts)
@@ -239,8 +240,19 @@ fn unit(_: &mut CommandM<'_>) -> R<Obj> {
 /// `runLinters stx` (v4.33.1).
 #[lean_obj::lean_export("Lean.Elab.Command.runLinters", boxed)]
 pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
+    run_linters_of(m, stx, None)
+}
+
+/// [`run_linters`], or only those with the names `only`.
+pub(crate) fn run_linters_of(
+    m: &mut CommandM<'_>,
+    stx: Syntax,
+    only: Option<LArray<Name>>,
+) -> R<()> {
+    let one_by_one = crate::reuse::commands::is_kept();
     profileit(m, "linting", move |m| {
         let stx = stx.clone();
+        let only = only.clone();
         with_trace_node(
             m,
             ELAB_LINT.get(),
@@ -271,6 +283,12 @@ pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 });
                 for linter in linters.iter() {
                     let n = linter.name().clone();
+                    if only
+                        .as_ref()
+                        .is_some_and(|only| !only.iter().any(|its| *its == n))
+                    {
+                        continue;
+                    }
                     if let (Some(opts), Some(mm)) = (&skip_by, &main_mod)
                         && crate::elab::info_tree::batch::builtin_linter_enabled(&n, opts, mm)
                             == Some(false)
@@ -298,30 +316,32 @@ pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                             ))
                         },
                         |m| {
-                            let saved = m.get_state();
-                            let r = run_logging(
-                                m,
-                                || {
-                                    compose(
+                            recorded(one_by_one, &stx, &n, || {
+                                let saved = m.get_state();
+                                let r = run_logging(
+                                    m,
+                                    || {
                                         compose(
-                                            text("linter "),
-                                            crate::data::vocab::message_format::of_const_name_port(
-                                                n.clone(),
-                                                false,
+                                            compose(
+                                                text("linter "),
+                                                crate::data::vocab::message_format::of_const_name_port(
+                                                    n.clone(),
+                                                    false,
+                                                ),
                                             ),
-                                        ),
-                                        text(" failed: "),
-                                    )
-                                },
-                                |m| {
-                                    Closure::cast_ref(linter.run())
-                                        .call(m, vec![stx.clone().into_obj()])
-                                        .map_err(Exception::from_obj)
-                                },
-                                unit,
-                            );
-                            restore_after_linter(m, saved);
-                            r.map(drop)
+                                            text(" failed: "),
+                                        )
+                                    },
+                                    |m| {
+                                        Closure::cast_ref(linter.run())
+                                            .call(m, vec![stx.clone().into_obj()])
+                                            .map_err(Exception::from_obj)
+                                    },
+                                    unit,
+                                );
+                                restore_after_linter(m, saved);
+                                r.map(drop)
+                            })
                         },
                         true,
                         tag.as_ref().map_or("", |t| t.as_str()),
@@ -492,7 +512,7 @@ mod imports_task {
 
 /// The asynchronous linters' first steps: the messages of the linted tree (already reported) added
 /// to the state, and the info state the elaboration left installed.
-fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: InfoState) {
+pub(crate) fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: InfoState) {
     use lean_types::lean::language::basic::DiagnosticsApi as _;
     let mut messages = crate::lean_globals::lean::message::EMPTY.get().clone();
     for s in crate::elab::language::basic::get_all(tree.clone()).iter() {
@@ -508,67 +528,33 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
     });
 }
 
-/// The state [`run_linters_async`] starts from, in what it changes of it: with this, a state after it is turned
-/// back ([`before_linters`]). (Names and numbers alone: [`slean_record::begin_linters`].)
-struct LintersFrom {
-    ngen: Shared<lean_types::init::meta_types::NameGenerator>,
-    aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,
-    next_macro_scope: Shared<Nat>,
-    tasks: usize,
-    messages: Shared<Nat>,
-}
-
-/// How many messages `s` holds.
-fn messages_in(s: &State) -> Nat {
-    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
-    use lean_types::lean::message::MessageLogApi as _;
-    let log = s.messages();
-    let (reported, unreported) = (log.reported().size(), log.unreported().size());
-    reported.add(unreported)
-}
-
-impl LintersFrom {
-    fn of(s: &State) -> LintersFrom {
-        LintersFrom {
-            ngen: Shared::new(s.ngen().clone()),
-            aux_decl_ngen: Shared::new(s.aux_decl_n_gen().clone()),
-            next_macro_scope: Shared::new(s.next_macro_scope().clone()),
-            tasks: s.snapshot_tasks().len(),
-            messages: Shared::new(messages_in(s)),
-        }
-    }
-}
-
-/// spec 043 FR21: a command's last state `s` as it was when its linters were about to be started (`from`:
-/// [`slean_record::Linted::from`]): without their task. (Up to v4.33 the linters' info trees are nobody's.) `None`
-/// when the command left anything else after that.
-pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
-    let from = from.downcast_ref::<LintersFrom>()?;
-    let tasks = s.snapshot_tasks();
-    if tasks.len() != from.tasks + 1 || messages_in(s) != *from.messages.get() {
-        return None;
-    }
-    let tasks = LArray::from_vec(tasks.iter().take(from.tasks).cloned().collect());
-    Some(
-        s.clone()
-            .with_snapshot_tasks(tasks)
-            .with_ngen(from.ngen.get().clone())
-            .with_aux_decl_n_gen(from.aux_decl_ngen.get().clone())
-            .with_next_macro_scope(from.next_macro_scope.get().clone()),
-    )
-}
-
 /// `runLintersAsync stx cmds` (v4.33.1): the linters on `stx`, and after a terminal command the
 /// module linters on `cmds` (the module's commands), synchronously when `Elab.async` is off (the
 /// environment kept), else as a snapshot task once the command's info trees and snapshots are
 /// complete.
 #[lean_obj::lean_export("Lean.Elab.Command.runLintersAsync", boxed)]
 pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
+    run_linters_async_of(m, stx, cmds, None)
+}
+
+/// [`run_linters_async`], or only of those that `lints` says; where nobody does, those that the run asks for.
+pub(crate) fn run_linters_async_of(
+    m: &mut CommandM<'_>,
+    stx: Syntax,
+    cmds: LArray<Syntax>,
+    lints: Option<Lints>,
+) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
     let module = crate::parser::safe::module::is_terminal_command(&stx).then_some(cmds);
     if !elab_async(m)? {
+        // (spec 043 FR39: in the commands' order here, too, where a linter of one that was given back may have its turn yet)
+        let Lints { only, after, .. } =
+            lints.unwrap_or_else(|| crate::reuse::commands::lints(&stx));
+        if let Some(after) = after {
+            after.get();
+        }
         crate::env::monad_env::without_modifying_env(m, |m| {
-            run_linters(m, stx.clone())?;
+            run_linters_of(m, stx.clone(), only.clone())?;
             if let Some(cmds) = &module {
                 run_module_linters(m, cmds.clone())?;
             }
@@ -580,38 +566,29 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
     let apart = slean_record::begin_linters(stx.as_obj(), || {
         m.with_state(|s| std::sync::Arc::new(LintersFrom::of(s)))
     });
+    // spec 043 FR39: a command that did what it did when the module was built last may have linters that say what they said
+    let Lints {
+        only,
+        in_order,
+        after,
+    } = match lints {
+        Some(lints) => lints,
+        None => crate::reuse::commands::lints(&stx),
+    };
+    let is_none = only.as_ref().is_some_and(LArray::is_empty) && module.is_none();
     let tree = linted_tree(m, DESC);
     let tree_task = crate::elab::language::basic::wait_all(tree.clone());
+    let tree_task = match after {
+        Some(after) => behind(after, tree_task),
+        None => tree_task,
+    };
+    if is_none {
+        return Ok(());
+    }
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
-    let act = Closure::from_monadic_fn_with::<CommandFamily>(
-        vec![
-            tree.into_obj(),
-            stx.into_obj(),
-            lean_types::Option::from_option(module).into_obj(),
-            Obj::boxed(usize::from(apart)),
-        ],
-        1,
-        |m, caps, mut args| {
-            let info_st = InfoState::from_obj(args.pop().expect("the info state"));
-            let apart = caps[3].unbox();
-            let lint = |m: &mut CommandM<'_>| -> R<()> {
-                install_tree_messages(m, SnapshotTree::cast_ref(&caps[0]), info_st);
-                run_linters(m, Syntax::from_obj(caps[1].take()))?;
-                match lean_types::Option::<LArray<Syntax>>::cast_ref(&caps[2]).get() {
-                    Some(cmds) => run_module_linters(m, cmds.clone()),
-                    None => Ok(()),
-                }
-            };
-            let r = match apart {
-                Some(0) => lint(m),
-                _ => slean_record::in_linters(|| lint(m)),
-            };
-            r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-        },
-    );
     let lint_act = crate::elab::command::wrap_async_as_snapshot(
         m,
-        act.into_obj(),
+        lints_as_a_task((tree, stx.clone()), apart, only, module).into_obj(),
         lean_types::Option::some(cancel_tk.clone()),
         LString::new(DESC),
     )?;
@@ -638,6 +615,9 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
         Nat::from_u64(0),
         true,
     );
+    if in_order {
+        crate::reuse::commands::runs_behind(&stx, lean_obj::retype(task.clone()));
+    }
     crate::elab::command::log_snapshot_task(
         m,
         snapshot_task(lean_types::Option::some(cancel_tk), task),

@@ -10,6 +10,7 @@ use crate::own;
 use crate::types::Decl;
 use slean_base::sync::{Mutex, OnceLock, RwLock};
 use slean_rt_core::init_did::Did;
+use std::cell::RefCell;
 use std::sync::Arc;
 
 /// The modules that an environment imports, each in the build that it has there, but for those of Lean's own library: these
@@ -191,6 +192,24 @@ pub(crate) fn given(env: &dyn Env, code: &Code) -> Option<Result<usize, String>>
                 .to_string(),
         )
     })
+}
+
+/// spec 043 FR39: the values that initializers gave to constants in the bound session, or outside any, by their addresses: each with the constant's name.
+pub fn values() -> Vec<(usize, Name)> {
+    let of = |its: &Its| {
+        let all = its.0.get()?.read().unwrap();
+        let last = |(whose, ran): (&Name, &Vec<Arc<Ran>>)| {
+            let gave = ran.last()?.gave.as_ref().ok()?;
+            Some((*gave, whose.plain()))
+        };
+        Some(all.iter().filter_map(last).collect::<Vec<_>>())
+    };
+    let all = RefCell::new(Vec::new());
+    own::find(|own| {
+        all.borrow_mut().extend(of(&own.ran).unwrap_or_default());
+        None::<()>
+    });
+    all.into_inner()
 }
 
 /// What ran of the initializers of a constant ([`crate::interp::init_ran`]).
