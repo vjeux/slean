@@ -66,7 +66,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | `Way.own`: whether a call runs code of the file's own | `ports/slean-reuse/src/journal/plain.rs` `has_own_code` | `97940063` |
 | the same: whether one of a command's calls does, those of its branches among them | `ports/slean-reuse/src/journal/again.rs` `run_own_code` | `6baabf96` |
 | `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Again::one` | `6e9bbcf5` |
-| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `4924b39f` |
+| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `a596e24a` |
 | `spoilt`: by a table that was otherwise before (`at_once`) | `ports/slean-reuse/src/given.rs` `Was::otherwise_for` | `a073b435` |
 | what the initializers asked outside Lean | `ports/slean-reuse/src/given.rs` `outside` | `e1265478` |
 | what a run is given beside its commands: another one gives nothing back | `ports/slean-reuse/src/given.rs` `over` | `e23513ca` |
