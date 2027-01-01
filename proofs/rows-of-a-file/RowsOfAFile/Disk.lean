@@ -101,7 +101,8 @@ def roomFor (p : PieceRow) : Nat × Nat :=
   let at_ := if p.length < p.unpacked then p.unpacked + margin p.length - p.length else 0
   (at_, max (at_ + padded p.length) (p.unpacked + 16))
 
-/-- `Form::read_piece`: what's in the room `to` then, or `no` where that's not the piece. -/
+/-- `Form::read_piece`: what's in the room `to` then, or `no` where that's not the piece. (A library's file is asked by its descriptor first, and where that gives something else once more by its path: `file` is the one of the two that gives
+the piece, or the second one, and nothing of the first one is left in the room, all of which is written again.) -/
 def readPiece (hash : Bytes → Bytes) (file : Bytes) (p : PieceRow) (from_ : Nat) (to : Bytes) : Out Bytes := do
   let at_ := (roomFor p).1
   -- (`its[length..].fill(0)`, `read_whole_at(&mut its[..length], from)`)

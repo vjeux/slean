@@ -187,7 +187,9 @@ impl Own {
             KeyView::Proj { a0, a1, a2 } => Key::proj(self.name(a0)?, number(a1), number(a2)),
             KeyView::Lit { a0 } => Key::lit(match a0.view() {
                 LiteralView::NatVal { val } => Literal::nat_val(number(val)),
-                LiteralView::StrVal { val } => Literal::str_val(LString::new(val.as_str())),
+                LiteralView::StrVal { val } => {
+                    Literal::str_val(LString::from_bytes(val.as_bytes()))
+                }
                 _ => return None,
             }),
             _ => return None,
@@ -215,11 +217,12 @@ impl Own {
         };
         parts.pop();
         for n in parts.iter().rev() {
-            own = match n.view() {
-                NameView::Str { str, .. } => Name::str(own, LString::new(str.as_str())),
+            let made = match n.view() {
+                NameView::Str { str, .. } => Name::str(own, LString::from_bytes(str.as_bytes())),
                 NameView::Num { i, .. } => Name::num(own, number(i)),
                 _ => return None,
             };
+            own = lean_types::names::holding(made, n.key_hash());
             self.names
                 .entry(n.key_hash())
                 .or_default()
@@ -229,9 +232,12 @@ impl Own {
     }
 }
 
-/// An equal number that shares nothing with `n`.
+/// An equal number that shares nothing with `n`. (Equal to Lean: an object where that has one, however few digits it has.)
 fn number(n: &Nat) -> Nat {
-    n.limbs().map_or_else(|| n.clone(), Nat::from_limbs)
+    match n.parts() {
+        Some((below_zero, limbs)) => Nat::object_with(below_zero, limbs),
+        None => n.clone(),
+    }
 }
 
 /// Hashes with their numbers, by the hash's first three digits.

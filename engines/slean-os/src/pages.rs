@@ -67,7 +67,7 @@ pub unsafe fn anew(at: usize, len: usize) {
     #[cfg(target_vendor = "apple")]
     // SAFETY: the caller's contract.
     unsafe {
-        in_place(at, len, None, true)
+        in_place(at, len, None, Access::Writes)
     };
 }
 
@@ -130,6 +130,17 @@ pub(crate) fn of_file(file: libc::c_int, len: usize, writes: bool) -> Option<usi
     )
 }
 
+/// What may be done with pages.
+#[cfg(unix)]
+#[derive(Clone, Copy)]
+pub(crate) enum Access {
+    /// Nothing, for now.
+    Nobody,
+    Reads,
+    /// And reads.
+    Writes,
+}
+
 /// The same in place of the pages at `at`; where there's no `file`, new memory of the process's own, zeros. Whether the system did.
 ///
 /// # Safety
@@ -139,9 +150,13 @@ pub(crate) unsafe fn in_place(
     at: usize,
     len: usize,
     file: Option<libc::c_int>,
-    writes: bool,
+    access: Access,
 ) -> bool {
-    let access = if writes { BOTH } else { libc::PROT_READ };
+    let access = match access {
+        Access::Nobody => libc::PROT_NONE,
+        Access::Reads => libc::PROT_READ,
+        Access::Writes => BOTH,
+    };
     let how = if file.is_some() {
         libc::MAP_SHARED
     } else {

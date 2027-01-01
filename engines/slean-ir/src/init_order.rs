@@ -27,6 +27,11 @@ pub type Places = FxMap<Name, Place>;
 /// (anonymous when it is an `IO Unit` action itself), and whether it is a `[builtin_init]` one.
 pub type Init = (Name, Name, bool);
 
+/// What the module's initializer runs for it.
+pub fn action((decl, by, _): &Init) -> &Name {
+    if by.is_anonymous() { decl } else { by }
+}
+
 /// What a module's initializer does.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {

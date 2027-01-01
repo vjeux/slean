@@ -129,6 +129,12 @@ pub trait JitEnv: Env + Send + Sync {
         aot::named_as_closed_term(f)
     }
 
+    /// The imported module that declares `f`, for an environment that an object for a program is compiled in; none for any other.
+    fn declared_in(&self, f: &Name) -> Option<Name> {
+        let _ = f;
+        None
+    }
+
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
@@ -1030,6 +1036,14 @@ mod rt {
                 crate::numbers::cannot_look as *const u8,
             ),
             ("slean_ir_rt_asked", crate::numbers::asked as *const u8),
+            (
+                "slean_ir_rt_made_anew",
+                crate::numbers::made_anew as *const u8,
+            ),
+            (
+                "slean_ir_rt_set_anew",
+                crate::numbers::set_anew as *const u8,
+            ),
         ]
     }
 }
@@ -1983,6 +1997,8 @@ impl Jit {
             ("slean_ir_rt_looks_opened", &[I64, I32], &[]),
             ("slean_ir_rt_cannot_look", &[], &[]),
             ("slean_ir_rt_asked", &[I64], &[I32]),
+            ("slean_ir_rt_made_anew", &[I64], &[]),
+            ("slean_ir_rt_set_anew", &[I64], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -2387,7 +2403,8 @@ impl Jit {
         let shows = |f: &Name| !self.is_aot() && numbers::shows_in(by, f, is_look);
         let callee = &|f: &Name| {
             let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
-            (here && !shows(f)).then(|| callee(f)).flatten()
+            let anew = || !self.is_aot() && numbers::makes_anew(self.env.body(f).as_deref());
+            (here && !shows(f) && !anew()).then(|| callee(f)).flatten()
         };
         let new = Arc::new(inline::with_callees(was.decl(), callee, most)?);
         let sigs = |f: &Name| self.called(f);
@@ -3032,6 +3049,7 @@ impl Jit {
                 right_to_look: Default::default(),
                 its_own: numbers::its_own(name, params, d.result_type(), body),
                 tells_numbers: Default::default(),
+                anew: Default::default(),
                 asked: None,
                 facts: Facts::default(),
                 hb: 0,
@@ -3307,6 +3325,8 @@ struct Translator<'a, 'b> {
     /// What [`numbers::its_own`] says of the function, and of what it sees it tells ([`Translator::how_it_tells`]).
     its_own: Option<crate::code::FxSet<VarId>>,
     tells_numbers: std::cell::OnceCell<numbers::How>,
+    /// [`Translator::makes_anew`]
+    anew: std::cell::OnceCell<bool>,
     /// Whether its caller asks about them by himself, where it's the form that a closure has of a function: worked out as it begins
     /// ([`Translator::ask_who_calls`]).
     asked: Option<ir::Value>,
@@ -3795,10 +3815,10 @@ impl Translator<'_, '_> {
             if self.reads.how(x) == Read::LetGo {
                 continue;
             }
-            let moves = self.reads.moves(x);
+            let moved = self.reads.moved(x);
             let watched = crate::field_reads::to_test(i);
             let watched =
-                watched.filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !moves));
+                watched.filter(|w| known.is_none_or(|k| k == w.header) && w.is_told(moved));
             let watched: Vec<&Watched> = watched.collect();
             if !watched.is_empty() {
                 asked.push((watched, self.looks(x)));
@@ -3951,14 +3971,20 @@ impl Translator<'_, '_> {
     /// The same, of a read of field `i` of `y`, which gives `x`; the one behind the last is for what it has beside objects.
     fn tell_look(&mut self, x: VarId, i: u32, y: VarId) {
         let known = self.facts.ctors.get(&y).and_then(|known| known.1);
-        let forms: Vec<(u32, bool)> = numbers::of_a_map(i).collect();
         let how = self.reads.how(x);
+        let tells_of_maps = self.tells_of(y);
+        let forms: Vec<(u32, numbers::Of, Vec<abi::Held>)> = numbers::of_a_map(i)
+            .filter(|(_, of, _)| match of {
+                numbers::Of::AMap => tells_of_maps,
+                numbers::Of::Generator => self.how_it_tells().tells_of_generators(),
+            })
+            .collect();
         // (what's only moved, or let go of, is nothing that anybody sees)
         if forms.is_empty()
             || known.is_some_and(|(_, is_of_a_map)| !is_of_a_map)
             || how == Read::LetGo
-            || self.reads.moves(x)
-            || !self.tells_of(y)
+            || self.reads.moved(x) != 0
+            || self.reads.counts.on.contains(&x)
         {
             return;
         }
@@ -3966,28 +3992,19 @@ impl Translator<'_, '_> {
         let o = self.get(y);
         let [tells, on] = [(); 2].map(|()| self.b.create_block());
         self.b.set_cold_block(tells);
-        // (the header's second half, and the field itself where that has to hold an array)
+        // (the header's second half, and what its fields have to hold, or the one that's read)
         let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
-        for (header, an_array) in forms {
+        for (header, _, holds) in forms {
             let next = self.b.create_block();
+            let ask = self.b.create_block();
             let is = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header));
-            match an_array {
-                false => _ = self.b.ins().brif(is, tells, &[], next, &[]),
-                true => {
-                    let ask = self.b.create_block();
-                    self.b.ins().brif(is, ask, &[], next, &[]);
-                    self.b.switch_to_block(ask);
-                    let array = abi::Held {
-                        field: i as u8,
-                        first: abi::LeanArray,
-                        last: abi::LeanArray,
-                        boxed: abi::Boxed::None,
-                        a_files: false,
-                    };
-                    self.go_on_if_held(o, &array, next);
-                    self.b.ins().jump(tells, &[]);
-                }
-            }
+            self.b.ins().brif(is, ask, &[], next, &[]);
+            self.b.switch_to_block(ask);
+            let asked = holds
+                .iter()
+                .filter(|h| how == Read::Whole || u32::from(h.field) == i);
+            asked.for_each(|h| self.go_on_if_held(o, h, next));
+            self.b.ins().jump(tells, &[]);
             self.b.switch_to_block(next);
         }
         self.b.ins().jump(on, &[]);
@@ -4027,6 +4044,16 @@ impl Translator<'_, '_> {
         self.call_rt(rt, args);
         self.b.ins().jump(on, &[]);
         self.b.switch_to_block(on);
+    }
+
+    /// Whether the function makes a generator of names anew ([`numbers::Counts::anew`]): by its code before any pass, which may have left no more of that than what's done in a cell.
+    fn makes_anew(&self) -> bool {
+        !self.jit.is_aot()
+            && *self.anew.get_or_init(|| {
+                let given = self.jit.env.body(name_of(self.self_id));
+                self.reads.counts.anew && numbers::is_to_tell()
+                    || numbers::makes_anew(given.as_deref())
+            })
     }
 
     /// The same: whether the caller asks by himself, before the function, in the form that a closure has, does anything ([`slean_base::numbers::asks_itself`]).
@@ -4185,6 +4212,13 @@ impl Translator<'_, '_> {
                     {
                         self.call_rt("slean_ir_rt_place_made", &[]);
                     }
+                    if let Expr::Ctor(i, ys) | Expr::Reuse(_, i, _, ys) = e
+                        && let Some(prefix) = numbers::prefix_of_one(i, ys)
+                        && self.makes_anew()
+                    {
+                        let prefix = self.arg(prefix);
+                        self.call_rt("slean_ir_rt_made_anew", &[prefix]);
+                    }
                     if let Expr::Proj(_, y) = e
                         && k >= told
                     {
@@ -4291,6 +4325,10 @@ impl Translator<'_, '_> {
                 }
                 Instr::Set(x, i, y) => {
                     let o = self.get(*x);
+                    let counts = y.var().is_some_and(|y| self.reads.counts.on.contains(&y));
+                    if !counts && self.makes_anew() {
+                        self.call_rt("slean_ir_rt_set_anew", &[o]);
+                    }
                     let v = self.arg(y);
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i) as i32);
                 }

@@ -616,19 +616,25 @@ impl View for PackObj<'_> {
             NameView::Anonymous => return bad("the anonymous name has no parts"),
         }))
     }
-    fn mpz_limbs(self) -> Result<Vec<u64>> {
+    fn number(self) -> Result<(bool, Vec<u64>)> {
         let Ref::Nat(id) = self.r else {
             return bad("expected a big number object");
         };
         let v = self.value(id)?;
-        Ok(v.scalars
-            .chunks(8)
-            .map(|c| {
-                let mut b = [0u8; 8];
-                b[..c.len()].copy_from_slice(c);
-                u64::from_le_bytes(b)
-            })
-            .collect())
+        let limb = |c: &[u8]| {
+            let mut b = [0u8; 8];
+            b[..c.len()].copy_from_slice(c);
+            u64::from_le_bytes(b)
+        };
+        Ok((v.tag != 0, v.scalars.chunks(8).map(limb).collect()))
+    }
+    /// (A row's hash is the one that its parts make. One that isn't is no name to a pack, and an object of its own there.)
+    fn name_hash(self) -> Result<Option<u64>> {
+        let Ref::Value(id) = self.r else {
+            return Ok(None);
+        };
+        let hash = self.value(id)?.scalars.first_chunk();
+        Ok(hash.map(|b| u64::from_le_bytes(*b)))
     }
     fn array(self) -> Result<Vec<Self>> {
         let Ref::Value(id) = self.r else {

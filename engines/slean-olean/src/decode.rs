@@ -11,17 +11,21 @@
 //! Objects in one chain are maximally shared (the compactor deduplicates identical objects), so
 //! the decoder memoizes by address: each object is decoded once per [`Decoder`].
 
+use crate::agree::{Nodes, found};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr, TAG_STRING, check_child};
 use crate::writer::{Child, ImageGraph, Node, ObjGraph};
 use slean_base::hash::table::FxHashMap;
 use slean_base::number::{Integer, Natural};
+use slean_base::term_data::{self, Levels};
+use slean_base::term_objects;
 use slean_term::BinderInfo;
 use slean_term::decl::{
     self, AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
     OpaqueVal, Parts, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     Valued,
 };
+use slean_term::form::View;
 
 /// `Lean.ConstantInfo` as a file has it: its counts are numbers of any size there, of which one past 64 bits is a
 /// decoding error, not a silent truncation.
@@ -103,6 +107,8 @@ pub trait TermSink {
     fn name_anon(&mut self) -> Self::Name;
     fn name_str(&mut self, pre: Self::Name, s: &str) -> Self::Name;
     fn name_num(&mut self, pre: Self::Name, n: &Natural) -> Self::Name;
+    /// Lean's `Name.hash` of `n`.
+    fn name_hash(&self, n: Self::Name) -> u64;
 
     fn level_zero(&mut self) -> Self::Level;
     fn level_succ(&mut self, l: Self::Level) -> Self::Level;
@@ -185,13 +191,16 @@ pub mod tag {
 pub type ConstantWithProof<N, E> = (ConstantInfo<N, E>, Option<Ptr>);
 
 /// Decodes objects of one [`Image`] into a [`TermSink`], memoizing by address.
+///
+/// Lean keeps a number beside each name, level and expression ([`term_data`]), and goes by that without a look at the parts. So what's made of one has the number beside it here, too, and one
+/// whose own number isn't what its parts' numbers make it is an error (spec 014 FR119).
 pub struct Decoder<'a, S: TermSink> {
     pub img: &'a Image,
     pub sink: &'a mut S,
     names: FxHashMap<u64, S::Name>,
-    levels: FxHashMap<u64, S::Level>,
-    level_lists: FxHashMap<u64, S::Levels>,
-    exprs: FxHashMap<u64, S::Expr>,
+    levels: FxHashMap<u64, (S::Level, u64)>,
+    level_lists: FxHashMap<u64, (S::Levels, Levels)>,
+    exprs: FxHashMap<u64, (S::Expr, u64)>,
     mdatas: FxHashMap<u64, S::MData>,
     anon: S::Name,
     stack: Vec<(Ptr, bool)>,
@@ -491,11 +500,11 @@ impl<'a, S: TermSink> Decoder<'a, S> {
             }
             let pre = o.field(0)?;
             check_child(q, pre)?;
-            chain.push((q, o.tag(), o.field(1)?));
+            chain.push((q, o.tag(), o.field(1)?, o.scalar_u64(0)?));
             q = pre;
         }
         let mut cur = base;
-        for &(q, tag, comp) in chain.iter().rev() {
+        for &(q, tag, comp, holds) in chain.iter().rev() {
             cur = if tag == 1 {
                 let s = self.img.str(comp)?;
                 self.sink.name_str(cur, s)
@@ -503,9 +512,16 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 let n = self.img.nat(comp)?;
                 self.sink.name_num(cur, &n)
             };
+            found("name", q, holds, self.sink.name_hash(cur))?;
             self.names.insert(q.0, cur);
         }
         Ok(cur)
+    }
+
+    /// The name at `p`, and its hash.
+    fn hashed(&mut self, p: Ptr) -> Result<(S::Name, u64)> {
+        let n = self.name(p)?;
+        Ok((n, self.sink.name_hash(n)))
     }
 
     pub fn names_list(&mut self, p: Ptr) -> Result<Vec<S::Name>> {
@@ -514,6 +530,11 @@ impl<'a, S: TermSink> Decoder<'a, S> {
     }
 
     pub fn level(&mut self, p: Ptr) -> Result<S::Level> {
+        self.level_of(p).map(|(l, _)| l)
+    }
+
+    /// The level at `p`, and the number beside it.
+    fn level_of(&mut self, p: Ptr) -> Result<(S::Level, u64)> {
         if let Some(&l) = self.levels.get(&p.0) {
             return Ok(l);
         }
@@ -538,7 +559,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                     return Err(corrupt(format!("expected a Level, found {q:?}")));
                 }
                 let z = self.sink.level_zero();
-                self.levels.insert(q.0, z);
+                self.levels.insert(q.0, (z, term_data::LEVEL_ZERO));
                 self.stack.pop();
                 continue;
             }
@@ -574,64 +595,68 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 continue;
             }
             self.stack.pop();
-            let kid = |s: &Self, i: usize| -> Result<S::Level> {
+            let kid = |s: &Self, i: usize| -> Result<(S::Level, u64)> {
                 let c = o.field(i)?;
                 s.levels
                     .get(&c.0)
                     .copied()
                     .ok_or_else(|| corrupt(format!("Level child {c:?} of {q:?} not decoded")))
             };
-            let l = match t {
-                tag::LEVEL_ZERO => self.sink.level_zero(),
+            let (l, is) = match t {
+                tag::LEVEL_ZERO => (self.sink.level_zero(), term_data::LEVEL_ZERO),
                 tag::LEVEL_SUCC => {
-                    let a = kid(self, 0)?;
-                    self.sink.level_succ(a)
+                    let (a, d) = kid(self, 0)?;
+                    (self.sink.level_succ(a), term_data::level_succ(d)?)
                 }
                 tag::LEVEL_MAX => {
-                    let (a, b) = (kid(self, 0)?, kid(self, 1)?);
-                    self.sink.level_max(a, b)
+                    let ((a, d), (b, e)) = (kid(self, 0)?, kid(self, 1)?);
+                    (self.sink.level_max(a, b), term_data::level_max(d, e)?)
                 }
                 tag::LEVEL_IMAX => {
-                    let (a, b) = (kid(self, 0)?, kid(self, 1)?);
-                    self.sink.level_imax(a, b)
+                    let ((a, d), (b, e)) = (kid(self, 0)?, kid(self, 1)?);
+                    (self.sink.level_imax(a, b), term_data::level_imax(d, e)?)
                 }
                 tag::LEVEL_PARAM => {
-                    let n = self.name(o.field(0)?)?;
-                    self.sink.level_param(n)
+                    let (n, h) = self.hashed(o.field(0)?)?;
+                    (self.sink.level_param(n), term_data::level_param(h))
                 }
                 _ => {
-                    let n = self.name(o.field(0)?)?;
-                    self.sink.level_mvar(n)
+                    let (n, h) = self.hashed(o.field(0)?)?;
+                    (self.sink.level_mvar(n), term_data::level_mvar(h))
                 }
             };
-            self.levels.insert(q.0, l);
+            found("level", q, o.scalar_u64(0)?, is)?;
+            self.levels.insert(q.0, (l, is));
         }
         Ok(())
     }
 
-    pub fn level_list(&mut self, p: Ptr) -> Result<S::Levels> {
+    /// The levels in the list at `p`, and what they bring into the number beside a constant.
+    fn level_list(&mut self, p: Ptr) -> Result<(S::Levels, Levels)> {
         if let Some(&ls) = self.level_lists.get(&p.0) {
             return Ok(ls);
         }
         let ps = self.img.list(p)?;
-        let mut v = Vec::with_capacity(ps.len());
+        let (mut v, mut words) = (Vec::with_capacity(ps.len()), Levels::NONE);
         for q in ps {
-            v.push(self.level(q)?);
+            let (l, d) = self.level_of(q)?;
+            v.push(l);
+            words = words.and(d);
         }
-        let ls = self.sink.levels(&v);
+        let ls = (self.sink.levels(&v), words);
         self.level_lists.insert(p.0, ls);
         Ok(ls)
     }
 
     pub fn expr(&mut self, p: Ptr) -> Result<S::Expr> {
-        if let Some(&e) = self.exprs.get(&p.0) {
+        if let Some(&(e, _)) = self.exprs.get(&p.0) {
             return Ok(e);
         }
         let base = self.stack.len();
         let r = self.expr_loop(p, base);
         self.stack.truncate(base);
         r?;
-        Ok(self.exprs[&p.0])
+        Ok(self.exprs[&p.0].0)
     }
 
     /// The constants the expression at `p` refers to, as `slean_term::names_in` finds them in a decoded
@@ -712,7 +737,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
         Ok(())
     }
 
-    fn build_expr(&mut self, q: Ptr, o: &crate::image::Obj<'_>) -> Result<S::Expr> {
+    /// The expression at `q`, which is `o` and whose parts are known, and the number beside it.
+    fn build_expr(&mut self, q: Ptr, o: &crate::image::Obj<'_>) -> Result<(S::Expr, u64)> {
         let t = o.tag();
         let want = match t {
             tag::EXPR_BVAR | tag::EXPR_FVAR | tag::EXPR_MVAR | tag::EXPR_SORT | tag::EXPR_LIT => 1,
@@ -727,96 +753,92 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 o.num_objs()
             )));
         }
-        let child = |s: &Self, i: usize| -> Result<S::Expr> {
+        let child = |s: &Self, i: usize| -> Result<(S::Expr, u64)> {
             let c = o.field(i)?;
             s.exprs
                 .get(&c.0)
                 .copied()
                 .ok_or_else(|| corrupt(format!("Expr child {c:?} of {q:?} not decoded")))
         };
-        Ok(match t {
+        let (e, is) = match t {
             tag::EXPR_BVAR => {
                 let n = self.img.small_nat(o.field(0)?)?;
                 let i = u32::try_from(n)
                     .map_err(|_| corrupt(format!("bvar index {n} at {q:?} exceeds 32 bits")))?;
-                self.sink.expr_bvar(i)
+                (self.sink.expr_bvar(i), term_data::expr_bvar(n)?)
             }
             tag::EXPR_FVAR => {
-                let n = self.name(o.field(0)?)?;
-                self.sink.expr_fvar(n)
+                let (n, h) = self.hashed(o.field(0)?)?;
+                (self.sink.expr_fvar(n), term_data::expr_fvar(h))
             }
             tag::EXPR_MVAR => {
-                let n = self.name(o.field(0)?)?;
-                self.sink.expr_mvar(n)
+                let (n, h) = self.hashed(o.field(0)?)?;
+                (self.sink.expr_mvar(n), term_data::expr_mvar(h))
             }
             tag::EXPR_SORT => {
-                let l = self.level(o.field(0)?)?;
-                self.sink.expr_sort(l)
+                let (l, d) = self.level_of(o.field(0)?)?;
+                (self.sink.expr_sort(l), term_data::expr_sort(d))
             }
             tag::EXPR_CONST => {
-                let n = self.name(o.field(0)?)?;
-                let ls = self.level_list(o.field(1)?)?;
-                self.sink.expr_const(n, ls)
+                let (n, h) = self.hashed(o.field(0)?)?;
+                let (ls, words) = self.level_list(o.field(1)?)?;
+                let is = term_data::expr_const(h, words);
+                (self.sink.expr_const(n, ls), is)
             }
             tag::EXPR_APP => {
-                let f = child(self, 0)?;
-                let a = child(self, 1)?;
-                self.sink.expr_app(f, a)
+                let ((f, d), (a, e)) = (child(self, 0)?, child(self, 1)?);
+                (self.sink.expr_app(f, a), term_data::expr_app(d, e))
             }
             tag::EXPR_LAM | tag::EXPR_FORALL => {
                 let n = self.name(o.field(0)?)?;
-                let ty = child(self, 1)?;
-                let body = child(self, 2)?;
+                let ((ty, d), (body, e)) = (child(self, 1)?, child(self, 2)?);
                 let b = o.scalar_u8(8)?;
                 let bi = BinderInfo::from_u8(b)
                     .ok_or_else(|| corrupt(format!("binder info {b} at {q:?}")))?;
                 if t == tag::EXPR_LAM {
-                    self.sink.expr_lam(n, bi, ty, body)
+                    let lam = self.sink.expr_lam(n, bi, ty, body);
+                    (lam, term_data::expr_lam(d, e))
                 } else {
-                    self.sink.expr_forall(n, bi, ty, body)
+                    let pi = self.sink.expr_forall(n, bi, ty, body);
+                    (pi, term_data::expr_forall(d, e))
                 }
             }
             tag::EXPR_LET => {
                 let n = self.name(o.field(0)?)?;
-                let ty = child(self, 1)?;
-                let val = child(self, 2)?;
-                let body = child(self, 3)?;
+                let ((ty, d), (val, e), (body, f)) =
+                    (child(self, 1)?, child(self, 2)?, child(self, 3)?);
                 let nd = o.scalar_bool(8)?;
-                self.sink.expr_let(n, ty, val, body, nd)
+                let its = self.sink.expr_let(n, ty, val, body, nd);
+                let is = term_objects::expr_let((), [(); 3], nd, [d, e, f]).word;
+                (its, is.expect("a term has a number beside it"))
             }
             tag::EXPR_LIT => {
-                let l = o.field(0)?;
-                let lo = self.img.ctor(l, "a Literal")?;
-                if lo.num_objs() != 1 {
-                    return Err(corrupt(format!("expected a Literal at {l:?}")));
-                }
-                match lo.tag() {
-                    0 => {
-                        let n = self.img.nat(lo.field(0)?)?;
-                        self.sink.expr_lit_nat(&n)
-                    }
-                    1 => {
-                        let s = self.img.str(lo.field(0)?)?;
-                        self.sink.expr_lit_str(s)
-                    }
-                    lt => return Err(corrupt(format!("Literal tag {lt} at {l:?}"))),
-                }
+                let (literal, of) = Nodes(self.img).literal(o.field(0)?)?;
+                let e = match literal {
+                    View::Str(s) => self.sink.expr_lit_str(s),
+                    View::Nat(n) => self.sink.expr_lit_nat(&n),
+                    _ => unreachable!("a literal is a number or a string"),
+                };
+                (e, term_data::expr_lit(of))
             }
             tag::EXPR_MDATA => {
                 let m = self.mdata(o.field(0)?)?;
-                let e = child(self, 1)?;
-                self.sink.expr_mdata(m, e)
+                let (e, d) = child(self, 1)?;
+                (self.sink.expr_mdata(m, e), term_data::expr_mdata(d))
             }
             tag::EXPR_PROJ => {
-                let n = self.name(o.field(0)?)?;
-                let i = self.img.small_nat(o.field(1)?)?;
-                let i = u32::try_from(i)
-                    .map_err(|_| corrupt(format!("proj index {i} at {q:?} exceeds 32 bits")))?;
-                let e = child(self, 2)?;
-                self.sink.expr_proj(n, i, e)
+                let (n, h) = self.hashed(o.field(0)?)?;
+                let index = self.img.small_nat(o.field(1)?)?;
+                let i = u32::try_from(index)
+                    .map_err(|_| corrupt(format!("proj index {index} at {q:?} exceeds 32 bits")))?;
+                let (e, d) = child(self, 2)?;
+                let is = term_data::expr_proj(h, index, d);
+                (self.sink.expr_proj(n, i, e), is)
             }
             _ => unreachable!(),
-        })
+        };
+        found("expression", q, o.scalar_u64(0)?, is)?;
+        Ok((e, is))
     }
 
     /// A `KVMap` (`List (Name × DataValue)`).

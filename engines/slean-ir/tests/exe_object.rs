@@ -3147,6 +3147,16 @@ fn two_module_outcomes(
     other: &str,
     main: &str,
 ) -> [Option<(Option<i32>, String, String)>; 2] {
+    two_module_outcomes_and(tag, other, main, &|_, _| {})
+}
+
+/// [`two_module_outcomes`]; `look` is given `Main`'s C and its object.
+fn two_module_outcomes_and(
+    tag: &str,
+    other: &str,
+    main: &str,
+    look: &dyn Fn(&str, &[u8]),
+) -> [Option<(Option<i32>, String, String)>; 2] {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-two-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -3189,6 +3199,8 @@ fn two_module_outcomes(
         link.arg(&object);
     }
     run(&mut link);
+    let c = std::fs::read_to_string(build.join("ir").join("Main.c")).unwrap();
+    look(&c, &std::fs::read(dir.join("Main.o")).unwrap());
     let limit = std::time::Duration::from_secs(20);
     let outcomes = [
         outcome_within(&build.join("bin").join("tmain"), &[], limit),
@@ -3613,6 +3625,58 @@ def main (args : List String) : IO Unit := do
 "#;
     let [want, got] = two_module_outcomes("copysymbols", other, main);
     assert!(want.is_some());
+    assert_eq!(got, want);
+}
+
+/// spec 046 FR7: an object asks the linker for no function or constant of another module that the module's C doesn't ask for, whatever code of others is in it: C code that the object is linked with may have one of
+/// that name, which the program has never called. What the copies of `twice` and `List.mergeSort` call is in the object, too. (They asked for `deep` and for Lean's `splitRevInTwo`, and a package with C functions of
+/// these names had `native_decide` prove `False`.) One that reads a constant of its module's stays a call, as does one whose name here is taken. What only the module's initializer runs is asked for.
+#[test]
+fn an_object_asks_for_what_its_c_asks_for() {
+    let other = r#"@[noinline] def deep : Nat → Nat
+  | 0 => 0
+  | n + 1 => deep n + 2
+@[noinline, nospecialize] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f (deep n))
+initialize base : Nat ← return 40
+@[noinline, nospecialize] def based (f : Nat → Nat) (n : Nat) : Nat := f (f (base + n))
+@[noinline] def named (n : Nat) : Nat := n * 5 + 1
+@[noinline] def named._slean_here (n : Nat) : Nat := n + 1000
+@[noinline, nospecialize] def names (f : Nat → Nat) (n : Nat) : Nat := f (named n)
+def mkCounter : IO (IO.Ref Nat) := IO.mkRef 5
+"#;
+    let main = r#"import Other
+@[init mkCounter] opaque counter : IO.Ref Nat
+@[noinline] def less (a b : Nat) : Bool := a % 5 < b % 5
+@[noinline] def sorted (n : Nat) : List Nat := (List.range n).mergeSort less
+@[noinline] def closed (n : Nat) : Nat := twice (· + 1) n
+@[noinline] def read (n : Nat) : Nat := based (· + 2) n
+@[noinline] def taken (n : Nat) : Nat := names (· + 3) n
+def main (args : List String) : IO Unit := do
+  let k := args.length + 3
+  counter.modify (· + k)
+  IO.println s!"{closed k} {read k} {taken k} {sorted (k * 3)} {← counter.get}"
+"#;
+    let asks_for_no_more = |c: &str, object: &[u8]| {
+        use object::{Object, ObjectSymbol};
+        let file = object::File::parse(object).unwrap();
+        let name = |s: object::Symbol| s.name().unwrap().trim_start_matches('_').to_string();
+        let of_c: std::collections::BTreeSet<&str> = c
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .collect();
+        let asked = file.symbols().filter(|s| s.is_undefined()).map(name);
+        // (this process is on stock Lean's library, which has a wrapper alone of each inline function of `lean.h`: slean's has the function)
+        let asked =
+            asked.filter(|s| slean_base::symbol::is_a_modules(s) && !s.ends_with("___boxed"));
+        let more: Vec<String> = asked.filter(|s| !of_c.contains(&**s)).collect();
+        assert_eq!(more, Vec::<String>::new());
+        let has = |part: &str| file.symbols().any(|s| name(s).contains(part));
+        assert!(has("twice___slean__here___slean__spec__0") && has("deep___slean__here"));
+        assert!(has("splitRevInTwo___redArg___slean__here") && !has("based___slean__here"));
+        assert!(!has("names___slean__here"));
+    };
+    let [want, got] = two_module_outcomes_and("asks", other, main, &asks_for_no_more);
+    let says = "8 47 19 [5, 0, 6, 1, 7, 2, 8, 3, 4] 8\n".to_string();
+    assert_eq!(want, Some((Some(0), says, String::new())));
     assert_eq!(got, want);
 }
 

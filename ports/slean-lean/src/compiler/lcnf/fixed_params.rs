@@ -8,7 +8,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, Code, CodeView, Decl, DeclValueView, FunDecl, LetValueView,
 };
-use lean_types::lean::expr::ExprView;
+use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -27,7 +27,7 @@ struct Ctx<'a> {
 }
 
 struct St {
-    visited: HashSet<(Vec<u8>, Vec<AbsValue>)>,
+    visited: HashSet<(FKey, Vec<AbsValue>)>,
     fixed: Vec<bool>,
 }
 
@@ -45,7 +45,7 @@ fn params_len(d: &Decl) -> usize {
 }
 
 /// `evalFVar fvarId`.
-fn eval_fvar(ctx: &Ctx<'_>, f: &lean_types::lean::expr::FVarId) -> AbsValue {
+fn eval_fvar(ctx: &Ctx<'_>, f: &FVarId) -> AbsValue {
     ctx.assignment
         .get(&FKey(f.clone()))
         .cloned()
@@ -71,32 +71,6 @@ fn mk_assignment(decl: &Decl, values: &[AbsValue]) -> HashMap<FKey, AbsValue> {
         a.insert(FKey(p.fvar_id().clone()), v.clone());
     }
     a
-}
-
-/// A hashable identity of a name for the `visited` set.
-fn name_key(n: &Name) -> Vec<u8> {
-    use lean_types::init::prelude::NameView;
-    let mut out = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                out.push(b's');
-                out.extend_from_slice(str.as_bytes());
-                out.push(0);
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                out.push(b'n');
-                out.extend_from_slice(format!("{i}").as_bytes());
-                out.push(0);
-                pre.clone()
-            }
-        };
-        cur = next;
-    }
-    out
 }
 
 /// `isEquivalentFunDecl? decl`.
@@ -206,7 +180,7 @@ fn eval_app(ctx: &mut Ctx<'_>, st: &mut St, name: &Name, args: &[Arg]) -> R {
                     }
                 })
                 .collect();
-            let key = (name_key(name), values.clone());
+            let key = (FKey(FVarId::mk(name.clone())), values.clone());
             if !st.visited.contains(&key) {
                 st.visited.insert(key);
                 if let DeclValueView::Code { code } = decl.value().view() {

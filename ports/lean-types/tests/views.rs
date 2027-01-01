@@ -213,6 +213,11 @@ fn an_object_and_a_kept_name_are_one_name() {
         &[Part::of_bytes(b"\xffnd"), Part::Str("x")],
         &[Part::Str("And"), Part::Str("x")],
         &[Part::Str("x"), Part::of_bytes(b"a b\xc3")],
+        // (spec 014 FR78: numbers that Lean never makes so, which are others than those with the same digits)
+        &[Part::Str("x"), Part::Big("+5"), Part::Str("y")],
+        &[Part::Str("x"), Part::Big("+05")],
+        &[Part::Big("+"), Part::Big("+0")],
+        &[Part::Big("+018446744073709551616"), Part::Num(0)],
     ] {
         let kept: Kept = parts.iter().copied().collect();
         let object = parts
@@ -226,4 +231,71 @@ fn an_object_and_a_kept_name_are_one_name() {
         let last = parts.iter().rev().find_map(|p| p.reading());
         assert_eq!(names::last_text(&object), last.as_deref());
     }
+}
+
+/// spec 002 FR45, spec 014 FR78: an object is the name `lit` of slean's source, or one that slean keeps, just where Lean says so: not where a number in it is an object that Lean never makes so, and not
+/// where it holds another hash. (By a list under such a name, `#print axioms` left a `sorry` out: Jan 1, 2027.)
+#[test]
+fn an_object_is_a_name_of_the_source_where_lean_says_so() {
+    use lean_obj::{LString, Nat};
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::names;
+    use slean_base::name;
+    let lit = name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt");
+    let with_zero = |zero: Nat| {
+        let of = |n: Name, text: &str| Name::str(n, LString::new(text));
+        let before = ["_private", "Lean", "Util", "CollectAxioms"];
+        let before = before.iter().fold(Name::anonymous(), |n, text| of(n, text));
+        of(of(Name::num(before, zero), "Lean"), "exportedAxiomsExt")
+    };
+    let usual = with_zero(Nat::from_u64(0));
+    let kept = slean_base::names::Name::from(lit);
+    assert!(usual == names::of(lit));
+    assert!(names::is(&usual, lit) && names::is_kept(&usual, &kept));
+    assert_eq!(names::kept(&usual), kept);
+    let forms = [&[][..], &[0], &[0, 0]].map(|limbs| with_zero(Nat::object_with(false, limbs)));
+    let below_zero = with_zero(Nat::object_with(true, &[0]));
+    let of_hash = names::holding(usual.clone(), 42);
+    let others: Vec<Name> = forms.into_iter().chain([below_zero, of_hash]).collect();
+    for (i, other) in others.iter().enumerate() {
+        assert!(usual != *other, "{i}");
+        assert!(!names::is(other, lit), "{i}");
+        assert!(!names::is_kept(other, &kept), "{i}");
+        let own = names::kept(other);
+        assert!(own != kept && names::is_kept(other, &own) && names::object(&own) == *other);
+        for (j, next) in others.iter().enumerate() {
+            assert_eq!(other == next, i == j, "{i} {j}");
+            assert_eq!(own == names::kept(next), i == j, "{i} {j}");
+        }
+    }
+    // (Lean goes by the hash of the whole name, and not by that of what it begins with)
+    let below = Name::str(
+        names::holding(names::of(name!("Lean")), 42),
+        LString::new("x"),
+    );
+    assert!(names::holding(below, names::of(name!("Lean.x")).hash()) == names::of(name!("Lean.x")));
+}
+
+/// spec 014 FR78: a name stands for its prefix and its number where Lean makes it of the two, and nowhere else.
+#[test]
+fn a_numbered_name_is_the_one_that_lean_makes() {
+    use lean_obj::{LString, Nat};
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::names;
+    let x = Name::str(Name::anonymous(), LString::new("x"));
+    let of = |n: Nat| Name::num(x.clone(), n);
+    for n in [0, 5, 1 << 63, u64::MAX] {
+        let usual = of(Nat::from_u64(n));
+        assert!(names::numbered(&usual).is_some_and(|(pre, k)| *pre == x && k == n));
+        assert!(names::is_as_made(&usual));
+        let odd = names::holding(usual, 42);
+        assert!(names::numbered(&odd).is_none() && !names::is_as_made(&odd));
+        // (made of a prefix that holds another hash)
+        let below = Name::num(names::holding(x.clone(), 42), Nat::from_u64(n));
+        assert!(names::is_as_made(&below) && names::numbered(&below).is_some());
+    }
+    for limbs in [&[5][..], &[1 << 63, 0], &[0, 1]] {
+        assert!(names::numbered(&of(Nat::object_with(false, limbs))).is_none());
+    }
+    assert!(names::numbered(&x).is_none() && names::numbered(&Name::anonymous()).is_none());
 }

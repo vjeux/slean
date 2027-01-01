@@ -157,6 +157,20 @@ fn a_childs_parent_is_who_started_it() {
 #[test]
 fn the_error_mode_is_libuvs() {
     use windows_sys::Win32::System::Diagnostics::Debug as debug;
+    // (in a process of its own, as a program has it: where another test has begun with the runtime by now, the mode is the one that's set last, here)
+    if std::env::var_os(CHILD).is_none() {
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "the_error_mode_is_libuvs"])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&child.stdout).into_owned();
+        assert!(
+            child.status.success() && said.contains("1 passed"),
+            "{said}"
+        );
+        return;
+    }
     slean_rt_core::init::prepare_console();
     // SAFETY: the runtime's initializer, which every test here may call; and a question.
     let mode = unsafe {

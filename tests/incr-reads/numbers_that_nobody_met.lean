@@ -197,12 +197,12 @@ ask treeAbove
 
 def theIndex : CoreM String := do
   return toString (← getNGen).idx
--- reads: no number
+-- reads: a number
 ask theIndex
 
 def theIndexIsEven : CoreM String := do
   return toString ((← getNGen).idx % 2 == 0)
--- reads: no number
+-- reads: a number
 ask theIndexIsEven
 
 @[noinline] def apply2 (f : α → α → β) (a b : α) : β := f a b

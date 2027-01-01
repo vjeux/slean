@@ -102,6 +102,13 @@ fn structures() -> Vec<Obj> {
             of_a_command.push(array(&[task()]));
             a::<State>(&of_a_command)
         },
+        // (with a tree of names, the quotation contexts)
+        a::<State>(&[
+            number(0),
+            number(0),
+            number(0),
+            made(0, &[number(1), name(), number(0), number(1), number(1)], 0),
+        ]),
         // (`Name.num`)
         made(2, &[name(), number(9)], 8),
     ]
@@ -183,7 +190,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 44);
+    assert_eq!(all.len(), 45);
     // Where something is made, and nothing noted: all that every process is told of but `extensions` and `exts?`.
     let noted = |of: (u8, usize), field| {
         let its = |(_, i, s, _): &&(u32, u32, Shape, _)| {
@@ -195,6 +202,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     let trees = noted(InfoState::STRUCTURE, 2);
     // (what the linters above have noted: nobody knows by what it's otherwise, so whoever reads it isn't given back)
     let entries = noted(State::STRUCTURE, 12);
+    // (the contexts that the commands above have taken: nobody knows by what they're others, so whoever reads them isn't given back)
+    let contexts = noted(State::STRUCTURE, 3);
     let noted = [
         noted(kinds::KernelEnvironment::STRUCTURE, 3),
         noted(kinds::AsyncConst::STRUCTURE, 1),
@@ -254,7 +263,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
             continue;
         }
         let by_the_object = tells_of_moves(*n) && *n != trees;
-        let is_volatile = by_the_object || *n == entries;
+        let is_volatile = by_the_object || *n == entries || *n == contexts;
         assert_eq!(noted.is_volatile(), is_volatile, "field {n}");
         assert!(!noted.reads.is_empty(), "field {n}");
     }

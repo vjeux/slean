@@ -1,10 +1,12 @@
 //! Lean's `Name` and the parts of a name, of which each form of a name is made (spec 002 FR44, FR45): Lean's object of a name that
 //! stands in slean's source or that slean keeps, and the parts, the text and the kept form of an object.
 
+use crate::computed;
 use crate::init::prelude::{Name, NameApi as _, NameView, kinds};
-use lean_obj::{Int, LString, Nat, Obj, Shown, Value as _};
-use slean_base::names::{self, NameLit, Part};
-use slean_base::number::Integer;
+use lean_obj::{LString, Nat, Obj, Shown, Value as _};
+use slean_base::hash::{mix_hash, string_hash};
+use slean_base::names::{self, NameLit, Number, Part};
+use slean_base::number::NatForm;
 use std::fmt;
 
 /// The name `lit`, made at this call.
@@ -27,37 +29,70 @@ pub fn with(n: Name, part: Part<'_>) -> Name {
     match part {
         Part::Str(s) => Name::str(n, LString::new(s)),
         Part::Num(k) => Name::num(n, Nat::from_u64(k)),
-        Part::Big(digits) => Name::num(n, number(digits)),
+        Part::Big(text) => Name::num(n, number(text)),
         Part::NoText(_) => Name::str(n, LString::from_bytes(part.as_bytes().unwrap_or_default())),
     }
 }
 
-/// The number of a part ([`Part::Big`]) with these `digits`.
-fn number(digits: &str) -> Nat {
-    let of = |digits: &str| Nat::from_decimal(digits.as_bytes()).expect("a part's digits");
-    match digits.strip_prefix('-') {
-        None => of(digits),
-        Some(digits) => Nat::with_sign(&Integer::new(true, (&of(digits)).into())),
+/// The number with this text ([`Part::Big`]).
+fn number(text: &str) -> Nat {
+    let (below_zero, limbs) = names::object_of(text);
+    Nat::object_with(below_zero, &limbs)
+}
+
+/// The part that the number `i` is, by itself.
+pub fn number_of(i: &Nat) -> Number {
+    match i.parts() {
+        // (a scalar: the number itself)
+        None => Number::Word(i.low_u64()),
+        Some((below_zero, limbs)) => Number::of_object(below_zero, limbs),
     }
 }
 
-/// The digits of a part that is the number `i` ([`Part::Big`]).
-pub fn digits(i: &Nat) -> String {
-    // (`Nat.repr` leaves the sign out)
-    match i.is_below_zero() {
-        true => Int::cast_ref(i.as_obj()).to_string(),
-        false => i.to_string(),
+/// The number `i` where it's one below 2^64 that Lean has so itself: an object that says another number's digits is none ([`NatForm`]).
+pub fn word(i: &Nat) -> Option<u64> {
+    i.to_u64().filter(|_| i.form() == NatForm::Leans)
+}
+
+/// The prefix and the number of `n` where that's the name that Lean makes of the two, `Name.num prefix number`: nobody else has these two, so they can stand for it. `None` for any other name.
+pub fn numbered(n: &Name) -> Option<(&Name, u64)> {
+    match n.view() {
+        NameView::Num { pre, i } if is_as_made(n) => Some((pre, word(i)?)),
+        _ => None,
     }
+}
+
+/// Whether `n` holds the hash that Lean gives the name which it makes of the prefix and the last part of `n`.
+pub fn is_as_made(n: &Name) -> bool {
+    let (pre, last) = match n.view() {
+        NameView::Str { pre, str } => (pre, string_hash(str.as_bytes())),
+        NameView::Num { pre, i } => (pre, computed::number_hash(i)),
+        _ => return true,
+    };
+    n.hash() == mix_hash(pre.hash(), last)
 }
 
 /// The name that slean keeps as `name`.
 pub fn object(name: &names::Name) -> Name {
-    name.parts().fold(Name::anonymous(), with)
+    holding(name.parts().fold(Name::anonymous(), with), name.lean_hash())
+}
+
+/// The name `n` as an object that holds the hash `hash` ([`names::Name::holding`]), as `n` itself does as a rule.
+pub fn holding(n: Name, hash: u64) -> Name {
+    let (tag, pre, last) = match n.view() {
+        _ if n.hash() == hash => return n,
+        NameView::Str { pre, str } => (1, pre, str.as_obj()),
+        NameView::Num { pre, i } => (2, pre, i.as_obj()),
+        _ => return n,
+    };
+    let fields = [pre.as_obj().clone(), last.clone()];
+    Name::from_obj(Obj::new_ctor(tag, fields, 8).u64(0, hash).finish())
 }
 
 /// The name `n`, for a table of slean's own.
 pub fn kept(n: &Name) -> names::Name {
-    parts(n, |parts| parts.iter().copied().collect())
+    let of_parts: names::Name = parts(n, |parts| parts.iter().copied().collect());
+    of_parts.holding(n.hash())
 }
 
 /// spec 043 FR38: whether `n` has the number `first` or a higher one of the generator `_uniq`: `_uniq.557`, or `_uniq.557.1` of a task, or a name made of one.
@@ -77,13 +112,13 @@ pub fn numbers_show(n: &Name) {
 
 /// What `f` makes of the parts of `n`, the first one first.
 pub fn parts<R>(n: &Name, f: impl FnOnce(&[Part<'_>]) -> R) -> R {
-    // (a part borrows the digits of a number from 2^64 on)
+    // (a part borrows the text of a number that isn't one of Lean's below 2^64)
     let written = |n: &Name| match n.view() {
-        NameView::Num { i, .. } if i.to_u64().is_none() => Some(digits(i)),
+        NameView::Num { i, .. } if word(i).is_none() => Some(number_of(i)),
         _ => None,
     };
-    let digits: Vec<String> = ends(n).filter_map(written).collect();
-    let mut digits = digits.iter();
+    let written: Vec<Number> = ends(n).filter_map(written).collect();
+    let mut written = written.iter();
     let mut parts = Vec::new();
     for n in ends(n) {
         match n.view() {
@@ -91,15 +126,20 @@ pub fn parts<R>(n: &Name, f: impl FnOnce(&[Part<'_>]) -> R) -> R {
                 true => Part::Str(str.as_str()),
                 false => Part::of_bytes(str.as_bytes()),
             }),
-            NameView::Num { i, .. } => match i.to_u64() {
+            NameView::Num { i, .. } => match word(i) {
                 Some(i) => parts.push(Part::Num(i)),
-                None => parts.extend(digits.next().map(|digits| Part::Big(digits))),
+                None => parts.extend(written.next().map(Number::part)),
             },
             _ => {}
         }
     }
     parts.reverse();
     f(&parts)
+}
+
+/// Whether the object `n`, whose parts are `parts`, holds the hash that they make: one that holds another hash is another name to Lean. (What each of its prefixes holds doesn't count.)
+pub fn has_its_hash(n: &Name, parts: &[Part<'_>]) -> bool {
+    n.hash() == (parts.iter().copied()).fold(names::ANONYMOUS_HASH, names::hash)
 }
 
 /// `n`, its prefix, that one's, and so on, to the name of its first part alone.
@@ -115,9 +155,9 @@ fn ends(n: &Name) -> impl Iterator<Item = &Name> {
     })
 }
 
-/// Whether `n` is the name `lit`. No name is made for it.
+/// Whether `n` is the name `lit`: with its parts, and with the hash by which Lean finds it. No name is made for it.
 pub fn is(n: &Name, lit: NameLit) -> bool {
-    parts(n, |parts| lit.is(parts.iter().copied()))
+    parts(n, |parts| lit.is(parts.iter().copied())) && n.hash() == lit.lean_hash()
 }
 
 /// Whether `n` is the name `own` that slean keeps, with the hash by which Lean finds it.
@@ -133,10 +173,7 @@ fn last_is(n: &Name, part: Part<'_>) -> bool {
     match n.view() {
         NameView::Str { str, .. } if str.is_text() => part == Part::Str(str.as_str()),
         NameView::Str { str, .. } => part == Part::of_bytes(str.as_bytes()),
-        NameView::Num { i, .. } => match i.to_u64() {
-            Some(i) => part == Part::Num(i),
-            None => part == Part::Big(&digits(i)),
-        },
+        NameView::Num { i, .. } => part == number_of(i).part(),
         _ => false,
     }
 }

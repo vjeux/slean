@@ -18,10 +18,10 @@ use crate::rename::{Given, Numbers, Rename};
 use crate::types::*;
 
 /// The most instructions a callee copied for a known closure has.
-const MAX_INSTRS: usize = 200;
+pub(super) const MAX_INSTRS: usize = 200;
 
 /// The most functions copied together for one known closure.
-const MAX_COPIES: usize = 16;
+pub(super) const MAX_COPIES: usize = 16;
 
 /// The unit's functions whose calls now call specialized copies, and the copies.
 #[derive(Default)]
@@ -294,6 +294,9 @@ fn copy_for(
     let mut seen: Vec<(Name, usize)> = Vec::new();
     let mut found: Vec<(Arc<Decl>, usize)> = Vec::new();
     while let Some((f, k)) = todo.pop() {
+        let d = decl(&f)?;
+        // (another module's function has a name of its own here: [`crate::conv::of_others`])
+        let f = d.name().clone();
         if seen.contains(&(f.clone(), k)) {
             continue;
         }
@@ -301,7 +304,6 @@ fn copy_for(
             return None;
         }
         seen.push((f.clone(), k));
-        let d = decl(&f)?;
         // spec 015 FR97: one of another module nobody has asked yet, and the copy, which lacks the parameter, wouldn't
         // tell that the closure's number is another variable's too.
         d.binds_once().ok()?;
@@ -334,7 +336,12 @@ fn copy_for(
         Decl::Fdecl { params, .. } => !params[i].borrow,
         Decl::Extern { .. } => return None,
     };
-    let set: Vec<(Name, usize)> = found.iter().map(|(d, k)| (d.name().clone(), *k)).collect();
+    // (by what a body calls it, and by what it's called where its copy is)
+    let copy = |f: &Name, k: usize| {
+        let f = decl(f)?.name().clone();
+        let is_copied = found.iter().any(|(d, i)| (d.name(), *i) == (&f, k));
+        is_copied.then(|| copy_name(&f, k, h))
+    };
     let mut copies = Vec::new();
     for (d, k) in &found {
         let Decl::Fdecl {
@@ -349,7 +356,7 @@ fn copy_for(
         };
         let p = params[*k].x;
         let mut numbers = Numbers::after(params, body);
-        let body = specialize(body, p, h, &set, inline.as_ref(), &mut numbers)?;
+        let body = specialize(body, p, h, &copy, inline.as_ref(), &mut numbers)?;
         let mut ps = params.clone();
         ps.remove(*k);
         // The inlined bodies' variables are the copy's too: later passes name theirs after them.
@@ -365,7 +372,7 @@ fn copy_for(
     Some((copies, owned))
 }
 
-fn count(b: &FnBody) -> usize {
+pub(super) fn count(b: &FnBody) -> usize {
     b.instrs
         .iter()
         .map(|i| match i {
@@ -443,13 +450,13 @@ fn uses_ok(b: &FnBody, p: VarId, arity: usize, passes: &mut Vec<(Name, usize)>) 
 }
 
 /// `b` in a copy on its parameter `p` being a closure of `h`: its applications direct calls of
-/// `h`, its counting gone, and its calls passing it on calls of the copies of `set` (the functions
-/// specialized together, with the closure's index in each).
+/// `h`, its counting gone, and its calls passing it on calls of the copies that `copy` names (of a function
+/// that is specialized together with this one, and the closure's index there).
 fn specialize(
     b: &FnBody,
     p: VarId,
     h: &Name,
-    set: &[(Name, usize)],
+    copy: &dyn Fn(&Name, usize) -> Option<Name>,
     inline: Option<&(Vec<Param>, FnBody)>,
     numbers: &mut Numbers,
 ) -> Option<FnBody> {
@@ -471,16 +478,9 @@ fn specialize(
                 let k = ys
                     .iter()
                     .position(|a| matches!(a, Arg::Var(v) if *v == p))?;
-                if !set.contains(&(f.clone(), k)) {
-                    return None;
-                }
                 let mut ys = ys.clone();
                 ys.remove(k);
-                instrs.push(Instr::Vdecl(
-                    *x,
-                    t.clone(),
-                    Expr::Fap(copy_name(f, k, h), ys),
-                ));
+                instrs.push(Instr::Vdecl(*x, t.clone(), Expr::Fap(copy(f, k)?, ys)));
             }
             Instr::Vdecl(x, t, Expr::Pap(f, ys))
                 if ys.iter().any(|a| matches!(a, Arg::Var(v) if *v == p)) =>
@@ -488,22 +488,15 @@ fn specialize(
                 let k = ys
                     .iter()
                     .position(|a| matches!(a, Arg::Var(v) if *v == p))?;
-                if !set.contains(&(f.clone(), k)) {
-                    return None;
-                }
                 let mut ys = ys.clone();
                 ys.remove(k);
-                instrs.push(Instr::Vdecl(
-                    *x,
-                    t.clone(),
-                    Expr::Pap(copy_name(f, k, h), ys),
-                ));
+                instrs.push(Instr::Vdecl(*x, t.clone(), Expr::Pap(copy(f, k)?, ys)));
             }
             Instr::Jdecl(j, ps, jb) => {
                 instrs.push(Instr::Jdecl(
                     *j,
                     ps.clone(),
-                    specialize(jb, p, h, set, inline, numbers)?,
+                    specialize(jb, p, h, copy, inline, numbers)?,
                 ));
             }
             other => instrs.push(other.clone()),
@@ -515,9 +508,9 @@ fn specialize(
             for a in alts {
                 new_alts.push(match a {
                     Alt::Ctor(c, jb) => {
-                        Alt::Ctor(c.clone(), specialize(jb, p, h, set, inline, numbers)?)
+                        Alt::Ctor(c.clone(), specialize(jb, p, h, copy, inline, numbers)?)
                     }
-                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, set, inline, numbers)?),
+                    Alt::Default(jb) => Alt::Default(specialize(jb, p, h, copy, inline, numbers)?),
                 });
             }
             Terminal::Case {

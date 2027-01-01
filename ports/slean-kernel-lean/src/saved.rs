@@ -282,8 +282,8 @@ mod tests {
     use slean_olean::term::TermsSink;
     use slean_term::Store;
 
-    /// What a store has of each of these constants, as fingerprints and as texts.
-    fn read(img: &Image, of: &[Ptr]) -> Result<Vec<(Fingerprint, Option<Said>)>> {
+    /// What a store has of each of these constants, as a fingerprint and as a text, or why it has nothing of it.
+    fn read(img: &Image, of: &[Ptr]) -> Vec<Result<(Fingerprint, Option<Said>)>> {
         let store = Store::new();
         let mut terms = store.builder();
         let one = |&p: &Ptr| {
@@ -312,7 +312,8 @@ mod tests {
 
     /// spec 014 FR98, FR99: a module's constants are what the kernel read of them, both in its bytes and as objects made of these, as seen by
     /// holding them against the texts alone (a second reading costs as much as a check). In a file with one bit changed, whatever is still
-    /// found to be what was read has the fingerprints that it had, by a reading of its own.
+    /// found to be what was read has the fingerprints that it had, by a reading of its own. Or nobody reads it: what was read has nothing of a term's metadata, and a name in that whose
+    /// hash isn't its own is refused (FR119).
     #[test]
     fn a_module_s_constants_are_what_was_read_of_them() {
         let lean = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -320,7 +321,8 @@ mod tests {
         let img = Image::open_module(&file).expect("a module");
         let (whole, shown) = constants(&img).expect("its constants");
         assert!(whole.len() > 100 && !shown.is_empty(), "{}", whole.len());
-        let was = read(&img, &whole).expect("each one");
+        let was = read(&img, &whole).into_iter().collect::<Result<Vec<_>>>();
+        let was = was.expect("each one");
         let text = |i: usize| was[i].1.as_ref().expect("a text");
         let mut objects = Objects::new(&img);
         let made = whole.iter().map(|&p| objects.constant(p).map(Shared::new));
@@ -349,7 +351,7 @@ mod tests {
         let parts: Vec<Vec<u8>> = img.parts().iter().map(|p| p.bytes().to_vec()).collect();
         let last = img.parts().last().expect("a part").object_range();
         let base = img.parts().last().expect("a part").base();
-        let (mut still, mut not) = (0, 0);
+        let (mut still, mut not, mut refused) = (0, 0, 0);
         for case in 0..240 {
             let r = &mut Random::of_case(99, case);
             let at = last.start + r.below(last.end - last.start);
@@ -361,14 +363,16 @@ mod tests {
             let is = |i: &usize| InFiles(&img).is(whole[*i], text(*i), As::Itself);
             let (same, others): (Vec<_>, Vec<_>) = (0..whole.len()).partition(is);
             let places: Vec<Ptr> = same.iter().map(|&i| whole[i]).collect();
-            let now = read(&img, &places).expect("what's as it was can be read");
-            assert!(
-                same.iter().zip(&now).all(|(&i, n)| was[i].0 == n.0),
-                "case {case}"
-            );
+            for (&i, now) in same.iter().zip(read(&img, &places)) {
+                match now {
+                    Ok(now) => assert!(was[i].0 == now.0, "case {case}"),
+                    Err(_) => refused += 1,
+                }
+            }
             still += same.len();
             not += others.len();
         }
         assert!(still > 20_000 && not > 60, "{still} still, {not} not");
+        assert!(refused < still / 50, "{refused} refused");
     }
 }

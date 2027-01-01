@@ -51,7 +51,7 @@ names, its levels and its expressions.
 
 ## What a step is
 
-One instruction of the processor's, or one call of the system. `pwrite` is a step for each byte, in any order; `mprotect` one for each page, in any
+One instruction of the processor's, or one call of the system. What's written to a page's second place is a step for each byte, in any order; `mprotect` one for each page, in any
 order, so somebody else can read one page of a range while another one is still closed (`written`, `opens`).
 
 | here | in the code |
@@ -63,7 +63,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `makes` | the page's bytes, and where the texts and the numbers lie that it points to (`TextsOf`), in memory of the thread's own |
 | `fails` | a piece isn't what the front says, or the system gives no memory: the process ends and names the file |
 | `asks` with their pages | these are made and opened, and then the page itself (`goesOn`) |
-| `writes`, `written`, `opens`, `opened`, `says` | `pwrite` through the second way to the memory; `mprotect`; the word |
+| `writes`, `written`, `opens`, `opened`, `says` | the bytes at the second place of the same memory, which is there to be written alone; `mprotect`; the word |
 | `returns`, `State.told` | the handler notes on which page the thread can read now, and the thread does what it was about to do once more |
 | `refused`, `strays` | it's stopped at that very page; it's stopped where no region is, or no objects are: the process ends as at any other address |
 | `Step.fork` | the child has the open pages, a copy of the words and of the tables, and the same memory below; and its thread is a copy, what it was told last with it |
@@ -71,16 +71,17 @@ order, so somebody else can read one page of a range while another one is still 
 ## What it takes for granted, and who sees to that
 
 * **The system.** `mprotect` opens a page for all threads of the process, and what was written before it is seen by whoever reads there after
-  (`mprotect` and a page fault take the same lock in the kernel; the kernel's own page tables rest on that). The memory below the range (a `memfd`)
-  keeps what was written: nobody shortens it, or punches a hole into it. (Whether its descriptor is still that memory's is asked before each write: a
-  library may have closed it by its number, and `pwrite` would go into whatever file has that by now.) A page that can't be read raises SIGSEGV at
+  (`mprotect` and a page fault take the same lock in the kernel; the kernel's own page tables rest on that). The memory below the range is in files in memory (a `memfd`), each mapped twice: in the range, and
+  at a place where it's written and that nobody else knows of. Each is closed once it's mapped: so nobody can shorten it, punch a hole into it, or close it by a descriptor's number. It
+  keeps what was written, also while the process has given up the pages at the second place (`Mapped::rests`: what's written to a file's mapping is the file's). A page that can't be read raises SIGSEGV at
   every load and store, but for the
   system's own (`Step.system`), which finds a "bad address": so the texts come first. A child of `fork` has the memory as it was at one moment, for
   all
   other threads' writes wait meanwhile: so where a table's bit is in its copy, the word is, too.
 * **What's read of a file is what the pack says, whatever becomes of the file.** Each piece is compared with the checksum that the front says of it as it's read, the front was
-  compared with the file's identity when the file was opened, and both are kept: so nobody asks whether the file has changed, and it's so on every file system. A piece that isn't
-  what the front says ends the process (`fails`). A module's own file is read at once, all that its terms need, and isn't open from then on (`Pack::hold`): there may be
+  compared with the file's identity when the file was opened, and both are kept: so nobody asks whether the file has changed, and it's so on every file system. Nor does anybody ask whether the file's descriptor
+  is still its own, which a library can have closed by its number: where a piece isn't what the front says it's read once more of the file that has the path now, and compared as the first one was (`read_piece`). If that isn't
+  it either the process ends (`fails`). A module's own file is read at once, all that its terms need, and isn't open from then on (`Pack::hold`): there may be
   thousands. That a piece is kept whole and never changes is `proofs/RoomForBytes.lean`; that each row is the one that was written, and where a text or a list of levels
   begins, `proofs/rows-of-a-file`.
 * **Only the process that made the memory opens packs in it** (`Memory::is_own`, what `one_pack` goes by). One that comes out of it by a `fork`, and goes on, reads what's in the regions that both have,
@@ -91,12 +92,13 @@ order, so somebody else can read one page of a range while another one is still 
 * **Our handler is still the first one that's called, and SIGSEGV isn't blocked** where an object of the range can be touched. It's so only in
   slean's own programs, unless whoever started it has the signal blocked or ignored there (`is_ours_in_place` asks both); in one that a user
   compiled everything is made at once. A library in whose table of names is one of a function by which
-  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or that doesn't say its names, makes all pages
+  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or by which one gets at such a function, or at a library that has one, without its name there
+  (`dlsym`, `dlopen`), or that doesn't say its names, makes all pages
   be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for SIGSEGV itself
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
-  handler there while it's being opened, and another thread touches a page in that moment; or one finds such a function by its name long after it
-  was opened (`dlsym`), or asks the kernel by a number. There's room on the stack for the handler's frame (of the 65,536 bytes
+  handler there while it's being opened, and another thread touches a page in that moment; or one asks the kernel by a number long after it
+  was opened. There's room on the stack for the handler's frame (of the 65,536 bytes
   of a thread's signal stack it took 28,336 at most, in a build without optimisation, where a piece was read for it; 7,808 with it, on ARM; `a_handler_has_room_for_it`), and it leaves `errno` as it was.
 * **The handler** takes no lock, allocates nothing by the program's allocator, and touches no address of any range: the signal is blocked then. It
   has a place to work before anybody has an address (`Rooms`), never asks for a second one, and waits for one only so long.
@@ -143,16 +145,21 @@ order, so somebody else can read one page of a range while another one is still 
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1bb711d6` |
 | `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `859f3405` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
-| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `8bf2edf7` |
-| `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `491de1da` |
-| the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `2ff84fb4` |
+| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e3ecff1e` |
+| `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `ab74c6d1` |
+| the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `daac7285` |
 | the page that nobody can ever read: `Layout.Has.never` | `engines/slean-pages/src/memory.rs` `Memory::never` | `d782847d` |
 | whose an address is: `Layout.regionAt` | `engines/slean-pages/src/memory.rs` `Memory::region_at` | `5fba5103` |
 | the same: `Layout.has` | `engines/slean-pages/src/region.rs` `Region::has` | `07f66ac2` |
 | `makes`: in memory of the thread's own | `engines/slean-pages/src/memory.rs` `Rooms::take` | `e9da0db6` |
 | the same: a place for so many numbers | `engines/slean-pages/src/memory.rs` `Memory::rooms` | `a20547bd` |
-| `writes` | `engines/slean-pages/src/memory.rs` `Memory::write` | `fd20afd8` |
-| `opens` | `engines/slean-pages/src/memory.rs` `Memory::let_read` | `99debc4e` |
+| `writes` | `engines/slean-os/src/late/bytes.rs` `Bytes::write` | `053e212c` |
+| the same | `engines/slean-os/src/late/bytes.rs` `Mapped::write` | `e2d5ed3d` |
+| `opens` | `engines/slean-os/src/late/bytes.rs` `Bytes::let_read` | `4fab5355` |
+| the same | `engines/slean-os/src/late/bytes.rs` `Mapped::let_read` | `e426fe65` |
+| `Start.may`: both places are of one file, and nobody can read at the one | `engines/slean-os/src/late/bytes.rs` `mapped_twice` | `e738f851` |
+| what of a range lies in which file | `engines/slean-os/src/late/bytes.rs` `in_pieces` | `9aaaf480` |
+| no step: what was written stays | `engines/slean-os/src/late/bytes.rs` `Mapped::rests` | `20cfbedb` |
 | `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `953d769e` |
 | `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `09e0397a` |
 | the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `7677edb7` |
@@ -2178,7 +2185,7 @@ theorem objects_apart (t : Taken H P rs) (hp : 0 < P) (dvd : P ∣ H) (objs : Bo
 
 /-! ### Several processes
 
-A process that comes out of another one by a `fork`, and goes on, has the same memory below the pages and a copy of what that one had noted of its regions. If both opened packs, each would give out the same
+A process that comes out of another one by a `fork`, and goes on, has the same memory below the pages, at both places, and a copy of what that one had noted of its regions. If both opened packs, each would give out the same
 addresses by itself, and one would write into the pages that the other one reads (md-block, Dec 29, 2026). So only the process that made the memory opens any (`Memory::is_own`). -/
 
 /-- What each process has noted: its regions, the first one first, each with its pack; `none` of one that isn't there yet. `own` is the process that made the memory. -/

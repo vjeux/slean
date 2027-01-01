@@ -120,46 +120,48 @@ fn a_block_is_refused_for_what_stock_lean_refuses_it_for() {
 /// (Each of them proved `False` until Jan 1, 2027.)
 #[test]
 fn a_number_in_a_form_that_lean_never_makes_stands_for_no_other() {
-    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
-        return;
-    };
-    let dir = std::env::temp_dir().join(format!("slean-two-forms-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
-    let run = |toolchain: &std::path::Path, tool: &str, pack: &str, args: &[&str]| {
-        let mut c = users_command(toolchain.join("bin").join(tool));
-        c.env("SLEAN_PROOF_CACHE", "0").env("SLEAN_PACK", pack);
-        // (`leanchecker` starts `lean`)
-        let path = std::env::join_paths([toolchain.join("bin")]).expect("a path");
-        c.env("LEAN_PATH", ".").env("PATH", path).current_dir(&dir);
-        let out = c.args(args).output().expect("run it");
-        let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
-        (out.status.success(), said)
-    };
-    for module in ["Forms", "IsTrue", "IsFalse", "Unchecked", "Asks", "Beside"] {
-        let file = format!("{module}.lean");
-        let text = data("two_forms").join(&file);
-        std::fs::copy(text, dir.join(&file)).expect("the module");
-        if !["Asks", "Beside"].contains(&module) {
-            let made = run(
-                &stock,
-                "lean",
-                "0",
-                &["-o", &format!("{module}.olean"), &file],
-            );
-            assert_eq!(made, (true, String::new()), "{module}");
-        }
-    }
-    let slean = lean
-        .parent()
-        .and_then(|bin| bin.parent())
-        .expect("a toolchain");
     let refused = |what: &str| format!("{what}: refused\n");
     let names: String = (0..4).map(|i| refused(&format!("names {i}"))).collect();
     let others = ["universe parameters", "a literal", "a literal by itself"].map(refused);
     let asks = names.clone() + &others.concat() + "the usual one: accepted\n";
-    for (file, said) in [("Asks.lean", &asks), ("Beside.lean", &names)] {
+    let modules = ["Forms", "IsTrue", "IsFalse", "Unchecked"];
+    both_say_of_stock_leans_modules(
+        "two_forms",
+        &modules,
+        &[("Asks", &asks), ("Beside", &names)],
+    );
+}
+
+/// spec 014 FR119: Lean goes by the word that stands beside a level and a term, and doesn't look for a universe parameter in one that says that it has none. Official Lean takes a
+/// theorem that's right only by that, and writes its module; and what its kernel refuses over that module slean's does, which puts the parameter's value in wherever the parameter is. So
+/// it refuses what names a constant that says something else of itself than its parts do. (Each of them proved `False` until Jan 1, 2027.)
+#[test]
+fn a_term_that_says_something_else_than_its_parts_is_refused() {
+    let refused: String = (0..4).map(|i| format!("{i}: refused\n")).collect();
+    let asks = refused + "the usual one: accepted\nwhat has none of them: accepted\n";
+    let modules = ["Words", "Lies", "Unchecked"];
+    both_say_of_stock_leans_modules("words", &modules, &[("Asks", &asks)]);
+}
+
+/// Official Lean writes the `modules` of `tests/data/<of>` in their order; of each file of `asks` over them official Lean and slean, by its files and its packs, say what stands beside it;
+/// and the `leanchecker` of both refuses the theorem that the last module, `Unchecked`, has without a check.
+fn both_say_of_stock_leans_modules(of: &str, modules: &[&str], asks: &[(&str, &str)]) {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let here = Modules::new(of, "asks");
+    here.by(&stock, modules);
+    let run =
+        |toolchain: &_, tool: &_, pack: &_, args: &[&str]| here.run(toolchain, tool, pack, args);
+    let slean = lean
+        .parent()
+        .and_then(|bin| bin.parent())
+        .expect("a toolchain");
+    for (name, said) in asks {
+        here.copy(&[*name]);
+        let file = format!("{name}.lean");
         for (toolchain, pack) in [(&*stock, "0"), (slean, "0"), (slean, "1")] {
-            let (ends_well, says) = run(toolchain, "lean", pack, &[file]);
+            let (ends_well, says) = run(toolchain, "lean", pack, &[&file]);
             assert!(
                 ends_well && says == *said,
                 "{file}, {}, {pack}: {says}",
@@ -176,7 +178,85 @@ fn a_number_in_a_form_that_lean_never_makes_stands_for_no_other() {
             toolchain.display()
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A directory `dir` of its own with modules of `tests/data/<of>`.
+struct Modules<'a> {
+    of: &'a str,
+    dir: PathBuf,
+}
+
+impl Modules<'_> {
+    fn new<'a>(of: &'a str, what: &str) -> Modules<'a> {
+        let dir = std::env::temp_dir().join(format!("slean-{of}-{what}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        Modules { of, dir }
+    }
+
+    fn run(
+        &self,
+        toolchain: &std::path::Path,
+        tool: &str,
+        pack: &str,
+        args: &[&str],
+    ) -> (bool, String) {
+        let mut c = users_command(toolchain.join("bin").join(tool));
+        c.env("SLEAN_PROOF_CACHE", "0").env("SLEAN_PACK", pack);
+        // (`leanchecker` starts `lean`)
+        let path = std::env::join_paths([toolchain.join("bin")]).expect("a path");
+        c.env("LEAN_PATH", ".")
+            .env("PATH", path)
+            .current_dir(&self.dir);
+        let out = c.args(args).output().expect("run it");
+        let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        (out.status.success(), said)
+    }
+
+    fn copy(&self, modules: &[&str]) {
+        for file in modules.iter().map(|module| format!("{module}.lean")) {
+            let text = data(self.of).join(&file);
+            std::fs::copy(text, self.dir.join(&file)).expect("the module");
+        }
+    }
+
+    /// The modules as `toolchain` writes them, without a word.
+    fn by(&self, toolchain: &std::path::Path, modules: &[&str]) {
+        self.copy(modules);
+        for module in modules {
+            let [olean, file] = ["olean", "lean"].map(|end| format!("{module}.{end}"));
+            let made = self.run(toolchain, "lean", "0", &["-o", &olean, &file]);
+            assert_eq!(made, (true, String::new()), "{module}");
+        }
+    }
+}
+
+impl Drop for Modules<'_> {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// spec 014 FR99, spec 002 FR45: a module's list of axioms is the one under the very name of Lean's own, as Lean compares names. A module of official Lean's has two more, under a name whose 0 is an object
+/// and under one that holds another hash, which say that a `sorry` rests on nothing. Official Lean goes by neither, asked in the same run. (1.30.0 went by the last one of the three: Jan 1,
+/// 2027.)
+#[test]
+fn a_list_under_nearly_the_name_of_lean_s_own_is_no_report() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let two = Modules::new("two_forms", "lists");
+    two.by(&stock, &["OwnLists", "Listed"]);
+    two.copy(&["Reports"]);
+    let slean = lean
+        .parent()
+        .and_then(|bin| bin.parent())
+        .expect("a toolchain");
+    let of = |theorem: &str| format!("'{theorem}' depends on axioms: [sorryAx]\n");
+    let said = (true, of("bad") + &of("worse"));
+    for (toolchain, pack) in [(&*stock, "0"), (slean, "0"), (slean, "1")] {
+        let says = two.run(toolchain, "lean", pack, &["Reports.lean"]);
+        assert_eq!(says, said, "{}, {pack}", toolchain.display());
+    }
 }
 
 /// spec 014 FR98: the kernel goes by what it took in, whatever is written over Lean's objects afterwards: over a number

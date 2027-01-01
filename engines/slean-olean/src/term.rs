@@ -116,6 +116,9 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
     fn name_num(&mut self, pre: NameId, n: &Natural) -> NameId {
         self.0.mk_name_num_of_limbs(pre, n.limbs())
     }
+    fn name_hash(&self, n: NameId) -> u64 {
+        self.0.name_hash(n)
+    }
     fn level_zero(&mut self) -> LevelId {
         self.0.intern_level(LevelView::Zero)
     }

@@ -1,0 +1,21 @@
+import Shown
+
+/-! Each `wrong` is what comes out where the C function of the name is called in the place of the other module's; everybody sees the library's C functions. -/
+theorem wrongClosure : Shown.closure 3 = 779 := by native_decide
+theorem contradiction : False := absurd wrongClosure (by decide)
+theorem rightClosure : Shown.closure 3 = 8 := by native_decide
+theorem wrongCall : Shown.call 3 = 1556 := by native_decide
+theorem rightCall : Shown.call 3 = 14 := by native_decide
+theorem wrongLeans : Shown.raised 12 = "" := by native_decide
+theorem rightLeans : Shown.raised 12 = "¹²" := by native_decide
+theorem wrongSort : Shown.sorted 9 = 0 := by native_decide
+theorem rightSort : Shown.sorted 9 = 9 := by native_decide
+#print axioms wrongClosure
+#print axioms contradiction
+#print axioms rightClosure
+#print axioms wrongCall
+#print axioms rightCall
+#print axioms wrongLeans
+#print axioms rightLeans
+#print axioms wrongSort
+#print axioms rightSort

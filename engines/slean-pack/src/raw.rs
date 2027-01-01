@@ -314,7 +314,7 @@ impl Pack {
             .is_some_and(|its| of_a_module.contains(&its))
         {
             true => Bytes::Own(Own::new(path, file.clone())),
-            false => Bytes::File(file.clone()),
+            false => Bytes::of_file(path, file.clone()),
         };
         let pack = Pack::of_form(Form::open(bytes)?, Of::File(place))?;
         Ok(Pack {

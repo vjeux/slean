@@ -12,8 +12,8 @@
 use crate::ListApi;
 use crate::init::prelude::Name;
 use crate::lean::data::kv_map::KVMap;
-use crate::lean::expr::{BinderInfo, Expr, ExprApi, FVarId, Literal, MVarId};
-use crate::lean::level::{Level, LevelMVarId};
+use crate::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, Literal, MVarId};
+use crate::lean::level::{Level, LevelMVarId, LevelView};
 use lean_obj::{Nat, Obj, Value};
 use slean_base::term_data::{self, Levels, TooBig};
 use slean_base::term_objects as objects;
@@ -50,6 +50,71 @@ fn level_data_of(u: &Obj) -> u64 {
 #[inline]
 pub fn level_data_of_scalar(_u: &Obj) -> u64 {
     term_data::LEVEL_ZERO
+}
+
+/// spec 014 FR119: whether the word beside the level `l` is the one that its parts make, theirs taken as they are. Lean goes by that word and doesn't look at the parts: a level that says
+/// that it has no parameter stays as it is where its parameter is given. Only `unsafe` code makes one that says something else than its parts do.
+pub fn level_is_as_it_says(l: &Level) -> bool {
+    let of = |n: &Obj| name_hash(n);
+    let made = match l.view() {
+        LevelView::Zero => return true,
+        LevelView::Succ { a0 } => objects::level_succ((), level_data(a0)).map(|made| made.word),
+        LevelView::Max { a0, a1 } => {
+            objects::level_max((), (), level_data(a0), level_data(a1)).map(|made| made.word)
+        }
+        LevelView::Imax { a0, a1 } => {
+            objects::level_imax((), (), level_data(a0), level_data(a1)).map(|made| made.word)
+        }
+        LevelView::Param { a0 } => Ok(objects::level_param((), of(a0.as_obj())).word),
+        LevelView::Mvar { a0 } => Ok(objects::level_mvar((), of(a0.as_obj())).word),
+    };
+    made == Ok(Some(level_data(l)))
+}
+
+/// spec 014 FR119: the same of the expression `e` ([`level_is_as_it_says`]).
+pub fn expr_is_as_it_says(e: &Expr) -> bool {
+    let of = |e: &Expr| e.data();
+    let hash = |n: &Obj| name_hash(n);
+    let made = match e.view() {
+        // (none is past every count)
+        ExprView::Bvar { de_bruijn_index: i } => {
+            let made = |i: u64| objects::expr_bvar((), i).ok()?.word;
+            i.to_u64().and_then(made)
+        }
+        ExprView::Fvar { fvar_id: x } => objects::expr_fvar((), hash(x.as_obj())).word,
+        ExprView::Mvar { mvar_id: m } => objects::expr_mvar((), hash(m.as_obj())).word,
+        ExprView::Sort { u } => objects::expr_sort((), level_data(u)).word,
+        ExprView::Const { decl_name: n, us } => {
+            let levels = us.iter().fold(Levels::NONE, |l, u| l.and(level_data(u)));
+            objects::expr_const((), (), hash(n.as_obj()), levels).word
+        }
+        ExprView::App { r#fn: f, arg: a } => objects::expr_app((), (), of(f), of(a)).word,
+        ExprView::Lam {
+            binder_type: t,
+            body: b,
+            ..
+        } => objects::expr_lam((), (), (), 0, of(t), of(b)).word,
+        ExprView::ForallE {
+            binder_type: t,
+            body: b,
+            ..
+        } => objects::expr_forall((), (), (), 0, of(t), of(b)).word,
+        ExprView::LetE {
+            r#type: t,
+            value: v,
+            body: b,
+            nondep,
+            ..
+        } => objects::expr_let((), [(); 3], nondep, [of(t), of(v), of(b)]).word,
+        ExprView::Lit { a0 } => objects::expr_lit((), crate::derive::hash(a0)).word,
+        ExprView::Mdata { expr, .. } => objects::expr_mdata((), (), of(expr)).word,
+        ExprView::Proj {
+            type_name: s,
+            idx,
+            r#struct: e,
+        } => objects::expr_proj((), (), (), [hash(s.as_obj()), idx.low_u64(), of(e)]).word,
+    };
+    made == Some(e.data())
 }
 
 /// `Expr.bvar deBruijnIndex`.
@@ -171,15 +236,20 @@ pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
     Name::from_obj(Obj::of_ctor(made))
 }
 
+/// What `Name.num` takes for the number `i`: `if i < UInt64.size then i.toUInt64 else 17` ([`slean_base::names::number_hash`]).
+#[inline]
+pub fn number_hash(i: &Nat) -> u64 {
+    match i.parts() {
+        // (a scalar: the number itself)
+        None => i.low_u64(),
+        Some((below_zero, limbs)) => slean_base::names::number_hash(below_zero, limbs),
+    }
+}
+
 /// `Name.num pre i`: `hash := mixHash pre.hash (if i < UInt64.size then i.toUInt64 else 17)`.
 #[inline]
 pub fn name_num(pre: Name, i: Nat) -> Name {
-    // (an `Int` that unsafe code cast to a number below 0 is below `UInt64.size` too)
-    let number = match i.to_u64() {
-        Some(n) => n,
-        None if i.is_below_zero() => i.low_u64(),
-        None => 17,
-    };
+    let number = number_hash(&i);
     let of_prefix = name_hash(pre.as_obj());
     let made = objects::name_num(pre.into_obj(), i.into_obj(), of_prefix, number);
     Name::from_obj(Obj::of_ctor(made))
@@ -325,6 +395,75 @@ mod tests {
         assert_eq!(byte(lam), info as u8, "the binder's byte is after the word");
         let have = expr_let_e(name("n"), f, y, x, true);
         assert_eq!(byte(have), 1, "and `nondep` too");
+    }
+
+    /// spec 014 FR119: each level and each expression says of itself what its parts make of it, and with another word in its place it's found to say something else, whichever bit of it is
+    /// another one; also where that is what its parts would make, had they another word themselves.
+    #[test]
+    fn a_word_that_its_parts_dont_make_is_found() {
+        use crate::lean::expr::{FVarIdApi, LiteralApi, MVarIdApi};
+        use crate::lean::level::{LevelApi, LevelMVarIdApi};
+        let with = |o: &Obj, word: u64| {
+            let c = o.ctor().expect("a constructor");
+            let mut scalars: Vec<u8> = (0..c.scalar_size()).map(|i| c.u8(i)).collect();
+            scalars[..8].copy_from_slice(&word.to_le_bytes());
+            Obj::new_ctor_from(c.tag(), c.fields().to_vec(), &scalars)
+        };
+        let name = |s: &str| name_str(name_anonymous(), lean_obj::LString::new(s));
+        let (u, m) = (
+            level_param(name("u")),
+            level_mvar(LevelMVarId::mk(name("m"))),
+        );
+        let levels = [
+            u.clone(),
+            m.clone(),
+            level_succ(u.clone()),
+            level_max(u.clone(), m.clone()),
+            level_imax(m.clone(), u.clone()),
+        ];
+        assert!(level_is_as_it_says(&level_zero()));
+        for l in &levels {
+            assert!(level_is_as_it_says(l));
+            for bit in 0..64 {
+                let odd = Level::from_obj(with(l.as_obj(), l.data() ^ 1 << bit));
+                assert!(!level_is_as_it_says(&odd), "bit {bit}");
+            }
+        }
+        let (x, f) = (
+            expr_bvar(Nat::from_u64(3)),
+            expr_fvar(FVarId::mk(name("f"))),
+        );
+        let y = expr_mvar(MVarId::mk(name("y")));
+        let us = crate::List::cons(u.clone(), crate::List::cons(m, crate::List::nil()));
+        let info = BinderInfo::Default;
+        let long = Nat::from_u64(u64::MAX).add(&Nat::from_u64(6));
+        let terms = [
+            x.clone(),
+            f.clone(),
+            y.clone(),
+            expr_sort(u.clone()),
+            expr_const(name("c"), us),
+            expr_app(x.clone(), f.clone()),
+            expr_lam(name("n"), f.clone(), x.clone(), info),
+            expr_forall_e(name("n"), f.clone(), x.clone(), info),
+            expr_let_e(name("n"), f.clone(), y.clone(), x.clone(), true),
+            expr_lit(Literal::str_val(lean_obj::LString::new("s"))),
+            expr_lit(Literal::nat_val(long)),
+            expr_mdata(KVMap::from_obj(Obj::boxed(0)), x.clone()),
+            expr_proj(name("S"), Nat::from_u64(2), x.clone()),
+        ];
+        for (i, e) in terms.iter().enumerate() {
+            assert!(expr_is_as_it_says(e), "{i}");
+            for bit in 0..64 {
+                let odd = Expr::from_obj(with(e.as_obj(), e.data() ^ 1 << bit));
+                assert!(!expr_is_as_it_says(&odd), "{i}, bit {bit}");
+            }
+        }
+        // (a level that says that it has no parameter: what's made of it by Lean says the same, and is as its parts say; itself it isn't)
+        let odd = Level::from_obj(with(u.as_obj(), term_data::hash(u.data())));
+        let above = [expr_sort(odd.clone()), expr_sort(level_succ(odd.clone()))];
+        assert!(above.iter().all(expr_is_as_it_says) && !level_is_as_it_says(&odd));
+        assert!(!above[0].data().eq(&expr_sort(u).data()));
     }
 
     /// spec 016: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,
