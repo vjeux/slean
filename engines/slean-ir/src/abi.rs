@@ -849,7 +849,7 @@ pub const LIBM_NATIVES: &[&str] = &[
 /// linker, whose miss scans every loaded object and formats an error message (about 2,100 instructions; importing
 /// `Mathlib.Data.Set.Basic` with a library loaded missed 6,121 times): slean's own table lacks it, the others' filters stop
 /// it, and it is neither registered nor one of [`LIBM_NATIVES`], nor asked about by the probe log, which names the object of
-/// a refused definition. False where the system has neither (macOS, Windows).
+/// a refused definition. False where slean's own object doesn't say which names it has.
 fn surely_not_native(name: &str) -> bool {
     let Some(own) = objects::Table::own() else {
         return false;

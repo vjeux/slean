@@ -140,7 +140,6 @@ fn a_library_that_another_one_needs_is_one_too() {
 
 /// spec 015 FR34, FR65: a name that nobody has is known to be nobody's without the loader, whose every miss writes a message;
 /// one that a library has, or that was registered, is found; and so is one of the C library's math functions.
-#[cfg(target_os = "linux")]
 #[test]
 fn a_name_that_nobody_has_is_not_asked_of_the_loader() {
     let dir = scratch("names");
