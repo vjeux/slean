@@ -1528,7 +1528,9 @@ pub(crate) fn needs_a_release(row: &str) -> bool {
 }
 
 /// spec 004 FR89: what `record`, a file that a full check wrote on the machine `by`, says of its commit: nothing where it's none, and of a
-/// landing's nothing that takes a release's build. Of each check what was found last, or, of another machine's, whatever `every` run found.
+/// landing's nothing that takes a release's build. Of each check what was found last, or, of another machine's, whatever `every` run found. One that was wrong
+/// with its random numbers only where somebody has looked at it by hand ([`reds::is_by_hand`]) is right, and says so: else it would be asked with these for good, and never with
+/// others.
 pub(crate) fn found_in(record: &[u8], by: &str, every: bool) -> Vec<(String, Said)> {
     let Ok(mut record) = serde_json::from_slice::<Record>(record) else {
         return vec![];
@@ -1538,9 +1540,16 @@ pub(crate) fn found_in(record: &[u8], by: &str, every: bool) -> Vec<(String, Sai
     let counts = |row: &str| !record.landing || needs(row) != Needs::Release;
     let found = record.every().filter(|(row, _)| counts(row));
     let said = |(row, f): (&String, &Found)| {
+        let is_by_hand = !f.right && reds::is_by_hand(f);
         let said = Said {
-            ended: if f.right { Ended::Right } else { Ended::Wrong },
-            text: f.said.clone(),
+            ended: match f.right || is_by_hand {
+                true => Ended::Right,
+                false => Ended::Wrong,
+            },
+            text: match is_by_hand {
+                true => format!("answered by hand (answered-by-hand.txt): {}", f.said),
+                false => f.said.clone(),
+            },
             seed: f.seed,
             by: by.to_string(),
             log: None,
@@ -4551,6 +4560,20 @@ pub(crate) mod tests {
         let stands = |cases: &[&str]| unanswered(&[("a row".into(), of(cases))]).count();
         assert_eq!(stands(&[case]), 0);
         assert_eq!(stands(&[case, "another.lean 1"]), 1);
+
+        // and the cycle doesn't ask the check with these numbers for ever (spec 004 FR89)
+        let ended = |cases: &[&str]| {
+            let found = BTreeMap::from([("a row".to_string(), of(cases))]);
+            let record = Record {
+                commit: "c".into(),
+                found,
+                ..Record::default()
+            };
+            let said = found_in(&serde_json::to_vec(&record).unwrap(), "m", false);
+            (said[0].1.ended, said[0].1.seed)
+        };
+        assert_eq!(ended(&[case]), (Ended::Right, Some(seed)));
+        assert_eq!(ended(&[case, "another.lean 1"]), (Ended::Wrong, Some(seed)));
     }
 
     /// spec 035 FR34, spec 036 FR15: a release that has another's answers takes what was found of that one's commit, where nothing but its values
