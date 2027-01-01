@@ -666,12 +666,15 @@ impl State {
                 given.extend(rows.iter().map(|(row, _)| row.as_str()));
             }
         }
-        let lacks = |r: &&Row| {
-            r.round
-                && self.said_of(newest, &r.name).is_none()
-                && !given.contains(r.name.as_str())
-                && r.runs_with(has)
+        let is_open = |r: &Row| {
+            let said = self.said_of(newest, &r.name);
+            match self.finds.get(&r.name) {
+                // (also a check that landings ask and no round does: what one of them said with other numbers is no answer to these)
+                Some(seed) => said.is_none_or(|s| s.seed != Some(*seed)),
+                None => r.round && said.is_none(),
+            }
         };
+        let lacks = |r: &&Row| is_open(r) && !given.contains(r.name.as_str()) && r.runs_with(has);
         let waits = |r: &Row| {
             let asked = self.asked.get(&r.name).copied().unwrap_or(0);
             let since = now.saturating_sub(asked) / 60;
@@ -927,7 +930,18 @@ impl State {
                 by: by.to_string(),
                 log: None,
             };
-            self.heard_of(commit, row, said);
+            let find = self.finds.get(row).copied();
+            self.heard_of(commit, row, said.clone());
+            // (Told as any other. But on this commit it was asked with the numbers that it once was wrong with, and that's its answer to them: what a landing
+            // said of it with others is none, and it would be asked for ever.)
+            if let Some(seed) = find {
+                let said = Said {
+                    seed: Some(seed),
+                    ..said
+                };
+                let of = self.said.entry(commit.to_string()).or_default();
+                of.insert(row.to_string(), said);
+            }
         }
     }
 
@@ -1897,6 +1911,128 @@ mod tests {
             }
             assert!(w.state.finds.is_empty());
             assert_eq!(w.state.to_tell.len(), 2);
+        }
+    }
+
+    /// spec 004 FR89: what random numbers once found in a check that landings ask, and no round does, is asked again with the same ones, whatever landings
+    /// said of it with others; once that's right, the check gets new ones like any. (`meta-fuzz` was wrong with one number on Dec 26, 2026, and had none for
+    /// six days: no round asked it, and the turn for random numbers leaves out what has such a find.)
+    #[test]
+    fn what_a_landings_check_found_is_asked_until_it_is_right() {
+        const ROW: &str = "oracle elab-fuzz --seed {seed}";
+        let mut w = World::new(2, vec![]);
+        let of_a_landing = |ended, seed| Said {
+            ended,
+            text: "a landing's".into(),
+            seed: Some(seed),
+            by: "a landing".into(),
+            log: None,
+        };
+        let asked = |w: &World| {
+            let given = w.machines.iter().filter_map(|m| m.2.as_ref());
+            let rows = given.filter_map(|g| match &g.job {
+                Job::Rows { rows, .. } => rows.iter().find(|(row, _)| row == ROW),
+                Job::Try { .. } => None,
+            });
+            rows.map(|(_, seed)| *seed).collect::<Vec<_>>()
+        };
+        for (i, ended) in [Ended::Wrong, Ended::Right, Ended::Right]
+            .into_iter()
+            .enumerate()
+        {
+            w.land(1);
+            let newest = w.commits[i].clone();
+            w.state
+                .heard_of(&newest, ROW, of_a_landing(ended, 7 + i as u64));
+        }
+        assert_eq!(w.state.finds.get(ROW), Some(&7));
+        let mut seeds = vec![];
+        for _ in 0..30 {
+            w.begin();
+            seeds.extend(asked(&w));
+            w.end();
+        }
+        assert_eq!(seeds.first(), Some(&Some(7)), "{seeds:?}");
+        assert!(w.state.finds.is_empty());
+        assert!(
+            seeds.len() > 1 && seeds[1..].iter().all(Option::is_none),
+            "{seeds:?}"
+        );
+
+        // and one that's wrong with them still is asked once a commit
+        w.mistakes = vec![(3, "oracle elab-fuzz")];
+        w.land(1);
+        w.state.heard_of("c3", ROW, of_a_landing(Ended::Wrong, 70));
+        w.land(1);
+        w.state.heard_of("c4", ROW, of_a_landing(Ended::Right, 71));
+        let mut seeds = vec![];
+        for _ in 0..30 {
+            w.begin();
+            seeds.extend(asked(&w));
+            w.end();
+        }
+        assert_eq!(seeds, [Some(70)]);
+        assert_eq!(w.state.finds.get(ROW), Some(&70));
+    }
+
+    /// spec 004 FR89: a check with such a find whose jobs end without a word of it is asked three times on a commit, like any, whatever a landing said of it there,
+    /// and somebody hears of it. (By perf-db, who had it asked 200 times on one.)
+    #[test]
+    fn a_check_with_a_find_that_says_nothing_is_not_asked_for_ever() {
+        for (row, a_landing_said) in [
+            ("oracle elab-fuzz --seed {seed}", Some(Some(9))),
+            ("oracle elab-fuzz --seed {seed}", Some(None)),
+            ("oracle elab-fuzz --seed {seed}", None),
+            ("edit-plans --seed {seed}", None),
+        ] {
+            let said = |ended, seed| Said {
+                ended,
+                text: "x".into(),
+                seed,
+                by: "y".into(),
+                log: None,
+            };
+            let mut w = World::new(2, vec![]);
+            w.land(1);
+            w.state.heard_of("c0", row, said(Ended::Wrong, Some(7)));
+            w.land(1);
+            if let Some(seed) = a_landing_said {
+                w.state.heard_of("c1", row, said(Ended::Right, seed));
+            }
+            let mut asked = 0;
+            for _ in 0..60 {
+                // (by turns: who asks first gets it)
+                w.machines.rotate_left(1);
+                w.begin();
+                for i in 0..w.machines.len() {
+                    let Some(given) = w.machines[i].2.take() else {
+                        continue;
+                    };
+                    let Job::Rows { rows, .. } = &given.job else {
+                        w.state.done(&given, vec![], w.now);
+                        continue;
+                    };
+                    asked += rows.iter().filter(|(r, _)| r == row).count();
+                    let others = rows.iter().filter(|(r, _)| r != row);
+                    let right = |(r, seed): &(String, Option<u64>)| {
+                        let seed = r.contains("{seed}").then(|| seed.unwrap_or(w.now));
+                        (r.clone(), said(Ended::Right, seed))
+                    };
+                    let mut found: Vec<_> = others.map(right).collect();
+                    found.push((BUILDS.to_string(), said(Ended::Right, None)));
+                    w.state.done(&given, found, w.now);
+                }
+            }
+            assert_eq!(asked, SILENT, "{row}, {a_landing_said:?}");
+            assert_eq!(w.state.finds.get(row), Some(&7), "{row}");
+            let told = w.state.to_tell.iter();
+            let told = told.filter(|t| t.text.contains(row) && t.text.contains("without a word"));
+            assert_eq!(
+                told.count(),
+                1,
+                "{row}, {a_landing_said:?}: {:?}",
+                w.state.to_tell
+            );
         }
     }
 
