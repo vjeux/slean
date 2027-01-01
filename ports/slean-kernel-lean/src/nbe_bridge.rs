@@ -1510,9 +1510,12 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         // the loader has to know when a check goes by it, spec 014 FR103.)
         let is_open = matches!(&found, Some(Found::Own(r)) if r.open.is_some());
         let read = found.filter(|_| !is_open);
-        let read = read.and_then(|f| Some((f.info(), self.believed(id, &f)?)));
+        let read = read.and_then(|f| {
+            let c = self.believed(id, &f)?;
+            Some((f, c))
+        });
         match read {
-            Some((ci, c)) => {
+            Some((found, c)) => {
                 if known.env.get(id).is_some() {
                     known.env.replace(c);
                 } else {
@@ -1521,9 +1524,13 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 if !is_imported {
                     known.locals.push(id);
                 }
-                known
-                    .objs
-                    .insert(id, (lean_obj::Shared::new(ci.obj().clone()), is_imported));
+                known.objs.insert(
+                    id,
+                    (
+                        lean_obj::Shared::new(found.info().obj().clone()),
+                        is_imported,
+                    ),
+                );
             }
             None => {
                 if known.objs.remove(&id).is_some() {
@@ -1634,7 +1641,7 @@ impl Loader<'_> {
             },
             Constants::Metas(all) => {
                 let info = LInfo::from_obj(all.find(n)?);
-                let same = |c: &LInfo| c.obj().ptr_eq(info.obj());
+                let same = |c: LInfo| c.obj().ptr_eq(info.obj());
                 Loaded {
                     // Only a constant literally present in `constants.map₁` is an immutable imported constant; any
                     // other (including a local declaration marked persistent via `Runtime.markPersistent` with

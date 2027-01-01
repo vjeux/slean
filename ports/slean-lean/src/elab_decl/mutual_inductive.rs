@@ -4644,8 +4644,7 @@ pub fn add_aux_recs(m: &mut TermM<'_>, ind_types: &LList<InductiveType>) -> R<()
                 env.checked().get(),
                 &aux_rec_name,
                 slean_record::ConstPart::Body,
-            )
-            .cloned() else {
+            ) else {
                 break;
             };
             let kind = lean_types::lean::environment::ConstantKind::Recursor;

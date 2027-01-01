@@ -2526,7 +2526,7 @@ impl<O: Objects> Env for LeanEnv<O> {
     fn main_returns_uint32(&self) -> bool {
         // Reading the `ConstantInfo` of `main` in the kernel environment.
         self.checked_constant(&name_obj(intern(&Name::from_dotted("main"))))
-            .is_some_and(|ci| type_returns_uint32(LiveObj(raw(ci))).unwrap_or(false))
+            .is_some_and(|ci| type_returns_uint32(LiveObj(raw(&ci))).unwrap_or(false))
     }
 
     fn identity(&self) -> (usize, usize) {
@@ -2592,7 +2592,7 @@ impl<O: Objects> Env for LeanEnv<O> {
 impl<O: Objects> LeanEnv<O> {
     /// `env.checked.get.find? n`, which records no read: what a program computes does not depend on
     /// what its compiler reads of a constant's type.
-    fn checked_constant(&self, n: &LName) -> Option<&lean_types::lean::declaration::ConstantInfo> {
+    fn checked_constant(&self, n: &LName) -> Option<lean_types::lean::declaration::ConstantInfo> {
         use slean_rt::containers::const_map::ConstMapExt as _;
         self.env().checked().get().constants_unrecorded().find(n)
     }

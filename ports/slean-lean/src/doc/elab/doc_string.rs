@@ -2500,7 +2500,6 @@ fn find_const(
         decl_name,
         slean_record::ConstPart::Body,
     )
-    .cloned()
 }
 
 /// `checkContentParamType declName expected`: the declaration's last parameter has type

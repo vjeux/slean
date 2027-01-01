@@ -353,7 +353,7 @@ pub fn made_of(env: &LeanEnvironment, decl: &Declaration) -> Obj {
         return Obj::boxed(0);
     }
     let checked = env.checked().get();
-    let find = |n: &Name| LOption::from_option(checked.constants_unrecorded().find(n).cloned());
+    let find = |n: &Name| LOption::from_option(checked.constants_unrecorded().find(n));
     let all = LArray::from_vec(
         names
             .iter()

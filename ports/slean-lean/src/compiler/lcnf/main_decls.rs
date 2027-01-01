@@ -58,7 +58,6 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     let kenv = env.checked().get();
     let Some(info) =
         crate::env::environment::kernel_find(kenv, decl_name, slean_record::ConstPart::Body)
-            .cloned()
     else {
         return Ok(false);
     };

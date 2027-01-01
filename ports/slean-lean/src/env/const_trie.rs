@@ -49,20 +49,9 @@ fn unpair(p: &Obj) -> (Obj, Obj) {
     (c.field(0).clone(), c.field(1).clone())
 }
 
-/// `ConstTrie.val?`.
-fn trie_val(t: &Obj) -> Option<&Obj> {
-    let c = t.ctor().expect("a ConstTrie");
-    matches!(c.tag(), 0 | 2).then(|| c.field(1))
-}
-
 /// `ConstTrie.children`.
 fn trie_children(t: &Obj) -> &[Obj] {
-    let c = t.ctor().expect("a ConstTrie");
-    match c.tag() {
-        0 => &[],
-        1 => LArray::<Obj>::cast_ref(c.field(1)).as_slice(),
-        _ => LArray::<Obj>::cast_ref(c.field(2)).as_slice(),
-    }
+    rt::trie_children(t).map_or(&[], LArray::as_slice)
 }
 
 /// A name of which the module's tree `t` doesn't say what its lists do: one that a search doesn't find, or finds with another value than
@@ -82,7 +71,7 @@ pub fn another_s(t: &Obj, names: &[Obj], vals: Option<&[Obj]>) -> Option<Obj> {
     let mut left = vec![t];
     while let Some(t) = left.pop() {
         let key = rt::Key(rt::trie_key(t).clone());
-        let is = trie_val(t).is_none() || listed.contains(&key);
+        let is = rt::trie_val(t).is_none() || listed.contains(&key);
         if !seen.insert(key) || !is {
             return Some(rt::trie_key(t).clone());
         }
@@ -106,20 +95,44 @@ enum Group {
     Multi(Vec<Cand>),
 }
 
+/// A child of one of a prefix's nodes (`SortElem`): its key's hash, the index of its module, and itself.
+type Child<'a> = (u64, &'a Obj, &'a Obj);
+
+/// `all.qsort fun a b => a.hash < b.hash || (a.hash == b.hash && a.idx < b.idx)`.
+///
+/// That says of any two which one is first, unless one module has two of one hash. Where none has, every sort gives the one order that there is (proofs/NamesOfAnImport.lean), so it's the quickest one that sorts here. Where one
+/// has, Lean's steps say which of these is first.
+fn sort_children(all: &mut Vec<Child<'_>>) {
+    let by_number = |(at, (hash, module, _)): (usize, &Child<'_>)| {
+        let module = u32::try_from(module.unbox()?).ok()?;
+        let at = u32::try_from(at).ok()?;
+        Some(u128::from(*hash) << 64 | u128::from(module) << 32 | u128::from(at))
+    };
+    let order: Option<Vec<u128>> = all.iter().enumerate().map(by_number).collect();
+    if let Some(mut order) = order {
+        order.sort_unstable();
+        if order.windows(2).all(|two| two[0] >> 32 != two[1] >> 32) {
+            *all = order.iter().map(|&it| all[it as u32 as usize]).collect();
+            return;
+        }
+    }
+    slean_base::sort::qsort(all, |a: &Child<'_>, b: &Child<'_>| {
+        a.0 < b.0 || (a.0 == b.0 && Nat::cast_ref(a.1) < Nat::cast_ref(b.1))
+    });
+}
+
 /// `foldChildGroups cands`'s visits, in order: the children of `cands`' nodes sorted by (key hash,
 /// module index) with Lean's `qsort`, each run of equal hashes split by key (`lastPartEq`, in case
 /// of hash collisions) into its groups, in the order of their first child.
 fn child_groups(cands: &[Cand]) -> Vec<Group> {
     let total = cands.iter().map(|(_, t)| trie_children(t).len()).sum();
-    let mut all: Vec<(u64, &Obj, &Obj)> = Vec::with_capacity(total);
+    let mut all: Vec<Child<'_>> = Vec::with_capacity(total);
     for (i, t) in cands {
         for c in trie_children(t) {
             all.push((name_hash(rt::trie_key(c)), i, c));
         }
     }
-    slean_base::sort::qsort(&mut all, |a: &(u64, &Obj, &Obj), b: &(u64, &Obj, &Obj)| {
-        a.0 < b.0 || (a.0 == b.0 && Nat::cast_ref(a.1) < Nat::cast_ref(b.1))
-    });
+    sort_children(&mut all);
     let mut out = Vec::new();
     let mut idx = 0;
     while idx < all.len() {
@@ -159,7 +172,7 @@ fn child_groups(cands: &[Cand]) -> Vec<Group> {
 fn entries_of(cands: &[Cand]) -> Vec<Obj> {
     cands
         .iter()
-        .filter_map(|(i, t)| trie_val(t).map(|v| pair(v.clone(), i.clone())))
+        .filter_map(|(i, t)| rt::trie_val(t).map(|v| pair(v.clone(), i.clone())))
         .collect()
 }
 
@@ -221,6 +234,13 @@ struct Side<'a> {
     node: &'a Obj,
 }
 
+impl<'a> Side<'a> {
+    /// One below it, and its key's hash.
+    fn below(&self, node: &'a Obj) -> (u64, Side<'a>) {
+        (name_hash(rt::trie_key(node)), Side { node, ..*self })
+    }
+}
+
 /// The names that several modules have and the environment gives to one ([`Taken`]): `consts` are
 /// the modules' trees over their constants and `extra` those over their IR's extra names (`(index,
 /// tree)` pairs, in module order). A name is the first module's that has it as a constant, else the
@@ -244,7 +264,7 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
     let mut work: Vec<Vec<Side<'_>>> = vec![sides];
     let mut taken = Vec::new();
     while let Some(sides) = work.pop() {
-        let named = |s: &&Side<'_>| trie_val(s.node).is_some();
+        let named = |s: &&Side<'_>| rt::trie_val(s.node).is_some();
         // (none where nothing is imported)
         let Some(any) = sides.first() else {
             break;
@@ -268,10 +288,28 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
                 }
             }
         }
+        let hash = |node: &Obj| name_hash(rt::trie_key(node));
+        let (made, declared): (Vec<Side<'_>>, Vec<Side<'_>>) = sides.iter().partition(|s| s.ir);
         let mut below: Vec<(u64, Side<'_>)> = Vec::new();
-        for s in &sides {
-            let node = |node| (name_hash(rt::trie_key(node)), Side { node, ..*s });
-            below.extend(trie_children(s.node).iter().map(node));
+        for s in &made {
+            below.extend(trie_children(s.node).iter().map(|node| s.below(node)));
+        }
+        // (a constant's name matters where an extra one goes by the same: of the constants' nodes those of other hashes are left out)
+        let mut hashes: Vec<u64> = below.iter().map(|(hash, _)| *hash).collect();
+        hashes.sort_unstable();
+        hashes.dedup();
+        for s in &declared {
+            let all = trie_children(s.node);
+            if all.len() <= hashes.len() {
+                let is = |node: &&Obj| hashes.binary_search(&hash(node)).is_ok();
+                below.extend(all.iter().filter(is).map(|node| s.below(node)));
+                continue;
+            }
+            for h in &hashes {
+                let first = rt::first_at_least(all.len(), *h, |i| hash(&all[i]));
+                let its = all[first..].iter().map(|node| s.below(node));
+                below.extend(its.take_while(|(its, _)| its == h));
+            }
         }
         // order: names of one hash in one module come one after the other, each with its own (`last_part_eq`)
         below.sort_unstable_by_key(|(hash, s)| (*hash, s.module, s.ir));
@@ -452,4 +490,55 @@ pub fn imported_consts_find_entry_core(t: Obj, n: Name) -> Obj {
 pub fn imported_consts_find_extra_entry_core(t: Obj, n: Name) -> Obj {
     slean_rt::containers::asked::name(&n);
     rt::find_entry(&t, &n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 012 FR6: the children of several modules' nodes come in the order that Lean's sort gives them, also where one module has several of one hash.
+    #[test]
+    fn children_are_in_the_order_of_lean_s_sort() {
+        let mut next = 7u64;
+        let mut below = |n: u64| {
+            next = next
+                .wrapping_mul(0x5851_f42d_4c95_7f2d)
+                .wrapping_add(0x1405_7b7e_f767_814f);
+            (next >> 33) % n
+        };
+        let (mut told_apart, mut tied) = (0, 0);
+        for round in 0..400u64 {
+            let many = below(60) as usize;
+            let modules: Vec<Obj> = (0..=below(9) as usize).map(Obj::boxed).collect();
+            let children: Vec<Obj> = (0..many).map(Obj::boxed).collect();
+            // (few hashes in every other round)
+            let hashes = if round % 2 == 0 { 8 } else { 1 << 30 };
+            let all: Vec<Child<'_>> = children
+                .iter()
+                .map(|c| {
+                    (
+                        below(hashes),
+                        &modules[below(modules.len() as u64) as usize],
+                        c,
+                    )
+                })
+                .collect();
+            let (mut ours, mut leans) = (all.clone(), all);
+            sort_children(&mut ours);
+            slean_base::sort::qsort(&mut leans, |a: &Child<'_>, b: &Child<'_>| {
+                (a.0, a.1.unbox()) < (b.0, b.1.unbox())
+            });
+            let of = |all: &[Child<'_>]| -> Vec<_> {
+                all.iter()
+                    .map(|(h, m, c)| (*h, m.unbox(), c.unbox()))
+                    .collect()
+            };
+            assert_eq!(of(&ours), of(&leans), "round {round}");
+            let is_tied = of(&leans)
+                .windows(2)
+                .any(|two| (two[0].0, two[0].1) == (two[1].0, two[1].1));
+            *if is_tied { &mut tied } else { &mut told_apart } += 1;
+        }
+        assert!(told_apart > 100 && tied > 100, "{told_apart} and {tied}");
+    }
 }

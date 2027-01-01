@@ -182,24 +182,26 @@ pub fn all_ending_in(s: &str) {
 /// (An import asks three tables of every module.)
 const FEW_MODULES: usize = 8;
 
-/// The module `module`, by its name's hash, was asked for its part of the table `table`, from its first entry to its
+/// The modules `modules`, by their names' hashes, were asked for their parts of the table `table`, each from its first entry to its
 /// last.
-pub fn table_of(table: &Name, module: u64) {
+pub fn table_of(table: &Name, modules: impl Iterator<Item = u64>) {
     if on() {
-        part_of(name_hash(table.as_obj()), module);
+        parts_of(name_hash(table.as_obj()), modules);
     }
 }
 
-fn part_of(table: u64, module: u64) {
+/// The modules `modules`, one after the other, were asked for their parts of the table `table`. (Those after the one with which the record says that each was change nothing of it.)
+fn parts_of(table: u64, mut modules: impl Iterator<Item = u64>) {
     told(|r| {
-        if r.tables.contains(&(table, EACH_MODULE)) {
-            return;
-        }
-        r.tables.insert((table, module));
-        let its = (table, 0)..=(table, EACH_MODULE);
-        if module == EACH_MODULE || r.tables.range(its).nth(FEW_MODULES).is_some() {
-            r.tables.retain(|&(t, _)| t != table);
-            r.tables.insert((table, EACH_MODULE));
+        while !r.tables.contains(&(table, EACH_MODULE))
+            && let Some(module) = modules.next()
+        {
+            r.tables.insert((table, module));
+            let its = (table, 0)..=(table, EACH_MODULE);
+            if module == EACH_MODULE || r.tables.range(its).nth(FEW_MODULES).is_some() {
+                r.tables.retain(|&(t, _)| t != table);
+                r.tables.insert((table, EACH_MODULE));
+            }
         }
     });
 }
@@ -213,13 +215,13 @@ pub fn placed(index: usize, table: &Name) {
     }
 }
 
-/// The module `module`, by its name's hash, was asked for its part of the table whose extension has the index `index` ([`placed`]). One that never got any has none.
-pub fn placed_table(index: usize, module: u64) {
+/// The modules `modules`, by their names' hashes, were asked for their parts of the table whose extension has the index `index` ([`placed`]). One that never got any has none.
+pub fn placed_table(index: usize, modules: impl Iterator<Item = u64> + Clone) {
     if on() {
         let its = given(|g| g.placed.get(&index).cloned());
         its.into_iter()
             .flatten()
-            .for_each(|table| part_of(table, module));
+            .for_each(|table| parts_of(table, modules.clone()));
     }
 }
 
@@ -534,9 +536,8 @@ mod tests {
         a.run(asks(&["Foo.x", "y"])).unwrap();
         b.run(asks(&["y"])).unwrap();
         a.run(|| space(&name("Foo"))).unwrap();
-        a.run(|| (0..20).for_each(|m| table_of(&name("table"), m)))
-            .unwrap();
-        a.run(|| (0..8).for_each(|m| table_of(&name("one"), m)))
+        a.run(|| table_of(&name("table"), 0..20)).unwrap();
+        a.run(|| (0..8).for_each(|m| table_of(&name("one"), [m].into_iter())))
             .unwrap();
         let of = |names: &[&str]| -> BTreeSet<u64> {
             names.iter().map(|n| name_hash(name(n).as_obj())).collect()
@@ -619,7 +620,8 @@ mod tests {
             })
             .unwrap();
         let asks = |run: &std::sync::Arc<Session>, index: usize, module: u64| {
-            run.run(move || placed_table(index, module)).unwrap();
+            run.run(move || placed_table(index, [module].into_iter()))
+                .unwrap();
             run.run(take).unwrap().tables
         };
         let of = |names: &[&str], module: u64| -> BTreeSet<_> {

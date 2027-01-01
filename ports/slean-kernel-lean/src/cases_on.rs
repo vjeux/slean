@@ -241,9 +241,7 @@ fn small(env: &Imports, n: &lean_obj::Nat) -> R<usize> {
 /// goes by it: it isn't noted ([`crate::environment::Environment::own_of`]).
 pub(crate) fn as_lean_has(env: &Imports, n: &Name) -> R<ConstantInfo> {
     let found = env.object().constants_unrecorded().find_prime(n);
-    found
-        .cloned()
-        .ok_or_else(|| KernelError::unknown_constant(env, n.obj()))
+    found.ok_or_else(|| KernelError::unknown_constant(env, n.obj()))
 }
 
 /// `mk_cases_on(env, n)`.

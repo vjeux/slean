@@ -87,7 +87,7 @@ impl Imports {
     }
 
     /// The imported constant `n`, from `constants.map₁`.
-    pub(crate) fn imported(&self, n: &Name) -> Option<&ConstantInfo> {
+    pub(crate) fn imported(&self, n: &Name) -> Option<ConstantInfo> {
         self.object().constants_unrecorded().imported_get(n)
     }
 
@@ -119,12 +119,12 @@ impl std::ops::Deref for Environment {
 
 /// A constant of an environment.
 pub(crate) enum Found<'a> {
-    Imported(&'a ConstantInfo),
+    Imported(ConstantInfo),
     Own(&'a Arc<Record>),
 }
 
-impl<'a> Found<'a> {
-    pub(crate) fn info(&self) -> &'a ConstantInfo {
+impl Found<'_> {
+    pub(crate) fn info(&self) -> &ConstantInfo {
         match self {
             Found::Imported(c) => c,
             Found::Own(r) => r.info(),
@@ -327,7 +327,7 @@ impl TakenIn {
     /// Where the constant `n` is an import's: which of the import's modules it's of, and where the data of that one lies.
     pub fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
         let Taken { import, env } = self.0.as_ref().ok()?;
-        let is_there = env.imported(n).is_some_and(|c| records::name_of(c) == n);
+        let is_there = env.imported(n).is_some_and(|c| records::name_of(&c) == n);
         import.as_ref().filter(|_| is_there)?.module_of(env, n)
     }
 
@@ -351,7 +351,7 @@ impl TakenIn {
     pub fn has(&self, n: &Name, info: Option<&ConstantInfo>) -> bool {
         let Ok(env) = self.env() else { return false };
         match (env.imported(n), info) {
-            (Some(c), Some(info)) => c.obj().ptr_eq(info.obj()) && records::name_of(c) == n,
+            (Some(c), Some(info)) => c.obj().ptr_eq(info.obj()) && records::name_of(&c) == n,
             (Some(_), None) => false,
             (None, info) => {
                 let got_in = crate::nbe_bridge::got_in(env, n);

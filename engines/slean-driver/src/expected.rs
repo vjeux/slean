@@ -223,7 +223,7 @@ fn is_taken(env: KernelEnvironment, says: &ConstantVal, proof: Expr) -> Result<(
 /// The constant `name` of `env`, as its kernel has it.
 fn in_kernel(env: &LeanEnvironment, name: &Name) -> Option<ConstantInfo> {
     let all = environment::to_kernel_env(env.clone());
-    environment::kernel_find(&all, name, ConstPart::Body).cloned()
+    environment::kernel_find(&all, name, ConstPart::Body)
 }
 
 /// What a file with the environment `env` calls `name`: in one with `module` a declaration that isn't `public` has a private name.
