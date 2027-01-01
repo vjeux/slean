@@ -9,6 +9,10 @@ repository.workspace = true
 [lib]
 doctest = false
 
+[features]
+# For tests: whether an address can be read (`late::can_be_read`).
+testing = []
+
 [dependencies]
 libc = { workspace = true }
 

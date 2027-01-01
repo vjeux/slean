@@ -11,6 +11,7 @@ use crate::archive::{ReadOnlyMap, map_file};
 use slean_base::file::Time;
 use slean_base::file::{FileId, Place, of_open};
 use slean_base::sync::{Arc, Mutex, RwLock, Weak};
+use slean_os::files::Prepared;
 use std::collections::HashMap;
 use std::io;
 #[cfg(target_os = "linux")]
@@ -220,6 +221,11 @@ pub fn read_whole_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result
         }
     }
     Ok(())
+}
+
+/// The same of the file that has the `path` now, whichever that is: for whoever can tell by a checksum whether it's the one that he means. A signal's handler may ask: no lock is taken, and no memory.
+pub fn read_whole_of(path: &Prepared, to: &mut [u8], at: u64) -> io::Result<()> {
+    read_whole_at(&path.open()?, to, at)
 }
 
 impl Opened {

@@ -3,9 +3,14 @@
 //! what it is.
 
 use super::objects::Kept;
+#[cfg(any(test, feature = "testing"))]
+pub use bytes::can_be_read;
+pub use bytes::{Bytes, Parts, least};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
+
+mod bytes;
 
 /// Where the process has such memory, and how much ([`Room`]), in one word: it begins with a page, so that the bits below one are free for the
 /// exponent of its size. All of it is the process's own from the moment it's asked for. No address is as far up as the word that's here
@@ -71,17 +76,13 @@ pub fn room() -> Option<Room> {
 
 /// 2^`size` new addresses, as [`ROOM`] has them.
 fn reserve(size: u32) -> Option<usize> {
-    #[cfg(target_os = "linux")]
-    {
-        let at = super::pages::reserve(1 << size)?;
-        super::pages::is_in_no_dump(at, 1 << size);
-        Some(at | size as usize)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = size;
-        None
-    }
+    #[cfg(unix)]
+    let at = super::pages::reserve(1 << size)?;
+    // (a file's parts go into them there, one by one)
+    #[cfg(windows)]
+    let at = super::places::take(0, 1 << size)?;
+    super::pages::is_in_no_dump(at, 1 << size);
+    Some(at | size as usize)
 }
 
 /// What becomes of a read at an address that can't be read.
@@ -351,7 +352,6 @@ mod tests {
 
     /// Each size that's asked for is what the stretch has, wherever the system puts it.
     #[test]
-    #[cfg(target_os = "linux")]
     fn a_stretch_knows_its_size() {
         for size in SIZES {
             let room = Room::of(reserve(size).expect("addresses"));
@@ -360,7 +360,7 @@ mod tests {
             assert!(room.has(room.at) && room.has(last));
             assert!(!room.has(room.at - 1) && !room.has(behind));
             // SAFETY: new addresses of the test's own.
-            unsafe { libc::munmap(room.at as *mut core::ffi::c_void, room.len) };
+            unsafe { super::super::pages::free(room.at, room.len) };
         }
         let nowhere = Room::of(NOWHERE);
         assert!(

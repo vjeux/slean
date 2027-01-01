@@ -1289,6 +1289,7 @@ dependencies = [
  "lean-glue",
  "lean-obj",
  "lean-types",
+ "libc",
  "nix",
  "slean-base",
  "slean-cadical",

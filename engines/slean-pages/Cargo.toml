@@ -11,7 +11,6 @@ repository.workspace = true
 testing = []
 
 [dependencies]
-libc = { workspace = true }
 lean-obj = { path = "../lean-obj" }
 slean-base = { path = "../slean-base" }
 slean-olean = { path = "../slean-olean" }
@@ -20,5 +19,7 @@ slean-pack = { path = "../slean-pack" }
 slean-term = { path = "../slean-term" }
 
 [dev-dependencies]
+libc = { workspace = true }
+slean-os = { path = "../slean-os", features = ["testing"] }
 slean-pack = { path = "../slean-pack", features = ["testing"] }
 slean-test-env = { path = "../slean-test-env" }

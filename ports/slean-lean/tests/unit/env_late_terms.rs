@@ -702,6 +702,74 @@ fn child_reads_after_a_change() {
     });
 }
 
+/// C code can close each descriptor of the process by its number, as a daemon does that has just begun, and another file can have that number then. It can limit how long the process's files get. Every term is there
+/// all the same, and nothing is written into a file that isn't slean's. The file that the terms are made of is opened again by its name: where another one is there by then the process ends, and says which file it was.
+#[test]
+#[cfg(unix)]
+fn terms_are_made_once_the_process_has_closed_its_files() {
+    let (Some(packed), Some(own)) = (Packed::new("closed"), Packed::own("closed-own")) else {
+        return;
+    };
+    for (packed, change, ends) in [
+        (&packed, "closes", false),
+        (&packed, "limits", false),
+        (&packed, "closes replaced", true),
+        (&own, "closes", false),
+        (&own, "closes replaced", false),
+    ] {
+        std::fs::write(packed.0.join("change"), change).unwrap();
+        let (code, said) = packed.run("child_closes_its_files", "", "");
+        let what = said.contains("core.slean': it has changed since it was read");
+        let want = (Some(i32::from(ends)), ends);
+        assert_eq!((code, what), want, "{:?} {change}: {said}", packed.0);
+    }
+}
+
+#[test]
+#[cfg(unix)]
+#[ignore = "terms_are_made_once_the_process_has_closed_its_files starts it"]
+fn child_closes_its_files() {
+    with_stack(|| {
+        let change = std::fs::read_to_string("change").unwrap();
+        // (what this reads of stock Lean's files is there before, and nothing else of the process's own is open then)
+        let (theirs, ours) = (in_leans_files(), constants());
+        assert!(ours.iter().all(all_late));
+        assert_eq!(slean_pages::made(), 0, "nobody has looked");
+        if change.contains("replaced") {
+            for file in Packed::files(Path::new(".")) {
+                std::fs::write("new", b"another").unwrap();
+                std::fs::rename("new", file).unwrap();
+            }
+        }
+        std::fs::write("mine", b"mine").unwrap();
+        const MOST: libc::rlim_t = 1 << 12;
+        let mut mine = Vec::new();
+        // SAFETY: numbers of descriptors, whoever has them, and a plain C struct.
+        unsafe {
+            if change.contains("closes") {
+                (3..MOST as i32).for_each(|fd| _ = libc::close(fd));
+                // (as many as there are likely to have been before)
+                mine.extend((0..64).map(|_| libc::open(c"mine".as_ptr(), libc::O_RDWR)));
+            } else {
+                let limit = libc::rlimit {
+                    rlim_cur: MOST,
+                    rlim_max: MOST,
+                };
+                assert_eq!(libc::setrlimit(libc::RLIMIT_FSIZE, &limit), 0);
+            }
+        }
+        let mut same = std::collections::HashSet::new();
+        for (i, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
+            let differs = difference(ours.as_obj(), theirs.as_obj(), &mut same);
+            assert_eq!(differs, None, "constant {i}");
+        }
+        assert!(slean_pages::made() > 0);
+        assert_eq!(std::fs::read("mine").unwrap(), b"mine");
+        // SAFETY: descriptors of this test's own.
+        mine.iter().for_each(|fd| unsafe { _ = libc::close(*fd) });
+    });
+}
+
 /// A library of the user's that has a signal handler of its own, or blocks signals on its threads, finds every term there, and its
 /// handler is given what isn't slean's.
 #[test]

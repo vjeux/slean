@@ -32,6 +32,7 @@ engines/slean-os/src/fault.rs	windows::before_the_end	extern "C" fn signal	proce
 engines/slean-os/src/files.rs	Prepared::has	libc::close	process	a file of slean's own that a build's end writes, where no memory may be taken (spec 044 FR51)
 engines/slean-os/src/files.rs	Prepared::has	libc::open	process	a file of slean's own that a build's end writes, where no memory may be taken (spec 044 FR51)
 engines/slean-os/src/files.rs	Prepared::has	libc::write	process	a file of slean's own that a build's end writes, where no memory may be taken (spec 044 FR51)
+engines/slean-os/src/files.rs	Prepared::open	libc::open	process	a library's file that somebody in the process has closed by its number, opened again by its whole path where no memory may be taken (spec 017 FR83): no state of the process's
 engines/slean-os/src/lib.rs	abort	libc::abort	process	the end of a process that can't go on; who can end a session alone has asked before (spec 044 FR10)
 engines/slean-os/src/lib.rs	room_for_arguments	libc::sysconf	process	how much the system lets a command have: no state of the process's
 engines/slean-os/src/lib.rs	says	libc::write	process	what's said as the process ends, or a session's thread that can't go on: to the process's own standard error (spec 044 FR40)
@@ -482,6 +483,11 @@ engines/slean-os/src/twice.rs	new_file	libc::shm_open	process	memory that the pr
 engines/slean-os/src/twice.rs	new_file	libc::shm_unlink	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
 engines/slean-os/src/twice.rs	new_file	std::process::id	process	a name that no other process gives one, gone again at once (macOS, spec 003 FR33)
 engines/slean-os/src/twice.rs	of_a_file	libc::close	process	memory that the process has twice, as a file in memory that has no name (spec 003 FR33): the process's own
+engines/slean-os/src/late/bytes.rs	unix::Mapped::let_read	libc::mprotect	process	the memory of what's made when somebody first reads it (spec 017 FR83), a file in memory that has no name and no descriptor: every session's, whoever asks first
+engines/slean-os/src/late/bytes.rs	unix::mapped_twice	libc::close	process	the memory of what's made when somebody first reads it (spec 017 FR83), a file in memory that has no name and no descriptor: every session's, whoever asks first
+engines/slean-os/src/late/bytes.rs	can_be_read	libc::close	process	for tests alone: whether the system can read at an address
+engines/slean-os/src/late/bytes.rs	can_be_read	libc::pipe	process	for tests alone: whether the system can read at an address
+engines/slean-os/src/late/bytes.rs	can_be_read	libc::write	process	for tests alone: whether the system can read at an address
 engines/slean-rt-core/src/given.rs	Stretch::is_own	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)
 engines/slean-rt-core/src/given.rs	Stretch::new	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)
 engines/slean-rt-core/src/given.rs	in_the_new_process	std::process::id	process	whose memory it is that everybody reads and nobody writes: this process's, or that of one that it came out of by a `fork` (spec 003 FR33)

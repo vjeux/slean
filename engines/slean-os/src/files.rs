@@ -254,7 +254,7 @@ pub fn unnamed(among: Option<&Path>) -> Result<File> {
     }
 }
 
-/// A file's path as the system's calls want it: for a file that's written by a thread that may take no lock and no memory.
+/// A file's path as the system's calls want it: for a file that's written or read by a thread that may take no lock and no memory.
 #[cfg(unix)]
 pub struct Prepared(std::ffi::CString);
 /// As on the other systems.
@@ -308,6 +308,41 @@ impl Prepared {
             let done = fs::WriteFile(file, bytes.as_ptr(), len, &mut wrote, null_mut());
             CloseHandle(file);
             done != 0 && wrote == len
+        }
+    }
+}
+
+impl Prepared {
+    /// The file that has the path now, open to be read. Only a call of the system's, so that a signal's handler may ask, too.
+    pub fn open(&self) -> Result<File> {
+        #[cfg(unix)]
+        loop {
+            // SAFETY: a name that ends with a 0, and a new descriptor, whose only owner this is.
+            unsafe {
+                let file = libc::open(self.0.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
+                if file >= 0 {
+                    return Ok(std::os::fd::FromRawFd::from_raw_fd(file));
+                }
+            }
+            let why = Error::last_os_error();
+            if why.kind() != std::io::ErrorKind::Interrupted {
+                return Err(why);
+            }
+        }
+        // SAFETY: as above.
+        #[cfg(windows)]
+        unsafe {
+            use core::ptr::{null, null_mut};
+            use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+            use windows_sys::Win32::Storage::FileSystem as fs;
+            let all = fs::FILE_SHARE_READ | fs::FILE_SHARE_WRITE | fs::FILE_SHARE_DELETE;
+            let (how, kind) = (fs::FILE_GENERIC_READ, fs::FILE_ATTRIBUTE_NORMAL);
+            let old = fs::OPEN_EXISTING;
+            let file = fs::CreateFileW(self.0.as_ptr(), how, all, null(), old, kind, null_mut());
+            match file == INVALID_HANDLE_VALUE {
+                true => Err(Error::last_os_error()),
+                false => Ok(std::os::windows::io::FromRawHandle::from_raw_handle(file)),
+            }
         }
     }
 }
