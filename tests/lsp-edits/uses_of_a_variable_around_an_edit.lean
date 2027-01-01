@@ -2,7 +2,7 @@
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited : x = x := rfl
 theorem below : x + y = x + y := by rfl
 section
@@ -18,7 +18,7 @@ theorem last : y = y := by
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited : x + y = x + y := by rfl
 theorem below : x + y = x + y := by rfl
 section
@@ -34,7 +34,7 @@ theorem last : y = y := by
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited (n : Nat) : x + n = x + n := by
   have m := x
   rfl
@@ -52,7 +52,7 @@ theorem last : y = y := by
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited : y = y := rfl
 theorem below : x + y = x + y := by rfl
 section
@@ -68,7 +68,7 @@ theorem last : y = y := by
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited : True := trivial
 theorem below : x + y = x + y := by rfl
 section
@@ -84,7 +84,7 @@ theorem last : y = y := by
 -- says that the file is processed. (The last command still runs then.)
 set_option linter.all false
 variable (x y : Nat)
-theorem above : x = x := rfl
+theorem above : x + y = x + y := rfl
 theorem edited : x = x := by
   rfl
 theorem below : x + y = x + y := by rfl

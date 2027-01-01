@@ -1,5 +1,6 @@
 -- lsp-edits: module WorksOut
 -- spec 043 FR42: a proof that runs again below an edit has an equation of a function worked out (`power_sum.eq_1`), on its own branch, as it did before; and proofs below it have done so themselves, each on its own.
+-- (Two versions below say no number here, as they do on 4.36: this Lean makes code for a `match`'s splitter as the equations are worked out, so where that proof makes them no more, or again, the commands below run again.)
 import Lean
 open Lean Elab Command Tactic
 /-- (it asks what time it is, so the proof runs again each time) -/
@@ -110,7 +111,7 @@ theorem sixth (a b : Nat) : power_sum a b 0 = 1 := by simp [power_sum]
 theorem last : 1 = 1 := rfl
 has power_sum.eq_1 power_sum.eq_2 power_sum.eq_def
 #print axioms fourth
--- lsp-edits: next version, spliced 10
+-- lsp-edits: next version
 import WorksOut
 theorem edited (a b : Nat) (h : a = b) : b = a := by omega
 theorem one (a : Nat) : a = a := rfl
@@ -150,7 +151,7 @@ theorem sixth (a b : Nat) : power_sum a b 0 = 1 := by simp [power_sum]
 theorem last : 1 = 1 := rfl
 has power_sum.eq_1 power_sum.eq_2 power_sum.eq_def
 #print axioms fourth
--- lsp-edits: next version, spliced 10
+-- lsp-edits: next version
 import WorksOut
 theorem edited (a b : Nat) (h : a = b) : b = a := by simp [h]
 theorem one (a : Nat) : a = a := rfl
