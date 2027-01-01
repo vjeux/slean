@@ -984,20 +984,12 @@ pub fn with_summaries_import_globals(
         let msg = format!("summary extension '{summary_name}' is not registered");
         return est_out(Err(ScopedIoError::user_error(LString::new(&msg)).into_obj()));
     };
-    let env = ctx.env();
-    let mods: Vec<Obj> = as_
-        .iter()
-        .enumerate()
-        .map(|(i, a)| {
-            let summary = crate::env::environment::get_module_entries(
-                Inhabited::mk(Obj::boxed(0)),
-                &summary_ext,
-                env,
-                &Nat::small(i),
-                lean_types::lean::environment::OLeanLevel::Exported,
-            )
-            .get(0)
-            .cloned();
+    let none = Inhabited::mk(Obj::boxed(0));
+    let summaries =
+        crate::env::environment::first_entry_of_each(none, &summary_ext, ctx.env(), as_.len());
+    let mods: Vec<Obj> = summaries
+        .zip(as_.iter())
+        .map(|(summary, a)| {
             lean_types::Prod::<LOption<Obj>, Obj>::new(LOption::from_option(summary), a.clone())
                 .into_obj()
         })

@@ -1225,7 +1225,6 @@ impl slean_kernel_lean::nbe_bridge::MetaConstants for Constants<'_> {
         crate::env::asked::constant(env, n);
         let kernels = env.base().private().constants_unrecorded().find_prime(n);
         kernels
-            .cloned()
             .or_else(|| crate::env::environment::find_meta(env, n, false))
             .map(|c| c.into_obj())
     }

@@ -385,7 +385,7 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     let found = {
         let kenv = env.checked().get();
         let interface = slean_record::ConstPart::Interface;
-        crate::env::environment::kernel_find_prime(kenv, n, interface).cloned()
+        crate::env::environment::kernel_find_prime(kenv, n, interface)
     };
     let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(

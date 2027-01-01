@@ -181,8 +181,8 @@ impl Next {
         dec.scratch = true;
         dec.values = false;
         let is_new = there.is_none();
-        let mut its = there.cloned().unwrap_or_else(|| dec.constant(c));
-        if let Some(value) = info_value(c).filter(|_| value) {
+        let mut its = there.cloned().unwrap_or_else(|| dec.constant(&c));
+        if let Some(value) = info_value(&c).filter(|_| value) {
             set_value(&mut its, dec.expr(value));
         }
         // (Its terms stay in the store in any case. A term is what it's made of there, and a number of this table's in one stands for nothing.)

@@ -66,7 +66,7 @@ impl M<'_> {
         }
         self.saw(c, LArray::from_vec(Vec::new()));
         // A read of the constant's proof or value (spec 043 FR5).
-        let info = crate::env::environment::kernel_find(self.kenv, c, ConstPart::Body).cloned();
+        let info = crate::env::environment::kernel_find(self.kenv, c, ConstPart::Body);
         let (is_an_axiom, to) = info.as_ref().map(goes_to).unwrap_or_default();
         if is_an_axiom {
             self.axioms = NameSet::empty().insert(quick_cmp, c.clone());
@@ -170,7 +170,7 @@ impl Ask for Report<'_> {
             return told;
         }
         // spec 014 FR99: in a report, one that isn't what the kernel took in is an axiom of its own
-        let info = crate::env::environment::kernel_find(self.kenv, c, ConstPart::Body).cloned();
+        let info = crate::env::environment::kernel_find(self.kenv, c, ConstPart::Body);
         let is_another = !self.taken.has(c, info.as_ref());
         let (is_an_axiom, to) = info.as_ref().map(goes_to).unwrap_or_default();
         let to = to.iter().map(|c| self.names.number(c)).collect();

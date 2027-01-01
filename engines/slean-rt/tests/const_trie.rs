@@ -243,6 +243,118 @@ fn lookup_cache_memoizes_the_walk() {
     }
 }
 
+/// spec 012 FR6: a name is found from the node of its prefix where the walk from the root finds it, whichever of the two was asked for first, one that isn't there, too: in one module's tree, in a merged node
+/// and in a lazy one.
+#[test]
+fn a_name_is_found_from_its_prefix_s_node() {
+    use lean_obj::LThunk;
+    use slean_rt::containers::const_trie::{LookupCache, find_cached};
+    let anon = Obj::boxed(0);
+    let num = |pre: &Obj, n: usize, h: u64| {
+        let o = Obj::new_ctor(2, [pre.clone(), Obj::boxed(n)], 8);
+        o.u64(0, h).finish()
+    };
+    let (a, b) = (str_name(&anon, "A", 10), str_name(&anon, "B", 20));
+    // (two of one hash, and a number)
+    let (ab, ac, a7) = (str_name(&a, "b", 7), str_name(&a, "c", 7), num(&a, 7, 30));
+    let (abx, a7x) = (str_name(&ab, "x", 1), str_name(&a7, "x", 2));
+    let (bx, by, bxz) = (
+        str_name(&b, "x", 5),
+        str_name(&b, "y", 6),
+        num(&str_name(&b, "x", 5), 0, 9),
+    );
+    let first = branch(
+        &a,
+        None,
+        vec![
+            branch(&ab, Some(Obj::boxed(1)), vec![leaf(&abx, Obj::boxed(2))]),
+            leaf(&ac, Obj::boxed(3)),
+            branch(&a7, None, vec![leaf(&a7x, Obj::boxed(4))]),
+        ],
+    );
+    let entry = Obj::new_ctor(
+        1,
+        [Obj::new_ctor(0, [Obj::boxed(5), Obj::boxed(1)], 0).finish()],
+        0,
+    )
+    .finish();
+    let children = LArray::from_vec(vec![
+        module(
+            1,
+            branch(&bx, Some(Obj::boxed(6)), vec![leaf(&bxz, Obj::boxed(7))]),
+        ),
+        module(2, leaf(&by, Obj::boxed(8))),
+    ]);
+    let lazy = Obj::new_ctor(2, [b.clone(), entry, LThunk::pure(children).into_obj()], 0).finish();
+    let both = LArray::from_vec(vec![module(0, first), lazy]).into_obj();
+    let consts = imported(Obj::new_ctor(1, [anon.clone(), Obj::boxed(0), both], 0).finish());
+    let gone = str_name(&anon, "C", 15);
+    let all = [
+        &anon,
+        &a,
+        &ab,
+        &abx,
+        &ac,
+        &a7,
+        &a7x,
+        &b,
+        &bx,
+        &bxz,
+        &by,
+        &gone,
+        &str_name(&gone, "x", 3),
+        &str_name(&ac, "x", 1),
+        &str_name(&abx, "x", 1),
+        &str_name(&by, "z", 4),
+        &str_name(&a, "d", 7),
+        &num(&a, 8, 30),
+        &num(&a, 7, 31),
+    ];
+    let shown = |e: &Obj| {
+        let pair = e.ctor().map(|e| e.field(0).ctor().expect("a pair"));
+        pair.map(|pair| (pair.field(0).unbox(), pair.field(1).unbox()))
+    };
+    let mut there = 0;
+    // (each of them first, and the others after it, forwards and backwards)
+    for first in 0..all.len() {
+        for backwards in [false, true] {
+            let own = Obj::new_ctor(1, [LookupCache::new_object()], 0).finish();
+            let own = LookupCache::of_option(&own);
+            let mut asked: Vec<&Obj> = all
+                .iter()
+                .copied()
+                .cycle()
+                .skip(first)
+                .take(all.len())
+                .collect();
+            if backwards {
+                asked[1..].reverse();
+            }
+            for n in asked {
+                let n = name(n);
+                let walk = find_entry(&consts, n);
+                assert_eq!(
+                    shown(&own.find_entry(&consts, n)),
+                    shown(&walk),
+                    "{n:?} after {first}"
+                );
+                let its = shown(&walk).map(|(_, module)| module.expect("an index") + 1);
+                assert_eq!(own.find_mod_idx(&consts, n), its.unwrap_or(0));
+                assert_eq!(
+                    find_cached(&consts, n).and_then(|c| c.unbox()),
+                    find_val(&consts, n).and_then(Obj::unbox)
+                );
+                there += usize::from(its.is_some());
+            }
+        }
+    }
+    assert_eq!(
+        there,
+        2 * all.len() * 8,
+        "A.b, A.b.x, A.c, A.7.x, B, B.x, B.x.0 and B.y are there"
+    );
+}
+
 /// spec 036 FR4: `ImportedConsts.foldl`/`foldlEntriesM` order: a merged node's own entry, then its
 /// children in order, a module's tree in `ConstTrie.foldlM` order (a node's value before its
 /// children), with the first declaring module of each name.

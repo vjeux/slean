@@ -13,9 +13,8 @@ use lean_types::lean::declaration::ConstantInfo;
 
 /// The constant map's lookups and insertion.
 pub trait ConstMapExt: Sized {
-    /// An imported constant (`map₁`): `map₁.findConstCached? n` (which a lookup cache memoizes in
-    /// Lean; the walk allocates nothing).
-    fn imported_get(&self, n: &Name) -> Option<&ConstantInfo>;
+    /// An imported constant (`map₁`): `map₁.findConstCached? n`.
+    fn imported_get(&self, n: &Name) -> Option<ConstantInfo>;
     /// `map₁`'s object (its identity keys the ports' lookup memos).
     fn imported_obj(&self) -> &lean_obj::Obj;
     /// Whether `map₁` has none: none that a lookup or a fold could find, whatever it says of its size.
@@ -23,12 +22,13 @@ pub trait ConstMapExt: Sized {
     /// `map₂`: the constants declared in the current module.
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo>;
     /// `find? n` (`ConstMap.find?`): the current module's constants, then the imported ones.
-    fn find(&self, n: &Name) -> Option<&ConstantInfo> {
-        self.local().find(n).or_else(|| self.imported_get(n))
+    fn find(&self, n: &Name) -> Option<ConstantInfo> {
+        (self.local().find(n).cloned()).or_else(|| self.imported_get(n))
     }
     /// `find?' n`: the imported constants first (never overwritten), then the current module's.
-    fn find_prime(&self, n: &Name) -> Option<&ConstantInfo> {
-        self.imported_get(n).or_else(|| self.local().find(n))
+    fn find_prime(&self, n: &Name) -> Option<ConstantInfo> {
+        self.imported_get(n)
+            .or_else(|| self.local().find(n).cloned())
     }
     /// `contains n`.
     fn contains(&self, n: &Name) -> bool {
@@ -52,12 +52,11 @@ impl ConstMapExt for ConstMap {
         crate::containers::const_trie::holds_nothing(self.imported_obj())
     }
 
-    fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {
+    fn imported_get(&self, n: &Name) -> Option<ConstantInfo> {
         super::asked::name(n);
-        let found = crate::containers::const_trie::find_val(self.map1().as_obj(), n);
-        found
-            .inspect(|c| super::asked::constant_given(c))
-            .map(ConstantInfo::cast_ref)
+        let found = crate::containers::const_trie::find_cached(self.map1().as_obj(), n)?;
+        super::asked::constant_given(&found);
+        Some(ConstantInfo::from_obj(found))
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {

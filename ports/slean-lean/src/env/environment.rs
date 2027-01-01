@@ -27,6 +27,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
 use slean_base::names::NameLit;
+use slean_base::number::Cut;
 use slean_base::regions;
 use slean_rt::containers::asked;
 use slean_rt::containers::const_map::ConstMapExt;
@@ -745,22 +746,39 @@ pub fn imported_module_entries(
     m: &Nat,
     level: OLeanLevel,
 ) -> LArray<Obj> {
+    let state = state_as_imported(inst, ext, env, level);
+    asked_for_a_program_s(ext, env, m);
+    imported_entries(&state, m).unwrap_or_else(array_get_panic)
+}
+/// `ext.toEnvExtension.getStateImpl exts`, where `exts` are the extensions of `env` that `level` sees: with the entries of each module.
+fn state_as_imported(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    level: OLeanLevel,
+) -> Obj {
     let exts = match level {
         OLeanLevel::Exported => env.base().private().extensions(),
         _ => env.server_base_exts(),
     };
-    let idx = ext
-        .to_env_extension()
-        .idx()
-        .to_u64()
-        .and_then(|i| usize::try_from(i).ok());
-    // `(ext.toEnvExtension.getStateImpl exts).importedEntries[m]!`
-    let state = match idx.and_then(|i| exts.get(i)) {
+    match ext.to_env_extension().idx().cut().of(exts.as_slice()) {
         Some(s) => s.clone(),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
-    };
-    asked_for_a_program_s(ext, env, m);
-    imported_entries(&state, m).unwrap_or_else(array_get_panic)
+    }
+}
+/// `(ext.getModuleEntries env i)[0]?` for each `i` below `n`, as [`get_module_entries`] gives them: what the import of an extension with summaries asks of every module, for each of the extensions that a library registers.
+pub(crate) fn first_entry_of_each(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    n: usize,
+) -> impl Iterator<Item = Option<Obj>> {
+    asked_for_tables(ext, env, (0..n).map(|i| Cut::new(Some(i))));
+    let state = state_as_imported(inst, ext, env, OLeanLevel::Exported);
+    (0..n).map(move |i| {
+        let its = imported_entries(&state, &Nat::small(i)).unwrap_or_else(array_get_panic);
+        crate::env::pack_read::built(its).get(0).cloned()
+    })
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 pub fn get_module_ir_entries(
@@ -1150,7 +1168,7 @@ fn stage_read<R>(env: &LeanEnvironment, n: &Name, read: impl Fn(&Stage) -> Optio
         || {
             let consts = base_get(env).constants_unrecorded();
             let imported = id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
-                consts.imported_get(n).cloned()
+                consts.imported_get(n)
             });
             match imported {
                 Some(c) => Stage::Imported(c),
@@ -1332,25 +1350,21 @@ type NameNatMap = PersistentHashMap<Name, Nat>;
 /// which record what each check uses.
 #[lean_obj::lean_export("Lean.Kernel.Environment.find?", symbol = "lean_environment_find")]
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    LOption::from_option(kernel_find(&env, &n, ConstPart::Body).cloned())
+    LOption::from_option(kernel_find(&env, &n, ConstPart::Body))
 }
-/// `env.find? n` for Rust callers, lent: a read of the constant's `part`, which the caller looks at
+/// `env.find? n` for Rust callers: a read of the constant's `part`, which the caller looks at
 /// no further than.
-pub fn kernel_find<'a>(
-    env: &'a KernelEnvironment,
-    n: &Name,
-    part: ConstPart,
-) -> Option<&'a ConstantInfo> {
+pub fn kernel_find(env: &KernelEnvironment, n: &Name, part: ConstPart) -> Option<ConstantInfo> {
     record_kernel(env, n, part);
     env.constants_unrecorded().find(n)
 }
 /// `env.constants.find?' n` for Rust callers, as [`kernel_find`]: the import's constant where the module has one of that
 /// name too.
-pub fn kernel_find_prime<'a>(
-    env: &'a KernelEnvironment,
+pub fn kernel_find_prime(
+    env: &KernelEnvironment,
     n: &Name,
     part: ConstPart,
-) -> Option<&'a ConstantInfo> {
+) -> Option<ConstantInfo> {
     record_kernel(env, n, part);
     env.constants_unrecorded().find_prime(n)
 }
@@ -1658,7 +1672,7 @@ fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
     id_memoized(&ENV_MAP1_FIND_MEMO, env.as_obj(), n.obj(), || {
         let consts = base_get(env).constants_unrecorded();
         id_memoized(&MAP1_FIND_MEMO, consts.imported_obj(), n.obj(), || {
-            consts.imported_get(n).cloned()
+            consts.imported_get(n)
         })
     })
 }
@@ -2845,7 +2859,7 @@ pub fn add_decl_core(
     for n in crate::data::vocab::declaration::get_names(decl.clone()).iter() {
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get();
-        let Some(info) = kenv.constants_unrecorded().find(n).cloned() else {
+        let Some(info) = kenv.constants_unrecorded().find(n) else {
             // `unreachable!`, whose default is `pure ()`: the loop goes on
             let (module, decl) = ("Lean.Environment", "Lean.Environment.addDeclCore");
             crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 885, 47);
@@ -6994,30 +7008,38 @@ pub(crate) fn is_a_program_s(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> boo
 
 /// The module at place `m` of `env`'s imports is asked for its part of the table `ext`.
 fn asked_for_table(ext: &PersistentEnvExtension<Obj, Obj, Obj>, env: &LeanEnvironment, m: &Nat) {
+    asked_for_tables(ext, env, std::iter::once(m.cut()));
+}
+
+/// The modules at the places `of` of `env`'s imports are asked for their parts of the table `ext`, one after the other.
+fn asked_for_tables(
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    of: impl Iterator<Item = Cut> + Clone,
+) {
     if asked::on() {
         let names = header_ref(env).module_names();
-        let name = m.cut().of(names.as_slice());
-        let module = name.map_or(slean_base::record::EACH_MODULE, |n| {
-            lean_types::computed::name_hash(n.as_obj())
-        });
+        let hash = |n: &Name| lean_types::computed::name_hash(n.as_obj());
+        let module =
+            |m: Cut| (m.of(names.as_slice())).map_or(slean_base::record::EACH_MODULE, hash);
         asked_table(
             EnvExtension::cast_ref(ext.to_env_extension().as_obj()),
-            module,
+            of.map(module),
         );
     }
 }
 
-/// The module `module`, by its name's hash, is asked for its part of the table `ext`. (An entry more counts as an
+/// The modules `modules`, by their names' hashes, are asked for their parts of the table `ext`. (An entry more counts as an
 /// addition in some of Lean's own alone, and in any other it's another table to everybody.)
-fn asked_table(ext: &EnvExtension<Obj>, module: u64) {
+fn asked_table(ext: &EnvExtension<Obj>, modules: impl Iterator<Item = u64> + Clone) {
     if LEAN_S_TABLES.get().is_none_or(|tables| tables.is_none()) {
         asked::everything("a table, before the run began");
     } else if let Some((table, grows)) = lean_s_table(ext) {
         if grows {
-            asked::table_of(table.name(), module);
+            asked::table_of(table.name(), modules);
         }
     } else if let Some(index) = ext.idx().to_small() {
-        asked::placed_table(index, module);
+        asked::placed_table(index, modules);
     }
 }
 
@@ -7095,7 +7117,7 @@ pub(crate) fn is_table<A: Value, B: Value, S: Value>(
 /// FR34): an entry more in one of them is something else to it.
 pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
     if asked::on() {
-        asked_table(ext, slean_base::record::EACH_MODULE);
+        asked_table(ext, std::iter::once(slean_base::record::EACH_MODULE));
     }
 }
 

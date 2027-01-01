@@ -83,7 +83,7 @@ Until step 7 an import can't take less than the 60 ms that Mathlib's `initialize
 | FR3 | TODO | unit |
 | FR4 | TODO | corpus |
 | FR5 | TODO | unit, corpus |
-| FR6 | TODO | unit, corpus |
+| FR6 | `xtask proof-check` (proofs/NamesOfAnImport.lean: from Lean 4.37 on, a name leads to the constant that Lean's search in the trees of an import finds, from the node of its prefix, too); slean-rt `a_name_is_found_from_its_prefix_s_node`, `lookup_cache_memoizes_the_walk`; slean-lean `children_are_in_the_order_of_lean_s_sort`. One index for all files of a build: TODO | unit, corpus |
 | FR45 | `xtask proof-check` (proofs/NamesOfOwnFiles.lean, proofs/FoundByOneLook.lean); slean-pack `what_a_file_says_by_names`, `two_files_whose_constants_are_said_to_have_one_hash`, `a_module_with_one_name_twice`, `who_has_a_name_wherever_the_modules_are` (200 imports of modules in files of their own, in packages' files and in copies of one, some built again with other names: each name's constants, functions and modules are those that one file after the other says), `each_module_is_found_by_its_names`; slean-base `what_was_found_is_told_for_its_key_alone`, `a_guess_is_given_to_whoever_says_that_its_theirs`; lean-obj `a_map_that_nobody_reads_any_more_is_left`, `whether_a_map_has_a_key_is_asked_without_making_it` | proof, unit |
 | FR7 | TODO | unit, integration |
 | FR8 | TODO | integration |

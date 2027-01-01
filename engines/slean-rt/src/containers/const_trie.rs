@@ -38,20 +38,42 @@ pub fn last_part_eq(a: &Obj, b: &Obj) -> bool {
     }
 }
 
+/// The first of the `n` places whose hash, as `at` says it, is at least `h`: `n` where there's none. The hashes are sorted.
+///
+/// A search by halves looks at 12 of 4,000 children, each somewhere else in memory. Hashes are spread evenly, so `h` says about where it is. Every second step is a half, for hashes that somebody chose:
+/// it takes twice as many steps then. (Whichever place a step looks at, the first one that's wanted stays between `lo` and `hi`: proofs/NamesOfAnImport.lean.)
+pub fn first_at_least(n: usize, h: u64, at: impl Fn(usize) -> u64) -> usize {
+    let (mut lo, mut hi) = (0, n);
+    // (what's before `lo` is less than `least`, and what's from `hi` on isn't less than `most`)
+    let (mut least, mut most) = (0, u64::MAX);
+    let mut halves = false;
+    while lo < hi {
+        let by = match halves {
+            true => (hi - lo) / 2,
+            false => {
+                let part = u128::from(h.saturating_sub(least)) * (hi - lo) as u128;
+                let part = part / (u128::from(most.saturating_sub(least)) + 1);
+                (part as usize).min(hi - lo - 1)
+            }
+        };
+        let place = lo + by;
+        let its = at(place);
+        if its < h {
+            (lo, least) = (place + 1, its);
+        } else {
+            (hi, most) = (place, its);
+        }
+        halves = !halves;
+    }
+    lo
+}
+
 /// `findChildIdx? cs keyOf k`: the index of the child keyed `k` among `cs`, sorted by key hash
 /// (the first index whose key hash is at least `k`'s, then the run of equal hashes).
 fn find_child_idx(cs: &LArray<Obj>, key_of: fn(&Obj) -> &Obj, k: &Obj) -> Option<usize> {
     let cs = cs.as_slice();
     let h = hash_of(k);
-    let (mut lo, mut hi) = (0, cs.len());
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        if hash_of(key_of(&cs[mid])) < h {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
+    let lo = first_at_least(cs.len(), h, |i| hash_of(key_of(&cs[i])));
     for j in lo..cs.len() {
         let c = key_of(&cs[j]);
         if hash_of(c) != h {
@@ -171,26 +193,31 @@ pub fn of_names(names: &[Obj]) -> Obj {
     of_objects(names.iter().map(|n| (n.clone(), Obj::boxed(0))))
 }
 
+/// `ConstTrie.val?`.
+pub fn trie_val(t: &Obj) -> Option<&Obj> {
+    let c = t.ctor().expect("a ConstTrie");
+    matches!(c.tag(), 0 | 2).then(|| c.field(1))
+}
+
+/// A `ConstTrie`'s children, none for a `leaf`.
+pub fn trie_children(t: &Obj) -> Option<&LArray<Obj>> {
+    let c = t.ctor().expect("a ConstTrie");
+    match c.tag() {
+        0 => None,
+        1 => Some(LArray::cast_ref(c.field(1))),
+        _ => Some(LArray::cast_ref(c.field(2))),
+    }
+}
+
 /// `ConstTrie.findAux t path i`: the value of `path[0]` below `t`, the node for `path[i]` (the
 /// root when `i = path.len()`).
 fn trie_find_aux<'a>(mut t: &'a Obj, path: &[&Obj], mut i: usize) -> Option<&'a Obj> {
-    loop {
-        let c = t.ctor().expect("a ConstTrie");
-        let children = match c.tag() {
-            // `leaf _ v`
-            0 => return (i == 0).then(|| c.field(1)),
-            // `inner _ cs`
-            1 if i == 0 => return None,
-            1 => c.field(1),
-            // `node _ v cs`
-            _ if i == 0 => return Some(c.field(1)),
-            _ => c.field(2),
-        };
-        let cs = LArray::<Obj>::cast_ref(children);
-        let j = find_child_idx(cs, trie_key, path[i - 1])?;
-        t = &cs.as_slice()[j];
+    while i > 0 {
+        let cs = trie_children(t)?;
         i -= 1;
+        t = &cs.as_slice()[find_child_idx(cs, trie_key, path[i])?];
     }
+    trie_val(t)
 }
 
 /// `ImportedTree.key`.
@@ -211,29 +238,35 @@ pub enum Found<'a> {
     None,
 }
 
-/// `ImportedTree.findEntryAux t path i` as a [`Found`]: a `lazy` node's children are forced
-/// (`Thunk.get`) when the walk passes through it.
+/// The children of `t`, a `merged` or a `lazy` `ImportedTree`: the latter's are forced (`Thunk.get`) when a walk passes through it.
+fn tree_children(t: &Obj) -> &LArray<Obj> {
+    let c = t.ctor().expect("an ImportedTree");
+    match c.tag() {
+        1 => LArray::cast_ref(c.field(2)),
+        _ => LThunk::<LArray<Obj>>::cast_ref(c.field(2)).get(),
+    }
+}
+
+/// `ImportedTree.findEntryAux t path i` as a [`Found`].
 fn tree_find<'a>(mut t: &'a Obj, path: &[&Obj], mut i: usize) -> Found<'a> {
     loop {
         let c = t.ctor().expect("an ImportedTree");
-        let children = match c.tag() {
-            // `mod modIdx tree`
-            0 => {
-                return match trie_find_aux(c.field(1), path, i) {
-                    Some(v) => Found::Module(v, c.field(0)),
-                    None => Found::None,
-                };
-            }
-            // `merged _ e? cs` and `lazy _ e? cs`
-            _ if i == 0 => return Found::Entry(c.field(1)),
-            1 => LArray::<Obj>::cast_ref(c.field(2)),
-            _ => LThunk::<LArray<Obj>>::cast_ref(c.field(2)).get(),
-        };
-        let Some(j) = find_child_idx(children, tree_key, path[i - 1]) else {
-            return Found::None;
-        };
-        t = &children.as_slice()[j];
+        // `mod modIdx tree`
+        if c.tag() == 0 {
+            return match trie_find_aux(c.field(1), path, i) {
+                Some(v) => Found::Module(v, c.field(0)),
+                None => Found::None,
+            };
+        }
+        if i == 0 {
+            return Found::Entry(c.field(1));
+        }
+        let children = tree_children(t);
         i -= 1;
+        match find_child_idx(children, tree_key, path[i]) {
+            Some(j) => t = &children.as_slice()[j],
+            None => return Found::None,
+        }
     }
 }
 
@@ -249,7 +282,11 @@ pub fn find<'a>(t: &'a Obj, n: &Name) -> Found<'a> {
 /// it, `Option (α × Nat)`. An entry in a module's own tree is a new `(value, modIdx)` pair, as
 /// the compiled `findEntryAux` builds it; a merged node's is its stored `entry?`.
 pub fn find_entry(t: &Obj, n: &Name) -> Obj {
-    match find(t, n) {
+    entry_of(find(t, n))
+}
+
+fn entry_of(found: Found<'_>) -> Obj {
+    match found {
         Found::Module(v, idx) => {
             let pair = Obj::new_ctor(0, [v.clone(), idx.clone()], 0).finish();
             Obj::new_ctor(1, [pair], 0).finish()
@@ -259,29 +296,86 @@ pub fn find_entry(t: &Obj, n: &Name) -> Obj {
     }
 }
 
-/// The module index of `ImportedConsts.findEntry? t n`, plus one, or zero when not found (the
-/// `findConstModIdxCached?` scalar, which allocates nothing).
-pub fn find_mod_idx(t: &Obj, n: &Name) -> usize {
-    let idx = match find(t, n) {
-        Found::Module(_, idx) => idx,
-        // `some (v, idx)`
-        Found::Entry(e) => match e.ctor() {
-            Some(c) => c.field(0).ctor().expect("a pair").field(1),
-            None => return 0,
-        },
-        Found::None => return 0,
-    };
-    idx.unbox().map_or(usize::MAX, |i| i + 1)
-}
-
 /// `ImportedConsts.find? t n`: the value for `n`, borrowed.
 pub fn find_val<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
-    match find(t, n) {
+    val_of(find(t, n))
+}
+
+/// The pair in `some (v, modIdx)`, a merged node's `entry?`.
+fn pair_of(e: &Obj) -> Option<lean_obj::obj::Ctor<'_>> {
+    e.ctor().map(|c| c.field(0).ctor().expect("a pair"))
+}
+
+fn val_of(found: Found<'_>) -> Option<&Obj> {
+    match found {
         Found::Module(v, _) => Some(v),
-        Found::Entry(e) => e
-            .ctor()
-            .map(|c| c.field(0).ctor().expect("a pair").field(0)),
+        Found::Entry(e) => pair_of(e).map(|pair| pair.field(0)),
         Found::None => None,
+    }
+}
+
+/// The index plus one, 0 where nothing was found (`mod_idx_of`).
+fn mod_idx_of(found: Found<'_>) -> usize {
+    let idx = match found {
+        Found::Module(_, idx) => Some(idx),
+        Found::Entry(e) => pair_of(e).map(|pair| pair.field(1)),
+        Found::None => None,
+    };
+    idx.map_or(0, |idx| idx.unbox().map_or(usize::MAX, |i| i + 1))
+}
+
+/// The node that a name has in an `ImportedConsts`: one of the merged tree, or of the tree of the one module that has something below
+/// that name, with the module's index (an `ImportedTree.mod` is its tree's root).
+#[derive(Clone)]
+struct Node {
+    node: lean_obj::Shared<Obj>,
+    module: Option<lean_obj::Shared<Obj>>,
+}
+
+impl Node {
+    /// What's in the object `t`, an `ImportedTree`.
+    fn of(t: &Obj) -> Node {
+        let c = t.ctor().expect("an ImportedTree");
+        let shared = |o: &Obj| lean_obj::Shared::new(o.clone());
+        match c.tag() {
+            // `mod modIdx tree`
+            0 => Node {
+                node: shared(c.field(1)),
+                module: Some(shared(c.field(0))),
+            },
+            _ => Node {
+                node: shared(t),
+                module: None,
+            },
+        }
+    }
+
+    /// The node of `n`, whose prefix this one has: one step of [`tree_find`], or of [`trie_find_aux`].
+    fn below(&self, n: &Obj) -> Option<Node> {
+        let node = self.node.get();
+        if self.module.is_none() {
+            let children = tree_children(node);
+            let j = find_child_idx(children, tree_key, n)?;
+            return Some(Node::of(&children.as_slice()[j]));
+        }
+        let children = trie_children(node)?;
+        let j = find_child_idx(children, trie_key, n)?;
+        Some(Node {
+            node: lean_obj::Shared::new(children.as_slice()[j].clone()),
+            module: self.module.clone(),
+        })
+    }
+
+    /// What a search that ends here finds.
+    fn found(&self) -> Found<'_> {
+        let node = self.node.get();
+        match &self.module {
+            Some(module) => match trie_val(node) {
+                Some(v) => Found::Module(v, module.get()),
+                None => Found::None,
+            },
+            None => Found::Entry(node.ctor().expect("an ImportedTree").field(1)),
+        }
     }
 }
 
@@ -298,6 +392,8 @@ pub fn find_val<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
 /// probe window is full; here shards of hash maps under read-write locks hold every entry (same
 /// results: an entry is only ever the walk's result).
 ///
+/// An entry has the name's node, so a name whose prefix was asked for is found from there: one step, and not one for each of its parts (proofs/NamesOfAnImport.lean).
+///
 /// spec 003 FR17: what an entry holds may lie in a file that the program has freed since, so a shard forgets all it had once a region was
 /// freed.
 pub struct LookupCache {
@@ -307,15 +403,32 @@ pub struct LookupCache {
 }
 
 /// Results by [`LookupCache::entry_hash`].
-type CacheShard = Kept<slean_base::hash::table::FxHashMap<u64, Vec<CacheEntry>>>;
+type CacheShard = Kept<slean_base::hash::table::FxHashMap<u64, CacheEntry>>;
 
-/// One cached lookup: the root's address (and the root itself in the global cache), the name and
-/// the `Option (α × Nat)` result, both multi-threaded.
+/// One cached lookup: the root's address (and the root itself in the global cache), the name and its node, multi-threaded.
 struct CacheEntry {
     root: usize,
     _root_pin: Option<lean_obj::Shared<Obj>>,
     key: lean_obj::Shared<Name>,
-    val: lean_obj::Shared<Obj>,
+    /// None where neither this name nor one that begins with it is there.
+    node: Option<Node>,
+    /// `findEntry?`'s `Option (α × Nat)`, once somebody has asked for it.
+    val: slean_base::sync::OnceLock<lean_obj::Shared<Obj>>,
+    /// Another one of the same hash.
+    next: Option<Box<CacheEntry>>,
+}
+
+impl CacheEntry {
+    /// The one for `n` in `root`, this or one behind it.
+    fn of(&self, root: &Obj, n: &Name) -> Option<&CacheEntry> {
+        use crate::containers::key::Key as _;
+        let mut all = std::iter::successors(Some(self), |e| e.next.as_deref());
+        all.find(|e| e.root == root.addr() && e.key.get().key_eq(n))
+    }
+
+    fn found(&self) -> Found<'_> {
+        self.node.as_ref().map_or(Found::None, Node::found)
+    }
 }
 
 impl lean_obj::external::ExternalValue for LookupCache {
@@ -361,70 +474,125 @@ impl LookupCache {
         }
     }
 
+    /// The one that lookups in `t`, an `ImportedConsts`, go through.
+    fn of(t: &Obj) -> &LookupCache {
+        LookupCache::of_option(t.ctor().expect("an ImportedConsts").field(0))
+    }
+
     fn entry_hash(root: &Obj, n: &Name) -> u64 {
         hash_of(n.obj()) ^ ((root.addr() as u64) >> 4)
     }
 
-    /// The cached result for `n` in `root`, if any (shared, multi-threaded). (A name that was asked for may be of another environment's file,
+    fn shard(&self, h: u64) -> &slean_base::sync::RwLock<CacheShard> {
+        &self.shards[(h as usize) % CACHE_SHARDS]
+    }
+
+    /// What `take` takes of the entry for `n` in `root`, if there's one. (A name that was asked for may be of another environment's file,
     /// which has its bytes until this is through: [`reading`].)
-    fn lookup(&self, h: u64, root: &Obj, n: &Name) -> Option<Obj> {
-        use crate::containers::key::Key as _;
+    fn there<R>(&self, root: &Obj, n: &Name, take: impl Fn(&CacheEntry) -> R) -> Option<R> {
+        let h = Self::entry_hash(root, n);
         reading(|| {
-            let shard = self.shards[(h as usize) % CACHE_SHARDS]
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            shard.current()?.get(&h)?.iter().find_map(|e| {
-                (e.root == root.addr() && e.key.get().key_eq(n)).then(|| e.val.get().clone())
-            })
+            let shard = (self.shard(h).read()).unwrap_or_else(std::sync::PoisonError::into_inner);
+            shard.current()?.get(&h)?.of(root, n).map(take)
         })
     }
 
-    /// `findEntry?` for `n` in `root` through the cache (`find_cached_in`): a hit's stored result,
-    /// or the walk's on a miss, outside the heartbeat count and multi-threaded, then stored.
-    pub fn find_entry(&self, root: &Obj, n: &Name) -> Obj {
+    /// Stores `entry`, for the name `n` in `root`, unless a racing thread has stored the same lookup meanwhile: one entry per key.
+    fn put(&self, root: &Obj, n: &Name, entry: CacheEntry) {
         let h = Self::entry_hash(root, n);
-        if let Some(r) = self.lookup(h, root, n) {
-            return r;
-        }
-        let heartbeats = slean_rt_core::alloc::get_num_heartbeats();
-        let r = find_entry(root, n);
-        slean_rt_core::alloc::set_heartbeats(heartbeats);
-        let val = lean_obj::Shared::new(r);
-        let r = val.get().clone();
-        let entry = CacheEntry {
-            root: root.addr(),
-            _root_pin: self.pins_roots.then(|| lean_obj::Shared::new(root.clone())),
-            key: lean_obj::Shared::new(n.clone()),
-            val,
-        };
-        // A racing thread may have stored the same lookup meanwhile: one entry per key.
         reading(|| {
-            use crate::containers::key::Key as _;
-            let mut shard = self.shards[(h as usize) % CACHE_SHARDS]
-                .write()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut shard =
+                (self.shard(h).write()).unwrap_or_else(std::sync::PoisonError::into_inner);
             let map = shard.get_or_insert_with(Default::default);
-            let entries = map.entry(h).or_default();
-            let is_it = |e: &CacheEntry| e.root == entry.root && e.key.get().key_eq(n);
-            if !entries.iter().any(is_it) {
-                entries.push(entry);
+            match map.entry(h) {
+                std::collections::hash_map::Entry::Vacant(place) => {
+                    place.insert(entry);
+                }
+                std::collections::hash_map::Entry::Occupied(mut there) => {
+                    let first = there.get_mut();
+                    if first.of(root, n).is_none() {
+                        let next = first.next.take();
+                        first.next = Some(Box::new(CacheEntry { next, ..entry }));
+                    }
+                }
             }
         });
-        r
+    }
+
+    /// What `take` takes of the entry for `n` in `root` (`find_cached_in`): of the one that's there, or on a miss of a new one, which is stored then, like one for each of the
+    /// name's prefixes that has none yet. The walk goes on from the longest prefix that has one, outside the heartbeat count.
+    fn take<R>(&self, root: &Obj, n: &Name, take: impl Fn(&CacheEntry) -> R) -> R {
+        if let Some(there) = self.there(root, n, &take) {
+            return there;
+        }
+        let heartbeats = slean_rt_core::alloc::get_num_heartbeats();
+        let mut left = vec![n.obj()];
+        let mut at = loop {
+            let of = left[left.len() - 1].ctor().map(|c| c.field(0));
+            match of.filter(|prefix| prefix.ctor().is_some()) {
+                None => break Some(Node::of(root.ctor().expect("an ImportedConsts").field(1))),
+                Some(prefix) => {
+                    match self.there(root, Name::cast_ref(prefix), |e| e.node.clone()) {
+                        Some(at) => break at,
+                        None => left.push(prefix),
+                    }
+                }
+            }
+        };
+        // (the anonymous name's own node is the root)
+        while let Some(part) = left.pop() {
+            if part.ctor().is_some() {
+                at = at.and_then(|at| at.below(part));
+            }
+            let part = Name::cast_ref(part);
+            let entry = CacheEntry {
+                root: root.addr(),
+                _root_pin: self.pins_roots.then(|| lean_obj::Shared::new(root.clone())),
+                key: lean_obj::Shared::new(part.clone()),
+                node: at.clone(),
+                val: Default::default(),
+                next: None,
+            };
+            if left.is_empty() {
+                let taken = take(&entry);
+                self.put(root, part, entry);
+                slean_rt_core::alloc::set_heartbeats(heartbeats);
+                return taken;
+            }
+            self.put(root, part, entry);
+        }
+        unreachable!("the name itself is the last one")
+    }
+
+    /// `findEntry?` for `n` in `root` through the cache: the stored result (shared, multi-threaded).
+    pub fn find_entry(&self, root: &Obj, n: &Name) -> Obj {
+        let heartbeats = slean_rt_core::alloc::get_num_heartbeats();
+        let found = self.take(root, n, |e| {
+            let val = e
+                .val
+                .get_or_init(|| lean_obj::Shared::new(entry_of(e.found())));
+            val.get().clone()
+        });
+        slean_rt_core::alloc::set_heartbeats(heartbeats);
+        found
     }
 
     /// The module index of [`LookupCache::find_entry`]'s result plus one, zero for `none`
     /// (`mod_idx_of`).
     pub fn find_mod_idx(&self, root: &Obj, n: &Name) -> usize {
-        let r = self.find_entry(root, n);
-        match r.ctor() {
-            None => 0,
-            Some(c) => {
-                let idx = c.field(0).ctor().expect("a pair").field(1);
-                idx.unbox().map_or(usize::MAX, |i| i + 1)
-            }
-        }
+        self.take(root, n, |e| mod_idx_of(e.found()))
     }
+}
+
+/// The module index of `ImportedConsts.findEntry? t n` plus one, or zero when not found, through `t`'s cache (the
+/// `findConstModIdxCached?` scalar).
+pub fn find_mod_idx(t: &Obj, n: &Name) -> usize {
+    LookupCache::of(t).find_mod_idx(t, n)
+}
+
+/// `t.findConstCached? n`: the value for `n`, through `t`'s cache.
+pub fn find_cached(t: &Obj, n: &Name) -> Option<Obj> {
+    LookupCache::of(t).take(t, n, |e| val_of(e.found()).cloned())
 }
 
 /// `ConstTrie.find? t n`: the value for `n` in one module's tree (an object of `ConstTrie α`),
