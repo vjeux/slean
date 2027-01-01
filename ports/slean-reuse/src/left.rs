@@ -2,7 +2,7 @@
 //! structure that is handed on is taken apart here by the names of all its fields, without `..`: a field that another Lean adds
 //! doesn't compile until somebody has said how it's compared, or why it needn't be.
 
-use super::lean::{changed_part, known_by_declaration, same_state};
+use super::lean::{changed_part, known_by_declaration, same_by_name};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
@@ -45,7 +45,7 @@ pub fn parses_alike([was, now]: [&ModuleParserState; 2]) -> bool {
 }
 
 /// What a command's state hands on, as [`changes`](super::lean::changes) compares it.
-pub(super) struct Handed<'a> {
+pub struct Handed<'a> {
     pub env: &'a LeanEnvironment,
     pub scopes: &'a lean_types::List<Scope>,
     /// The generators of fresh ids, macro scopes and auxiliary declaration names.
@@ -56,7 +56,7 @@ pub(super) struct Handed<'a> {
     pub linter_states: Option<Obj>,
 }
 
-pub(super) fn handed(state: &CmdState) -> Handed<'_> {
+pub fn handed(state: &CmdState) -> Handed<'_> {
     let StateView {
         env,
         // Each command begins with none of these.
@@ -99,7 +99,7 @@ pub(super) fn handed(state: &CmdState) -> Handed<'_> {
 
 /// Whether two scopes are the same up to the source positions of the syntax that they hold (`variable` binders, `attribute` instances,
 /// compared by `Syntax.structEq`).
-pub(super) fn same_scope(was: &Scope, now: &Scope) -> bool {
+pub fn same_scope(was: &Scope, now: &Scope) -> bool {
     let parts = |s: &Scope| {
         let ScopeView {
             header,
@@ -193,9 +193,33 @@ fn fields(env: &LeanEnvironment) -> Fields<'_> {
         async_ctx_q.as_obj().clone(),
         server_base_exts.as_obj().clone(),
         import_realization_ctx_q.as_obj().clone(),
-        base.public().as_obj().clone(),
         base.private().constants_unrecorded().as_obj().clone(),
     ];
+    {
+        let KernelEnvironmentView {
+            constants_unrecorded,
+            quot_init,
+            diagnostics,
+            const2_mod_idx,
+            // (nobody looks at these: a journal is there, where one is kept)
+            extensions: _,
+            ir_base_exts,
+            ext_gens,
+            tracked_gen,
+            header,
+            _p: _,
+        } = base.public().view();
+        others.extend([
+            constants_unrecorded.as_obj().clone(),
+            Obj::boxed(quot_init.into()),
+            diagnostics.as_obj().clone(),
+            const2_mod_idx.as_obj().clone(),
+            ir_base_exts.as_obj().clone(),
+            ext_gens.as_obj().clone(),
+            tracked_gen.as_obj().clone(),
+            header.as_obj().clone(),
+        ]);
+    }
     let mut counts = vec![
         const_gen.as_obj().clone(),
         const_added_gens.clone(),
@@ -458,7 +482,7 @@ impl Constants<'_> {
             for ext in env_extensions().iter() {
                 let at = |states: &Option<&LArray<Obj>>| state_of((*states)?, ext);
                 let alike = match (at(was_states), at(states)) {
-                    (Some(a), Some(b)) => same_state(ext_key(ext), [&a, &b]),
+                    (Some(a), Some(b)) => same(&a, &b) || same_by_name(ext_key(ext), [&a, &b]),
                     (None, None) => true,
                     _ => false,
                 };
@@ -473,8 +497,34 @@ impl Constants<'_> {
 }
 
 /// The constants with which `ends`, left by two runs of a command that began in `before`, keep something else for what's worked out of them
-/// later: nothing, or another environment, or other options.
+/// later: nothing, or another environment, or other options. Or what a program has worked out of them.
 pub(super) fn kept_otherwise(before: &LeanEnvironment, ends: [&LeanEnvironment; 2]) -> HashSet<Fp> {
+    let mut found = kept_elsewhere(before, ends, same);
+    let [was, now] = ends.map(local_realization_ctxs);
+    now.foldl((), |(), name, ctx| {
+        // (Something is worked out once, by whoever asks first. A program of the edited commands can have done that, and not as Lean would
+        // have for a command below.)
+        let is_new = |was: &RealizationContext| !was.as_obj().ptr_eq(ctx.as_obj());
+        let was = was.get(quick_cmp, name);
+        if was.is_some_and(|was| is_new(was) && worked_out_by_a_program(ctx)) {
+            found.insert(keyed::name_fp(name));
+        }
+    });
+    found
+}
+
+/// Whether two objects have the same content, and functions in them run the same (`Walk::runs`).
+pub fn runs_alike(a: &Obj, b: &Obj) -> bool {
+    let walk = lean_obj::graph::Walk::new(slean_lean::reuse::kept::COMPARED);
+    walk.closures().thunks().runs().same(a, b)
+}
+
+/// [`kept_otherwise`], whatever was worked out of them so far; `same`: whether two states have the same content.
+pub fn kept_elsewhere(
+    before: &LeanEnvironment,
+    ends: [&LeanEnvironment; 2],
+    same: fn(&Obj, &Obj) -> bool,
+) -> HashSet<Fp> {
     let mut found = HashSet::new();
     let [was, now] = ends.map(local_realization_ctxs);
     if was.as_obj().ptr_eq(now.as_obj()) {
@@ -493,20 +543,15 @@ pub(super) fn kept_otherwise(before: &LeanEnvironment, ends: [&LeanEnvironment; 
             })
         }),
         compared: HashMap::new().into(),
+        same,
     };
     was.foldl((), |(), name, was| {
         if !(now.get(quick_cmp, name)).is_some_and(|now| runs.kept_alike([was, now])) {
             found.insert(keyed::name_fp(name));
         }
     });
-    now.foldl((), |(), name, ctx| {
-        // (Something is worked out once, by whoever asks first. A program of the edited commands can have done that, and not as Lean would
-        // have for a command below.)
-        let is_new = |was: &RealizationContext| !was.as_obj().ptr_eq(ctx.as_obj());
-        if was
-            .get(quick_cmp, name)
-            .is_none_or(|was| is_new(was) && worked_out_by_a_program(ctx))
-        {
+    now.foldl((), |(), name, _| {
+        if !was.contains(quick_cmp, name) {
             found.insert(keyed::name_fp(name));
         }
     });
@@ -521,6 +566,8 @@ struct Runs<'a> {
     enabled: [Vec<Name>; 2],
     /// What two such environments have, by its address in each, and whether that's alike: a type's constructors are all enabled in one.
     compared: std::cell::RefCell<HashMap<[usize; 2], bool>>,
+    /// Whether two states have the same content.
+    same: fn(&Obj, &Obj) -> bool,
 }
 
 impl Runs<'_> {
@@ -625,7 +672,9 @@ impl Runs<'_> {
             env_extensions().iter().all(|ext| {
                 let end = [0, 1].map(|run| state_of(self.ends[run].states[kernel], ext));
                 match (state_of(here[0], ext), state_of(here[1], ext)) {
-                    (Some(x), Some(y)) => self.once([&x, &y], || state_alike(ext, [&x, &y], &end)),
+                    (Some(x), Some(y)) => {
+                        self.once([&x, &y], || state_alike(ext, [&x, &y], &end, self.same))
+                    }
                     (None, None) => true,
                     _ => false,
                 }
@@ -659,9 +708,14 @@ fn alike_by_name([x, y]: [&Known; 2], end: impl Fn(usize, &Name) -> Option<Obj>)
 }
 
 /// Whether nobody can tell the states `here` of `ext`, of which the two runs left `ends`.
-fn state_alike(ext: &EnvExtension<Obj>, here: [&Obj; 2], ends: &[Option<Obj>; 2]) -> bool {
+fn state_alike(
+    ext: &EnvExtension<Obj>,
+    here: [&Obj; 2],
+    ends: &[Option<Obj>; 2],
+    same: fn(&Obj, &Obj) -> bool,
+) -> bool {
     let ext = ext_key(ext);
-    let alike = |a: &Obj, b: &Obj| same_state(ext, [a, b]);
+    let alike = |a: &Obj, b: &Obj| same(a, b) || same_by_name(ext, [a, b]);
     if told_by_name(here, [ends[0].as_ref(), ends[1].as_ref()]) || alike(here[0], here[1]) {
         return true;
     }

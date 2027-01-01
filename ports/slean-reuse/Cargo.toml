@@ -1,6 +1,6 @@
 [package]
 name = "slean-reuse"
-description = "What of a Lean file stays below an edit (spec 043): which commands are given back, and what they left, moved onto the new text"
+description = "What of a Lean file is taken from an earlier run (spec 043): the commands below an edit, and those of a module that's built again"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

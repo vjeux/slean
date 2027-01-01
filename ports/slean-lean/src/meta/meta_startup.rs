@@ -1078,14 +1078,12 @@ pub fn instance_attr_erase(
     decl: lean_obj::Obj,
 ) -> CoreR<lean_obj::Obj> {
     use crate::core::rt::trace::TraceM as _;
-    use lean_obj::Value as _;
     use lean_types::lean::exception::ExceptionApi as _;
     let name = lean_types::init::prelude::Name::from_obj(decl);
     let ext = crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION
         .get()
         .clone();
     let env = crate::core::rt::core_m::CoreOps::env(c);
-    let s = crate::meta::instances::instances_state(&env);
     if !crate::meta::instances::is_instance_core(&env, &name) {
         let msg = crate::m!(
             "`",
@@ -1096,9 +1094,7 @@ pub fn instance_attr_erase(
         let msg = c.add_message_context(msg)?;
         return Err(lean_types::lean::exception::Exception::error(r, msg));
     }
-    let s = crate::meta::instances::instances_erase_core(s, name);
-    let f =
-        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].take());
+    let f = crate::env::journal::By::InstanceErased.holding([name.into_obj()]);
     crate::core::rt::core_m::CoreOps::modify_env(c, |env| {
         crate::env::scoped_env_extension::modify_state(
             lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
@@ -1107,7 +1103,7 @@ pub fn instance_attr_erase(
                 lean_obj::Obj,
             >::from_obj(ext),
             env,
-            f.into_obj(),
+            f,
         )
     });
     Ok(lean_obj::Obj::boxed(0))

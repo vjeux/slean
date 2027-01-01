@@ -72,6 +72,8 @@ pub struct Changed {
     pub branches: HashSet<(Fp, Fp)>,
     /// The constants with which something else is kept now for what's worked out of them later, by fingerprints.
     pub realized: HashSet<Fp>,
+    /// The type class questions whose kept answers are others ([`crate::answers`]).
+    pub answers: HashSet<Fp>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, Name>,
     /// Where the later commands stand now.
@@ -125,6 +127,7 @@ impl Changed {
         self.nested = nested;
         self.branches.extend(more.branches);
         self.realized.extend(more.realized);
+        self.answers.extend(more.answers);
         self.names.extend(more.names);
         self.foreign |= more.foreign;
     }
@@ -133,7 +136,7 @@ impl Changed {
     pub fn is_nothing(&self) -> bool {
         let constants = self.consts.is_empty() && !self.const_set;
         let states = self.exts.is_empty() && self.own_exts.is_empty() && self.branches.is_empty();
-        constants && states && self.realized.is_empty()
+        constants && states && self.realized.is_empty() && self.answers.is_empty()
     }
 
     /// Notes a change to the extension `ext`, to the keys `keys` only when known.
@@ -217,8 +220,9 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
             let first = changed.consts.get(&for_const);
             changed.realized.contains(&for_const) || first.is_some_and(|&p| p <= ConstPart::Kind)
         }
+        Read::TcCache { key } => changed.answers.contains(&key),
         // Compared directly: the options and scopes, the environment.
-        Read::Option { .. } | Read::IoEnv { .. } | Read::TcCache { .. } => false,
+        Read::Option { .. } | Read::IoEnv { .. } => false,
         Read::FreshIdBase => changed.numbers.fresh,
         Read::AuxNames => changed.numbers.aux,
         Read::Position => changed.moved.lines,

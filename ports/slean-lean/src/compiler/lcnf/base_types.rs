@@ -136,31 +136,12 @@ fn cache_find_q_unkeyed(
 
 /// `baseTypeExt.insert declName type` (`CacheExtension.insert` at `Name`/`Expr`).
 fn cache_insert(m: &mut CoreM<'_>, ext: Obj, k: Name, v: Expr) -> Result<(), Exception> {
-    use lean_obj::Value as _;
-    crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_insert(
+    crate::compiler::lcnf::compiler_m_ports::m_entries::cache_extension_change(
         m,
-        lean_types::init::prelude::BEq::from_obj(
-            slean_init::lean_globals::init::prelude::INST_B_EQ
-                .get()
-                .as_obj()
-                .clone(),
-        ),
-        lean_types::init::prelude::Hashable::from_obj(
-            slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
-                .get()
-                .as_obj()
-                .clone(),
-        ),
-        &lean_types::init::prelude::Inhabited::from_obj(
-            crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                .get()
-                .as_obj()
-                .clone(),
-        ),
         lean_types::lean::compiler::lcnf::compiler_m::CacheExtension::from_obj(ext),
-        k.into_obj(),
-        v.into_obj(),
-    )
+        crate::env::journal::By::CacheByName.holding([k.into_obj(), v.into_obj()]),
+    );
+    Ok(())
 }
 
 /// `builtin_initialize baseTypeExt : CacheExtension Name Expr ← CacheExtension.register`: its

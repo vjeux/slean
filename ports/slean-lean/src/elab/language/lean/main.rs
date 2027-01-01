@@ -559,6 +559,11 @@ fn do_elab(
         let env = cmd_state.env().clone();
         cmd_state = cmd_state.with_env(crate::env::environment::states_for_next_command(env));
     }
+    if crate::reuse::commands::writes_down() {
+        let env = cmd_state.env().clone();
+        cmd_state = cmd_state.with_env(crate::env::journal::next_command(env));
+    }
+    let before = crate::reuse::commands::is_compared().then(|| cmd_state.clone());
     let scopes = cmd_state.scopes().clone();
     let scope = head_scope(&scopes);
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
@@ -674,6 +679,9 @@ fn do_elab(
         drop(lean_obj::Shared::new(cmd_state.clone()));
     }
     let cmd_state = record_imports::slean_record_command_end(begin_pos.byte_idx(), cmd_state);
+    if let Some(before) = before {
+        crate::reuse::commands::compares(&before, &cmd_state, &begin_pos);
+    }
     // definitely resolve eventually
     let leaf = lean_types::lean::language::basic::SnapshotLeaf::mk(empty_snapshot(&DO_ELAB_DESC));
     let dynamic = crate::elab::language::basic::dynamic_snapshot_of_typed(

@@ -288,16 +288,16 @@ pub mod cache {
         c.alter(key, |entries| {
             let mut kept = vec![entry.clone()];
             if let Some(es) = entries {
-                for e in es.iter() {
-                    if !same_names(e.deps().options(), entry.deps().options())
-                        || !same_options(e.deps().base(), entry.deps().base())
-                    {
-                        kept.push(e.clone());
-                    }
-                }
+                kept.extend(es.iter().filter(|e| !same_question(e, &entry)).cloned());
             }
             Some(List::from_vec(kept))
         })
+    }
+
+    /// Whether two entries of one key are of the same question: they recorded the same option lookups and answers.
+    pub fn same_question(a: &SynthInstanceCacheEntry, b: &SynthInstanceCacheEntry) -> bool {
+        same_names(a.deps().options(), b.deps().options())
+            && same_options(a.deps().base(), b.deps().base())
     }
 
     fn same_names(a: &LArray<Name>, b: &LArray<Name>) -> bool {
@@ -325,12 +325,7 @@ pub mod cache {
     ) {
         m.inner_mut().state().update(|s| {
             let env = s.env().clone();
-            let c = crate::meta::cache_keys::environment_synth_cache(&env);
-            let env = crate::meta::cache_keys::environment_set_synth_cache(
-                env,
-                insert_entry(c, key, entry),
-            );
-            s.with_env(env)
+            s.with_env(crate::env::journal::answers::with_answer(env, key, entry))
         });
     }
 
@@ -367,6 +362,7 @@ pub mod cache {
                 persistent: false,
             });
         }
+        crate::env::journal::answers::asked_for(key);
         let found = find_persistent(env, opts, key);
         crate::env::asked::instance(env, key, opts, found.as_ref().map(|e| e.as_obj()));
         found.map(|entry| Found {
@@ -398,7 +394,7 @@ pub mod cache {
     }
 
     /// The entry as it's put back when the environment moved on since its dependencies were looked at.
-    pub(crate) fn stamped(
+    pub fn stamped(
         entry: &SynthInstanceCacheEntry,
         env: &Environment,
     ) -> Option<SynthInstanceCacheEntry> {

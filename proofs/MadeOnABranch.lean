@@ -33,13 +33,13 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: which states a branch has | `ports/slean-lean/src/env/environment.rs` `is_own` | `4e1f9b06` |
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
-| `Fine` | `ports/slean-reuse/src/fast.rs` `conflicts` | `0f47037b` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `f763cb27` |
-| the same: a map by names is what's under each of them, whatever tree has them | `ports/slean-reuse/src/lean.rs` `same_state` | `82db70db` |
-| `Known.and` | `ports/slean-reuse/src/fast.rs` `Changed::add` | `364c6952` |
-| `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `779e6560` |
+| `Fine` | `ports/slean-reuse/src/fast.rs` `conflicts` | `9631bdb2` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `e9a3f56e` |
+| the same: a map by names is what's under each of them, whatever tree has them | `ports/slean-reuse/src/lean.rs` `same_by_name` | `f221d1a3` |
+| `Known.and` | `ports/slean-reuse/src/fast.rs` `Changed::add` | `f1c303ad` |
+| `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `680672de` |
 | the same: then the ones behind go on from what these would have left; `more`, where something is | `ports/slean-reuse/src/splice.rs` `Since::end` | `4c5b1396` |
-| `x.and ..`, behind those that ran again | `ports/slean-reuse/src/lean.rs` `Effects::at` | `715a5181` |
+| `x.and ..`, behind those that ran again | `ports/slean-reuse/src/lean.rs` `Effects::at` | `8f1b8534` |
 | `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `f89eb675` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `d7b8c482` |
