@@ -183,35 +183,6 @@ pub fn init_fn_structural_rec_arg_pos_ext()
     .map(lean_obj::Value::into_obj)
 }
 
-/// `getStructuralRecArgPos? declName`: the recursive argument's position of a definition compiled
-/// by structural recursion (`structuralRecArgPosExt.find? env declName`).
-pub fn get_structural_rec_arg_pos_q(
-    c: &mut crate::core::rt::core_m::CoreM<'_>,
-    decl_name: &Name,
-) -> Option<Nat> {
-    use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, OLeanLevel, PersistentEnvExtensionApi as _,
-    };
-    let ext = crate::lean_globals::lean::meta::whnf::STRUCTURAL_REC_ARG_POS_EXT.get();
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
-    crate::env::env_extension::map_find(
-        lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
-        ext,
-        c.env(),
-        decl_name.clone(),
-        &mode,
-        OLeanLevel::Exported,
-    )
-    .get()
-    .map(|n| Nat::cast_ref(n).clone())
-}
-
 /// The `"_sunfold"` component, one shared string (the compiled code's closed literal).
 static SUNFOLD: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("_sunfold"));
 
