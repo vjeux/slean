@@ -233,7 +233,7 @@ pub fn of(p: usize) -> Option<Object> {
 /// was loaded for everybody since, the first one's. Null when there is none.
 pub fn symbol(name: &CStr) -> *mut c_void {
     // SAFETY: a NUL-terminated name.
-    unsafe { first(name, false) }
+    unsafe { first(name) }
 }
 
 /// Where the object that this code is in defines `name` itself, whatever others have by it. Null where it doesn't.
@@ -255,27 +255,6 @@ pub fn symbol_of_own(name: &CStr) -> *mut c_void {
     }
 }
 
-/// [`symbol`], past the object that this code is in: where the process would have `name` without it. What has it stays loaded
-/// for good: the loader sees to that for [`symbol`] alone.
-pub fn symbol_of_others(name: &CStr) -> *mut c_void {
-    // SAFETY: a NUL-terminated name.
-    let find = || unsafe { first(name, true) };
-    loop {
-        let p = find();
-        let of = || objects().into_iter().find(|o| o.has(p as usize));
-        let Some(object) = (!p.is_null()).then(of).flatten() else {
-            return p;
-        };
-        // (unless it was let go meanwhile: then it's the next one's)
-        if let Some(held) = object.hold()
-            && find() == p
-        {
-            held.for_good();
-            return p;
-        }
-    }
-}
-
 #[cfg(unix)]
 unsafe fn find_in(handle: *mut c_void, name: &CStr) -> *mut c_void {
     // SAFETY: an open handle (the caller's) and a NUL-terminated name.
@@ -289,15 +268,9 @@ unsafe fn close(handle: *mut c_void) {
 }
 
 #[cfg(unix)]
-unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
-    // (`RTLD_NEXT` goes by the object that calls: this one's code is linked into slean's own)
-    let from = if others {
-        libc::RTLD_NEXT
-    } else {
-        libc::RTLD_DEFAULT
-    };
-    // SAFETY: one of the loader's own two handles and a NUL-terminated name.
-    unsafe { libc::dlsym(from, name.as_ptr()) }
+unsafe fn first(name: &CStr) -> *mut c_void {
+    // SAFETY: the loader's own handle and a NUL-terminated name.
+    unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) }
 }
 
 /// The object, held, if it is loaded: the loader knows it by the name it has given it, whatever is there by now.
@@ -1759,18 +1732,15 @@ mod pe {
         all
     }
 
-    pub(super) unsafe fn first(name: &CStr, others: bool) -> *mut c_void {
-        let own = module_with(first as *const () as usize, false);
-        if !others {
-            let p = own_table(own, name);
-            if !p.is_null() {
-                return p;
-            }
+    pub(super) unsafe fn first(name: &CStr) -> *mut c_void {
+        let p = own_table(module_with(first as *const () as usize, false), name);
+        if !p.is_null() {
+            return p;
         }
         let of = |module: HMODULE| {
             // SAFETY: a module of this process and a NUL-terminated name.
             let p = unsafe { find_in(module, name) };
-            (!p.is_null() && !(others && own == Some(module))).then_some(p)
+            (!p.is_null()).then_some(p)
         };
         let found = as_looked_for().into_iter().find_map(of);
         found.unwrap_or(core::ptr::null_mut())
