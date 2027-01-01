@@ -14,6 +14,7 @@
 use crate::environment::Imports;
 use crate::headers::ImportRead;
 use crate::known::{If, Known};
+use crate::nbe_bridge::import_terms::Terms;
 use crate::open::Open;
 use lean_obj::{Nat, Obj, Shared};
 use lean_types::init::prelude::Name;
@@ -24,6 +25,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::hash::{Digest, digest_parts};
+use slean_base::sync::OnceLock;
 use slean_kernel::fingerprint::Fingerprint;
 use slean_kernel::said::Said;
 use slean_rt::containers::HashMapExt as _;
@@ -317,6 +319,8 @@ pub(crate) struct Import {
     modules: Shared<HashMap<Name, Nat>>,
     /// Where it was read from a snapshot, the environments of that which the run that saved it says are right ([`taken_over`]).
     saved: Arc<FxHashSet<Digest>>,
+    /// Where many files begin with it, what was read of its constants for all of them (spec 014 FR118).
+    pub(crate) terms: OnceLock<Arc<Terms>>,
 }
 
 impl Import {
@@ -351,6 +355,7 @@ pub(crate) fn note_import(
         read,
         modules: Shared::new(env.const2_mod_idx().clone()),
         saved,
+        terms: OnceLock::new(),
     };
     // (each import makes a map of its own; one that has nothing to show can have it for both scopes)
     IMPORTS.note(map, Arc::new(import), If::New);
@@ -387,7 +392,19 @@ pub(crate) fn is_an_import_s(import: Option<&Import>, env: &Imports) -> bool {
 /// The import that gave the imported constants of `env`. `None` where none did. (Whoever asks has `env` all the while, so that the regions in which
 /// the import's objects lie are freed by nobody meanwhile, spec 003 FR17.)
 pub(crate) fn import(env: &Imports) -> Option<Arc<Import>> {
-    IMPORTS.of(&env.imports_identity(), Arc::clone)
+    given_by(&env.imports_identity())
+}
+
+/// The import that gave the map `imports` ([`Imports::imports_identity`]), as [`import`].
+pub(crate) fn given_by(imports: &Obj) -> Option<Arc<Import>> {
+    IMPORTS.of(imports, Arc::clone)
+}
+
+/// spec 014 FR118: reads for all what the files that begin with an import have asked for of its constants.
+pub(crate) fn reads_for_all() {
+    let mut all = Vec::new();
+    IMPORTS.each(|i| all.extend(i.terms.get().cloned()));
+    all.iter().for_each(|terms| terms.reads_on());
 }
 
 /// The constants of each environment here that has the map `imports` of imported ones, of those that somebody else has still.
@@ -621,6 +638,7 @@ pub(crate) mod tests {
             read: Arc::new(read),
             modules: Shared::new(HashMap::empty()),
             saved: Default::default(),
+            terms: OnceLock::new(),
         };
         let of = Own {
             imports: Shared::new(map.clone()),

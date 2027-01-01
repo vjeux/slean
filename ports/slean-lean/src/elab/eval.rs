@@ -38,7 +38,8 @@ pub fn eval_term(m: &mut TermM<'_>, ty: &Expr, value: Syntax, safety: u8) -> R<O
         )? {
             return Err(crate::elab::exception::abort_term_exception());
         }
-        crate::meta::eval::eval_expr(m.inner_mut(), ty, &v, safety, true)
+        let safety = lean_types::lean::declaration::DefinitionSafety::from_repr(safety);
+        crate::meta::eval::exports::eval_expr(m.inner_mut(), ty.clone(), v, safety, true)
     })
 }
 

@@ -43,7 +43,7 @@ type LOption<T> = lean_types::Option<T>;
 /// number among these with it. (A program can give its own the name of one of Lean's, or register two in one function; and it can make
 /// itself an extension of any name with another one's index, whose state is the one that it reads then.) Kept per thread by the
 /// extension's index, whose name is fixed at registration: every state access of a recorded run asks for it.
-pub(crate) fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
+pub fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     use lean_types::lean::environment::EnvExtensionApi as _;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
@@ -1469,7 +1469,7 @@ pub(crate) fn private_to_user_name(n: &Name) -> Name {
 }
 /// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
 /// shared between threads, so every reference count change is an atomic operation).
-pub(crate) fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
+pub fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
     // `aconsts.map.find? declName`, through lean-containers' Name-keyed lookup (the key's hash
     // read once): the hottest NameMap lookup of an elaboration (every `find?` of a constant of
     // the current file).
@@ -1838,7 +1838,7 @@ pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {
 pub fn is_imported_const(env: &LeanEnvironment, n: &Name) -> bool {
     module_idx_for(env, n).is_some()
 }
-pub(crate) fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContext> {
+pub fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContext> {
     NameMapOf::<RealizationContext>::cast_ref(env.local_realization_ctx_map())
 }
 /// `Environment.areRealizationsEnabledForConst env c`.
@@ -3680,6 +3680,20 @@ pub fn eval_const(
     const_name: &Name,
     check_meta: bool,
 ) -> StrExcept {
+    eval_const_as(env, opts, const_name, None, check_meta)
+}
+
+/// [`eval_const`] for a caller who takes the value for one of type `ty`, where it says so: a constant whose code builds such a one from literals is read off that (spec 015 FR129).
+pub fn eval_const_as(
+    env: &LeanEnvironment,
+    opts: &lean_types::lean::data::options::Options,
+    const_name: &Name,
+    ty: Option<&Expr>,
+    check_meta: bool,
+) -> StrExcept {
+    lean_obj::import! {
+        fn slean_literal_const(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, c: &Name, ty: &Expr) -> LOption<Obj> = "slean_literal_const";
+    }
     use lean_types::init::prelude::{ExceptApi, ExceptView};
     let eval = || {
         if check_meta {
@@ -3691,7 +3705,11 @@ pub fn eval_const(
                 return StrExcept::error(a0.clone());
             }
         }
-        lean_types::externs::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
+        let literal = ty.map(|ty| slean_literal_const(env, opts, const_name, ty));
+        match literal.as_ref().and_then(LOption::get) {
+            Some(value) => StrExcept::ok(value.clone()),
+            None => lean_types::externs::lean::environment::eval_const_core(env, opts, const_name),
+        }
     };
     // spec 044 FR18
     match crate::env::made_of::evaluates(const_name) {
@@ -5397,7 +5415,7 @@ fn made_of(v: &Obj) -> Option<std::sync::Arc<slean_record::Noted>> {
 /// Whether something that's been worked out for the constant whose context is `ctx` needn't be what others would have got, had they asked
 /// first: it's a program's ([`realize_const_of_a_program`]), or nobody noted what it was made of. (What's still being worked out isn't a
 /// command's that has ended.)
-pub(crate) fn worked_out_by_a_program(ctx: &RealizationContext) -> bool {
+pub fn worked_out_by_a_program(ctx: &RealizationContext) -> bool {
     use lean_types::lean::environment::RealizationContextApi as _;
     let is_a_program_s = |task: &Obj| {
         let v = lean_obj::LTask::<Obj>::cast_ref(task).try_get();
@@ -6156,7 +6174,7 @@ pub fn replay_kernel_port(
             let s_old = get_state_impl_port(inh, e, old.extensions());
             let s_new = get_state_impl_port(inh, e, new.extensions());
             if slean_record::active() && !s_old.ptr_eq(&s_new) {
-                let uses = keyed::ext_fp(&lean_types::names::of(crate::reuse::lean::MOD_USES));
+                let uses = keyed::ext_fp(&lean_types::names::of(crate::reuse::kept::MOD_USES));
                 if ext_key(e) == uses {
                     crate::env::extra_mod_uses::asks_who_noted(uses, &s_old, &s_new);
                 }
@@ -7304,7 +7322,7 @@ pub fn replace_local_constants(
             (Some(_), None) if below.has(&env, n) => continue,
             (Some(_), None) => slean_kernel_lean::environment::without_constant(ok, n),
             (Some(here), Some(c)) if below.has(&env, n) => {
-                if !crate::reuse::lean::same(here.as_obj(), c.as_obj()) {
+                if !crate::reuse::kept::same(here.as_obj(), c.as_obj()) {
                     return Err(format!("a later command made another {n}"));
                 }
                 continue;
@@ -7339,7 +7357,7 @@ pub fn replace_local_constants(
 /// spec 043 FR3: whether two environments have the constant `n` alike, or neither has it, in each of the places where
 /// [`replace_local_constants`] puts the one's in the place of the other's.
 pub fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
-    use crate::reuse::lean::same;
+    use crate::reuse::kept::same;
     let consts = |e: &LeanEnvironment| {
         let all = e.async_consts_map();
         let realized = NameMapOf::<AsyncConst>::cast_ref(e.all_realizations().get());

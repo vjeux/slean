@@ -31,13 +31,26 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
             .map(String::from)
             .to_vec()
     };
-    assert_eq!(declined(&argv("plain.json"), &dir), None);
-    assert!(declined(&argv("plugin.json"), &dir).is_some_and(|w| w.contains("plugins")));
-    assert!(declined(&argv("dynlib.json"), &dir).is_some_and(|w| w.contains("dynlibs")));
+    assert_eq!(declined(&argv("plain.json"), &dir, None), None);
+    assert!(declined(&argv("plugin.json"), &dir, None).is_some_and(|w| w.contains("plugins")));
+    assert!(declined(&argv("dynlib.json"), &dir, None).is_some_and(|w| w.contains("dynlibs")));
     let eq = vec![format!("--setup={}", dir.join("plugin.json").display())];
-    assert!(declined(&eq, &dir).is_some());
-    assert!(declined(&argv("missing.json"), &dir).is_some());
-    assert!(declined(&["--plugin=/p/libP.so".to_string()], &dir).is_some());
-    assert_eq!(declined(&["A.lean".to_string()], &dir), None);
+    assert!(declined(&eq, &dir, None).is_some());
+    assert!(declined(&argv("missing.json"), &dir, None).is_some());
+    assert!(declined(&["--plugin=/p/libP.so".to_string()], &dir, None).is_some());
+    assert_eq!(declined(&["A.lean".to_string()], &dir, None), None);
+    // (spec 017 FR102: what Lake gives in memory counts, whether a file has the name or not)
+    let plain = r#"{"name": "A", "dynlibs": [], "plugins": []}"#;
+    let given = |setup, json| declined(&argv(setup), &dir, Some(json));
+    for setup in ["missing.json", "plugin.json"] {
+        assert_eq!(given(setup, plain), None);
+        for (json, what) in [
+            (r#"{"dynlibs": ["/p/libD.so"]}"#, "dynlibs"),
+            (r#"{"plugins": [{"path": "/p/libP.so"}]}"#, "plugins"),
+            ("{", "cannot be read"),
+        ] {
+            assert!(given(setup, json).is_some_and(|w| w.contains(what)));
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -361,6 +361,10 @@ mod tests {
     /// directory. What can't be started is an error, and leaves no process.
     #[test]
     fn a_program_finds_what_this_process_found() {
+        // (it asks for children of its process that nobody waits for)
+        if !crate::tests::goes_on_alone("start::tests::a_program_finds_what_this_process_found") {
+            return;
+        }
         // SAFETY: a plain C struct, filled in and read.
         let limit = || unsafe {
             let mut limit: libc::rlimit = core::mem::zeroed();

@@ -477,14 +477,50 @@ fn cause(why: &str) -> String {
     }
 }
 
+/// The setup of each module of the project at `root` whose own pack is in `lib`, a file each, in `out`: `lake` says them all, as it has them for a build. (It leaves none there: spec 017
+/// FR102.)
+fn setups_of(root: &Path, lake: &Path, lib: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut packs = Vec::new();
+    walk(lib, &mut packs);
+    packs.retain(|p| Part::Slean.is(p));
+    packs.sort();
+    let named = |pack: &PathBuf| {
+        let name = slean_base::modname::of_path(&pack.strip_prefix(lib).ok()?.with_extension(""));
+        name.map(|name| format!("+{name}:setup"))
+    };
+    let targets: Vec<String> = packs.iter().filter_map(named).collect();
+    let dir = out.with_extension("setups");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| at(&dir, e))?;
+    let mut setups = Vec::new();
+    // (as many at once as a command may have)
+    for (k, targets) in targets.chunks(2000).enumerate() {
+        let (said, wrong) = (dir.join(format!("{k}.said")), dir.join(format!("{k}.err")));
+        let asks = clean_env(Spec::new(lake, root)).env("SLEAN_CDN", "0");
+        let asks = asks.args(["query", "--json", "--no-build"]).args(targets);
+        let ends = process::run_split(&asks, &said, &wrong)?.exit;
+        let text = text_of(&said);
+        let all: Vec<&str> = text.lines().filter(|l| l.starts_with('{')).collect();
+        if ends != Exit::Code(0) || all.len() != targets.len() {
+            let all = all.len();
+            return Err(at(
+                &wrong,
+                format!("{ends}, {all} setups of {}", targets.len()),
+            ));
+        }
+        for (i, setup) in all.into_iter().enumerate() {
+            let file = dir.join(format!("{k}-{i}.json"));
+            std::fs::write(&file, setup).map_err(|e| at(&file, e))?;
+            setups.push(file);
+        }
+    }
+    Ok(setups)
+}
+
 impl Project {
     fn open(root: &Path, toolchain: &Path, out: PathBuf, jobs: usize) -> Result<Project, String> {
-        let build = root.join(".lake/build");
-        let lib = build.join("lib/lean");
-        let mut setups = Vec::new();
-        walk(&build.join("ir"), &mut setups);
-        setups.retain(|p| p.to_string_lossy().ends_with(".setup.json"));
-        setups.sort();
+        let lib = root.join(".lake/build/lib/lean");
+        let setups = setups_of(root, &toolchain.join("bin/lake"), &lib, &out)?;
         let read = |setup: &PathBuf| -> Result<(String, Vec<String>, PathBuf), String> {
             let text = std::fs::read(setup).map_err(|e| at(setup, e))?;
             let json: serde_json::Value =

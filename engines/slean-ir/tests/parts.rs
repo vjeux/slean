@@ -10,6 +10,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "parts/any_library.rs"]
+mod any_library;
+
 struct Dir(PathBuf);
 
 impl Dir {
@@ -26,11 +29,16 @@ impl Dir {
 
     /// The object file of `text`, as Rust's compiler makes them: position-independent, a section for each function and each variable.
     fn object(&self, name: &str, text: &str) -> PathBuf {
+        self.object_at("-O1", name, text)
+    }
+
+    /// The same, optimized so far.
+    fn object_at(&self, level: &str, name: &str, text: &str) -> PathBuf {
         let (source, object) = (self.file(name), self.file(name).with_extension("o"));
         std::fs::write(&source, text).unwrap();
         let options = [
             "-c",
-            "-O1",
+            level,
             "-fPIC",
             "-ffunction-sections",
             "-fdata-sections",
@@ -84,6 +92,7 @@ fn library(dir: &Dir, files: &[PathBuf], given: &[&str]) -> Result<take::Library
         instead: &[("set_up", "set_up_a_program")],
         nothing: (&["initialize_nothing".to_string()], "nothing"),
         outside: &outside(),
+        named: &[],
         level: 1,
     };
     make::make(&library, &dir.file(slean_ir::parts::FILE))?;
@@ -284,6 +293,255 @@ extern "C" int again(int n) { try { return shared(n) + 1; } catch (int thrown) {
         (lines.sort_unstable(), expected.sort_unstable());
         assert_eq!(lines, expected);
     }
+}
+
+/// What each library here has, and what its files count in.
+const NOTHING: &str = "void nothing(void) {}\nvoid set_up_a_program(void) {}\nint done;\n";
+
+/// What a program says that's linked with `files` and calls each of `wanted` with 5.
+fn calls(dir: &Dir, files: &[PathBuf], wanted: &[&str]) -> String {
+    let each = |of: &dyn Fn(&str) -> String| wanted.iter().map(|w| of(w)).collect::<String>();
+    let declares = each(&|w| format!("int {w}(int);\n"));
+    let calls = each(&|w| format!("printf(\"%d\\n\", {w}(5)); "));
+    let main = format!("#include <stdio.h>\n{declares}int main(void) {{ {calls}return 0; }}\n");
+    let (main, program) = (dir.object("main.c", &main), dir.file("program"));
+    run(Command::new("c++")
+        .arg(&main)
+        .args(files)
+        .arg("-o")
+        .arg(&program));
+    run(&mut Command::new(&program))
+}
+
+/// What a program says that calls each of `wanted`, functions of the library of `files`, each a name and a text of C's or C++'s. It's judged by the linker: the program that it makes of these files'
+/// archive has to say the same.
+fn says(name: &str, files: &[(&str, &str)], wanted: &[&str]) -> String {
+    let dir = Dir::new(name);
+    let mut objects = vec![dir.object("nothing.c", NOTHING)];
+    objects.extend(files.iter().map(|(name, text)| dir.object(name, text)));
+    let archive = dir.file("all.a");
+    run(Command::new("ar").arg("rcs").arg(&archive).args(&objects));
+    let object = taken(&dir, &library(&dir, &objects, wanted).unwrap(), wanted);
+    let [by_the_linker, by_parts] = [archive, object].map(|with| calls(&dir, &[with], wanted));
+    assert_eq!(by_parts, by_the_linker, "{name}: {wanted:?}");
+    by_parts
+}
+
+/// What a file does before `main` is done where a linker would take the file, not for a constant or an inline function that others have as well. (Red first: each program with Lean's code had CaDiCaL's
+/// own tester within it and made its data as it began, for a constant of one byte.) And what makes a variable is there where the variable is, if they're in one group: the file that asks for it may have
+/// had the same group, which is gone.
+#[test]
+fn what_runs_first_goes_with_its_own_file() {
+    const FILE: &str = r#"
+#include <cstdio>
+template <int N> struct Kept { static int is; };
+template <int N> int Kept<N>::is = N;
+template <int N> __attribute__((noinline)) int inner(int n) { return n * Kept<N>::is; }
+template <int N> __attribute__((noinline)) int chosen(int n) {
+  switch (n) { case 0: return std::puts("a"); case 1: return std::puts("bb"); case 2: return std::puts("ccc") * 3; case 3: return n * 77 + N;
+    case 4: return std::puts("e") - 5; case 5: return inner<N>(n); case 6: return std::puts("gg") ^ 9; default: return -N; }
+}
+struct First { First() { std::puts("NAME's own"); } } first;
+extern "C" int NAME(int n) { return chosen<3>(n); }
+"#;
+    const MADE: &str = r#"
+__asm__(".pushsection .bss.made,\"awG\",%nobits,made,comdat\n.weak made\n.type made,%object\nmade: .zero 4\n.size made,4\n.popsection\n"
+        ".pushsection .init_array,\"awG\",%init_array,made,comdat\n.balign 8\n.quad NAME_makes_it\n.popsection\n");
+extern int made;
+void NAME_makes_it(void) { made += 42; }
+int NAME(int n) { return made + n; }
+"#;
+    let of = |text: &str| ["one", "two"].map(|name| text.replace("NAME", name));
+    let ([one, two], [three, four]) = (of(FILE), of(MADE));
+    let files = [("one.cpp", &*one), ("two.cpp", &*two)];
+    assert_eq!(says("first", &files, &["two"]), "two's own\n15\n");
+    assert_eq!(says("first", &files, &["one"]), "one's own\n15\n");
+    // (once: the second file's group is gone)
+    let files = [("one.c", &*three), ("two.c", &*four)];
+    assert_eq!(says("first", &files, &["two"]), "47\n");
+    assert_eq!(says("first", &files, &["one", "two"]), "47\n47\n");
+}
+
+/// What another file asks for by its name alone is a reason to take a file, also where others may have the same: a template that's declared there and made here, the first one's if
+/// several have made it. So is what a function's record for a panic names, and what it says itself who deals with that.
+#[test]
+fn what_is_asked_for_by_its_name_brings_what_runs_first() {
+    const MAKES: &str = r#"
+extern "C" int done;
+template <int N> __attribute__((noinline)) int times(int n) { return n * N; }
+template int times<3>(int);
+struct First { First() { done += BY; } } first;
+"#;
+    const ASKS: &str = r#"
+extern "C" int done;
+template <int N> int times(int n);
+extern template int times<3>(int);
+extern "C" int asks(int n) { return times<3>(n) + done; }
+"#;
+    let [makes, makes_too] = ["100", "1000"].map(|by| MAKES.replace("BY", by));
+    let asks = ("asks.cpp", ASKS);
+    let files = [("makes.cpp", &*makes), asks];
+    assert_eq!(says("asked", &files, &["asks"]), "115\n");
+    let files = [("makes.cpp", &*makes_too), ("makes_too.cpp", &*makes), asks];
+    assert_eq!(says("asked", &files, &["asks"]), "1015\n");
+
+    const CATCHES: &str = r#"
+extern "C" int done;
+struct Thrown { virtual ~Thrown(); };
+void may_throw(int n);
+extern "C" int catches(int n) { int is = done; try { may_throw(n); } catch (const Thrown &) { return -1; } catch (int thrown) { return thrown + is; } return 0; }
+"#;
+    const THROWN: &str = r#"
+extern "C" int done;
+struct Thrown { virtual ~Thrown(); };
+Thrown::~Thrown() {}
+struct First { First() { done = 200; } } first;
+"#;
+    let files = [
+        ("thrown.cpp", THROWN),
+        ("throws.cpp", "void may_throw(int n) { throw n; }\n"),
+        ("catches.cpp", CATCHES),
+    ];
+    assert_eq!(says("asked", &files, &["catches"]), "205\n");
+    const DEALS: &str = r#"
+extern "C" int done;
+extern "C" void deals() {}
+struct First { First() { done = 300; } } first;
+"#;
+    const SAYS: &str = r#"
+extern int done;
+int says_who(int n) { __asm__ volatile(".cfi_personality 0x1b,deals"); return done + n; }
+"#;
+    let files = [("deals.cpp", DEALS), ("says.c", SAYS)];
+    assert_eq!(says("asked", &files, &["says_who"]), "305\n");
+}
+
+/// Where one file's inline function stands for another's, it's asked what the other one's own copy asks for, which can be more: what the first file has, too, or has alone. And where each file has a
+/// variable of its own, as of a header's, the one that's used is made.
+#[test]
+fn what_a_file_s_own_copy_asks_for_brings_what_runs_first() {
+    const FIRST: &str = r#"
+extern "C" int done;
+struct First { First() { done += 100; } } first;
+"#;
+    const USES: &str = "__attribute__((noinline)) inline int uses(int n) { return other<3>(n); }\n";
+    // (GCC has a function that one alone calls in that one's group)
+    const BY_A_HEADERS_OWN: &str =
+        "__attribute__((noinline)) static int helps(int n) { return other<3>(n); }
+__attribute__((noinline)) inline int uses(int n) { return helps(n); }
+__attribute__((used)) static int nobody_calls_it(int n) { return helps(n) + 1; }\n";
+    const DECLARES: &str = "extern \"C\" int done;\ntemplate <int N> int other(int n);\nextern template int other<3>(int);\n";
+    // (what the first one has: as a template's function that others may have as well, or as one that's its own)
+    let has = [
+        "template <int N> __attribute__((noinline)) int other(int n) { return n * N; }\n",
+        "template <int N> int other(int n);\ntemplate <> int other<3>(int n) { return n * 3; }\n",
+    ];
+    for (has, uses) in has
+        .iter()
+        .flat_map(|has| [USES, BY_A_HEADERS_OWN].map(|uses| (has, uses)))
+    {
+        let one = format!("{has}{uses}{FIRST}int one(int n) {{ return uses(n); }}\n");
+        let two =
+            format!("{DECLARES}{uses}extern \"C\" int two(int n) {{ return uses(n) + done; }}\n");
+        let files = [("one.cpp", &*one), ("two.cpp", &two)];
+        assert_eq!(says("copies", &files, &["two"]), "115\n", "{one}");
+    }
+    // (a compiler has made another thing of it in the second file, which asks for nothing: but it's the first one's that's used)
+    const MADE_FIRST: &str = r#"
+extern "C" int done;
+struct First { First() { done = 100; } } first;
+__attribute__((noinline)) int other(int n) { return n * 3 + done; }
+__attribute__((noinline)) inline int uses(int n) { return other(n); }
+int one(int n) { return uses(n); }
+"#;
+    const KNOWN: &str = r#"
+__attribute__((noinline)) inline int uses(int n) { return n * 3 + 100; }
+extern "C" int two(int n) { return uses(n); }
+"#;
+    let files = [("one.cpp", MADE_FIRST), ("two.cpp", KNOWN)];
+    assert_eq!(says("copies", &files, &["two"]), "115\n");
+
+    const OF_A_HEADER: &str = r#"
+struct Made { int is; Made() { is = 7; } };
+static Made made;
+__attribute__((noinline)) inline int uses(int n) { return n + made.is; }
+extern "C" int NAME(int n) { return uses(n); }
+"#;
+    let [one, two] = ["one", "two"].map(|name| OF_A_HEADER.replace("NAME", name));
+    let files = [("one.cpp", &*one), ("two.cpp", &*two)];
+    assert_eq!(says("copies", &files, &["two"]), "12\n");
+
+    // (the first file's compiler has put one function into the other, and the second's hasn't: there nobody asks for the third one by its name but that function, which the second file alone has)
+    let one = format!(
+        "{}__attribute__((noinline)) inline int uses(int n) {{ return other<3>(n); }}\n{FIRST}int one(int n) {{ return uses(n); }}\n",
+        has[0]
+    );
+    let two = format!(
+        "{DECLARES}__attribute__((noinline)) inline int within(int n) {{ return other<3>(n); }}\n__attribute__((noinline)) inline int uses(int n) {{ return within(n); }}\nextern \"C\" int two(int n) {{ return uses(n) + done; }}\n"
+    );
+    let files = [("one.cpp", &*one), ("two.cpp", &*two)];
+    assert_eq!(says("copies", &files, &["two"]), "115\n");
+
+    // (what it asks for to catch it: a type that's declared there, and made in the first one)
+    const HEAD: &str = r#"
+extern "C" int done;
+template <int N> struct Thrown { int is; Thrown(int n); virtual ~Thrown(); };
+void may_throw(int n);
+"#;
+    const CATCHES: &str = "__attribute__((noinline)) inline int uses(int n) { try { may_throw(n); } catch (const Thrown<3> &) { return -1; } catch (int thrown) { return thrown; } return 0; }\n";
+    const MAKES: &str = "template <int N> Thrown<N>::Thrown(int n) : is(n) {}\ntemplate <int N> Thrown<N>::~Thrown() {}\ntemplate struct Thrown<3>;\n";
+    let one = format!("{HEAD}{MAKES}{CATCHES}{FIRST}int one(int n) {{ return uses(n); }}\n");
+    let two = format!(
+        "{HEAD}extern template struct Thrown<3>;\n{CATCHES}extern \"C\" int two(int n) {{ return uses(n) + done; }}\n"
+    );
+    let files = [
+        ("one.cpp", &*one),
+        ("throws.cpp", "void may_throw(int n) { throw n; }\n"),
+        ("two.cpp", &*two),
+    ];
+    assert_eq!(says("copies", &files, &["two"]), "105\n");
+
+    // (and who deals with what's thrown there, which its record says)
+    const SAYS: &str = "__attribute__((noinline)) inline int uses(int n) { __asm__ volatile(\".cfi_personality 0x1b,deals\"); return n; }\n";
+    let one = format!(
+        "extern \"C\" __attribute__((used)) inline void deals() {{}}\n{SAYS}{FIRST}int one(int n) {{ return uses(n); }}\n"
+    );
+    let two = format!(
+        "extern \"C\" int done;\n{SAYS}extern \"C\" int two(int n) {{ return uses(n) + done; }}\n"
+    );
+    let files = [("one.cpp", &*one), ("two.cpp", &*two)];
+    assert_eq!(says("copies", &files, &["two"]), "105\n");
+
+    // (C++17's inline variables are made by each file that has them, the first one that runs)
+    const INLINE: &str = r#"
+extern "C" int done;
+int makes();
+inline int of_all = makes();
+__attribute__((noinline)) inline int uses(int n) { return n + of_all; }
+extern "C" int NAME(int n) { return uses(n) + done; }
+"#;
+    let [one, two] = ["one", "two"].map(|name| INLINE.replace("NAME", name));
+    let makes = format!("{FIRST}int makes() {{ return 1000; }}\n");
+    let files = [
+        ("one.cpp", &*one),
+        ("makes.cpp", &*makes),
+        ("two.cpp", &*two),
+    ];
+    assert_eq!(says("copies", &files, &["two"]), "1105\n");
+    assert_eq!(says("copies", &files, &["one", "two"]), "1105\n1105\n");
+
+    // (the library has one file's function in the place of another's: it's made as that one is)
+    let dir = Dir::new("weak");
+    let strong = format!("{FIRST}extern \"C\" int other(int n) {{ return n * 3; }}\n");
+    let weak = "extern int done;\n__attribute__((weak)) int other(int n) { return n; }\nint asks(int n) { return other(n) + done; }\n";
+    let files = [
+        dir.object("nothing.c", NOTHING),
+        dir.object("weak.c", weak),
+        dir.object("strong.cpp", &strong),
+    ];
+    let object = taken(&dir, &library(&dir, &files, &["asks"]).unwrap(), &["asks"]);
+    assert_eq!(calls(&dir, &files, &["asks"]), "115\n");
+    assert_eq!(calls(&dir, &[object], &["asks"]), "115\n");
 }
 
 /// A file that is cut or has another byte somewhere is an error, and never another program.

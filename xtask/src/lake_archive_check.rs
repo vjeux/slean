@@ -58,8 +58,8 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 }
 
 /// `lake build` in `root` with the root module evaluating `depVal + k`, by stock Lake (`stock`,
-/// stock Lean's own toolchain) or slean's lake: its output, and the root module's setup file (its
-/// `plugins` and `dynlibs`).
+/// stock Lean's own toolchain) or slean's lake: its output, and the root module's setup (its
+/// `plugins` and `dynlibs`), as the same `lake` says it then. (slean's leaves it in no file: spec 017 FR102.)
 fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, String), String> {
     write(
         &root.join("Root.lean"),
@@ -93,9 +93,15 @@ fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, Strin
             "lake build (depVal + {k}) did not print {expected}:\n{out}"
         ));
     }
-    let setup = root.join(".lake/build/ir/Root.setup.json");
-    let text = std::fs::read_to_string(&setup).map_err(|e| format!("{}: {e}", setup.display()))?;
-    Ok((out, text))
+    let mut asked = users_command(exe);
+    asked.args(["query", "--json", "+Root:setup"]);
+    let asked = asked.current_dir(root).env("SLEAN_CDN", "0").output();
+    let asked = asked.map_err(|e| format!("{}: {e}", exe.display()))?;
+    let text = String::from_utf8_lossy(&asked.stdout).into_owned();
+    match text.contains("\"Root\"") {
+        true => Ok((out, text)),
+        false => Err(format!("lake query says no setup of Root:\n{text}")),
+    }
 }
 
 /// Removes the native binaries under `dir` as slean-lake removes them from an unpacked archive

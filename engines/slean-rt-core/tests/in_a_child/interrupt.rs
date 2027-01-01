@@ -27,11 +27,14 @@ const A_WHILE: std::time::Duration = std::time::Duration::from_millis(10);
 
 #[cfg(unix)]
 mod imp {
+    use std::ffi::c_void;
+    use std::ops::Range;
     use std::sync::OnceLock;
 
     pub type Thread = libc::pthread_t;
 
-    static DOES: OnceLock<fn()> = OnceLock::new();
+    /// What it does, and where this program's code lies.
+    static DOES: OnceLock<(fn(), Vec<Range<usize>>)> = OnceLock::new();
 
     pub fn me() -> Thread {
         // SAFETY: a question about the calling thread.
@@ -39,12 +42,26 @@ mod imp {
     }
 
     pub fn does(f: fn()) {
-        extern "C" fn there(_: i32) {
-            DOES.get().unwrap()();
+        extern "C" fn there(_: i32, _: *mut libc::siginfo_t, context: *mut c_void) {
+            // SAFETY: what the kernel gave this handler.
+            let at = unsafe { slean_os::fault::stopped_at(context) };
+            let (does, own) = DOES.get().unwrap();
+            if own.iter().any(|part| part.contains(&at)) {
+                does();
+            }
         }
-        DOES.set(f).unwrap();
+        let own = slean_os::objects::objects().swap_remove(0).code;
+        DOES.set((f, own)).unwrap();
         // SAFETY: a handler that does no more than it may.
-        unsafe { libc::signal(libc::SIGUSR1, there as *const () as usize) };
+        unsafe {
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = there as *const () as usize;
+            action.sa_flags = libc::SA_SIGINFO | libc::SA_RESTART;
+            assert_eq!(
+                libc::sigaction(libc::SIGUSR1, &action, std::ptr::null_mut()),
+                0
+            );
+        }
     }
 
     pub fn interrupts(who: &Thread) {

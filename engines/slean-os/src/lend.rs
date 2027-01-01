@@ -187,6 +187,10 @@ mod tests {
                 if round % 3 == 0 {
                     std::thread::yield_now();
                 }
+                // (now and then until somebody has called it: a busy machine may run none of the others for as long as all rounds take)
+                while round % 1_000 == 0 && sum.load(Ordering::Relaxed) == 0 {
+                    std::thread::yield_now();
+                }
                 loan.clone()
             });
             assert!(gone.enter().is_none());

@@ -24,3 +24,14 @@ slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 slean-pack = { path = "../../engines/slean-pack" }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 slean-rt = { path = "../../engines/slean-rt" }
+
+[dev-dependencies]
+# The C entries that slean-lean's ports import and the binary links from the crates above it, as for its own tests.
+slean-cadical = { path = "../../engines/slean-cadical" }
+slean-frontend = { path = "../slean-frontend" }
+slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+slean-rt-core = { path = "../../engines/slean-rt-core", features = ["abi"] }
+
+[features]
+# tests/unit links the runtime as slean's binary does, like slean-lean's.
+test-runtime = ["slean-rt/lean-lib"]

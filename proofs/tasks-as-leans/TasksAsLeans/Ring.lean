@@ -28,7 +28,7 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Ring.start` | `engines/slean-rt-core/src/task_queue.rs` `Queue::new` | `c1ea05d1` |
+| `Ring.start` | `engines/slean-rt-core/src/task_queue.rs` `Queue::new` | `c30e9e8d` |
 | `Counts.claims`: `makes`, `takes` | `engines/slean-rt-core/src/task_queue.rs` `Queue::claims` | `5a5ea388` |
 | `Counts.above` | `engines/slean-rt-core/src/task_queue.rs` `List::many` | `ae52d5fa` |
 | `hands` | `engines/slean-rt-core/src/task_queue.rs` `Queue::hands` | `fc4fae25` |
@@ -37,15 +37,16 @@ The functions that this is about, as they were when it was last read against the
 | `Counts.at_`: what the lock guards, by the word's number; or by the two of the other word, `places` and `idle` | `engines/slean-rt-core/src/task_queue.rs` `Queue::opens` | `60919abf` |
 | `Counts.Closed`, `Counts.Free`: when the one is closed, and when the other one | `engines/slean-rt-core/src/task_queue.rs` `Queue::closes` | `8e1d32ca` |
 | `Counts.runs`: how many run, for whoever hasn't the lock | `engines/slean-rt-core/src/task_queue.rs` `Queue::running` | `cbdaf6db` |
-| `Counts.tasks`: how many are queued or run, for the same | `engines/slean-rt-core/src/task_queue.rs` `Queue::tasks` | `bd98f619` |
-| the same, with the lock | `engines/slean-rt-core/src/task_queue.rs` `Queue::busy` | `21468d27` |
+| `Counts.tasks`: how many are queued or run, for the same | `engines/slean-rt-core/src/task_queue.rs` `Queue::tasks` | `a95ed98e` |
+| the same, with the lock where no word says it: what else it adds up is in `proofs/NobodyGoesOn.lean` | `engines/slean-rt-core/src/task_queue.rs` `Queue::busy` | `09cc438a` |
+| the same, for both of them | `engines/slean-rt-core/src/task_queue.rs` `Queue::counted` | `30fa9eb0` |
 | `hands` for one session's tasks: the only one here | `engines/slean-rt-core/src/task.rs` `hand_parts` | `7f6306ce` |
 | `LSt.draws`: those that are claimed for others | `engines/slean-rt-core/src/task_queue.rs` `Queue::begin` | `78dfb8df` |
 | `LSt.draws`: an urgent one | `engines/slean-rt-core/src/task_queue.rs` `List::first` | `780c3474` |
 | `LSt.draws`: an ordinary one, without the dead ones before it | `engines/slean-rt-core/src/task_queue.rs` `Queue::draws` | `60bd4ff6` |
 | the same: whether it's dead | `engines/slean-rt-core/src/task_queue.rs` `Queue::is_gone` | `e34dab7f` |
 | `kills` | `engines/slean-rt-core/src/task_queue.rs` `Queue::kills` | `473687b8` |
-| `Entry.waits`, in `hands` | `engines/slean-rt-core/src/task_queue.rs` `Queue::begins_to_wait` | `f4f046c0` |
+| `Entry.waits`, in `hands` | `engines/slean-rt-core/src/task_queue.rs` `Queue::begins_to_wait` | `0c9f7cd7` |
 | `gives` | `engines/slean-rt-core/src/task_queue.rs` `Queue::wait_is_over` | `18df3720` |
 | `ends` | `engines/slean-rt-core/src/task_queue.rs` `Queue::ends` | `1ffe3933` |
 | `ends` | `engines/slean-rt-core/src/task_queue.rs` `Queue::is_over` | `fe0f005b` |

@@ -9,16 +9,12 @@
 //! final diagnostics are published when it ends, and a difference from the fast report turns the
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
-use super::early::Version;
-use crate::reuse::batch::{Recordings, settle};
-use crate::reuse::shift::{Said, Shift, line_of};
-use crate::reuse::{fast, lean as rl};
-use crate::server::server::references::moved::{self, Numbers};
+use crate::{fast, lean as rl};
+use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::data::lsp::basic_aux::Range;
-use lean_types::lean::data::lsp::diagnostics::DiagnosticWith;
 use lean_types::lean::data::lsp::internal::{LeanIleanInfoParams, LeanIleanInfoParamsApi};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::elab::command::State as CmdState;
@@ -27,21 +23,23 @@ use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParse
 use lean_types::lean::server::file_worker::WorkerContext;
 use lean_types::lean::server::file_worker::utils::EditableDocumentCore;
 use lean_types::lean::server::utils::DocumentMeta;
-use lean_types::lean::widget::interactive_diagnostic::MsgEmbed;
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
 use slean_base::sync::{Arc, Mutex};
+use slean_lean::reuse::batch::{Recordings, install_read_hooks, settle, with_stash};
+use slean_lean::reuse::shift::{Edit, Said, Shift, edit, line_of};
+use slean_lean::server::server::file_worker::utils::{InteractiveDiagnostic, replace_diagnostics};
+use slean_lean::server::server::file_worker::{self as worker, early};
+use slean_lean::server::server::references::moved::{self, Numbers};
 use slean_record::{CollectedCommand, ConstPart, Recording};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
-
 /// The last version whose report ended: its text (and its file map: the spliced commands' info
 /// trees move off its text object, spec 043 FR12), its snapshot and its commands' recordings, by the
 /// byte position where each starts.
-pub(crate) struct Kept {
+struct Kept {
     /// The document version kept: a report of an earlier version ending later keeps nothing.
     version: u64,
     text: String,
@@ -52,7 +50,7 @@ pub(crate) struct Kept {
 
 /// The version that a new one is compared with, and the edit that made the one of the other. A reporter may keep another
 /// version at any moment, and this edit isn't one of that: whoever goes by the edit takes the version from here.
-pub(crate) type Against = (Arc<Kept>, fast::Edit);
+type Against = (Arc<Kept>, Edit);
 
 /// A file worker's fast path. Each worker has its own, its session's where a process runs several
 /// (spec 044 FR3): a fast report for one file decided against another file's kept version would
@@ -65,8 +63,6 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Arc<Kept>>>,
-    /// The latest version, as its client sees it.
-    version: Mutex<Arc<Version>>,
     /// The latest version the worker started, and its text.
     latest: std::sync::atomic::AtomicU64,
     text: Mutex<String>,
@@ -80,16 +76,19 @@ fn lock<T>(m: &Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The version that the worker has now, as its client sees it.
-pub(crate) fn version() -> Arc<Version> {
-    lock(&FAST.get().version).clone()
-}
-
-/// The client has edited the version that the worker has: the next one begins. The edit interrupts nothing until this returns.
-pub(crate) fn next_version() {
-    let before = std::mem::take(&mut *lock(&FAST.get().version));
-    before.is_edited();
-}
+/// What slean-lean's file worker asks of it.
+pub const REPORTS: early::Reports = early::Reports {
+    begin,
+    next: |text, version| {
+        let against = arm_splice(text, version);
+        let text = text.clone();
+        Box::new(move |snap, opts| {
+            let pending = start(text.source().as_str(), snap, opts, against)?;
+            Some(Box::new(|| Box::new(Reporting::new(pending))))
+        })
+    },
+    keep,
+};
 
 /// Starts recording every command's reads, its tasks' included, when the worker opens its file
 /// (before the processor elaborates it): every version is recorded and kept, the one it opens
@@ -98,7 +97,7 @@ pub fn begin() {
     if FAST.with(|f| f.enabled.swap(true, Ordering::Relaxed)) {
         return;
     }
-    crate::reuse::batch::install_read_hooks();
+    install_read_hooks();
     let (capture, enter, exit, release) = slean_record::task_context_hooks();
     slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
         capture,
@@ -132,7 +131,7 @@ pub fn turn_off(why: String) {
 /// the same position, missing the reads it never made, and another version's elaboration of it
 /// read another environment.
 fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Arc<Recording>> {
-    crate::reuse::batch::with_stash(|stash| {
+    with_stash(|stash| {
         stash
             .iter()
             .find(|c| c.is_for(cmd.stx().as_obj()))
@@ -143,7 +142,7 @@ fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Arc<Recording>> {
 
 /// Whether a command's frame was collected but has not settled yet.
 fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
-    crate::reuse::batch::with_stash(|stash| {
+    with_stash(|stash| {
         stash
             .iter()
             .any(|c| c.is_for(cmd.stx().as_obj()) && !c.settled())
@@ -155,7 +154,7 @@ fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
 /// for the commands that are that version's own. A command whose frame a task still holds (a kernel
 /// check, a linter ending after the report) is waited for, up to 300 ms. Commands without one are
 /// left out, and an edit whose decision needs them declines.
-pub(crate) fn keep(
+fn keep(
     file_map: &lean_types::lean::data::position::FileMap,
     snap: &HeaderParsedSnapshot,
     version: u64,
@@ -221,7 +220,7 @@ pub(crate) fn keep(
     // settled frames otherwise (their recordings are kept) and every frame no snapshot holds the
     // syntax of any more (a cancelled version's).
     let last = f.latest.load(Ordering::Relaxed) <= version;
-    crate::reuse::batch::with_stash(|stash| {
+    with_stash(|stash| {
         stash.retain(|c| {
             let mine = || cmds.cmds.iter().any(|cmd| c.is_for(cmd.stx().as_obj()));
             !c.orphaned() && !(last && c.settled() && mine())
@@ -246,7 +245,7 @@ pub(crate) fn keep(
 /// kept: when the later commands read nothing the edited ones changed, the processor takes them
 /// from the kept version, moved onto the new text, instead of elaborating them again. What it
 /// goes by, which the fast decision ([`start`]) does too.
-pub(crate) fn arm_splice(
+fn arm_splice(
     new_file_map: &lean_types::lean::data::position::FileMap,
     version: u64,
 ) -> Option<Against> {
@@ -262,16 +261,16 @@ pub(crate) fn arm_splice(
     // The kept version's text again: the version in between, which ended too early to be kept, had another one where it
     // differs from this one. There the processor elaborates anew, since it goes on from that version.
     let undone = || {
-        let e = fast::edit(&before, text)?;
+        let e = edit(&before, text)?;
         let (start, end) = (e.start, e.new_end);
-        Some(fast::Edit {
+        Some(Edit {
             start,
             old_end: end,
             new_end: end,
         })
     };
-    let edit = fast::edit(&k.text, text).or_else(undone)?;
-    crate::reuse::batch::arm_kept(
+    let edit = edit(&k.text, text).or_else(undone)?;
+    crate::splice::arm_kept(
         k.snap.get(),
         [k.file_map.get(), new_file_map],
         k.recs.clone(),
@@ -282,7 +281,7 @@ pub(crate) fn arm_splice(
 }
 
 /// A fast decision's result.
-pub(crate) enum Outcome {
+enum Outcome {
     /// The later commands' diagnostics from the kept version, moved; where those commands start
     /// in the new text.
     Splice {
@@ -298,7 +297,7 @@ pub(crate) enum Outcome {
 }
 
 /// What a version is made of: its own commands down to an edit's end, and the kept version's below. (The header names nothing.)
-pub(crate) struct OfBoth {
+struct OfBoth {
     own: Shared<LArray<CommandParsedSnapshot>>,
     kept: Arc<Kept>,
     below: Shared<LArray<CommandParsedSnapshot>>,
@@ -317,7 +316,7 @@ impl OfBoth {
             let mut trees = Vec::new();
             for c in cmds.iter() {
                 let alone = c.clone().with_next_cmd_snap_q(LOption::none());
-                let all = crate::elab::language::basic::get_all(rl::command_tree(&alone));
+                let all = slean_lean::elab::language::basic::get_all(rl::command_tree(&alone));
                 trees.extend(all.iter().filter_map(|s| s.info_tree_q().get().cloned()));
             }
             LArray::from_vec(trees)
@@ -344,11 +343,11 @@ impl OfBoth {
 }
 
 /// A version's fast decision, made on a task of its own.
-pub(crate) struct Pending {
+struct Pending {
     slot: Arc<Mutex<Option<Outcome>>>,
     _task: Shared<lean_types::lean::server::server_task::ServerTask<Obj>>,
     /// The version it's about.
-    version: Arc<Version>,
+    version: Arc<early::Version>,
     /// When the decision started, and how long it took (once made).
     started: Instant,
     decided_in: Arc<Mutex<Option<Duration>>>,
@@ -356,7 +355,7 @@ pub(crate) struct Pending {
 
 impl Pending {
     /// The decision once made (taken: `None` after it).
-    pub(crate) fn take(&self) -> Option<Outcome> {
+    fn take(&self) -> Option<Outcome> {
         self.slot.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
 
@@ -368,7 +367,7 @@ impl Pending {
 
 /// Starts the fast decision for a new version (`new_snap` processing `new_text`), if the fast path is on and there is a
 /// version to compare it with ([`arm_splice`]).
-pub(crate) fn start(
+fn start(
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
@@ -383,7 +382,7 @@ pub(crate) fn start(
     };
     // Versions that never report to the end leave their frames in the stash: keep the latest.
     let cap = (4 * kept.recs.len()).max(2000);
-    crate::reuse::batch::with_stash(|stash| {
+    with_stash(|stash| {
         if stash.len() > cap {
             let extra = stash.len() - cap;
             stash.drain(..extra);
@@ -398,7 +397,7 @@ pub(crate) fn start(
     let new_text = new_text.to_string();
     let new_snap = Shared::new(new_snap.clone());
     let opts = Shared::new(opts.clone());
-    let act = crate::server::support::closure_fn(1, move |_| {
+    let act = Closure::from_fn(1, move |_| {
         let outcome = decide(
             (&kept, edit),
             &new_text,
@@ -411,11 +410,11 @@ pub(crate) fn start(
         *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
         Obj::boxed(0)
     });
-    let task = crate::server::server::server_task::base_io_as_task(act.into_obj());
+    let task = slean_lean::server::server::server_task::base_io_as_task(act.into_obj());
     Some(Pending {
         slot,
         _task: Shared::new(task),
-        version: version(),
+        version: early::version(),
         started,
         decided_in,
     })
@@ -424,7 +423,7 @@ pub(crate) fn start(
 /// The decision (spec 031 FR99's, on the worker's two versions): `Splice` when the edit's later
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
-    (old, e): (&Arc<Kept>, fast::Edit),
+    (old, e): (&Arc<Kept>, Edit),
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
@@ -467,7 +466,7 @@ fn decide(
     if k < edited || !ends_at_cut {
         return Err("the edit moved a command boundary".into());
     }
-    if !crate::reuse::left::parses_alike([oc.parser_before(j), nc.parser_before(k)]) {
+    if !crate::left::parses_alike([oc.parser_before(j), nc.parser_before(k)]) {
         return Err(rl::PARSED_OTHERWISE.into());
     }
     let i = oc.begin(nc.cmds.iter().map(|c| c.stx())).min(edited);
@@ -594,12 +593,12 @@ fn decide(
 }
 
 /// The interactive diagnostics a reported node memorized, if any.
-pub(crate) fn memorized(
+fn memorized(
     diagnostics: &lean_types::lean::language::basic::Diagnostics,
 ) -> Option<LArray<InteractiveDiagnostic>> {
     use lean_types::lean::language::basic::DiagnosticsApi;
     let type_name =
-        crate::lean_globals::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
+        slean_lean::lean_globals::lean::server::file_worker::INST_TYPE_NAME_MEMORIZED_INTERACTIVE_DIAGNOSTICS
             .get()
             .clone();
     diagnostics.interactive_diags_ref_q().get().and_then(|r| {
@@ -622,7 +621,7 @@ pub(crate) fn memorized(
 /// `d` with its message's text alone, for an infoview that asks before the full run is done. What a message of the kept version holds beside
 /// that, a suggestion that a click writes or what a name in it leads to, knows the places of that version's text.
 fn text_alone(d: &InteractiveDiagnostic) -> InteractiveDiagnostic {
-    use crate::server::widget::interactive_diagnostic as shown;
+    use slean_lean::server::widget::interactive_diagnostic as shown;
     let text = shown::interactive_diagnostic_to_diagnostic_pretty_tt(d.message().clone());
     d.clone().with_message(TaggedText::text(text))
 }
@@ -637,7 +636,7 @@ fn moved_diagnostics(
 ) -> Result<(), String> {
     use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
     let diagnostics = t.element().diagnostics();
-    if crate::data::vocab::message::has_unreported(diagnostics.msg_log()) {
+    if slean_lean::data::vocab::message::has_unreported(diagnostics.msg_log()) {
         let diags = memorized(diagnostics).ok_or("a later command's diagnostics are not known")?;
         let moved = |r: &Range| {
             let why = "a later diagnostic is outside its command's own lines";
@@ -671,27 +670,26 @@ fn log(doc: &EditableDocumentCore, what: &str) {
 /// The diagnostics as the client receives them, one JSON string each, sorted (the reporter
 /// appends a version's diagnostics in the order its tasks finish).
 fn json_set(meta: &DocumentMeta, diags: &[InteractiveDiagnostic]) -> Vec<String> {
-    use crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
+    use slean_lean::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
     let plain = diags.iter().cloned();
     let plain = plain.map(interactive_diagnostic_to_diagnostic);
-    let n = crate::server::server::utils::mk_publish_diagnostics_notification(
+    let n = slean_lean::server::server::utils::mk_publish_diagnostics_notification(
         meta.clone(),
         LArray::from_vec(plain.collect()),
         LOption::none(),
     );
     let to_json =
-        crate::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
+        slean_lean::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
             .get()
             .clone();
     use lean_types::lean::data::json::basic::{Json, JsonView};
     let j = Json::from_obj(
-        lean_obj::closure::Closure::from_obj(to_json.into_obj())
-            .into_apply1(n.param().clone().into_obj()),
+        Closure::from_obj(to_json.into_obj()).into_apply1(n.param().clone().into_obj()),
     );
-    let all = crate::data::data::json::get_obj_val_d(j, &LString::new("diagnostics"));
+    let all = slean_lean::data::data::json::get_obj_val_d(j, &LString::new("diagnostics"));
     let mut out: Vec<String> = match all.view() {
         JsonView::Arr { elems } => {
-            let text = |d: &Json| crate::data::data::json::compress(d.clone());
+            let text = |d: &Json| slean_lean::data::data::json::compress(d.clone());
             elems.iter().map(|d| text(d).as_str().to_owned()).collect()
         }
         _ => Vec::new(),
@@ -701,16 +699,16 @@ fn json_set(meta: &DocumentMeta, diags: &[InteractiveDiagnostic]) -> Vec<String>
 }
 
 /// The reporter's side of a version's fast decision.
-pub(crate) struct Reporting {
+struct Reporting {
     pending: Pending,
     outcome: Option<Outcome>,
     /// The full run's own messages, once the fast report has gone out: until this run ends, the document has those that the report told.
-    pub(super) own: Option<Vec<InteractiveDiagnostic>>,
+    own: Option<Vec<InteractiveDiagnostic>>,
     done: bool,
 }
 
 impl Reporting {
-    pub(crate) fn new(pending: Pending) -> Self {
+    fn new(pending: Pending) -> Self {
         Reporting {
             pending,
             outcome: None,
@@ -719,22 +717,39 @@ impl Reporting {
         }
     }
 
-    /// What the reporter waits for besides the elaboration, which may take long: the decision.
-    pub(crate) fn awaits(&self) -> Option<lean_types::Task<Obj>> {
+    /// Sends the watchdog the version's references, in the place of the pieces that went out before the fast report did. Where they can't be told
+    /// yet, the full run's follow the announcement.
+    fn send_refs(&mut self, ctx: &WorkerContext, doc: &EditableDocumentCore) {
+        let of_both = match &mut self.outcome {
+            Some(Outcome::Splice { refs, .. }) => refs.take(),
+            _ => None,
+        };
+        let Some(refs) = of_both.and_then(|both| both.references(doc.meta())) else {
+            log(doc, "the references wait for the full run");
+            return;
+        };
+        let n = worker::whole_refs_notification(refs);
+        worker::send_out(
+            ctx,
+            worker::output_message_of_msg(worker::ilean_info_msg(&n)),
+        );
+    }
+}
+
+impl early::Report for Reporting {
+    fn awaits(&self) -> Option<lean_types::Task<Obj>> {
         (!self.done && self.outcome.is_none()).then(|| self.pending.task())
     }
 
-    /// Whether the fast report went out: the reporter then publishes nothing and reports no
-    /// progress until the full run ends.
-    pub(crate) fn quiet(&self) -> bool {
+    fn own(&mut self) -> Option<&mut Vec<InteractiveDiagnostic>> {
+        self.own.as_mut()
+    }
+
+    fn is_out(&self) -> bool {
         self.own.is_some()
     }
 
-    /// Publishes the fast report, with the file processed, once the decision allows it and the
-    /// reporter has reported every node before the later commands (no task it waits for starts
-    /// before them; `pending_starts` are those tasks' reported starts, `None` for a task reported
-    /// without a range).
-    pub(crate) fn poll(
+    fn poll(
         &mut self,
         ctx: &WorkerContext,
         doc: &EditableDocumentCore,
@@ -777,16 +792,17 @@ impl Reporting {
             let above = own.iter().filter(above);
             above.chain(later.get().iter()).cloned().collect()
         };
-        self.own = Some(super::utils::replace_diagnostics(doc, told));
-        super::publish_diagnostics(ctx.clone(), doc.clone());
+        self.own = Some(replace_diagnostics(doc, told));
+        worker::publish_diagnostics(ctx.clone(), doc.clone());
         // Making the references takes a time that grows with the file: they're announced, and who asks for places meanwhile waits for them.
-        super::report_refs_to_come(ctx, doc);
-        let done = crate::server::server::utils::mk_file_progress_done_notification(doc.meta());
-        super::send_out(
+        worker::report_refs_to_come(ctx, doc);
+        let done =
+            slean_lean::server::server::utils::mk_file_progress_done_notification(doc.meta());
+        worker::send_out(
             ctx,
-            super::output_message_of_msg(super::notification_msg(
+            worker::output_message_of_msg(worker::notification_msg(
                 &done,
-                crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
+                slean_lean::lean_globals::lean::data::lsp::extra::INST_TO_JSON_LEAN_FILE_PROGRESS_PARAMS
                     .get()
                     .clone()
                     .into_obj(),
@@ -811,25 +827,10 @@ impl Reporting {
         self.send_refs(ctx, doc);
     }
 
-    /// Sends the watchdog the version's references, in the place of the pieces that went out before the fast report did. Where they can't be told
-    /// yet, the full run's follow the announcement.
-    fn send_refs(&mut self, ctx: &WorkerContext, doc: &EditableDocumentCore) {
-        let of_both = match &mut self.outcome {
-            Some(Outcome::Splice { refs, .. }) => refs.take(),
-            _ => None,
-        };
-        let Some(refs) = of_both.and_then(|both| both.references(doc.meta())) else {
-            log(doc, "the references wait for the full run");
-            return;
-        };
-        let n = super::whole_refs_notification(refs);
-        super::send_out(ctx, super::output_message_of_msg(super::ilean_info_msg(&n)));
-    }
-
     /// After the full run: the next publish sends every diagnostic (the fast report was not
     /// counted in the document's incremental state), and a difference between the full run's
     /// diagnostics and the fast report's turns the fast path off.
-    pub(crate) fn finish(&self, doc: &EditableDocumentCore) {
+    fn finish(&self, doc: &EditableDocumentCore) {
         self.pending.version.is_done();
         let Some(own) = &self.own else {
             match &self.outcome {
@@ -842,7 +843,7 @@ impl Reporting {
             }
             return;
         };
-        let told = super::utils::replace_diagnostics(doc, |_| own.clone());
+        let told = replace_diagnostics(doc, |_| own.clone());
         let [fast, full] = [&told, own].map(|diags| json_set(doc.meta(), diags));
         if full != fast {
             // The first diagnostics only one side has, to tell the contradiction apart.

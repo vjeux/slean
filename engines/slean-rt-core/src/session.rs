@@ -243,7 +243,7 @@ impl Dir {
     }
 }
 
-/// What runs of a session's work (spec 044 FR39): the four below, and [`A_TASK`] for each of its tasks that's queued or runs. One that waits for another task or for a promise
+/// What runs of a session's work (spec 044 FR39): the five below, and [`A_TASK`] for each of its tasks that's queued or runs. One that waits for another task or for a promise
 /// isn't counted: nothing of it runs, and nothing may ever let it run. All of it is one word, on a line of the processors' caches of its own: many threads run a module's tasks at
 /// once, and each task changes it twice. (proofs/LifeInOneWord.lean)
 #[derive(Default)]
@@ -257,7 +257,9 @@ const RUNS_ON: u64 = 2;
 const DONE: u64 = 4;
 /// spec 010 FR91: the system has refused a thread for something of it since somebody last did what nobody comes for ([`Session::wait_idle`]).
 const REFUSED: u64 = 8;
-const A_TASK: u64 = 16;
+/// It had ended and nothing of it ran any more: so nothing of it ever does ([`Session::release`]). What the word counts from then on says nothing.
+const OVER: u64 = 16;
+const A_TASK: u64 = 32;
 
 impl Life {
     fn is(&self) -> u64 {
@@ -661,13 +663,19 @@ impl Session {
         Some((was / A_TASK) as usize)
     }
 
-    /// One of the session's tasks can run now.
-    pub(crate) fn task_queued(&self) {
+    /// One of the session's tasks can run now. Whether it may: once the session is over ([`Session::release`]) none does, and this one isn't counted.
+    #[must_use]
+    pub(crate) fn task_queued(&self) -> bool {
         let was = self.life.0.fetch_add(A_TASK, Ordering::SeqCst);
+        if was & OVER != 0 {
+            self.life.0.fetch_sub(A_TASK, Ordering::SeqCst);
+            return false;
+        }
         if was & ENDED != 0 {
             // (each says it, not the first one alone: another one's word may still be on its way, and nobody may wait for this task)
             self.says_what_is_left();
         }
+        true
     }
 
     /// One of the session's tasks ran, or never will: whether the session ended, it was the last, and
@@ -688,7 +696,7 @@ impl Session {
         {
             let mut is_counted = lock(&self.is_left_over);
             let life = self.life.is();
-            let counts = life & ENDED != 0 && life >= A_TASK;
+            let counts = life & (ENDED | OVER) == ENDED && life >= A_TASK;
             match (std::mem::replace(&mut *is_counted, counts), counts) {
                 (false, true) => _ = LEFT_OVER.fetch_add(1, Ordering::AcqRel),
                 (true, false) => _ = LEFT_OVER.fetch_sub(1, Ordering::AcqRel),
@@ -728,7 +736,7 @@ impl Session {
     /// Whether nothing of the session runs, once it ended: it can let go of what it holds.
     pub(crate) fn all_over(&self) -> bool {
         let life = self.life.is();
-        life < A_TASK && life & RUNS_ON == 0 && !self.stop.stuck()
+        life & OVER != 0 || life < A_TASK && life & RUNS_ON == 0 && !self.stop.stuck()
     }
 
     /// Whether something of the session still runs though it has ended, a task or the thread that ran it, or stays where it is for good. (For who has the session, or finds that nobody has it any more: then nothing does.)
@@ -744,32 +752,49 @@ impl Session {
 
     /// Whether any of the session's tasks is queued or runs.
     pub(crate) fn active(&self) -> bool {
-        self.life.is() >= A_TASK
+        let life = self.life.is();
+        life & OVER == 0 && life >= A_TASK
     }
 
-    /// spec 044 FR39: the session ended and nothing of it runs any more: its tasks that wait never run
+    /// spec 044 FR39: the session ended and nothing of it runs any more, as whoever calls this was told: from now on it's over, its tasks that wait never run
     /// ([`crate::task::abandon_tasks`]), and it lets go of what it holds, with them the promises they
     /// wait for. Called without a lock of the task manager's. That's a module's whole environment, and freed by others
     /// (FR47): the module's answer waits for this.
     pub(crate) fn release(self: &Arc<Self>) {
-        if let Some(of_tasks) = crate::task::abandon_tasks(self) {
-            let workers = lock(&self.ran_on).clone();
-            let left = Left {
-                workers: workers.clone(),
-                ..self.let_go(of_tasks)
-            };
-            // spec 044 FR58: it's freed once its workers have let go of what they remember of it
-            let share = lock(&self.share).0.take();
-            match &share {
-                Some(share) => {
-                    share.takes(left);
-                    share.ends();
-                }
-                None => crate::ended::keep(left),
-            }
-            // (what a desks' thread remembers of it went as that last lay down or began something of another run)
-            crate::task::tell_workers(&workers.of_tasks, crate::task::FORGETS);
+        // (since then somebody may have let one of its tasks run: that one's end comes back here. So it's asked in the step that says it, which one alone takes)
+        let is_over = |life| life < A_TASK && life & (ENDED | RUNS_ON | OVER) == ENDED;
+        let was = self.life.changes(|life| match is_over(life) {
+            true => life | OVER,
+            false => life,
+        });
+        if !is_over(was) {
+            return;
         }
+        let of_tasks = crate::task::abandon_tasks(self);
+        let workers = lock(&self.ran_on).clone();
+        let left = Left {
+            workers: workers.clone(),
+            ..self.let_go(of_tasks)
+        };
+        // spec 044 FR58: it's freed once its workers have let go of what they remember of it
+        let share = lock(&self.share).0.take();
+        match &share {
+            Some(share) => {
+                share.takes(left);
+                share.ends();
+            }
+            None => crate::ended::keep(left),
+        }
+        // (what a desks' thread remembers of it went as that last lay down or began something of another run)
+        crate::task::tell_workers(&workers.of_tasks, crate::task::FORGETS);
+    }
+
+    /// What tasks of the session held that never run, since it's over: freed as all that it held is.
+    pub(crate) fn lets_go_of(&self, of_tasks: Vec<usize>) {
+        crate::ended::keep(Left {
+            objects: vec![Kept::since(self.since, Objects(of_tasks))],
+            ..Left::default()
+        });
     }
 
     /// The session's own cells, the objects handed to it ([`hold`]) and its streams, which it holds no more, and `of_tasks`, what its tasks held.
@@ -1164,8 +1189,8 @@ impl desks::Runs for Work {
     }
 
     // (as one of its tasks: the session keeps what it holds until all of them are over)
-    fn is_begun(&self) {
-        self.0.task_queued();
+    fn is_begun(&self) -> bool {
+        self.0.task_queued()
     }
 
     fn is_done(&self) {
@@ -1263,15 +1288,6 @@ pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
         return r;
     }
     cell_of_global(r)
-}
-
-/// Whether `r` is a global cell: one the builtin initializers made (spec 044 FR2).
-///
-/// # Safety
-/// `r` is a live reference cell.
-pub(crate) unsafe fn is_global_cell(r: *mut lean_object) -> bool {
-    // SAFETY: a live cell (the caller's contract).
-    unsafe { crate::cell_reads::marks(r) }.load(Ordering::Relaxed) & GLOBAL_CELL != 0
 }
 
 /// spec 044 FR60: the thunk that whoever asks for the value of `t` uses: `t` itself, unless it is one that was there before the sessions and had no value then, and a session is
@@ -1635,21 +1651,21 @@ pub(crate) fn of_task(task: usize) -> Option<Arc<Session>> {
         .and_then(|m| m.get(&task).cloned())
 }
 
-/// The unfinished tasks created in `s`, which carry it no more.
-pub(crate) fn take_tasks(s: &Arc<Session>) -> Vec<usize> {
-    let mut tasks = Vec::new();
-    for shard in &TASKS {
-        if let Some(m) = lock(shard).as_mut() {
-            m.retain(|&t, of| {
-                let its = Arc::ptr_eq(of, s);
-                if its {
-                    tasks.push(t);
-                }
-                !its
-            });
-        }
-    }
-    tasks
+/// The unfinished tasks created in `s`, as each was found there: any of them may end, die and be freed since.
+pub(crate) fn tasks_of(s: &Arc<Session>) -> Vec<usize> {
+    let of = |shard: &'static Mutex<Option<HashMap<usize, Arc<Session>>>>| {
+        let all = lock(shard);
+        let its = all.iter().flatten().filter(|(_, of)| Arc::ptr_eq(of, s));
+        its.map(|(&t, _)| t).collect::<Vec<usize>>()
+    };
+    TASKS.iter().flat_map(of).collect()
+}
+
+/// Whether an unfinished task created in `s` is at the address `task`.
+pub(crate) fn is_of(task: usize, s: &Arc<Session>) -> bool {
+    let all = lock(shard(task));
+    let its = all.as_ref().and_then(|m| m.get(&task));
+    its.is_some_and(|its| Arc::ptr_eq(its, s))
 }
 
 /// The closure of a task created in the session `s` ([`of_task`]) is about to run on this thread: binds the
@@ -1724,6 +1740,7 @@ fn a_desk_lets_go() {
     a_desk_leaves();
     // (what a deep piece used of the stack)
     crate::stack_overflow::give_back_stack();
+    crate::second_stack::give_back();
     crate::alloc::collect_all_free();
 }
 
@@ -2078,11 +2095,11 @@ mod tests {
             let go = std::sync::Barrier::new(5);
             slean_base::sync::scope(|scope| {
                 for _ in 0..4 {
-                    s.task_queued();
+                    assert!(s.task_queued());
                     scope.spawn(|| {
                         go.wait();
                         for _ in 0..20 {
-                            s.task_queued();
+                            assert!(s.task_queued());
                             assert!(!s.task_ran() && !has_let_go());
                         }
                         if s.task_ran() {

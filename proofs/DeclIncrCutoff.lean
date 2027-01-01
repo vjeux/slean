@@ -7,7 +7,7 @@ output.
 
 Models and formally proves the incremental elaboration cutoff, FR88 read-set soundness,
 cross-file `ImportDelta` / proof-body cutoff, and state-splicing invariants of:
-- `ports/slean-lean/src/reuse/fast.rs` (`ConstPart`, `Changed`, `conflict`, `edit`, `line_shift`)
+- `ports/slean-reuse/src/fast.rs` (`ConstPart`, `Changed`, `conflict`, `edit`, `line_shift`)
 - `ports/slean-reuse/src/splice.rs` (`try_splice`, `save_allowed`, FR3/FR4/FR5 state patching)
 
 ## Structure

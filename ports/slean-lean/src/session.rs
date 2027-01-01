@@ -136,10 +136,8 @@ pub fn reset_thread() {
     reset();
 }
 
-/// spec 044 FR58: what the kernel's checks keep on this thread for the next one.
-pub fn release_kernel_tables() {
-    slean_kernel_lean::nbe_bridge::release_thread_tables();
-}
+/// The kernel's: what its checks keep on this thread for the next one (spec 044 FR58), and an import that many files begin with (spec 014 FR118).
+pub use slean_kernel_lean::nbe_bridge::{reads_once_for_all, release_thread_tables};
 
 /// spec 044 FR47: what the kernel knows of the environments of sessions that have ended, once nobody else has these any more; and then their maps that nobody has read, or that are made by now.
 pub fn let_go_of_the_ended() {

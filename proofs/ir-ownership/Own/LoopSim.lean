@@ -21,11 +21,34 @@ theorem sameExpr_ap {c : Both} {ex f zs} (h : sameExpr c s ex (.ap f zs) = true)
   cases ex <;> simp only [sameExpr, Bool.false_eq_true] at h
   exact ⟨_, _, rfl⟩
 
+/-- What's known of calls in fewer than `N` steps: each is one of `P`'s; and one of a function without code does what that does in `Q`. -/
+structure CallsOk (P Q : Prog) (C : CallsDo) (N : Nat) : Prop where
+  is : ∀ {k f H vs r F top W}, k < N → (P.sig f).params.length = vs.length → Pre P H F top W (P.sig f).params vs → C k f H vs r → Old P 0 k (.call f H vs) r
+  extern : ∀ {k f H vs r}, k < N → Q.fns f = none → C k f H vs r → Run Q k (.call f H vs) r
+
+theorem CallsOk.mono {C : CallsDo} {N M} (h : CallsOk P Q C N) (hM : M ≤ N) : CallsOk P Q C M where
+  is hk := h.is (Nat.lt_of_lt_of_le hk hM)
+  extern hk := h.extern (Nat.lt_of_lt_of_le hk hM)
+
+/-- The calls of `Q` itself. -/
+theorem CallsOk.of {N} (h : ∀ k, k < N → ∀ f, CallOk P Q id f k) : CallsOk P Q (Calls Q) N where
+  is hk hl hpre hr := h _ hk _ hl hpre hr
+  extern _ _ hr := hr
+
+/-- Both call one function. -/
+theorem CallsOk.none {C : CallsDo} {N M f f' H vs r} (h : CallsOk P Q C N) (hM : M < N) (hf : Q.fns f = none) (hs : f' = f) (hr : C M f' H vs r) :
+    Run Q M (.call f' H vs) r := h.extern hM (by rw [hs]; exact hf) hr
+
+theorem sameName {c : Both} {x o f ys v o' f' zs s1} (h : sameStep c s (.vdecl x o (.call f ys)) (.vdecl v o' (.call f' zs)) = .ok s1) : f' = f := by
+  obtain ⟨_, _, _, h1, _⟩ := sameStep_let h
+  simp only [sameExpr, Bool.and_eq_true, beq_iff_eq] at h1
+  exact h1.1.1.symm
+
 /-- What a call by both does, from what is known of all calls in fewer steps. -/
-theorem same_call (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) {N}
-    (hcalls : ∀ k, k < N → ∀ h, CallOk P Q id h k) (hr : RelX P s H H' e e') {x o f ys v o' f' zs s1}
+theorem same_call (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) {C : CallsDo} {N}
+    (hcalls : CallsOk P Q C N) (hr : RelX P s H H' e e') {x o f ys v o' f' zs s1}
     (h : sameStep (bothFor me gr old new pl) s (.vdecl x o (.call f ys)) (.vdecl v o' (.call f' zs)) = .ok s1) :
-    o = o' ∧ ∀ {M r1}, M < N → Run Q M (.call f' H' (zs.map e'.arg)) r1 → r1 ≠ .bad ∧ ∃ m, M ≤ many * m + 0 ∧
+    o = o' ∧ ∀ {M r1}, M < N → C M f' H' (zs.map e'.arg) r1 → r1 ≠ .bad ∧ ∃ m, M ≤ many * m + 0 ∧
       (∀ r', r1 = r' → (∀ H1 u, r' ≠ .ok H1 u) → Run P m (.call f H (ys.map e.arg)) r') ∧
       ∀ H1' u, r1 = .ok H1' u → ∃ H1, Run P m (.call f H (ys.map e.arg)) (.ok H1 u) ∧
         ((isPtr u = true → o = true) → RelX P s1 H1 H1' (upd e x u) (upd e' v u)) := by
@@ -54,19 +77,19 @@ theorem same_call (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr o
     obtain ⟨_, k1, k2, k3, F1, top, W1, k4, k5, k6⟩ := sameCallAny hr h4 hsig h
     subst k1; subst k2
     rw [k3] at hrun
-    obtain ⟨m, h5, h6⟩ := hcalls M hM _ k4 k5 hrun
+    obtain ⟨m, h5, h6⟩ := hcalls.is hM k4 k5 hrun
     obtain ⟨h7, h8⟩ := safe hP h6 F1 top W1 k4 k5
     exact ⟨h7, m, h5, fun r' e1 _ => by rw [← e1]; exact h6, fun H1' u e1 => by subst e1; exact ⟨H1', h6, k6 H1' u (h8 H1' u rfl)⟩⟩
   · obtain ⟨g1, g2, g3⟩ := hc.unseeing f (by simpa [bothFor] using h4)
-    exact none (blindCall hw hP.world hsig hr (by simpa using h5) g1 g2 g3 h hrun).2 rfl
+    exact none (blindCall hw hP.world hsig hr (by simpa using h5) g1 g2 g3 h (hcalls.none hM g2 (sameName h) hrun)).2 rfl
   · obtain ⟨g1, g2, g3⟩ := hc.alone f (by simpa [bothFor] using h4)
-    exact none (sameCall hw hP.world hsig hr g1 g2 g3 h6 h5 h hrun).2 rfl
+    exact none (sameCall hw hP.world hsig hr g1 g2 g3 h6 h5 h (hcalls.none hM g2 (sameName h) hrun)).2 rfl
 
 /-- One step of both. -/
-theorem same_step (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) (hr : RelX P s H H' e e') {i j is js t u s1 r k N}
-    (hcalls : ∀ k, k < N + 1 → ∀ h, CallOk P Q id h k)
-    (h : sameStep (bothFor me gr old new pl) s i j = .ok s1) (hrun : Run Q N (.code new H' e' (j :: js) u) r)
-    (ih : ∀ M H1 e1 H1' e1', M ≤ N → RelX P s1 H1 H1' e1 e1' → Run Q M (.code new H1' e1' js u) r → Old P k M (.code old H1 e1 is t) r) :
+theorem same_step (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) {C : CallsDo} (hr : RelX P s H H' e e') {i j is js t u s1 r k N}
+    (hcalls : CallsOk P Q C (N + 1))
+    (h : sameStep (bothFor me gr old new pl) s i j = .ok s1) (hrun : Code Q C new N H' e' (j :: js) u r)
+    (ih : ∀ M H1 e1 H1' e1', M ≤ N → RelX P s1 H1 H1' e1 e1' → Code Q C new M H1' e1' js u r → Old P k M (.code old H1 e1 is t) r) :
     Old P k N (.code old H e (i :: is) t) r := by
   replace ih := fun {M} H1 e1 H1' e1' (hM : M ≤ N) => ih M H1 e1 H1' e1' hM
   have via : ∀ {M H1 e1}, Old P k M (.code old H1 e1 is t) r → (∀ m, Run P m (.code old H1 e1 is t) r → Run P m (.code old H e (i :: is) t) r) →
@@ -240,19 +263,19 @@ theorem same_step (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr o
 
 /-- **Every run of the new code is one of the old**, from a state the check tells of: it does the same and leaves the same, in at least
 one step for `many` of the new code's, so that a run without an end is one of the old code's too. -/
-theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) (N) (hcalls : ∀ k, k < N → ∀ h, CallOk P Q id h k) :
-    ∀ K, K < N → OldHas P Q me gr old new pl K := by
+theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new pl) {C : CallsDo} (N) (hcalls : CallsOk P Q C N) :
+    ∀ K, K < N → OldHas P Q C me gr old new pl K := by
   have hnew : new.sig = old.sig := hc.parts.1.1
   intro K
   induction K using Nat.strongRecOn with
   | ind K ih =>
     intro hK fuel
-    have ih : ∀ M, M < K → OldHas P Q me gr old new pl M := fun M hM => ih M hM (Nat.lt_trans hM hK)
+    have ih : ∀ M, M < K → OldHas P Q C me gr old new pl M := fun M hM => ih M hM (Nat.lt_trans hM hK)
     -- the check has gone on by a step, the new code may have, too
     have key : ∀ n, (∀ m, m < n → ∀ M, M ≤ K → ∀ s is t js u H H' e e' r, both (bothFor me gr old new pl) m s is t js u = .ok () →
-        RelX P s H H' e e' → Run Q M (.code new H' e' js u) r → Old P m M (.code old H e is t) r) →
+        RelX P s H H' e e' → Code Q C new M H' e' js u r → Old P m M (.code old H e is t) r) →
         ∀ M, M ≤ K → ∀ s is t js u H H' e e' r, both (bothFor me gr old new pl) n s is t js u = .ok () →
-        RelX P s H H' e e' → Run Q M (.code new H' e' js u) r → Old P n M (.code old H e is t) r := by
+        RelX P s H H' e e' → Code Q C new M H' e' js u r → Old P n M (.code old H e is t) r := by
       intro fuel ihf M hM s is t js u H H' e e' r h hr hrun
       cases fuel with
       | zero => simp [both] at h
@@ -271,7 +294,7 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
         cases hrun with
         | stop => exact stopped
         | lost hl => exact absurd k5 (hl b' k3)
-        | @jmp M' _ _ _ _ _ _ _ hb' _ hr1 =>
+        | @jmp M' _ _ _ _ _ _ hb' _ hr1 =>
           have k3 : (blocksB new.body).find? (·.j == l) = some b' := k3
           rw [hb'] at k3; cases k3
           obtain ⟨m, h1, h2⟩ := ih _ (Nat.lt_of_succ_le hM) _ _ _ _ _ _ _ _ _ _ _ k9 k6 hr1
@@ -333,7 +356,7 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
             obtain ⟨_, h2, h3⟩ := bind_ok h
             rw [e1] at hrun
             have go : ∀ {s2 N}, both (bothFor me gr old new pl) n s2 is t js.tail u = .ok () → N ≤ K →
-                RelX P s2 H H' e (upd e' v (.imm n')) → Run Q N (.code new H' (upd e' v (.imm n')) js.tail u) r →
+                RelX P s2 H H' e (upd e' v (.imm n')) → Code Q C new N H' (upd e' v (.imm n')) js.tail u r →
                 Old P (n + 1) N (.code old H e is t) r := fun h4 h5 h6 h7 =>
               (ihf n (Nat.lt_succ_self n) _ h5 _ _ _ _ _ _ _ _ _ _ h4 h6 h7).more (Nat.le_succ n)
             cases hrun with
@@ -378,7 +401,7 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
           · split at h
             · -- a step of both
               obtain ⟨s1, h1, h⟩ := bind_ok h
-              exact (same_step hP hw hc hr (fun k hk => hcalls k (by omega)) h1 hrun fun M1 H1 e1 H1' e1' hM1 h2 h3 =>
+              exact (same_step hP hw hc hr (hcalls.mono (by omega)) h1 hrun fun M1 H1 e1 H1' e1' hM1 h2 h3 =>
                 ihf n (Nat.lt_succ_self n) M1 (Nat.le_trans hM1 hM) _ _ _ _ _ _ _ _ _ _ h h2 h3).more (Nat.le_succ n)
             · -- ends
               split at h
@@ -423,7 +446,7 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
                     subst e1
                     obtain ⟨m', h13, h14⟩ := ihf m (Nat.lt_succ_of_lt hm) M hM _ _ _ _ _ _ _ _ _ _ h12 (enter_both hr s1 (enter_len h9) h11) hrun
                     exact ⟨m', by omega, .caseCtor h7 h8 h14⟩
-                  | @caseDefault _ _ _ _ _ _ t' _ _ _ h4 h5 hrun =>
+                  | @caseDefault _ _ _ _ _ t' _ _ _ h4 h5 hrun =>
                     obtain ⟨h6, h7⟩ := ht h4
                     obtain ⟨b, h8, m, o, hm, h9, h10⟩ := (bothA_ok _ h h2).2.2 _ h5
                     have hn : t'.1 ∉ named as := fun hn => by
@@ -445,7 +468,7 @@ theorem has (hP : ProgOk P) (hw : SameWorld P Q) (hc : Changed P Q me gr old new
             · cases h
     intro s is t js u H H' e e' r h hr hrun
     have all : ∀ n M, M ≤ K → ∀ s is t js u H H' e e' r, both (bothFor me gr old new pl) n s is t js u = .ok () →
-        RelX P s H H' e e' → Run Q M (.code new H' e' js u) r → Old P n M (.code old H e is t) r := by
+        RelX P s H H' e e' → Code Q C new M H' e' js u r → Old P n M (.code old H e is t) r := by
       intro n
       induction n using Nat.strongRecOn with
       | ind n ihn => exact key n ihn

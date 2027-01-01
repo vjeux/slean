@@ -397,9 +397,11 @@ fn what_may_have_broken_the_process_ends_it() {
         }
         "machine" => {
             let _taken = memory::refuse(1 << 16);
-            // SAFETY: a block of 1 MiB at a time, until the system refuses one.
+            // SAFETY: a block at a time, until the system refuses one.
             loop {
-                unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
+                unsafe {
+                    std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(memory::A_BLOCK))
+                };
             }
         }
         how => unreachable!("{how}"),
@@ -1035,7 +1037,9 @@ static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc
 /// spec 044 FR10: a session stopped at any instruction leaves the others right. 300 sessions that do
 /// nothing but allocate and free are stopped by a signal at a random moment, most of them inside
 /// the allocator, while 8 others allocate, lend each other blocks to free and check every block they
-/// free; then a session allocates 1 GiB. Nobody adopts a heap a stopped thread left.
+/// free; then a session allocates 1 GiB. Nobody adopts a heap a stopped thread left. (One that's inside
+/// the C library just then goes on, and is stopped a moment later: there the process would end,
+/// `slean_rt_core::stop`.)
 #[test]
 fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
     if case().is_none() {

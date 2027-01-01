@@ -9,4 +9,4 @@ name-of-text	ports/slean-lean/src/parser/safe/doc_grammar.rs	1
 number-cut	ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	1
 number-cut	ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	1
 number-zero	ports/slean-reuse/src/proofs.rs	1
-number-zero	ports/slean-lean/src/reuse/lean.rs	1
+number-zero	ports/slean-reuse/src/lean.rs	1

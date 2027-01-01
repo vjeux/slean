@@ -2483,7 +2483,7 @@ fn mk_try_eval_suggest_stx_unsafe(
     for entry in user_entries.iter() {
         let r = (|| -> MetaResult<Vec<TSyntax>> {
             // `evalConst TrySuggestionGenerator entry.name`
-            let generator = crate::core::rt::monad_env::eval_const(m, entry.name(), true)?;
+            let generator = crate::core::rt::monad_env::eval_const(m, entry.name(), None, true)?;
             let generator = lean_obj::closure::Closure::from_obj(generator);
             let suggestions = generator
                 .into_call(

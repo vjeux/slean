@@ -1202,6 +1202,7 @@ dependencies = [
  "slean-ir",
  "slean-lean",
  "slean-lean-capi",
+ "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
  "slean-os",
@@ -1490,6 +1491,8 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-base",
+ "slean-cadical",
+ "slean-frontend",
  "slean-init",
  "slean-kernel-lean",
  "slean-lean",
@@ -1499,6 +1502,7 @@ dependencies = [
  "slean-pack",
  "slean-record",
  "slean-rt",
+ "slean-rt-core",
 ]
 
 [[package]]

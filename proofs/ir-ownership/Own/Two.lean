@@ -57,6 +57,59 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | isSharedDead a b => exact .isSharedDead a b
   | isSharedImm a => exact .isSharedImm a
 
+
+/-- The same code in another program of the same world, whose calls do what these do: those that it makes, in no more steps than itself. -/
+theorem Code.mono (hw : SameWorld P Q) {C D : CallsDo} {fn : Fn} {N} (hD : ∀ {k f H vs r}, k ≤ N → C k f H vs r → D k f H vs r) {n H e is t r} (h : Code Q C fn n H e is t r) :
+    n ≤ N → Code P D fn n H e is t r := by
+  have ha : Q.apply = P.apply := by rw [hw]
+  induction h with
+  | stop => exact fun _ => .stop
+  | bad h => exact fun _ => .bad (eval_world hw h)
+  | confused h => exact fun _ => .confused (eval_world hw h)
+  | bind h1 h2 _ ih => exact fun hn => .bind (eval_world hw h1) h2 (ih hn)
+  | callBad h => exact fun hn => .callBad (hD hn h)
+  | callConfused h => exact fun hn => .callConfused (hD hn h)
+  | callMore h => exact fun hn => .callMore (hD hn h)
+  | call h1 h2 _ ih => exact fun hn => .call (hD (Nat.le_trans (Nat.le_add_right ..) hn) h1) h2 (ih (Nat.le_trans (Nat.le_add_left ..) hn))
+  | callMistyped h1 h2 => exact fun hn => .callMistyped (hD hn h1) h2
+  | apply h1 h2 _ ih => exact fun hn => .apply (ha ▸ h1) h2 (ih hn)
+  | applyDangling h1 h2 => exact fun _ => .applyDangling h1 h2
+  | applyMistyped h1 h2 => exact fun _ => .applyMistyped (ha ▸ h1) h2
+  | mistyped h1 h2 => exact fun _ => .mistyped (eval_world hw h1) h2
+  | jdecl _ ih => exact fun hn => .jdecl (ih hn)
+  | set h1 h2 h3 h4 _ ih => exact fun hn => .set h1 h2 h3 h4 (ih hn)
+  | setBad h1 h2 => exact fun _ => .setBad h1 h2
+  | setConfused h1 => exact fun _ => .setConfused h1
+  | setTag h1 h2 h3 _ ih => exact fun hn => .setTag h1 h2 h3 (ih hn)
+  | setTagBad h1 h2 => exact fun _ => .setTagBad h1 h2
+  | setTagImm h1 => exact fun _ => .setTagImm h1
+  | sset h1 h2 h3 h4 h5 _ ih => exact fun hn => .sset h1 h2 h3 h4 h5 (ih hn)
+  | ssetBad h1 h2 => exact fun _ => .ssetBad h1 h2
+  | ssetConfused h1 => exact fun _ => .ssetConfused h1
+  | ssetImm h1 => exact fun _ => .ssetImm h1
+  | incImm h1 _ ih => exact fun hn => .incImm h1 (ih hn)
+  | incPers h1 h2 h3 _ ih => exact fun hn => .incPers h1 h2 h3 (ih hn)
+  | inc h1 h2 h3 _ ih => exact fun hn => .inc h1 h2 h3 (ih hn)
+  | incBad h1 h2 => exact fun _ => .incBad h1 h2
+  | dec h1 _ ih => exact fun hn => .dec h1 (ih hn)
+  | decBad h1 => exact fun _ => .decBad h1
+  | delImm h1 _ ih => exact fun hn => .delImm h1 (ih hn)
+  | del h1 h2 h3 _ ih => exact fun hn => .del h1 h2 h3 (ih hn)
+  | delBad h1 h2 => exact fun _ => .delBad h1 h2
+  | ret h1 => exact fun _ => .ret h1
+  | retConfused h1 h2 => exact fun _ => .retConfused h1 h2
+  | unreachable => exact fun _ => .unreachable
+  | jmp h1 h2 _ ih => exact fun hn => .jmp h1 h2 (ih (Nat.le_of_succ_le hn))
+  | lost h1 => exact fun _ => .lost h1
+  | caseBad h1 h2 => exact fun _ => .caseBad h1 h2
+  | caseCtor h1 h2 _ ih => exact fun hn => .caseCtor h1 h2 (ih hn)
+  | caseDefault h1 h2 _ ih => exact fun hn => .caseDefault h1 h2 (ih hn)
+  | caseNone h1 h2 => exact fun _ => .caseNone h1 h2
+  | caseKind h1 h2 h3 => exact fun _ => .caseKind h1 h2 h3
+
+theorem Run.within {P : Prog} {n N g H e is t r} (h : Run P n (.code g H e is t) r) (hn : n ≤ N) :
+    Code P (fun k f H vs r => k ≤ N ∧ Run P k (.call f H vs) r) g n H e is t r := (h.code rfl).mono (P := P) (Q := P) rfl (fun hk hr => ⟨hk, hr⟩) hn
+
 end
 
 /-! ## Heaps -/

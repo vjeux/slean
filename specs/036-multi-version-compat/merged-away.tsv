@@ -1,4 +1,3 @@
-before	3c8a045872864b83d18ba0d780c9b36e596c138e
-engines/slean-kernel/src/nbe/closed.rs	the_rules_go_on	777dc901120e	meant: what `decide` hands the kernel isn't run by constants' values any more (taken back on `main` as well, `7ab881de0e`), so this is `main`'s
-engines/slean-kernel/src/nbe/closed.rs	own_for_the_rules	863ee8ac7c7a	the same
-engines/slean-kernel/src/nbe/rules.rs	-	bf3d9b725cf3	meant: the line by which a check whose answer is kept runs no compiled code went with those answers, for which alone it was; `reduce_native` is this version's as before
+before	72298eba660237744eb8eb96d97aaea43ee22ca5
+ports/slean-lean/src/reuse/lean.rs	-	41f2d340bf6b	meant: the file is slean-reuse's now (`ports/slean-reuse/src/lean.rs`), and what this version has of its own in it came along, line for line
+ports/slean-lean/src/reuse/left.rs	-	1e3b1ae330bc	meant: the file is slean-reuse's now (`ports/slean-reuse/src/left.rs`), and what this version has of its own in it came along, line for line

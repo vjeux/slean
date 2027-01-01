@@ -1,12 +1,10 @@
 //! The Lean side of the fast path for an edit inside one command (spec 031 FR99; the decisions
-//! that need no Lean objects are [`crate::reuse::fast`]): the commands of a
+//! that need no Lean objects are [`crate::fast`]): the commands of a
 //! processed file and their byte ranges, what the edited command changed against the previous
 //! run (its command state compared field by field, its environment by extension states and by the
 //! constants it added), and the report of a run whose later commands come from the previous run.
 
-use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
-use crate::env::extra_mod_uses::in_one_alone;
-use crate::reuse::fast::{Changed, Moved};
+use crate::fast::Changed;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
@@ -21,15 +19,17 @@ use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParse
 use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity, SerialMessageApi};
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::prelude::*;
+use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
+use slean_lean::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
+use slean_lean::env::extra_mod_uses::in_one_alone;
+use slean_lean::reuse::kept::{BY_DECLARATION, COMPARED, CONST_KINDS, MOD_USES, RANGES, same};
+use slean_lean::reuse::shift::Moved;
 use slean_record::{ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
-
-/// The node budget of a structural comparison: past it, the states count as different.
-const BUDGET: usize = 200_000;
 
 /// Why nothing is kept where the parser goes on otherwise from the edited commands ([`parses_alike`](super::left::parses_alike)).
 pub const PARSED_OTHERWISE: &str = "the parser goes on otherwise from the edited commands";
@@ -167,13 +167,7 @@ impl Commands {
 }
 
 fn fingerprint(o: &Obj) -> Option<u128> {
-    Walk::new(BUDGET).closures().thunks().fingerprint(o)
-}
-
-/// Whether two objects have the same content (within the budget), whatever in either is one object at several places: that
-/// can change from run to run, as an answer of the engine's is made of objects that an earlier answer left.
-pub fn same(a: &Obj, b: &Obj) -> bool {
-    Walk::new(BUDGET).closures().thunks().same(a, b)
+    Walk::new(COMPARED).closures().thunks().fingerprint(o)
 }
 
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax
@@ -209,7 +203,7 @@ pub fn scope_syntax_moved(
     use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let moved = |(a, b): (&TSyntax, &TSyntax)| {
-        !crate::data::vocab::syntax::struct_range_eq(&a.raw(), &b.raw())
+        !slean_lean::data::vocab::syntax::struct_range_eq(&a.raw(), &b.raw())
     };
     let mut both = a.iter().zip(b.iter());
     !a.as_obj().ptr_eq(b.as_obj())
@@ -336,8 +330,11 @@ pub fn changes(
         }
     }
     // (one that's there no more, or only now: a proof's, on its branch)
-    let user_name =
-        |n: &Name| lean_types::names::kept(&crate::env::environment::private_to_user_name(n));
+    let user_name = |n: &Name| {
+        lean_types::names::kept(&slean_lean::core::private_name::private_to_user_name(
+            n.clone(),
+        ))
+    };
     let own_names: Vec<_> = old_names.iter().chain(new_names).map(user_name).collect();
     let is_under_one = |n: &Name| {
         let n = user_name(n);
@@ -364,7 +361,11 @@ pub fn changes(
             changed.names.insert(fp, lean_types::names::kept(n));
             changed.constant(fp, part);
             if new_set.contains(&fp) || own_before.contains(n) {
-                beyond(n, part, crate::data::vocab::declaration::is_theorem(now));
+                beyond(
+                    n,
+                    part,
+                    slean_lean::data::vocab::declaration::is_theorem(now),
+                );
             }
         }
     });
@@ -375,7 +376,7 @@ pub fn changes(
         [private, env.checked().get().extensions().clone()]
     };
     let (was, now) = (states(oenv), states(nenv));
-    for ext in crate::env::environment::env_extensions().iter() {
+    for ext in slean_lean::env::environment::env_extensions().iter() {
         let Some(idx) = ext.idx().to_small() else {
             continue;
         };
@@ -390,7 +391,7 @@ pub fn changes(
         }
         let (ext_n, ext_fp) = (
             lean_types::compat::env_ext_name(ext),
-            crate::env::environment::ext_key(ext),
+            slean_lean::env::environment::ext_key(ext),
         );
         // (an extension of a program's own may have the name of one of Lean's, but not its key)
         let is = |lit| ext_fp == keyed::ext_fp(&lean_types::names::of(lit));
@@ -527,21 +528,6 @@ pub fn format_neutral(name: &names::Name) -> bool {
 /// change to them (new notation, a `syntax` command) reaches every later one.
 const PARSER: NameLit = name!("Lean.Parser.parserExtension");
 
-/// Where the declarations stand, which an edit moves key by key.
-pub const RANGES: NameLit = name!("Lean.declRangeExt");
-
-/// A file's plain documentation, whose places an edit moves too.
-pub const MODULE_DOCS: NameLit = name!("_private.Lean.DocString.Extension.0.Lean.moduleDocExt");
-
-/// Of which kind a constant was declared, where a module exports it as another.
-const CONST_KINDS: NameLit = name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt");
-
-/// The modules that a file uses beyond what its imports say of it, for the `.olean`. Elaboration asks its own branch for one of them to add none twice,
-/// and slean knows what it would have added after an edit (`patch_dedup_list`), so that question is no key that an edit changes. Who
-/// asks for all of them, or says in a trace which one it adds, does read them; and who has something worked out for a constant asks for each that comes with it
-/// (`asks_who_noted`).
-pub const MOD_USES: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
-
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
 /// unique ids, hygienic names, auxiliary declarations (`foo._proof_1_2`, `match_1`).
 pub fn shows_fresh_names(s: &str) -> bool {
@@ -596,11 +582,11 @@ pub fn names_a_place(s: &str) -> bool {
 /// looked for in what the editor gets, so parts that are made then are made now, and those that it asks for later, a trace's
 /// children, are looked through too.
 fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
-    use crate::server::widget::interactive_diagnostic::msg_to_interactive_aux;
     use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, Info, InfoView};
     use lean_types::lean::widget::interactive_diagnostic::{
         EmbedFmt, EmbedFmtView, StrictOrLazyView,
     };
+    use slean_lean::server::widget::interactive_diagnostic::msg_to_interactive_aux;
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let leads_there = |i: &Info| match i.view() {
         InfoView::OfDelabTermInfo { i } => lines && i.location_q().get().is_some(),
@@ -618,7 +604,9 @@ fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
             .iter()
         {
             let is_one = match part.view() {
-                EmbedFmtView::Widget { wi, .. } => super::kept::widget_may_move(wi.as_obj(), lines),
+                EmbedFmtView::Widget { wi, .. } => {
+                    slean_lean::reuse::kept::widget_may_move(wi.as_obj(), lines)
+                }
                 EmbedFmtView::Code { infos, .. } => {
                     infos.foldl(false, |any, _, i| any || leads_there(i))
                 }
@@ -687,27 +675,6 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
     Some(string_hash(&LString::new(s)) & 0xffff_ffff)
 }
 
-/// Extensions that know something of each declaration, in a map by its name: the fields of the state that lead there, and whether the map
-/// is hashed. Slean records a question for one declaration by its name (`keyed::read`), so that an edit is told by the declarations of
-/// which it changes what's known. These are what an edit of a proof changes: where declarations stand, and what the matchers have
-/// that the proof makes. (Below an edit of anything but a proof every command is elaborated again.)
-const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
-    (RANGES, &[1], false),
-    (CONST_KINDS, &[1], false),
-    // (what is worked out for a constant, by the name of what came out: `f.eq_1`, `f.congr_simp`)
-    (name!("Lean.defeqAttr"), &[1], false),
-    (name!("Lean.backwardDefeqAttr"), &[1], false),
-    (name!("Lean.Meta.congrKindsExt"), &[1], false),
-    (name!("reducibilityCore"), &[1], false),
-    (name!("Lean.Compiler.inlineAttrs"), &[1], false),
-    (name!("Lean.Meta.matcherLikeExt"), &[1, 1], false),
-    (
-        name!("Lean.Meta.Match.Extension.extension"),
-        &[1, 1, 1],
-        true,
-    ),
-];
-
 /// Whether all of the state of `ext`, one of [`BY_DECLARATION`], is a map or a set by the name.
 fn is_a_name_map(ext: Fp) -> bool {
     let is = |lit| ext == keyed::ext_fp(&lean_types::names::of(lit));
@@ -715,20 +682,6 @@ fn is_a_name_map(ext: Fp) -> bool {
         .iter()
         .filter(|(_, path, hashed)| *path == [1] && !hashed);
     whole.into_iter().any(|(name, ..)| is(*name))
-}
-
-/// Whether [`changes`] says of the extension `ext` of which names it knows something else, where only what's known of some of them is another. Who changes such a state by a function that isn't
-/// an entry of one name has read all of it then: that function may put in one name by what's there of another.
-pub fn is_told_by_name(ext: Fp) -> bool {
-    static ALL: crate::sync::OnceLock<HashSet<Fp>> = crate::sync::OnceLock::new();
-    let all = || {
-        let names = BY_DECLARATION.iter().map(|(name, ..)| *name);
-        let names = names.chain([MOD_USES]);
-        names
-            .map(|n| keyed::ext_fp(&lean_types::names::of(n)))
-            .collect()
-    };
-    ALL.get_or_init(all).contains(&ext)
 }
 
 /// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.
@@ -828,8 +781,9 @@ pub fn printed(t: &SnapshotTree, opts: &Options, looked: Looked) -> Result<Print
 
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
-        let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
-        let include_end_pos = crate::data::data::options::get(opts, end_pos_opt);
+        let end_pos_opt =
+            slean_lean::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
+        let include_end_pos = slean_lean::data::data::options::get(opts, end_pos_opt);
         Report {
             opts,
             json,
@@ -844,19 +798,19 @@ impl<'a> Report<'a> {
     }
 
     fn max_errors(&self) -> Nat {
-        crate::data::data::options::get(
+        slean_lean::data::data::options::get(
             self.opts,
-            crate::lean_globals::lean::language::basic::MAX_ERRORS.get(),
+            slean_lean::lean_globals::lean::language::basic::MAX_ERRORS.get(),
         )
     }
 
     fn messages(&mut self, log: &MessageLog) {
-        for msg in crate::data::data::persistent_array::to_array(log.unreported()).iter() {
+        for msg in slean_lean::data::data::persistent_array::to_array(log.unreported()).iter() {
             if self.exited {
                 return;
             }
             let is_silent = msg.is_silent();
-            let kind = crate::data::vocab::message::kind(msg.data());
+            let kind = slean_lean::data::vocab::message::kind(msg.data());
             let mut msg = match name_map_find_q::<Boxed<u8>>(self.severity_overrides, &kind).get() {
                 Some(severity) => msg
                     .clone()
@@ -873,7 +827,7 @@ impl<'a> Report<'a> {
                     "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
                 );
                 msg = msg
-                    .with_data(crate::data::vocab::message::of_format(Format::text(
+                    .with_data(slean_lean::data::vocab::message::of_format(Format::text(
                         LString::new(&text),
                     )))
                     .with_severity(MessageSeverity::Error);
@@ -882,14 +836,14 @@ impl<'a> Report<'a> {
             if !is_silent || self.looked.silent {
                 if self.json {
                     self.out.push_str(
-                        crate::data::data::json::compress(
-                            crate::data::vocab::message_inline::to_json::message_to_json(msg),
+                        slean_lean::data::data::json::compress(
+                            slean_lean::data::vocab::message_inline::to_json::message_to_json(msg),
                         )
                         .as_str(),
                     );
                     self.out.push('\n');
                 } else {
-                    use crate::data::vocab::message_format::{
+                    use slean_lean::data::vocab::message_format::{
                         message_serialize, serial_message_to_string,
                     };
                     let Looked { moved, beside, .. } = self.looked;
@@ -924,9 +878,10 @@ impl<'a> Report<'a> {
 
 /// A command's snapshot tree, through its instance.
 pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
-    crate::elab::language::basic::to_snapshot_tree(
+    slean_lean::elab::language::basic::to_snapshot_tree(
         Value::from_obj(
-            crate::elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot(),
+            slean_lean::elab::language::lean::types::inst_to_snapshot_tree_command_parsed_snapshot(
+            ),
         ),
         cmd.clone().into_obj(),
     )
