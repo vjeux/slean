@@ -67,29 +67,10 @@ def File.world (t : Table) : World String where
     | some { kind := .induct (d :: _), .. } => some d
     | _ => none
   isZero l := (f.zeros[l]?).getD 0 != 0
-  says c := (f.infos[c]?).map fun i => t.tm i.type
-  grounded := f.grounded
-
-/-- Which fields of the constructor `c` are proofs, whatever it's made with. -/
-def File.maskOf (t : Table) (c : Nat) : Option (List Bool) := match f.infos[c]? with
-  | some { kind := .ctor _ _ p _, type } => some ((t.takesProofs (fun c ls => f.types[(c, ls)]?) (fun l => (f.zeros[l]?).getD 0 == 2) (type + 1) [] type).drop p)
-  | _ => none
-
-/-- The same for all constructors of the program, where somebody asks. -/
-def File.masks (t : Table) : { m : HashMap Nat (List Bool) // ∀ c l, m[c]? = some l → f.maskOf t c = some l } :=
-  if f.grounded then f.cons.toList.foldl (fun m (c, _) => match h : f.maskOf t c with
-    | some l => ⟨m.1.insert c l, fun c' l' h' => by
-        rw [HashMap.getElem?_insert] at h'
-        split at h'
-        · rename_i e; have e := eq_of_beq e; subst e; cases h'; exact h
-        · exact m.2 c' l' h'⟩
-    | none => m) ⟨{}, fun c l h => by simp at h⟩
-  else ⟨{}, fun c l h => by simp at h⟩
 
 /-- The program: its code, and what's said of the functions and of the closed terms. -/
-def File.program (t : Table) (E : World String) : Program Nat String :=
+def File.program (E : World String) : Program Nat String :=
   let code := (f.code.map f.insOf)
-  let masks := (f.masks t).1
   let looks := f.terms.map fun (_, l) => f.lookOf l
   { code := fun pc => code[pc]?
     start := fun g => match f.funs[g]? with
@@ -108,7 +89,6 @@ def File.program (t : Table) (E : World String) : Program Nat String :=
     type := fun c => match E.ctor c with
       | some (s, _, _) => s
       | none => 0
-    proofs := fun c k => ((masks[c]?).bind (·[k]?)).getD false
     op := givesOf
     bools := fun b => match (List.range f.cons.size).find? fun c => ((f.cons[c]?).getD (0, 0)).1 = E.bool b with
       | some c => .con0 (f.terms.size + 1 + c) (E.bool b)
@@ -148,7 +128,7 @@ def File.bookOf (hg : f.table.good = true) (hc : (List.range (f.terms.size + 1 +
         rw [this]
       rw [view_tm this]; trivial
   {
-    t, good := hg, E, P := f.program t E
+    t, good := hg, E, P := f.program E
     terms := fun k => ⟨t.tm (f.closedTerm k), clo k⟩
     termOf := f.closedTerm, termOf_ok := fun _ => rfl
     fns := f.fnOf t
@@ -169,8 +149,7 @@ def File.bookOf (hg : f.table.good = true) (hc : (List.range (f.terms.size + 1 +
     termFun := fun e lams => tf[(e, lams)]?
     constFun := fun c ls => cf[(c, ls)]?
     string := f.prelude_[4]?
-    is0 := fun l => (f.zeros[l]?).getD 0 == 2
-    is0_ok := fun {l} h => by show ((f.zeros[l]?).getD 0 != 0) = true; rw [eq_of_beq h]; rfl }
+    is0 := fun l => (f.zeros[l]?).getD 0 == 2 }
 
 def File.book : Err (Book String) :=
   if hg : f.table.good = true then

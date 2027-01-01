@@ -368,7 +368,6 @@ slean-kernel	kcheck::main	GLOBAL	static	immutable	the #[global_allocator] handle
 slean-kernel	limits::nat_max_size	N	once	immutable	a limit read once from the process environment or configuration, before any session
 slean-kernel	nbe	REVERSED	atomic	process	a count of the declarations whose two checks disagree, for the run's report
 slean-kernel	nbe	SESSIONS	atomic	process	a counter keying the evaluation workers' value sessions, which only needs to be unique
-slean-kernel	nbe::grounded::right	RIGHT	lock	immutable	the digests of constants that this kernel has checked itself, each of all that the constant says and is made of (spec 014 FR116): what's right is right whoever asks, and no answer goes by whether it's there
 slean-kernel	nbe::closed::first_by_chance	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("rules-first")): read once from the process environment
 slean-kernel	nbe::decl::debug_decl	S	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("decl""): read once from the process environment
 slean-kernel	nbe::decl::heavy_bytes	S	once	immutable	a tuning value read once from the process environment or configuration, before any session
