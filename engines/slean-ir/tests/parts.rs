@@ -10,6 +10,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[path = "parts/any_library.rs"]
+mod any_library;
+
 struct Dir(PathBuf);
 
 impl Dir {
@@ -26,11 +29,16 @@ impl Dir {
 
     /// The object file of `text`, as Rust's compiler makes them: position-independent, a section for each function and each variable.
     fn object(&self, name: &str, text: &str) -> PathBuf {
+        self.object_at("-O1", name, text)
+    }
+
+    /// The same, optimized so far.
+    fn object_at(&self, level: &str, name: &str, text: &str) -> PathBuf {
         let (source, object) = (self.file(name), self.file(name).with_extension("o"));
         std::fs::write(&source, text).unwrap();
         let options = [
             "-c",
-            "-O1",
+            level,
             "-fPIC",
             "-ffunction-sections",
             "-fdata-sections",
