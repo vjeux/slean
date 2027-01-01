@@ -40,7 +40,7 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `680672de` |
 | the same: then the ones behind go on from what these would have left; `more`, where something is | `ports/slean-reuse/src/splice.rs` `Since::end` | `4c5b1396` |
 | `x.and ..`, behind those that ran again | `ports/slean-reuse/src/lean.rs` `Effects::at` | `8f1b8534` |
-| `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `6b8204a7` |
+| `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `3b7e894c` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `d7b8c482` |
 | `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |
