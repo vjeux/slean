@@ -48,7 +48,7 @@ const PLACES: &[(&str, &str)] = &[
     ("bare", "moreLinkLibs := #[lib{f}bare]"),
 ];
 
-/// Those programs that call what slean has no native code for, and whose own link sees that: they have it within them, or on macOS and Windows from their shim.
+/// Those programs that call what slean has no native code for, and whose own link sees that: they have it within them, or where the toolchain has no parts, from slean's library and their shim.
 const LACKING: [&str; 4] = [
     "object_lacks",
     "object_lacks_lean",
@@ -307,9 +307,7 @@ pub(super) fn wrong(
     }
     for program in LACKING {
         let each = slean.iter().find(|(p, ..)| p == program);
-        let has = each.map_or(&[][..], |(_, _, _, has)| has);
-        let from_its_shim = |name: &String| name.starts_with("SleanExeShim");
-        if has.is_empty() || !cfg!(target_os = "linux") && !has.iter().any(from_its_shim) {
+        if each.is_none_or(|(_, _, _, has)| has.is_empty()) {
             wrong.push(format!(
                 "{program}, slean: it calls what slean has no native code for, and doesn't have it: {each:?}"
             ));

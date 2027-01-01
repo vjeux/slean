@@ -919,6 +919,12 @@ fn build(args: &Args) -> Result<(), String> {
         std::fs::create_dir_all(stage.join(d))
             .map_err(|e| format!("{}: {e}", stage.join(d).display()))?;
     }
+    // spec 035 FR51: slean's library in parts, for programs that run without it
+    if crate::whole_library::has_parts(platform) {
+        let parts = Path::new("lib/lean").join(slean_ir::parts::FILE);
+        let copied = std::fs::copy(toolchain.join(&parts), stage.join(&parts));
+        copied.map_err(|e| format!("{}: {e}", toolchain.join(&parts).display()))?;
+    }
     for b in slean_tools(&toolchain)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
@@ -945,12 +951,6 @@ fn build(args: &Args) -> Result<(), String> {
         let stripped = out.join(crate::shared_lib::soname());
         strip_binary(&shared, &stripped)?;
         crate::shared_lib::replace_stock_libs(&stage, &stripped, rt)?;
-        // spec 035 FR51: and in parts, for programs that run without it
-        if crate::whole_library::has_parts(platform) {
-            let parts = lib.join(slean_ir::parts::FILE);
-            let to = stage.join("lib/lean").join(slean_ir::parts::FILE);
-            std::fs::copy(&parts, &to).map_err(|e| format!("{}: {e}", parts.display()))?;
-        }
         std::fs::remove_file(&stripped).map_err(|e| format!("{}: {e}", stripped.display()))?;
         // spec 015 FR18: and by its names alone, for a user's libraries
         if platform.is_mac() {
@@ -3175,8 +3175,8 @@ fn smoke(
     Ok(out)
 }
 
-/// spec 035 FR51: that `program` has all that it uses of Lean within it: it names no library but C's.
-fn needs_no_library_of_leans(program: &Path) -> Result<(), String> {
+/// spec 035 FR51: that `program` has all that it uses of Lean within it: it names no library but C's, and on Windows the system's own.
+pub(crate) fn needs_no_library_of_leans(program: &Path) -> Result<(), String> {
     use object::Object as _;
     let failed = |e: String| format!("{}: {e}", program.display());
     let data = std::fs::read(program).map_err(|e| failed(e.to_string()))?;
@@ -3193,9 +3193,13 @@ fn needs_no_library_of_leans(program: &Path) -> Result<(), String> {
         "libpthread.",
         "ld-linux",
     ];
-    let others: Vec<String> = named
-        .filter(|l| !of_c.iter().any(|c| l.starts_with(c)))
-        .collect();
+    // (Windows has many, and none that begins so. All of a toolchain's do, and a program's shim.)
+    let of_a_toolchain = ["lib", slean_ir::jit::shim::EXE_SHIM];
+    let is_another = |l: &String| match file.format() {
+        object::BinaryFormat::Pe => of_a_toolchain.iter().any(|t| l.starts_with(t)),
+        _ => !of_c.iter().any(|c| l.starts_with(c)),
+    };
+    let others: Vec<String> = named.filter(is_another).collect();
     match others.is_empty() {
         true => Ok(()),
         false => Err(failed(format!(

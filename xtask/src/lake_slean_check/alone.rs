@@ -1,6 +1,6 @@
 //! Step 170 (spec 035 FR51): a program that slean links runs on a machine that has no Lean, as stock Lean's does. Each program here reaches
 //! something of Lean's in another way; it's copied alone into a box, a file system with nothing but the C library, and says there what
-//! stock Lean's says.
+//! stock Lean's says. Windows has no such box: there it's in an empty directory, and nothing that it's given names a toolchain.
 
 use super::write;
 use slean_oracle::toolchain::users_command;
@@ -190,8 +190,11 @@ const KEEPS_C: &str = r#"unsigned shown(unsigned);
 unsigned calls_shown(unsigned n) { return shown(n) + 1; }
 "#;
 
-/// Writes the package that has the programs into `ws`.
-fn package(ws: &Path) -> Result<(), String> {
+/// Where the programs' sources say that the modules are which they read.
+const MODULES: &str = "/modules";
+
+/// Writes the package that has the programs into `ws`, for a box whose modules are at `modules`.
+fn package(ws: &Path, modules: &str) -> Result<(), String> {
     let mut lakefile = String::from("name = \"alone\"\n[[lean_lib]]\nname = \"Keeps\"\n");
     for (name, root) in PROGRAMS {
         let more = if *name == "keeps" {
@@ -200,7 +203,8 @@ fn package(ws: &Path) -> Result<(), String> {
             ""
         };
         lakefile += &format!("[[lean_exe]]\nname = \"{name}\"\nroot = \"Root_{name}\"\n{more}");
-        write(&ws.join(format!("Root_{name}.lean")), root)?;
+        let root = root.replace(MODULES, modules);
+        write(&ws.join(format!("Root_{name}.lean")), &root)?;
     }
     write(&ws.join("Keeps.lean"), KEEPS)?;
     write(&ws.join("keeps.c"), KEEPS_C)?;
@@ -210,11 +214,12 @@ fn package(ws: &Path) -> Result<(), String> {
 /// A box: a directory that's to be a program's whole file system, with the C library of this machine and stock Lean's `Init`.
 struct OneBox {
     root: PathBuf,
-    /// The modules of `Init`, stock Lean's own on both sides: the box has them as `/modules/Init`.
-    init: PathBuf,
+    /// Where the modules are that the programs read, stock Lean's own on both sides. (On Linux the box has them as `/modules/Init`.)
+    modules: PathBuf,
 }
 
 /// What a program of slean's may ask a machine for (spec 035 FR51).
+#[cfg(target_os = "linux")]
 const THE_C_LIBRARYS: &[&str] = &[
     "libc.so.6",
     "libm.so.6",
@@ -224,7 +229,52 @@ const THE_C_LIBRARYS: &[&str] = &[
     "ld-linux-x86-64.so.2",
 ];
 
+#[cfg(not(target_os = "linux"))]
 impl OneBox {
+    fn new(root: PathBuf) -> Result<OneBox, String> {
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).map_err(|e| format!("{}: {e}", root.display()))?;
+        let modules = crate::util::lean_sysroot()?.join("lib").join("lean");
+        Ok(OneBox { root, modules })
+    }
+
+    /// The modules' directory, as a program's source names it.
+    fn modules_there(&self) -> String {
+        self.modules.display().to_string().replace('\\', "/")
+    }
+
+    /// What `program` says and how it ends, with `args`, in an empty directory and with nothing in its environment but the system's own.
+    fn run(&self, program: &Path, args: &[&str]) -> Result<String, String> {
+        let there = self
+            .root
+            .join("program")
+            .with_extension(std::env::consts::EXE_EXTENSION);
+        std::fs::copy(program, &there).map_err(|e| format!("{}: {e}", program.display()))?;
+        let mut run = Command::new(&there);
+        // (a backtrace has addresses in it)
+        run.args(args)
+            .current_dir(&self.root)
+            .env_clear()
+            .env("LEAN_BACKTRACE", "0");
+        if let Some(system) = std::env::var_os("SystemRoot") {
+            run.env("PATH", Path::new(&system).join("System32"))
+                .env("SystemRoot", system);
+        }
+        let ran = run
+            .output()
+            .map_err(|e| format!("{}: {e}", there.display()))?;
+        let said = String::from_utf8_lossy(&[ran.stdout, ran.stderr].concat()).into_owned();
+        Ok(format!("{}\n{said}", ran.status))
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl OneBox {
+    /// The modules' directory, as a program's source names it.
+    fn modules_there(&self) -> String {
+        MODULES.to_string()
+    }
+
     fn new(root: PathBuf) -> Result<OneBox, String> {
         let _ = std::fs::remove_dir_all(&root);
         for dir in ["lib64", "tmp", "proc", "dev", "modules/Init"] {
@@ -249,8 +299,8 @@ impl OneBox {
             std::fs::create_dir_all(&its).map_err(|e| format!("{}: {e}", its.display()))?;
             std::fs::copy(&from, its.join(library)).map_err(|e| format!("{from}: {e}"))?;
         }
-        let init = crate::util::lean_sysroot()?.join("lib/lean/Init");
-        Ok(OneBox { root, init })
+        let modules = crate::util::lean_sysroot()?.join("lib/lean/Init");
+        Ok(OneBox { root, modules })
     }
 
     /// What `program` says and how it ends, with `args`, alone in the box.
@@ -263,7 +313,7 @@ impl OneBox {
         let mut run = Command::new("unshare");
         run.args(["--user", "--map-root-user", "--mount", "--pid", "--fork"]);
         run.args(["sh", "-c", ALONE])
-            .args([&self.root, &self.init])
+            .args([&self.root, &self.modules])
             .args(args);
         // (a backtrace has addresses in it)
         run.env_clear()
@@ -275,14 +325,14 @@ impl OneBox {
     }
 }
 
-/// Builds the package in `ws` with `lake`, and returns what each program says in the box.
+/// Builds the package in `ws` with `lake`, and returns what each program says in the box. `alone`: whether each has to name no library of a toolchain's.
 fn said(
     ws: &Path,
     lake: &Path,
     one_box: &OneBox,
-    env: &[(&str, &str)],
+    (env, alone): (&[(&str, &str)], bool),
 ) -> Result<Vec<String>, String> {
-    package(ws)?;
+    package(ws, &one_box.modules_there())?;
     let mut all = Vec::new();
     for (name, _) in PROGRAMS {
         let mut build = users_command(lake);
@@ -299,6 +349,11 @@ fn said(
             continue;
         }
         let program = ws.join(".lake/build/bin").join(name);
+        let program = program.with_extension(std::env::consts::EXE_EXTENSION);
+        if alone && let Err(e) = crate::release::needs_no_library_of_leans(&program) {
+            all.push(e);
+            continue;
+        }
         all.push(format!("{name}: {}", one_box.run(&program, &["a", "b"])?));
     }
     Ok(all)
@@ -316,7 +371,7 @@ pub(super) fn wrong(
         &scratch.join("stock"),
         &super::reference_lake()?,
         &one_box,
-        &[],
+        (&[], false),
     )?;
     if let Some(fails) = stock
         .iter()
@@ -324,15 +379,26 @@ pub(super) fn wrong(
     {
         return Err(format!("stock Lean: {fails}"));
     }
-    let slean = said(&scratch.join("slean"), lake, &one_box, &[sysroot])?;
+    let slean = (&[sysroot][..], true);
+    let slean = said(&scratch.join("slean"), lake, &one_box, slean)?;
     let mut wrong: Vec<String> = (stock.iter().zip(&slean))
         .filter(|(a, b)| a != b)
         .map(|(a, b)| format!("{b}\nstock Lean:\n{a}"))
         .collect();
-    // (positive control: a program that isn't alone doesn't start there)
-    let here = std::env::current_exe().map_err(|e| e.to_string())?;
-    if one_box.run(&here, &[])?.starts_with("exit status: 0") {
-        wrong.push("this program, which needs a library that the box hasn't, runs there".into());
+    // (positive control: a program that isn't alone doesn't start there. On Windows that's official Lean's own.)
+    let another = match cfg!(windows) {
+        true => crate::util::lean_sysroot()?.join("bin").join("lean.exe"),
+        false => std::env::current_exe().map_err(|e| e.to_string())?,
+    };
+    let ran = one_box.run(&another, &["--version"])?;
+    if ["exit status: 0", "exit code: 0\n"]
+        .iter()
+        .any(|right| ran.starts_with(right))
+    {
+        let another = another.display();
+        wrong.push(format!(
+            "{another}, which needs libraries that the box hasn't, runs there"
+        ));
     }
     Ok(wrong)
 }

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod alone;
 mod another_lean;
 mod another_slean;
@@ -8315,7 +8315,7 @@ fn step_177(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux on x86-64
+/// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux or Windows
 /// that was built where the C++ library is an archive.
 fn has_parts(sysroot: &str) -> bool {
     let lib = Path::new(sysroot).join("lib/lean");
@@ -8323,7 +8323,7 @@ fn has_parts(sysroot: &str) -> bool {
 }
 
 /// Step 170 of [`run`].
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 fn step_170(check: &Check) -> Result<(), String> {
     // 170. Programs that import Lean, each alone in a box without a toolchain (spec 035 FR51): see [`alone`].
     if !has_parts(&check.sysroot) {
@@ -9106,7 +9106,7 @@ const STEPS: &[Step] = &[
     (168, step_168),
     #[cfg(target_os = "linux")]
     (169, step_169),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     (170, step_170),
     (171, step_171),
     (179, step_179),
@@ -10406,13 +10406,13 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Step 92 (spec 031 FR126): the program of a package that imports Lean starts after every build of
-/// it, as stock Lake's does: it needs the toolchain's `libleanshared` to start, and where that's not within it, on macOS and
-/// Windows, its shim beside it (spec 035 FR10), where stock Lean's needs none. Two checkouts share an artifact cache:
+/// it, as stock Lake's does. One that has not all of Lean within it that it uses (spec 035 FR51) needs the toolchain's `libleanshared` to start, and on macOS and
+/// Windows its shim beside it (spec 035 FR10), where stock Lean's needs none. Two checkouts share an artifact cache:
 /// with neither setting of it, restored by such a build from one saved with
 /// `LAKE_ARTIFACT_CACHE=true`, and in a package that turns the cache on itself; and what a program
 /// needs goes: its shim from the cache (as from an entry that never had it), its shim from beside
 /// it, the toolchain that linked it. What the program printed, or did not start for, and a build
-/// that linked it again when it had all it needs. On Linux a copy of the program alone, elsewhere, prints the same once the
+/// that linked it again when it had all it needs. Where nothing is beside it, a copy of the program alone, elsewhere, prints the same once the
 /// package's `.lake` is gone, as stock Lean's does: a package may copy what it builds (Veil runs its model checkers so).
 ///
 /// Red first: the cache held the program alone, and a program was up to date when it was there:
@@ -10465,7 +10465,7 @@ fn programs_start(
         ),
         (
             "a cached program without its shim",
-            "",
+            ON_THE_LIBRARY,
             &[
                 Build("one", SET, true),
                 LoseShims("lake-cache/artifacts"),
@@ -10476,7 +10476,7 @@ fn programs_start(
         ),
         (
             "the shim gone from beside the program",
-            "",
+            ON_THE_LIBRARY,
             &[
                 Build("one", None, true),
                 Build("one", None, false),
@@ -10501,7 +10501,8 @@ fn programs_start(
                 Build("one", None, true),
                 Build("one", None, false),
                 MoveToolchain,
-                Build("one", None, true),
+                // (on Windows a program names no place: its libraries are looked for by the `PATH`)
+                Build("one", None, !cfg!(windows)),
             ],
         ),
     ];
@@ -10518,12 +10519,14 @@ fn programs_start(
         if WITHIN && loses_shims(steps) {
             continue;
         }
+        let on_the_library = setting == ON_THE_LIBRARY;
+        let nothing_beside = WITHIN || alone && !on_the_library;
         for side in ["slean", "stock"] {
             let base = scratch.join(side);
             let _ = std::fs::remove_dir_all(&base);
             let lake_cache = base.join("lake-cache");
             for d in ["one", "two"].map(|d| base.join(d)) {
-                let (of_all, of_it) = match setting == ON_THE_LIBRARY {
+                let (of_all, of_it) = match on_the_library {
                     true => ("", setting),
                     false => (setting, ""),
                 };
@@ -10584,8 +10587,16 @@ fn programs_start(
                 let bin = checkout.join(".lake/build/bin");
                 let program = bin.join(format!("w{}", std::env::consts::EXE_SUFFIX));
                 let prints = |program: &Path| {
-                    let ran = Command::new(program)
-                        .env_remove("LD_LIBRARY_PATH")
+                    let mut run = Command::new(program);
+                    run.env_remove("LD_LIBRARY_PATH");
+                    // (Windows looks for a program's DLLs there, as `lake exe` has it)
+                    if cfg!(windows) && on_the_library {
+                        let path = std::env::var_os("PATH").unwrap_or_default();
+                        let all = std::env::split_paths(&path);
+                        let all = std::iter::once(at(moves).join("bin")).chain(all);
+                        run.env("PATH", std::env::join_paths(all).unwrap_or(path.clone()));
+                    }
+                    let ran = run
                         .output()
                         .map_err(|e| format!("{}: {e}", program.display()));
                     ran.map_or_else(
@@ -10594,13 +10605,13 @@ fn programs_start(
                     )
                 };
                 let printed = prints(&program);
-                if WITHIN && program.is_file() {
+                if nothing_beside && program.is_file() {
                     let alone = base.join("alone");
                     let (its, away) = (checkout.join(".lake"), checkout.join(".lake-away"));
                     let io = |e: std::io::Error| format!("{}: {e}", alone.display());
                     let _ = std::fs::remove_dir_all(&alone);
                     std::fs::create_dir_all(&alone).map_err(io)?;
-                    let copy = alone.join("copy");
+                    let copy = alone.join(format!("copy{}", std::env::consts::EXE_SUFFIX));
                     slean_test_env::copy_program(&program, &copy).map_err(io)?;
                     std::fs::rename(&its, &away).map_err(io)?;
                     let copied = prints(&copy);
@@ -10620,7 +10631,7 @@ fn programs_start(
                     ));
                 } else if side == "slean" {
                     let linked = build.out.contains("Built w:exe");
-                    if linked != links || shims(&bin).is_empty() != WITHIN {
+                    if linked != links || shims(&bin).is_empty() != nothing_beside {
                         wrong.push(format!(
                             "{what}, step {}: slean's build {} the program, {} shim(s) beside it:\n{}",
                             i + 1,

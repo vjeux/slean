@@ -30,7 +30,7 @@ struct Frame {
 
 /// The library, opened.
 pub struct Parts<'a> {
-    pub(super) processor: Processor,
+    pub(super) system: System,
     file: &'a [u8],
     counts: Counts,
     pub(super) names: Vec<(&'a [u8], bool)>,
@@ -96,7 +96,7 @@ impl Library {
     /// What it has.
     pub fn parts(&self) -> Parts<'_> {
         let mut from = Bytes(&self.index);
-        let processor = Processor::of(from.get() as u16).expect("as it was made");
+        let system = System::of(from.get() as u16).expect("as it was made");
         let counts = Counts {
             parts: from.small(),
             names: from.small(),
@@ -151,7 +151,7 @@ impl Library {
         });
         let parts = parts.collect();
         Parts {
-            processor,
+            system,
             file: &self.file,
             counts,
             names,
@@ -201,7 +201,10 @@ impl Parts<'_> {
         };
         let why = |e: std::io::Error| format!("{}: {e}", out.display());
         let file = std::fs::File::create(out).map_err(why)?;
-        object.write_elf(file).map_err(why)
+        match self.system {
+            System::LinuxX86 | System::LinuxArm => object.write_elf(file).map_err(why),
+            System::WindowsX86 => object.write_coff(file).map_err(why),
+        }
     }
 }
 
@@ -299,7 +302,11 @@ impl<'a> Parts<'a> {
                         continue;
                     }
                 }
-                relocations.push(self.relocation(at, r, places));
+                let made = self.relocation(at, r, places);
+                if self.system == System::WindowsX86 {
+                    coff::add(made.how, made.plus, &mut data[(at - *begin) as usize..])?;
+                }
+                relocations.push(made);
             }
             for f in functions {
                 if !global.contains(&(number, f.at)) {
@@ -316,7 +323,7 @@ impl<'a> Parts<'a> {
     /// What's between two parts of the kind `kind`.
     pub(super) fn between(&self, kind: Kind) -> u8 {
         match kind {
-            Kind::Text => self.processor.between(),
+            Kind::Text => self.system.between(),
             _ => 0,
         }
     }
@@ -354,7 +361,9 @@ impl<'a> Parts<'a> {
                         let of = place.wrapping_add_signed(r.plus);
                         (Symbol::Thread(kind, of), 0)
                     }
-                    (Kind::TData | Kind::TBss, _) => (Symbol::Thread(kind, place), r.plus),
+                    (Kind::TData | Kind::TBss, _) if self.system != System::WindowsX86 => {
+                        (Symbol::Thread(kind, place), r.plus)
+                    }
                     // fits: an object of 2^63 bytes
                     _ => (Symbol::Section(kind), place as i64 + r.plus),
                 }
@@ -398,4 +407,21 @@ pub(super) struct Object<'a> {
     pub given: &'a [&'a (u32, Named<'a>)],
     pub names: Vec<u32>,
     pub read: Vec<Taken>,
+}
+
+impl Object<'_> {
+    /// Writes the bytes of the section of `kind`.
+    pub fn bytes(&self, kind: Kind, out: &mut dyn std::io::Write) -> std::io::Result<()> {
+        let mut written = 0;
+        let between = |far: u64| vec![self.index.between(kind); far as usize];
+        for (begin, bytes, _) in self.read.iter().map(|t| &t.sections[kind as usize]) {
+            if !bytes.is_empty() {
+                out.write_all(&between(begin - written))?;
+                out.write_all(bytes)?;
+                written = begin + bytes.len() as u64;
+            }
+        }
+        // (its last part can be one without a byte)
+        out.write_all(&between(self.sizes[kind as usize] - written))
+    }
 }

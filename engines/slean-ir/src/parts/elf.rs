@@ -1,9 +1,10 @@
 //! spec 035 FR51: Linux' object files, ELF: how [`super::make`] reads one, and how [`super::take`] writes one.
 
-use super::make::{Object, Raw, Section, Symbol};
+use super::make::{File, Object, Raw, Section, Symbol};
 use super::take::{self, Relocation};
 use super::*;
 use crate::code::FxMap;
+use std::borrow::Cow;
 use std::io::Write as _;
 
 // ---- ELF's numbers, as the files have them
@@ -175,9 +176,6 @@ fn kind_of(name: &[u8], flags: u32, of: u32) -> Result<Option<Kind>, String> {
     }))
 }
 
-/// An object file's headers and tables.
-struct File<'a>(&'a [u8]);
-
 /// A section's header.
 #[derive(Clone, Copy)]
 struct Header {
@@ -192,29 +190,6 @@ struct Header {
 }
 
 impl<'a> File<'a> {
-    fn part(&self, at: u64, size: u64) -> Result<&'a [u8], String> {
-        let end = at.checked_add(size).ok_or("a cut object file")?;
-        let its = self.0.get(at as usize..end as usize);
-        its.ok_or_else(|| "a cut object file".into())
-    }
-
-    fn number<const N: usize>(&self, at: u64) -> Result<u64, String> {
-        let its = self.part(at, N as u64)?;
-        Ok(its.iter().rev().fold(0, |n, b| n << 8 | u64::from(*b)))
-    }
-
-    fn half(&self, at: u64) -> Result<u16, String> {
-        self.number::<2>(at).map(|n| n as u16)
-    }
-
-    fn word(&self, at: u64) -> Result<u32, String> {
-        self.number::<4>(at).map(|n| n as u32)
-    }
-
-    fn long(&self, at: u64) -> Result<u64, String> {
-        self.number::<8>(at)
-    }
-
     fn header(&self, i: u64) -> Result<Header, String> {
         let at = self.long(0x28)? + 64 * i;
         Ok(Header {
@@ -246,23 +221,22 @@ impl<'a> File<'a> {
 
     /// The name at `at` in the section `names`.
     fn name(&self, names: &Header, at: u32) -> Result<&'a [u8], String> {
-        let all = self.part(names.at, names.size)?;
-        let from = all.get(at as usize..).ok_or("a name beyond its table")?;
-        let len = from
-            .iter()
-            .position(|b| *b == 0)
-            .ok_or("a name without its end")?;
-        Ok(&from[..len])
+        File(self.part(names.at, names.size)?).text(at.into())
     }
 }
 
-/// Whose instructions the object file `data` has.
-pub(super) fn processor(data: &[u8]) -> Result<Option<Processor>, String> {
-    Ok(Processor::of(File(data).half(0x12)?))
+/// Whether `data` is an object file of ELF's.
+pub(super) fn is(data: &[u8]) -> bool {
+    data.starts_with(b"\x7fELF")
+}
+
+/// The system whose object file `data` is.
+pub(super) fn system(data: &[u8]) -> Result<Option<System>, String> {
+    Ok(System::of(File(data).half(0x12)?))
 }
 
 /// Reads one object file.
-pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Object<'a>, String> {
+pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<'a>, String> {
     let file = File(data);
     if data.get(4..6) != Some(&[2, 1]) || file.half(0x12)? != of.number() {
         return Err("not an object file of this processor's".into());
@@ -286,10 +260,10 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Obje
                 kind,
                 align: h.align.max(1),
                 size: h.size,
-                bytes: match h.sort {
+                bytes: Cow::Borrowed(match h.sort {
                     SHT_NOBITS => &[],
                     _ => file.part(h.at, h.size)?,
-                },
+                }),
                 merges: h.flags as u32 & SHF_MERGE != 0,
                 stays: h.flags as u32 & SHF_GNU_RETAIN != 0,
                 refs: Vec::new(),
@@ -324,13 +298,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Obje
     }
     let Some((number, table)) = table else {
         // (nobody can refer to it)
-        return Ok(Object {
-            name: name.to_string(),
-            sections: Vec::new(),
-            symbols: Vec::new(),
-            groups: Vec::new(),
-            unwinding: Vec::new(),
-        });
+        return Ok(Object::empty(name));
     };
     // (where a symbol's section has a number beyond 16 bits, another section says it)
     let far = headers
@@ -353,7 +321,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Obje
             return Err("a function that is chosen as the program starts".into());
         }
         symbols.push(Symbol {
-            name: file.name(strings, file.word(at)?)?,
+            name: Cow::Borrowed(file.name(strings, file.word(at)?)?),
             section,
             at: file.long(at + 8)?,
             size: file.long(at + 16)?,
@@ -371,7 +339,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Obje
             .map(|at| Ok(file.word(at)? as usize));
         let members = members.collect::<Result<Vec<_>, String>>()?;
         if file.word(h.at)? & GRP_COMDAT != 0 {
-            groups.push((by.name, members));
+            groups.push((by.name.clone(), members));
         }
     }
     let unwinding = unwinding_at
@@ -384,6 +352,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: Processor) -> Result<Obje
         symbols,
         groups,
         unwinding,
+        beside: Vec::new(),
     })
 }
 
@@ -457,7 +426,7 @@ impl take::Object<'_> {
         for (kind, ..) in SECTIONS {
             put(b"", info(STB_LOCAL, STT_SECTION), section(kind), 0, 0);
         }
-        if self.index.processor == Processor::Arm {
+        if self.index.system == System::LinuxArm {
             // (ARM's linkers ask where a section has instructions, and where data: they work around a processor's mistake)
             put(
                 b"$x",
@@ -567,17 +536,7 @@ impl take::Object<'_> {
             if kind.is_empty() {
                 continue;
             }
-            let mut written = 0;
-            let between = |far: u64| vec![self.index.between(kind); far as usize];
-            for (begin, bytes, _) in self.read.iter().map(|t| &t.sections[kind as usize]) {
-                if !bytes.is_empty() {
-                    out.write_all(&between(begin - written))?;
-                    out.write_all(bytes)?;
-                    written = begin + bytes.len() as u64;
-                }
-            }
-            // (its last part can be one without a byte)
-            out.write_all(&between(size - written))?;
+            self.bytes(kind, &mut out)?;
         }
         let pad = head(
             ".eh_frame",
@@ -678,7 +637,7 @@ impl take::Object<'_> {
         let mut first = Vec::with_capacity(64);
         first.extend_from_slice(b"\x7fELF\x02\x01\x01\0\0\0\0\0\0\0\0\0");
         first.extend_from_slice(&ET_REL.to_le_bytes());
-        first.extend_from_slice(&self.index.processor.number().to_le_bytes());
+        first.extend_from_slice(&self.index.system.number().to_le_bytes());
         first.extend_from_slice(&1u32.to_le_bytes());
         first.extend_from_slice(&[0; 16]);
         first.extend_from_slice(&table.to_le_bytes());
