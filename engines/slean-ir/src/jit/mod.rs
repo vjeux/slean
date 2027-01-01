@@ -59,6 +59,7 @@ mod divisor;
 pub(crate) mod escape;
 mod frames;
 mod given;
+mod hands;
 mod inline;
 mod ir_dump;
 mod known_words;
@@ -1295,6 +1296,15 @@ enum Backend {
     Aot(Box<aot::Unit>),
 }
 
+/// The function being defined, and what's asked of it once anybody needs it.
+struct Defined {
+    judged: Judged,
+    /// Which of its calls [`Judged::once`] finds ([`Jit::once`]).
+    once: std::cell::OnceCell<crate::code::FxSet<VarId>>,
+    /// Whether the check of ownership says yes to it as it is ([`Jit::right_to_hand_over`]).
+    right: std::cell::OnceCell<bool>,
+}
+
 /// A compiler of IR declarations to native code, just in time ([`Jit::new`]) or ahead of time
 /// ([`aot::compile_executable_module`]).
 pub struct Jit {
@@ -1345,8 +1355,7 @@ pub struct Jit {
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
-    /// The function being defined, and which of its calls [`Judged::once`] finds, once anybody asks ([`Jit::once`]).
-    judged: Option<(Judged, std::cell::OnceCell<crate::code::FxSet<VarId>>)>,
+    now: Option<Defined>,
     /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
     promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
@@ -1918,7 +1927,7 @@ impl Jit {
             mv_returns: None,
             inner: FxMap::default(),
             stack_ctors: Default::default(),
-            judged: None,
+            now: None,
             promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
@@ -2896,10 +2905,14 @@ impl Jit {
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().unwrap_or(d);
         self.stack_ctors.clone_from(d.frame());
-        self.judged = Some((d.clone(), Default::default()));
+        self.now = Some(Defined {
+            judged: d.clone(),
+            once: Default::default(),
+            right: Default::default(),
+        });
         let r = self.define_judged(d.decl(), func, how);
         self.stack_ctors.clear();
-        self.judged = None;
+        self.now = None;
         r
     }
 
@@ -2907,8 +2920,9 @@ impl Jit {
     /// what is lowered in their place needs not ask. Few functions have a call that could be one: where the first is lowered, all are
     /// worked out.
     fn once(&self) -> Option<&crate::code::FxSet<VarId>> {
-        let (d, once) = self.judged.as_ref()?;
-        Some(once.get_or_init(|| d.once(&|f: &Name| self.called(f))))
+        let d = self.now.as_ref()?;
+        let once = || d.judged.once(&|f: &Name| self.called(f));
+        Some(d.once.get_or_init(once))
     }
 
     /// Whether `a` and `b`, the same code up to the names that they bind, ask in the same places whether something else holds an array
@@ -2939,7 +2953,7 @@ impl Jit {
     /// spec 043 FR20: whether the check of ownership says that each object which somebody may look into by `reads` has all its parts there. Asked where the
     /// first such look is lowered, of the whole function.
     fn right_to_look(&self, reads: &Reads) -> bool {
-        let Some((d, _)) = &self.judged else {
+        let Some(Defined { judged: d, .. }) = &self.now else {
             return false;
         };
         let sigs = |f: &Name| self.called(f);
@@ -2948,6 +2962,21 @@ impl Jit {
             slean_base::logln!("jit", "reads: {} refused: {why}", d.decl().name());
         }
         said.is_ok()
+    }
+
+    /// spec 015 FR130: whether the check of ownership says yes to the function being defined, as it is.
+    fn right_to_hand_over(&self) -> bool {
+        let Some(Defined { judged, right, .. }) = &self.now else {
+            return false;
+        };
+        *right.get_or_init(|| {
+            let said = judged.right(&|f: &Name| self.called(f));
+            if let Err(why) = &said {
+                let name = judged.decl().name();
+                slean_base::logln!("jit", "hands: {name} refused: {why}");
+            }
+            said.is_ok()
+        })
     }
 
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
@@ -4118,8 +4147,23 @@ impl Translator<'_, '_> {
         let mut emitted = 0;
         // spec 043 FR20: the reads of one object of which the first has told
         let mut told = 0;
+        // spec 015 FR130: the counts that go with the release of an object behind them
+        let mut hands = hands::Hands::default();
         for (k, instr) in b.instrs[..end].iter().enumerate() {
             if k < emitted {
+                continue;
+            }
+            if hands.is_over(k) && matches!(instr, Instr::Inc { .. }) {
+                hands = self.hands(&b.instrs[..end], k);
+            }
+            if hands.has(k) {
+                continue;
+            }
+            if let Instr::Dec { x, .. } = instr
+                && hands.is_release(k)
+            {
+                let (objs, _) = self.facts.ctors[x];
+                self.hand_over(&hands, *x, objs);
                 continue;
             }
             match instr {

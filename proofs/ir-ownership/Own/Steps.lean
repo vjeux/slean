@@ -1,4 +1,5 @@
 import Own.Beside
+import Own.With
 
 /-! # One instruction after the other -/
 
@@ -37,9 +38,6 @@ inductive Halts (P : Prog) (R : Nat → String → Heap → List V → Out → P
   | setTagImm {H e x k n} : e x = .imm n → Halts P R 0 H e (.setTag x k) .confused
   | ssetConfused {H e x k y a} : e y = .ptr a → Halts P R 0 H e (.sset x k y) .confused
   | ssetImm {H e x k y n} : e x = .imm n → Halts P R 0 H e (.sset x k y) .confused
-
-/-- What calls do in a run of `P`. -/
-def Calls (P : Prog) : Nat → String → Heap → List V → Out → Prop := fun n f H vs r => Run P n (.call f H vs) r
 
 section
 variable {P : Prog} {H H1 : Heap} {e e1 : Env} {g : Fn} {i : Instr} {is : List Instr} {t : Term} {r : Out}

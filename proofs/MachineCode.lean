@@ -6,7 +6,7 @@ Where Lean's library names a function of `lean.h` on numbers of a fixed width (`
 integers, on floating-point numbers, on arrays of bytes and of floating-point numbers, or for a change of an `Array`, slean's code generator
 writes a few instructions of Cranelift's in its place (spec 015 FR110, FR114 to FR118), and so it does for each reference count (FR62). This file
 says what each of these instructions does, has the instructions of each function as the generator writes them, and proves that they give what Lean's
-definition gives, for all operands; of the counts, that they do what `lean.h`'s functions do.
+definition gives, for all operands; of the counts, that they do what `lean.h`'s functions do. So it has those of an object's release some of whose fields go over to the function (FR130).
 
 The part between the two headings below is the generator's: `the_proved_instructions_are_the_generators` (slean-ir) writes it anew from the
 code that compiles programs, and fails where this file has something else. So these functions can't change without their proof, and the
@@ -57,6 +57,8 @@ table says only where they are:
 | `lean_dec` | `engines/slean-ir/src/jit/mod.rs` `emit_one_less` | `592b679d` |
 | `lean_dec` | `engines/slean-ir/src/jit/mod.rs` `emit_dec` | `6259c8f1` |
 | `ofTwo.lean_dec_ref_known` and the others | `engines/slean-ir/src/jit/mod.rs` `Translator::dec_ref_known` | `d4746eca` |
+| `bothOver.lean_dec_ref` and the two others | `engines/slean-ir/src/jit/hands.rs` `Translator::take_over` | `943a1e0a` |
+| the references that are left of a field that goes over | `engines/slean-ir/src/jit/hands.rs` `one_less` | `dc9687f6` |
 
 A function has more than one form where the generator knows something of the operand: a divisor, a factor or a shift that's a literal
 (`byLiteral`; of a product's first factor `byFirst`), a word whose top bit is clear (`ofMasked`), a number that this code has just boxed
@@ -7261,6 +7263,858 @@ def ofTwo.lean_dec_ref_known (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (le
         let m := store m v10 v0 0
         return m
 
+def firstOver.lean_dec_ref (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (lean_free_object : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (Mem) := do
+  let v2 := load 32 m v0 0
+  let v3 := iconst 32 0x1
+  let v4 := icmp_eq v2 v3
+  if v4 != 0 then
+    let v5 := load 64 m v0 16
+    let v6 := ireduce 8 v5
+    let v7 := iconst 8 0x1
+    let v8 := band v6 v7
+    if v8 != 0 then
+      let m := lean_free_object m v0
+      return m
+    else
+      let v9 := load 32 m v5 0
+      let v10 := iconst 32 0x0
+      let v11 := icmp_eq v9 v10
+      if v11 != 0 then
+        let m := lean_free_object m v0
+        return m
+      else
+        let v12 := iconst 32 0x1
+        let v13 := icmp_sle v9 v12
+        if v13 != 0 then
+          let m := lean_dec_ref_cold m v5
+          let m := lean_free_object m v0
+          return m
+        else
+          let v14 := iconst 32 0x1
+          let v15 := isub v9 v14
+          let m := store m v15 v5 0
+          let m := lean_free_object m v0
+          return m
+  else
+    let v16 := ireduce 8 v1
+    let v17 := iconst 8 0x1
+    let v18 := band v16 v17
+    if v18 != 0 then
+      let v30 := load 32 m v0 0
+      let v31 := iconst 32 0x0
+      let v32 := icmp_eq v30 v31
+      if v32 != 0 then
+        return m
+      else
+        let v33 := iconst 32 0x1
+        let v34 := icmp_sle v30 v33
+        if v34 != 0 then
+          let m := lean_dec_ref_cold m v0
+          return m
+        else
+          let v35 := iconst 32 0x1
+          let v36 := isub v30 v35
+          let m := store m v36 v0 0
+          return m
+    else
+      let v19 := load 32 m v1 0
+      let v20 := iconst 32 0x0
+      let v21 := icmp_eq v19 v20
+      if v21 != 0 then
+        let v30 := load 32 m v0 0
+        let v31 := iconst 32 0x0
+        let v32 := icmp_eq v30 v31
+        if v32 != 0 then
+          return m
+        else
+          let v33 := iconst 32 0x1
+          let v34 := icmp_sle v30 v33
+          if v34 != 0 then
+            let m := lean_dec_ref_cold m v0
+            return m
+          else
+            let v35 := iconst 32 0x1
+            let v36 := isub v30 v35
+            let m := store m v36 v0 0
+            return m
+      else
+        let v22 := iconst 32 0x0
+        let v23 := icmp_slt v19 v22
+        if v23 != 0 then
+          let v26 := iconst 32 0x90000000
+          let v27 := icmp_ugt v19 v26
+          if v27 != 0 then
+            let v28 := iconst 32 0x1
+            let m := atomic_rmw_sub m v1 v28
+            let v30 := load 32 m v0 0
+            let v31 := iconst 32 0x0
+            let v32 := icmp_eq v30 v31
+            if v32 != 0 then
+              return m
+            else
+              let v33 := iconst 32 0x1
+              let v34 := icmp_sle v30 v33
+              if v34 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v35 := iconst 32 0x1
+                let v36 := isub v30 v35
+                let m := store m v36 v0 0
+                return m
+          else
+            let v30 := load 32 m v0 0
+            let v31 := iconst 32 0x0
+            let v32 := icmp_eq v30 v31
+            if v32 != 0 then
+              return m
+            else
+              let v33 := iconst 32 0x1
+              let v34 := icmp_sle v30 v33
+              if v34 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v35 := iconst 32 0x1
+                let v36 := isub v30 v35
+                let m := store m v36 v0 0
+                return m
+        else
+          let v24 := iconst 32 0x1
+          let v25 := iadd v19 v24
+          let m := store m v25 v1 0
+          let v30 := load 32 m v0 0
+          let v31 := iconst 32 0x0
+          let v32 := icmp_eq v30 v31
+          if v32 != 0 then
+            return m
+          else
+            let v33 := iconst 32 0x1
+            let v34 := icmp_sle v30 v33
+            if v34 != 0 then
+              let m := lean_dec_ref_cold m v0
+              return m
+            else
+              let v35 := iconst 32 0x1
+              let v36 := isub v30 v35
+              let m := store m v36 v0 0
+              return m
+
+def secondOver.lean_dec_ref (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (lean_free_object : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) : Option (Mem) := do
+  let v2 := load 32 m v0 0
+  let v3 := iconst 32 0x1
+  let v4 := icmp_eq v2 v3
+  if v4 != 0 then
+    let v5 := load 64 m v0 8
+    let v6 := ireduce 8 v5
+    let v7 := iconst 8 0x1
+    let v8 := band v6 v7
+    if v8 != 0 then
+      let m := lean_free_object m v0
+      return m
+    else
+      let v9 := load 32 m v5 0
+      let v10 := iconst 32 0x0
+      let v11 := icmp_eq v9 v10
+      if v11 != 0 then
+        let m := lean_free_object m v0
+        return m
+      else
+        let v12 := iconst 32 0x1
+        let v13 := icmp_sle v9 v12
+        if v13 != 0 then
+          let m := lean_dec_ref_cold m v5
+          let m := lean_free_object m v0
+          return m
+        else
+          let v14 := iconst 32 0x1
+          let v15 := isub v9 v14
+          let m := store m v15 v5 0
+          let m := lean_free_object m v0
+          return m
+  else
+    let v16 := ireduce 8 v1
+    let v17 := iconst 8 0x1
+    let v18 := band v16 v17
+    if v18 != 0 then
+      let v30 := load 32 m v0 0
+      let v31 := iconst 32 0x0
+      let v32 := icmp_eq v30 v31
+      if v32 != 0 then
+        return m
+      else
+        let v33 := iconst 32 0x1
+        let v34 := icmp_sle v30 v33
+        if v34 != 0 then
+          let m := lean_dec_ref_cold m v0
+          return m
+        else
+          let v35 := iconst 32 0x1
+          let v36 := isub v30 v35
+          let m := store m v36 v0 0
+          return m
+    else
+      let v19 := load 32 m v1 0
+      let v20 := iconst 32 0x0
+      let v21 := icmp_eq v19 v20
+      if v21 != 0 then
+        let v30 := load 32 m v0 0
+        let v31 := iconst 32 0x0
+        let v32 := icmp_eq v30 v31
+        if v32 != 0 then
+          return m
+        else
+          let v33 := iconst 32 0x1
+          let v34 := icmp_sle v30 v33
+          if v34 != 0 then
+            let m := lean_dec_ref_cold m v0
+            return m
+          else
+            let v35 := iconst 32 0x1
+            let v36 := isub v30 v35
+            let m := store m v36 v0 0
+            return m
+      else
+        let v22 := iconst 32 0x0
+        let v23 := icmp_slt v19 v22
+        if v23 != 0 then
+          let v26 := iconst 32 0x90000000
+          let v27 := icmp_ugt v19 v26
+          if v27 != 0 then
+            let v28 := iconst 32 0x1
+            let m := atomic_rmw_sub m v1 v28
+            let v30 := load 32 m v0 0
+            let v31 := iconst 32 0x0
+            let v32 := icmp_eq v30 v31
+            if v32 != 0 then
+              return m
+            else
+              let v33 := iconst 32 0x1
+              let v34 := icmp_sle v30 v33
+              if v34 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v35 := iconst 32 0x1
+                let v36 := isub v30 v35
+                let m := store m v36 v0 0
+                return m
+          else
+            let v30 := load 32 m v0 0
+            let v31 := iconst 32 0x0
+            let v32 := icmp_eq v30 v31
+            if v32 != 0 then
+              return m
+            else
+              let v33 := iconst 32 0x1
+              let v34 := icmp_sle v30 v33
+              if v34 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v35 := iconst 32 0x1
+                let v36 := isub v30 v35
+                let m := store m v36 v0 0
+                return m
+        else
+          let v24 := iconst 32 0x1
+          let v25 := iadd v19 v24
+          let m := store m v25 v1 0
+          let v30 := load 32 m v0 0
+          let v31 := iconst 32 0x0
+          let v32 := icmp_eq v30 v31
+          if v32 != 0 then
+            return m
+          else
+            let v33 := iconst 32 0x1
+            let v34 := icmp_sle v30 v33
+            if v34 != 0 then
+              let m := lean_dec_ref_cold m v0
+              return m
+            else
+              let v35 := iconst 32 0x1
+              let v36 := isub v30 v35
+              let m := store m v36 v0 0
+              return m
+
+def bothOver.lean_dec_ref (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (lean_free_object : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem) := do
+  let v3 := load 32 m v0 0
+  let v4 := iconst 32 0x1
+  let v5 := icmp_eq v3 v4
+  if v5 != 0 then
+    let v6 := ireduce 8 v2
+    let v7 := iconst 8 0x1
+    let v8 := band v6 v7
+    if v8 != 0 then
+      let m := lean_free_object m v0
+      return m
+    else
+      let v9 := load 32 m v2 0
+      let v10 := iconst 32 0x0
+      let v11 := icmp_eq v9 v10
+      if v11 != 0 then
+        let m := lean_free_object m v0
+        return m
+      else
+        let v12 := iconst 32 0x0
+        let v13 := icmp_slt v9 v12
+        if v13 != 0 then
+          let v16 := iconst 32 0x90000000
+          let v17 := icmp_ugt v9 v16
+          if v17 != 0 then
+            let v18 := iconst 32 0x1
+            let m := atomic_rmw_sub m v2 v18
+            let m := lean_free_object m v0
+            return m
+          else
+            let m := lean_free_object m v0
+            return m
+        else
+          let v14 := iconst 32 0x1
+          let v15 := iadd v9 v14
+          let m := store m v15 v2 0
+          let m := lean_free_object m v0
+          return m
+  else
+    let v20 := ireduce 8 v1
+    let v21 := iconst 8 0x1
+    let v22 := band v20 v21
+    if v22 != 0 then
+      let v34 := ireduce 8 v2
+      let v35 := iconst 8 0x1
+      let v36 := band v34 v35
+      if v36 != 0 then
+        let v48 := load 32 m v0 0
+        let v49 := iconst 32 0x0
+        let v50 := icmp_eq v48 v49
+        if v50 != 0 then
+          return m
+        else
+          let v51 := iconst 32 0x1
+          let v52 := icmp_sle v48 v51
+          if v52 != 0 then
+            let m := lean_dec_ref_cold m v0
+            return m
+          else
+            let v53 := iconst 32 0x1
+            let v54 := isub v48 v53
+            let m := store m v54 v0 0
+            return m
+      else
+        let v37 := load 32 m v2 0
+        let v38 := iconst 32 0x0
+        let v39 := icmp_eq v37 v38
+        if v39 != 0 then
+          let v48 := load 32 m v0 0
+          let v49 := iconst 32 0x0
+          let v50 := icmp_eq v48 v49
+          if v50 != 0 then
+            return m
+          else
+            let v51 := iconst 32 0x1
+            let v52 := icmp_sle v48 v51
+            if v52 != 0 then
+              let m := lean_dec_ref_cold m v0
+              return m
+            else
+              let v53 := iconst 32 0x1
+              let v54 := isub v48 v53
+              let m := store m v54 v0 0
+              return m
+        else
+          let v40 := iconst 32 0x0
+          let v41 := icmp_slt v37 v40
+          if v41 != 0 then
+            let v44 := iconst 32 0x90000000
+            let v45 := icmp_ugt v37 v44
+            if v45 != 0 then
+              let v46 := iconst 32 0x2
+              let m := atomic_rmw_sub m v2 v46
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+            else
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+          else
+            let v42 := iconst 32 0x2
+            let v43 := iadd v37 v42
+            let m := store m v43 v2 0
+            let v48 := load 32 m v0 0
+            let v49 := iconst 32 0x0
+            let v50 := icmp_eq v48 v49
+            if v50 != 0 then
+              return m
+            else
+              let v51 := iconst 32 0x1
+              let v52 := icmp_sle v48 v51
+              if v52 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v53 := iconst 32 0x1
+                let v54 := isub v48 v53
+                let m := store m v54 v0 0
+                return m
+    else
+      let v23 := load 32 m v1 0
+      let v24 := iconst 32 0x0
+      let v25 := icmp_eq v23 v24
+      if v25 != 0 then
+        let v34 := ireduce 8 v2
+        let v35 := iconst 8 0x1
+        let v36 := band v34 v35
+        if v36 != 0 then
+          let v48 := load 32 m v0 0
+          let v49 := iconst 32 0x0
+          let v50 := icmp_eq v48 v49
+          if v50 != 0 then
+            return m
+          else
+            let v51 := iconst 32 0x1
+            let v52 := icmp_sle v48 v51
+            if v52 != 0 then
+              let m := lean_dec_ref_cold m v0
+              return m
+            else
+              let v53 := iconst 32 0x1
+              let v54 := isub v48 v53
+              let m := store m v54 v0 0
+              return m
+        else
+          let v37 := load 32 m v2 0
+          let v38 := iconst 32 0x0
+          let v39 := icmp_eq v37 v38
+          if v39 != 0 then
+            let v48 := load 32 m v0 0
+            let v49 := iconst 32 0x0
+            let v50 := icmp_eq v48 v49
+            if v50 != 0 then
+              return m
+            else
+              let v51 := iconst 32 0x1
+              let v52 := icmp_sle v48 v51
+              if v52 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v53 := iconst 32 0x1
+                let v54 := isub v48 v53
+                let m := store m v54 v0 0
+                return m
+          else
+            let v40 := iconst 32 0x0
+            let v41 := icmp_slt v37 v40
+            if v41 != 0 then
+              let v44 := iconst 32 0x90000000
+              let v45 := icmp_ugt v37 v44
+              if v45 != 0 then
+                let v46 := iconst 32 0x2
+                let m := atomic_rmw_sub m v2 v46
+                let v48 := load 32 m v0 0
+                let v49 := iconst 32 0x0
+                let v50 := icmp_eq v48 v49
+                if v50 != 0 then
+                  return m
+                else
+                  let v51 := iconst 32 0x1
+                  let v52 := icmp_sle v48 v51
+                  if v52 != 0 then
+                    let m := lean_dec_ref_cold m v0
+                    return m
+                  else
+                    let v53 := iconst 32 0x1
+                    let v54 := isub v48 v53
+                    let m := store m v54 v0 0
+                    return m
+              else
+                let v48 := load 32 m v0 0
+                let v49 := iconst 32 0x0
+                let v50 := icmp_eq v48 v49
+                if v50 != 0 then
+                  return m
+                else
+                  let v51 := iconst 32 0x1
+                  let v52 := icmp_sle v48 v51
+                  if v52 != 0 then
+                    let m := lean_dec_ref_cold m v0
+                    return m
+                  else
+                    let v53 := iconst 32 0x1
+                    let v54 := isub v48 v53
+                    let m := store m v54 v0 0
+                    return m
+            else
+              let v42 := iconst 32 0x2
+              let v43 := iadd v37 v42
+              let m := store m v43 v2 0
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+      else
+        let v26 := iconst 32 0x0
+        let v27 := icmp_slt v23 v26
+        if v27 != 0 then
+          let v30 := iconst 32 0x90000000
+          let v31 := icmp_ugt v23 v30
+          if v31 != 0 then
+            let v32 := iconst 32 0x1
+            let m := atomic_rmw_sub m v1 v32
+            let v34 := ireduce 8 v2
+            let v35 := iconst 8 0x1
+            let v36 := band v34 v35
+            if v36 != 0 then
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+            else
+              let v37 := load 32 m v2 0
+              let v38 := iconst 32 0x0
+              let v39 := icmp_eq v37 v38
+              if v39 != 0 then
+                let v48 := load 32 m v0 0
+                let v49 := iconst 32 0x0
+                let v50 := icmp_eq v48 v49
+                if v50 != 0 then
+                  return m
+                else
+                  let v51 := iconst 32 0x1
+                  let v52 := icmp_sle v48 v51
+                  if v52 != 0 then
+                    let m := lean_dec_ref_cold m v0
+                    return m
+                  else
+                    let v53 := iconst 32 0x1
+                    let v54 := isub v48 v53
+                    let m := store m v54 v0 0
+                    return m
+              else
+                let v40 := iconst 32 0x0
+                let v41 := icmp_slt v37 v40
+                if v41 != 0 then
+                  let v44 := iconst 32 0x90000000
+                  let v45 := icmp_ugt v37 v44
+                  if v45 != 0 then
+                    let v46 := iconst 32 0x2
+                    let m := atomic_rmw_sub m v2 v46
+                    let v48 := load 32 m v0 0
+                    let v49 := iconst 32 0x0
+                    let v50 := icmp_eq v48 v49
+                    if v50 != 0 then
+                      return m
+                    else
+                      let v51 := iconst 32 0x1
+                      let v52 := icmp_sle v48 v51
+                      if v52 != 0 then
+                        let m := lean_dec_ref_cold m v0
+                        return m
+                      else
+                        let v53 := iconst 32 0x1
+                        let v54 := isub v48 v53
+                        let m := store m v54 v0 0
+                        return m
+                  else
+                    let v48 := load 32 m v0 0
+                    let v49 := iconst 32 0x0
+                    let v50 := icmp_eq v48 v49
+                    if v50 != 0 then
+                      return m
+                    else
+                      let v51 := iconst 32 0x1
+                      let v52 := icmp_sle v48 v51
+                      if v52 != 0 then
+                        let m := lean_dec_ref_cold m v0
+                        return m
+                      else
+                        let v53 := iconst 32 0x1
+                        let v54 := isub v48 v53
+                        let m := store m v54 v0 0
+                        return m
+                else
+                  let v42 := iconst 32 0x2
+                  let v43 := iadd v37 v42
+                  let m := store m v43 v2 0
+                  let v48 := load 32 m v0 0
+                  let v49 := iconst 32 0x0
+                  let v50 := icmp_eq v48 v49
+                  if v50 != 0 then
+                    return m
+                  else
+                    let v51 := iconst 32 0x1
+                    let v52 := icmp_sle v48 v51
+                    if v52 != 0 then
+                      let m := lean_dec_ref_cold m v0
+                      return m
+                    else
+                      let v53 := iconst 32 0x1
+                      let v54 := isub v48 v53
+                      let m := store m v54 v0 0
+                      return m
+          else
+            let v34 := ireduce 8 v2
+            let v35 := iconst 8 0x1
+            let v36 := band v34 v35
+            if v36 != 0 then
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+            else
+              let v37 := load 32 m v2 0
+              let v38 := iconst 32 0x0
+              let v39 := icmp_eq v37 v38
+              if v39 != 0 then
+                let v48 := load 32 m v0 0
+                let v49 := iconst 32 0x0
+                let v50 := icmp_eq v48 v49
+                if v50 != 0 then
+                  return m
+                else
+                  let v51 := iconst 32 0x1
+                  let v52 := icmp_sle v48 v51
+                  if v52 != 0 then
+                    let m := lean_dec_ref_cold m v0
+                    return m
+                  else
+                    let v53 := iconst 32 0x1
+                    let v54 := isub v48 v53
+                    let m := store m v54 v0 0
+                    return m
+              else
+                let v40 := iconst 32 0x0
+                let v41 := icmp_slt v37 v40
+                if v41 != 0 then
+                  let v44 := iconst 32 0x90000000
+                  let v45 := icmp_ugt v37 v44
+                  if v45 != 0 then
+                    let v46 := iconst 32 0x2
+                    let m := atomic_rmw_sub m v2 v46
+                    let v48 := load 32 m v0 0
+                    let v49 := iconst 32 0x0
+                    let v50 := icmp_eq v48 v49
+                    if v50 != 0 then
+                      return m
+                    else
+                      let v51 := iconst 32 0x1
+                      let v52 := icmp_sle v48 v51
+                      if v52 != 0 then
+                        let m := lean_dec_ref_cold m v0
+                        return m
+                      else
+                        let v53 := iconst 32 0x1
+                        let v54 := isub v48 v53
+                        let m := store m v54 v0 0
+                        return m
+                  else
+                    let v48 := load 32 m v0 0
+                    let v49 := iconst 32 0x0
+                    let v50 := icmp_eq v48 v49
+                    if v50 != 0 then
+                      return m
+                    else
+                      let v51 := iconst 32 0x1
+                      let v52 := icmp_sle v48 v51
+                      if v52 != 0 then
+                        let m := lean_dec_ref_cold m v0
+                        return m
+                      else
+                        let v53 := iconst 32 0x1
+                        let v54 := isub v48 v53
+                        let m := store m v54 v0 0
+                        return m
+                else
+                  let v42 := iconst 32 0x2
+                  let v43 := iadd v37 v42
+                  let m := store m v43 v2 0
+                  let v48 := load 32 m v0 0
+                  let v49 := iconst 32 0x0
+                  let v50 := icmp_eq v48 v49
+                  if v50 != 0 then
+                    return m
+                  else
+                    let v51 := iconst 32 0x1
+                    let v52 := icmp_sle v48 v51
+                    if v52 != 0 then
+                      let m := lean_dec_ref_cold m v0
+                      return m
+                    else
+                      let v53 := iconst 32 0x1
+                      let v54 := isub v48 v53
+                      let m := store m v54 v0 0
+                      return m
+        else
+          let v28 := iconst 32 0x1
+          let v29 := iadd v23 v28
+          let m := store m v29 v1 0
+          let v34 := ireduce 8 v2
+          let v35 := iconst 8 0x1
+          let v36 := band v34 v35
+          if v36 != 0 then
+            let v48 := load 32 m v0 0
+            let v49 := iconst 32 0x0
+            let v50 := icmp_eq v48 v49
+            if v50 != 0 then
+              return m
+            else
+              let v51 := iconst 32 0x1
+              let v52 := icmp_sle v48 v51
+              if v52 != 0 then
+                let m := lean_dec_ref_cold m v0
+                return m
+              else
+                let v53 := iconst 32 0x1
+                let v54 := isub v48 v53
+                let m := store m v54 v0 0
+                return m
+          else
+            let v37 := load 32 m v2 0
+            let v38 := iconst 32 0x0
+            let v39 := icmp_eq v37 v38
+            if v39 != 0 then
+              let v48 := load 32 m v0 0
+              let v49 := iconst 32 0x0
+              let v50 := icmp_eq v48 v49
+              if v50 != 0 then
+                return m
+              else
+                let v51 := iconst 32 0x1
+                let v52 := icmp_sle v48 v51
+                if v52 != 0 then
+                  let m := lean_dec_ref_cold m v0
+                  return m
+                else
+                  let v53 := iconst 32 0x1
+                  let v54 := isub v48 v53
+                  let m := store m v54 v0 0
+                  return m
+            else
+              let v40 := iconst 32 0x0
+              let v41 := icmp_slt v37 v40
+              if v41 != 0 then
+                let v44 := iconst 32 0x90000000
+                let v45 := icmp_ugt v37 v44
+                if v45 != 0 then
+                  let v46 := iconst 32 0x2
+                  let m := atomic_rmw_sub m v2 v46
+                  let v48 := load 32 m v0 0
+                  let v49 := iconst 32 0x0
+                  let v50 := icmp_eq v48 v49
+                  if v50 != 0 then
+                    return m
+                  else
+                    let v51 := iconst 32 0x1
+                    let v52 := icmp_sle v48 v51
+                    if v52 != 0 then
+                      let m := lean_dec_ref_cold m v0
+                      return m
+                    else
+                      let v53 := iconst 32 0x1
+                      let v54 := isub v48 v53
+                      let m := store m v54 v0 0
+                      return m
+                else
+                  let v48 := load 32 m v0 0
+                  let v49 := iconst 32 0x0
+                  let v50 := icmp_eq v48 v49
+                  if v50 != 0 then
+                    return m
+                  else
+                    let v51 := iconst 32 0x1
+                    let v52 := icmp_sle v48 v51
+                    if v52 != 0 then
+                      let m := lean_dec_ref_cold m v0
+                      return m
+                    else
+                      let v53 := iconst 32 0x1
+                      let v54 := isub v48 v53
+                      let m := store m v54 v0 0
+                      return m
+              else
+                let v42 := iconst 32 0x2
+                let v43 := iadd v37 v42
+                let m := store m v43 v2 0
+                let v48 := load 32 m v0 0
+                let v49 := iconst 32 0x0
+                let v50 := icmp_eq v48 v49
+                if v50 != 0 then
+                  return m
+                else
+                  let v51 := iconst 32 0x1
+                  let v52 := icmp_sle v48 v51
+                  if v52 != 0 then
+                    let m := lean_dec_ref_cold m v0
+                    return m
+                  else
+                    let v53 := iconst 32 0x1
+                    let v54 := isub v48 v53
+                    let m := store m v54 v0 0
+                    return m
+
 /-! ## The proofs -/
 
 theorem bit_ne (b : Bool) : (bit b != 0) = b := by cases b <;> rfl
@@ -12315,6 +13169,91 @@ theorem ofTwo.lean_dec_ref_known_right (v : BitVec 64) : ofTwo.lean_dec_ref_know
   rw [ofTwo.lean_dec_ref_known]
   exact h
 
+/-! ### Fields that change hands
+
+Where a function counts fields of an object right before it releases that (`lean_inc_n` of each, and then `lean_dec_ref`), compiled code asks first whether the object is held once
+(spec 015 FR130). If it is, one reference of each field that's counted is the object's own, which goes over to the function; the other fields are released, and the object is freed.
+Else the fields are counted and the object is released, as the function has it. `proofs/ir-ownership/Own/Hands.lean` proves of Lean's IR that this comes to the same as the counts and
+the release one after the other; here is that the instructions do it. -/
+
+/-- `release` of what is an object. -/
+def releaseObject (cold : Mem → BitVec 64 → Mem) (m : Mem) (v : BitVec 64) : Mem :=
+  if load 32 m v 0 = 0#32 then m else if (load 32 m v 0).toInt ≤ 1 then cold m v else store m (load 32 m v 0 - 1#32) v 0
+
+theorem object_right (m : Mem) (v : BitVec 64) :
+    (if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then some m
+    else if icmp_sle (load 32 m v 0) (iconst 32 0x1) != 0 then some (cold m v)
+    else some (store m (isub (load 32 m v 0) (iconst 32 0x1)) v 0)) = some (releaseObject cold m v) := by
+  simp only [count_zero, count_last, decide_eq_true_eq, releaseObject]
+  split
+  · rfl
+  · split <;> rfl
+
+theorem count_one (c : BitVec 32) : (icmp_eq c (iconst 32 0x1) != 0) = decide (c = 1#32) := by
+  rw [icmp_eq, bit_ne]
+  by_cases h : c = 1#32
+  · rw [decide_eq_true h]; exact beq_iff_eq.mpr h
+  · rw [decide_eq_false h]; exact beq_eq_false_iff_ne.mpr h
+
+/-- `lean_inc_n`, and what's behind it. -/
+def mores (m : Mem) (v : BitVec 64) (n : BitVec 32) (k : Mem → Option Mem) : Option Mem :=
+  if band (ireduce 8 v) (iconst 8 0x1) != 0 then k m
+  else if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then k m
+  else if icmp_slt (load 32 m v 0) (iconst 32 0x0) != 0 then
+    if icmp_ugt (load 32 m v 0) (iconst 32 0x90000000) != 0 then k (atomic_rmw_sub m v n) else k m
+  else k (store m (iadd (load 32 m v 0) n) v 0)
+
+theorem mores_right (m : Mem) (v : BitVec 64) (n : BitVec 32) (k : Mem → Option Mem) : mores m v n k = k (moreOf m v n) := by
+  rw [mores, moreOf]
+  simp only [last_of_byte, decide_eq_true_eq]
+  by_cases h : v.toNat % 2 = 1
+  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_right h, ite_eq_right h]
+    exact counts_right m v n k
+
+/-- What's done: `alone` where the object `v` is held once, `else_` where it isn't. -/
+def handsOver (m : Mem) (v : BitVec 64) (alone else_ : Mem) : Mem := if load 32 m v 0 = 1#32 then alone else else_
+
+theorem hands_right (v : BitVec 64) {alone else_ : Mem} {a e : Option Mem} (ha : a = some alone) (he : e = some else_) :
+    (if icmp_eq (load 32 m v 0) (iconst 32 0x1) != 0 then a else e) = some (handsOver m v alone else_) := by
+  subst ha; subst he
+  simp only [count_one, decide_eq_true_eq, handsOver]
+  split <;> rfl
+
+/-- One reference of the first field, `f`: that's the object's own. -/
+theorem firstOver.lean_dec_ref_right (v f : BitVec 64) : firstOver.lean_dec_ref cold free m v f = some (handsOver m v
+    (free (release cold m (load 64 m v 16)) v)
+    (releaseObject cold (moreOf m f 1#32) v)) := by
+  have h := hands_right (m := m) v (a := releases cold m (load 64 m v 16) fun m => some (free m v)) (e := mores m f (iconst 32 0x1) fun m =>
+      if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then some m
+      else if icmp_sle (load 32 m v 0) (iconst 32 0x1) != 0 then some (cold m v)
+      else some (store m (isub (load 32 m v 0) (iconst 32 0x1)) v 0)) (releases_right ..)
+    ((mores_right ..).trans (object_right ..))
+  rw [firstOver.lean_dec_ref]
+  exact h
+/-- One of the second. -/
+theorem secondOver.lean_dec_ref_right (v f : BitVec 64) : secondOver.lean_dec_ref cold free m v f = some (handsOver m v
+    (free (release cold m (load 64 m v 8)) v)
+    (releaseObject cold (moreOf m f 1#32) v)) := by
+  have h := hands_right (m := m) v (a := releases cold m (load 64 m v 8) fun m => some (free m v)) (e := mores m f (iconst 32 0x1) fun m =>
+      if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then some m
+      else if icmp_sle (load 32 m v 0) (iconst 32 0x1) != 0 then some (cold m v)
+      else some (store m (isub (load 32 m v 0) (iconst 32 0x1)) v 0)) (releases_right ..)
+    ((mores_right ..).trans (object_right ..))
+  rw [secondOver.lean_dec_ref]
+  exact h
+/-- One of the first, `f`, and two of the second, `g`: one of these is taken still. (Of more fields, and of more references, the code has the same for each.) -/
+theorem bothOver.lean_dec_ref_right (v f g : BitVec 64) : bothOver.lean_dec_ref cold free m v f g = some (handsOver m v
+    (free (moreOf m g 1#32) v)
+    (releaseObject cold (moreOf (moreOf m f 1#32) g 2#32) v)) := by
+  have h := hands_right (m := m) v (a := mores m g (iconst 32 0x1) fun m => some (free m v)) (e := mores m f (iconst 32 0x1) fun m => mores m g (iconst 32 0x2) fun m =>
+      if icmp_eq (load 32 m v 0) (iconst 32 0x0) != 0 then some m
+      else if icmp_sle (load 32 m v 0) (iconst 32 0x1) != 0 then some (cold m v)
+      else some (store m (isub (load 32 m v 0) (iconst 32 0x1)) v 0)) (mores_right ..)
+    ((mores_right ..).trans ((mores_right ..).trans (object_right ..)))
+  rw [bothOver.lean_dec_ref]
+  exact h
+
 end
 
 /-! ## Nothing left out
@@ -12327,7 +13266,7 @@ open Lean Elab Command in
 run_cmd
   let env ← getEnv
   let undefined := ["lean_uint64_mix_hash", "lean_float_to_float32", "lean_float32_to_float", "lean_array_uswap", "lean_inc_n", "lean_dec",
-    "lean_dec_ref_known"]
+    "lean_dec_ref_known", "lean_dec_ref"]
   let written := env.constants.foldStage2 (fun (all : Array (Name × String)) n c =>
     match n, c with
     | .str p s, .defnInfo _ => if (s.startsWith "lean_" || s.startsWith "l_") && p.getRoot == `MachineCode then all.push (n, s) else all
@@ -12346,6 +13285,6 @@ run_cmd
     let ofLean := about.any fun d => d.mangle == s
     unless undefined.contains s || ofLean || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
-  unless written.size > 518 do throwError "{written.size} functions"
+  unless written.size > 541 do throwError "{written.size} functions"
 
 end MachineCode

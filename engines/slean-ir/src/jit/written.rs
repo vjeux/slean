@@ -8,6 +8,7 @@ use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, InstructionData as
 use cranelift_module::Linkage;
 
 use super::divisor::Divisor;
+use super::hands::Taking;
 use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
 use super::{Jit, RcAmount, aot, emit_inc, test_env};
@@ -354,16 +355,21 @@ enum CountOf {
     Less,
     /// `lean_dec_ref_known`, of what may be a small number, too: of an object whose constructor has so many fields.
     LessKnown(u32),
+    /// The release of an object with two fields, `lean_inc_n` before it of the first one, of the second one, or of both (spec 015 FR130).
+    Handed(u32),
 }
 
 impl CountOf {
-    const ALL: [CountOf; 6] = [
+    const ALL: [CountOf; 9] = [
         CountOf::More(true),
         CountOf::More(false),
         CountOf::Less,
         CountOf::LessKnown(0),
         CountOf::LessKnown(1),
         CountOf::LessKnown(2),
+        CountOf::Handed(0b01),
+        CountOf::Handed(0b10),
+        CountOf::Handed(0b11),
     ];
 
     /// Its name in Lean.
@@ -375,6 +381,9 @@ impl CountOf {
             CountOf::LessKnown(0) => "ofNone.lean_dec_ref_known",
             CountOf::LessKnown(1) => "ofOne.lean_dec_ref_known",
             CountOf::LessKnown(_) => "ofTwo.lean_dec_ref_known",
+            CountOf::Handed(0b01) => "firstOver.lean_dec_ref",
+            CountOf::Handed(0b10) => "secondOver.lean_dec_ref",
+            CountOf::Handed(_) => "bothOver.lean_dec_ref",
         }
     }
 
@@ -383,6 +392,7 @@ impl CountOf {
         let mut sig = jit.m().make_signature();
         let of = match self {
             CountOf::More(false) => vec![ir::types::I64, ir::types::I32],
+            CountOf::Handed(of) => vec![ir::types::I64; 1 + of.count_ones() as usize],
             _ => vec![ir::types::I64],
         };
         sig.params.extend(of.into_iter().map(AbiParam::new));
@@ -400,6 +410,18 @@ impl CountOf {
                 }
                 CountOf::Less => t.dec(values[0], true),
                 CountOf::LessKnown(fields) => t.dec_ref_known(values[0], fields, true),
+                CountOf::Handed(of) => {
+                    let fields = (0..2).filter(|i| of >> i & 1 == 1);
+                    // (one reference of the first field that goes over, and two of the next one)
+                    let takes = fields.zip(&values[1..]).zip(1..);
+                    let takes = takes.map(|((field, f), n)| Taking {
+                        field,
+                        f: *f,
+                        n,
+                        check: true,
+                    });
+                    t.take_over(values[0], &takes.collect::<Vec<_>>(), 2);
+                }
             }
             t.b.ins().return_(&[]);
             made = Some(t.b.func.clone());
@@ -706,18 +728,21 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     written_in_lean(jit, &made, &lean_name(jit, f, told), told == Told::Literal)
 }
 
+/// The C function that `made` calls as `func`.
+fn called(jit: &Jit, made: &ir::Function, func: ir::FuncRef) -> String {
+    let ir::ExternalName::User(name) = made.dfg.ext_funcs[func].name else {
+        panic!("a call of no function");
+    };
+    let id = made.params.user_named_funcs()[name].index;
+    let declared = jit.m_ref().declarations();
+    let of = declared.get_function_decl(cranelift_module::FuncId::from_u32(id));
+    of.name.clone().expect("a C function's name")
+}
+
 /// The Cranelift function `made` as Lean's `name`. `by_literal`: its last operand is a literal, and no parameter.
 fn written_in_lean(jit: &Jit, made: &ir::Function, name: &str, by_literal: bool) -> String {
     let entry = made.layout.entry_block().expect("a block");
-    let names = |func: ir::FuncRef| {
-        let ir::ExternalName::User(name) = made.dfg.ext_funcs[func].name else {
-            panic!("a call of no function");
-        };
-        let id = made.params.user_named_funcs()[name].index;
-        let declared = jit.m_ref().declarations();
-        let of = declared.get_function_decl(cranelift_module::FuncId::from_u32(id));
-        of.name.clone().expect("a C function's name")
-    };
+    let names = |func: ir::FuncRef| called(jit, made, func);
     // (what an array's function calls makes another array, and what a number's does counts one)
     let changes = made.layout.blocks().any(|b| {
         let mut all = made.layout.block_insts(b);
@@ -856,17 +881,24 @@ fn what_has_instructions_is_proved_or_named_here() {
     }
 }
 
-/// spec 015 FR62: of a count's blocks what's rare is cold, many threads' object and the last holder's release, and nothing else is.
+/// spec 015 FR62: of a count's blocks what's rare is cold, many threads' object and the last holder's release, and nothing else is. Where
+/// fields go over at that release it isn't rare (FR130).
 #[test]
 fn what_is_rare_in_a_count_is_cold() {
     let mut jit = its_jit();
     for count in CountOf::ALL {
         let f = count.function(&mut jit);
+        let hands = matches!(count, CountOf::Handed(_));
         let (dfg, layout) = (&f.dfg, &f.layout);
-        // (a block that ends the function, or stores a count that one thread has, or asks for the first two things)
+        // (a block that ends the function, or stores a count that one thread has, or asks for the first two things, calls nobody)
         let is_rare = |b: ir::Block| {
-            let mut all = layout.block_insts(b).map(|i| dfg.insts[i].opcode());
-            all.any(|op| matches!(op, O::Call | O::AtomicRmw))
+            let mut all = layout.block_insts(b);
+            all.any(|i| match dfg.insts[i] {
+                I::Call { func_ref, .. } => {
+                    !hands || called(&jit, &f, func_ref) != "lean_free_object"
+                }
+                _ => dfg.insts[i].opcode() == O::AtomicRmw,
+            })
         };
         let of = |b: ir::Block| layout.last_inst(b).expect("it ends");
         let from = |b: ir::Block| {
@@ -880,8 +912,13 @@ fn what_is_rare_in_a_count_is_cold() {
         for b in rare {
             assert!(layout.is_cold(b), "{}: {f}", count.name());
         }
-        // what a persistent object and a small number come to: the first two questions lead there, and it isn't cold
         let entry = layout.entry_block().expect("a block");
+        if hands {
+            // (who holds it is asked first, and both ways are as many programs')
+            assert!(from(entry).iter().all(|b| !layout.is_cold(*b)), "{f}");
+            continue;
+        }
+        // what a persistent object and a small number come to: the first two questions lead there, and it isn't cold
         let done = from(entry)[0];
         assert_eq!(from(from(entry)[1])[0], done, "{}: {f}", count.name());
         assert!(!layout.is_cold(done) && !layout.is_cold(from(entry)[1]));
