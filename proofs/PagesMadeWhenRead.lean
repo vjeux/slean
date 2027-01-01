@@ -1,7 +1,7 @@
 /-!
 # Pages of a pack's objects that are made when they're first read (spec 017 FR83)
 
-An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules. Each of these points into
+An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules, or some of these, whichever it likes (a constant that somebody asks for by its name has all of them but a theorem's proof and an opaque constant's value, `slean-pages/src/left.rs`). Each of those that it leaves points into
 a range of addresses where nothing is yet: a library's, or a module's own, for each of thousands of modules. Whoever reads
 there first gets that page made, of the pack's rows. In a process with native code, which reads objects without telling anybody (spec 017 FR72), what the modules' extensions have lies there, too: constructors, arrays and
 numbers, which the pack has as values. This file proves that no program can tell, in two halves that meet at one sentence: *the range
@@ -33,7 +33,7 @@ is memory whose bytes are what they have to be from the opening of the pack on, 
 * `one_maker`: two imports that make each row's object by one function make the same objects, but for which is which.
 * `same_as_today`: whatever a program does where these terms lie in the range, it can do with an import as well that makes everything at once. One
   thing is asked for: there `ptrEq` may say of one imported object that it's two. (A name in a constant's type and the constant's own name are two in
-  the range's import, and so are a type and the same term in an extension's entry.)
+  the range's import, and so are a type and the same term in an extension's entry, or a term that was made with one constant and is left for later in another one.)
 
 **Who asks whether two things are one object, and what a "no" costs.** Gone through on Dec 25, 2026: the 437 places of `ptr_eq` in slean's code, those
 that compare or keep an address, and Lean's own `ptrEq` and `isSameExpr`. A "no" leads

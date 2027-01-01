@@ -1090,6 +1090,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-os",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-reuse",
  "slean-rt",

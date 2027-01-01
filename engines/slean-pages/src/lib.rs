@@ -22,6 +22,7 @@ mod by_row;
 mod cuts;
 #[cfg(target_os = "linux")]
 mod known;
+mod left;
 #[cfg(target_os = "linux")]
 mod make;
 #[cfg(target_os = "linux")]
@@ -41,6 +42,7 @@ pub use memory::with_pages_of;
 pub use region::{Region, made, same};
 
 pub use by_row::{ByRow, Hashes, Place};
+pub use left::{Asked, left_for_later, with_their_constants};
 pub use opened::{says_when, the_one_of};
 
 #[cfg(not(target_os = "linux"))]

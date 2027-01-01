@@ -555,9 +555,9 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ExprIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::expr` | `e0859564` |
 | `RefIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | the same | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6a5e4147` |
-| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `de673be2` |
+| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `04f4e90f` |
 | `PartIs`: the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `Builder::arrays` | `20ea4803` |
-| the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `51ea3ce4` |
+| the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `1e505642` |
 | `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `8e3d8ec3` |
 | `PartIs`: the `ModuleData` | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
