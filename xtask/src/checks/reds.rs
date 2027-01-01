@@ -15,6 +15,18 @@ use std::time::Duration;
 /// What somebody has looked at by hand.
 const BY_HAND: &str = include_str!("../../data/answered-by-hand.txt");
 
+/// Refuses unless the list in this program can be read and is the one that `commit` has: a landing and a release take for answered what it answers.
+pub(crate) fn has_the_list_of(root: &Path, commit: &str) -> Result<(), String> {
+    by_hand(BY_HAND)?;
+    let at = format!("{commit}:xtask/data/answered-by-hand.txt");
+    match crate::git::out(root, &["show", &at])?.trim() == BY_HAND.trim() {
+        true => Ok(()),
+        false => Err(format!(
+            "this xtask was built with another list than {at}: build it there"
+        )),
+    }
+}
+
 /// A line of [`BY_HAND`].
 #[derive(Debug, PartialEq)]
 struct ByHand<'a> {
@@ -620,6 +632,25 @@ mod tests {
         // One that can't be read may be the one that says it.
         std::fs::write(dir(&w).join("half.json"), "{").unwrap();
         assert!(of(&w, &[&release], &[LEAN], &[dir(&w)]).is_err());
+    }
+
+    /// spec 004 FR79: what a landing takes for answered by hand is what the commit that lands says: no other list, and none that can't be read.
+    #[test]
+    fn a_landing_goes_by_its_own_list() {
+        let r = crate::commits::tests::Repo::new("by-hand");
+        let list = "xtask/data/answered-by-hand.txt";
+        let w = r.dir();
+        assert!(has_the_list_of(&w, "HEAD").is_err(), "it has none");
+        r.commit(list, BY_HAND, "the list in this program");
+        assert_eq!(has_the_list_of(&w, "HEAD"), Ok(()));
+        r.commit(
+            list,
+            &format!("{BY_HAND}4.1.0 7 a.lean  # the same\n"),
+            "a line more",
+        );
+        let e = has_the_list_of(&w, "HEAD").unwrap_err();
+        assert!(e.contains("another list"), "{e}");
+        assert_eq!(has_the_list_of(&w, "HEAD~1"), Ok(()));
     }
 
     /// spec 004 FR93: a line of the list answers one case of one number on one version of Lean, or, with `-`, what a run had no name for.
