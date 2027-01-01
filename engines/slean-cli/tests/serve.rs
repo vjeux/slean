@@ -167,12 +167,19 @@ fn serve_builds_the_imports_of_an_opened_file() {
     let errors: Vec<&Value> = diagnostics.iter().filter(|d| d["severity"] == 1).collect();
     assert!(errors.is_empty(), "errors: {errors:?}");
     let calls = std::fs::read_to_string(&trace).unwrap_or_default();
-    let setup = format!("{} setup-file ", lake.display());
+    // (the same file: on Windows one path of it is `\\?\D:\…\lake`, and another one `d:\…\lake.exe`)
+    let is_its = |program: &Path| {
+        let real = |file: &Path| file.parent().and_then(|dir| dir.canonicalize().ok());
+        program.file_stem() == lake.file_stem() && real(program) == real(&lake)
+    };
+    let is_setup = |line: &str| {
+        let call = line.split_once(" setup-file ");
+        call.is_some_and(|(by, of)| is_its(Path::new(by)) && of.contains("Use.lean"))
+    };
     assert!(
-        calls
-            .lines()
-            .any(|l| l.starts_with(&setup) && l.contains("Use.lean")),
-        "{setup}was not called; slean's invocations:\n{calls}"
+        calls.lines().any(is_setup),
+        "{} setup-file was not called; slean's invocations:\n{calls}",
+        lake.display()
     );
     let built = root.join(".lake/build/lib/lean/Ws/Basic.slean");
     assert!(built.exists(), "{}", built.display());

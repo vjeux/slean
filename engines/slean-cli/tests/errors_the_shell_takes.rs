@@ -47,9 +47,22 @@ run_cmd modifyEnv (lazyExt.addEntry · (Thunk.mk fun _ => {makes}))
     )
 }
 
-/// How a run ends: its exit code (none where a signal ends it), all that it prints, the first line that it says of errors, and whether
+/// How a run ends: its exit code ([`slean_test_env::ABORTED`] where it aborts), all that it prints, the first line that it says of errors, and whether
 /// it has written the file `made`.
-fn ends(mut lean: Command, made: &Path) -> (Option<i32>, String, String, bool) {
+type Ends = (Option<i32>, String, String, bool);
+
+/// Whether two runs end alike. One that aborts has printed what the shell's thread came to by then, of what the commands above have to say: nothing in the runs on Linux, all of it in one on a Mac. So of two that
+/// do what the one has printed begins with what the other one has.
+fn are_alike(a: &Ends, b: &Ends) -> bool {
+    let prints = |a: &Ends, b: &Ends| a.1.starts_with(&b.1);
+    let printed = match a.0 == slean_test_env::ABORTED {
+        true => prints(a, b) || prints(b, a),
+        false => a.1 == b.1,
+    };
+    printed && (a.0, &a.2, a.3) == (b.0, &b.2, b.3)
+}
+
+fn ends(mut lean: Command, made: &Path) -> Ends {
     let _ = std::fs::remove_file(made);
     let out = lean.output().unwrap();
     let said = String::from_utf8_lossy(&out.stderr).into_owned();
@@ -124,7 +137,7 @@ initialize lazyExt : SimplePersistentEnvExtension (Thunk Nat) Nat ←
             printer("failure")
                 + "syntax (name := oneK) \"one!\" : term\n@[macro oneK] def expandOne : Macro | => `(1)\n#eval one!\n",
             false,
-            None,
+            slean_test_env::ABORTED,
             "libc++abi: terminating due to uncaught exception of type lean::exception: unreachable code",
         ),
         (
@@ -167,7 +180,7 @@ initialize lazyExt : SimplePersistentEnvExtension (Thunk Nat) Nat ←
                 // (that the case is the one that it's called)
                 let is_so = in_stock.0 == *code
                     && in_stock.2.starts_with(says)
-                    && in_stock.1.contains("above") == code.is_some()
+                    && (*code == slean_test_env::ABORTED || in_stock.1.contains("above"))
                     && in_stock.3 == (*is_module && *code == Some(0));
                 assert!(is_so, "stock Lean on {name}: {in_stock:?}");
                 continue;
@@ -176,7 +189,7 @@ initialize lazyExt : SimplePersistentEnvExtension (Thunk Nat) Nat ←
                 let mut lean = command(true, &args);
                 lean.env("SLEAN_TUNE", format!("jit-threshold={threshold}"));
                 let in_slean = ends(lean, &made);
-                if in_slean != in_stock {
+                if !are_alike(&in_slean, &in_stock) {
                     wrong.push(format!(
                         "{name}, from {threshold} calls on:\n{in_slean:?}\nwhere stock Lean has\n{in_stock:?}"
                     ));
