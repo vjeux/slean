@@ -20,11 +20,13 @@ theorem two : True ∧ 1 = 1 := ax
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
 --! file M.lean
 import A
-def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
-def halved (n : Nat) : Nat := half n (acc n)
+theorem below (n : Nat) : Acc (fun a b : Nat => a < b) n := acc n
 --! file B.lean
 import M
-example : halved 6 = 3 := by first | decide +kernel | (exfalso; sorry)
+import Lean
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  logInfo m!"{← ofExceptKernelException (Kernel.whnf (← getEnv) {} (mkApp (mkConst ``below) (mkNatLit 6)))}"
 --! then
 --! file A.lean
 axiom ax (n : Nat) : Acc (fun a b : Nat => a < b) n
@@ -248,7 +250,7 @@ axiom p0 : P 0
 theorem two : P 0 := id p0
 
 --! case the kernel goes by an accessibility proof, and the new one has the same axioms and stands still
---! runs
+--! kept
 --! file A.lean
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
 --! file M.lean
@@ -280,7 +282,7 @@ opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.appl
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
 
 --! case a program asks the kernel what a term is that goes by the proof
---! runs
+--! kept
 --! file A.lean
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
 def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
@@ -298,8 +300,23 @@ opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.appl
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
 def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
 
---! case a declaration that the kernel takes only by the proof
+--! case a program asks the kernel what the proof itself is
 --! runs
+--! file A.lean
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+--! file B.lean
+import A
+import Lean
+open Lean Meta Elab Command
+run_cmd liftTermElabM do
+  logInfo m!"{← ofExceptKernelException (Kernel.whnf (← getEnv) {} (mkApp (mkConst ``acc) (mkNatLit 6)))}"
+--! then
+--! file A.lean
+opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
+theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := hidden n
+
+--! case a declaration that the kernel takes only by the proof
+--! kept
 --! file A.lean
 theorem acc (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n
 def half (n : Nat) (h : Acc (fun a b : Nat => a < b) n) : Nat := h.rec (motive := fun _ _ => Nat) fun n _ ih => if h : n < 2 then 0 else ih (n - 2) (by show n - 2 < n; omega) + 1
@@ -312,8 +329,9 @@ run_cmd liftTermElabM do
   let e := mkApp2 (mkConst ``half) six (mkApp (mkConst ``acc) six)
   let ty ← mkEq e (mkNatLit 3)
   let pf ← mkEqRefl (mkNatLit 3)
-  try addDecl <| .thmDecl { name := `by_it, levelParams := [], type := ty, value := pf }
-  catch _ => logInfo "refused"
+  match (← getEnv).addDeclCore (0 : USize) (0 : USize) (.thmDecl { name := `by_it, levelParams := [], type := ty, value := pf }) none with
+  | .error _ => logInfo "refused"
+  | .ok _ => logInfo "taken"
 --! then
 --! file A.lean
 opaque hidden (n : Nat) : Acc (fun a b : Nat => a < b) n := Nat.lt_wfRel.wf.apply n

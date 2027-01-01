@@ -28,9 +28,9 @@ const ACCESSORS: &[&str] = &[
     "constants_unrecorded",
     "update_constants_unrecorded",
     "with_constants_unrecorded",
-    "const2_mod_idx",
-    "with_const2_mod_idx",
-    "update_const2_mod_idx",
+    "imported_extra_consts",
+    "with_imported_extra_consts",
+    "update_imported_extra_consts",
     "module_data",
     "regions",
     "imported_entries",
@@ -60,6 +60,16 @@ const TABLES: &[&str] = &[
     "CLASS_EXTENSION",
     "matcher_info::EXTENSION",
     "EXPORTED_AXIOMS_EXT",
+];
+
+/// What looks a name up in the imports' trees of constants (Lean 4.37), or goes through them, by the ends of their paths.
+const TREES: &[&str] = &[
+    "const_trie::find",
+    "const_trie::find_val",
+    "const_trie::find_entry",
+    "const_trie::find_mod_idx",
+    "const_trie::fold",
+    "const_trie::fold_entries",
 ];
 
 /// Whose a read of modules' files is, where it isn't a program's (`Whose`): nobody says that of one without being in the table. A program's says itself to those who hold what a
@@ -110,9 +120,7 @@ const NOTES: &[&str] = &[
     "observe::own",
     "observe::for_lean",
     "observe::for_nobody",
-    "asked::give",
-    "asked::looked_in",
-    "asked::through",
+    "raw_fields::given_a_tree",
     "observe::counted",
     "observe::goes_through",
     "observe::is_told_of",
@@ -155,7 +163,7 @@ const FREE: &[(&str, &[&str])] = &[
     ("constants_unrecorded", &["map2"]),
     ("constants_unrecorded", &["imported_obj", "addr"]),
     ("constants_unrecorded", &["as_obj", "addr"]),
-    ("const2_mod_idx", &["as_obj", "addr"]),
+    ("imported_extra_consts", &["as_obj", "addr"]),
     ("module_data", &["as_obj", "addr"]),
 ];
 
@@ -208,7 +216,8 @@ impl Find {
             let own = end.strip_prefix("asked").filter(|_| self.is_asked);
             path.ends_with(&format!("::{end}")) || own.is_some_and(|own| path == own)
         };
-        if let Some(end) = TABLES.iter().chain(READERS).chain(NOTES).find(is_it) {
+        let all = TABLES.iter().chain(READERS).chain(TREES).chain(NOTES);
+        if let Some(end) = all.into_iter().find(is_it) {
             self.note(end, last);
         }
     }
@@ -408,7 +417,7 @@ fn sources(root: &Path) -> Vec<PathBuf> {
 fn unknown(file: &str, text: &str, known: &[Tie]) -> Result<(usize, Vec<String>), String> {
     // (most files name none)
     let names = |d: &&str| text.contains(d.rsplit("::").next().unwrap_or(d));
-    let all = [ACCESSORS, FUNCTIONS, TABLES, READERS, NOTES];
+    let all = [ACCESSORS, FUNCTIONS, TABLES, READERS, TREES, NOTES];
     if !all.into_iter().flatten().any(|d| names(d)) {
         return Ok((0, Vec::new()));
     }
@@ -494,8 +503,8 @@ mod tests {
                 "constants_unrecorded",
             ),
             (
-                "KernelEnvironmentApi::const2_mod_idx(env).len()",
-                "const2_mod_idx",
+                "KernelEnvironmentApi::imported_extra_consts(env).tree()",
+                "imported_extra_consts",
             ),
             ("header.module_data().get(3).cloned()", "module_data"),
             ("s.imported_entries()[3].len()", "imported_entries"),
@@ -526,6 +535,10 @@ mod tests {
                 "module_data",
             ),
             ("asked::everything(\"it\"); 0", "asked::everything"),
+            (
+                "containers::const_trie::find_val(tree, n).is_some()",
+                "const_trie::find_val",
+            ),
             // (whose an import is, and a read that says nothing)
             ("begin_import(Whose::Sleans)", "Whose::Sleans"),
             (
@@ -576,10 +589,10 @@ mod tests {
     #[test]
     fn a_static_that_has_a_question_is_entered_by_its_name() {
         for text in [
-            "static LIST: [Field; 1] = [of(asked::through)];",
-            "const LIST: fn(&Obj) = asked::through;",
+            "static LIST: [Field; 1] = [of(asked::count_read)];",
+            "const LIST: fn(&Obj) = asked::count_read;",
         ] {
-            let want = "a.rs:1: `LIST`, by `asked::through`";
+            let want = "a.rs:1: `LIST`, by `asked::count_read`";
             assert_eq!(red(text, &[]), [want], "{text}");
             assert_eq!(red(text, &["LIST"]), [""; 0], "{text}");
         }

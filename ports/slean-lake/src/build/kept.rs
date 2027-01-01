@@ -35,10 +35,9 @@ pub(crate) fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
 }
 
-/// Whether modules are kept by their records, and write them. Not on Lean 4.37: what a run notes doesn't know that version's tables by module yet, so a
-/// record can lack something that the run asked, and a module that has to run again would stay (spec 043 FR34).
+/// Whether modules are kept by their records: wherever their packs are slean's own.
 pub(crate) fn is_on() -> bool {
-    false
+    crate::build::native_slean::enabled()
 }
 
 /// Now, in nanoseconds since the epoch.

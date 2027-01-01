@@ -654,7 +654,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "all-again",
-        "Each module that `lake build` would leave as it is, though one below it changed, is built all the same, and has to come out as it was; else everything that stayed is built once more (spec 043 FR34). Without it some are, by chance. (Not on Lean 4.37 yet, where none stays.)",
+        "Each module that `lake build` would leave as it is, though one below it changed, is built all the same, and has to come out as it was; else everything that stayed is built once more (spec 043 FR34). Without it some are, by chance.",
     ),
     e(
         "none-again",

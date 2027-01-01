@@ -1815,7 +1815,7 @@ pub fn module_names(env: &LeanEnvironment) -> &LArray<Name> {
 )]
 pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
     slean_record::record_consts(ConstPart::Body);
-    asked::give(env.checked().get().constants_unrecorded().imported_obj());
+    crate::env::raw_fields::given_a_tree(env.checked().get().constants_unrecorded().imported_obj());
     env.checked().get().clone()
 }
 /// `Environment.setExporting env isExporting`: ignored outside the module system.
@@ -1929,7 +1929,7 @@ pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
 #[lean_obj::lean_export("Lean.Environment.constants")]
 pub fn all_constants(env: LeanEnvironment) -> ConstMap {
     let all = constants_up_to(&env, ConstPart::Body);
-    asked::give(all.imported_obj());
+    crate::env::raw_fields::given_a_tree(all.imported_obj());
     all.clone()
 }
 /// `env.constants` for Rust callers, lent: a read of every constant of the file, each up to its `part`, which

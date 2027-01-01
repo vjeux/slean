@@ -421,11 +421,13 @@ pub fn imported_consts_empty() -> Obj {
 
 #[lean_obj::lean_export("Lean.ImportedConsts.find?", erased = [0], red_arg(x1, x2))]
 pub fn imported_consts_find(t: Obj, n: Name) -> Obj {
+    slean_rt::containers::asked::name(&n);
     option(rt::find_val(&t, &n).cloned())
 }
 
 #[lean_obj::lean_export("Lean.ImportedConsts.findEntry?", erased = [0], red_arg(x1, x2))]
 pub fn imported_consts_find_entry(t: Obj, n: Name) -> Obj {
+    slean_rt::containers::asked::name(&n);
     rt::find_entry(&t, &n)
 }
 
@@ -437,6 +439,7 @@ pub fn imported_consts_find_entry(t: Obj, n: Name) -> Obj {
     symbol = "lean_imported_consts_find_entry_core"
 )]
 pub fn imported_consts_find_entry_core(t: Obj, n: Name) -> Obj {
+    slean_rt::containers::asked::name(&n);
     rt::find_entry(&t, &n)
 }
 
@@ -447,5 +450,6 @@ pub fn imported_consts_find_entry_core(t: Obj, n: Name) -> Obj {
     symbol = "lean_imported_extra_consts_find_entry_core"
 )]
 pub fn imported_consts_find_extra_entry_core(t: Obj, n: Name) -> Obj {
+    slean_rt::containers::asked::name(&n);
     rt::find_entry(&t, &n)
 }

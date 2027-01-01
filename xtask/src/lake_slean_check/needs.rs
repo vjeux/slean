@@ -1,7 +1,7 @@
 //! Step 183 (spec 043 FR34): what a library `needs` (a file, a directory, a file that a target makes) runs those of its modules again whose own code asked for something there that's another now, and none of the
 //! others. Stock Lake runs all of them. What each says has to be what stock Lake's build says of it, and in the end each file and each trace what a build from nothing leaves.
 
-use super::{REFERENCE, STAY, run_in, write};
+use super::{REFERENCE, run_in, write};
 use crate::skip_cases::Build;
 use std::path::Path;
 
@@ -218,8 +218,8 @@ pub(super) fn wrong(
         let of_the_library = |name: &str| files.iter().any(|file| is_of(name, file));
         let has_to = |(name, runs, _): &&(&str, Runs, &str)| match runs {
             _ if step == 0 => true,
-            With(all) if STAY => files.iter().any(|(file, _)| all.contains(file)),
-            _ => of_the_library(name),
+            Always => of_the_library(name),
+            With(all) => files.iter().any(|(file, _)| all.contains(file)),
         };
         let names = |all: Vec<&(&'static str, Runs, &str)>| -> Vec<&'static str> {
             all.into_iter().map(|(name, ..)| *name).collect()

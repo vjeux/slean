@@ -5,8 +5,8 @@
 //! The moments are held by a library that's loaded into a build ([`HOLDS`]): it stops at a file that's opened or renamed until it's told to go
 //! on. (Until Dec 26, 2026 each of them went wrong every time.)
 //!
-//! Two more for a module above an edit (spec 043 FR34): on `main` it would stay, and is only built to see if that's right; here it's built anyway, as `looks_elsewhere.rs` says. What's
-//! saved or built meanwhile is no sign that it wasn't.
+//! Two more for a module that would stay above an edit and is only built to see if that's right (spec 043 FR34): what's saved or built meanwhile
+//! is no sign that it wasn't.
 
 use super::{Outcome, write};
 use std::path::{Path, PathBuf};
@@ -285,7 +285,12 @@ impl Round<'_> {
             first.goes_on()?;
             edited()?;
         }
-        let said = std::fs::read_to_string(self.ws.join("first.log")).map_err(|e| e.to_string())?;
+        let read = |what: &str| std::fs::read_to_string(self.ws.join(format!("first.{what}")));
+        let said = read("log").map_err(|e| e.to_string())?;
+        let why = read("asked").unwrap_or_default();
+        if !why.contains("More.slean: would stay, and runs to see") {
+            return Err(format!("More isn't built to see:\n{said}\n{why}"));
+        }
         if !said.contains("- More") || said.contains("and wrongly") {
             return Ok(Some(format!(
                 "the build doesn't just say that More fails:\n{said}"

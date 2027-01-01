@@ -59,6 +59,8 @@ mod late_modules;
 mod leanc_commands;
 mod left_tasks;
 #[cfg(target_os = "linux")]
+mod left_wrongly;
+#[cfg(target_os = "linux")]
 mod linked_beside;
 mod linked_code;
 mod links;
@@ -249,9 +251,6 @@ fn reference_lake() -> Result<PathBuf, String> {
 /// The marker among a command's environment that asks for Lake's own command: stock Lake runs it
 /// ([`run_in`]); it is never passed on.
 const REFERENCE: (&str, &str) = ("", "stock lake");
-
-/// Whether slean's Lake leaves a module above an edit as it was where it would come out the same (spec 043 FR34). Not on Lean 4.37 yet.
-pub(crate) const STAY: bool = false;
 
 /// Runs `exe args` in `dir` with `env`. [`REFERENCE`] among `env` asks for Lake's own command:
 /// stock Lake ([`reference_lake`]) runs it instead, and its output names slean's toolchain (the
@@ -8513,6 +8512,21 @@ fn step_172(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 173 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_173(check: &Check) -> Result<(), String> {
+    // 173. A module that would have stayed as it was, and wrongly (spec 043 FR34): see [`left_wrongly`].
+    let dir = check.scratch.join("left-wrongly");
+    let wrong = left_wrongly::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        173,
+        "where a module turns out to have stayed wrongly, all that stayed is built, by whatever command (spec 043 FR34)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -9088,7 +9102,6 @@ const STEPS: &[Step] = &[
     (162, step_162),
     #[cfg(target_os = "linux")]
     (165, step_165),
-    (166, step_166),
     #[cfg(target_os = "linux")]
     (168, step_168),
     #[cfg(target_os = "linux")]
@@ -9113,6 +9126,10 @@ const STEPS: &[Step] = &[
     #[cfg(unix)]
     (181, step_181),
     (184, step_184),
+    #[cfg(target_os = "linux")]
+    (173, step_173),
+    #[cfg(target_os = "linux")]
+    (166, step_166),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]

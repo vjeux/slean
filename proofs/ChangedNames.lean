@@ -53,8 +53,8 @@ one that has changed since it was read.
   has another name (`value_unrecorded`), and each that uses it is in the table.
 - What a program gets by taking one of Lean's objects apart by hand: the interpreter and just-in-time code tell of each such read
   (`raw_fields.rs`: `ASKED`, and the arrays of states among `ALWAYS`). Whether it's one of Lean's is told by what the field holds, for no object says of
-  which type it is: an array that's never freed is a module's, a map from names or without an entry is one of the imports' if it's among those that programs were given,
-  and a count is one that slean's own code took. More than these can count as such, a user's array that's never freed, say: the module runs for nothing then.
+  which type it is: an array that's never freed is a module's, or `some` of a tree; a node with a thunk for what's below it is one of the imports' merged trees (Lean 4.37), of which nobody but an import makes any, or who merges modules' trees himself;
+  and a count is one that slean's own code took. More than these can count as such, a user's array that's never freed, say: the module runs for nothing then. (Where a single module has any constant, what's merged is that one's own tree, which has no such node. So who's given that has `all`.)
 - What it gets by a function that goes through an object whatever it is, and reads no field that tells: one that copies it, compares it or hashes it
   (`shareCommon`, `deepCopy`), and the writer of the module's own file, which has all that a program put into a table of its own. Each of these says at
   every constructor's object that it's there (`goes_through`), and that's told as a read of each field that's watched. (The module's own data, at the
@@ -161,7 +161,7 @@ one that has changed since it was read.
 | `noted`, `all` | `engines/slean-rt/src/containers/asked.rs` `everything` | `3e58472f` |
 | `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `0937fea9` |
 | one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `b018a1fb` |
-| the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `78a7eb33` |
+| the same: what another run asked for the import that this one is given, and what its programs were given for it | `engines/slean-rt/src/containers/asked.rs` `as_well` | `a903c5b2` |
 | the same: all of that, as it stands when the import is made | `engines/slean-rt/src/containers/asked.rs` `so_far` | `c40795be` |
 | the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `dc698256` |
 | one run's record: who has it, and that a run within another one is a question of that one's which nobody can say | `engines/slean-rt/src/containers/asked.rs` `Run::begins` | `5aa0c554` |
@@ -174,11 +174,14 @@ Who gets at what an environment has of its imports, each with its question, and 
 | here | in the code | as read |
 |---|---|---|
 | `name`: a constant, in the tries of all of them (the file's own are asked first or last by `ConstMapExt`'s functions, which ask here) | `engines/slean-rt/src/containers/const_map.rs` `ConstMap::imported_get` | `bdd749ba` |
-| `name`, where a program looks in the map that it was given | `ports/slean-lean/src/data/data/s_map.rs` `imported` | `e70eba85` |
-| `all`, where it goes through that | `ports/slean-lean/src/data/data/s_map.rs` `fold` | `d7e7c28d` |
-| the same | `ports/slean-lean/src/data/data/s_map.rs` `pairs` | `ed3dd38b` |
-| the same | `ports/slean-lean/src/data/data/s_map.rs` `fold_m` | `bb3975b3` |
-| the same | `ports/slean-lean/src/data/data/s_map.rs` `num_buckets` | `af829f65` |
+| `name`, where a program looks into the trees that it was given, or that it made of the modules': `ConstMap`'s functions and `findConstCached?` come here | `ports/slean-frontend/src/cpp/const_cache.rs` `find_entry_cached` | `a1cd11ef` |
+| the same, for the module that has it | `ports/slean-frontend/src/cpp/const_cache.rs` `find_mod_idx_cached` | `f8c7865e` |
+| the same: `ImportedConsts.find?` | `ports/slean-lean/src/env/const_trie.rs` `imported_consts_find` | `13ac547c` |
+| the same: `ImportedConsts.findEntry?` | `ports/slean-lean/src/env/const_trie.rs` `imported_consts_find_entry` | `77788370` |
+| the same: what the cache asks, for the constants | `ports/slean-lean/src/env/const_trie.rs` `imported_consts_find_entry_core` | `40ec2330` |
+| the same: what the cache asks, for the compiler's names | `ports/slean-lean/src/env/const_trie.rs` `imported_consts_find_extra_entry_core` | `72661f40` |
+| `name`: which module declares it, for an entry that this one has of its own (instances, `simp` lemmas) | `ports/slean-lean/src/env/decl_keyed_map.rs` `find_owned` | `468ba168` |
+| hands it on: its callers stand here | `engines/slean-rt/src/containers/const_map.rs` `ConstMap::fold` | `9b87ac48` |
 | `all`, where a function has all of an object: it's at one | `engines/slean-rt-core/src/observe.rs` `goes_through` | `6be0bbb1` |
 | the same: whether anybody would hear of it, for a thread that works for the one that asks | `engines/slean-rt-core/src/observe.rs` `is_told_of` | `1bd53203` |
 | the same: a read of each field that's watched so | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
@@ -195,7 +198,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: all of a module's official files at once, for its own file | `engines/slean-olean-abi/src/externs.rs` `module_file` | `cf5b2a58` |
 | the same: who goes through each object there | `ports/slean-lean/src/env/module_data.rs` `Given::file` | `b591a754` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `before_read` | `d1706bea` |
-| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `fc7d3282` |
+| the same: which fields | `ports/slean-lean/src/env/raw_fields.rs` `ASKED` | `f1deb970` |
 | `table`: by its index among those that Lean registers | `ports/slean-lean/src/env/environment.rs` `asked_table` | `241f2c42` |
 | the same: as they were before any program ran | `ports/slean-lean/src/env/environment.rs` `lean_s_table` | `e8f25443` |
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
@@ -283,8 +286,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `all`: goes through everything | `ports/slean-lean/src/server/server/completion/eligible_header_decls.rs` `get_eligible_header_decls` | `76b79602` |
 | `all`: goes through everything | `ports/slean-lean/src/env/environment.rs` `display_stats` | `1bc43603` |
 | the same: called by that one alone | `ports/slean-lean/src/meta/lazy_discr_tree.rs` `create_imported_environment_seq_go` | `90d123c1` |
-| `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `all_constants` | `4c6602cf` |
-| `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `to_kernel_env` | `da0c6fcf` |
+| `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `all_constants` | `e76d4926` |
+| `all`, where a program goes through what it's given here | `ports/slean-lean/src/env/environment.rs` `to_kernel_env` | `26eb6074` |
 | a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/compiler/lcnf/passes.rs` `installers_applied` | `f410e151` |
 | a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/identifier_suggestion.rs` `lookup` | `fb813f17` |
 | a table of `UNNOTED`: an entry more is `none` | `ports/slean-lean/src/elab/recommended_spelling.rs` `all_recommended_spellings` | `beeb4b89` |
@@ -321,6 +324,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs` `imported_ir_entries` | `95925399` |
 | hands it on: its callers stand here | `ports/slean-lean/src/compiler_ir/compiler/init_attr.rs` `ImportedCode::of` | `d1a41d45` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `assemble_import` | `6bf8dc88` |
+| the same: which of two declarations of a name an import takes | `ports/slean-lean/src/env/module_data.rs` `resolve_imported_entry` | `30f5266c` |
+| the same: whether two of them can stand beside one another | `ports/slean-lean/src/env/module_data.rs` `clashes` | `8eb91d3b` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `664dd5ac` |
 | the import itself: `several`, and what an extension's function finds is its state's | `ports/slean-lean/src/env/module_data.rs` `handed_on` | `13892602` |
 | the same: what its function goes by, its own entries and those of the extension with their summaries | `ports/slean-lean/src/env/module_data.rs` `entries_for` | `78790467` |
@@ -347,8 +352,6 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `noted`, `all`: what every run of the process is given | `engines/slean-rt/src/containers/asked.rs` `for_all_runs` | `e4f0d111` |
 | `all`: a library that the run loaded | `ports/slean-ir-capi/src/lib.rs` `slean_library_load` | `c16b77cc` |
 | `all`: an import whose file has no name that says which one it was | `ports/slean-lean/src/env/module_data.rs` `write_module_slean` | `b8dc0170` |
-| `noted`, `name`: in a map that a program was given | `engines/slean-rt/src/containers/asked.rs` `looked_in` | `3d55f7dd` |
-| `noted`, `all`: through such a map | `engines/slean-rt/src/containers/asked.rs` `through` | `a8befac1` |
 | the codes that files share: a run's record has the functions that it was given, and their code says the rest (`code`) | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
 | the same, ahead of the import, and no question: what a run asks is noted as the import evaluates it (proofs/CodesOfAModule.lean) | `ports/slean-ir-capi/src/ahead.rs` `begin` | `7292ecf1` |
 | the same: the entries whose names are evaluated | `ports/slean-ir-capi/src/ahead.rs` `evaluated` | `5d3f7069` |
@@ -385,13 +388,11 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `e11deb1c` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `a454ca44` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_modules_of_names` | `6382c860` |
-| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `a4f398ae` |
+| `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `all_of_a_module` | `0aa43700` |
+| `all`: a program is given all constants, or all names that the compiler made, and one module has any: its own tree, which nothing tells from another object | `ports/slean-lean/src/env/raw_fields.rs` `given_a_tree` | `7648803e` |
+| `all`: a program's code reads a node of the merged trees itself, or a function of Lean's does for it: `fold`, `size`, `forM` | `ports/slean-lean/src/env/raw_fields.rs` `all_below` | `089723e5` |
 | `proof`, where a program's code reads that field itself | `ports/slean-lean/src/env/raw_fields.rs` `proof_of_a_theorem` | `e35e31f0` |
 | `all`, where a program's code reads one of these fields itself | `ports/slean-lean/src/env/raw_fields.rs` `files_of_modules` | `17f6a42d` |
-| a program is given the map of all constants | `ports/slean-lean/src/env/raw_fields.rs` `given_constants` | `b626254e` |
-| the same: the run knows it by its address, and so does each that's given the import ready-made | `engines/slean-rt/src/containers/asked.rs` `give` | `9de52b8b` |
-| the same: whether it's that map which a program looks into, or goes through | `engines/slean-rt/src/containers/asked.rs` `is_given` | `ef80f9ef` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states` | `a316360c` |
 | `all`: the states of an environment's extensions, read by a program's code | `ports/slean-lean/src/env/raw_fields.rs` `make_states_of_a_task` | `edbba135` |
 | who hears of what the runtime gives, and that code reads | `ports/slean-lean/src/env/raw_fields.rs` `watch_asked` | `7bbcc170` |

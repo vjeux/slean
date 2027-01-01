@@ -92,7 +92,7 @@ where go (n : Nat) : Nat := n + 1
 def b.go := 1
 
 --! case a definition named as Lean names what a recursion's function comes from, beside that
---! needn't
+--! kept
 --! file A.lean
 module
 public def f (n : Nat) : Option Nat := do if n > 100 then return n else f (n + 1)
@@ -106,7 +106,7 @@ public def g (n : Nat) : Option Nat := f n
 public def f._unary (n : Nat) : Nat := match n with | 0 => 1 | k + 1 => f._unary k
 
 --! case the same, private
---! needn't
+--! kept
 --! file A.lean
 module
 public def f (n : Nat) : Option Nat := do if n > 100 then return n else f (n + 1)
@@ -119,8 +119,8 @@ public def g (n : Nat) : Option Nat := f n
 --! more A.lean
 def f._unary (n : Nat) : Nat := match n with | 0 => 1 | k + 1 => f._unary k
 
---! case a wrong `{name}` lists who has it, in the order of the map of all names, which grows
---! runs
+--! case a wrong `{name}` lists who has it, in the order of the tree of all names, where many come
+--! needn't
 --! file A.lean
 theorem Aa.zork : True := trivial
 theorem Bb.zork : True := trivial
@@ -137,24 +137,6 @@ theorem Ll.zork : True := trivial
 --! file B.lean
 import A
 set_option doc.verso true
-/--
-error: Unknown constant `zork`
-
-Hint: Insert a fully-qualified name:
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲C̲c̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲F̲f̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲L̲l̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲B̲b̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲A̲a̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲E̲e̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲D̲d̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲J̲j̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲I̲i̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲K̲k̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲G̲g̲.̲z̲o̲r̲k̲)̲}`zork`
-  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲H̲h̲.̲z̲o̲r̲k̲)̲}`zork`
--/
-#guard_msgs in
 /-- See {name}`zork` for it. -/ theorem b : True := trivial
 --! then
 --! more 40000 A.lean

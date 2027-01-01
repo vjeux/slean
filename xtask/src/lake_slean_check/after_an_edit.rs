@@ -7,7 +7,7 @@
 //! build the jobs it judged an edit not to reach. The worst: a file with an error, and `Build completed
 //! successfully` from then on.
 
-use super::{Outcome, STAY, comparable, write};
+use super::{Outcome, comparable, write};
 use slean_oracle::toolchain::users_command;
 use std::path::Path;
 use std::process::Command;
@@ -29,7 +29,7 @@ struct Workspace {
     /// The jobs of stock Lake's that slean has none for: the shared library of a plugin of Lean code alone, which slean loads in
     /// memory (spec 015 FR77).
     in_memory: &'static [&'static str],
-    /// The module that needs the edited one, or what's made of it, and asks nothing of it: slean leaves it as it was (spec 043 FR34), where modules stay at all ([`STAY`]).
+    /// The module that needs the edited one, or what's made of it, and asks nothing of it: slean leaves it as it was (spec 043 FR34).
     stays: Option<&'static str>,
 }
 
@@ -930,7 +930,7 @@ pub(super) fn wrong(
         }
         for (i, (a, b)) in right.iter().zip(&ours).enumerate() {
             // (the first one builds all, and so does one behind another that failed before it came to the module)
-            let a = &match workspace.stays.filter(|_| STAY && i > 0) {
+            let a = &match workspace.stays.filter(|_| i > 0) {
                 Some(m) => as_it_stays(a.clone(), m),
                 None => a.clone(),
             };

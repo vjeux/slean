@@ -998,10 +998,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         all.stayed,
         all.by_both
     );
-    // (On Lean 4.37 `lake build` keeps no module by what its run asked, slean-lake's `kept::is_on`: there each one above a change has to run again, and the plans
-    // compare the builds that follow an edit with those from nothing.)
-    if bad.is_empty() && all.stayed > 0 {
-        return Err("skip-plans: a module stayed, and on this version none may".to_string());
+    if bad.is_empty() && which.len() > 10 && all.stayed == 0 {
+        return Err("skip-plans: no module stayed, so it shows nothing".to_string());
     }
     match bad.is_empty() {
         true => Ok(()),

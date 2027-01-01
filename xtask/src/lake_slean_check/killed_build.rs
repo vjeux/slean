@@ -22,11 +22,13 @@ struct Before {
     asked: &'static [(&'static str, &'static str)],
 }
 
-/// What a build does to a module in its pack: the old one is none any more from the first of these on.
+/// What a build does to a module in its pack: a copy of the old one is kept for its comparison with the new one (spec 043 FR34), and the old one is none any more from then on.
 const IN_A_PACK: &[(&str, &str)] = &[
+    ("rename", "A.slean.last"),
     ("write", "A.slean"),
     ("rename", "A.setup.json"),
     ("rename", "A.slean"),
+    ("unlink", "A.slean.last"),
 ];
 
 const BEFORE: [Before; 4] = [

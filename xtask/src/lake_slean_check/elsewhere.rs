@@ -119,11 +119,11 @@ pub(super) fn wrong(
                 ));
             }
         }
-        // where all lies as before, those above the edit stay (on `main`; here each is built again, as `looks_elsewhere.rs` says)
+        // where all lies as before, those above the edit stay
         let ran = ran(&said[1][1].1);
-        if !all_again && ran != ["File", "Search", "Program", "Sources", "Nothing"] {
+        if !all_again && !ran.is_empty() {
             wrong.push(format!(
-                "build 1: above `P.A` ran {ran:?}, and not all of them"
+                "build 1: above `P.A` ran {ran:?}, and none of them has to"
             ));
         }
     }
