@@ -49,6 +49,8 @@ and matching stock Lean v4.36.0.
    - `sweep_heap` (L1420–1490): `load(Acquire)` checking `TF_CLAIMED == 0 ∧ used == tf_count(w)`
      to free a page (with its remote list unwalked), `sweepUnfull` (`fetch_and(!TF_FULL, AcqRel)`),
      and empty-segment pooling + purging (`SEGMENT_POOL`, `SEGMENTS`, `purge_segment`);
+   - `settles`, which `sweep_heap` asks of a page that has blocks in use: the remote list taken as `take_remote` takes it,
+     the free blocks behind the last one in use no blocks of the page's any more (`settle`), until `extend_free`;
    - `abandon_heap` / `adopt`.
 
    **How it's read:** a thread that has several heaps is at one of them at a time, and it's in the middle of one thing at a time (`State.pc`). What a
@@ -73,9 +75,10 @@ and matching stock Lean v4.36.0.
 | `poolEmptySegment` | `engines/slean-rt-core/src/alloc.rs` `Pool::put` | `0a8b0ebc` |
 | `purgePooledSegment`: the segment is in no list for as long | `engines/slean-rt-core/src/alloc.rs` `Pool::give_back` | `c6797409` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `purge_segment` | `4eb0a605` |
-| `reclaimPage`, `sweepUnfullWin`, `sweepUnfullClaimed`, `poolEmptySegment`, `purgePage` | `engines/slean-rt-core/src/alloc.rs` `sweep_heap` | `f881351f` |
-| `allocPage`; `pageEnd`, `pageBlockCount` | `engines/slean-rt-core/src/alloc.rs` `alloc_page` | `bd746469` |
-| `extendFree`; `blockAddr` | `engines/slean-rt-core/src/alloc.rs` `extend_free` | `1fe79d52` |
+| `reclaimPage`, `sweepUnfullWin`, `sweepUnfullClaimed`, `poolEmptySegment`, `purgePage` | `engines/slean-rt-core/src/alloc.rs` `sweep_heap` | `3a79c943` |
+| `allocPage`; `pageEnd`, `pageBlockCount` | `engines/slean-rt-core/src/alloc.rs` `alloc_page` | `cb5e3128` |
+| `extendFree`; `blockAddr` | `engines/slean-rt-core/src/alloc.rs` `extend_free` | `fca52c48` |
+| `settle`: `upToLast`, `doSettle` | `engines/slean-rt-core/src/alloc.rs` `settles` | `c4fafe81` |
 | `allocFast` | `engines/slean-rt-core/src/alloc.rs` `pop` | `bf710080` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `alloc_block_now` | `8a4a693c` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `alloc_small` | `f327c780` |
@@ -84,7 +87,7 @@ and matching stock Lean v4.36.0.
 | `takeRemote` | `engines/slean-rt-core/src/alloc.rs` `take_remote` | `e39c58f0` |
 | `freeLocalNotFull`, `freeLocalFullStart`, where the segment's owner is the thread; else `frStart` | `engines/slean-rt-core/src/alloc.rs` `free_block_now` | `8197773d` |
 | `unfullClearWin`, `unfullAlreadyClaimed`, then `reclaimPage` | `engines/slean-rt-core/src/alloc.rs` `free_local_slow` | `6d86bb99` |
-| `doFreePage` | `engines/slean-rt-core/src/alloc.rs` `free_page` | `70826c04` |
+| `doFreePage` | `engines/slean-rt-core/src/alloc.rs` `free_page` | `28165cff` |
 | `drainStart`, `drainStep`, `drainDone` | `engines/slean-rt-core/src/alloc.rs` `drain_remote_pages` | `ab493b72` |
 | `frStart`, `frCasNoClaim` (the thread doesn't touch the page again), `frCasClaim`, `frReadHeap`, `frReadHeapNull` (never comes), `frPushRemote` | `engines/slean-rt-core/src/alloc.rs` `free_remote` | `e55823c7` |
 | `PageState.inBinQueue` | `engines/slean-rt-core/src/alloc.rs` `queue_push_front` | `6c4446e1` |
@@ -166,6 +169,9 @@ and matching stock Lean v4.36.0.
    - `packed_purged_page_untouched` (Theorem 5: and no thread's step touches one, but its owner's `alloc_page`, whose
      blocks begin at its start). When the owner gives memory back is no part of the step: an idle worker, a declaration's
      end, a busy thread between two tasks, a thread's exit.
+   - `packed_purged_rest_untouched` (Theorem 6: the same of what `settles` gives back behind a page's last block in use. No
+     block is there, and no thread's step makes one there but its owner's `extend_free` or `alloc_page`, which ask for the
+     memory first). How `settles` finds that block: `free_as_they_begin`, and `no_whole_page_behind` where there's nothing to give back.
 -/
 
 namespace AllocPackedProtocol
@@ -1149,13 +1155,14 @@ inductive PC where
 deriving DecidableEq, Repr
 
 /-- Per-page state in `75cce172b`:
-    concrete fields (`assigned`, `purged`, `bin`, `cap`, `bump`, `free`, `threadFree`, `used`,
+    concrete fields (`assigned`, `purged`, `restPurged`, `bin`, `cap`, `bump`, `free`, `threadFree`, `used`,
     `tfFull`, `tfClaimed`, `inFull`, `inBinQueue`) + ghost tracking (`live`, `preCas`).
     Note: `remote_busy`, `in_remote`, and atomic `in_full` are ALL gone — replaced by the two
     flags `tfFull` (`TF_FULL`) and `tfClaimed` (`TF_CLAIMED`) inside `thread_free`! -/
 structure PageState where
   assigned   : Bool
   purged     : Bool
+  restPurged : Bool           -- owner-only `Page::rest_purged`: what lies behind `bump` was given back
   bin        : BinId
   cap        : Nat
   bump       : Nat
@@ -1171,7 +1178,7 @@ structure PageState where
 deriving DecidableEq, Repr
 
 def PageState.init : PageState :=
-  { assigned := false, purged := false, bin := 0, cap := 0, bump := 0,
+  { assigned := false, purged := false, restPurged := false, bin := 0, cap := 0, bump := 0,
     free := [], threadFree := [], used := 0,
     tfFull := false, tfClaimed := false, inFull := false, inBinQueue := false,
     live := [], preCas := [] }
@@ -1248,6 +1255,24 @@ def doTakeRemote (pg : PageState) : PageState :=
     threadFree := []
     used := pg.used - pg.threadFree.length }
 
+/-- How many of the first `n` blocks are up to the last one of them that `inUse` has, and it. -/
+def upToLast (inUse : List BlockIdx) : Nat → Nat
+  | 0 => 0
+  | n + 1 => if n ∈ inUse then n + 1 else upToLast inUse n
+
+/-- The blocks of a page that are on no list: handed out, or a thread is about to give them back. -/
+def PageState.inUse (pg : PageState) : List BlockIdx := pg.live ++ pg.preCas.map Prod.snd
+
+/-- Exact model of `settles`, with what other threads gave back among the free blocks from here on (as in `doTakeRemote`): only the first `n` blocks count as ever used, and the free ones
+    among them are the page's list, as they lie. Where that's fewer than before, the memory of the others goes back. -/
+def doSettle (n : Nat) (pg : PageState) : PageState :=
+  { pg with
+    free := (List.range n).filter (fun b => b ∉ pg.inUse)
+    threadFree := []
+    used := pg.used - pg.threadFree.length
+    bump := n
+    restPurged := pg.restPurged || decide (n < pg.bump) }
+
 /-! Named state-update helpers (linear DAG for fast reduction on positive-control traces). -/
 
 def stCreateHeap (t : ThreadId) (h : HeapId) (s : State) : State :=
@@ -1298,7 +1323,7 @@ def stAllocPage (cfg : Config) (p : PageId) (bin : BinId) (s : State) : State :=
   { s with
     pages := upd s.pages p
       { (s.pages p) with
-        assigned := true, purged := false, bin := bin, cap := cfg.binCap p bin,
+        assigned := true, purged := false, restPurged := false, bin := bin, cap := cfg.binCap p bin,
         bump := 0, free := [], threadFree := [], used := 0,
         tfFull := false, tfClaimed := false, inFull := false, inBinQueue := true,
         live := [], preCas := [] } }
@@ -1308,6 +1333,7 @@ def stExtendFree (p : PageId) (k : Nat) (s : State) : State :=
     pages := upd s.pages p
       { (s.pages p) with
         free := List.range' (s.pages p).bump k
+        restPurged := false
         bump := (s.pages p).bump + k } }
 
 def stAllocFast (p : PageId) (b : BlockIdx) (bs : List BlockIdx) (s : State) : State :=
@@ -1318,6 +1344,9 @@ def stAllocFast (p : PageId) (b : BlockIdx) (bs : List BlockIdx) (s : State) : S
 
 def stTakeRemote (p : PageId) (s : State) : State :=
   { s with pages := upd s.pages p (doTakeRemote (s.pages p)) }
+
+def stSettle (p : PageId) (n : Nat) (s : State) : State :=
+  { s with pages := upd s.pages p (doSettle n (s.pages p)) }
 
 def stMarkFullWin (p : PageId) (s : State) : State :=
   { s with
@@ -1481,6 +1510,14 @@ inductive Step (cfg : Config) (mode : PackedMode) : State → State → Prop whe
       (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
       (hfree : (s.pages p).free = []) (htf : (s.pages p).threadFree ≠ []) :
       Step cfg mode s (stTakeRemote p s)
+
+  -- `settles`, of a page in its bin's queue: what lies behind its last block in use goes back to the system, or, where that's less than a page of the system's, nothing.
+  | settle (t : ThreadId) (h : HeapId) (p : PageId) (n : Nat) (s : State)
+      (ht : t ≠ 0) (hidle : s.pc t = .idle) (hown : s.owns t h)
+      (hseg : (s.segs (cfg.segOf p)).heap = some h)
+      (hass : (s.pages p).assigned = true) (hqueue : (s.pages p).inBinQueue = true)
+      (hn : n = upToLast (s.pages p).inUse (s.pages p).bump ∨ n = (s.pages p).bump) :
+      Step cfg mode s (stSettle p n s)
 
   -- `alloc_slow` mark_full CAS succeeds (L815–823): `free == null ∧ bump == cap ∧ tf_count == 0`!
   | markFullWin (t : ThreadId) (h : HeapId) (p : PageId) (s : State)
@@ -2910,7 +2947,7 @@ private theorem inv_extendFree {cfg : Config} {s : State} (I : Inv cfg s)
   have hmem_old : ∀ b, b ∈ ((s.pages p).live ++ (s.pages p).preCas.map Prod.snd ++ (s.pages p).threadFree) ↔
       b < (s.pages p).bump := fun b => by
     have := hp.2.2.2.2.2.2.1 b; simp [PageState.carved, hfree] at this ⊢; exact this
-  have hperm_new : ({ (s.pages p) with free := List.range' (s.pages p).bump k, bump := (s.pages p).bump + k } : PageState).carved.Perm
+  have hperm_new : ({ (s.pages p) with free := List.range' (s.pages p).bump k, restPurged := false, bump := (s.pages p).bump + k } : PageState).carved.Perm
       (((s.pages p).live ++ (s.pages p).preCas.map Prod.snd ++ (s.pages p).threadFree) ++ List.range' (s.pages p).bump k) := by
     simp only [PageState.carved, List.append_assoc]
     exact List.Perm.append_left _ (List.Perm.append_left _ List.perm_append_comm)
@@ -2922,7 +2959,7 @@ private theorem inv_extendFree {cfg : Config} {s : State} (I : Inv cfg s)
     have hb' : (s.pages p).bump ≤ b ∧ b < (s.pages p).bump + k := mem_range'_one.mp hb
     exact Nat.ne_of_lt (Nat.lt_of_lt_of_le ha' hb'.1)
   · intro b
-    change b ∈ ({ (s.pages p) with free := List.range' (s.pages p).bump k, bump := (s.pages p).bump + k } : PageState).carved ↔ b < (s.pages p).bump + k
+    change b ∈ ({ (s.pages p) with free := List.range' (s.pages p).bump k, restPurged := false, bump := (s.pages p).bump + k } : PageState).carved ↔ b < (s.pages p).bump + k
     rw [hperm_new.mem_iff, List.mem_append, hmem_old, mem_range'_one]
     constructor
     · rintro (h1 | ⟨_, h2⟩)
@@ -2968,6 +3005,77 @@ private theorem inv_takeRemote {cfg : Config} {s : State} (I : Inv cfg s)
   · change (s.pages p).used - (s.pages p).threadFree.length + (s.pages p).threadFree.length = (s.pages p).bump
     have hu := hp.2.2.2.2.2.2.2.1
     have hb := hp.2.2.2.2.2.2.2.2; rw [hfree, List.length_nil] at hb; omega
+
+theorem upToLast_le (inUse : List BlockIdx) (n : Nat) : upToLast inUse n ≤ n := by
+  induction n with
+  | zero => exact Nat.le_refl _
+  | succ n ih => unfold upToLast; split <;> omega
+
+/-- All blocks in use are among these. -/
+theorem lt_upToLast {inUse : List BlockIdx} {b n : Nat} (hb : b ∈ inUse) (hn : b < n) : b < upToLast inUse n := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    unfold upToLast
+    split
+    · omega
+    · rename_i hnot
+      have : b ≠ n := fun h => hnot (h ▸ hb)
+      exact ih (by omega)
+
+/-- And there is no free rest behind: the last of them is in use. -/
+theorem upToLast_last {inUse : List BlockIdx} {n : Nat} (h : 0 < upToLast inUse n) : upToLast inUse n - 1 ∈ inUse := by
+  induction n with
+  | zero => simp [upToLast] at h
+  | succ n ih =>
+    unfold upToLast at h ⊢
+    split
+    · rename_i hin; simpa using hin
+    · rename_i hnot; simp only [hnot, ↓reduceIte] at h; exact ih h
+
+private theorem inv_settle {cfg : Config} {s : State} (I : Inv cfg s)
+    {t h p n} (hidle : s.pc t = .idle) (hown : s.owns t h)
+    (hseg : (s.segs (cfg.segOf p)).heap = some h) (hass : (s.pages p).assigned = true)
+    (hn : n = upToLast (s.pages p).inUse (s.pages p).bump ∨ n = (s.pages p).bump) :
+    Inv cfg (stSettle p n s) := by
+  obtain ⟨hpur, hcap, hle, hq, hf, hnd, hcov, hused, hbump⟩ := I.page.assigned_props p hass
+  have hnle : n ≤ (s.pages p).bump := by
+    rcases hn with h | h
+    · exact h ▸ upToLast_le _ _
+    · exact h ▸ Nat.le_refl _
+  have hnd0 := hnd
+  simp only [PageState.carved, List.append_assoc] at hnd0
+  rw [← List.append_assoc] at hnd0
+  have hndU : (s.pages p).inUse.Nodup := (List.nodup_append.mp hnd0).1
+  have hin : ∀ b ∈ (s.pages p).inUse, b < n := fun b hb => by
+    have hb' : b < (s.pages p).bump := (hcov b).mp (by
+      rw [PageState.carved]; exact List.mem_append_left _ (List.mem_append_left _ hb))
+    rcases hn with h | h
+    · exact h ▸ lt_upToLast hb hb'
+    · exact h ▸ hb'
+  have hlen : (s.pages p).inUse.length = (s.pages p).live.length + (s.pages p).preCas.length := by
+    simp [PageState.inUse]
+  have hcarved : (doSettle n (s.pages p)).carved =
+      (s.pages p).inUse ++ (List.range n).filter (fun b => b ∉ (s.pages p).inUse) := by
+    simp only [doSettle, PageState.carved, PageState.inUse, List.append_nil]
+  have hmem : ∀ b, b ∈ (doSettle n (s.pages p)).carved ↔ b < n := by
+    intro b
+    rw [hcarved, List.mem_append, List.mem_filter, List.mem_range]
+    by_cases hb : b ∈ (s.pages p).inUse
+    · simp [hb, hin b hb]
+    · simp [hb]
+  have hnd' : (doSettle n (s.pages p)).carved.Nodup := by
+    rw [hcarved, List.nodup_append]
+    refine ⟨hndU, List.Nodup.sublist List.filter_sublist List.nodup_range, fun a ha b hb hab => ?_⟩
+    rw [List.mem_filter] at hb
+    exact absurd (hab ▸ ha) (by simpa using hb.2)
+  have hcount : (doSettle n (s.pages p)).carved.length = n := by
+    rw [((List.perm_ext_iff_of_nodup hnd' List.nodup_range).mpr fun b => by rw [hmem, List.mem_range]).length_eq, List.length_range]
+  rw [hcarved, List.length_append] at hcount
+  refine inv_of_idle_owner_page_update I hidle hown hseg hass rfl rfl
+    ⟨hpur, hcap, Nat.le_trans hnle hle, hq, hf, hnd', hmem, ?_, ?_⟩
+  · simp only [doSettle, List.length_nil]; omega
+  · simp only [doSettle]; omega
 
 private theorem inv_markFullWin {cfg : Config} {s : State} (I : Inv cfg s)
     {t h p} (hidle : s.pc t = .idle) (hown : s.owns t h)
@@ -4378,6 +4486,7 @@ theorem inv_step {cfg : Config} {s s' : State} (I : Inv cfg s) (hstep : Step cfg
   | purgePooledSegment _ _ _ _ _ hpool => exact inv_purgePooledSegment I hpool
   | allocPage _ _ _ _ _ _ hidle hown hseg hunassigned => exact inv_allocPage I hidle hown hseg hunassigned
   | extendFree _ _ _ _ _ _ hidle hown hseg hass _ hfree _ hkle => exact inv_extendFree I hidle hown hseg hass hfree hkle
+  | settle _ _ _ _ _ _ hidle hown hseg hass _ hn => exact inv_settle I hidle hown hseg hass hn
   | allocFast _ _ _ _ _ _ _ hidle hown hseg hass _ hfree => exact inv_allocFast I hidle hown hseg hass hfree
   | takeRemote _ _ _ _ _ hidle hown hseg hass _ hfree _ => exact inv_takeRemote I hidle hown hseg hass hfree
   | markFullWin _ _ _ _ _ hidle hown hseg hass _ _ _ _ => exact inv_markFullWin I hidle hown hseg hass
@@ -4651,6 +4760,7 @@ theorem packed_purged_page_untouched {cfg : Config} {s : State} (hr : Reachable 
   | extendFree t h q k _ ht hidle hown hseg hass => exact .inl (other q hass _)
   | allocFast t h q b bs _ ht hidle hown hseg hass => exact .inl (other q hass _)
   | takeRemote t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
+  | settle t h q n _ ht hidle hown hseg hass => exact .inl (other q hass _)
   | markFullWin t h q _ ht hidle hown hseg hass => exact .inl (other q hass _)
   | freeLocalNotFull t h q b _ ht hidle hown hseg hsegOwn hass => exact .inl (other q hass _)
   | freeLocalFullStart t h q b _ ht hidle hown hseg hsegOwn hass => exact .inl (other q hass _)
@@ -4672,6 +4782,128 @@ theorem packed_purged_page_untouched {cfg : Config} {s : State} (hr : Reachable 
     exact .inl (other q (I.pc.fr_props t q oh (by simp [pcFreeRemoteOrigHeap, hpc])).2.2.2 _)
   | frCasClaim t q b oh _ hpc =>
     exact .inl (other q (I.pc.fr_props t q oh (by simp [pcFreeRemoteOrigHeap, hpc])).2.2.2 _)
+
+/-- **How `settles` sees which blocks are free, by how they begin.** A free block begins as one (`hf`): with null or with the address of a block of the page. So where as many begin so as are
+    free (`hc`), these are the free ones. (Else `settles` goes by the page's two lists.) -/
+theorem free_as_they_begin {free begins : Nat → Bool} {n : Nat}
+    (hf : ∀ i, i < n → free i = true → begins i = true)
+    (hc : ((List.range n).filter begins).length = ((List.range n).filter free).length)
+    {i : Nat} (hi : i < n) : begins i = free i := by
+  have hle : ∀ l : List Nat, (∀ i ∈ l, i < n) →
+      (l.filter free).length ≤ (l.filter begins).length ∧
+      ((l.filter begins).length = (l.filter free).length → ∀ i ∈ l, begins i = free i) := by
+    intro l
+    induction l with
+    | nil => intro _; exact ⟨Nat.le_refl _, fun _ _ h => absurd h List.not_mem_nil⟩
+    | cons a l ih =>
+      intro hl
+      have ⟨h1, h2⟩ := ih fun i hi => hl i (List.mem_cons_of_mem a hi)
+      have ha := hf a (hl a List.mem_cons_self)
+      cases hb : begins a <;> cases hfr : free a
+      · simp only [List.filter_cons, hb, hfr]
+        refine ⟨h1, fun h i hi => ?_⟩
+        rcases List.mem_cons.mp hi with rfl | hi
+        · rw [hb, hfr]
+        · exact h2 h i hi
+      · rw [ha hfr] at hb; cases hb
+      · simp only [List.filter_cons, hb, hfr, List.length_cons, ite_true]
+        refine ⟨Nat.le_succ_of_le h1, fun h => ?_⟩
+        have h1 := h1
+        simp only [Bool.false_eq_true, ite_false] at h h1
+        omega
+      · simp only [List.filter_cons, hb, hfr, List.length_cons, ite_true]
+        refine ⟨Nat.succ_le_succ h1, fun h i hi => ?_⟩
+        rcases List.mem_cons.mp hi with rfl | hi
+        · rw [hb, hfr]
+        · exact h2 (Nat.succ.inj h) i hi
+  exact (hle (List.range n) fun i h => List.mem_range.mp h).2 hc i (List.mem_range.mpr hi)
+
+/-- **When `settles` needs no more than one look.** The blocks of a page begin at `start` and have `size` bytes each, and they were used up to `upTo`. Where one in use (`last`) ends behind the
+    place at which the last of the system's whole pages before `upTo` begins, that page doesn't go back, and none before it: of what lies behind `last` no page is whole (`whole_pages`). -/
+theorem no_whole_page_behind {start size page upTo last : Nat} (hp : 0 < page) (hs : 0 < size)
+    (hl : (upTo / page * page - page - start) / size ≤ last) :
+    upTo / page * page ≤ (start + (last + 1) * size + (page - 1)) / page * page := by
+  have h1 : upTo / page * page - page - start < (last + 1) * size :=
+    (Nat.div_lt_iff_lt_mul hs).mp (Nat.lt_succ_of_le hl)
+  refine Nat.mul_le_mul_right page ((Nat.le_div_iff_mul_le hp).mpr ?_)
+  omega
+
+/-- **Theorem 6 (what is given back of a page in use is nobody's until `extend_free` or `alloc_page`):**
+    In every reachable state, no block behind `bump` is anywhere: none is handed out, on one of the page's lists, or in the hands of a thread that frees it. And while the memory there is
+    given back, whatever step any thread takes, it stays so and the page's blocks end where they did, or before, unless the heap's owner, between two operations, takes blocks from there
+    again (`extend_free`) or gives the page a bin (`alloc_page`): both ask the system for the memory first.
+
+    So nothing reads or writes it in between, and nobody can tell what it held. -/
+theorem packed_purged_rest_untouched {cfg : Config} {s : State} (hr : Reachable cfg .fixed s)
+    {p : PageId} (hrest : (s.pages p).restPurged = true) :
+    (∀ b, (s.pages p).bump ≤ b → b ∉ (s.pages p).carved) ∧
+    ∀ s', Step cfg .fixed s s' →
+      ((s'.pages p).restPurged = true ∧ (s'.pages p).bump ≤ (s.pages p).bump) ∨
+      ∃ t h, s.pc t = .idle ∧ s.owns t h ∧ (s.segs (cfg.segOf p)).heap = some h ∧
+        ((∃ bin, s' = stAllocPage cfg p bin s) ∨ ∃ k, s' = stExtendFree p k s) := by
+  have I := inv_reachable hr
+  have hcov : ∀ q b, b ∈ (s.pages q).carved → b < (s.pages q).bump := by
+    intro q b hb
+    cases ha : (s.pages q).assigned with
+    | true => exact ((I.page.assigned_props q ha).2.2.2.2.2.2.1 b).mp hb
+    | false =>
+      have hu := I.page.unassigned_zero q ha
+      simp [PageState.carved, hu.2.2.2.1, hu.2.2.2.2.1, hu.2.2.2.2.2.1, hu.2.2.2.2.2.2.1] at hb
+  -- a step that changes one page, and neither its rest's memory nor, but to an earlier one, its end
+  have one : ∀ q v, v.restPurged = (s.pages q).restPurged → v.bump ≤ (s.pages q).bump →
+      (upd s.pages q v p).restPurged = true ∧ (upd s.pages q v p).bump ≤ (s.pages p).bump := by
+    intro q v hv hb
+    by_cases hqp : p = q
+    · subst hqp; rw [upd_same]; exact ⟨hv ▸ hrest, hb⟩
+    · rw [upd_other _ _ _ _ hqp]; exact ⟨hrest, Nat.le_refl _⟩
+  have none : (s.pages p).restPurged = true ∧ (s.pages p).bump ≤ (s.pages p).bump := ⟨hrest, Nat.le_refl _⟩
+  refine ⟨fun b hb hm => Nat.not_lt.mpr hb (hcov p b hm), fun s' hstep => ?_⟩
+  cases hstep with
+  | allocPage t h q bin _ ht hidle hown hseg hunassigned =>
+    by_cases hqp : p = q
+    · subst hqp; exact .inr ⟨t, h, hidle, hown, hseg, .inl ⟨bin, rfl⟩⟩
+    · refine .inl ?_; simp only [stAllocPage]; rw [upd_other _ _ _ _ hqp]; exact none
+  | extendFree t h q k _ ht hidle hown hseg hass =>
+    by_cases hqp : p = q
+    · subst hqp; exact .inr ⟨t, h, hidle, hown, hseg, .inr ⟨k, rfl⟩⟩
+    · refine .inl ?_; simp only [stExtendFree]; rw [upd_other _ _ _ _ hqp]; exact none
+  | settle t h q n _ ht hidle hown hseg hass _ hn =>
+    refine .inl ?_
+    by_cases hqp : p = q
+    · subst hqp
+      simp only [stSettle, upd_same, doSettle, hrest, Bool.true_or, true_and]
+      rcases hn with h | h
+      · exact h ▸ upToLast_le _ _
+      · exact h ▸ Nat.le_refl _
+    · simp only [stSettle]; rw [upd_other _ _ _ _ hqp]; exact none
+  | purgePooledSegment t seg _ ht hidle hpool =>
+    refine .inl ?_; simp only [stPurgePooledSegment]; split <;> exact none
+  | createHeap => exact .inl none
+  | abandonHeap => exact .inl none
+  | adoptHeap => exact .inl none
+  | allocFreshSegment => exact .inl none
+  | takeSegmentFromPool => exact .inl none
+  | poolEmptySegment => exact .inl none
+  | drainStart => exact .inl none
+  | drainDone => exact .inl none
+  | frReadHeap => exact .inl none
+  | frReadHeapNull => exact .inl none
+  | frPushRemote => exact .inl none
+  | purgePage => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | allocFast => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | takeRemote => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | markFullWin => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | freeLocalNotFull => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | freeLocalFullStart => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | sweepUnfullWin => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | sweepUnfullClaimed => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | reclaimPage => exact .inl (one _ _ rfl (Nat.zero_le _))
+  | frStart => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | unfullClearWin => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | unfullAlreadyClaimed => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | drainStep => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | frCasNoClaim => exact .inl (one _ _ rfl (Nat.le_refl _))
+  | frCasClaim => exact .inl (one _ _ rfl (Nat.le_refl _))
 
 end SafetyTheorems
 
@@ -4700,6 +4932,9 @@ end SafetyTheorems
 #print axioms packed_queue_and_handoff_safety
 #print axioms packed_purge_safety
 #print axioms packed_purged_page_untouched
+#print axioms packed_purged_rest_untouched
+#print axioms free_as_they_begin
+#print axioms no_whole_page_behind
 #print axioms SizeClasses.binOf_lt_nbins
 #print axioms SizeClasses.binOf_covers
 #print axioms SizeClasses.binOf_minimal

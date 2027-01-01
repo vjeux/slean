@@ -46,7 +46,7 @@ the task waits for a thread whose own has ended.
 | `Workers.Start.busy`; whoever has no task has left | `engines/slean-rt-core/src/task_queue.rs` `Queue::ends` | `1ffe3933` |
 | `Workers.Start.busy` | `engines/slean-rt-core/src/task_queue.rs` `Queue::is_over` | `fe0f005b` |
 | `Workers.Start.served` | `engines/slean-rt-core/src/task_workers.rs` `Pool::ends` | `da1b17f3` |
-| a thread asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `598fd259` |
+| a thread asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::serves` | `b6a771db` |
 | the end goes by `alive` | `engines/slean-rt-core/src/task_workers.rs` `Pool::waits_for_all` | `d5ae7e2b` |
 | the end | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `77b29a34` |
 | `Lake.hands_in`: a module takes a place with it, if one is free and the end hasn't begun | `ports/slean-lake/src/build/lake_workers.rs` `enqueue` | `2529f90b` |
