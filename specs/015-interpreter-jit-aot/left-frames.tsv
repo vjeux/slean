@@ -379,6 +379,7 @@ slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: com
 slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
+slean-rt-core	task	APART	thread-local	thread	the queue of the task that has this thread for itself, set before that begins and taken after its end
 slean-rt-core	task	LENT	thread-local	apart	around a whole run, or a wait
 slean-rt-core	task	SERVES	thread-local	thread	the queue of the task that the worker runs, set before that begins and taken after its end
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once

@@ -75,7 +75,7 @@ The functions that this is about, as they were when it was last read against the
 | `handOn`: a list becomes one of those that can run | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `00ce2f93` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `70e97c11` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::goes` | `21fa536e` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `85b5ed61` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `efda36cb` |
 | `handOn`: it's in the queue, and says where | `engines/slean-rt-core/src/task_queue.rs` `Queue::hands` | `fc4fae25` |
 | whoever draws a place has its task: so has each only one | `engines/slean-rt-core/src/task_queue.rs` `Queue::draws` | `60bd4ff6` |
 | the same | `engines/slean-rt-core/src/task_queue.rs` `Queue::read` | `f2f8ed4d` |
@@ -86,7 +86,7 @@ The functions that this is about, as they were when it was last read against the
 | `neverRuns`: whoever has drawn its place frees it | `engines/slean-rt-core/src/task.rs` `was_killed` | `3abc415e` |
 | `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `c44ef751` |
 | `runs`: where the closure lies until it's run | `engines/slean-rt-core/src/task.rs` `Begun::new` | `07760446` |
-| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `c41ffbd7` |
+| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `c68deda8` |
 | `hasBegun` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_no_thread` | `cb443ac2` |
 | `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `2220134f` |
@@ -95,7 +95,7 @@ The functions that this is about, as they were when it was last read against the
 | `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `f19854fe` |
 | `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `promiseGone`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
-| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `05a9d646` |
+| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f4f163aa` |
 | `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
 | `abandon`: each task that's found in the table, with its lock held | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `9e781b66` |
 | `abandon` | `engines/slean-rt-core/src/task.rs` `gives_up` | `627dafd8` |

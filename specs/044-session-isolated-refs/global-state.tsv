@@ -2588,6 +2588,7 @@ slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thr
 slean-rt-core	task::in_order	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
+slean-rt-core	task	APART	thread-local	thread	the queue of the session whose task this thread was made for (a priority above the highest), set before that runs and taken after it: the runtime's machinery (spec 010 FR128)
 slean-rt-core	task	LENT	thread-local	thread	whether the task that this worker runs waits in code of slean's own and has one more worker for that (spec 010 FR47), set and cleared around the wait: the runtime's machinery
 slean-rt-core	task	SERVES	thread-local	thread	the queue whose task this worker runs, set when it takes one and taken out when it asks for another: the runtime's machinery (spec 010 FR110)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
