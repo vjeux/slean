@@ -145,6 +145,8 @@ impl Lsp {
         // The watchdog runs `$LEAN_WORKER_PATH`, else `$LEAN_SYSROOT/bin/lean`, as its workers: the
         // binary under test, whatever the caller's environment says.
         cmd.env_remove("LEAN_SYSROOT").env("LEAN_WORKER_PATH", bin);
+        // (a panic's trace has addresses, which are others in each process)
+        cmd.env("LEAN_BACKTRACE", "0");
         for (k, v) in env {
             cmd.env(k, v);
         }
