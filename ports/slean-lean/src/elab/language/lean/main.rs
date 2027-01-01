@@ -584,6 +584,7 @@ pub(crate) fn do_elab(
         Some(first) => slean_record::numbers_from(first),
         None => slean_record::a_number_shows(),
     }
+    let (cmd_state, generators) = crate::reuse::kept::Given::to(cmd_state);
     // reset per-command state
     let init: CommandState = cmd_state
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
@@ -676,6 +677,9 @@ pub(crate) fn do_elab(
     };
     if !is_given {
         crate::reuse::kept::look_at_scopes(&scopes, cmd_state.scopes(), own);
+        if let Some(generators) = generators {
+            generators.look_at(&cmd_state);
+        }
     }
     if slean_record::collecting() {
         // spec 043 FR19: the reference cells the command leaves in it are its own (the snapshot, which shares

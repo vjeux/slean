@@ -2871,6 +2871,12 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
         let asks = slean_ir::numbers::Asks {
             has_number: |o, first| of(o, |o| lean_obj::numbers::has_number(o, first)),
             is_a_key: |o, first| of(o, |o| lean_obj::numbers::is_a_key(o, first)),
+            is_auxiliary: |o| of(o, lean_obj::numbers::is_auxiliary),
+            begins_names: |p| {
+                let p = p as RawLean;
+                // SAFETY: as above.
+                lean_obj::numbers::begins_names(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+            },
         };
         if !slean_ir::numbers::watch(asks) {
             slean_base::natives::note_foreign_code();

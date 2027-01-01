@@ -33,13 +33,13 @@ What's taken for granted, and where it's from:
 | `product`, `least` | `engines/slean-ir/src/field_reads.rs` `apart` | `7db084e9` |
 | `fieldsOf` | `engines/slean-ir/src/field_reads.rs` `fields_of` | `dfaf1f3e` |
 | the same: how a header is made | `engines/slean-ir/src/field_reads.rs` `header` | `3ead386d` |
-| `asks`, `AreThose`, `atOnce` | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_reads` | `08786570` |
+| `asks`, `AreThose`, `atOnce` | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_reads` | `bb77fc44` |
 | `Read.ask`: `test`, and who's called | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_read` | `aeda5aec` |
 | the same: what the fields hold | `engines/slean-ir/src/jit/mod.rs` `Translator::go_on_if_held` | `cfb7fc42` |
 | the reads that are one question | `engines/slean-ir/src/field_reads.rs` `of_one` | `4d45ab11` |
 | `Read.call` | `engines/slean-ir/src/field_reads.rs` `tell` | `e6494833` |
 | the same: who's told of what | `engines/slean-ir/src/field_reads.rs` `tell_those` | `490d7df7` |
-| `oneByOne`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `503f1760` |
+| `oneByOne`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `05a9ba86` |
 | `Fills`: a map's maker | `engines/lean-obj/src/later.rs` `fill` | `1a4a4149` |
 | `Fills`: what else is made | `ports/slean-lean/src/env/raw_fields.rs` `ALWAYS` | `11c5d9ea` |
 -/

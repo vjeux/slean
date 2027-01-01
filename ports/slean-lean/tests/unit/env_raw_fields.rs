@@ -46,7 +46,7 @@ fn structures() -> Vec<Obj> {
     use lean_types::lean::data::declaration_range::kinds::DeclarationRange;
     use lean_types::lean::data::position::kinds::FileMap;
     use lean_types::lean::data::s_map::kinds::SMap;
-    use lean_types::lean::elab::command::kinds::Context;
+    use lean_types::lean::elab::command::kinds::{Context, State};
     use lean_types::lean::elab::info_tree::types::kinds::InfoState;
     use lean_types::lean::language::basic::kinds::SnapshotTask;
     use lean_types::lean::message::kinds::BaseMessage;
@@ -97,6 +97,13 @@ fn structures() -> Vec<Obj> {
         a::<parser::ParserCacheEntry>(&[node, number(0), number(9), number(0)]),
         a::<SnapshotTask<Obj>>(&[number(0), some(number(0)), number(0), task()]),
         a::<InfoState>(&[empty(), empty(), trees]),
+        // (with a tree of names, the quotation contexts)
+        a::<State>(&[
+            number(0),
+            number(0),
+            number(0),
+            made(0, &[number(1), name(), number(0), number(1), number(1)], 0),
+        ]),
         // (`Name.num`)
         made(2, &[name(), number(9)], 8),
     ]
@@ -164,6 +171,7 @@ fn reads_of(number: u32, o: Option<&Obj>, value: &Obj) -> slean_record::Recordin
 /// them, a read of the extensions' states asks for the list of all extensions, and nobody has initialized that here.)
 #[test]
 fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
+    use lean_types::lean::elab::command::kinds::State;
     use lean_types::lean::elab::info_tree::types::kinds::InfoState;
     if !crate::goes_on_alone("env_raw_fields::what_a_structure_is_known_by_is_what_is_asked_of_it")
     {
@@ -177,7 +185,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 49);
+    assert_eq!(all.len(), 51);
     // Where something is made, and nothing noted: all that every process is told of but `extensions` and `exts?`.
     let noted = |of: (u8, usize), field| {
         let its = |(_, i, s, _): &&(u32, u32, Shape, _)| {
@@ -187,6 +195,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     };
     // (a persistent array says by itself that it's one. In a structure whose other fields aren't as an `InfoState`'s it's somebody else's, and nobody has to be told.)
     let trees = noted(InfoState::STRUCTURE, 2);
+    // (the contexts that the commands above have taken: nobody knows by what they're others, so whoever reads them isn't given back)
+    let contexts = noted(State::STRUCTURE, 3);
     let noted = [
         noted(kinds::KernelEnvironment::STRUCTURE, 3),
         noted(kinds::AsyncConst::STRUCTURE, 1),
@@ -246,7 +256,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
             continue;
         }
         let by_the_object = tells_of_moves(*n) && *n != trees;
-        assert_eq!(noted.is_volatile(), by_the_object, "field {n}");
+        let is_volatile = by_the_object || *n == contexts;
+        assert_eq!(noted.is_volatile(), is_volatile, "field {n}");
         assert!(!noted.reads.is_empty(), "field {n}");
     }
 }
