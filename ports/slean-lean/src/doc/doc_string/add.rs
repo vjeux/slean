@@ -258,6 +258,8 @@ pub fn parse_verso_doc_string_at(
             crate::parser::safe::entries::syntax_stack_back(s.stx_stack()),
         )));
     }
+    // (some of these say a line, where the parser made the message; whoever gets it can compare it, and nothing moves it with an edit)
+    crate::env::raw_fields::wrote_its_line();
     for e in errors.iter() {
         let (pos, err) = (e.fst().clone(), e.snd().snd().clone());
         core_log_message(core, mk_verso_parse_message(ictx.clone(), pos, err))?;
