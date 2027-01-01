@@ -1,3 +1,2 @@
-before	3f2aec29e48ec4aef26f51d5673c611cf17b6889
-ports/slean-lean/src/reuse/lean.rs	-	41f2d340bf6b	meant: the file is slean-reuse's now (`ports/slean-reuse/src/lean.rs`), and what this version has of its own in it came along, line for line
-ports/slean-lean/src/reuse/left.rs	-	68108f0908f0	meant: the file is slean-reuse's now (`ports/slean-reuse/src/left.rs`), and what this version has of its own in it came along, line for line
+before	0a9179d54dac56e857b1e14d02b47b0c45473ae8
+ports/slean-lake/src/build/below.rs	visit_below	cd5815c89913	meant: what a module has is read into `plain` and `all` first since `main`'s ad67a647cc, and that stands where this version's own fields of it stood, which are the ones read still

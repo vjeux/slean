@@ -147,7 +147,7 @@ mod door {
 
         /// `mkModuleSetup`, of the module `m` and its pre-setup.
         pub(crate) fn setup(&mut self, m: &Obj, presetup: &Obj) -> Result<Obj, Failed> {
-            mi::module_setup_of(self.0, m, presetup)
+            mi::module_setup_of(self.0, m, presetup).map(|(setup, _)| setup)
         }
 
         /// The C file of the module `m`, a job of its own ([`super::ModuleC`]) where nothing holds its C yet.

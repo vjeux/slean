@@ -44,8 +44,8 @@ pub fn place(path: &Path) -> Place {
 pub struct Given {
     /// Lake's hash of the source's text ([`text_hash`]).
     pub source: u64,
-    /// The digest of the setup file.
-    pub setup: Digest,
+    /// The digest of the setup file. None: Lake gave the setup in memory (spec 017 FR102).
+    pub setup: Option<Digest>,
 }
 
 /// Lake's hash of the text of a file (`Hash.ofText`).
@@ -63,7 +63,7 @@ pub struct MadeOf {
 }
 
 /// How it begins.
-pub(crate) const HEAD: &[u8; 8] = b"SLNMADE1";
+pub(crate) const HEAD: &[u8; 8] = b"SLNMADE2";
 
 /// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
 /// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
@@ -82,7 +82,8 @@ pub fn with<'a>(
 ) -> std::io::Result<Vec<u8>> {
     let mut all = HEAD.to_vec();
     all.extend(given.source.to_le_bytes());
-    all.extend(given.setup);
+    all.push(given.setup.is_some().into());
+    all.extend(given.setup.unwrap_or_default());
     // (a pack has several regions, a package's one for each of its modules)
     let mut seen = slean_base::hash::table::FxHashSet::default();
     let is_new =
@@ -124,6 +125,7 @@ pub fn read(made: &Path) -> std::io::Result<MadeOf> {
     let (source, rest) = bytes[HEAD.len()..]
         .split_first_chunk::<8>()
         .ok_or_else(bad)?;
+    let (is_a_file, rest) = rest.split_first().ok_or_else(bad)?;
     let (setup, rest) = rest.split_first_chunk::<32>().ok_or_else(bad)?;
     let (many, rest) = rest.split_first_chunk::<8>().ok_or_else(bad)?;
     let many = usize::try_from(u64::from_le_bytes(*many)).ok();
@@ -140,7 +142,12 @@ pub fn read(made: &Path) -> std::io::Result<MadeOf> {
         let (place, id) = (row.first_chunk(), row.last_chunk());
         (*place.expect("48 bytes"), *id.expect("48 bytes"))
     };
-    let (source, setup) = (u64::from_le_bytes(*source), *setup);
+    let setup = match is_a_file {
+        0 => None,
+        1 => Some(*setup),
+        _ => return Err(bad()),
+    };
+    let source = u64::from_le_bytes(*source);
     let given = Given { source, setup };
     let packs = rows.iter().map(row).collect();
     Ok(MadeOf {
@@ -242,7 +249,7 @@ mod tests {
         assert!(read(&made).is_err());
         let given = Given {
             source: text_hash("a\r\nb"),
-            setup: [7; 32],
+            setup: Some([7; 32]),
         };
         assert_eq!(given.source, text_hash("a\nb"));
         let bare = crate::adapter::empty_module(&name!("M").into(), Vec::new());
@@ -261,6 +268,15 @@ mod tests {
         std::fs::write(&made, &all).unwrap();
         let said = read(&made).unwrap();
         assert!(said.given == given && said.asked.is_none());
+        // (and of a setup that was in no file)
+        let given_in_memory = Given {
+            setup: None,
+            ..given
+        };
+        let of_none = with(bare.clone(), given_in_memory, std::iter::empty()).unwrap();
+        std::fs::write(&made, of_none).unwrap();
+        assert!(read(&made).unwrap().given == given_in_memory);
+        std::fs::write(&made, &all).unwrap();
         let its = (place("/a/lib/lean/N.slean".as_ref()), its.content_id());
         assert_eq!(said.packs, [its], "one pack once");
         std::fs::write(&made, &all[..all.len() - 9]).unwrap();

@@ -214,6 +214,8 @@ pub(super) struct Place {
     size: u32,
     function: bool,
     weak: bool,
+    /// Whether another file that has the name has the same.
+    pub shared: bool,
     /// The number of the file that has it.
     pub of: u32,
 }
@@ -437,6 +439,7 @@ impl<'a> Whole<'a> {
                     size: small(symbol.size)?,
                     function: symbol.function,
                     weak: symbol.weak,
+                    shared: symbol.shared,
                     of,
                 };
                 if symbol.function && !symbol.name.is_empty() {

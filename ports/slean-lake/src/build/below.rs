@@ -70,6 +70,25 @@ struct Files {
     all: (Shared<Obj>, u8),
     /// The pack that they're in, if they're in one that this build's traces name.
     named: Option<Arc<Named>>,
+    /// [`reads_back`], of both.
+    read_back: bool,
+}
+
+/// spec 017 FR102: whether `lean` finds the name `n` in a text that says it, and not another one or none. (Lean refuses a name with a `»`, and reads `«a.b»._hyg` as `a.b._hyg`.)
+pub(crate) fn name_reads_back(n: &Name) -> bool {
+    use lean_types::derive::{FromJson as _, JsonRt as _};
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+    use slean_lean::data::derive_rt::Rt;
+    let text = Rt::name_to_string(n);
+    // (bytes that are no text are written as some)
+    text.is_text() && Name::from_json::<Rt>(&Json::str(text)).is_ok_and(|read| read == *n)
+}
+
+/// The same of a module `name` and its files `arts` in a setup (`ImportArtifacts`).
+pub(crate) fn reads_back(name: &Obj, arts: &Obj) -> bool {
+    let files = LArray::<LArray<LString>>::cast_ref(arts).iter();
+    let mut files = files.flat_map(|files| files.iter());
+    name_reads_back(Name::cast_ref(name)) && files.all(LString::is_text)
 }
 
 /// The pack that the files `arts` are in (`ImportArtifacts`), if this build's traces name it.
@@ -304,20 +323,22 @@ fn table_of(store: &Store) -> Obj {
 
 /// `fetchTransImportArts directImports directArts nonModule` within a port: the direct
 /// artifacts extended with every transitively reachable module's import artifacts (all of them
-/// under `import all` or when already private), meta and all visits tracked apart.
-pub(crate) fn trans_import_arts(from: From<'_>, log: Obj) -> Result<(Obj, Obj), Obj> {
+/// under `import all` or when already private), meta and all visits tracked apart. And whether all of them read back ([`reads_back`]).
+pub(crate) fn trans_import_arts(from: From<'_>, log: Obj) -> Result<((Obj, bool), Obj), Obj> {
     let cmp = |a: &Obj, b: &Obj| {
         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
     };
     let (kept, mut s) = (table_of(from.store), from.direct_arts.clone());
+    let mut read_back = tree::foldl(&s, true, |all, name, arts| all && reads_back(name, arts));
     let table = class().get(&kept).expect("a table");
     let log = visit_below(table, from, log, |m, files, all| {
         let (arts, _) = if all { &files.all } else { &files.plain };
+        read_back &= files.read_back;
         let name = field(table.module(m).module.get(), 1).clone();
         let before = std::mem::replace(&mut s, Obj::boxed(0));
         s = tree::insert(&cmp, before, name, arts.get().clone());
     })?;
-    Ok((s, log))
+    Ok(((s, read_back), log))
 }
 
 /// The packs that a module is given: what [`trans_import_arts`] puts into its setup, without that.
@@ -523,11 +544,13 @@ fn visit_below(
         let info = || infos::module_export_info(module.module.get().clone());
         let of = |info: &Obj| {
             let with = |arts: &Obj| (Shared::new(arts.clone()), parts_of(arts));
-            let all = field(info, 4);
+            let (plain, all) = (field(info, 1), field(info, 4));
+            let name = field(module.module.get(), 1);
             Files {
-                plain: with(field(info, 1)),
+                plain: with(plain),
                 all: with(all),
                 named: named_by(&names, all),
+                read_back: [plain, all].iter().all(|arts| reads_back(name, arts)),
             }
         };
         let (files, l) = walk.said(&module.files, info, of, log)?;
@@ -565,6 +588,34 @@ mod tests {
         ]);
         let lib = new(vec![new(package), name(lib), config]);
         new(vec![lib, name(m)])
+    }
+
+    /// spec 017 FR102: which names Lean reads from their own text as they are (stock Lean 4.36.0's `n.toString.toName == n`, asked by hand; `[anonymous]` is the anonymous name's).
+    #[test]
+    fn a_name_is_read_back_or_not() {
+        let of = |parts: &[&str]| {
+            let with = |n, part: &&str| Name::str(n, LString::new(part));
+            parts.iter().fold(Name::anonymous(), with)
+        };
+        let all: [(&[&str], bool); 10] = [
+            (&[], true),
+            (&["Mathlib", "Order", "Basic"], true),
+            (&["A", "a b"], true),
+            (&["A", "b.c"], true),
+            (&["A", ""], true),
+            (&["[anonymous]"], true),
+            (&["_"], true),
+            (&["Odd", "a»b"], false),
+            (&["a.b", "_hyg"], false),
+            (&["#a"], false),
+        ];
+        for (parts, is) in all {
+            assert_eq!(name_reads_back(&of(parts)), is, "{parts:?}");
+        }
+        let three = Name::num(of(&["a"]), lean_obj::Nat::small(3));
+        assert!(name_reads_back(&three));
+        let no_text = Name::str(of(&["a"]), LString::from_bytes(b"\xff"));
+        assert!(!name_reads_back(&no_text));
     }
 
     /// spec 031 FR143: a number is one module's for good. Two packages' modules of one name are two, with one number for the name; what

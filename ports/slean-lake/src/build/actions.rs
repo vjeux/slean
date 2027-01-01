@@ -789,22 +789,30 @@ pub(crate) fn setup_text(setup: &Obj, for_a_pack: bool) -> LString {
 /// 017 FR102). What's there by that name then is an earlier build's, stock Lake's or that of a command that didn't end well, and goes.
 pub(crate) fn setup_given(
     file: &FilePath,
-    setup: &Obj,
+    (setup, reads_back): (&Obj, bool),
     asked: bool,
 ) -> Result<Option<Setup>, lean_types::init::system::io_error::Error> {
     let for_a_pack = crate::build::native_slean::enabled();
-    let text = setup_text(setup, for_a_pack);
     let name = s(file);
     // (what a build that was stopped just then has left goes with an hour, as a pack's does)
     if let Some(dir) = Path::new(&name).parent() {
         super::native_slean::clear_once(dir);
     }
     if asked || !for_a_pack {
-        return crate::util::io::write_text(file, &text).map(|()| None);
+        return crate::util::io::write_text(file, &setup_text(setup, for_a_pack)).map(|()| None);
     }
     crate::build::module_imports::clear_away(Path::new(&name))
         .map_err(|e| IoError::user_error(LString::new(&format!("{name}: {e}"))))?;
-    Ok(Some(Setup::new(text.as_str(), &name)))
+    Ok(Some(setup_called((setup, reads_back), &name)))
+}
+
+/// The setup `setup` of a module that's a pack, which the command calls `name`. `reads_back`: whether `lean` would read it so from its text, as far as somebody knows.
+pub(crate) fn setup_called((setup, reads_back): (&Obj, bool), name: &str) -> Setup {
+    let setup = lean_types::lean::setup::ModuleSetup::from_obj(setup.clone());
+    let text = |its: &lean_types::lean::setup::ModuleSetup| {
+        setup_text(its.as_obj(), true).as_str().to_string()
+    };
+    Setup::new((setup, reads_back), text, name)
 }
 
 /// Runs the command `args`, which is in the log already, in a process of its own, with the setup that it reads.
@@ -941,6 +949,8 @@ pub(crate) struct ByLake<'a> {
     pub(crate) making: Option<&'a crate::build::native_slean::Making>,
     /// Where this has it already it isn't run once more.
     pub(crate) ahead: Option<Ahead<'a>>,
+    /// Whether `lean` would read the setup from its text as it is, as far as the caller knows.
+    pub(crate) reads_back: bool,
 }
 
 /// [`compile_lean_module`], with what Lake has for a module of its own (`by_lake`). (None: a lakefile calls it, and finds the setup file there as with stock Lake.)
@@ -958,7 +968,11 @@ pub(crate) fn compile_lean_module_at(
     log: Obj,
 ) -> Obj {
     let asked = by_lake.is_none();
-    let ByLake { making, ahead } = by_lake.unwrap_or_default();
+    let ByLake {
+        making,
+        ahead,
+        reads_back,
+    } = by_lake.unwrap_or_default();
     run(log, |log| {
         let art = |i: usize| artifact_path(&arts, i);
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
@@ -991,7 +1005,11 @@ pub(crate) fn compile_lean_module_at(
         }
         let sc = setup.as_obj().ctor().expect("a ModuleSetup");
         let given = log
-            .io(setup_given(&setup_file, setup.as_obj(), asked))?
+            .io(setup_given(
+                &setup_file,
+                (setup.as_obj(), reads_back),
+                asked,
+            ))?
             .map(Arc::new);
         if let (Some(making), Some(given)) = (making, &given) {
             making.has_setup(given);
