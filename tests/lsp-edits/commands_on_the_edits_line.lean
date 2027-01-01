@@ -36,7 +36,7 @@ namespace N
   theorem d : 4 = 5 := by rfl
   example : 6 = 7 := by rfl
 end N
--- lsp-edits: next version, spliced 1
+-- lsp-edits: next version, spliced 2
 -- spec 043 FR24: a command behind the edited one on its line moves by letters, not by bytes, and says where it stands
 -- itself; one that's the first on its line keeps its columns, however far it's indented. (`theorem d` is elaborated again
 -- where lines move: the `sorry` in it knows its line.)
@@ -50,7 +50,7 @@ namespace N
   theorem d : 4 = 5 := by rfl
   example : 6 = 7 := by rfl
 end N
--- lsp-edits: next version, spliced 1
+-- lsp-edits: next version, spliced 2
 -- spec 043 FR24: a command behind the edited one on its line moves by letters, not by bytes, and says where it stands
 -- itself; one that's the first on its line keeps its columns, however far it's indented. (`theorem d` is elaborated again
 -- where lines move: the `sorry` in it knows its line.)

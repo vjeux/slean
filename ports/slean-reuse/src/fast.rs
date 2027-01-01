@@ -97,6 +97,45 @@ impl Changed {
         }
     }
 
+    /// Notes what `more` has beside.
+    pub fn add(&mut self, more: Changed) {
+        // (a constant is a branch's alone only where it was each time that something was otherwise of it)
+        let is_a_branch_s =
+            |of: &Changed, name: &Fp| !of.consts.contains_key(name) || of.nested.contains(name);
+        let both = self.nested.union(&more.nested).copied();
+        let nested = both.filter(|n| is_a_branch_s(self, n) && is_a_branch_s(&more, n));
+        let nested: HashSet<Fp> = nested.collect();
+        more.consts
+            .iter()
+            .for_each(|(name, part)| self.constant(*name, *part));
+        self.const_set |= more.const_set;
+        for (ext, keys) in more.exts {
+            self.extension(ext, keys);
+        }
+        for (ext, keys) in more.own_exts {
+            let all = self
+                .own_exts
+                .entry(ext)
+                .or_insert_with(|| Some(HashSet::new()));
+            match (all.as_mut(), keys) {
+                (Some(all), Some(keys)) => all.extend(keys),
+                _ => *all = None,
+            }
+        }
+        self.nested = nested;
+        self.branches.extend(more.branches);
+        self.realized.extend(more.realized);
+        self.names.extend(more.names);
+        self.foreign |= more.foreign;
+    }
+
+    /// Whether nothing is otherwise. (The numbers of names aren't asked: the states say those themselves.)
+    pub fn is_nothing(&self) -> bool {
+        let constants = self.consts.is_empty() && !self.const_set;
+        let states = self.exts.is_empty() && self.own_exts.is_empty() && self.branches.is_empty();
+        constants && states && self.realized.is_empty()
+    }
+
     /// Notes a change to the extension `ext`, to the keys `keys` only when known.
     pub fn extension(&mut self, ext: Fp, keys: Option<HashSet<Fp>>) {
         match (self.exts.get_mut(&ext), keys) {

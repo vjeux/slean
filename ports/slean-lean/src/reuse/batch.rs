@@ -48,6 +48,7 @@ pub struct CutOff {
         &lean_types::List<Syntax>,
         &mut Next<'_>,
     ) -> Option<Splice>,
+    pub left: fn(&PosRaw, CmdState, &LeanProcessingContext) -> CmdState,
     pub save_allowed: fn() -> bool,
     pub encode: fn(&str, &HeaderParsedSnapshot) -> Option<Vec<u8>>,
     pub ilean_shift: fn() -> Option<IleanShift>,
@@ -111,6 +112,15 @@ pub(crate) fn try_splice(
     next: &mut Next<'_>,
 ) -> Option<Splice> {
     (CUT_OFF.get()?.try_splice)(parser_state, cmd_state, ctx, edited, next)
+}
+
+/// spec 043 FR42: the state that the command which begins at `at` hands on, where it ended with `state`: that, or where it ran again below an edit and left what it had left before, `state` with
+/// the environment that the commands have which are given back.
+pub(crate) fn left(at: &PosRaw, state: CmdState, ctx: &LeanProcessingContext) -> CmdState {
+    match CUT_OFF.get() {
+        Some(it) => (it.left)(at, state, ctx),
+        None => state,
+    }
 }
 
 /// Whether this run may save its snapshot (`--incr-save`): not where later commands were given back in it.

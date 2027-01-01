@@ -2424,6 +2424,7 @@ slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint,
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
+slean-reuse	lean::changes	ONE_BY_ONE	lock	session-scoped	a SessionLocal: the turn of whoever compares what two runs of a command left (spec 043 FR42)
 slean-reuse	proofs	*	lazy	immutable	LeanLazy closed terms: names, built once from constants, persistent
 slean-reuse	proofs	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-reuse	proofs	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob

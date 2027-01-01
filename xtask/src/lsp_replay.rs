@@ -42,7 +42,7 @@ pub const USAGE: &str =
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
       `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits. A line says more of
-      its version behind a comma: `spliced`, or `spliced N` with how many commands; `answered fast`; and
+      its version behind a comma: `spliced`, or `spliced N` with how many commands in all; `answered fast`; and
       `after N ms`, sent that long after the version before, which isn't waited for, or `N ms behind it`,
       that long after the server said that nothing of the version before is left. A file may start
       with a module they import, from a line `-- lsp-edits: module NAME` to a line
@@ -1528,7 +1528,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
-        let mut splice_versions: BTreeMap<u64, String> = BTreeMap::new();
+        // Of each version, how many commands were given back, and why that ended.
+        let mut splice_versions: BTreeMap<u64, (u64, String)> = BTreeMap::new();
         let text = std::fs::read_to_string(&log).unwrap_or_default();
         for line in text.lines() {
             if let Some(rest) = line.strip_prefix("slean server fast: version ") {
@@ -1555,20 +1556,25 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     Some((v, w)) => (Some(v), w),
                     None => (None, rest),
                 };
-                let decided = if what.starts_with("spliced ") {
-                    splices += 1;
-                    true
+                // (a version is decided about once more behind the commands that ran again, spec 043 FR42)
+                let version = version.map(|v| splice_versions.entry(v).or_default());
+                let count = what
+                    .strip_prefix("spliced ")
+                    .and_then(|n| n.split(' ').next());
+                if let Some(count) = count.and_then(|n| n.parse::<u64>().ok()) {
+                    match version {
+                        Some(version) => version.0 += count,
+                        None => splices += 1,
+                    }
                 } else if let Some(why) = what.strip_prefix("declined: ") {
                     *splice_declined.entry(why.to_string()).or_default() += 1;
-                    true
-                } else {
-                    false
-                };
-                if decided && let Some(v) = version {
-                    splice_versions.entry(v).or_insert_with(|| what.to_string());
+                    if let Some(version) = version {
+                        version.1 = format!(", {why}");
+                    }
                 }
             }
         }
+        splices += splice_versions.values().filter(|(n, _)| *n > 0).count();
         // The reference's server given the same edits, for a file whose commands change what their
         // process keeps: a fresh one's answers are those of a process that kept nothing yet.
         let same_edits = original.contains("\n-- lsp-edits: after the same edits\n");
@@ -1580,14 +1586,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             if rapid.is_none()
                 && let Some(count) = marks.get(k).and_then(|m| m.spliced)
             {
-                let expected = count.map_or("spliced ".to_string(), |n| format!("spliced {n} "));
-                let spliced = splice_versions.get(&(k as u64 + 1));
-                if !spliced.is_some_and(|w| w.starts_with(&expected)) {
+                let expected = count.map_or("some".to_string(), |n| n.to_string());
+                let (spliced, why) = match splice_versions.get(&(k as u64 + 1)) {
+                    Some((n, why)) => (*n, why.as_str()),
+                    None => (0, ", no decision"),
+                };
+                if spliced == 0 || count.is_some_and(|n| n != spliced) {
                     expected_spliced.push(format!(
-                        "{} version {}, {expected}: {}",
+                        "{} version {}, {expected} commands: {spliced}{why}",
                         rel.display(),
                         k + 1,
-                        spliced.map_or("no decision", |w| w.as_str())
                     ));
                 }
             }

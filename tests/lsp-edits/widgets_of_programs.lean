@@ -66,7 +66,7 @@ theorem second : 1 + 3 = 4 := by
   stands_on "a line"
   rfl
 theorem last : 1 + 5 = 6 := by rfl
--- lsp-edits: next version, spliced 1
+-- lsp-edits: next version, spliced 2
 import Widgets
 theorem edited : 1 + 1 = 2 := by
   decide

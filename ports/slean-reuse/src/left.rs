@@ -2,7 +2,7 @@
 //! structure that is handed on is taken apart here by the names of all its fields, without `..`: a field that another Lean adds
 //! doesn't compile until somebody has said how it's compared, or why it needn't be.
 
-use super::lean::{changed_part, known_by_declaration};
+use super::lean::{changed_part, known_by_declaration, same_state};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
@@ -458,7 +458,7 @@ impl Constants<'_> {
             for ext in env_extensions().iter() {
                 let at = |states: &Option<&LArray<Obj>>| state_of((*states)?, ext);
                 let alike = match (at(was_states), at(states)) {
-                    (Some(a), Some(b)) => same(&a, &b),
+                    (Some(a), Some(b)) => same_state(ext_key(ext), [&a, &b]),
                     (None, None) => true,
                     _ => false,
                 };
@@ -590,8 +590,9 @@ impl Runs<'_> {
             let own = |of: &KernelEnvironment| {
                 let (mut own, before) = (Known::new(), local(self.before.checked));
                 local(of).added_since(&before, |name, c| {
+                    // (one of the same content, too: a state that an edit was put into keeps what both runs had alike)
                     let was = before.find(name).map(|was| was.as_obj());
-                    if !was.is_some_and(|was| was.ptr_eq(c.as_obj())) {
+                    if !was.is_some_and(|was| same(was, c.as_obj())) {
                         own.insert(name.clone(), c.as_obj().clone());
                     }
                 });
@@ -659,18 +660,19 @@ fn alike_by_name([x, y]: [&Known; 2], end: impl Fn(usize, &Name) -> Option<Obj>)
 
 /// Whether nobody can tell the states `here` of `ext`, of which the two runs left `ends`.
 fn state_alike(ext: &EnvExtension<Obj>, here: [&Obj; 2], ends: &[Option<Obj>; 2]) -> bool {
-    if told_by_name(here, [ends[0].as_ref(), ends[1].as_ref()]) || same(here[0], here[1]) {
+    let ext = ext_key(ext);
+    let alike = |a: &Obj, b: &Obj| same_state(ext, [a, b]);
+    if told_by_name(here, [ends[0].as_ref(), ends[1].as_ref()]) || alike(here[0], here[1]) {
         return true;
     }
     // Who reads all of a state sees by itself that an edit changed it, where it's another in the end, too.
     let [Some(was), Some(now)] = ends else {
         return false;
     };
-    if same(was, now) {
+    if alike(was, now) {
         return false;
     }
     // Of the modules that the file uses, nobody asks for one but to add none twice; and what's known of a declaration is told by its name.
-    let ext = ext_key(ext);
     if ext == keyed::ext_fp(&lean_types::names::of(MOD_USES)) {
         return true;
     }
