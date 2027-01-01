@@ -11,26 +11,68 @@ use slean_rt::lean::LeanMPZ;
 /// How many objects are looked at: one that has more in it counts as one that has such a name.
 const LOOKED_AT: usize = 10_000;
 
-/// Whether the object `o` is itself a name that Lean's generator made, with the number `first` or a higher one: `_uniq.557`, or the one that a program put
-/// behind a prefix (`foo._uniq.557`). `_uniq.557.1`, a task's, has it below itself.
-pub fn is_numbered(o: &Obj, first: u64) -> bool {
-    fn two(o: &Obj, tag: u8) -> Option<[&Obj; 2]> {
-        let c = (o.ctor()).filter(|c| c.tag() == tag && c.scalar_size() == 8)?;
-        match c.fields() {
-            [a, b] => Some([a, b]),
-            _ => None,
-        }
+/// The two parts of a name's constructor `tag`.
+fn name_of(o: &Obj, tag: u8) -> Option<[&Obj; 2]> {
+    let c = (o.ctor()).filter(|c| c.tag() == tag && c.scalar_size() == 8)?;
+    match c.fields() {
+        [a, b] => Some([a, b]),
+        _ => None,
     }
-    let is_root = |o: &Obj| {
-        let last = two(o, 1)
-            .map(|[_, last]| last)
-            .filter(|last| last.is_string());
-        last.is_some_and(|last| LString::cast_ref(last).as_bytes() == b"_uniq")
+}
+
+/// Whether the name `o` ends in this word.
+fn ends_in(o: &Obj, word: &str) -> bool {
+    let last = name_of(o, 1).map(|[_, last]| last);
+    last.is_some_and(|last| last.is_string() && LString::cast_ref(last).as_str() == word)
+}
+
+fn is_from(n: &Obj, first: u64) -> bool {
+    is_number(n) && Nat::cast_ref(n).to_u64().is_none_or(|n| n >= first)
+}
+
+/// Whether the object `o` is itself a name that Lean's generator made, with the number `first` or a higher one: `_uniq.557`, or the one that a program put
+/// behind a prefix (`foo._uniq.557`). `_uniq.557.1`, a task's, has it below itself. Or whether it's the generator ([`is_fresh`]), which has the next one.
+pub fn is_numbered(o: &Obj, first: u64) -> bool {
+    let is = |[prefix, n]: [&Obj; 2]| is_from(n, first) && ends_in(prefix, "_uniq");
+    name_of(o, 2).is_some_and(is) || is_fresh(o, first)
+}
+
+/// Whether `o` is the generator of these names (`NameGenerator`), whose next number is `first` or a higher one.
+fn is_fresh(o: &Obj, first: u64) -> bool {
+    match o.ctor().map(|c| (c.tag(), c.scalar_size(), c.fields())) {
+        Some((0, 0, [prefix, n])) => is_from(n, first) && ends_in(prefix, "_uniq"),
+        _ => false,
+    }
+}
+
+/// Whether `o` is the generator that the file's own auxiliary declarations are counted with (`DeclNameGenerator`), or one that a task got of it: its names begin with
+/// the module's private prefix (`_private.M.0`), not with a declaration's name, below which each counts from 1.
+pub fn is_auxiliary(o: &Obj) -> bool {
+    let Some((0, 0, [prefix, n, _])) = o.ctor().map(|c| (c.tag(), c.scalar_size(), c.fields()))
+    else {
+        return false;
     };
-    two(o, 2).is_some_and(|[prefix, n]| {
-        let is_number = n.is_scalar() || n.tag() == Some(LeanMPZ);
-        is_number && Nat::cast_ref(n).to_u64().is_none_or(|n| n >= first) && is_root(prefix)
-    })
+    is_number(n) && is_private(prefix)
+}
+
+/// Of a name: whether fresh names begin with it, `_uniq`, and whether the file's own auxiliary declarations' do.
+pub fn begins_names(prefix: &Obj) -> [bool; 2] {
+    [ends_in(prefix, "_uniq"), is_private(prefix)]
+}
+
+/// Whether `prefix` is `_private.M.0`.
+fn is_private(prefix: &Obj) -> bool {
+    let mut rest = match name_of(prefix, 2) {
+        Some([module, zero]) if zero.unbox() == Some(0) => module,
+        _ => return false,
+    };
+    while let Some([of, _]) = name_of(rest, 1).or_else(|| name_of(rest, 2)) {
+        if of.is_scalar() {
+            break;
+        }
+        rest = of;
+    }
+    ends_in(rest, "_private")
 }
 
 /// Whether `o` has such a name in it. What's never freed was there before: an import's, an initializer's, a compiled constant. (One that can't be looked into
@@ -52,6 +94,9 @@ fn is_in(mut todo: Vec<&Obj>, first: u64) -> bool {
             }
             if left == 0 || is_numbered(o, first) {
                 break 'is true;
+            }
+            if is_auxiliary(o) {
+                numbers::auxiliary_shows();
             }
             left -= 1;
             match node(o) {
@@ -116,9 +161,12 @@ enum Of {
 
 /// Whether the object `o` is one of a map's, by its form, and a key has such a name in it that's in the map from there on: whoever reads what `o` holds can see
 /// where that key is, or that it's in front of another one, also where he never comes to it. (Another type's object that's made like a map's counts as one: if it has
-/// such a name where a map has its keys, the answer is yes.)
+/// such a name where a map has its keys, the answer is yes.) Or whether it's the generator of these names, whose number is there to be read.
 pub fn is_a_key(o: &Obj, first: u64) -> bool {
     let Some(c) = o.ctor() else { return false };
+    if is_fresh(o, first) {
+        return true;
+    }
     let of: &[Of] = match (c.tag(), c.fields().len(), c.scalar_size() > 0) {
         (0, 2, false) => &[Of::Table, Of::Trie],
         (0, 5, false) => &[Of::Tree],

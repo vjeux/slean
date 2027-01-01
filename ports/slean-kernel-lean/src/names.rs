@@ -38,6 +38,8 @@ pub enum Unfit {
     NoText,
     /// The hash that the name's object has with it isn't its own ([`NameIds::BY_HASH`]).
     AnotherHash,
+    /// A level or a term whose object says something else of it than its parts do ([`lean_types::computed::expr_is_as_it_says`]).
+    AnotherWord,
 }
 
 impl Unfit {
@@ -50,6 +52,7 @@ impl Unfit {
             Unfit::NoName => "a number where a name should be",
             Unfit::NoText => "a string that is no UTF-8",
             Unfit::AnotherHash => "a name with a wrong hash",
+            Unfit::AnotherWord => "a term whose object says something else than its parts",
         }
     }
 }

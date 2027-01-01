@@ -46,13 +46,23 @@ pub struct Watched {
     pub known_by: &'static [Held],
     pub number: u32,
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
-    /// and by what it holds itself, and there's one of these at most for each `field`.
+    /// and by what it holds itself.
     pub moves: bool,
     /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
     pub whole: bool,
 }
 
 impl Watched {
+    /// Its bit among those who aren't told of a read whose value only moves ([`Reads::moved`]).
+    fn bit(&self) -> u64 {
+        1 << self.number
+    }
+
+    /// Whether it's told of a read whose value only moves for those of `moved`.
+    pub(crate) fn is_told(&self, moved: u64) -> bool {
+        self.moves || moved & self.bit() == 0
+    }
+
     /// What it's known by that may be asked at a read that is `how`.
     pub(crate) fn asked(&self, how: Read) -> impl Iterator<Item = &'static Held> {
         let i = self.field;
@@ -128,11 +138,9 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 /// 16, with [`SHAPES`] headers and [`STRUCTURES`] at most). Whether all of them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
-    let new = reads.iter().filter(|w| !w.moves).copied();
-    let all: Vec<Watched> = but_moves().copied().chain(new).collect();
-    for w in &all {
+    for w in reads.iter().filter(|w| !w.moves) {
         let by_itself = w.known_by.iter().all(|h| u32::from(h.field) == w.field);
-        assert!(by_itself && all.iter().all(|is| is == w || is.field != w.field));
+        assert!(by_itself && w.number < u64::BITS);
     }
     let mut all = true;
     for read in reads {
@@ -264,12 +272,12 @@ pub(crate) unsafe fn header_at(o: Obj) -> u32 {
 }
 
 /// Field `i` of the object `o`, read by the interpreter: as [`Read::Whole`], or as [`Read::Opened`] where `opened` says
-/// so. Where `moves` says so, its value only moves ([`moving`]).
+/// so; `moved`: for whom its value only moves ([`Reads::moved`]).
 ///
 /// # Safety
 /// `o` is a live constructor object with more than `i` object fields; if it isn't opened, all of them hold what's live.
 #[inline(always)]
-pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moves: bool) -> Obj {
+pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moved: u64) -> Obj {
     // SAFETY: a live object (the caller's contract).
     unsafe {
         if let Some(headers) = HEADERS.get(i as usize)
@@ -279,7 +287,7 @@ pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moves: bool) -> Obj {
             // (behind whom `watch` put what's known of it)
             if has(headers, header, Ordering::Acquire) {
                 let i = if opened { i | OPENED } else { i };
-                tell_those(o, i, |w| w.moves || !moves);
+                tell_those(o, i, |w| w.is_told(moved));
             }
         }
         abi::lean_ctor_get(o, i)
@@ -395,19 +403,26 @@ pub(crate) struct Reads {
     /// The join points gone through, and whether one of them has to be once more: a loop's, which its own body jumps to.
     done: FxSet<JoinPointId>,
     again: bool,
-    /// Those of [`but_moves`]' fields whose values only move.
-    moving: FxSet<VarId>,
+    /// For whom of [`but_moves`] a value only moves, a bit each ([`Watched::bit`]).
+    moving: FxMap<VarId, u64>,
     /// The calls that give a place in the file which only goes on.
     pub places: FxMap<VarId, Vec<Name>>,
+    /// The generators' numbers that are counted on from, and whether the code makes a generator anew.
+    pub counts: crate::numbers::Counts,
 }
 
 impl Reads {
     pub fn of(body: &FnBody) -> Reads {
         let mut reads = Reads {
             places: crate::places::only_go_on(body),
+            counts: crate::numbers::Counts::of(body),
             ..Reads::default()
         };
-        but_moves().for_each(|w| reads.moving.extend(moving(body, w)));
+        for w in but_moves() {
+            for x in moving(body, w) {
+                *reads.moving.entry(x).or_default() |= w.bit();
+            }
+        }
         let mut given = Vec::new();
         let asks = reads.uses(body, &mut given);
         if !asks && given.iter().all(|x| reads.is_used(*x)) {
@@ -436,9 +451,9 @@ impl Reads {
         self.opened.contains(&x)
     }
 
-    /// Whether the value of `x` only moves ([`moving`]).
-    pub fn moves(&self, x: VarId) -> bool {
-        self.moving.contains(&x)
+    /// For whom the value of `x` only moves ([`moving`]): 0 for nobody ([`Watched::is_told`]).
+    pub(crate) fn moved(&self, x: VarId) -> u64 {
+        self.moving.get(&x).copied().unwrap_or(0)
     }
 
     /// Whether somebody may look into the object when the field is read that `x` is bound to.

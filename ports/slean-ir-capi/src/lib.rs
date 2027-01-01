@@ -99,8 +99,12 @@ fn name_obj(f: FnId) -> LName {
     let prefix = name.prefix();
     let parent = (!prefix.is_anonymous()).then(|| slean_ir::code::interned(&prefix));
     let n = match parent.flatten().and_then(known) {
-        Some(p) => lean_name_from(p, name.last().into_iter()),
-        None => lean_name_from(Value::from_obj(LObj::boxed(0)), name.parts()),
+        Some(p) => lean_name_from(p, name.last().into_iter(), name.lean_hash()),
+        None => lean_name_from(
+            Value::from_obj(LObj::boxed(0)),
+            name.parts(),
+            name.lean_hash(),
+        ),
     };
     // A scalar (the anonymous name) is persistent too.
     match lean_obj::Persistent::of(&n) {
@@ -109,12 +113,13 @@ fn name_obj(f: FnId) -> LName {
     }
 }
 
-/// A new persistent Lean `Name`: `base` (persistent, or anonymous) with these parts more. Lean's C++
+/// A new persistent Lean `Name`: `base` (persistent, or anonymous) with these parts more, as an object that holds `hash`. Lean's C++
 /// interpreter passes the IR's own name objects to the environment queries, so building these is
 /// not counted in heartbeats.
-fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>) -> LName {
+fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>, hash: u64) -> LName {
     abi::without_heartbeats(|| {
-        let o = parts.fold(base, lean_types::names::with);
+        let of_parts = parts.fold(base, lean_types::names::with);
+        let o = lean_types::names::holding(of_parts, hash);
         if !o.as_obj().is_scalar() {
             // SAFETY: an object this function owns, made immortal.
             unsafe { abi::lean_mark_persistent(raw(&o)) };
@@ -126,7 +131,7 @@ fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>) -> LNa
 /// The Lean `Name` object of the function's name `f` for one question, which it goes with. ([`name_obj`]'s is there for good, as the name's id is.) It isn't counted in
 /// heartbeats either.
 fn name_obj_for_now(f: &Name) -> LName {
-    abi::without_heartbeats(|| f.parts().fold(LName::anonymous(), lean_types::names::with))
+    abi::without_heartbeats(|| lean_types::names::object(f))
 }
 
 /// The name of the (borrowed) Lean `Name` object `n`.
@@ -548,8 +553,8 @@ fn seen_versions(
     seen
 }
 
-/// Whether the name object `o` is `n`, compared without allocating: `str` (tag 1) and `num` (tag 2) have the prefix in
-/// field 0 and the last part in field 1.
+/// Whether the name object `o` has the parts of `n`, compared without allocating: `str` (tag 1) and `num` (tag 2) have the prefix in
+/// field 0 and the last part in field 1. (Its hash is who asks' affair: [`slean_ir::code::interned_as`] goes by it.)
 fn name_obj_eq(o: &LObj, n: &Name) -> bool {
     let mut o = o;
     for part in n.parts().rev() {
@@ -560,9 +565,8 @@ fn name_obj_eq(o: &LObj, n: &Name) -> bool {
         let same = match (ctor.tag(), part) {
             // (spec 003 FR31: a module's file can have something else there, which no name has)
             (1, part) => v.is_string() && part.as_bytes() == Some(str_bytes(v)),
-            (2, Part::Num(n)) => is_number(v) && Nat::cast_ref(v).to_u64() == Some(n),
-            (2, Part::Big(digits)) => {
-                is_number(v) && lean_types::names::digits(Nat::cast_ref(v)) == digits
+            (2, part) => {
+                is_number(v) && lean_types::names::number_of(Nat::cast_ref(v)).part() == part
             }
             _ => false,
         };
@@ -2867,6 +2871,12 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
         let asks = slean_ir::numbers::Asks {
             has_number: |o, first| of(o, |o| lean_obj::numbers::has_number(o, first)),
             is_a_key: |o, first| of(o, |o| lean_obj::numbers::is_a_key(o, first)),
+            is_auxiliary: |o| of(o, lean_obj::numbers::is_auxiliary),
+            begins_names: |p| {
+                let p = p as RawLean;
+                // SAFETY: as above.
+                lean_obj::numbers::begins_names(unsafe { lean_obj::ffi::borrow::<LObj>(&p) })
+            },
         };
         if !slean_ir::numbers::watch(asks) {
             slean_base::natives::note_foreign_code();

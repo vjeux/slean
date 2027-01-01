@@ -636,6 +636,9 @@ impl Walk {
                 {
                     continue;
                 }
+                (Node::Opaque(_), Node::Opaque(_)) if crate::external::only_remember(a, b) => {
+                    continue;
+                }
                 (Node::Ctor { .. }, Node::Ctor { .. }) => return Some("constructors"),
                 (Node::String(_), Node::String(_)) => return Some("strings"),
                 (Node::ScalarArray { .. }, Node::ScalarArray { .. }) => {
@@ -1275,6 +1278,28 @@ mod tests {
         assert!(same(&f, &f));
         let g = crate::closure::Closure::from_fn(1, move |mut a| a.remove(k)).into_obj();
         assert!(!same(&f, &g));
+    }
+
+    /// spec 044 FR19: two objects are the same whatever a value within them remembers of what it was asked. Any other external object is another one than each but itself: who compares what
+    /// two sessions have finds it.
+    #[test]
+    fn what_only_remembers_is_no_difference() {
+        use crate::external::{ExternalClass, ExternalValue};
+        struct Asked(#[allow(dead_code)] u64);
+        impl ExternalValue for Asked {
+            const ONLY_REMEMBERS: bool = true;
+        }
+        struct Lock(#[allow(dead_code)] u64);
+        impl ExternalValue for Lock {}
+        let asked = |n| ExternalClass::<Asked>::of().wrap(Asked(n));
+        let lock = |n| ExternalClass::<Lock>::of().wrap(Lock(n));
+        assert!(same(&pair(asked(1), s("x")), &pair(asked(2), s("x"))));
+        assert!(!same(&pair(asked(1), s("x")), &pair(asked(1), s("y"))));
+        let its = lock(1);
+        assert!(same(&pair(its.clone(), s("x")), &pair(its, s("x"))));
+        assert!(!same(&lock(1), &lock(1)));
+        assert!(!same(&asked(1), &lock(1)) && !same(&lock(1), &asked(1)));
+        assert!(!same(&asked(1), &s("x")) && !same(&Obj::boxed(1), &asked(1)));
     }
 
     /// spec 031 FR90: a Rust closure without data digests, under `closures()`, by its entry (an

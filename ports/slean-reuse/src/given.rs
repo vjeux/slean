@@ -254,6 +254,9 @@ struct Was {
 /// Why a command runs each time that only changes the scopes.
 const CHANGES_SCOPES: &str = "it changes the scopes";
 
+/// The same of one behind which names are made otherwise, whatever their numbers ([`Stand::goes_on_as`]).
+const NAMES_OTHERWISE: &str = "it has names made otherwise from there on";
+
 /// A command that ran, in the place of the old one with its text; or a new one; or old ones that are gone.
 struct Ran {
     before: Shared<CmdState>,
@@ -1390,7 +1393,9 @@ impl Was {
             return known;
         }
         let has_to_do = |c: &Command| {
-            let runs = c.runs.as_ref().is_some_and(|why| why != CHANGES_SCOPES);
+            let of_the_state =
+                |why: &String| [CHANGES_SCOPES, NAMES_OTHERWISE].contains(&why.as_str());
+            let runs = c.runs.as_ref().is_some_and(|why| !of_the_state(why));
             let is_noted = |read: &Read| self.is_noted(read);
             runs || c.says.is_some()
                 || fast::conflict_of_part(&c.read, &self.changed, is_noted).is_some()
@@ -1746,7 +1751,12 @@ fn commands(
                     None => Err("its steps weren't written down".into()),
                 };
                 let changes = done.stand.scopes.are != next.stand.scopes.are;
-                let changes = changes.then(|| CHANGES_SCOPES.to_string());
+                let changes = match changes {
+                    true => Some(CHANGES_SCOPES.to_string()),
+                    false => {
+                        (!next.stand.goes_on_as(&done.stand)).then(|| NAMES_OTHERWISE.to_string())
+                    }
+                };
                 let believed = plain.believed.take().map(str::to_string);
                 let (steps, untold) = match steps {
                     Ok(steps) => (Some(steps), None),

@@ -953,8 +953,12 @@ struct Reader<'s> {
     /// `Int` cast to `Nat` by `unsafeCast`: lake's tests/challenge-olean-issue), which Lean's kernel
     /// computes with as the runtime does; a number in another form than Lean's, which is another number to it, there or in a name, and any other name
     /// that is none of a store's ([`crate::names::Unfit`]);
-    /// a variable's index or a count past 2^32, which would be read as another (two indices made one).
+    /// a variable's index or a count past 2^32, which would be read as another (two indices made one);
+    /// a level or a term whose object says something else of it than its parts make ([`Reader::by_parts`]).
     unsupported: Option<&'static str>,
+    /// Take a level and a term for what its parts make, whatever its object says of it (spec 014 FR119): for a question of
+    /// Meta's, whose answers are no proofs. What the kernel goes by has to say what its parts make, as Lean's kernel goes by that.
+    by_parts: bool,
     /// Constants to be looked up, and those that the decoded terms name, where that's asked for.
     pending: Vec<Name>,
     /// Constants already queued or looked up.
@@ -1089,9 +1093,13 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         known.flatten().or_else(over)
     }
 
+    /// (Each term that's read comes by here, its parts before it.)
     #[inline]
     fn found(&mut self, _: &B, e: Term<'o>, id: ExprId) -> Result<(), Self::Stop> {
         let o = e.0.obj();
+        if !self.by_parts && !lean_types::computed::expr_is_as_it_says(e.0) {
+            self.unfit(crate::names::Unfit::AnotherWord.reason(), ());
+        }
         // (after something the store can't hold, a term isn't what Lean has: it answers for nothing later)
         if !o.is_likely_unshared() && self.unsupported.is_none() {
             self.m.exprs.insert(o.addr(), id);
@@ -1111,6 +1119,9 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
     }
 
     fn found_level(&mut self, l: &'o Level, id: LevelId) {
+        if !self.by_parts && !lean_types::computed::level_is_as_it_says(l) {
+            self.unfit(crate::names::Unfit::AnotherWord.reason(), ());
+        }
         if self.unsupported.is_none() {
             self.m.levels.insert(l.obj().addr(), id);
             if !self.scratch {
@@ -1386,6 +1397,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             scratch: false,
             values: true,
             unsupported: None,
+            by_parts: false,
             pending: Vec::new(),
             queued: FxHashSet::default(),
             naming: false,
@@ -1907,6 +1919,7 @@ impl Loader<'_> {
         // A memo of this load's own: the overlay's ids may not outlive the session. What the
         // store's memo holds has the store's ids, which every session's overlay has.
         let mut dec = Dec::new(local, Memo::scratch(), self.theorems, self.kvt);
+        dec.by_parts = matches!(self.constants, Constants::Metas(_));
         dec.scratch = true;
         dec.values = false;
         dec.own_kvs = self.own_kvs.map(|t| (t, false));
@@ -1954,6 +1967,7 @@ impl Loader<'_> {
             return Err("a value of a constant without one".into());
         };
         let mut dec = Dec::new(local, Memo::scratch(), self.theorems, self.kvt);
+        dec.by_parts = matches!(self.constants, Constants::Metas(_));
         dec.scratch = true;
         dec.own_kvs = self.own_kvs.map(|t| (t, false));
         dec.base = Some(self.memo);

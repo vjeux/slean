@@ -105,6 +105,10 @@ impl Env for OverlayEnv {
 }
 
 impl JitEnv for OverlayEnv {
+    fn declared_in(&self, f: &Name) -> Option<Name> {
+        (!self.extra.contains_key(f)).then(|| self.base.declared_in(f))?
+    }
+
     fn is_closed_term(&self, f: &Name) -> bool {
         self.base.is_closed_term(f)
     }

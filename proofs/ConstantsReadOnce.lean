@@ -29,6 +29,9 @@ panic, and nobody reads for all after that. A region can be freed at any moment:
   of one map: with another one it begins anew (`adopt_imports`), and only one of this map gets a version (`Known::of`).
 * **What's read of a constant goes by its object alone** (`Lean.states`, `Lean.value`): the walk is one function for whoever reads (`proofs/ReadByRows.lean`), and what it gives is a tree of nodes. What isn't terms alone gets a number of the
   reader's own table, for metadata or for a field past 2^31: that table is empty before each constant is read for all, and whoever does that remembers no term from the one before (`Lean.plain`).
+  A term whose object says something else of itself than its parts make (spec 014 FR119) is none to the kernel, and to a question of `Meta`'s it's what its parts make (`Reader::by_parts`). Whoever reads for
+  all reads as the kernel does, so a constant with such a term is in no version. So what's shown holds for the kernel's reading and for `Meta`'s, each with its own `Lean.states` and `Lean.value`, and
+  with the kernel's `Lean.plain` and `Lean.plainValue` for both: of what those are true of, both read the same.
 * **A version lives as long as somebody has it, and with it what it began with** (`Arc`): `alone` in `Step.ends` and `Step.thaws`.
 * That a thread which has a number sees what's written there: as before, by the index's lock.
 
@@ -46,8 +49,8 @@ What a session finds there costs it no heartbeats, and what it reads itself cost
 | who begins with it: a store for the constants of this map | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Known::of` | `5a468df9` |
 | the same: with another map it begins anew | `ports/slean-kernel-lean/src/nbe_bridge.rs` `adopt_imports` | `e5c43bba` |
 | `gets`: whether a constant is there | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Known::has_read` | `a8da0232` |
-| `alone`: what it states | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_in` | `f1c3aed1` |
-| the same: its value | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_value` | `4a91b331` |
+| `alone`: what it states | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_in` | `c9cecb1e` |
+| the same: its value | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::read_value` | `13a12349` |
 | what's handed in: names | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Known::keep_loaded` | `9a39b009` |
 | `Store.on`, `Stores.Step.begins`; and that the one it begins with finds its own terms (`Right.finds`) | `engines/slean-term/src/store.rs` `Data::on` | `f7d3cc76` |
 | the same: for one of many | `engines/slean-term/src/store.rs` `Store::on` | `6b56206d` |

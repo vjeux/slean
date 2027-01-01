@@ -268,8 +268,7 @@ theorem fine : True := trivial
 -- own file: cannot be stored in a pack: a name whose hash isn't that of its parts, or with a number below 0
 
 -- case: a number beside a term
-/-! The number that Lean keeps beside a term, and that it believes when it reads a module, says that the term has no
-universe parameter. (Nobody reads it in a run that writes none.) -/
+/-! The number that Lean keeps beside a term, and that its kernel goes by, says that the term has no universe parameter. -/
 def N.{u} : Prop := ∀ (α : Sort u) (a b : α), a = b
 theorem n0 : N.{0} := fun _ _ _ => rfl
 #eval! show MetaM Unit from do
@@ -277,7 +276,7 @@ theorem n0 : N.{0} := fun _ _ _ => rfl
   unless e.hasLevelParam do throwError "no parameter"
   -- (three objects, then the number)
   poke (ptrAddrUnsafe e + 32) ((show UInt64 from e.data) &&& ~~~((1 : UInt64) <<< 43))
--- writes: (kernel) the module isn't what was checked: corrupt olean: the expression at
+-- ends: (kernel) 'N' was changed after it was added to the environment
 
 -- case: one pattern in two places
 /-! Nothing is changed here. A pattern's metadata has its syntax, with its places in the source, and two that differ in

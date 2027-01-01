@@ -1062,6 +1062,8 @@ pub fn ilean_shift() -> Option<IleanShift> {
 /// spec 043 FR38: how much further on the generators of names are behind the edited commands now than they were: of fresh names, of macro scopes and of auxiliary
 /// declarations. The commands below go on from there.
 struct Numbers {
+    /// What the names of both generators begin with, and the numbers above an auxiliary declaration's ([`Numbers::of`]).
+    named: Shared<Obj>,
     /// The generators of fresh names before the edited commands, and behind them as it was and is now.
     fresh: [Shared<NameGenerator>; 3],
     /// Each generator's number behind the edited commands, as it was and is now.
@@ -1083,7 +1085,10 @@ impl Numbers {
         let named = alike([&before.0, &was.0, &now.0]);
         let all = std::array::from_fn(|i| [was.1[i].clone(), now.1[i].clone()]);
         let fresh = states.map(|s| Shared::new(s.ngen().clone()));
-        (named && go_on).then_some(Numbers { fresh, all })
+        let named = named.then(|| Shared::new(before.0));
+        named
+            .filter(|_| go_on)
+            .map(|named| Numbers { named, fresh, all })
     }
 
     /// What the names of a state's generators have before their numbers, and these numbers.
@@ -1099,9 +1104,12 @@ impl Numbers {
     }
 
     /// `state`, which a command left that's given back, with the generators where they are now behind it. `None`: they were further on behind the edited
-    /// commands.
+    /// commands; or a program has given one other names since, and nobody knows whether that one goes on from the number of the one that it had.
     fn behind(&self, state: CmdState) -> Option<CmdState> {
-        let (_, numbers) = Numbers::of(&state);
+        let (named, numbers) = Numbers::of(&state);
+        if !same(&named, self.named.get()) {
+            return None;
+        }
         let moved = |i: usize| {
             let ([was, now], n) = (&self.all[i], &numbers[i]);
             (n >= was).then(|| n.sub(was).add(now))

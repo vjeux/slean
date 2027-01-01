@@ -5,6 +5,7 @@ use crate::codec;
 use crate::records::name_of;
 use lean_obj::{Nat, Shared, Value};
 use lean_types::ListApi as _;
+use lean_types::computed::{expr_is_as_it_says, level_is_as_it_says};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration as obj;
 use lean_types::lean::expr::Expr;
@@ -50,7 +51,7 @@ impl<T: Value> Ord for At<'_, T> {
     }
 }
 
-/// Lean's objects.
+/// Lean's objects. One that says something else of itself than its parts make (spec 014 FR119) says nothing here.
 struct InMemory<'a>(Objects<'a>);
 
 impl<'a> Heap<'a> for InMemory<'a> {
@@ -65,6 +66,9 @@ impl<'a> Heap<'a> for InMemory<'a> {
 
     #[inline]
     fn level(&self, l: Self::Level) -> Option<LevelView<Self::Level, Self::Name>> {
+        if !level_is_as_it_says(l.0) {
+            return None;
+        }
         Some(match self.0.level_view(l.0) {
             LevelView::Zero => LevelView::Zero,
             LevelView::Succ(a) => LevelView::Succ(At(a)),
@@ -80,6 +84,9 @@ impl<'a> Heap<'a> for InMemory<'a> {
         &self,
         e: Self::Expr,
     ) -> Option<ExprIn<'a, Self::Name, Self::Level, SmallVec<[Self::Level; 4]>, Self::Expr>> {
+        if !expr_is_as_it_says(e.0) {
+            return None;
+        }
         Some(match self.0.view(Term(e.0)) {
             View::App(f, a) => View::App(At(f.0), At(a.0)),
             View::BVar(i) => View::BVar(codec::index(i)?),

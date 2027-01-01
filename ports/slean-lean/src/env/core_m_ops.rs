@@ -1273,6 +1273,11 @@ static N_UNIQ: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"))
 });
 
+/// `_uniq`, by which the names of a generator of Lean's begin.
+pub(crate) fn uniq() -> &'static Name {
+    N_UNIQ.get()
+}
+
 /// `CoreM.run`'s prologue on the state ref: the kernel's diagnostics switched to what the
 /// context's `diagnostics` flag asks (the cache reset with the environment).
 fn core_sync_diag(st: &lean_obj::monad::LeanRef<Obj>, flags: u16) {

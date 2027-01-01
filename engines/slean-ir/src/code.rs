@@ -1085,7 +1085,8 @@ pub fn interned(n: &Name) -> Option<FnId> {
 /// The id of nobody's function name that has the hash `hash` ([`Name::lean_hash`]) and that `is` says yes to, if one was
 /// interned: for a name in another form, of which none is made for the question.
 pub fn interned_as(hash: u64, is: impl Fn(&Name) -> bool) -> Option<FnId> {
-    INTERNER.find(hash_of(hash, None), |m| m.owner().is_none() && is(m))
+    let is = |m: &Name| m.owner().is_none() && m.lean_hash() == hash && is(m);
+    INTERNER.find(hash_of(hash, None), is)
 }
 
 /// The name of a function id.
@@ -1171,8 +1172,8 @@ pub enum Ex {
     Proj(u32, u32),
     /// The same of an object that may be [`Read::Opened`].
     ProjOpened(u32, u32),
-    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves ([`Reads::moves`]).
-    ProjMoved(u32, u32, bool),
+    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves, for these ([`Reads::moved`]).
+    ProjMoved(u32, u32, bool, u64),
     /// The same as [`Read::LetGo`].
     LetGo(u32, u32),
     UProj(u32, u32),
@@ -1200,6 +1201,10 @@ pub enum Op {
     PlaceMoves(Box<[FnId]>),
     /// The object that's made next is a place in a text ([`crate::places::makes_one`]).
     PlaceMade,
+    /// A generator of names is made next with this prefix, anew ([`crate::numbers::made_anew`]).
+    MadeAnew(A),
+    /// Something is put next into a field of this object, which may be such a one ([`crate::numbers::set_anew`]).
+    SetAnew(u32),
     Set(u32, u32, A),
     SetTag(u32, u32),
     USet(u32, u32, u32),
@@ -1267,7 +1272,10 @@ impl Body {
     pub(crate) fn reads_alone(&self, is: &dyn Fn(FnId) -> bool) -> bool {
         fn block(b: &Block, is: &dyn Fn(FnId) -> bool) -> bool {
             b.ops.iter().all(|op| match op {
-                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..)) | Op::PlaceMade => false,
+                Op::Let(_, _, Ex::Fap(..) | Ex::Ap(..))
+                | Op::PlaceMade
+                | Op::MadeAnew(_)
+                | Op::SetAnew(_) => false,
                 Op::Let(_, _, Ex::Const(f)) => is(*f),
                 _ => true,
             }) && match &b.term {
@@ -1786,11 +1794,17 @@ impl Compiler<'_> {
                     let ex = match (e, self.reads.how(*x)) {
                         (Expr::Proj(i, y), how) => {
                             let y = self.slot(*y);
-                            y.map(|y| match (how, self.reads.moves(*x)) {
+                            y.map(|y| match (how, self.reads.moved(*x)) {
                                 (Read::LetGo, _) => Ex::LetGo(*i, y),
-                                (how, true) => Ex::ProjMoved(*i, y, how == Read::Opened),
-                                (Read::Opened, false) => Ex::ProjOpened(*i, y),
-                                (Read::Whole, false) => Ex::Proj(*i, y),
+                                (how, moved @ 1..) => {
+                                    Ex::ProjMoved(*i, y, how == Read::Opened, moved)
+                                }
+                                // (a generator's number that's counted on from)
+                                (how, 0) if self.reads.counts.on.contains(x) => {
+                                    Ex::ProjMoved(*i, y, how == Read::Opened, 0)
+                                }
+                                (Read::Opened, 0) => Ex::ProjOpened(*i, y),
+                                (Read::Whole, 0) => Ex::Proj(*i, y),
                             })
                         }
                         _ => self.expr(e, t).map(|ex| match ex {
@@ -1802,6 +1816,12 @@ impl Compiler<'_> {
                         && crate::places::makes_one(i)
                     {
                         ops.push(Op::PlaceMade);
+                    }
+                    if let Expr::Ctor(i, ys) | Expr::Reuse(_, i, _, ys) = e
+                        && self.reads.counts.anew
+                        && let Some(prefix) = crate::numbers::prefix_of_one(i, ys)
+                    {
+                        ops.push(Op::MadeAnew(self.arg(prefix)?));
                     }
                     if let Some(all) = self.reads.places.get(x) {
                         ops.push(Op::PlaceMoves(all.iter().map(|f| self.meant(f)).collect()));
@@ -1826,7 +1846,14 @@ impl Compiler<'_> {
                     saved.push((*j, self.scope.insert(*j, idx)));
                     continue;
                 }
-                Instr::Set(x, i, y) => Op::Set(self.slot(*x)?, *i, self.arg(y)?),
+                Instr::Set(x, i, y) => {
+                    if self.reads.counts.anew
+                        && !y.var().is_some_and(|y| self.reads.counts.on.contains(&y))
+                    {
+                        ops.push(Op::SetAnew(self.slot(*x)?));
+                    }
+                    Op::Set(self.slot(*x)?, *i, self.arg(y)?)
+                }
                 Instr::SetTag(x, c) => Op::SetTag(self.slot(*x)?, *c),
                 Instr::USet(x, i, y) => Op::USet(self.slot(*x)?, *i, self.slot(*y)?),
                 Instr::SSet(x, i, o, y, t) => {

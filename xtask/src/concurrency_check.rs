@@ -33,6 +33,7 @@ const LEFT_OUT_CRATES: &[&str] = &["lean-abi", "slean-base", "slean-oracle", "sl
 const ALLOWED_STD_LOCKS: &[&str] = &[
     "engines/slean-base/src/sync.rs",
     // (below slean-base: tests')
+    "engines/slean-os/src/late/bytes.rs",
     "engines/slean-os/src/lend.rs",
     "engines/slean-os/src/room.rs",
     "engines/slean-rt-core/src/alloc.rs",

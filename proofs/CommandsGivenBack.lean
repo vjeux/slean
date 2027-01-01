@@ -116,7 +116,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | `changed` only grows: a constant counts as a branch's alone only while it was that each time | `ports/slean-reuse/src/fast.rs` `Changed::add` | `364c6952` |
 | `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `6f51f9b9` |
 | the same: whether what ran made the very calls (`calls`) | `ports/slean-reuse/src/given.rs` `Was::did_the_same` | `9524a438` |
-| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `a635c91b` |
+| `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `34b75849` |
 | the same: of each of its linters what that one did as it ran last, by its frame, for two can have one name | `ports/slean-reuse/src/given.rs` `Stash::ran_last` | `ba85905e` |
 -/
 

@@ -32,6 +32,10 @@ use std::marker::PhantomData;
 
 /// A Rust value an external object can own (see the module documentation for the bounds).
 pub trait ExternalValue: Send + Sync + 'static {
+    /// Whether all that such a value holds is what it was asked before and the answers, which any other one would give, too: no two objects differ by what it holds
+    /// ([`crate::graph::Walk::differ`]).
+    const ONLY_REMEMBERS: bool = false;
+
     /// The Lean object a compactor writes in this value's place, or `None` when the value cannot
     /// be compacted (the compactor then refuses it, as any external).
     fn compact_as(&self) -> Option<Obj> {
@@ -40,11 +44,13 @@ pub trait ExternalValue: Send + Sync + 'static {
 }
 
 /// A registered class: its type, the runtime's class (an address: classes live for the whole
-/// process) and the compaction of its values.
+/// process), the compaction of its values and whether they only remember
+/// ([`ExternalValue::ONLY_REMEMBERS`]).
 struct Registered {
     type_id: TypeId,
     class: usize,
     compact: unsafe fn(*mut c_void) -> Option<Obj>,
+    only_remembers: bool,
 }
 
 static CLASSES: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
@@ -100,6 +106,7 @@ impl<T: ExternalValue> ExternalClass<T> {
                     type_id: id,
                     class,
                     compact: compact::<T>,
+                    only_remembers: T::ONLY_REMEMBERS,
                 });
                 class
             }
@@ -169,6 +176,20 @@ pub unsafe fn compact_as_raw(o: *mut lean_object) -> Option<Obj> {
     // SAFETY: `o` is a live external of the class `compact` was registered with, so `data` is
     // its value (kept alive by the contract).
     unsafe { compact(data) }
+}
+
+/// Whether `a` and `b` are external objects of one class, whose values only remember ([`ExternalValue::ONLY_REMEMBERS`]).
+pub(crate) fn only_remember(a: &Obj, b: &Obj) -> bool {
+    let class = |o: &Obj| {
+        // SAFETY: an external object (checked), whose class is readable.
+        (o.tag() == Some(LeanExternal))
+            .then(|| unsafe { lean_get_external_class(o.as_raw()) as usize })
+    };
+    let (Some(of), Some(other)) = (class(a), class(b)) else {
+        return false;
+    };
+    let classes = CLASSES.lock().unwrap_or_else(PoisonError::into_inner);
+    of == other && classes.iter().any(|c| c.class == of && c.only_remembers)
 }
 
 /// [`compact_as_raw`] for a held object.
@@ -295,6 +316,7 @@ impl<T: ManagedValue> ManagedClass<T> {
                     type_id: id,
                     class,
                     compact: compact_managed::<T>,
+                    only_remembers: false,
                 });
                 class
             }
