@@ -73,7 +73,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | whether a program's code has worked out first what an old command asked for | `ports/slean-reuse/src/journal/again.rs` `a_program_was_first` | `a31d65dd` |
 | the same: that it's a program's | `ports/slean-lean/src/env/journal.rs` `a_program_realizes` | `b82f894c` |
 | what runs again of a command, and which of its linters have a turn | `ports/slean-reuse/src/given.rs` `Was::runs_again` | `9cde3501` |
-| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `29ef6068` |
+| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `b9f1444d` |
 | the same: what's behind what | `ports/slean-reuse/src/given.rs` `beside` | `f3ebd25d` |
 | the same: those of a command that's elaborated | `ports/slean-reuse/src/given.rs` `lints` | `f83e7d6a` |
 | the same: the wait for those above, in a run that has the order | `ports/slean-reuse/src/given.rs` `behind` | `bcc13f2b` |

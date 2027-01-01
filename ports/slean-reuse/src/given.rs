@@ -160,12 +160,14 @@ impl Asks {
     /// Whether the cells hold what these linters had found there, in their turn. Then they needn't run, and what they had left there is there from here on. (All of it in one moment: others may be at work, where the turn came before those
     /// above were through.)
     fn finds_the_same(&self) -> bool {
-        // (nobody can say what's in one without a name, but whether it's as the initializers left it)
-        let (nameless, named): (Vec<_>, Vec<_>) =
-            self.all.iter().partition(|(name, ..)| has_no_name(*name));
+        // (nobody can say what's in one without a name, or which state a lock is in, but whether it's as the initializers left it)
+        let (named, others): (Vec<_>, Vec<_>) = self
+            .all
+            .iter()
+            .partition(|(name, ..)| self.cells.is_told(*name));
         let is_first =
             |its: &&(Fp, Content, Option<Content>)| matches!(its, (_, Content::First, None));
-        if !nameless.iter().all(is_first) {
+        if !others.iter().all(is_first) {
             return false;
         }
         // not a Lean exception: why nobody can say what was there
@@ -200,7 +202,7 @@ impl Asks {
         let at = std::cell::Cell::new([0; 2]);
         let too = || {
             at.set([slean_record::cells::now(), slean_record::cells::now()]);
-            nameless
+            others
                 .iter()
                 .all(|(name, ..)| !self.cells.is_written(*name))
         };
