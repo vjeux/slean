@@ -577,7 +577,7 @@ impl Places<'_> {
             // Where it leads: to a name, or to a place in the file. `end`: from where it counts, behind its own place.
             let to = |end: i64| match by_name {
                 true => Ok((number as usize, there - end)),
-                false if is_instruction || less_of.is_some() => {
+                false if is_instruction => {
                     Err("a reference by a place that has to be by a name".to_string())
                 }
                 false => {
@@ -615,10 +615,10 @@ impl Places<'_> {
                 (ARM64_RELOC_PAGEOFF12, true) => (R_AARCH64_ADD_ABS_LO12_NC, to(0)?),
                 (ARM64_RELOC_GOT_LOAD_PAGE21, true) => (R_AARCH64_ADR_GOT_PAGE, to(0)?),
                 (ARM64_RELOC_GOT_LOAD_PAGEOFF12, true) => (R_AARCH64_LD64_GOT_LO12_NC, to(0)?),
-                // (what's there counts from the section's begin, or from the end of the place)
-                (ARM64_RELOC_POINTER_TO_GOT, true) if by_distance => {
-                    let (symbol, plus) = to(0)?;
-                    (DISTANCE_TO_WHOSE, (symbol, plus + i64::from(at)))
+                // (it's to the linker's entry for the name, whatever is there. Compilers leave how far the name lies into its own section, where the file has it, less how far this place
+                // does; Rust's standard library has it so.)
+                (ARM64_RELOC_POINTER_TO_GOT, true) if by_distance && by_name => {
+                    (DISTANCE_TO_WHOSE, (number as usize, 0))
                 }
                 (X86_64_RELOC_GOT, false) if h.name == b"__eh_frame" => (DISTANCE_TO_WHOSE, to(4)?),
                 (ARM64_RELOC_TLVP_LOAD_PAGE21, true) => (VARIABLE_PAGE, to(0)?),
@@ -642,6 +642,10 @@ impl Places<'_> {
             let is_a_distance = matches!(sort_of(how, of), Ok(Sort::Two(_)));
             if added != 0 || less_of.is_some() && !is_a_distance {
                 return Err("a relocation that says something of another one".into());
+            }
+            // (nobody knows what's behind it)
+            if is_by_name(how).is_some_and(|end| plus != -end) {
+                return Err("a reference to more than what a linker makes for a name".into());
             }
             refs.push(Raw {
                 at,
@@ -683,7 +687,7 @@ impl Places<'_> {
                 // (a version, then what the functions' records have: `z`, and a letter for each)
                 let says = its.get(1..).ok_or(cut)?;
                 let says = says.split(|b| *b == 0).next().unwrap_or_default();
-                if !matches!(says, b"zR" | b"zPLR" | b"zLR") {
+                if !matches!(says, b"zR" | b"zPLR" | b"zLR" | b"zPR") {
                     let says = String::from_utf8_lossy(says);
                     return Err(format!("a record of the unwinder's of the sort `{says}`"));
                 }
@@ -766,12 +770,13 @@ fn taken(bytes: &mut Cow<'_, [u8]>, at: usize, len: usize) -> Result<i64, String
 }
 
 /// Whether a linker makes something for the name alone that a reference of the sort `how` is to: an entry in its table, or what the loader has for a thread's own variable.
-/// Then how far behind its place the reference counts from.
+/// Then how far behind its place the reference counts from. (An Intel processor's instructions that read the table count from where they end, and the unwinder's tables from the
+/// place itself: [`make`](super::make) gives both a part for the entry.)
 pub(super) fn is_by_name(how: u32) -> Option<i64> {
     match how {
         R_AARCH64_ADR_GOT_PAGE | R_AARCH64_LD64_GOT_LO12_NC => Some(0),
         VARIABLE_PAGE | VARIABLE_IN_PAGE | DISTANCE_TO_WHOSE => Some(0),
-        R_X86_64_GOTPCREL | R_X86_64_REX_GOTPCRELX | VARIABLE_PC32 => Some(4),
+        VARIABLE_PC32 => Some(4),
         _ => None,
     }
 }
@@ -822,22 +827,23 @@ fn sort_of(how: u32, of: System) -> std::io::Result<Sort> {
 
 /// Writes into `bytes`, where the reference `r` is, what a linker adds there. (Of an ARM processor's instruction a relocation says it.)
 pub(super) fn add(of: System, r: &Relocation, bytes: &mut [u8]) -> Result<(), String> {
-    // from where the part begins ([`Sort::Two`]), and from the end of the four bytes
-    let (from_its_begin, from_the_end) = (r.plus - (r.at - r.from) as i64, r.plus + 4);
-    let from_the_sections = r.plus - r.at as i64;
+    // (from where the part begins, as [`Sort::Two`] counts. An address can have any number beside it: C++ marks a type's name on ARM by the highest bit.)
+    let from_its_begin = || r.plus - (r.at - r.from) as i64;
     match r.how {
         R_AARCH64_ABS64 | R_X86_64_64 => bytes[..8].copy_from_slice(&r.plus.to_le_bytes()),
         R_AARCH64_PREL64 | R_X86_64_PC64 => {
-            bytes[..8].copy_from_slice(&from_its_begin.to_le_bytes());
+            bytes[..8].copy_from_slice(&from_its_begin().to_le_bytes());
         }
-        DISTANCE_IN_4 => in_four(from_its_begin, bytes)?,
-        DISTANCE_TO_WHOSE if of == System::MacArm => in_four(from_the_sections, bytes)?,
+        DISTANCE_IN_4 => in_four(from_its_begin(), bytes)?,
+        // (from the section's begin)
+        DISTANCE_TO_WHOSE if of == System::MacArm => in_four(r.plus - r.at as i64, bytes)?,
+        // (from the end of the four bytes)
         R_X86_64_PC32
         | R_X86_64_PLT32
         | R_X86_64_GOTPCREL
         | R_X86_64_REX_GOTPCRELX
         | VARIABLE_PC32
-        | DISTANCE_TO_WHOSE => in_four(from_the_end, bytes)?,
+        | DISTANCE_TO_WHOSE => in_four(r.plus + 4, bytes)?,
         _ => {}
     }
     Ok(())
@@ -872,11 +878,12 @@ impl Symbols {
 }
 
 impl take::Object<'_> {
-    /// The object file. It doesn't say that it may be cut: what's between two of its functions goes by where they are.
+    /// The object file.
     ///
-    /// Apple's linker reads some of it otherwise than by the relocations, and has compilers' files in mind. So this does what they do: each place that's referred to has a
-    /// label of its own there, which begins with `l` (the linker takes those out); a distance counts from a label in the same thing; the unwinder's lines say a function's
-    /// place by the section, and whose function deals with a panic by a name that other files could see.
+    /// Apple's linker reads some of it otherwise than by the relocations, and has compilers' files in mind. So this does what they do: it says that a linker may cut it at each name, and a part that
+    /// something refers to has one where it begins; each place that's referred to has a label of its own there, which begins with `l` (the linker takes those out); a distance counts from a label in
+    /// the same thing; the unwinder's lines say a function's place by the section, and whose function deals with a panic by a name that other files could see. (Of a file that it may not cut each
+    /// section is one thing to the linker. Then it knows of a function's table only that it's in that one, and takes the first function's: what another one catches isn't caught.)
     pub(super) fn write_macho(&self, file: std::fs::File) -> std::io::Result<()> {
         let other = |what: &str| std::io::Error::other(what.to_string());
         let of = self.index.system;
@@ -909,7 +916,6 @@ impl take::Object<'_> {
                     take::Symbol::At(kind_, at) if is_whose(*kind, r) => {
                         whose.insert((kind_ as usize, at));
                     }
-                    take::Symbol::At(..) if *kind == Kind::Functions => {}
                     take::Symbol::At(kind, at) => drop(places.insert((kind as usize, at))),
                     take::Symbol::Section(_) => lists_bounds[0] = true,
                     take::Symbol::End(_) => lists_bounds[1] = true,
@@ -958,39 +964,46 @@ impl take::Object<'_> {
             let at = self.places[*part as usize] + u64::from(named.at);
             ((kind, at), named.name)
         });
-        let given: Vec<_> = given.collect();
-        let is_given: FxSet<(usize, u64)> = given.iter().map(|(place, _)| *place).collect();
+        let mut given: Vec<(_, Cow<'_, [u8]>)> =
+            (given.map(|(place, name)| (place, Cow::Borrowed(name)))).collect();
+        let mut is_given: FxSet<(usize, u64)> = given.iter().map(|(place, _)| *place).collect();
+        for (i, place) in whose.into_iter().enumerate() {
+            if is_given.insert(place) {
+                given.push((place, format!("slean.personality.{i}").into_bytes().into()));
+            }
+        }
+        // (A name begins a thing of its own, but for one that's within a part: a file that may not be cut has several functions in one.)
+        let parts = self.index.parts.iter().zip(self.places);
+        let begins: FxSet<(usize, u64)> = parts.map(|(p, at)| (p.kind as usize, *at)).collect();
+        let more = |place: &(usize, u64)| match place.1 == 0 || begins.contains(place) {
+            true => 0,
+            false => N_ALT_ENTRY,
+        };
         // (one for each place)
         let mut by_place: FxMap<(usize, u64), u32> = FxMap::default();
         for (at, _, name) in self.read.iter().flat_map(|t| &t.functions) {
             let place = (Kind::Text as usize, *at);
             if !is_given.contains(&place) && !by_place.contains_key(&place) {
                 let (text, number) = lies[place.0];
-                let its = symbols.put(&[b"_", name], N_SECT, number, 0, text + at);
+                let its = symbols.put(&[b"_", name], N_SECT, number, more(&place), text + at);
                 by_place.insert(place, its);
             }
         }
         for (i, place) in places.iter().enumerate() {
             if !is_given.contains(place) && !by_place.contains_key(place) {
-                let (from, number) = lies[place.0];
-                let name = format!("l_{i}");
-                let its = symbols.put(&[name.as_bytes()], N_SECT, number, 0, from + place.1);
+                let ((from, number), name) = (lies[place.0], format!("l_{i}"));
+                let at = from + place.1;
+                let its = symbols.put(&[name.as_bytes()], N_SECT, number, more(place), at);
                 by_place.insert(*place, its);
             }
         }
         let local = symbols.count;
-        const TO_OTHERS: u8 = N_SECT | N_EXT | N_PEXT;
         for (place, name) in given {
+            const TO_OTHERS: u8 = N_SECT | N_EXT | N_PEXT;
             let (from, number) = lies[place.0];
-            let its = symbols.put(&[b"_", name], TO_OTHERS, number, 0, from + place.1);
+            let at = from + place.1;
+            let its = symbols.put(&[b"_", &name], TO_OTHERS, number, more(&place), at);
             by_place.insert(place, its);
-        }
-        let mut by_whose: FxMap<(usize, u64), u32> = FxMap::default();
-        for (i, place) in whose.into_iter().enumerate() {
-            let (from, number) = lies[place.0];
-            let name = format!("_slean.personality.{i}");
-            let its = symbols.put(&[name.as_bytes()], TO_OTHERS, number, 0, from + place.1);
-            by_whose.insert(place, its);
         }
         let defined = symbols.count - local;
         let mut others: FxMap<u32, u32> = FxMap::default();
@@ -1026,9 +1039,6 @@ impl take::Object<'_> {
                     continue;
                 }
                 let symbol = match r.to {
-                    take::Symbol::At(kind_, at) if is_whose(*kind, r) => {
-                        by_whose[&(kind_ as usize, at)]
-                    }
                     take::Symbol::At(kind, at) => by_place[&(kind as usize, at)],
                     take::Symbol::Name(n) => others[&n],
                     take::Symbol::Section(Kind::Exports) => bounds[0],
@@ -1090,7 +1100,8 @@ impl take::Object<'_> {
             _ => (0x0100_0007, 3),
         };
         let (count, long) = (commands.len() as u32, small(commands.iter().sum())?);
-        let head = [MAGIC, processor, sort, OBJECT, count, long, 0, 0];
+        let flags = SUBSECTIONS_VIA_SYMBOLS;
+        let head = [MAGIC, processor, sort, OBJECT, count, long, flags, 0];
         let segment = [LC_SEGMENT_64, small(commands[0])?, 0, 0, 0, 0];
         let words = |of: &[u32]| -> Vec<u8> { of.iter().flat_map(|n| n.to_le_bytes()).collect() };
         let mut first = words(&[&head[..], &segment].concat());

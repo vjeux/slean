@@ -21,6 +21,8 @@ enum How {
     Distance,
     /// The same in 4 bytes.
     Near,
+    /// The same, which the relocation says by the section that has it: an assembler's label is in no table.
+    NearPlace,
 }
 
 /// What's behind a distance in 4 bytes.
@@ -45,10 +47,14 @@ struct Made {
     sections: Vec<(Of, Vec<u8>, Vec<[u32; 2]>)>,
     /// The name, its sort, its section, what else is said of it, and where it is there.
     symbols: Vec<(String, u8, usize, u16, u64)>,
-    /// The unwinder's: the function, what it does with a panic, and whose function deals with that, by names.
+    /// The places ([`How::NearPlace`]) whose bytes have a symbol's place added: the section, where there, and the symbol.
+    by_place: Vec<(usize, u32, u32)>,
+    /// The unwinder's: the function, what it does with a panic, if it's anything, and whose function deals with that, by names.
     lines: Vec<[&'static str; 3]>,
     /// Whether it's one of slean's own: records alone, which say where a function is in 4 bytes, and nothing of a panic.
     is_sleans: bool,
+    /// Whether it has the lines alone, as Apple's compiler writes for ARM what they can say.
+    has_no_records: bool,
     is_cut: bool,
 }
 
@@ -63,8 +69,10 @@ impl Made {
             is_arm,
             sections: Vec::new(),
             symbols: Vec::new(),
+            by_place: Vec::new(),
             lines: Vec::new(),
             is_sleans: false,
+            has_no_records: false,
             is_cut: true,
         }
     }
@@ -108,15 +116,20 @@ impl Made {
             let (to, own) = (self.to(to), self.to(name));
             let at = self.sections[section].1.len() as u32;
             let (bytes, refs) = match how {
-                How::Pointer | How::Distance | How::Near => {
-                    let len = if how == &How::Near { 2 } else { 3 } << 25;
+                How::Pointer | How::Distance | How::Near | How::NearPlace => {
+                    let is_near = [How::Near, How::NearPlace].contains(how);
+                    let len = if is_near { 2 } else { 3 } << 25;
                     let less = [at, own | len | 1 << 27 | takes(self.is_arm) << 28];
                     let mut refs = vec![less, [at, to | len | 1 << 27]];
                     if how == &How::Pointer {
                         refs.remove(0);
                     }
+                    if how == &How::NearPlace {
+                        refs[1][1] = self.symbols[to as usize].2 as u32 | len;
+                        self.by_place.push((section, at, to));
+                    }
                     let mut bytes = plus.to_le_bytes();
-                    if how == &How::Near {
+                    if is_near {
                         bytes[4..].copy_from_slice(BEHIND);
                     }
                     (bytes.to_vec(), refs)
@@ -139,18 +152,27 @@ impl Made {
             places.push(end.next_multiple_of(16));
         }
         let find = |name: &str| self.symbols.iter().position(|s| s.0 == name).unwrap();
-        // The unwinder's lines have the places, which only a relocation by the section goes with; and its records the distances.
-        let lies = |name: &str| {
-            let (_, _, section, _, at) = self.symbols[find(name)];
+        let place = |symbol: usize| {
+            let (_, _, section, _, at) = self.symbols[symbol];
             (places[section - 1] + at, section as u32)
         };
+        for (section, at, symbol) in &self.by_place {
+            let bytes = &mut sections[*section].1[*at as usize..][..4];
+            // fits: a file made here
+            let its = place(*symbol as usize).0 as i32;
+            let there = i32::from_le_bytes(bytes.try_into().unwrap()) + its;
+            bytes.copy_from_slice(&there.to_le_bytes());
+        }
+        // The unwinder's lines have the places, which only a relocation by the section goes with; and its records the distances.
+        let lies = |name: &str| place(find(name));
         let (mut lines, mut of_lines) = (Vec::new(), Vec::new());
         let (mut records, mut of_records) = (Vec::new(), Vec::new());
-        // (a version, the letters, the steps, the register, how much of the letters: whose function, by which way, and the ways of the two others)
-        let mut common = vec![20, 0, 0, 0, 0, 0, 0, 0, 1];
-        common.extend(b"zPLR\0\x01\x78\x1e\x07\x9b\0\0\0\0\x10\x10");
-        common[0] = common.len() as u8 - 4 + 3;
-        common.extend([0; 3]);
+        // (a version, the letters, the steps, the register, how much of the letters: whose function, by which way, and the ways of the two others; and the same for functions without a table)
+        let commons = [
+            &b"\x01zPLR\0\x01\x78\x1e\x07\x9b\0\0\0\0\x10\x10\0\0\0"[..],
+            &b"\x01zPR\0\x01\x78\x1e\x06\x9b\0\0\0\0\x10\0\0\0\0\0"[..],
+        ];
+        let mut commons_at = [None; 2];
         let records_at =
             (places[places.len() - 1] + 32 * self.lines.len() as u64).next_multiple_of(16);
         // (the section's own name, behind all others)
@@ -169,24 +191,36 @@ impl Made {
         }
         for [function, table, whose] in self.lines.iter().filter(|_| !self.is_sleans) {
             let at = lines.len() as u32;
-            let (from, table_) = (lies(function), lies(table));
+            let (from, has_table) = (lies(function), !table.is_empty());
+            let table_ = if has_table { lies(table) } else { (0, 0) };
             let words = [from.0, 48, 0, table_.0];
             lines.extend(words.iter().flat_map(|n| n.to_le_bytes()));
             let whose = find(whose) as u32;
             of_lines.push([at, from.1 | 3 << 25]);
             of_lines.push([at + 16, whose | 3 << 25 | 1 << 27]);
-            of_lines.push([at + 24, table_.1 | 3 << 25]);
-            if records.is_empty() {
-                records.extend(&common);
-                // (ARM's compilers count from the section's begin there)
-                let (place, how) = (19u32, if self.is_arm { 7 } else { 4 });
-                let there = if self.is_arm { -(place as i32) } else { 4 };
-                records[19..23].copy_from_slice(&there.to_le_bytes());
-                of_records.push([place, whose | 1 << 24 | 2 << 25 | 1 << 27 | how << 28]);
+            if has_table {
+                of_lines.push([at + 24, table_.1 | 3 << 25]);
             }
+            let which = usize::from(!has_table);
+            let common = *commons_at[which].get_or_insert_with(|| {
+                let (at, text) = (records.len() as u32, commons[which]);
+                records.extend([[text.len() as u8 + 4, 0, 0, 0], [0; 4]].concat());
+                // (the place is behind the byte that says how)
+                let place = text.iter().position(|b| *b == 0x9b).unwrap() as u32 + 1;
+                let (place, how) = (at + 8 + place, if self.is_arm { 7 } else { 4 });
+                records.extend(text);
+                // (ARM's compilers have there how far the name lies into its section, if the file has it, less how far this place does. No linker goes by it.)
+                // fits: a file made here
+                let its = self.symbols[whose as usize].4 as i32;
+                let there = if self.is_arm { its - place as i32 } else { 4 };
+                records[place as usize..][..4].copy_from_slice(&there.to_le_bytes());
+                of_records.push([place, whose | 1 << 24 | 2 << 25 | 1 << 27 | how << 28]);
+                at
+            });
             let at = records.len() as u32;
-            records.extend([[28, 0, 0, 0], (at + 4).to_le_bytes()].concat());
-            for (place, (to, _), name) in [(at + 8, from, function), (at + 25, table_, table)] {
+            records.extend([[28, 0, 0, 0], (at + 4 - common).to_le_bytes()].concat());
+            let both = [(at + 8, from, function), (at + 25, table_, table)];
+            for (place, (to, _), name) in both.into_iter().take(1 + usize::from(has_table)) {
                 records.resize(place as usize, 0);
                 if self.is_arm {
                     // (from the section's begin, which has a name)
@@ -199,15 +233,18 @@ impl Made {
                 }
                 if place == at + 8 {
                     records.extend(48u64.to_le_bytes());
-                    records.push(8);
+                    records.push(if has_table { 8 } else { 0 });
                 }
             }
             // (up to a multiple of 4)
             records[at as usize] = (records.len() as u32 - at).next_multiple_of(4) as u8 - 4;
             records.resize(records.len().next_multiple_of(4), 0);
         }
+        if self.has_no_records {
+            (records.clear(), of_records.clear());
+        }
         let mut symbols = self.symbols.clone();
-        if !records.is_empty() {
+        if !lines.is_empty() || !records.is_empty() {
             sections.push((("__LD", "__compact_unwind", S_ATTR_DEBUG), lines, of_lines));
             sections.push((("__TEXT", "__eh_frame", S_COALESCED), records, of_records));
             places.push(records_at);
@@ -402,6 +439,49 @@ fn linked(name: &str, files: &[&Made], given: &[&str], wanted: &[&str]) -> Resul
 const BASE: u64 = 0x1_0000_0000;
 const OUTSIDE: u64 = BASE + 0x0400_0000;
 
+/// Where a linker puts a section's pieces: each one's begin by the file's own addresses, and in memory.
+struct Laid(Vec<(u64, u64)>);
+
+impl Laid {
+    /// The section `h` from `next` on. It may be cut at `names`, so the last piece comes first here: what isn't said by a relocation is wrong then. Each lies towards the
+    /// section's alignment as it did. Gives where the section begins and ends.
+    fn out(h: &Header<'_>, names: impl Iterator<Item = u64>, next: u64) -> (Laid, u64, u64) {
+        let is_by_names = ![S_MOD_INIT_FUNC_POINTERS, S_COALESCED].contains(&(h.flags & 0xff));
+        let is_by_names = is_by_names && h.name != b"__compact_unwind";
+        let mut cuts: Vec<u64> = names.filter(|_| is_by_names).chain([h.at]).collect();
+        cuts.sort_unstable();
+        cuts.dedup();
+        let ends = cuts.iter().skip(1).copied().chain([h.at + h.size]);
+        let pieces: Vec<(u64, u64)> = cuts.iter().copied().zip(ends).collect();
+        let (begin, mut at, mut laid) = (next.next_multiple_of(h.align), None, Vec::new());
+        for (from, to) in pieces.into_iter().rev() {
+            let lies = from % h.align;
+            let after: u64 = at.unwrap_or(begin);
+            let place = after.saturating_sub(lies).next_multiple_of(h.align) + lies;
+            laid.push((from, place));
+            at = Some(place + to - from);
+        }
+        laid.sort_unstable();
+        (Laid(laid), begin, at.unwrap_or(begin))
+    }
+
+    /// Where that lies which the file has at `at`, and whether a piece begins with it.
+    fn place(&self, at: u64) -> (u64, bool) {
+        let i = self.0.partition_point(|(from, _)| *from <= at) - 1;
+        let (from, place) = self.0[i];
+        (BASE + place + (at - from), at == from)
+    }
+}
+
+/// A name of an object file's.
+struct Put {
+    /// By the file's own addresses, and in memory.
+    own: u64,
+    at: u64,
+    /// Whether other files see it.
+    is_seen: bool,
+}
+
 /// A program that a linker made of one object file: its bytes from [`BASE`] on, and where its names are.
 struct Image {
     is_arm: bool,
@@ -427,62 +507,72 @@ impl Image {
         let (count, symtab) = (word(32 + 64), 32 + u64::from(word(36)) + 24);
         assert_eq!(
             (word(24), word(symtab)),
-            (0, LC_SYMTAB),
-            "it may not be cut"
+            (SUBSECTIONS_VIA_SYMBOLS, LC_SYMTAB),
+            "it may be cut"
         );
         let headers: Vec<Header<'_>> = (0..u64::from(count))
             .map(|i| header(&file, 32 + 72 + 80 * i).unwrap())
             .collect();
-        let (mut bytes, mut sections) = (Vec::new(), BTreeMap::new());
-        for h in &headers {
-            assert!(
-                h.at >= bytes.len() as u64 && h.at % h.align == 0,
-                "one after the other"
-            );
-            let empty = [S_ZEROFILL, S_THREAD_LOCAL_ZEROFILL].contains(&(h.flags & 0xff));
-            bytes.resize(h.at as usize, 0);
-            bytes.extend(if empty {
-                &[][..]
-            } else {
-                file.part(h.from, h.size).unwrap()
-            });
-            bytes.resize((h.at + h.size) as usize, 0);
-            let name = [h.segment, b",", h.name].concat();
-            let name = String::from_utf8(name).unwrap();
-            assert!(
-                sections
-                    .insert(name, (BASE + h.at, BASE + h.at + h.size))
-                    .is_none()
-            );
-        }
         let (table, count, strings) = (word(symtab + 8), word(symtab + 12), word(symtab + 16));
-        let (mut names, mut places) = (BTreeMap::new(), Vec::new());
-        for i in 0..u64::from(count) {
+        let said = (0..u64::from(count)).map(|i| {
             let at = u64::from(table) + 16 * i;
             let name = file.text(u64::from(strings) + u64::from(word(at))).unwrap();
             let name = String::from_utf8(name.to_vec()).unwrap();
             let [sort, section] = *file.part(at + 4, 2).unwrap() else {
                 panic!("two")
             };
-            let value = file.long(at + 8).unwrap();
+            let (more, value) = (file.half(at + 6).unwrap(), file.long(at + 8).unwrap());
+            (name, sort, usize::from(section), more, value)
+        });
+        let said: Vec<_> = said.collect();
+        let (mut bytes, mut sections) = (Vec::new(), BTreeMap::new());
+        let (mut end, mut laid) = (0, Vec::new());
+        for (number, h) in (1..).zip(&headers) {
+            assert!(h.at >= end && h.at % h.align == 0, "one after the other");
+            end = h.at + h.size;
+            let begins = said.iter().filter(|(_, sort, section, more, _)| {
+                sort & N_TYPE == N_SECT && *section == number && more & N_ALT_ENTRY == 0
+            });
+            let begins = begins.map(|(.., at)| *at);
+            let (its, from, to) = Laid::out(h, begins, bytes.len() as u64);
+            bytes.resize(to as usize, 0);
+            let empty = [S_ZEROFILL, S_THREAD_LOCAL_ZEROFILL].contains(&(h.flags & 0xff));
+            for (i, (own, _)) in its.0.iter().enumerate().filter(|_| !empty) {
+                let until = its.0.get(i + 1).map_or(end, |next| next.0);
+                let piece = file.part(h.from + (own - h.at), until - own).unwrap();
+                let place = (its.place(*own).0 - BASE) as usize;
+                bytes[place..][..piece.len()].copy_from_slice(piece);
+            }
+            let name = [h.segment, b",", h.name].concat();
+            let name = String::from_utf8(name).unwrap();
+            let is_new = sections.insert(name, (BASE + from, BASE + to)).is_none();
+            assert!(is_new);
+            laid.push(its);
+        }
+        let (mut names, mut places) = (BTreeMap::new(), Vec::new());
+        for (i, (name, sort, section, _, value)) in said.into_iter().enumerate() {
             let list = sections
                 .get(&format!("__DATA,{EXPORTS}"))
                 .copied()
                 .unwrap_or_default();
             let place = match (sort & N_TYPE, &*name) {
                 (N_SECT, _) => {
-                    let h = &headers[usize::from(section) - 1];
+                    let h = &headers[section - 1];
                     assert!(
                         h.at <= value && value <= h.at + h.size,
                         "{name} is in its section"
                     );
-                    BASE + value
+                    laid[section - 1].place(value).0
                 }
                 (_, name) if name.starts_with(BEGIN) => list.0,
                 (_, name) if name.starts_with(END) => list.1,
-                _ => OUTSIDE + 16 * i,
+                _ => OUTSIDE + 16 * i as u64,
             };
-            places.push((place, sort & N_EXT != 0));
+            places.push(Put {
+                own: value,
+                at: place,
+                is_seen: sort & N_EXT != 0,
+            });
             if sort & N_EXT != 0 {
                 let name = name.strip_prefix('_').unwrap_or(&name).to_string();
                 names.insert(name, place);
@@ -494,14 +584,20 @@ impl Image {
             names,
             sections,
         };
-        for h in &headers {
-            made.relocate(&file, h, &places);
+        for (i, h) in headers.iter().enumerate() {
+            made.relocate(&file, (i, h), &laid, &places);
         }
         made
     }
 
-    /// Does to the section `h` what a linker does by its relocations, and takes them as strictly as Apple's. `places`: of each name, and whether others see it.
-    fn relocate(&mut self, file: &File<'_>, h: &Header<'_>, places: &[(u64, bool)]) {
+    /// Does to the section `h` what a linker does by its relocations, and takes them as strictly as Apple's. `laid`: where it has put each section's pieces. `names`: the file's.
+    fn relocate(
+        &mut self,
+        file: &File<'_>,
+        (section, h): (usize, &Header<'_>),
+        laid: &[Laid],
+        names: &[Put],
+    ) {
         let (mut added, mut less) = (0i64, 0u64);
         let is_lines = h.name == b"__compact_unwind";
         for i in 0..h.refs.1 {
@@ -510,8 +606,9 @@ impl Image {
                 file.word(h.refs.0 + 8 * i + 4).unwrap(),
             );
             let (number, sort) = (how & 0xff_ffff, how >> 28);
-            let from = (h.at + u64::from(at)) as usize;
-            let place = BASE + from as u64;
+            let own = h.at + u64::from(at);
+            let place = laid[section].place(own).0;
+            let from = (place - BASE) as usize;
             if self.is_arm && sort == 10 {
                 added = i64::from((number << 8) as i32 >> 8);
                 continue;
@@ -521,27 +618,27 @@ impl Image {
             ));
             let is_whose = is_lines && at % 32 == 16;
             if is_lines && !is_whose {
-                // (by the section, which is where the file's own address says)
+                // (by the section, where the file's own address says. It knows the piece by that: of one that has no name there it would take what's before.)
                 assert_eq!(how >> 24, 3 << 1, "8 bytes");
-                let to = BASE + file.long(h.from + u64::from(at)).unwrap();
-                let its = self
-                    .sections
-                    .values()
-                    .filter(|its| (its.0..its.1).contains(&to));
-                assert_eq!(its.count(), 1);
+                let to = file.long(h.from + u64::from(at)).unwrap();
+                let (to, begins) = laid[number as usize - 1].place(to);
+                assert!(begins, "a name where it begins");
                 self.bytes[from..from + 8].copy_from_slice(&to.to_le_bytes());
                 continue;
             }
             assert!(how >> 27 & 1 == 1, "each is by a name");
-            let (to, is_seen) = places[number as usize];
-            assert!(is_seen || !is_whose, "a name that others see");
+            let Put { at: to, .. } = names[number as usize];
+            assert!(
+                names[number as usize].is_seen || !is_whose,
+                "a name that others see"
+            );
             // (what it makes for a name is for the name alone)
             assert!(added == 0 || [2, 3, 4].contains(&sort));
             let to = to.wrapping_add_signed(std::mem::take(&mut added));
             if sort == takes(self.is_arm) {
                 // (from the last name before)
-                let before = places.iter().map(|its| its.0).filter(|its| *its <= place);
-                assert_eq!(before.max(), Some(to));
+                let before = names.iter().map(|its| its.own).filter(|its| *its <= own);
+                assert_eq!(before.max(), Some(names[number as usize].own));
                 less = to;
                 continue;
             }
@@ -566,7 +663,7 @@ impl Image {
                     2 => four as u32 | (to as i64 - place as i64 >> 2) as u32 & 0x03ff_ffff,
                     3 | 5 | 8 => four as u32 | (pages & 3) << 29 | (pages >> 2 & 0x7_ffff) << 5,
                     4 | 6 | 9 => add(four as u32),
-                    // (what's there is as compilers write it, and says nothing)
+                    // (what's there says nothing)
                     7 => {
                         assert_eq!(four, -i64::from(at));
                         (to as i64 - place as i64) as u32
@@ -604,7 +701,7 @@ impl Image {
         match how {
             How::Pointer => self.long(from),
             How::Distance => at.wrapping_add(self.long(from)),
-            How::Near => {
+            How::Near | How::NearPlace => {
                 assert_eq!(self.word(from + 4).to_le_bytes(), BEHIND);
                 at.wrapping_add_signed((first as i32).into())
             }
@@ -680,6 +777,10 @@ impl Image {
                     "zR" => {
                         assert_eq!(self.word(at + 12), 48);
                         [near(at + 8), 0, 0]
+                    }
+                    "zPR" => {
+                        assert_eq!((self.long(at + 16), self.word(at + 24) & 0xff), (48, 0));
+                        [far(at + 8), 0, near(common + 18)]
                     }
                     _ => {
                         assert_eq!(self.long(at + 16), 48);
@@ -862,6 +963,63 @@ fn what_several_files_of_macos_have() {
     }
 }
 
+/// Each function has its own table for what's thrown there, also where one file has several: a linker knows one for each thing that it may put by itself. (Red first: each had the first one's, since
+/// a program's object said that it may not be cut, and for ARM none of the tables had a name. What a function catches wasn't caught.) And a function without a table has who deals with a panic alone.
+#[test]
+fn each_function_of_macos_has_its_own_table() {
+    for (is_arm, has_no_records) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut made = Made::new(is_arm);
+        made.has_no_records = has_no_records;
+        let all = [("first", "a", 1), ("unused", "b", 2), ("second", "c", 3)];
+        for (function, table, id) in all {
+            made.thing(function, TEXT, id, &[(How::Call, "without", 0)]);
+            made.a_thing(table, (0, 0), EXCEPT, id + 0x10, &[]);
+            made.lines.push([function, table, "whose"]);
+        }
+        made.thing("whose", TEXT, 8, &[]);
+        made.thing("without", TEXT, 4, &[]);
+        made.lines.push(["without", "", "whose"]);
+        let given = ["first", "unused", "second"];
+        let has = linked("tables", &[&made], &given, &["first", "second"]).unwrap();
+        let (lines, records) = has.unwinding();
+        assert_eq!(records.is_empty(), has_no_records);
+        let both = [lines, records];
+        for mut all in both.into_iter().take(2 - usize::from(has_no_records)) {
+            all.sort_by_key(|its| has.id(its[0]));
+            let ids = all.iter().map(|[function, table, whose]| {
+                let table = (*table != 0).then(|| has.id(*table));
+                (has.id(*function), table, has.id(*whose))
+            });
+            let ids: Vec<_> = ids.collect();
+            assert_eq!(ids, [(1, Some(0x11), 8), (3, Some(0x13), 8), (4, None, 8)]);
+        }
+    }
+}
+
+/// An address may have any number beside it: on ARM C++ marks a type's name so that others may have, too, by the highest bit of the address. And a distance may be to what has no name, as an assembler's
+/// labels have none: a relocation says it by the section.
+#[test]
+fn what_lies_beside_a_reference_of_macos() {
+    use How::*;
+    for is_arm in [true, false] {
+        let mut made = Made::new(is_arm);
+        made.thing("unused", CONST, 1, &[]);
+        made.thing("text", CONST, 2, &[]);
+        let refs = [
+            (Pointer, "text", i64::MIN),
+            (NearPlace, "text", 0),
+            (NearPlace, "text", 8),
+        ];
+        made.thing("start", POINTERS, 3, &refs);
+        let has = linked("beside", &[&made], &["start", "unused"], &["start"]).unwrap();
+        let start = has.names["start"];
+        assert_eq!(has.id(has.leads(start, 0, Pointer) ^ 1 << 63), 2);
+        assert_eq!(has.id(has.leads(start, 1, NearPlace)), 2);
+        assert_eq!(has.id(has.leads(start, 2, NearPlace) - 8), 2);
+        assert_eq!(has.count(&begin(1)), 0);
+    }
+}
+
 /// What has no name of its own belongs to the thing before it, and lies towards its section's alignment as in its file: an instruction may ask for that.
 #[test]
 fn what_has_no_name_lies_as_it_did_on_macos() {
@@ -954,7 +1112,7 @@ fn a_program_for_macos_has_the_exports_that_it_uses() {
     }
 }
 
-/// A file that's cut somewhere is an error, and so is a section of which nobody knows what a program does with it.
+/// A file that's cut somewhere is an error, and so is a section of which nobody knows what a program does with it, or a reference to something behind what a linker makes for a name.
 #[test]
 fn what_is_no_object_file_of_macos() {
     for (is_arm, of) in [(true, System::MacArm), (false, System::MacX86)] {
@@ -978,6 +1136,15 @@ fn what_is_no_object_file_of_macos() {
         let why = read("one", &made.bytes(), of).err().expect("an error");
         assert_eq!(why, "`section$of$another`: no name of C's");
         made.symbols.pop();
+        for how in [How::Variable, How::Table]
+            .into_iter()
+            .take(1 + usize::from(is_arm))
+        {
+            let mut behind = Made::new(is_arm);
+            behind.thing("start", TEXT, 1, &[(how, "another", 8)]);
+            let why = read("one", &behind.bytes(), of).err().expect("an error");
+            assert!(why.starts_with("a reference to more than"), "{why}");
+        }
         made.thing("odd", ("__DATA", "__odd", 0), 4, &[]);
         let why = read("one", &made.bytes(), of).err().expect("an error");
         assert_eq!(why, "__DATA,__odd: what does a program do with it?");
