@@ -5,7 +5,7 @@
 //! crash. The paths: the owner's free and the remote free (`free_remote`, with its page count of
 //! threads still inside), the owner's collection of remote frees (`collect_thread_free`, spec 010
 //! FR16), sweeps (`collect`, `after_declaration`: `sweep_heap`, empty pages and segments to the
-//! pool, purges), a thread's exit (its heap abandoned) and a new thread (an abandoned heap
+//! pool, purges, and the rests of pages that have blocks in use, spec 010 FR129), a thread's exit (its heap abandoned) and a new thread (an abandoned heap
 //! adopted), and Rust's blocks through `RustAlloc`, 16-aligned ones included (spec 010 FR52).
 //!
 //! The rounds last `SLEAN_ALLOC_STRESS_MS` milliseconds (a short default for `cargo test`; `cargo
@@ -16,7 +16,7 @@
 use core::alloc::{GlobalAlloc, Layout};
 use slean_base::random::Random;
 use slean_rt_core::alloc::{
-    MEDIUM_MAX, RustAlloc, after_declaration, alloc_small, collect, free_small,
+    MEDIUM_MAX, RustAlloc, after_declaration, alloc_small, collect, free_small, purge_delay_ms,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -159,6 +159,22 @@ fn free_block(b: Block) {
     }
 }
 
+/// Whether the test `name` goes on here: in a process of its own, where what's free goes back to the system after a millisecond, not after five seconds, and with it the rest of each
+/// page that no sweep saw change for that long. So blocks come from there again right after, while others of the same page are in use. (A `memcheck` build reads the setting before any
+/// test begins.)
+fn goes_on_here(name: &str) -> bool {
+    const HOW: (&str, &str) = ("SLEAN_TUNE", "purge-delay-ms=1");
+    if std::env::var(HOW.0).is_ok_and(|how| how == HOW.1) {
+        assert_eq!(purge_delay_ms(), 1);
+        return true;
+    }
+    let mut own = std::process::Command::new(std::env::current_exe().unwrap());
+    let own = own.args(["--exact", "--nocapture", name]).env(HOW.0, HOW.1);
+    let ended = own.status().expect("it runs");
+    assert!(ended.success(), "{name}: {ended}");
+    false
+}
+
 fn millis() -> u64 {
     std::env::var("SLEAN_ALLOC_STRESS_MS")
         .ok()
@@ -172,6 +188,9 @@ fn millis() -> u64 {
 /// it is freed, once.
 #[test]
 fn threads_free_each_others_blocks_while_heaps_come_and_go() {
+    if !goes_on_here("threads_free_each_others_blocks_while_heaps_come_and_go") {
+        return;
+    }
     let threads = std::thread::available_parallelism()
         .map_or(4, |n| n.get())
         .clamp(4, 16);
@@ -263,6 +282,9 @@ fn threads_free_each_others_blocks_while_heaps_come_and_go() {
 /// under a remote free still at work was carved by two threads). Every block keeps its tag.
 #[test]
 fn pages_freed_remotely_while_their_owner_sweeps() {
+    if !goes_on_here("pages_freed_remotely_while_their_owner_sweeps") {
+        return;
+    }
     let pairs = std::thread::available_parallelism()
         .map_or(2, |n| n.get() / 2)
         .clamp(2, 8);
