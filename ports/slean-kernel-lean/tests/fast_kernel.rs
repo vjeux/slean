@@ -114,6 +114,71 @@ fn a_block_is_refused_for_what_stock_lean_refuses_it_for() {
     assert_eq!(run(&lean, OF_NO_BINDER, &[]), theirs);
 }
 
+/// spec 014 FR20, FR78: to Lean a natural number below 2^63 that's an object is another one than the scalar with its value, and only `unsafe` code makes one, which a module of
+/// official Lean's keeps. Nothing of such a module is taken for what its digits say: not one constant for another, whether both are imported or one is the file's own, not a
+/// universe parameter for another, and no literal for another. Official Lean says the same of each, asked in the same run, and its `leanchecker` of a proof that got in without a check.
+/// (Each of them proved `False` until Jan 1, 2027.)
+#[test]
+fn a_number_in_a_form_that_lean_never_makes_stands_for_no_other() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-two-forms-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let run = |toolchain: &std::path::Path, tool: &str, pack: &str, args: &[&str]| {
+        let mut c = users_command(toolchain.join("bin").join(tool));
+        c.env("SLEAN_PROOF_CACHE", "0").env("SLEAN_PACK", pack);
+        // (`leanchecker` starts `lean`)
+        let path = std::env::join_paths([toolchain.join("bin")]).expect("a path");
+        c.env("LEAN_PATH", ".").env("PATH", path).current_dir(&dir);
+        let out = c.args(args).output().expect("run it");
+        let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+        (out.status.success(), said)
+    };
+    for module in ["Forms", "IsTrue", "IsFalse", "Unchecked", "Asks", "Beside"] {
+        let file = format!("{module}.lean");
+        let text = data("two_forms").join(&file);
+        std::fs::copy(text, dir.join(&file)).expect("the module");
+        if !["Asks", "Beside"].contains(&module) {
+            let made = run(
+                &stock,
+                "lean",
+                "0",
+                &["-o", &format!("{module}.olean"), &file],
+            );
+            assert_eq!(made, (true, String::new()), "{module}");
+        }
+    }
+    let slean = lean
+        .parent()
+        .and_then(|bin| bin.parent())
+        .expect("a toolchain");
+    let refused = |what: &str| format!("{what}: refused\n");
+    let names: String = (0..4).map(|i| refused(&format!("names {i}"))).collect();
+    let others = ["universe parameters", "a literal", "a literal by itself"].map(refused);
+    let asks = names.clone() + &others.concat() + "the usual one: accepted\n";
+    for (file, said) in [("Asks.lean", &asks), ("Beside.lean", &names)] {
+        for (toolchain, pack) in [(&*stock, "0"), (slean, "0"), (slean, "1")] {
+            let (ends_well, says) = run(toolchain, "lean", pack, &[file]);
+            assert!(
+                ends_well && says == *said,
+                "{file}, {}, {pack}: {says}",
+                toolchain.display()
+            );
+        }
+    }
+    for toolchain in [&*stock, slean] {
+        let (is_right, says) = run(toolchain, "leanchecker", "0", &["Unchecked"]);
+        let of_it = "while replaying declaration 'wrong'";
+        assert!(
+            !is_right && says.contains(of_it),
+            "{}: {says}",
+            toolchain.display()
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 014 FR98: the kernel goes by what it took in, whatever is written over Lean's objects afterwards: over a number
 /// in a type, in a value or in what it made of an inductive type, over the constant that Lean's map has for a name, over
 /// an imported one or over the map itself. The expected text is worked out by hand. The run ends with the constants that

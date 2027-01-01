@@ -9,6 +9,8 @@
 use crate::names::Unfit;
 use lean_obj::{LString, Nat, Shared};
 use slean_base::hash::table::FxHashMap;
+use slean_kernel::fingerprint::Digits;
+use slean_kernel::said::Number;
 use slean_term::form::{Form, LevelView, NodeOf, Nodes, View, ViewOf};
 use slean_term::{NatValue, Natural, StrId, Terms, TermsMut};
 use smallvec::SmallVec;
@@ -291,14 +293,9 @@ pub fn level<F: Nodes, G: Form, C: Carry<F, G>>(
 /// Lean's number `n` in `st`: any natural number (spec 014 FR15), below 2^64 always a small one, so that equal
 /// numbers are one number of the store.
 pub fn nat_value(st: &mut impl TermsMut, n: &Nat) -> Result<NatValue, Unfit> {
-    if n.is_below_zero() {
-        return Err(Unfit::NegativeNumber);
-    }
-    // (The number says whether it is a small one, not its object: one from a file can have zeros above its digits.)
-    let n = Natural::from(n);
-    Ok(match n.to_u64() {
-        Some(k) => NatValue::Small(k),
-        None => NatValue::Big(st.intern_big_nat(n)),
+    Ok(match crate::names::number(n)? {
+        Number::Small(k) => NatValue::Small(k),
+        Number::Big(limbs) => NatValue::Big(st.intern_big_nat(Natural::from_limbs(limbs.into()))),
     })
 }
 
@@ -315,9 +312,9 @@ pub fn str_id(st: &mut impl TermsMut, s: &LString) -> Result<StrId, Unfit> {
     Ok(st.intern_str(crate::names::text(s)?))
 }
 
-/// Lean's number `n` in 32 bits, as a store has the places of variables and fields.
+/// Lean's number `n` in 32 bits, as a store has the places of variables and fields. (To Lean an object is larger than each scalar, whatever its digits say: none is a place.)
 pub fn index(n: &Nat) -> Option<u32> {
-    n.to_u64().and_then(|n| u32::try_from(n).ok())
+    n.to_small().and_then(|n| u32::try_from(n).ok())
 }
 
 /// The first number of a field that isn't the field's own but one of [`BigFields`]. No structure has so many fields: its
@@ -346,11 +343,14 @@ pub fn field_number(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<Nat>
     }
 }
 
-/// The digits of the field that a store has as `i`, and whether it's below zero, where that isn't `i` itself
-/// ([`slean_kernel::fingerprint::Fields`]).
-pub fn field_digits(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<(bool, Natural)> {
-    let n = big(i.checked_sub(BIG_FIELD)?)?;
-    Some((n.is_below_zero(), Natural::from(&n)))
+/// What the number of the field is made of that a store has as `i`, where that isn't `i` itself ([`slean_kernel::fingerprint::Fields`]).
+pub fn field_digits(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<Digits> {
+    Some(digits(&big(i.checked_sub(BIG_FIELD)?)?))
+}
+
+fn digits(n: &Nat) -> Digits {
+    let word = || vec![n.low_u64()];
+    (n.form(), n.limbs().map_or_else(word, <[u64]>::to_vec))
 }
 
 /// The fields from 2^31 on that the projections of a store name. Any natural number can stand there in Lean, and two of
@@ -359,14 +359,14 @@ pub fn field_digits(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<(boo
 #[derive(Default)]
 pub struct BigFields {
     numbers: Vec<Shared<Nat>>,
-    /// Which one a number is, by its digits and whether it's below zero, as an `Int` that unsafe code cast can be.
-    known: FxHashMap<(bool, Natural), u32>,
+    /// Which one a number is, by what it's made of.
+    known: FxHashMap<Digits, u32>,
 }
 
 impl BigFields {
     /// What the store has for `n`; `None` once every number stands for another field.
     pub fn place(&mut self, n: &Nat) -> Option<u32> {
-        let digits = (n.is_below_zero(), Natural::from(n));
+        let digits = digits(n);
         if let Some(&i) = self.known.get(&digits) {
             return Some(i);
         }
@@ -392,7 +392,8 @@ mod tests {
     use super::*;
 
     /// spec 014 FR78: a field below 2^31 is its own number in a store; each other one has a number of its own, however
-    /// long it is, the same whenever it's met, and is given back as it was. One below zero isn't the one of its digits.
+    /// long it is, the same whenever it's met, and is given back as it was. One below zero isn't the one of its digits, and neither is one in another form than Lean's:
+    /// no structure has that one.
     #[test]
     fn each_field_has_a_number_of_its_own() {
         let mut big = BigFields::default();
@@ -411,6 +412,15 @@ mod tests {
         }
         let below_zero = |n: &Nat| lean_obj::retype::<_, Nat>(n.to_int().neg());
         fields.extend([power(33, 0), power(65, 1)].map(|n| below_zero(&n)));
+        let odd = [
+            &[][..],
+            &[1],
+            &[1, 0],
+            &[1 << 40],
+            &[1 << 63, 0],
+            &[0, 1, 0],
+        ];
+        fields.extend(odd.map(|limbs| Nat::object_with(false, limbs)));
         let places: Vec<u32> = fields.iter().map(&mut place).collect();
         let again: Vec<u32> = fields.iter().map(&mut place).collect();
         assert_eq!(places, again);

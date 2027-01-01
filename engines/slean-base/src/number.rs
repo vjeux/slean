@@ -24,6 +24,34 @@ enum Form {
 
 use Form::{Long, Word};
 
+/// How an object of Lean's has a natural number (spec 014 FR78).
+///
+/// Lean makes one object of each number from 2^63 on, and a scalar of each one below that (`mpz_to_nat` of its runtime). `unsafe` code, C code and a forged file can have
+/// others, and to Lean these are other numbers than the ones that their digits say: no scalar is equal to an object there (`lean_nat_eq`), so that `x.5` is another name
+/// with the 5 as an object than with the 5 that Lean makes. Who goes by a number's digits MUST ask this first ([`NatForm::of`]), or takes two of Lean's numbers for one.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum NatForm {
+    /// As Lean makes it.
+    Leans,
+    /// An `Int` below zero, cast.
+    BelowZero,
+    /// An object where Lean has a scalar, or one with zeros above its digits.
+    Another,
+}
+
+impl NatForm {
+    /// That of the object with these limbs, little-endian.
+    #[inline]
+    pub const fn of(below_zero: bool, limbs: &[u64]) -> NatForm {
+        match limbs {
+            _ if below_zero => NatForm::BelowZero,
+            [] | [.., 0] => NatForm::Another,
+            [n] if *n < 1 << 63 => NatForm::Another,
+            _ => NatForm::Leans,
+        }
+    }
+}
+
 /// Up to this many limbs, a result is worked out on the stack ([`Natural::written`]).
 const FEW: usize = 8;
 
@@ -813,6 +841,29 @@ impl fmt::Debug for Integer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR78: each natural number is an object of Lean's from 2^63 on and a scalar below, and its last limb isn't 0.
+    #[test]
+    fn one_object_of_a_number_is_leans() {
+        use NatForm::{Another, BelowZero, Leans};
+        let last = (1 << 63) - 1;
+        for (limbs, form) in [
+            (&[][..], Another),
+            (&[0], Another),
+            (&[5], Another),
+            (&[last], Another),
+            (&[last, 0], Another),
+            (&[last + 1], Leans),
+            (&[last + 1, 0], Another),
+            (&[u64::MAX], Leans),
+            (&[0, 1], Leans),
+            (&[0, 1, 0], Another),
+            (&[0, 0, 1], Leans),
+        ] {
+            assert_eq!(NatForm::of(false, limbs), form, "{limbs:?}");
+            assert_eq!(NatForm::of(true, limbs), BelowZero, "{limbs:?}");
+        }
+    }
 
     /// spec 002 FR35: a [`Cut`] answers as the number itself does, for every number and every count: compared with one, with
     /// one added or taken away, as an index and as how many to take. A number that a word doesn't hold is past every count, also

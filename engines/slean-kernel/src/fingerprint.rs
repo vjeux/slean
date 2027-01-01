@@ -9,13 +9,14 @@ use crate::said::{Listed, Said, Shape, Text, Writer, tag};
 use slean_base::hash::table::FxHashMap;
 use slean_base::hash::{Digest, digest_parts};
 use slean_base::names::Part;
+use slean_base::number::NatForm;
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal,
     Parts, QuotVal, RecursorVal, ReducibilityHints, TheoremVal, Valued,
 };
 use slean_term::{
     BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameNumber, NameView,
-    NatValue, Natural, Terms,
+    NatValue, Terms,
 };
 use std::convert::Infallible;
 
@@ -48,9 +49,11 @@ pub struct Fingerprints {
     named: Option<Vec<NameId>>,
 }
 
-/// Which field a projection names by the number that a store has for it, where that isn't the field itself (spec 014 FR78): its
-/// digits, and whether it's below zero.
-pub type Fields<'a> = &'a dyn Fn(u32) -> Option<(bool, Natural)>;
+/// Which field a projection names by the number that a store has for it, where that isn't the field itself (spec 014 FR78).
+pub type Fields<'a> = &'a dyn Fn(u32) -> Option<Digits>;
+
+/// What a number of Lean's is made of: how it has it, and the limbs, little-endian, as they are. Two are one number to Lean exactly when this is the same.
+pub type Digits = (NatForm, Vec<u64>);
 
 /// The most entries whose room is kept for the next one.
 const ROOM: usize = 1 << 16;
@@ -472,11 +475,8 @@ impl Fingerprints {
                         self.exprs.number(s).number(i);
                         tag::PROJ
                     }
-                    Some((is_below_zero, n)) => {
-                        self.exprs
-                            .limbs(n.limbs())
-                            .number(s)
-                            .byte(u8::from(is_below_zero));
+                    Some((form, limbs)) => {
+                        self.exprs.limbs(&limbs).number(s).byte(form as u8);
                         self.odd = true;
                         tag::BIG_PROJ
                     }
@@ -535,7 +535,7 @@ mod tests {
     use super::*;
     use slean_term::decl::RecursorRule;
     use slean_term::decl::{DefinitionSafety, QuotKind};
-    use slean_term::{KVMap, LevelsId, Local, Store, TermsMut};
+    use slean_term::{KVMap, LevelsId, Local, Natural, Store, TermsMut};
 
     /// A constant of each kind, and more than one of the kinds with parts to change; `change` counts down to the part
     /// that is made another one. The parts are made in another order when `other_way` is set.
@@ -725,7 +725,7 @@ mod tests {
     fn all_of(t: &impl Terms, cs: &[ConstantInfo]) -> Vec<Fingerprint> {
         let field = |i: u32| {
             let k = i.checked_sub(FIELDS)?;
-            Some((false, Natural::from_limbs(vec![k.into(), 1])))
+            Some((NatForm::Leans, vec![k.into(), 1]))
         };
         let mut f = Fingerprints::default();
         cs.iter().map(|c| f.of(t, &field, c)).collect()
@@ -779,7 +779,7 @@ mod tests {
     }
 
     /// spec 014 FR78, FR98: a field that a store has another number for is written by its digits, so two stores that number them
-    /// otherwise agree; one below zero isn't the one of its digits.
+    /// otherwise agree; one below zero isn't the one of its digits, and neither is one in another form than Lean's.
     #[test]
     fn a_long_field_is_its_digits_in_every_store() {
         let store = Store::new();
@@ -787,21 +787,23 @@ mod tests {
         let c = b.mk_const(NameId::ANONYMOUS, LevelsId::EMPTY);
         let [a, z] =
             [0, 1].map(|k| b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, FIELDS + k, c)));
-        let is = |of: [(bool, u64); 2]| {
+        let is = |of: [(NatForm, &'static [u64]); 2]| {
             let field = move |i: u32| {
-                let (is_below_zero, n) = *of.get(i.checked_sub(FIELDS)? as usize)?;
-                Some((is_below_zero, Natural::from(n)))
+                let (form, limbs) = *of.get(i.checked_sub(FIELDS)? as usize)?;
+                Some((form, limbs.to_vec()))
             };
             [a, z].map(|e| Fingerprints::default().value(&b, &field, e))
         };
-        let [one, two] = is([(false, 1 << 40), (false, 1 << 41)]);
-        assert_eq!(is([(false, 1 << 41), (false, 1 << 40)]), [two, one]);
-        let [below, small] = is([(true, 1 << 40), (false, FIELDS.into())]);
+        use NatForm::{Another, BelowZero, Leans};
+        let [one, two] = is([(Leans, &[1 << 40]), (Leans, &[1 << 41])]);
+        assert_eq!(is([(Leans, &[1 << 41]), (Leans, &[1 << 40])]), [two, one]);
+        let [below, small] = is([(BelowZero, &[1 << 40]), (Leans, &[FIELDS as u64])]);
+        let [odd, zeros] = is([(Another, &[1 << 40]), (Another, &[1 << 40, 0])]);
         let own = Fingerprints::default().value(&b, &|_| None, a);
-        let mut all = vec![one, two, below, small, own];
+        let mut all = vec![one, two, below, small, odd, zeros, own];
         all.sort_unstable();
         all.dedup();
-        assert_eq!(all.len(), 5);
+        assert_eq!(all.len(), 7);
     }
 
     /// spec 014 FR98: a constant whose value was left out has the statement it has with it.

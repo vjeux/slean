@@ -95,7 +95,7 @@ def text (K : Beside) (c : Child I) : Out (Option Bytes) := match c with
     | .str b => ok (if K.isText b then some b else none)
     | _ => ok none
 
-/-- `!matches!(limbs[..], [] | [..0x8000_0000_0000_0000] | [.., 0])`. -/
+/-- `NatForm::of(false, limbs)`, where that is `NatForm::Leans`. -/
 def isNatural (limbs : List Nat) : Bool := match limbs with
   | [] => false
   | [x] => decide (2 ^ 63 ≤ x)

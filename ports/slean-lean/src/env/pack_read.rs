@@ -1727,11 +1727,10 @@ pub(crate) fn cmp_name(
             (V::Str(p, s), N::Str { pre, str }) => {
                 (tt.str(s.0)?.as_bytes().cmp(str.as_bytes()), p, pre)
             }
-            (V::Num(p, k), N::Num { pre, i }) => match (k.small(), i.to_u64()) {
-                (Some(k), Some(i)) => (k.cmp(&i), p, pre),
-                (Some(_), None) => return Ok(Less),
-                (None, Some(_)) => return Ok(Greater),
-                (None, None) => (Nat::from_limbs(&tt.name_number_limbs(k)?).cmp(i), p, pre),
+            (V::Num(p, k), N::Num { pre, i }) => match (k.small(), i.to_small()) {
+                (Some(k), Some(i)) => (k.cmp(&(i as u64)), p, pre),
+                // (an object that `unsafe` code made isn't the number that its digits say: [`slean_base::number::NatForm`])
+                _ => (Nat::from_limbs(&tt.name_number_limbs(k)?).cmp(i), p, pre),
             },
         };
         if order != Equal {
