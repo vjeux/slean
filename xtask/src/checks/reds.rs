@@ -683,7 +683,8 @@ mod tests {
     #[test]
     fn a_case_that_somebody_looked_at_is_answered() {
         for line in by_hand(BY_HAND).unwrap() {
-            let is_there = super::super::rows(|_| true).any(|(_, row, _)| line.is_of(row));
+            // (also one that this version of Lean doesn't ask: `main`'s lines come with each merge)
+            let is_there = super::super::TABLE.iter().any(|(row, _)| line.is_of(row));
             assert!(is_there, "no check of the table begins so: {}", line.check);
         }
         let line = |text| by_hand(text).map(|mut l| l.remove(0));
