@@ -544,8 +544,8 @@ fn hot_batch(
         }
     };
     let addr: FxMap<Name, usize> = compiled.into_iter().collect();
-    // Every entry slot first: quick code calls its own batch through them, and none of it runs
-    // before its `Code::jit` is set below.
+    // Every entry slot first: quick code calls its own batch through them, and a closure goes to the entry of its function's slot, which has to be
+    // there as soon as `Code::jit`, set below, says that there's code. (What was compiled before calls these functions from here on.)
     let mut published = Vec::new();
     for n in &names {
         if let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n)))
@@ -6259,6 +6259,73 @@ mod entry_slot_tests {
         });
         for (i, c) in codes.iter().enumerate() {
             assert_eq!(slot(c).addr.load(Ordering::Acquire), 0x1000 + i);
+        }
+    }
+
+    /// What the test `name` of this module gives in a process of its own, where slean looks at its own steps: whether it's right, and what it says.
+    /// (The switch is read once.) `None`: that's this process.
+    fn rechecked(name: &str) -> Option<(bool, String)> {
+        if std::env::var_os("SLEAN_DEBUG").is_some() {
+            return None;
+        }
+        let mut own = std::process::Command::new(std::env::current_exe().unwrap());
+        let own = own.args(["--exact", "--nocapture"]);
+        let own = own.arg(format!("jit::entry_slot_tests::{name}"));
+        let out = own.env("SLEAN_DEBUG", "recheck").output();
+        let out = out.expect("it runs");
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        Some((out.status.success(), said))
+    }
+
+    /// What a closure over a function gives for 7 that's made while others can call the function's compiled code and its [`Code::jit`] doesn't say
+    /// yet that there is any. The function gives back what it gets. `before`: what's done to its slot before the closure runs.
+    fn of_a_closure_made_early(before: impl FnOnce(&EntrySlot)) -> usize {
+        let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");
+        /// What's the function's compiled code here.
+        extern "C" fn native(x: abi::Obj) -> abi::Obj {
+            x
+        }
+        let d = function("entrySlotTest.same", &[]);
+        let env = environment(&[&d], &mut FxMap::default());
+        let code = env.given(d.name()).unwrap();
+        let jit = Jit::new(env.clone(), env.clone()).unwrap();
+        let slot = publish(&jit, &code, native as *const () as usize).expect("its slot");
+        assert!(code.jit.get().is_none(), "nobody has said so yet");
+        let of = interp::with_interpreter(env, None, |_| {
+            // SAFETY: the function takes and gives an object.
+            let c = unsafe { interp::home::closure(slot.key(), 1, &[]) };
+            let c = c.expect("there is an entry");
+            before(slot);
+            // SAFETY: a new closure that lacks one argument.
+            unsafe { abi::lean_apply_n(c, 1, [abi::lean_box(7)].as_mut_ptr()) }
+        });
+        abi::lean_unbox(of)
+    }
+
+    /// spec 015 FR9: whoever compiles a function has others call its entry first and says then in the function's code that there is one. A closure that
+    /// somebody makes in between goes to the same function, and `SLEAN_DEBUG=recheck` has nothing against it.
+    #[test]
+    fn a_closure_made_before_its_functions_code_says_that_its_compiled_is_right() {
+        const NAME: &str =
+            "a_closure_made_before_its_functions_code_says_that_its_compiled_is_right";
+        match rechecked(NAME) {
+            Some((is_right, said)) => assert!(is_right, "{said}"),
+            None => assert_eq!(of_a_closure_made_early(|_| ()), 7),
+        }
+    }
+
+    /// The same: it has against one that goes where no code is.
+    #[test]
+    fn a_closure_that_goes_where_no_code_is_is_stopped() {
+        match rechecked("a_closure_that_goes_where_no_code_is_is_stopped") {
+            Some((is_right, said)) => {
+                assert!(!is_right && said.contains("would go straight"), "{said}");
+            }
+            None => {
+                let gone = |slot: &EntrySlot| slot.addr.store(0, Ordering::Release);
+                of_a_closure_made_early(gone);
+            }
         }
     }
 
