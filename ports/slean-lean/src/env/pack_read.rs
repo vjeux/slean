@@ -210,14 +210,17 @@ struct Memo {
     level_lists: Table<List<Level>>,
     mdatas: Table<KVMap>,
     syntax: Table<Syntax>,
-    /// Whether an extension's entries wait, by the id of its name ([`LOOKED_AT`]).
-    waits: HashMap<u32, bool>,
+    /// What an extension's entries are where they wait, by the id of its name ([`Builder::waits`]).
+    waits: HashMap<u32, Option<WaitAs>>,
     /// Where each name is in the tree that's being made, or was last ([`ByRows`]), by id.
     places: HashMap<u32, u32>,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
     /// dropped automatically on [`release_open`].
     _shared_owner: Option<Arc<SharedMemo>>,
 }
+
+/// The entries of an extension that wait, by their row and their module's.
+type WaitAs = fn(u32, u32) -> What;
 
 /// How many rows a pack has of each table of a [`Memo`], in their order there.
 type Sizes = [usize; 10];
@@ -2002,17 +2005,10 @@ impl Builder<'_> {
         for its in lists {
             let (n, es) = (its.name, its.list);
             let len = self.tables.0.get(es)?.len();
-            if len > 0 && self.waits(n)? {
+            let waits = (len > 0).then(|| self.waits(n)).transpose()?;
+            if let Some(what) = waits.flatten() {
                 at.push((out.len(), n));
-                let is_code = self.tt.is_name(n, &CodeExt::Functions.name().into())?;
-                rows.push((
-                    if is_code {
-                        What::Code(es, module)
-                    } else {
-                        What::Entries(es)
-                    },
-                    len,
-                ));
+                rows.push((what(es, module), len));
                 out.push(Obj::boxed(0));
             } else {
                 // (the pairs without an entry are one for all modules)
@@ -2053,13 +2049,17 @@ impl Builder<'_> {
         Ok(out)
     }
 
-    /// Whether the entries of the extension that name `n` of the pack names wait (memoized by id).
-    fn waits(&mut self, n: u32) -> Result<bool, Error> {
+    /// Whether the entries of the extension that name `n` of the pack names wait ([`LOOKED_AT`]), and as what. Every module has some of most extensions: it's worked out once.
+    fn waits(&mut self, n: u32) -> Result<Option<WaitAs>, Error> {
         if let Some(&waits) = self.m.waits.get(&n) {
             return Ok(waits);
         }
         let hash = self.tt.name_hash(n)?;
-        let waits = LOOKED_AT.look(&hash, |its| its.is_none());
+        let what: WaitAs = match self.tt.is_name(n, &CodeExt::Functions.name().into())? {
+            true => What::Code,
+            false => |row, _| What::Entries(row),
+        };
+        let waits = LOOKED_AT.look(&hash, |its| its.is_none().then_some(what));
         self.m.waits.insert(n, waits);
         Ok(waits)
     }
