@@ -570,9 +570,11 @@ fn a_program_s_own_structures_have_no_entries_made() {
 }
 
 /// spec 017 FR59: an import leaves entries of its modules to be made by whoever reads them, and a file that reads none of them makes none, nor
-/// does its metaprogram that walks into the environment's objects: a hypothesis taken apart, tactics of slean's own code, an instance derived.
+/// does its metaprogram that walks into the environment's objects: a hypothesis taken apart, tactics of slean's own code, an instance derived, an
+/// extension's state changed.
 /// (One question that took a name for an environment had all 31,832 arrays of them made, 3 s of processor time and 1 GB, in any file with `cases`
-/// in a metaprogram. Every answer was right.)
+/// in a metaprogram. Every answer was right. On Jan 1, on Lean 4.35, so had the change of any extension's state by a program, whose function slean no
+/// longer had under Lean's name: `to_dual_name_hint` in a proof over Mathlib took 4.2 s on one thread, and no time in stock Lean.)
 #[test]
 fn a_file_makes_no_entries_that_it_doesn_t_read() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
@@ -608,6 +610,7 @@ theorem three (a b c : Nat) (h : a = b) (h' : b = c) : a = c := by grind
 example (a b : Nat) : a + b = b + a := by exact?
 #print axioms three
 #eval (Tree.leaf : Tree Nat)
+run_cmd modifyEnv fun env => Lean.Parser.categoryParserFnExtension.modifyState env id
 "#;
     let dir = std::env::temp_dir().join(format!("slean-entries-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
