@@ -16,6 +16,8 @@ pub struct Notes {
     pub from: fn() -> Option<u64>,
     /// One shows.
     pub shows: fn(),
+    /// A number shows that the file's own auxiliary declarations are counted with.
+    pub auxiliary: fn(),
     /// So many objects were looked at to see whether one does.
     pub looked: fn(u64),
 }
@@ -39,6 +41,14 @@ pub fn from() -> Option<u64> {
 pub fn shows() {
     if let Some(notes) = NOTES.get() {
         (notes.shows)();
+    }
+}
+
+/// A number shows that the file's own auxiliary declarations are counted with, by a generator of their own.
+#[cold]
+pub fn auxiliary_shows() {
+    if let Some(notes) = NOTES.get() {
+        (notes.auxiliary)();
     }
 }
 

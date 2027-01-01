@@ -170,6 +170,11 @@ impl Name {
         names::printed(text).collect()
     }
 
+    /// The same function's name as an object that holds the hash `hash` ([`names::Name::holding`]).
+    pub fn holding(self, hash: u64) -> Name {
+        Name(self.0.holding(hash), self.1)
+    }
+
     /// This name with one more part, of the same module: a function's boxed version, say.
     pub fn with(&self, part: Part<'_>) -> Name {
         Name(self.0.with(part), self.1)

@@ -179,6 +179,11 @@ pub fn install_read_hooks() {
         slean_base::numbers::set(slean_base::numbers::Notes {
             from: slean_record::numbers_looked_for,
             shows: slean_record::a_number_shows,
+            auxiliary: || {
+                if slean_record::active() {
+                    slean_record::record(slean_record::Read::AuxNames, 0);
+                }
+            },
             looked: slean_record::numbers_looked_at,
         });
     });

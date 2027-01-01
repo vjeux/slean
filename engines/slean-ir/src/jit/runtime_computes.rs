@@ -123,9 +123,14 @@ impl Jit {
         if !self.asks_the_runtime() {
             return None;
         }
-        let f = f.to_string();
-        COMPUTED.iter().find(|c| c.declaration == f)
+        of_the_runtime(f)
     }
+}
+
+/// The runtime's function that the library's code of `f` asks first.
+pub(crate) fn of_the_runtime(f: &Name) -> Option<&'static Computed> {
+    let f = f.to_string();
+    COMPUTED.iter().find(|c| c.declaration == f)
 }
 
 impl Translator<'_, '_> {

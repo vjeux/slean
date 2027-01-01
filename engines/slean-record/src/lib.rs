@@ -12,7 +12,6 @@
 
 use slean_base::hash::table::FxHashMap;
 use slean_base::names::{self, Name, Part};
-use slean_base::number::Natural;
 use slean_base::sync::{Arc, Mutex};
 use slean_rt_core::task_context::TaskContextHooks;
 use std::cell::RefCell;
@@ -44,18 +43,15 @@ pub fn name_parts_fp(parts: &[Part<'_>]) -> Fp {
                 b.extend_from_slice(&fp.to_le_bytes());
                 b.extend_from_slice(&v.to_le_bytes());
             }
-            Part::Big(digits) => {
-                // (one below zero is another number)
-                let (mark, digits) = match digits.strip_prefix('-') {
-                    None => (b"N\x03", *digits),
-                    Some(digits) => (b"N\x04", digits),
-                };
-                let number = Natural::from_decimal(digits.as_bytes()).unwrap_or_default();
-                b.extend_from_slice(mark);
+            Part::Big(text) => {
+                // (one below zero is another number, and so is one that Lean never makes so: it has all its limbs, or fewer digits than any that Lean has)
+                let (below_zero, limbs) = slean_base::names::object_of(text);
+                b.extend_from_slice(if below_zero { b"N\x04" } else { b"N\x03" });
                 b.extend_from_slice(&fp.to_le_bytes());
-                b.extend_from_slice(&(number.limbs().len() as u64).to_le_bytes());
-                let limbs = number.limbs().iter();
-                limbs.for_each(|l| b.extend_from_slice(&l.to_le_bytes()));
+                b.extend_from_slice(&(limbs.len() as u64).to_le_bytes());
+                limbs
+                    .iter()
+                    .for_each(|l| b.extend_from_slice(&l.to_le_bytes()));
             }
         }
         fp = fp_bytes(&b);
@@ -64,6 +60,11 @@ pub fn name_parts_fp(parts: &[Part<'_>]) -> Fp {
         hint(fp, names::text(parts, true));
     }
     fp
+}
+
+/// That of the name whose parts have the fingerprint `fp` and whose object holds `hash`, another one than these parts make ([`Name::holding`]): another name to Lean.
+pub fn name_fp_holding(fp: Fp, hash: u64) -> Fp {
+    fp_bytes(&[&b"N\x05"[..], &fp.to_le_bytes(), &hash.to_le_bytes()].concat())
 }
 
 /// Keyed recording over lean-types handles, for ports on the safe API.

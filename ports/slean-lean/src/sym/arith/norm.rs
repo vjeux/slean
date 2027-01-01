@@ -414,7 +414,7 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     };
     lean_types::names::parts(decl_name, |parts| {
         let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
-        match (&texts?[..], args.len()) {
+        let its = match (&texts?[..], args.len()) {
             (["HAdd", "hAdd"] | ["HSub", "hSub"] | ["HMul", "hMul"] | ["HDiv", "hDiv"], 6) => {
                 homo(&args[0], &args[1], &args[2])
             }
@@ -442,7 +442,8 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
                 || is_cast_pushable(false, &args[2]))
             .then(|| args[0].clone()),
             _ => None,
-        }
+        };
+        its.filter(|_| lean_types::names::has_its_hash(decl_name, parts))
     })
 }
 

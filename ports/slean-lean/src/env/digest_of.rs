@@ -34,6 +34,7 @@ impl DigestOf {
     }
 
     pub fn name(&mut self, n: &Name) {
+        self.number(n.lean_hash());
         self.number(n.parts().len() as u64);
         for part in n.parts() {
             match part {

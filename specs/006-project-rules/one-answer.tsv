@@ -123,7 +123,6 @@ map	engines/slean-pack/src/cdn/mod.rs	1
 map	engines/slean-pack/src/form/behind.rs	1
 map	engines/slean-pack/src/form/read.rs	1
 map	engines/slean-pack/src/install.rs	2
-map	engines/slean-pages/src/memory.rs	1
 map	engines/slean-rt-core/src/alloc.rs	2
 map	engines/slean-rt-core/src/heap_sites.rs	1
 map	engines/slean-rt-core/src/rc_census.rs	1

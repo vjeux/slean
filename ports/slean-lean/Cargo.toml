@@ -46,6 +46,7 @@ smallvec = { workspace = true }
 nix = { workspace = true, features = ["signal"] }
 
 [dev-dependencies]
+libc = { workspace = true }
 slean-test-env = { path = "../../engines/slean-test-env" }
 slean-pack = { path = "../../engines/slean-pack", features = ["testing"] }
 slean-pages = { path = "../../engines/slean-pages", features = ["testing"] }

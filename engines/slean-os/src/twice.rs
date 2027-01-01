@@ -51,7 +51,7 @@ impl Twice {
     #[cfg(unix)]
     fn copied_to_a_file(&self, len: usize, used: usize) -> Option<Copied> {
         let copied = Copied {
-            file: new_file(),
+            file: new_file(c"slean-given"),
             at: 0,
             len,
             used,
@@ -89,15 +89,15 @@ impl Twice {
     /// `copied` was made of this. No other thread is there yet.
     #[cfg(unix)]
     pub unsafe fn is_copied(&mut self, copied: &Copied) -> bool {
-        use crate::pages::in_place;
+        use crate::pages::{Access, in_place};
         // SAFETY: mappings that take the place of this memory's, which the caller alone has.
         unsafe {
             if copied.file >= 0 {
                 let file = Some(copied.file);
-                return in_place(self.reads, copied.len, file, false)
-                    && in_place(self.writes, copied.len, file, true);
+                return in_place(self.reads, copied.len, file, Access::Reads)
+                    && in_place(self.writes, copied.len, file, Access::Writes);
             }
-            if !in_place(self.reads, copied.len, None, true) {
+            if !in_place(self.reads, copied.len, None, Access::Writes) {
                 return false;
             }
             core::ptr::copy_nonoverlapping(
@@ -151,14 +151,14 @@ pub fn twice(len: usize) -> Option<Twice> {
 #[cfg(unix)]
 unsafe fn of_the_system(len: usize) -> Option<Twice> {
     // SAFETY: a new file, which nobody else has.
-    unsafe { of_a_file(new_file(), len) }
+    unsafe { of_a_file(new_file(c"slean-given"), len) }
 }
 
-/// The descriptor of a new file in memory, which has nothing in it; below 0 where there's none.
+/// The descriptor of a new file in memory, which has nothing in it; below 0 where there's none. (Linux says what it's `called` among the process's mappings.)
 #[cfg(target_os = "linux")]
-pub(crate) fn new_file() -> libc::c_int {
+pub(crate) fn new_file(called: &core::ffi::CStr) -> libc::c_int {
     // (some systems refuse one that a program could be run from, and older ones don't know the word for that)
-    let made = |besides| crate::older_c::memfd_create(c"slean-given", libc::MFD_CLOEXEC | besides);
+    let made = |besides| crate::older_c::memfd_create(called, libc::MFD_CLOEXEC | besides);
     match made(libc::MFD_NOEXEC_SEAL) {
         -1 => made(0),
         file => file,
@@ -166,7 +166,7 @@ pub(crate) fn new_file() -> libc::c_int {
 }
 
 #[cfg(target_vendor = "apple")]
-pub(crate) fn new_file() -> libc::c_int {
+pub(crate) fn new_file(_: &core::ffi::CStr) -> libc::c_int {
     use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
     use std::io::Write as _;
     static NTH: AtomicU32 = AtomicU32::new(0);

@@ -1,7 +1,7 @@
 //! What Lean's objects are made of, for a constant that no store can hold (spec 014 FR98).
 //!
-//! A number below zero, a string that is no text or a variable past 2^32 has no place in a store ([`crate::names::Unfit`],
-//! [`crate::nbe_bridge`]'s `Reader::unsupported`): something else stands there, and no check goes by it. But a constant can
+//! A number below zero, a string that is no text, a variable past 2^32 or a term that says something else of itself than its parts make has no place in a store
+//! ([`crate::names::Unfit`], [`crate::nbe_bridge`]'s `Reader::unsupported`): something else stands there, and no check goes by it. But a constant can
 //! have one: added without a check, or written over since it got in. What stands for such a constant is taken of its objects,
 //! and is never what stands for one that a store holds.
 

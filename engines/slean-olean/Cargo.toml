@@ -11,6 +11,7 @@ doctest = false
 
 [dependencies]
 slean-base = { path = "../slean-base" }
+slean-os = { path = "../slean-os" }
 slean-term = { path = "../slean-term" }
 memmap2 = { workspace = true }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
@@ -32,7 +33,6 @@ libc = { workspace = true }
 nix = { workspace = true, features = ["signal", "time", "fs", "user"] }
 
 [target.'cfg(windows)'.dependencies]
-slean-os = { path = "../slean-os" }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
