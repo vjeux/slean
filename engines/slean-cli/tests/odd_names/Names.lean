@@ -17,8 +17,8 @@ def called : List Name := [.num `odd 5, .num `odd (asObject 5), holding (.num `o
 def callers : List Name := [`c0, `c1, `c2, `c3, `c4, `c5]
 open IR
 def fn (n : Name) (k : Nat) : Decl := .fdecl n #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object
-  (.vdecl ⟨2⟩ .object (.lit (.num k)) <| .vdecl ⟨3⟩ .object (.fap ``Nat.add #[.var ⟨1⟩, .var ⟨2⟩]) <| .dec ⟨1⟩ 1 true false <| .ret (.var ⟨3⟩)) { maxJp := 0, maxVar := 20 }
-def call (n f : Name) : Decl := .fdecl n #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object (.vdecl ⟨2⟩ .object (.fap f #[.var ⟨1⟩]) <| .ret (.var ⟨2⟩)) { maxJp := 0, maxVar := 20 }
+  (.vdecl ⟨2⟩ .object (.lit (.num k)) <| .vdecl ⟨3⟩ .object (.fap ``Nat.add #[.var ⟨1⟩, .var ⟨2⟩]) <| .dec ⟨1⟩ 1 true false <| .ret (.var ⟨3⟩)) (by first | exact {} | exact { maxJp := 0, maxVar := 20 })
+def call (n f : Name) : Decl := .fdecl n #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object (.vdecl ⟨2⟩ .object (.fap f #[.var ⟨1⟩]) <| .ret (.var ⟨2⟩)) (by first | exact {} | exact { maxJp := 0, maxVar := 20 })
 def loop (f : Nat → Nat) : Nat → Nat → Nat
   | 0, acc => acc
   | n + 1, acc => loop f n (f acc % 1000003)

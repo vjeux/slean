@@ -28,7 +28,7 @@ open IR in
 def body (k : Nat) : FnBody :=
   .vdecl ⟨2⟩ .object (.lit (.num k)) <| .vdecl ⟨3⟩ .object (.fap ``Nat.add #[.var ⟨1⟩, .var ⟨2⟩]) <| .dec ⟨1⟩ 1 true false <| .ret (.var ⟨3⟩)
 open IR in
-def fn (n : Name) (b : FnBody) : Decl := .fdecl n #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object b { maxJp := 0, maxVar := 40 }
+def fn (n : Name) (b : FnBody) : Decl := .fdecl n #[{ x := ⟨1⟩, borrow := false, ty := .object }] .object b (by first | exact {} | exact { maxJp := 0, maxVar := 40 })
 open IR in
 /-- The sum of what the first five give. -/
 unsafe def sum : FnBody := Id.run do
