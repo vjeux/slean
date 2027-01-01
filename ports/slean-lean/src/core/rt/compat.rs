@@ -237,26 +237,6 @@ pub fn env_ext_modify_state<T: Value>(
     )
 }
 
-/// `Core.instMonadOptionsCoreM.checkedOptions ctx` (>= v4.36) or `ctx.options` (<= v4.35)
-/// (spec 036 FR4).
-#[inline]
-pub fn core_ctx_checked_options(
-    ctx: &lean_types::lean::core_m::Context,
-) -> lean_types::lean::data::options::Options {
-    #[allow(unused_imports)]
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-
-    crate::env::core_m_ops::checked_options(ctx)
-}
-
-/// `Core.reportViolation` (>= v4.36) or identity (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn report_violation(
-    opts: lean_types::lean::data::options::Options,
-) -> lean_types::lean::data::options::Options {
-    crate::env::globals::core_report_violation(opts)
-}
-
 /// `Lean.PPContext.runMetaM` (owned `PPContext` in >= v4.36, `&PPContext` in <= v4.35; spec 036 FR4).
 #[inline]
 pub fn pp_context_run_meta_m<T: Value>(
@@ -264,25 +244,6 @@ pub fn pp_context_run_meta_m<T: Value>(
     x: Obj,
 ) -> Result<T, IoError> {
     ::lean_obj::retype_result(crate::meta::basic_misc::pp_context_run_meta_m(&ctx, x))
-}
-
-/// `Lean.LocalDeclKind.ofBinderName` (>= v4.36); in <= v4.35 mirrors
-/// `Lean/Elab/BindersUtil.lean` (`if binderName.isImplementationDetail then .implDetail else .default`,
-/// where `Name.isImplementationDetail` checks if the root string segment starts with `"__"`)
-/// (spec 036 FR4).
-#[inline]
-pub fn local_decl_kind_of_binder_name(binder_name: &Name) -> u8 {
-    crate::data::vocab::local_context::kind_of_binder_name(binder_name) as u8
-}
-
-/// `Core.Context.setOptions` (>= v4.36); in <= v4.35 updates `ctx.to_cold().with_options(opts)`
-/// (spec 036 FR4).
-#[inline]
-pub fn core_ctx_set_options(
-    ctx: lean_types::lean::core_m::Context,
-    opts: lean_types::lean::data::options::Options,
-) -> lean_types::lean::core_m::Context {
-    crate::env::core_m_ops::context_set_options(ctx, opts)
 }
 
 /// `Lean.PersistentEnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
