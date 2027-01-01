@@ -1,7 +1,8 @@
 import Lean
 /-! spec 001 FR5, spec 027 FR74: a `match` puts values into all of its branches and drops all but one. slean goes these steps with parts of terms that it doesn't make, and counts the terms that Lean
 makes: each is a heartbeat, or a `simp` that stock Lean ends at its limit goes on here (`tests/elab/3554.lean` of Lean's). Each question is asked for 40 variables, for which nobody has the answer yet. slean
-counts no more than stock Lean, as a proof that Lean accepts mustn't run out of heartbeats here, and not much less than it does now. (Where nobody counts these terms, 14 of the 22 are below.) -/
+counts no more than stock Lean, as a proof that Lean accepts mustn't run out of heartbeats here, and not much less than it does now. (Where nobody counts these terms, 14 of the 22 are below. On 4.37 a definition's value counts none, since `Meta` keeps
+some of its last unfoldings there: so these bounds are its own.) -/
 open Lean Meta Elab
 
 structure S where
@@ -64,17 +65,17 @@ run_meta do
     let pair (a b : Expr) := mkApp4 (mkConst ``Prod.mk [0, 0]) nat nat a b
     -- Of `whnf`, and of `whnfCore` of the definition's value: the least and the largest count of stock Lean 4.34.1 to 4.37.1, and how many hundredths of the least are enough here.
     let asks : List (String × (Nat × Nat × Nat) × (Nat × Nat × Nat) × (Expr → Expr)) := [
-      ("two branches, the first", (51, 14242, 14379), (63, 11873, 12260), fun x => mkApp2 (mkConst ``two) (mkApp (mkConst ``Option.none [0]) nat) x),
-      ("two branches, the second", (63, 18522, 19030), (68, 14862, 15287), fun x => mkApp2 (mkConst ``two) (some' x) x),
-      ("three branches, the first", (54, 17934, 18412), (66, 15751, 16195), fun x => mkApp2 (mkConst ``three) nil x),
-      ("three branches, the third", (59, 30171, 31443), (61, 25719, 26625), fun x => mkApp2 (mkConst ``three) (cons x (cons x nil)) x),
-      ("twenty branches, one without a field", (51, 71965, 73676), (74, 69064, 70661), fun x => mkApp2 (mkConst ``many) (mkConst ``Op.a3) x),
-      ("twenty branches, one with two", (59, 88753, 90305), (74, 72444, 74093), fun x => mkApp2 (mkConst ``many) (mkApp2 (mkConst ``Op.b1) x x) x),
-      ("a recursor", (56, 12451, 12794), (96, 10561, 11004), fun x => mkApp2 (mkConst ``byRec) (mkApp (mkConst ``Nat.succ) x) x),
-      ("a field of a match", (79, 28005, 34585), (87, 11938, 17700), fun x => mkProj ``S 3 (mkApp2 (mkConst ``two) (some' x) x)),
-      ("a recursion over a number", (58, 321383, 348501), (87, 2091, 2587), fun x => mkApp2 (mkConst ``down) (mkRawNatLit 30) x),
-      ("a pair in an option, two numbers", (41, 25525, 26357), (39, 22768, 23997), fun x => mkApp2 (mkConst ``third) (mkApp2 (mkConst ``Option.some [0]) (mkApp2 (mkConst ``Prod [0, 0]) nat nat) (pair (mkRawNatLit 3) (mkRawNatLit 2))) x),
-      ("one in the other", (58, 46247, 51982), (38, 37408, 44799), fun x => mkApp2 (mkConst ``nested) (some' x) x)]
+      ("two branches, the first", (36, 14242, 14379), (63, 11873, 12260), fun x => mkApp2 (mkConst ``two) (mkApp (mkConst ``Option.none [0]) nat) x),
+      ("two branches, the second", (48, 18522, 19030), (67, 14862, 15287), fun x => mkApp2 (mkConst ``two) (some' x) x),
+      ("three branches, the first", (36, 17934, 18412), (65, 15751, 16195), fun x => mkApp2 (mkConst ``three) nil x),
+      ("three branches, the third", (44, 30171, 31443), (63, 25719, 26625), fun x => mkApp2 (mkConst ``three) (cons x (cons x nil)) x),
+      ("twenty branches, one without a field", (9, 71965, 73676), (74, 69064, 70661), fun x => mkApp2 (mkConst ``many) (mkConst ``Op.a3) x),
+      ("twenty branches, one with two", (23, 88753, 90305), (77, 72444, 74093), fun x => mkApp2 (mkConst ``many) (mkApp2 (mkConst ``Op.b1) x x) x),
+      ("a recursor", (66, 12451, 12794), (94, 10561, 11004), fun x => mkApp2 (mkConst ``byRec) (mkApp (mkConst ``Nat.succ) x) x),
+      ("a field of a match", (62, 28005, 34585), (62, 11938, 17700), fun x => mkProj ``S 3 (mkApp2 (mkConst ``two) (some' x) x)),
+      ("a recursion over a number", (58, 321383, 348501), (73, 2091, 2587), fun x => mkApp2 (mkConst ``down) (mkRawNatLit 30) x),
+      ("a pair in an option, two numbers", (44, 25525, 26357), (46, 22768, 23997), fun x => mkApp2 (mkConst ``third) (mkApp2 (mkConst ``Option.some [0]) (mkApp2 (mkConst ``Prod [0, 0]) nat nat) (pair (mkRawNatLit 3) (mkRawNatLit 2))) x),
+      ("one in the other", (56, 46247, 51982), (71, 37408, 44799), fun x => mkApp2 (mkConst ``nested) (some' x) x)]
     let ask (what : String) : Nat × Nat × Nat → (Expr → MetaM Unit) → MetaM Unit := fun (enough, least, most) f => do
       let n ← beats (xs.forM f)
       let says := if n * 100 < least * enough then s!"{n}, too few" else if n * 100 > most * 101 then s!"{n}, too many" else "right"
