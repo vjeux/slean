@@ -2372,7 +2372,7 @@ mod tests {
                 "-Wl,-export_dynamic"
             ]
         );
-        assert!(pure_rust_link_flags(Linker::LldMingw).is_empty());
+        assert_eq!(pure_rust_link_flags(Linker::LldMingw), ["-Wl,--build-id"]);
         let tmp = std::env::temp_dir().join(format!("slean-pure-rust-args-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let args = Args::parse(std::iter::empty(), &[]).unwrap();

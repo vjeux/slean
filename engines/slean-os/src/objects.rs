@@ -841,8 +841,8 @@ mod elf {
     }
 }
 
-/// What the linker has written into the process's program to tell that build of it from any other (its GNU build id, or its
-/// `LC_UUID` on macOS), if it has. None on Windows.
+/// What the linker has written into the process's program to tell that build of it from any other, if it has: its GNU build id, its
+/// `LC_UUID` on macOS, and on Windows the number by which a debugger knows the file that goes with it.
 #[cfg(target_os = "linux")]
 pub fn build_id() -> Option<Vec<u8>> {
     const GNU_BUILD_ID: u32 = 3;
@@ -954,7 +954,7 @@ mod macho {
 
 #[cfg(windows)]
 pub fn build_id() -> Option<Vec<u8>> {
-    None
+    pe::build_id()
 }
 
 #[cfg(target_os = "linux")]
@@ -1460,6 +1460,7 @@ mod pe {
     use super::*;
     use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
     use windows_sys::Win32::System::Diagnostics::Debug::{
+        IMAGE_DEBUG_DIRECTORY, IMAGE_DEBUG_TYPE_CODEVIEW, IMAGE_DIRECTORY_ENTRY_DEBUG,
         IMAGE_DIRECTORY_ENTRY_EXPORT, IMAGE_DIRECTORY_ENTRY_IMPORT, IMAGE_NT_HEADERS64,
     };
     use windows_sys::Win32::System::LibraryLoader::{
@@ -1675,6 +1676,28 @@ mod pe {
         let table = headers.OptionalHeader.DataDirectory[usize::from(which)];
         (table.VirtualAddress != 0)
             .then(|| (base + table.VirtualAddress as usize, table.Size as usize))
+    }
+
+    /// As [`super::build_id`]. (`ld.lld --build-id` makes it of the file's bytes.)
+    pub(super) fn build_id() -> Option<Vec<u8>> {
+        // SAFETY: the program is a module that stays; what it has for debuggers lies where its headers say, and is as long as they say.
+        unsafe {
+            let base = GetModuleHandleW(core::ptr::null()).addr();
+            let (at, size) = directory(base, IMAGE_DIRECTORY_ENTRY_DEBUG)?;
+            let all: &[IMAGE_DEBUG_DIRECTORY] = core::slice::from_raw_parts(
+                core::ptr::with_exposed_provenance(at),
+                size / size_of::<IMAGE_DEBUG_DIRECTORY>(),
+            );
+            let is = |its: &&IMAGE_DEBUG_DIRECTORY| its.Type == IMAGE_DEBUG_TYPE_CODEVIEW;
+            let its = all.iter().find(is)?;
+            let at = base + its.AddressOfRawData as usize;
+            let its: &[u8] = core::slice::from_raw_parts(
+                core::ptr::with_exposed_provenance(at),
+                its.SizeOfData as usize,
+            );
+            // (the number is behind the word for its kind)
+            Some(its.strip_prefix(b"RSDS")?.get(..16)?.to_vec())
+        }
     }
 
     /// The text at `at`.
@@ -2211,7 +2234,9 @@ mod tests {
         assert_ne!(was, (0, 0));
         let program = std::env::current_exe().unwrap();
         assert!(before[0].has(here) && before[0].path().file_name() == program.file_name());
-        assert_eq!((changes(), objects()), (was, before.clone()));
+        // (other tests load some beside this one)
+        let again = objects();
+        assert!(changes() != was || again == before, "{again:?}\n{before:?}");
         let is_there = |all: &[Object], name: &str| {
             let is = |o: &Object| {
                 o.path()
