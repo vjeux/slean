@@ -7,7 +7,10 @@ each had asked. A command that's there again, and asked for nothing that's other
 **`is_clean`: what comes of such a build is what a build from nothing makes: the environment behind each command, and what each says. And what it keeps of its commands is what a build from
 nothing would keep.** So the next build goes on from there as from a clean one, and so does each one after that (`after_any_edits`).
 
-What's otherwise is a set of keys that only grows (`changed`). A key is a constant, what a table says of one name, or a table as a whole. It gets into the set in five ways, and the proof needs each:
+What's otherwise is a set of keys that only grows (`changed`). A key is a constant, what a table says of one name, a table as a whole, or what's kept of a type class question. Of that last one it's the answers, which of them
+still hold, and which constants are older than each: a call that changes something of a constant spoils the answers that are younger than it, so it goes by what's there of the very key that it changes (`Way.alone`), and by when that constant came. For that, who makes such a
+call has asked for the constant, and where it came elsewhere all questions count as otherwise behind an old command's (`Was::spoils_others`; `Way.byTable`). Until Jan 1, 2027 the code had the answers alone there. A key gets into
+the set in five ways, and the proof needs each:
 
 * what ran in the place of old commands left something else there than the old commands' calls do, made again on the same environment;
 * a call that changes a table by all that's in it (a program's function) had another table before it: then every key of that table (`Way.byTable`);
@@ -108,10 +111,12 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: when that's asked | `ports/slean-reuse/src/given.rs` `Was::catches_up` | `7a2a250c` |
 | `Build.early`: that it asked for nothing that's otherwise (`fine`, `line`), and `untold` | `ports/slean-reuse/src/given.rs` `Was::would_be_given` | `cdff6f96` |
 | the same: whether the kernel had to say what comes of a declaration | `ports/slean-reuse/src/journal/again.rs` `goes_by_the_kernel` | `368ff836` |
-| the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `3187cee1` |
-| the same: beside what ran | `ports/slean-reuse/src/lean.rs` `changes` | `e9a3f56e` |
+| the same: what's otherwise then (`more`) | `ports/slean-reuse/src/given.rs` `Was::compare` | `bbcea6a7` |
+| the same: beside what ran | `ports/slean-reuse/src/lean.rs` `changes` | `beeb0096` |
+| the same: an old command that spoils other answers now than it did | `ports/slean-reuse/src/given.rs` `Was::spoils_others` | `022c3b67` |
+| the same: the answers that are kept of type class questions, and whether they still hold | `ports/slean-reuse/src/answers.rs` `answers_changed` | `37fd9b66` |
 | `changed` only grows: a constant counts as a branch's alone only while it was that each time | `ports/slean-reuse/src/fast.rs` `Changed::add` | `f1c303ad` |
-| `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `6f51f9b9` |
+| `Build.same`, `Free`: whether an old command's calls do what they did | `ports/slean-reuse/src/given.rs` `Was::would_do_the_same` | `60bc851b` |
 | the same: whether what ran made the very calls (`calls`) | `ports/slean-reuse/src/given.rs` `Was::did_the_same` | `9524a438` |
 | `Rec.of`: what's kept of each command, of one that ran what it asked this time | `ports/slean-reuse/src/given.rs` `commands` | `730cdd1a` |
 | the same: of each of its linters what that one did as it ran last, by its frame, for two can have one name | `ports/slean-reuse/src/given.rs` `Stash::ran_last` | `ba85905e` |

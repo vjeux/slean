@@ -528,6 +528,7 @@ pub fn changes(
     changed.branches = compared.branches;
     changed.const_set |= compared.reordered;
     changed.realized = super::left::kept_otherwise(before.env(), [oenv, nenv]);
+    changed.answers = super::answers::answers_changed(before.env(), [oenv, nenv]);
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
     Ok(Effects {
         changed,

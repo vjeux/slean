@@ -1070,6 +1070,11 @@ struct Numbers {
     all: [[Nat; 2]; 3],
 }
 
+/// Whether the generators of names go on behind edited commands as they did, but for their numbers: by the states before these commands, and behind them as it was and is now.
+pub(crate) fn names_go_on(states: [&CmdState; 3]) -> bool {
+    Numbers::new(states).is_some()
+}
+
 impl Numbers {
     /// By the states before the edited commands, and behind them as it was and is now. `None`: a program among these has given a generator other names, or
     /// has set it back.

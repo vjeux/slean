@@ -16,7 +16,6 @@
 //! has its turn at once ([`nobody_goes_on`]). Where one came too early by that, or one of those that run at once uses a cell that any writes, the run ends, and the module's is made once more ([`ends_now`],
 //! [`begins_anew`]).
 
-use crate::answers::answers_changed;
 use crate::cells::{Cells, has_no_name};
 use crate::fast::{self, Changed};
 use crate::file::{Beyond, Command, Commands, Content, Extent, Linter, Stand, Use, parsed_as};
@@ -1099,13 +1098,24 @@ impl Was {
             .collect()
     }
 
+    /// Whether the old command `c` noted a change of a constant that the edits above have put elsewhere, in a file whose constants are in `env`. That spoils the type class answers which are younger than the
+    /// constant, and which ones those were nobody can say by what's there now.
+    fn spoils_others(&self, c: &Command, env: &LeanEnvironment) -> bool {
+        let is_elsewhere = |name: &Name| {
+            let first = self.changed.consts.get(&slean_record::keyed::name_fp(name));
+            first == Some(&slean_record::ConstPart::Exists)
+        };
+        journal::note_a_change(c.steps.get(), env, &is_elsewhere) != Ok(false)
+    }
+
     /// Whether the steps of the old command `c`, taken once more by one that runs, do what they did, in a file whose constants are in `env`. They don't where a table was otherwise before one that goes by all that's
-    /// in it, or where one runs code of the file's own, and something that the command had asked for is otherwise: that code, maybe, or what it calls.
+    /// in it, or where one runs code of the file's own, and something that the command had asked for is otherwise: that code, maybe, or what it calls; or where they spoil other answers ([`Was::spoils_others`]).
     fn would_do_the_same(&self, c: &Command, env: &LeanEnvironment) -> bool {
         let asked_for_no_other =
             || fast::conflict_of_part(&c.read, &self.changed, |_| false).is_none();
         c.is_told
             && self.otherwise_for(c).is_empty()
+            && !self.spoils_others(c, env)
             && (journal::run_own_code(c.steps.get(), env) == Ok(false) || asked_for_no_other())
     }
 
@@ -1425,6 +1435,7 @@ impl Was {
         // (something is worked out of a constant once, by whoever asks first: here the old ones ask, and what the run has got meanwhile is nothing to them)
         let mut env = slean_lean::env::environment::own_realizations(without(before.env().clone()));
         let (mut others, mut whole) = (Vec::new(), Vec::new());
+        let mut spoils_others = false;
         for c in &self.of.all[first.from..to] {
             if !c.is_told {
                 return Err("nobody can say what a command did".into());
@@ -1434,6 +1445,7 @@ impl Was {
             others.extend(its.constants);
             whole.extend(its.tables);
             whole.extend(self.otherwise_for(c));
+            spoils_others |= self.spoils_others(c, &env);
         }
         // (all else that they left is compared for each command that's to be given back)
         let env = slean_lean::env::environment::set_exporting(env, now.env().is_exporting());
@@ -1463,8 +1475,10 @@ impl Was {
             self.changed.extension(ext, None);
             self.changed.own_exts.insert(ext, None);
         }
-        let answers = answers_changed([was.env(), now.env()]);
-        self.changed.answers.extend(answers);
+        if spoils_others {
+            let all = crate::answers::kept_questions(now.env());
+            self.changed.answers.extend(all);
+        }
         Ok(())
     }
 

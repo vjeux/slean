@@ -531,6 +531,21 @@ pub(crate) fn a_program_was_first(steps: &Obj, env: &LeanEnvironment) -> Done<bo
     })
 }
 
+/// Whether one of `steps` notes a change of a constant (`Environment.logDeclChange`) that `is_one` says yes to, in a file whose constants are in `env`.
+pub(crate) fn note_a_change(
+    steps: &Obj,
+    env: &LeanEnvironment,
+    is_one: &dyn Fn(&Name) -> bool,
+) -> Done<bool> {
+    any_step(steps, &|kind, step| {
+        let Some(name) = step.get(2).filter(|_| kind == Kind::LogChange) else {
+            return Ok(false);
+        };
+        let name = Whole::new().of(name, env)?;
+        Ok(is_one(Name::cast_ref(&name)))
+    })
+}
+
 /// Whether one of `steps` runs code of the file's own, whose constants are in `env`. They say which by its name: two that say the same can do different things.
 pub(crate) fn run_own_code(steps: &Obj, env: &LeanEnvironment) -> Done<bool> {
     any_step(steps, &|kind, step| {

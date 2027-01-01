@@ -259,7 +259,7 @@ pub mod cache {
     }
 
     /// `validEnvDeps env deps`.
-    fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
+    pub fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
         (*deps.base_tracked_gen() == lean::environment_tracked_gen(env)
             && deps.base_change_log_pos() == env.decl_change_log().size())
             || (deps

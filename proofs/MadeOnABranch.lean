@@ -34,7 +34,7 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
 | `Fine` | `ports/slean-reuse/src/fast.rs` `conflicts` | `87c9f805` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `e9a3f56e` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `beeb0096` |
 | the same: a map by names is what's under each of them, whatever tree has them | `ports/slean-reuse/src/lean.rs` `same_by_name` | `f221d1a3` |
 | `Known.and` | `ports/slean-reuse/src/fast.rs` `Changed::add` | `f1c303ad` |
 | `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `680672de` |

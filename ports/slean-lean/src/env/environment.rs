@@ -1887,6 +1887,10 @@ pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
 /// `Environment.logDeclChange env declName`.
 #[lean_obj::lean_export("Lean.Environment.logDeclChange")]
 pub fn log_decl_change(env: LeanEnvironment, n: Name) -> LeanEnvironment {
+    // (which of the answers that are kept it spoils goes by when the constant came, if there's one: spec 043 FR6)
+    if slean_record::active() && !imported(&env, &n) {
+        slean_record::record_own(keyed::name_fp(&n), ConstPart::Exists);
+    }
     match journal::Before::of(&env) {
         Some(before) => before.logged(decl_changed(env, n.clone()), n),
         None => decl_changed(env, n),
