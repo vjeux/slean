@@ -401,6 +401,7 @@ impl Kept {
     fn begin() -> Option<Kept> {
         let file = std::path::PathBuf::from(slean_base::env::SLEAN_INTERNAL_COMMANDS.get()?);
         slean_rt::observe::set_looks_hook(looks);
+        slean_rt::observe::set_again_hook(says_it_again);
         // (what it's there to write is nothing outside: Lake's `lean` knows that already)
         slean_rt::runs::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
         let was = match has_nothing_else(&file) {
@@ -879,6 +880,14 @@ fn looks() {
     });
     if has_order {
         ends_now("something of it takes its time, and may go by what a linter further down does");
+    }
+}
+
+/// What an old command did is being done again, in its place or beside the file, and is about to say something, or to reach something outside Lean ([`slean_rt::observe::makes_again`]). Where that command said it, it runs each time: so it's
+/// something else that says it now, a thunk that nobody has asked before, or a table's function that finds what the edit has put there. Nobody knows whose word that would be in a build from nothing: so the run ends, and is made once more.
+fn says_it_again() {
+    if told(|told| told.gives && !told.is_through) {
+        ends_now("what a command did says something, done again");
     }
 }
 

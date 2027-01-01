@@ -728,13 +728,15 @@ pub(crate) fn with_eqn_thms(held: &mut [Obj], s: Obj) -> Obj {
         match prev {
             Some(prev) => {
                 if prev != *d {
-                    let msg = format!(
-                        "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
-                        eq_thm, prev
-                    );
-                    m = lean_types::externs::init::prelude::panic_core(
-                        &lean_types::init::prelude::Inhabited::mk(m.clone()),
-                        lean_obj::LString::new(&msg),
+                    let msg =
+                        format!("equation theorem `{eq_thm}` is already registered for `{prev}`");
+                    m = crate::data::panic::unless_compared(
+                        m.clone(),
+                        "Lean.Meta.Eqns",
+                        "_private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms",
+                        227,
+                        10,
+                        &msg,
                     );
                 }
             }

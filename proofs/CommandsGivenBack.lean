@@ -65,8 +65,8 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: in which tables an edit is told by names | `ports/slean-lean/src/reuse/kept.rs` `is_told_by_name` | `855190af` |
 | `Way.own`: whether a call runs code of the file's own | `ports/slean-reuse/src/journal/plain.rs` `has_own_code` | `97940063` |
 | the same: whether one of a command's calls does, those of its branches among them | `ports/slean-reuse/src/journal/again.rs` `run_own_code` | `6baabf96` |
-| `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Again::one` | `07b00782` |
-| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `a596e24a` |
+| `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Steps::one` | `07b00782` |
+| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `c876b065` |
 | `spoilt`: by a table that was otherwise before (`at_once`) | `ports/slean-reuse/src/given.rs` `Was::otherwise_for` | `a073b435` |
 | what the initializers asked outside Lean | `ports/slean-reuse/src/given.rs` `outside` | `e1265478` |
 | what a run is given beside its commands: another one gives nothing back | `ports/slean-reuse/src/given.rs` `over` | `e23513ca` |

@@ -327,12 +327,6 @@ fn print_backtrace(force_stderr: bool) {
 }
 
 fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
-    if crate::panics::is_unheard() {
-        // (what was computed by it says it to whoever computes it himself)
-        slean_base::step::spoils("a panic's message");
-        crate::panics::says();
-        return;
-    }
     if should_abort_on_panic() || EXIT_ON_PANIC.load(Ordering::Relaxed) {
         crate::reporting::before_the_end();
     }

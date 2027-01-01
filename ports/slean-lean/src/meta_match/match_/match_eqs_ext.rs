@@ -131,7 +131,7 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
                     .all(|(a, b)| a == b);
             if !same {
                 let msg = format!("match equations for `{}` are already registered", n);
-                lean_panic(
+                crate::data::panic::unless_compared(
                     map,
                     "Lean.Meta.Match.MatchEqsExt",
                     "Lean.Meta.Match.registerMatchEqns",
