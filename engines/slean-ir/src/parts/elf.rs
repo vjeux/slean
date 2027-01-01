@@ -259,6 +259,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8], of: System) -> Result<Object<
             Some(kind) => Some(Section {
                 kind,
                 align: h.align.max(1),
+                lead: 0,
                 size: h.size,
                 bytes: Cow::Borrowed(match h.sort {
                     SHT_NOBITS => &[],
@@ -380,34 +381,6 @@ pub(super) fn bound(name: &[u8]) -> Option<To> {
 const UNWINDING: usize = SECTIONS.len() + 1;
 
 impl take::Object<'_> {
-    /// `.eh_frame` and its relocations.
-    fn unwinding(&self) -> (Vec<u8>, Vec<Relocation>) {
-        let (mut bytes, mut relocations) = (Vec::new(), Vec::new());
-        let mut commons = vec![None; self.index.commons.len()];
-        let mut put = |id: Option<usize>, u: &Unwinding| {
-            let at = bytes.len();
-            let len = 4 + u.bytes.len() as u32;
-            bytes.extend_from_slice(&len.to_le_bytes());
-            // (a function's record says how far before it the common one is)
-            let back = id.map_or(0, |common| (at + 4 - common) as u32);
-            bytes.extend_from_slice(&back.to_le_bytes());
-            bytes.extend_from_slice(&u.bytes);
-            let of = |r: &Ref| {
-                let at = at as u64 + 8 + u64::from(r.at);
-                self.index.relocation(at, r, self.places)
-            };
-            relocations.extend(u.refs.iter().map(of));
-            at
-        };
-        for (_, u) in self.read.iter().flat_map(|t| &t.unwinding) {
-            let common = &mut commons[u.common as usize];
-            let common =
-                *common.get_or_insert_with(|| put(None, &self.index.commons[u.common as usize]));
-            put(Some(common), u);
-        }
-        (bytes, relocations)
-    }
-
     pub(super) fn write_elf(&self, file: std::fs::File) -> std::io::Result<()> {
         let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
         let (unwinding, its_relocations) = self.unwinding();
@@ -454,7 +427,7 @@ impl take::Object<'_> {
         let all = (0..SECTIONS.len()).flat_map(relocations);
         let mut threads: FxMap<(u16, u64), u32> = FxMap::default();
         for r in all {
-            if let take::Symbol::Thread(kind, at) = r.to {
+            if let take::Symbol::At(kind, at) = r.to {
                 let known = threads.entry((section(kind), at));
                 known.or_insert_with(|| put(b"", info(STB_LOCAL, STT_TLS), section(kind), at, 0));
             }
@@ -490,7 +463,7 @@ impl take::Object<'_> {
                     (u32::from(section(kind)), r.plus + size)
                 }
                 take::Symbol::Name(n) => (others[&n], r.plus),
-                take::Symbol::Thread(kind, at) => (threads[&(section(kind), at)], r.plus),
+                take::Symbol::At(kind, at) => (threads[&(section(kind), at)], r.plus),
             };
             let mut bytes = [0; 24];
             bytes[..8].copy_from_slice(&r.at.to_le_bytes());

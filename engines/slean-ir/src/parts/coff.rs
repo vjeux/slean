@@ -5,7 +5,7 @@
 
 use super::elf::{R_X86_64_64, R_X86_64_DTPOFF32, R_X86_64_PC32};
 use super::make::{File, Object, Raw, Section, Symbol};
-use super::take;
+use super::take::{self, Relocation};
 use super::*;
 use crate::code::{FxMap, FxSet};
 use std::borrow::Cow;
@@ -201,6 +201,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8]) -> Result<Object<'a>, String>
                 0 => 16,
                 n => 1 << (n - 1),
             },
+            lead: 0,
             size: size.into(),
             bytes,
             merges: false,
@@ -388,6 +389,7 @@ fn entries_apart(sections: &mut Vec<Option<Section<'_>>>, symbols: &mut [Symbol<
             Some(Section {
                 kind: Kind::Exports,
                 align: 8,
+                lead: 0,
                 size: 8,
                 bytes: Cow::Borrowed(&[0; 8]),
                 merges: false,
@@ -518,6 +520,7 @@ impl Object<'_> {
         self.sections.push(Some(Section {
             kind,
             align,
+            lead: 0,
             size: bytes.len() as u64,
             bytes: Cow::Owned(bytes),
             merges: false,
@@ -535,14 +538,18 @@ impl Object<'_> {
     }
 }
 
-/// Writes into `bytes`, where a reference of the sort `how` is, what's added to what it's to.
-pub(super) fn add(how: u32, plus: i64, bytes: &mut [u8]) -> Result<(), String> {
-    if how == R_X86_64_64 {
-        bytes[..8].copy_from_slice(&plus.to_le_bytes());
+/// Writes into `bytes`, where the reference `r` is, what's added to what it's to.
+pub(super) fn add(r: &Relocation, bytes: &mut [u8]) -> Result<(), String> {
+    if r.how == R_X86_64_64 {
+        bytes[..8].copy_from_slice(&r.plus.to_le_bytes());
         return Ok(());
     }
     // (from the end of the four bytes)
-    let plus = if how == R_X86_64_PC32 { plus + 4 } else { plus };
+    let plus = if r.how == R_X86_64_PC32 {
+        r.plus + 4
+    } else {
+        r.plus
+    };
     let plus = i32::try_from(plus).map_err(|_| "a program of 2 GB")?;
     bytes[..4].copy_from_slice(&plus.to_le_bytes());
     Ok(())
@@ -693,7 +700,7 @@ impl take::Object<'_> {
                 let symbol = match r.to {
                     take::Symbol::Section(kind) => number[kind as usize],
                     take::Symbol::Name(n) => others[&n],
-                    take::Symbol::End(_) | take::Symbol::Thread(..) => {
+                    take::Symbol::End(_) | take::Symbol::At(..) => {
                         return Err(std::io::Error::other("a reference that only Linux has"));
                     }
                 };

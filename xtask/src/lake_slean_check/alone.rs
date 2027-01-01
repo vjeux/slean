@@ -1,6 +1,6 @@
 //! Step 170 (spec 035 FR51): a program that slean links runs on a machine that has no Lean, as stock Lean's does. Each program here reaches
 //! something of Lean's in another way; it's copied alone into a box, a file system with nothing but the C library, and says there what
-//! stock Lean's says. Windows has no such box: there it's in an empty directory, and nothing that it's given names a toolchain.
+//! stock Lean's says. Windows and macOS have no such box: there it's in an empty directory, and nothing that it's given names a toolchain.
 
 use super::write;
 use slean_oracle::toolchain::users_command;
@@ -256,6 +256,7 @@ impl OneBox {
             .current_dir(&self.root)
             .env_clear()
             .env("LEAN_BACKTRACE", "0");
+        // (Windows' own libraries)
         if let Some(system) = std::env::var_os("SystemRoot") {
             run.env("PATH", Path::new(&system).join("System32"))
                 .env("SystemRoot", system);
@@ -385,10 +386,13 @@ pub(super) fn wrong(
         .filter(|(a, b)| a != b)
         .map(|(a, b)| format!("{b}\nstock Lean:\n{a}"))
         .collect();
-    // (positive control: a program that isn't alone doesn't start there. On Windows that's official Lean's own.)
-    let another = match cfg!(windows) {
-        true => crate::util::lean_sysroot()?.join("bin").join("lean.exe"),
-        false => std::env::current_exe().map_err(|e| e.to_string())?,
+    // (positive control: a program that isn't alone doesn't start there. Elsewhere than on Linux that's official Lean's own.)
+    let another = match cfg!(target_os = "linux") {
+        true => std::env::current_exe().map_err(|e| e.to_string())?,
+        false => {
+            let bin = crate::util::lean_sysroot()?.join("bin");
+            bin.join(format!("lean{}", std::env::consts::EXE_SUFFIX))
+        }
     };
     let ran = one_box.run(&another, &["--version"])?;
     if ["exit status: 0", "exit code: 0\n"]

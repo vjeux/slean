@@ -236,6 +236,7 @@ fn linked(name: &str, files: &[Vec<u8>], given: &[&str], wanted: &[&str]) -> Res
         instead: &[("its_set_up", "set_up")],
         nothing: (&[], "nothing"),
         outside: &[],
+        named: &[],
         level: 1,
     };
     make::make(&library, &dir.0.join(FILE))?;

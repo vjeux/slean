@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
-#[cfg(any(target_os = "linux", windows))]
 mod alone;
 mod another_lean;
 mod another_slean;
@@ -8315,15 +8314,14 @@ fn step_177(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux or Windows
-/// that was built where the C++ library is an archive.
+/// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one that was built where
+/// the C++ library is an archive, or for macOS.
 fn has_parts(sysroot: &str) -> bool {
     let lib = Path::new(sysroot).join("lib/lean");
     lib.join(slean_ir::parts::FILE).is_file()
 }
 
 /// Step 170 of [`run`].
-#[cfg(any(target_os = "linux", windows))]
 fn step_170(check: &Check) -> Result<(), String> {
     // 170. Programs that import Lean, each alone in a box without a toolchain (spec 035 FR51): see [`alone`].
     if !has_parts(&check.sysroot) {
@@ -9106,7 +9104,6 @@ const STEPS: &[Step] = &[
     (168, step_168),
     #[cfg(target_os = "linux")]
     (169, step_169),
-    #[cfg(any(target_os = "linux", windows))]
     (170, step_170),
     (171, step_171),
     (179, step_179),
