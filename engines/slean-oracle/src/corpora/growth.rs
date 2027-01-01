@@ -575,16 +575,7 @@ pub type Known = [(&'static str, &'static str)];
 
 /// Those there are: they don't make the check red, but another one that's wrong does, and so does one of these that isn't any more, until
 /// its line goes (spec 040 FR121).
-pub const KNOWN: &Known = &[
-    (
-        "writes-to-a-state-20000.lean",
-        "6.0 s of processor time for the reference's 0.5 (Dec 31, 2026), and no step back: the first write to a state makes those of all extensions, on every thread. By the clock 0.68 s with 1.30.0, 0.76 with 1.29.0, 0.87 with official Lean; of processor time 16.9, 17.0 and 0.9 s",
-    ),
-    (
-        "writes-to-a-state-40000.lean",
-        "as the smaller one: what it takes is the first write's",
-    ),
-];
+pub const KNOWN: &Known = &[];
 
 /// What `wrong` says once the files of `of` ([`KNOWN`]) are taken out: what's wrong besides them, and the known ones that were measured
 /// and aren't wrong any more (`measured`: the ids that have a time).

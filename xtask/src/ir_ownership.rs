@@ -86,7 +86,7 @@ const BUGS: [(&str, &str, &str); 10] = [
 const REFUSED: [(&str, [usize; 9]); 3] = [
     ("lib", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
     // (loops: with larger callees' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's.)
-    ("exe", [0, 0, 0, 10, 0, 1, 0, 0, 0]),
+    ("exe", [0, 0, 0, 9, 0, 1, 0, 0, 0]),
     ("told", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
 ];
 
