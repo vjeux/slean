@@ -446,6 +446,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "What each `grind` did with its hypotheses (spec 027 FR75): `taken over`, `made and kept`, or why neither: a start that nothing is kept of, one that isn't the last one's, a step that did something else beside.",
     ),
     e(
+        "codes-for-all",
+        "In `slean check`, each function of an import whose code a file found for all files that begin with it, once (spec 015 FR36): `found for all files: <function>`. What was found before the first file isn't here",
+    ),
+    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend. And where something that an import may evaluate can't be read ahead of it (spec 015 FR128).",
     ),

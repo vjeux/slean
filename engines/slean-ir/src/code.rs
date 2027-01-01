@@ -155,6 +155,14 @@ impl<H, V: Clone> ByImports<H, V> {
         &self.set(key, || h).0
     }
 
+    /// `f` with what each set of imports holds and the answers recorded for it, which are gone from here then.
+    pub fn hand_over(&mut self, mut f: impl FnMut(&H, FxMap<(FnId, bool), V>)) {
+        // order: each goes by itself
+        for (h, answers) in self.sets.current().values_mut() {
+            f(h, std::mem::take(answers));
+        }
+    }
+
     /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
     /// imports not yet recorded.
     pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {

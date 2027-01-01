@@ -313,7 +313,14 @@ struct Imports {
     kept: slean_base::sync::Mutex<Option<Arc<Users>>>,
     /// spec 012 FR8: whether a function is Lean's own here, of those that were asked for ([`LeanEnv::has_leans`]).
     has_leans: RwLock<FxMap<FnId, bool>>,
+    /// spec 015 FR36: the codes of these imports' functions that the process or one of its sessions has found, where several sessions have the one import
+    /// ([`slean_ir_know_imports`]). (A code can hold objects that lie in the imports' regions.)
+    codes_found: OnceLock<slean_rt::containers::regions::Kept<Box<CodesFound>>>,
 }
+
+/// The codes of some imports' functions, or of their boxed versions, that somebody has found. What nobody finds isn't here, nor what's the file's own or its
+/// session's: that can be another thing in another file.
+type CodesFound = Shares<(FnId, bool), Arc<Code>>;
 
 /// spec 003 FR25: what the code of the libraries that this process has gets by the names in C that a declaration can have.
 struct NamesOfLibraries {
@@ -1671,6 +1678,7 @@ impl<O: Objects> LeanEnv<O> {
             names: Default::default(),
             kept: Default::default(),
             has_leans: Default::default(),
+            codes_found: OnceLock::new(),
         }
     }
 
@@ -1983,13 +1991,21 @@ impl<O: Objects> LeanEnv<O> {
             return find();
         };
         let known = its.codes.read().unwrap().get(&(f, boxed)).cloned();
-        known.unwrap_or_else(|| {
+        let code = known.unwrap_or_else(|| {
             slean_base::mem::for_the_process(|| {
                 let code = find();
                 let mut codes = its.codes.write().unwrap();
                 codes.entry((f, boxed)).or_insert(code).clone()
             })
-        })
+        });
+        // (this one is the process's, whoever asks)
+        let for_all = || self.imports().codes_found.get()?.current();
+        if let (Some(code), Some(codes)) = (&code, for_all())
+            && codes.insert((f, boxed), code.clone()).is_none()
+        {
+            slean_base::logln!("codes-for-all", "found for all files: {}", code.name);
+        }
+        code
     }
 
     /// The code of the function `f` (or of `f._boxed`) that the imported module `m` has, read from its declaration.
@@ -2062,16 +2078,26 @@ impl<O: Objects> LeanEnv<O> {
     /// imports found ([`Found`], spec 015 FR36).
     fn found(&self, f: FnId, boxed: bool) -> Found {
         self.known(f, boxed).unwrap_or_else(|| {
-            let found = self.finds(f, boxed);
+            // (whoever asks first pays no heartbeats for it, else a file's count went by who came before)
+            let found = abi::without_heartbeats(|| self.finds(f, boxed));
             self.note_found([(f, boxed, found.clone())]);
             found
         })
     }
 
-    /// [`LeanEnv::found`], if somebody has found it.
+    /// [`LeanEnv::found`], if somebody has found it: before the process had sessions, or in this one.
     fn known(&self, f: FnId, boxed: bool) -> Option<Found> {
+        if let Some(code) = self.found_for_all(f, boxed) {
+            return Some(Found::Imported(Some(code)));
+        }
         let at = self.env().base().private().header().as_obj().addr();
         FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(at, f, boxed))
+    }
+
+    /// The code of `f` (or of `f._boxed`), if some session of these imports has found it ([`CodesFound`]).
+    fn found_for_all(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
+        let codes = self.imports().codes_found.get()?.current()?;
+        codes.get(&(f, boxed))
     }
 
     /// [`LeanEnv::found`], looked for now.
@@ -2096,6 +2122,13 @@ impl<O: Objects> LeanEnv<O> {
     fn note_found(&self, these: impl IntoIterator<Item = (FnId, bool, Found)>) {
         let header = self.env().base().private().header().as_obj();
         let imports = self.imports();
+        let these: Vec<_> = these
+            .into_iter()
+            .filter(|(f, boxed, _)| self.found_for_all(*f, *boxed).is_none())
+            .collect();
+        if these.is_empty() {
+            return;
+        }
         FOUND_BY_IMPORTS.with(|c| {
             let mut c = c.0.write().unwrap();
             for (f, boxed, found) in these {
@@ -2928,7 +2961,8 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
     abi::lean_box(0)
 }
 
-/// spec 033 FR2: finds what the modules that `env` imports are ([`Imports`]), before the process has sessions: for all of them. Returns `()`.
+/// spec 033 FR2: finds what the modules that `env` imports are ([`Imports`]), before the process has sessions, for all of them; and has them share what they find
+/// of these modules' functions (spec 015 FR36), with what was found till now. Returns `()`.
 ///
 /// # Safety
 /// Called with valid borrowed objects.
@@ -2936,7 +2970,25 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
 pub unsafe extern "C-unwind" fn slean_ir_know_imports(env: Obj, opts: Obj) -> Obj {
     init();
     // SAFETY: the caller's contract.
-    unsafe { LeanEnv::new(env, opts) }.imports();
+    let env = unsafe { LeanEnv::new(env, opts) };
+    env.imports();
+    // (a region that somebody frees meanwhile counts)
+    let since = slean_base::regions::generation();
+    // (all that the process has by now: what an initializer registered, a linter say, runs in the environment in which it was made, and that has a header of
+    // its own, from before the module had its name)
+    FOUND_BY_IMPORTS.with(|c| {
+        c.0.write().unwrap().hand_over(|(_, imports), found| {
+            let codes = Box::new(CodesFound::new());
+            // order: each code has its own place
+            for ((f, boxed), its) in found {
+                if let Found::Imported(Some(code)) = its {
+                    codes.insert((f, boxed), code);
+                }
+            }
+            let codes = slean_rt::containers::regions::Kept::since(since, codes);
+            let _ = imports.codes_found.set(codes);
+        })
+    });
     abi::lean_box(0)
 }
 
