@@ -2569,6 +2569,7 @@ slean-rt-core	observe	MOVES	thread-local	thread	that the function that this thre
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	panics	SAID	thread-local	thread	how many panics have said their message on this thread, for whoever computes something and asks before and after: nobody reads the number itself
+slean-rt-core	panics	UNHEARD	thread-local	thread	whether nobody is to hear of a panic that this thread comes to now: set for what slean only tries, or for the run of a task made there, and put back after it
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
 slean-rt-core	process::ProcessHandle::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before

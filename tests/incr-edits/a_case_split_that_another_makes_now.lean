@@ -6,19 +6,19 @@ def one (t : T) : Nat := match t with | .a => 1 | .b => 2 | .c => 3 | .d => 4 | 
 def two (t : T) : Nat := match t with | .e n => n | _ => 1
 def three (t : T) : Nat := match t with | .e n => n + 1 | .a => 2 | _ => 1
 theorem last (n : Nat) : two (.e n) = n := rfl
--- incr-edits: next version
+-- incr-edits: next version (declined)
 inductive T | a | b | c | d | e (n : Nat)
 def one (t : T) : Nat := match t with | .e n => n | _ => 0
 def two (t : T) : Nat := match t with | .e n => n | _ => 1
 def three (t : T) : Nat := match t with | .e n => n + 1 | .a => 2 | _ => 1
 theorem last (n : Nat) : two (.e n) = n := rfl
--- incr-edits: next version
+-- incr-edits: next version (declined)
 inductive T | a | b | c | d | e (n : Nat)
 def one (t : T) : Nat := match t with | .e n => n | .a => 1 | _ => 0
 def two (t : T) : Nat := match t with | .e n => n | _ => 1
 def three (t : T) : Nat := match t with | .e n => n + 1 | .a => 2 | _ => 1
 theorem last (n : Nat) : two (.e n) = n := rfl
--- incr-edits: next version
+-- incr-edits: next version (declined)
 inductive T | a | b | c | d | e (n : Nat)
 def one (t : T) : Nat := match t with | .a => 1 | .b => 2 | .c => 3 | .d => 4 | .e _ => 5
 def two (t : T) : Nat := match t with | .e n => n | _ => 1
