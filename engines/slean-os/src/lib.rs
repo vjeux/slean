@@ -1105,6 +1105,63 @@ pub unsafe fn take_back(at: usize, len: usize) -> bool {
     true
 }
 
+/// The word at `at`, which another thread may be writing at this moment: what was there before that, or what it writes. (An instruction's read: to the compiler's rules one of two
+/// threads that read and write one place at a time has to say so, and the other one can be anybody's code.)
+///
+/// # Safety
+/// Aligned memory that's there.
+#[inline(always)]
+pub unsafe fn word_at(at: usize) -> usize {
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    {
+        let word: usize;
+        // SAFETY: the caller's contract; each reads one word, and nothing else.
+        unsafe {
+            #[cfg(target_arch = "x86_64")]
+            core::arch::asm!("mov {}, qword ptr [{}]", out(reg) word, in(reg) at, options(nostack, readonly, preserves_flags));
+            #[cfg(target_arch = "aarch64")]
+            core::arch::asm!("ldr {}, [{}]", out(reg) word, in(reg) at, options(nostack, readonly, preserves_flags));
+        }
+        word
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    // SAFETY: the caller's contract.
+    unsafe {
+        (at as *const usize).read_volatile()
+    }
+}
+
+/// Copies `to.len()` words from `at`, memory that another thread may write to or [`give_back`] meanwhile. Whether all of it was there: on Linux and macOS what was given back can be read.
+///
+/// # Safety
+/// Aligned memory that this process has got for itself, there or given back.
+pub unsafe fn copies_if_there(at: usize, to: &mut [u64]) -> bool {
+    #[cfg(unix)]
+    for (i, word) in to.iter_mut().enumerate() {
+        // SAFETY: the caller's contract.
+        *word = unsafe { (at as *const u64).add(i).read_volatile() };
+    }
+    #[cfg(windows)]
+    // SAFETY: the system writes that many bytes, and fails where it can't read one of them.
+    unsafe {
+        use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        let (from, len) = (at as *const _, size_of_val(to));
+        let copied = core::ptr::null_mut();
+        if ReadProcessMemory(
+            GetCurrentProcess(),
+            from,
+            to.as_mut_ptr().cast(),
+            len,
+            copied,
+        ) == 0
+        {
+            return false;
+        }
+    }
+    true
+}
+
 /// Gives the free memory of the C library's heap back to the system, as much of it as that does: glibc's `malloc_trim`, macOS's `malloc_zone_pressure_relief` and, of what Windows'
 /// heaps keep ready, `HeapOptimizeResources`. Nothing with another C library on Linux.
 pub fn trim_heap() {

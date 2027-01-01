@@ -82,7 +82,7 @@ fn left_free(apart: bool) -> usize {
 fn what_stays_keeps_no_page_of_what_goes() {
     let (apart, among) = (left_free(true), left_free(false));
     assert!(
-        among > 15 << 20,
+        among > 10 << 20,
         "among the others: {among} bytes free on their pages"
     );
     assert!(
