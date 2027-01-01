@@ -79,7 +79,7 @@ impl<'a> Part<'a> {
             Part::Num(n) => Some(Cow::Owned(n.to_string())),
             Part::Big(digits) => Some(match digits.strip_prefix('-') {
                 None => Cow::Borrowed(digits),
-                Some(digits) => Cow::Owned(lowest_word(digits).to_string()),
+                Some(digits) => Cow::Owned(lowest_word(digits.as_bytes()).to_string()),
             }),
             Part::Str(_) | Part::NoText(_) => None,
         }
@@ -134,14 +134,8 @@ pub fn printed(text: &str) -> impl Iterator<Item = Part<'_>> {
 
 impl Ord for Part<'_> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        // (a number from 2^64 on is the larger, the more digits it has; the order of those below zero is none of Lean's)
-        let key = |p: &Self| match *p {
-            Part::Num(n) => (1, n, &[][..]),
-            Part::Big(digits) => (2, digits.len() as u64, digits.as_bytes()),
-            _ => (0, 0, p.as_bytes().unwrap_or_default()),
-        };
-        let (a, b): ((u8, u64, &[u8]), _) = (key(self), key(other));
-        a.cmp(&b)
+        let (a, b) = (&mut [0; 8], &mut [0; 8]);
+        Raw::of(*self, a).key().cmp(&Raw::of(*other, b).key())
     }
 }
 
@@ -166,57 +160,142 @@ pub fn same<'a, 'b>(
     }
 }
 
-/// A name, kept. A copy costs nothing, and two are equal exactly when they are one name to Lean.
+/// A name, kept: one block for all that it is. A copy costs nothing, and two are equal exactly when they are one name to Lean.
+///
+/// The block has Lean's hash of the name, so that two names are seen to differ by that; how many bytes a number has behind it, the least that will do for all of them; how many parts there are; each
+/// part's head ([`Raw::head`]); and the parts' bytes, one's behind the other's. So a name has one such block and no other.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub struct Name(Option<Arc<Kept>>);
+pub struct Name(Option<Arc<[u8]>>);
 
-/// What a name with parts is. (Its hash comes first, so that two names are seen to differ by that.)
-#[derive(PartialEq, Eq)]
-struct Kept {
-    hash: u64,
-    parts: Box<[KeptPart]>,
-}
+/// How long a block's hash is.
+const HASH: usize = 8;
 
-/// A [`Part`] that has its text, which a name shares with its prefix.
-#[derive(Clone, PartialEq, Eq)]
-enum KeptPart {
-    Str(Arc<str>),
-    Num(u64),
-    Big(Arc<str>),
-    NoText(Arc<[u8]>),
-}
+/// A part as a name's block has it: its kind and its bytes.
+#[derive(Clone, Copy)]
+struct Raw<'a>(u64, &'a [u8]);
 
-impl KeptPart {
-    fn part(&self) -> Part<'_> {
-        match self {
-            KeptPart::Str(s) => Part::Str(s),
-            KeptPart::Num(n) => Part::Num(*n),
-            KeptPart::Big(digits) => Part::Big(digits),
-            KeptPart::NoText(bytes) => Part::NoText(NoText(bytes)),
-        }
-    }
-}
+const STR: u64 = 0;
+/// (its bytes: the lowest one first, without the zeros at the end)
+const NUM: u64 = 1;
+const BIG: u64 = 2;
+const NO_TEXT: u64 = 3;
 
-impl From<Part<'_>> for KeptPart {
-    fn from(part: Part<'_>) -> KeptPart {
+impl<'a> Raw<'a> {
+    /// (a number's bytes are in `room` then)
+    fn of(part: Part<'a>, room: &'a mut [u8; 8]) -> Raw<'a> {
         match part {
-            Part::Str(s) => KeptPart::Str(s.into()),
-            Part::Num(n) => KeptPart::Num(n),
-            Part::Big(digits) => KeptPart::Big(digits.into()),
-            Part::NoText(b) => KeptPart::NoText(b.0.into()),
+            Part::Str(s) => Raw(STR, s.as_bytes()),
+            Part::Num(n) => {
+                *room = n.to_le_bytes();
+                Raw(NUM, &room[..long(n)])
+            }
+            Part::Big(digits) => Raw(BIG, digits.as_bytes()),
+            Part::NoText(b) => Raw(NO_TEXT, b.0),
+        }
+    }
+
+    /// How many bytes it has, and in the last two bits its kind.
+    fn head(self) -> u64 {
+        (self.1.len() as u64) << 2 | self.0
+    }
+
+    fn part(self) -> Part<'a> {
+        let text = || std::str::from_utf8(self.1).expect("the bytes of a text");
+        match self.0 {
+            STR => Part::Str(text()),
+            NUM => Part::Num(number(self.1)),
+            BIG => Part::Big(text()),
+            _ => Part::NoText(NoText(self.1)),
+        }
+    }
+
+    /// `Name.hash` of the name `prefix.part`, `prefix` being the prefix's.
+    fn hash(self, prefix: u64) -> u64 {
+        let own = match self.0 {
+            NUM => number(self.1),
+            BIG => big_number_hash(self.1),
+            _ => string_hash(self.1),
+        };
+        mix_hash(prefix, own)
+    }
+
+    /// By this a part is in its place among others: texts by their bytes, then numbers.
+    fn key(self) -> (u64, u64, &'a [u8]) {
+        match self.0 {
+            NUM => (1, number(self.1), &[]),
+            // (a number from 2^64 on is the larger, the more digits it has; the order of those below zero is none of Lean's)
+            BIG => (2, self.1.len() as u64, self.1),
+            _ => (0, 0, self.1),
         }
     }
 }
+
+/// The number whose lowest byte is the first of these, eight at the most.
+fn number(bytes: &[u8]) -> u64 {
+    // (a part of fewer than 64 bytes has a head of one)
+    if let [byte] = bytes {
+        return u64::from(*byte);
+    }
+    let mut all = [0; 8];
+    all[..bytes.len()].copy_from_slice(bytes);
+    u64::from_le_bytes(all)
+}
+
+/// How many bytes `number` has without the zeros in front.
+fn long(number: u64) -> usize {
+    (u64::BITS - number.leading_zeros()).div_ceil(8) as usize
+}
+
+/// A name's parts as its block has them, from both ends.
+#[derive(Clone, Copy)]
+struct Raws<'a> {
+    /// How many bytes a head has, 8 at the most.
+    wide: usize,
+    heads: &'a [u8],
+    bytes: &'a [u8],
+}
+
+impl<'a> Raws<'a> {
+    fn heads(self) -> impl ExactSizeIterator<Item = u64> + Clone + 'a {
+        self.heads.chunks_exact(self.wide).map(number)
+    }
+}
+
+impl<'a> Iterator for Raws<'a> {
+    type Item = Raw<'a>;
+
+    fn next(&mut self) -> Option<Raw<'a>> {
+        let (head, heads) = self.heads.split_at_checked(self.wide)?;
+        let head = number(head);
+        // fits: as many bytes as there are
+        let (its, bytes) = self.bytes.split_at((head >> 2) as usize);
+        (self.heads, self.bytes) = (heads, bytes);
+        Some(Raw(head & 3, its))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let n = self.heads.len() / self.wide;
+        (n, Some(n))
+    }
+}
+
+impl DoubleEndedIterator for Raws<'_> {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        let at = self.heads.len().checked_sub(self.wide)?;
+        let (heads, head) = self.heads.split_at(at);
+        let head = number(head);
+        // fits: as many bytes as there are
+        let (bytes, its) = (self.bytes).split_at(self.bytes.len() - (head >> 2) as usize);
+        (self.heads, self.bytes) = (heads, bytes);
+        Some(Raw(head & 3, its))
+    }
+}
+
+impl ExactSizeIterator for Raws<'_> {}
 
 /// `Name.hash` of the name `prefix.part`, `prefix` being the prefix's: the hash that every name object of Lean's holds.
 pub fn hash(prefix: u64, part: Part<'_>) -> u64 {
-    let of_part = match part {
-        Part::Str(s) => string_hash(s.as_bytes()),
-        Part::Num(n) => n,
-        Part::Big(digits) => big_number_hash(digits),
-        Part::NoText(b) => string_hash(b.0),
-    };
-    mix_hash(prefix, of_part)
+    Raw::of(part, &mut [0; 8]).hash(prefix)
 }
 
 /// `Name.hash` of the anonymous name.
@@ -227,15 +306,15 @@ pub const BIG_NUMBER_HASH: u64 = 17;
 
 /// What `Name.hash` takes for the number with these `digits` ([`Part::Big`]): one below zero is less than 2^64, and gives what
 /// `UInt64.ofNat` makes of it.
-fn big_number_hash(digits: &str) -> u64 {
-    let below_zero = digits.strip_prefix('-');
+fn big_number_hash(digits: &[u8]) -> u64 {
+    let below_zero = digits.strip_prefix(b"-");
     below_zero.map_or(BIG_NUMBER_HASH, |digits| lowest_word(digits).wrapping_neg())
 }
 
 /// The number with these `digits`, modulo 2^64.
-fn lowest_word(digits: &str) -> u64 {
-    let digit = |n: u64, c: u8| n.wrapping_mul(10).wrapping_add(u64::from(c - b'0'));
-    digits.bytes().fold(0, digit)
+fn lowest_word(digits: &[u8]) -> u64 {
+    let digit = |n: u64, c: &u8| n.wrapping_mul(10).wrapping_add(u64::from(c - b'0'));
+    digits.iter().fold(0, digit)
 }
 
 impl Name {
@@ -248,20 +327,61 @@ impl Name {
 
     /// `Name.hash`: the hash that Lean's own object of this name holds.
     pub fn lean_hash(&self) -> u64 {
-        self.0.as_ref().map_or(ANONYMOUS_HASH, |kept| kept.hash)
+        let own = |block: &Arc<[u8]>| number(&block[..HASH]);
+        self.0.as_ref().map_or(ANONYMOUS_HASH, own)
     }
 
-    fn kept(&self) -> &[KeptPart] {
-        self.0.as_ref().map_or(&[], |kept| &kept.parts)
+    fn raws(&self) -> Raws<'_> {
+        let Some(block) = self.0.as_deref() else {
+            return Raws {
+                wide: 1,
+                heads: &[],
+                bytes: &[],
+            };
+        };
+        let wide = usize::from(block[HASH]);
+        let (count, rest) = block[HASH + 1..].split_at(wide);
+        // fits: as many heads as there are
+        let (heads, bytes) = rest.split_at(number(count) as usize * wide);
+        Raws { wide, heads, bytes }
     }
 
-    fn of_kept(parts: Box<[KeptPart]>, hash: u64) -> Name {
-        Name((!parts.is_empty()).then(|| Arc::new(Kept { hash, parts })))
+    /// The name with this hash whose parts are `its` and, behind them, `last`.
+    fn of_raws(hash: u64, its: Raws<'_>, last: Option<Raw<'_>>) -> Name {
+        let n = its.len() + usize::from(last.is_some());
+        if n == 0 {
+            return Name::ANONYMOUS;
+        }
+        let head = last.map(Raw::head);
+        let last = last.map_or(&[][..], |last| last.1);
+        // (all of them have as many bytes together, bit by bit, as the largest one)
+        let all = its
+            .heads()
+            .chain(head)
+            .fold(n as u64, |all, head| all | head);
+        let wide = long(all);
+        let heads = HASH + 1 + wide;
+        let from = heads + n * wide;
+        let long = from + its.bytes.len() + last.len();
+        let mut block: Arc<[u8]> = std::iter::repeat_n(0, long).collect();
+        let (front, bytes) =
+            (Arc::get_mut(&mut block).expect("nobody else has it yet")).split_at_mut(from);
+        front[..HASH].copy_from_slice(&hash.to_le_bytes());
+        // fits: 8 at the most
+        front[HASH] = wide as u8;
+        let numbers = [n as u64].into_iter().chain(its.heads()).chain(head);
+        for (to, number) in front[HASH + 1..].chunks_exact_mut(wide).zip(numbers) {
+            to.copy_from_slice(&number.to_le_bytes()[..wide]);
+        }
+        let (before, behind) = bytes.split_at_mut(its.bytes.len());
+        before.copy_from_slice(its.bytes);
+        behind.copy_from_slice(last);
+        Name(Some(block))
     }
 
     /// The name's parts, the first one first.
     pub fn parts(&self) -> impl DoubleEndedIterator<Item = Part<'_>> + ExactSizeIterator + Clone {
-        self.kept().iter().map(KeptPart::part)
+        self.raws().map(Raw::part)
     }
 
     pub fn last(&self) -> Option<Part<'_>> {
@@ -270,15 +390,17 @@ impl Name {
 
     /// The name without its last part. (The anonymous one has none to lose.)
     pub fn prefix(&self) -> Name {
-        let kept = self.kept().split_last().map_or(&[][..], |(_, kept)| kept);
-        let parts = kept.iter().map(KeptPart::part);
-        Name::of_kept(kept.into(), parts.fold(ANONYMOUS_HASH, hash))
+        let mut its = self.raws();
+        its.next_back();
+        let own = its.fold(ANONYMOUS_HASH, |prefix, part| part.hash(prefix));
+        Name::of_raws(own, its, None)
     }
 
     /// This name with one more part.
     pub fn with(&self, part: Part<'_>) -> Name {
-        let kept = self.kept().iter().cloned().chain([part.into()]);
-        Name::of_kept(kept.collect(), hash(self.lean_hash(), part))
+        let room = &mut [0; 8];
+        let last = Raw::of(part, room);
+        Name::of_raws(last.hash(self.lean_hash()), self.raws(), Some(last))
     }
 
     /// `Name.isPrefixOf`: whether `other` begins with all of this name's parts.
@@ -291,24 +413,16 @@ impl Name {
     /// ([`crate::mem::for_the_process`]).
     pub fn for_the_process(&self) -> Name {
         match crate::mem::is_apart() {
-            true => crate::mem::for_the_process(|| self.parts().collect()),
+            true => crate::mem::for_the_process(|| Name(self.0.as_deref().map(Arc::from))),
             false => self.clone(),
         }
     }
 
     /// The bytes that this name holds on the heap, counted whole though its copies share them.
     pub fn heap_bytes(&self) -> usize {
-        let Some(kept) = &self.0 else {
-            return 0;
-        };
         // (an `Arc` has two counts before its value)
         const COUNTS: usize = 2 * size_of::<usize>();
-        let texts = self.parts().map(|part| match part {
-            Part::Str(s) | Part::Big(s) => COUNTS + s.len(),
-            Part::Num(_) => 0,
-            Part::NoText(b) => COUNTS + b.0.len(),
-        });
-        COUNTS + size_of::<Kept>() + size_of_val(&*kept.parts) + texts.sum::<usize>()
+        self.0.as_ref().map_or(0, |block| COUNTS + block.len())
     }
 
     /// Lean's text of it ([`text`]).
@@ -326,9 +440,20 @@ impl Name {
 impl<'a> FromIterator<Part<'a>> for Name {
     fn from_iter<I: IntoIterator<Item = Part<'a>>>(parts: I) -> Name {
         let mut own = ANONYMOUS_HASH;
-        let parts = parts.into_iter().inspect(|part| own = hash(own, *part));
-        let kept = parts.map(KeptPart::from).collect();
-        Name::of_kept(kept, own)
+        let (mut heads, mut bytes) = (Vec::new(), Vec::new());
+        for part in parts {
+            let room = &mut [0; 8];
+            let part = Raw::of(part, room);
+            own = part.hash(own);
+            heads.extend_from_slice(&part.head().to_le_bytes());
+            bytes.extend_from_slice(part.1);
+        }
+        let its = Raws {
+            wide: 8,
+            heads: &heads,
+            bytes: &bytes,
+        };
+        Name::of_raws(own, its, None)
     }
 }
 
@@ -347,7 +472,7 @@ impl Hash for Name {
 /// By their parts, the first one first ([`Part`]). It's no order of Lean's.
 impl Ord for Name {
     fn cmp(&self, other: &Name) -> std::cmp::Ordering {
-        self.parts().cmp(other.parts())
+        self.raws().map(Raw::key).cmp(other.raws().map(Raw::key))
     }
 }
 
@@ -665,6 +790,67 @@ mod tests {
             " a",
         ] {
             assert_eq!(read(text), None, "{text}");
+        }
+    }
+
+    /// spec 010 FR127: a name is one block, in which each of its parts is found from either end, however long it is and however many there are: around the lengths and counts from which on a number in the block
+    /// has one byte more, with numbers of each length, and with parts that have none. (proofs/NameInOneBlock.lean says it of all.)
+    #[test]
+    fn a_name_is_found_in_its_block() {
+        let long = [0, 1, 63, 64, 65, 16_383, 16_384, 1 << 22].map(|n| "x".repeat(n));
+        let numbers = (0..=u64::BITS).flat_map(|n| {
+            let first = 1u64.checked_shl(n).unwrap_or(0);
+            [first.wrapping_sub(1), first, first.wrapping_add(1)]
+        });
+        let numbers: Vec<Part<'_>> = numbers.map(Part::Num).collect();
+        let bytes = [0xed, 0xa0, 0x80, 0xff];
+        let others = [
+            Part::Big("18446744073709551616"),
+            Part::Big("-1"),
+            Part::NoText(NoText(&bytes)),
+            Part::Str("ä"),
+        ];
+        let mut all: Vec<Vec<Part<'_>>> = vec![numbers, others.into(), vec![]];
+        all.extend(
+            long.iter()
+                .map(|s| vec![Part::Str("a"), Part::Str(s), Part::Num(7)]),
+        );
+        all.extend([1, 2, 254, 255, 256, 65_535, 65_536].map(|n| vec![Part::Str("p"); n]));
+        for parts in all {
+            let name: Name = parts.iter().copied().collect();
+            assert!(name.parts().eq(parts.iter().copied()));
+            assert!(name.parts().rev().eq(parts.iter().rev().copied()));
+            assert_eq!(name.parts().len(), parts.len());
+            let mut its = name.parts();
+            assert_eq!(
+                (its.next(), its.next_back()),
+                match parts[..] {
+                    [] => (None, None),
+                    [one] => (Some(one), None),
+                    [first, .., last] => (Some(first), Some(last)),
+                }
+            );
+            assert!(its.eq(parts.iter().copied().take(parts.len().max(1) - 1).skip(1)));
+            let own = parts
+                .iter()
+                .fold(ANONYMOUS_HASH, |own, part| hash(own, *part));
+            assert_eq!(name.lean_hash(), own);
+            // (the same block, whichever way it was made)
+            let Some((last, before)) = parts.split_last() else {
+                assert_eq!((name.is_anonymous(), name.heap_bytes()), (true, 0));
+                continue;
+            };
+            let prefix: Name = before.iter().copied().collect();
+            assert_eq!(name.prefix(), prefix);
+            assert_eq!(prefix.with(*last), name);
+            assert_eq!(name.for_the_process(), name);
+            let texts = parts.iter().map(|p| match p {
+                Part::Num(n) => n.to_string().len().min(8),
+                Part::Big(digits) => digits.len(),
+                its => its.as_bytes().unwrap().len(),
+            });
+            // (two counts, the hash, how wide a number is, and of each part and for how many there are a number of four bytes at the most)
+            assert!(name.heap_bytes() <= 25 + 4 * (parts.len() + 1) + texts.sum::<usize>());
         }
     }
 
