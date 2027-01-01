@@ -164,6 +164,12 @@ pub fn store_over(path: &Path, bytes: &[u8]) {
     file.and_then(|f| f.set_modified(time)).expect("put back");
 }
 
+/// What [`std::process::ExitStatus::code`] says of a process that has aborted: nothing on Linux and macOS, where a signal ends it, and the number of an exception on Windows.
+pub const ABORTED: Option<i32> = match cfg!(windows) {
+    true => Some(slean_os::fault::ABORT),
+    false => None,
+};
+
 /// The toolchain at `target/slean-toolchain`, of the tree's sources ([`of_the_tree`]).
 pub fn slean_toolchain() -> Option<PathBuf> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();

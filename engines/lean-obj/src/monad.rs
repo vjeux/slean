@@ -826,6 +826,17 @@ impl<T: Value> LeanRef<T> {
         &self.cell.cell
     }
 
+    /// What's in the reference, while nobody else can read or write it: `f` says what it holds from there on, if that's something else. (`at_once`: `f` isn't asked where somebody else is at it right now.)
+    pub fn exchange(&self, at_once: bool, f: impl FnOnce(&Obj) -> Option<T>) {
+        let f = |was| {
+            // SAFETY: the value that was taken out of the cell, which is live until `f` is through.
+            let was = core::mem::ManuallyDrop::new(unsafe { Obj::from_raw(was) });
+            f(&was).map(|now| now.into_obj().into_raw())
+        };
+        // SAFETY: a live `ST.Ref`, and an owned `T` that goes into it.
+        unsafe { slean_rt::object::cell_exchange(self.as_obj().as_raw(), at_once, f) }
+    }
+
     /// spec 017 FR72: the reference is `by`'s, which may keep what Lean code should find in it elsewhere, or in
     /// a form of its own: `settle`, one function per keeper for the whole process, is called with the
     /// reference before compiled Lean code reads or writes it, puts that in and says so

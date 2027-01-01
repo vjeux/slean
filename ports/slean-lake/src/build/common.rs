@@ -680,6 +680,16 @@ pub(crate) fn same_but_asked(saved: &Obj, dep_trace: &Obj, asked: &[&str]) -> bo
     saved.ctor().is_some_and(|c| c.u8(8) == 0) && all(was) == all(&now)
 }
 
+/// spec 043 FR39: whether a trace that says `saved` names an input with the hash `hash`, by itself and not in a list.
+pub(crate) fn has_input(saved: &Obj, hash: u64) -> bool {
+    let inputs = LArray::<Prod<LString, Json>>::cast_ref(field(saved, 0));
+    let its = |of: &Prod<LString, Json>| {
+        let its = slean_lean::data::data::json::as_text(of.snd())?;
+        trace::of_hex_opt(its.as_bytes())
+    };
+    inputs.iter().any(|of| its(of) == Some(hash))
+}
+
 /// Whether the input `of` in a trace, a pair, is called `name`.
 fn is_named(of: &Json, name: &str) -> bool {
     match of.view() {

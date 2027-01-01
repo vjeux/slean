@@ -43,7 +43,7 @@ That's right only in the end, when none is left: `closed_is_right`.
 | the same, of the row of an object | `engines/slean-pages/src/region.rs` `Region::constant_at` | `94d976bc` |
 | `type_is_right`: who asks that of a constant's type, and asks the object where the row says nothing | `ports/slean-lean/src/data/vocab/declaration.rs` `type_is` | `2478671f` |
 | the same: the imports' constant first, where they have one, as `find` does; else the object that this finds, by `type_is` | `ports/slean-lean/src/env/environment.rs` `type_among` | `f158a414` |
-| the same: whether the name's row is the name (`Pack.cmp_is` of `proofs/EntriesByName.lean`) | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
+| the same: whether the name's row is the name (`Pack.cmp_is` of `proofs/EntriesByName.lean`) | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `6224437f` |
 -/
 
 namespace SameByRows

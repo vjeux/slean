@@ -157,12 +157,16 @@ fn telling<'a>(text: &'a str, symbols: &BTreeSet<String>) -> Vec<&'a str> {
                 return None;
             }
             let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];
-            // (`counted` tells that the thread's own count was asked for, and the others that a program made a task or asked if one had ended: nothing outside)
-            let inside =
-                ["counted()", "races()", "about_tasks()"].map(|told| format!("observe::{told}"));
-            let body = inside.iter().fold(body.to_string(), |body, told| {
-                body.replace(told.as_str(), "")
-            });
+            // (these tell that the thread's own count was asked for, that a program made a task or asked if one had ended, and that it looks at what may be otherwise in a moment: nothing outside)
+            let body = [
+                "observe::counted()",
+                "observe::races()",
+                "observe::about_tasks()",
+                "observe::reads(crate::observe::Reads::Ended)",
+                "observe::looks_or_sleeps()",
+            ]
+            .iter()
+            .fold(body.to_string(), |body, told| body.replace(told, ""));
             body.contains("observe::").then_some(name)
         })
         .collect()

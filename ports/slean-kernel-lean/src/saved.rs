@@ -14,7 +14,6 @@ use lean_types::names::object;
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{Name, NameLit};
-use slean_base::number::{Integer, Natural};
 use slean_kernel::said::{ExprIn, Heap, NameIn, Number, Said};
 use slean_olean::agree::{Nodes, names_have_their_hashes};
 use slean_olean::decode::constant_at;
@@ -258,8 +257,7 @@ impl<'a> Objects<'a> {
                 TAG_STRING => LString::from_bytes(o.str_bytes()?).into_obj(),
                 TAG_MPZ => {
                     let (below_zero, limbs) = o.mpz_limbs()?;
-                    let n = Integer::new(below_zero, Natural::from_limbs(limbs));
-                    Nat::object_of(&n).into_obj()
+                    Nat::object_with(below_zero, &limbs).into_obj()
                 }
                 tag => {
                     let what = format!("a constant has the object with tag {tag} at {at:?}");

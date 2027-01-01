@@ -2725,10 +2725,49 @@ pub unsafe fn cell_take(r: b_lean_obj_arg) -> lean_obj_res {
 #[inline]
 pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: the caller's contract.
+    unsafe { crate::cell_reads::told_of(r, true, || st_ref_put_raw(r, a)) }
+}
+
+/// Whether this thread has taken the value of the cell `r` out of it, and hasn't put one back yet.
+pub(crate) fn is_taken(r: *mut lean_object) -> bool {
+    TAKEN.with_borrow(|t| t.contains(&(r as usize)))
+}
+
+/// What the cell `r` holds is taken out while `f` looks at it, so that nobody else reads or writes it meanwhile, and put back; or what `f` says instead, which is told of as a write
+/// ([`crate::cell_reads`]). Where somebody else has it out right now this waits, or with `at_once` returns without having asked `f`: whoever holds one cell already mustn't wait for another.
+///
+/// # Safety
+/// `r` is a live reference cell, and `f` gives an owned object or a scalar.
+pub unsafe fn cell_exchange(
+    r: b_lean_obj_arg,
+    at_once: bool,
+    f: impl FnOnce(b_lean_obj_arg) -> Option<lean_obj_res>,
+) {
+    // SAFETY: a live cell (the caller's contract), as the one the bound session has for it; the value taken out is ours until it's put back, or released once another one is there.
     unsafe {
-        let u = st_ref_put_raw(r, a);
-        crate::cell_reads::written(r, true);
-        u
+        let cell = crate::session::cell_of(r);
+        let was = match at_once && ref_maybe_mt(cell) {
+            false => cell_take(r),
+            true => {
+                let was = mt_ref_val(cell).swap(core::ptr::null_mut(), Ordering::SeqCst);
+                if was.is_null() {
+                    return;
+                }
+                TAKEN
+                    .with(|t| slean_base::mem::with_room(&mut *t.borrow_mut()).push(cell as usize));
+                was
+            }
+        };
+        match f(was) {
+            None => {
+                st_ref_put_raw(r, was);
+            }
+            Some(now) => {
+                crate::cell_reads::takes(r);
+                crate::cell_reads::told_of(r, false, || st_ref_put_raw(r, now));
+                lean_dec(was);
+            }
+        }
     }
 }
 
@@ -2738,6 +2777,7 @@ pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
     unsafe {
         reached(r.obj());
         crate::cell_reads::settle(r.obj());
+        crate::cell_reads::takes(r.obj());
         crate::states::leave(r.obj());
     }
     r.st_ref_take()
@@ -2750,13 +2790,14 @@ pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
         reached(r.obj());
         crate::cell_reads::settle(r.obj());
     }
-    let u = r.st_ref_put(a);
-    // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe {
-        crate::states::written(r.obj());
-        crate::cell_reads::written(r.obj(), false);
-    }
-    u
+    let puts = || {
+        let u = r.st_ref_put(a);
+        // SAFETY: a live reference cell (the function's Lean signature).
+        unsafe { crate::states::written(r.obj()) };
+        u
+    };
+    // SAFETY: a live reference cell (the function's Lean signature), which that writes.
+    unsafe { crate::cell_reads::told_of(r.obj(), false, puts) }
 }
 
 #[abi(frame)]
@@ -2767,8 +2808,6 @@ pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
         crate::cell_reads::settle(r.obj());
         crate::states::leave(r.obj());
     }
-    let old = r.st_ref_swap(a);
-    // SAFETY: a live reference cell (the function's Lean signature).
-    unsafe { crate::cell_reads::written(r.obj(), false) };
-    old
+    // SAFETY: a live reference cell (the function's Lean signature), which that writes.
+    unsafe { crate::cell_reads::told_of(r.obj(), false, || r.st_ref_swap(a)) }
 }

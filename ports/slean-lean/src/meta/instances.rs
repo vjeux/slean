@@ -761,6 +761,11 @@ pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
         .with_instance_names(names)
 }
 
+/// The state `s` of `instanceExtension`, with the instance `decl_name` erased.
+pub(crate) fn without(decl_name: Obj, s: Obj) -> Obj {
+    instances_erase_core(Value::from_obj(s), Name::from_obj(decl_name)).into_obj()
+}
+
 /// `addDefaultInstanceEntry d e`: the priority into the (descending) priority set, and
 /// `(instanceName, priority)` consed onto the class's list.
 pub fn add_default_instance_entry(

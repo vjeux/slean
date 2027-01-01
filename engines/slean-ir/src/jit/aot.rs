@@ -2456,23 +2456,8 @@ pub(crate) fn unique_tag() -> String {
     format!("{}.{n}", std::process::id())
 }
 
-/// The running executable's build identity on Windows: PDB GUID when present, else the digest of
-/// the executable file (identical across copies of one build, spec 035 FR11).
-#[cfg(target_os = "windows")]
-fn exe_build_id() -> Option<String> {
-    use object::Object as _;
-    let data = std::fs::read(std::env::current_exe().ok()?).ok()?;
-    if let Ok(file) = object::File::parse(&*data)
-        && let Ok(Some(pdb)) = file.pdb_info()
-    {
-        return Some(pdb.guid().iter().map(|b| format!("{b:02x}")).collect());
-    }
-    Some(slean_base::hash::hex(&slean_base::hash::digest(&data)))
-}
-
 /// The build id of the running executable ([`slean_os::objects::build_id`]), as hex: the same for copies of one build
 /// (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(not(target_os = "windows"))]
 fn exe_build_id() -> Option<String> {
     let id = slean_os::objects::build_id()?;
     Some(id.iter().map(|b| format!("{b:02x}")).collect())
@@ -2956,15 +2941,20 @@ mod tests {
 
     #[test]
     fn build_id_is_read() {
-        // The test executable is linked like slean, with a build-id.
-        let id = exe_build_id().expect("a build-id");
-        // spec 031 FR128: the one name of the build, made from it.
-        assert!(compiler_key().starts_with(&format!("build-id {id} ")));
-        assert_eq!(build_id().len(), 16);
-        assert!(build_id().bytes().all(|b| b.is_ascii_hexdigit()));
-        assert!(
-            id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit()),
-            "{id}"
-        );
+        // spec 031 FR128: the one name of the build, made from what tells the program from others.
+        let (key, name) = (compiler_key(), build_id());
+        let is_hex = |id: &str| id.chars().all(|c| c.is_ascii_hexdigit());
+        assert!(name.len() == 16 && is_hex(name), "{name}");
+        let id = exe_build_id();
+        // (A test's executable is linked as slean's is on Linux and macOS, with an id of the linker's. On Windows a linker writes one where it's asked to, as slean's link does: without it the program
+        // is known by its bytes.)
+        assert!(id.is_some() || cfg!(windows));
+        match id {
+            Some(id) => {
+                assert!(id.len() >= 16 && is_hex(&id), "{id}");
+                assert!(key.starts_with(&format!("build-id {id} ")), "{key}");
+            }
+            None => assert!(key.starts_with("blake3 "), "{key}"),
+        }
     }
 }

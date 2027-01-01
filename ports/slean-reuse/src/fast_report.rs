@@ -490,6 +490,12 @@ fn decide(
         now,
         shift.moved(old_text.len(), new_text.len()),
     )?;
+    if effects.parser {
+        return Err(rl::ANOTHER_PARSER.into());
+    }
+    if !crate::splice::names_go_on([before, was, now]) {
+        return Err("the edited commands set a name generator back".into());
+    }
     let changed = &effects.changed;
     if let Some(name) = &effects.definition {
         return Err(format!(

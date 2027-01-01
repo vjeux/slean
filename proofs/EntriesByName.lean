@@ -45,7 +45,7 @@ gives of the whole array.
 | the same: an entry itself | `engines/slean-pack/src/entries.rs` `Named::entry` | `af259487` |
 | `Pack.fields`: those of a table that waits | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::named` | `5ddbc410` |
 | the same comparison: by the parts, where the hash is the same | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::parts` | `2deea5a2` |
-| `Pack.cmp` | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `3af51dfc` |
+| `Pack.cmp` | `ports/slean-lean/src/env/pack_read.rs` `cmp_name` | `6224437f` |
 | `Kept`: at first with nothing at any place | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::places` | `7923238f` |
 | `Kept.hashAt`: the hash that's kept, or else what the file says, which is put there; 0 says that nobody has read it, and one that is 0 is read each time | `engines/slean-rt/src/containers/sorted.rs` `Place::hash` | `010fd917` |
 | the same: what the file says (`Pack.hashOf`) | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::hash` | `303b0744` |

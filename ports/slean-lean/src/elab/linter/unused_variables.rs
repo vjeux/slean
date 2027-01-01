@@ -806,6 +806,7 @@ pub fn run(
     if has_sorry(cmd_stx) {
         return Ok(());
     }
+    crate::env::raw_fields::looked_at_info_trees();
     let info_trees: LArray<InfoTree> = m.with_state(|st| {
         LArray::from_vec(st.info_state().trees().foldl(Vec::new(), |mut v, t| {
             v.push(t.clone());

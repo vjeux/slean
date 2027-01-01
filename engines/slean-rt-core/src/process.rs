@@ -232,7 +232,7 @@ unsafe fn win_wait_handle(handle: isize, blocking: bool) -> Result<Option<u32>, 
 #[abi(frame)]
 pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
     // (how it ends is the process's own, whose start was told)
-    crate::observe::outside().known();
+    crate::observe::looks_outside().known();
     let p = proc_of(child);
     let mut exit = p.exit();
     if exit.seen().is_none() {
@@ -262,7 +262,7 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
 /// `IO.Process.Child.tryWait`: `some` exit code once the child has exited, else `none`.
 #[abi(frame)]
 pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     let p = proc_of(child);
     let mut exit = p.exit();
     if exit.code.is_none() && !exit.watched {

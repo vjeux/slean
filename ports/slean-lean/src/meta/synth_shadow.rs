@@ -3,11 +3,11 @@
 //! found it and what it gets with the answer; and the trace a question leaves, as Lean's.
 
 use super::*;
+use crate::meta::synth_instance::cache::NewEntry;
 use lean_types::lean::core_m::RecordedDepsApi;
 use lean_types::lean::environment::DeclChangeLogApi;
 use lean_types::lean::meta::basic::{
     SynthInstanceCacheEntry, SynthInstanceCacheKey, SynthInstanceCacheKeyApi,
-    SynthInstanceSharedEntry,
 };
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use slean_base::regions::Kept;
@@ -142,26 +142,6 @@ impl LeanDeps {
     /// Whether it read the unification hints.
     fn hints(&self) -> bool {
         self.reads & slean_meta_arena::RecordedRead::UnificationHints as u8 != 0
-    }
-}
-
-/// A query's entry for Meta's resolution cache: its key's in `raw`, or its type's in `shared`.
-enum NewEntry {
-    Raw(SynthInstanceCacheKey, SynthInstanceCacheEntry),
-    Shared(SynthInstanceCacheKey, SynthInstanceSharedEntry),
-}
-
-impl NewEntry {
-    /// `c` with the entry (`insertRaw`, `insertShared`).
-    fn insert(
-        &self,
-        c: crate::meta::synth_instance::cache::Cache,
-    ) -> crate::meta::synth_instance::cache::Cache {
-        use crate::meta::synth_instance::cache;
-        match self {
-            NewEntry::Raw(k, e) => cache::insert_raw(c, k.clone(), e.clone()),
-            NewEntry::Shared(k, e) => cache::insert_shared(c, k.clone(), e.clone()),
-        }
     }
 }
 
@@ -997,7 +977,7 @@ impl LeanTiers {
         for (e, tier) in std::mem::take(&mut self.pending) {
             use crate::meta::synth_instance::cache;
             if tier != Tier::Transient {
-                cache::modify_persistent(m, |c| e.insert(c));
+                cache::insert_persistent(m, &e);
             }
             if tier != Tier::Persistent {
                 cache::modify_transient(m, |c| e.insert(c));

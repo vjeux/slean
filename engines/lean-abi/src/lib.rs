@@ -90,9 +90,9 @@ pub struct ExportArgs {
     /// `slot`: the port's slot entry (spec 016 FR8), which a `#[slot]` import of its symbol calls
     /// in place of the C entry; only such a port has one (abi-verify checks it).
     pub slot: bool,
-    /// `reads = file`, `reads = place`, `reads = line`, `reads = unseen` or `reads = threads`: what the function reads for the Lean code that calls it, which
+    /// `reads = file`, `reads = place`, `reads = line`, `reads = unseen`, `reads = threads` or `reads = ended`: what the function reads for the Lean code that calls it, which
     /// no load of a field tells of: the file's text or where its lines begin; a place in it, by its byte; one by its line
-    /// (spec 043 FR23, FR24); what no edit is told by (FR31); which of a program's threads comes first (FR34). Its C entries tell, and slean's own calls, which are Rust's, don't.
+    /// (spec 043 FR23, FR24); what no edit is told by (FR31); which of a program's threads comes first (FR34), and whether another one is through (FR39). Its C entries tell, and slean's own calls, which are Rust's, don't.
     pub reads: Option<String>,
     /// `answers`: what it says goes by the hashes or the numbers of its arguments' names, which its caller has to ask about (spec 043 FR38). Compiled code
     /// that calls it does so; for whoever applies a closure over it, its boxed form does.
@@ -196,11 +196,11 @@ impl Parse for ExportArgs {
                 "reads" => {
                     input.parse::<Token![=]>()?;
                     let what: Ident = input.parse()?;
-                    if !["file", "place", "line", "unseen", "threads"]
+                    if !["file", "place", "line", "unseen", "threads", "ended"]
                         .iter()
                         .any(|w| what == w)
                     {
-                        let words = "`file`, `place`, `line`, `unseen` or `threads`";
+                        let words = "`file`, `place`, `line`, `unseen`, `threads` or `ended`";
                         return Err(syn::Error::new(what.span(), words));
                     }
                     a.reads = Some(what.to_string());

@@ -14,7 +14,7 @@ use crate::error::{Error, Result, corrupt};
 use crate::header::{Header, Wrong};
 use memmap2::Mmap;
 use slean_base::names::{self, Name, NameLit};
-use slean_base::number::{Integer, Natural};
+use slean_base::number::{Integer, NatForm, Natural};
 use slean_base::serial::Serial;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -362,17 +362,23 @@ impl Image {
         self.obj_tagged(p, TAG_STRING, "a String")?.str()
     }
 
-    /// A `Nat`: a boxed scalar or a bignum.
+    /// A `Nat`, which has to be written as Lean writes it: a boxed scalar below 2^63, else a bignum whose last limb isn't 0. (`unsafe` code makes others, which a module of
+    /// official Lean's keeps and which are other numbers to it: [`NatForm`].)
     pub fn nat(&self, p: Ptr) -> Result<Natural> {
         if let Some(n) = p.unbox() {
             return Ok(Natural::from(n));
         }
         let o = self.obj_tagged(p, TAG_MPZ, "a Nat")?;
         let (neg, limbs) = o.mpz_limbs()?;
-        if neg {
-            return Err(corrupt(format!("negative Nat at {p:?}")));
+        let form = NatForm::of(neg, &limbs);
+        let n = Natural::from_limbs(limbs);
+        match form {
+            NatForm::Leans => Ok(n),
+            NatForm::BelowZero => Err(corrupt(format!("negative Nat at {p:?}"))),
+            NatForm::Another => Err(corrupt(format!(
+                "the number {n} at {p:?} isn't written as Lean does"
+            ))),
         }
-        Ok(Natural::from_limbs(limbs))
     }
 
     /// A `Nat` that must fit in a `u64`.

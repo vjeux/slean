@@ -33,7 +33,7 @@ A thread may be on the lists of several files, and two files may have one list: 
 | `Step.close`, before `Step.leave` | `engines/slean-rt-core/src/alloc.rs` `close` | `fcc999dd` |
 | `Step.put`: at its address nobody can write, before anybody knows that | `engines/slean-rt-core/src/for_good.rs` `put` | `a8ede1a0` |
 | the same: whoever stores a row's object has put it there, or closes it | `engines/lean-obj/src/obj.rs` `Obj::kept` | `64d6e8a7` |
-| `Step.looks`, `Step.stores`: only by who's on the list, and he stays there from the one to the other | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `d52f72ed` |
+| `Step.looks`, `Step.stores`: only by who's on the list, and he stays there from the one to the other | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `678e79dd` |
 | the same: the list | `engines/slean-rt-core/src/making.rs` `makes` | `d6034435` |
 | `Step.stores` | `engines/lean-obj/src/threads.rs` `PersistentCell::set` | `65577e82` |
 | who's handed something, which on Lean 4.37 is a module's parts with their constants, or an extension's entries: he has waited (a constant's name is looked for in the module's own tree, so nobody asks for a row by itself) | `ports/slean-lean/src/env/pack_read.rs` `parts_in` | `1d9cb589` |

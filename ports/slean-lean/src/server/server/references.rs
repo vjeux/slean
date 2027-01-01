@@ -865,6 +865,7 @@ pub mod derived;
 #[path = "references/classes.rs"]
 pub mod classes;
 pub mod found;
+pub mod kept;
 pub mod moved;
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

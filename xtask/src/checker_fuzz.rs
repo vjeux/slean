@@ -183,8 +183,10 @@ impl Has {
         const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
         const OF_LISTS: &str = "what it says of its constants goes by ";
         // (DIFFERENCES.md, "Module files that Lean did not write")
-        const MORE: [&str; 7] = [
+        const MORE: [&str; 8] = [
             "No such quotient constant ",
+            // (an import has one of its name, which says something else)
+            "Invalid quotient constant ",
             // (official Lean's adds the whole package where it meets one of its four constants; slean's wants those that the constant's type names)
             "before the quotient package's 'Quot'",
             "before the quotient package's 'Quot.mk'",
@@ -597,6 +599,13 @@ mod tests {
                 (&wrong_copy, Has::Copy("p".into())),
             ] {
                 assert_eq!(known(why), q.has.contains(&of), "{line}: {why:?}");
+            }
+            // A constant that says it's one of `Quot`'s and isn't what the kernel has by that name: nothing of that kind, or another one of them, which an import has. (Jan 1, 2027: the
+            // second was missing here, and a run was wrong for a group with two such `q`.)
+            for why in ["No such", "Invalid"] {
+                let said = asked(&Answer::Yes, &no(&format!("{why} quotient constant q")));
+                let is_known = matches!(said, Verdict::Known(_));
+                assert_eq!(is_known, q.has.contains(&Has::More), "{why}");
             }
             // Each of the two that `check_quot` can want of the package before one of its constants, in its own words. (Dec 29, 2026: `Quot.mk` was missing here, and
             // a run was wrong for a group with a `Quot`, a `Quot.ind` and no `Quot.mk`.)

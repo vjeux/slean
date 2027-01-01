@@ -544,8 +544,8 @@ fn splice(
     edited: &lean_types::List<lean_types::init::prelude::Syntax>,
     next: &mut Next<'_>,
 ) -> Result<Decided, String> {
-    use slean_lean::elab::command_linters::before_linters;
-    use slean_lean::elab::language::lean::main::{GivenBack, lint_again};
+    use slean_lean::reuse::beside::{GivenBack, lint_again};
+    use slean_lean::reuse::lints::before_linters;
     let started = std::time::Instant::now();
     let file_map = ctx.to_processing_context().to_input_context().file_map();
     let old_snap = a.old_snap.get();
@@ -1068,6 +1068,11 @@ struct Numbers {
     fresh: [Shared<NameGenerator>; 3],
     /// Each generator's number behind the edited commands, as it was and is now.
     all: [[Nat; 2]; 3],
+}
+
+/// Whether the generators of names go on behind edited commands as they did, but for their numbers: by the states before these commands, and behind them as it was and is now.
+pub(crate) fn names_go_on(states: [&CmdState; 3]) -> bool {
+    Numbers::new(states).is_some()
 }
 
 impl Numbers {

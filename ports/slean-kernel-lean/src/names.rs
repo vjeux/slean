@@ -12,9 +12,10 @@
 //! named `propext` with a NUL in front became `propext`. `Meta`'s stores cut a number from 2^64 on to
 //! 2^64 - 1.
 
-use lean_obj::{Int, LString, Nat, Value};
+use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use slean_base::names::Part;
+use slean_base::number::NatForm;
 use slean_kernel::said::{NameIn, Number};
 use slean_pages::{ByRow, Place};
 use slean_term::{NameId, NameNumber, NameView, Terms, TermsMut};
@@ -29,6 +30,10 @@ pub enum Unfit {
     LongString,
     /// A number below zero, an `Int` cast to `Nat`: another number to Lean than the one its digits say.
     NegativeNumber,
+    /// A number in another form than Lean's ([`NatForm::Another`]): another one to Lean, too, than the one its digits say.
+    AnotherForm,
+    /// A boxed number where a name is asked for: the anonymous name is the 0 alone.
+    NoName,
     /// A string whose bytes are no UTF-8, made with a false proof, by `unsafe` code or by C code (spec 010 FR84).
     NoText,
     /// The hash that the name's object has with it isn't its own ([`NameIds::BY_HASH`]).
@@ -41,9 +46,26 @@ impl Unfit {
         match self {
             Unfit::LongString => "a string of 4 GiB or more",
             Unfit::NegativeNumber => "a name with a negative number",
+            Unfit::AnotherForm => "a number in a form that Lean never makes",
+            Unfit::NoName => "a number where a name should be",
             Unfit::NoText => "a string that is no UTF-8",
             Unfit::AnotherHash => "a name with a wrong hash",
         }
+    }
+}
+
+/// The number that Lean's `n` is: the one place where its digits are read. An object that is another number to Lean than the one that they say is refused
+/// ([`NatForm`]): two of Lean's numbers would be one of a store's.
+#[inline]
+pub(crate) fn number(n: &Nat) -> Result<Number<'_>, Unfit> {
+    let Some((below_zero, limbs)) = n.parts() else {
+        return Ok(Number::Small(n.low_u64()));
+    };
+    match (NatForm::of(below_zero, limbs), limbs) {
+        (NatForm::Leans, [n]) => Ok(Number::Small(*n)),
+        (NatForm::Leans, limbs) => Ok(Number::Big(limbs.into())),
+        (NatForm::BelowZero, _) => Err(Unfit::NegativeNumber),
+        (NatForm::Another, _) => Err(Unfit::AnotherForm),
     }
 }
 
@@ -120,8 +142,8 @@ impl<S: BuildHasher> NameObjs for HashMap<NameId, Name, S> {
 #[inline]
 pub fn name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Result<NameId, Unfit> {
     // (the anonymous name is a boxed scalar)
-    if n.as_obj().is_scalar() {
-        return Ok(NameId::ANONYMOUS);
+    if let Some(n) = n.as_obj().unbox() {
+        return (n == 0).then_some(NameId::ANONYMOUS).ok_or(Unfit::NoName);
     }
     match ids.known(n.as_obj().addr()) {
         Some(id) => Ok(id),
@@ -149,12 +171,9 @@ fn new_name_id<T: TermsMut, I: NameIds>(
     for c in chain.into_iter().rev() {
         id = match c.view() {
             LName::Str { str, .. } => st.mk_name_str(id, text(str)?),
-            LName::Num { i, .. } => match i.as_obj().unbox() {
-                Some(k) => st.mk_name_num(id, k as u64),
-                None => match Int::cast_ref(i.as_obj()).parts() {
-                    Some((false, limbs)) => st.mk_name_num_of_limbs(id, limbs),
-                    _ => return Err(Unfit::NegativeNumber),
-                },
+            LName::Num { i, .. } => match number(i)? {
+                Number::Small(k) => st.mk_name_num(id, k),
+                Number::Big(limbs) => st.mk_name_num_of_limbs(id, &limbs),
             },
             LName::Anonymous => unreachable!("a name with a prefix"),
         };
@@ -206,11 +225,10 @@ pub fn is_held(n: &Name) -> bool {
     while let LName::Str { pre, .. } | LName::Num { pre, .. } = at.view() {
         let part = match at.view() {
             LName::Str { str, .. } => text(str).ok().map(Part::Str),
-            LName::Num { i, .. } if i.is_below_zero() => None,
-            LName::Num { i, .. } => Some(match i.to_u64() {
-                Some(n) => Part::Num(n),
+            LName::Num { i, .. } => number(i).ok().map(|i| match i {
+                Number::Small(i) => Part::Num(i),
                 // (a name's hash is the same for all of them in Lean, too)
-                None => Part::Big(PAST_64_BITS),
+                Number::Big(_) => Part::Big(PAST_64_BITS),
             }),
             LName::Anonymous => None,
         };
@@ -223,14 +241,14 @@ pub fn is_held(n: &Name) -> bool {
 }
 
 /// The last part of Lean's `n`, with what's before it as `at`, and the hash that the name's object has with it: what a constant's text is held
-/// against ([`crate::in_memory`]), which has none with a number below zero.
+/// against ([`crate::in_memory`]), which has none with a number that isn't in Lean's form.
 #[inline]
 pub(crate) fn last_part<'a, T>(n: &'a Name, at: impl Fn(&'a Name) -> T) -> Option<NameIn<'a, T>> {
     use slean_term::form::NameView as Part;
     let says = match n.view() {
         LName::Anonymous => Part::Anonymous,
         LName::Str { pre, str } => Part::Str(at(pre), str.as_bytes()),
-        LName::Num { pre, i } => Part::Num(at(pre), crate::in_memory::number(i)?),
+        LName::Num { pre, i } => Part::Num(at(pre), number(i).ok()?),
     };
     Some((says, n.hash()))
 }
@@ -307,7 +325,7 @@ impl slean_kernel::said::Names for NamesOnce {
             *before == prefix
                 && match (there.view(), part) {
                     (LName::Str { str, .. }, Part::Str(s)) => str.as_bytes() == s.as_bytes(),
-                    (LName::Num { i, .. }, Part::Num(j)) => i.to_u64() == Some(j),
+                    (LName::Num { i, .. }, Part::Num(j)) => number(i) == Ok(Number::Small(j)),
                     _ => false,
                 }
         };
@@ -526,6 +544,65 @@ mod tests {
         assert_eq!(name_id(&mut b, &minus, &mut ()), Err(Unfit::NegativeNumber));
         let below = Name::str(minus, LString::new("y"));
         assert_eq!(name_id(&mut b, &below, &mut ()), Err(Unfit::NegativeNumber));
+    }
+
+    /// spec 014 FR20, FR78: to Lean a number that's an object is another one than the scalar with its value, and one with zeros above its digits another one than that
+    /// without: a name that has one is none of a store's, nor is one below it. Nothing takes it for the name that its digits say, which has the same hash: neither a constant's
+    /// fingerprint nor who numbers names. (`x.5` and `x.«5»`, both taken for one, proved `False`: Jan 1, 2027.)
+    #[test]
+    fn a_name_with_a_number_in_another_form_is_another_name() {
+        use slean_kernel::said::Names as _;
+        use slean_term::form::NameView as Node;
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let mut once = NamesOnce::default();
+        let x = || of(&[Ok("x")]);
+        // (a file says the hash by itself: what has zeros above its digits can come from one)
+        let of_hash = |i: Nat, hash| {
+            let name = Obj::new_ctor(2, [x().into_obj(), i.into_obj()], 8);
+            Name::from_obj(name.u64(0, hash).finish())
+        };
+        for limbs in [
+            &[5][..],
+            &[0],
+            &[],
+            &[(1 << 63) - 1],
+            &[5, 0],
+            &[1 << 63, 0],
+            &[0, 1, 0],
+        ] {
+            let usual = Name::num(x(), Nat::from_limbs(limbs));
+            let odd = of_hash(Nat::object_with(false, limbs), usual.hash());
+            assert!(usual != odd, "{limbs:?}");
+            let below = |n: &Name| Name::str(n.clone(), LString::new("y"));
+            for (usual, odd) in [(usual.clone(), odd.clone()), (below(&usual), below(&odd))] {
+                assert!(name_id(&mut b, &usual, &mut ()).is_ok(), "{limbs:?}");
+                let got = name_id(&mut b, &odd, &mut ());
+                assert_eq!(got, Err(Unfit::AnotherForm), "{limbs:?}");
+                assert!(is_held(&usual) && !is_held(&odd), "{limbs:?}");
+                assert_ne!(says(&usual), says(&odd), "{limbs:?}");
+                assert_eq!(says(&odd), crate::unfit::made_of(odd.obj()));
+                assert_ne!(once.number(&usual), once.number(&odd), "{limbs:?}");
+            }
+            assert!(last_part(&odd, |_| ()).is_none() && last_part(&usual, |_| ()).is_some());
+        }
+        // (asked for by its parts, the usual one is found, whichever of the two was there first)
+        let [odd, usual] = [Nat::object_with(false, &[7]), Nat::from_u64(7)];
+        let [odd, usual] = [odd, usual].map(|i| Name::num(x(), i));
+        let prefix = once.number(&x());
+        let first = once.number(&odd);
+        let found = once.name((Node::Num(prefix, Number::Small(7)), usual.hash()));
+        assert!(found.is_some_and(|found| found != first && once.object(found) == usual));
+    }
+
+    /// spec 014 FR20: a boxed number where a name should be is none but the 0, the anonymous name.
+    #[test]
+    fn a_boxed_number_is_no_name() {
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let name = |n| Name::from_obj(Obj::boxed(n));
+        assert_eq!(name_id(&mut b, &name(0), &mut ()), Ok(NameId::ANONYMOUS));
+        assert_eq!(name_id(&mut b, &name(5), &mut ()), Err(Unfit::NoName));
     }
 
     /// spec 014 FR98: where names go by their hashes, one whose object has another than its own is refused, and so is one below

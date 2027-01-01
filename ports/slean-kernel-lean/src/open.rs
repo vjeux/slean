@@ -19,7 +19,7 @@ use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::{Except, ExceptView, Name};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, Declaration};
-use lean_types::lean::environment::{Exception, ExceptionView};
+use lean_types::lean::environment::{Exception, ExceptionView, KernelEnvironment};
 use slean_base::hash::table::FxHashSet;
 use slean_base::lean_text::{Kind, tokens};
 use slean_base::scoped::{IfLeft, if_left};
@@ -278,6 +278,20 @@ fn has_no_verdict(e: &Exception) -> bool {
 /// An error unless `r`, a constant that `asker` or an environment before it has, is right, and all that it rests on.
 fn settle(r: &Record, asker: &Imports) -> Result<(), Arc<Wrong>> {
     settle_by(r, &|open| open.names(asker))
+}
+
+/// Has the kernel check the constant `n` of `env`'s own, if it got in without a check and nobody has yet: whoever has to rely on it finds then what came out. (The
+/// constants of a file that was built before are checked beside one another like this, spec 043 FR41.)
+pub fn check_now(env: &KernelEnvironment, n: &Name) {
+    crate::initialize();
+    let Ok(env) = Environment::of(env.obj().clone()) else {
+        return;
+    };
+    let got_in = crate::nbe_bridge::got_in(&env, n);
+    if let Some(open) = got_in.as_ref().and_then(|r| r.open.as_ref()) {
+        // (what came out is kept with it)
+        let _ = open.names(&env);
+    }
 }
 
 /// The open constants that one names, if it's right itself ([`Open::names`]).

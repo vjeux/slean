@@ -200,6 +200,37 @@ pub fn instantiate_rev_counted<T: TermsMut>(
     r
 }
 
+/// How many terms Lean's makes where the first `n` loose bound variables of `e` get values, whatever these are
+/// ([`instantiate_rev_counted`]), for who doesn't make them. `e` can have others past them, that somebody has given a value to by then:
+/// a part that has only these isn't counted, nor one of which the node doesn't say which it has.
+pub fn terms_of_values<T: TermsMut>(st: &mut T, e: ExprId, n: u32) -> u32 {
+    if n == 0 || st.expr(e).loose_bvar_range() == 0 {
+        return 0;
+    }
+    let kind = slean_term::Subst::Unmade;
+    if let Some((_, made)) = st.subst_memo().and_then(|m| m.get(e, kind, &[n], &[])) {
+        return made;
+    }
+    let all = st.expr(e).loose_bvar_range() <= n;
+    let mut made = 0u32;
+    let mut walk: Walk<(ExprId, u32)> = Walk::new(e);
+    while let Some((x, under)) = walk.next(st, |(_, under), n| under < n.loose_bvar_range()) {
+        let node = st.expr(x);
+        let has_one = all
+            || node.support_mask().is_some_and(|has| {
+                let first = u32::MAX >> 32u32.saturating_sub(n).min(31);
+                has.checked_shr(under).unwrap_or(0) & first != 0
+            });
+        if has_one && node.kind() != ExprKind::BVar {
+            made = made.saturating_add(1);
+        }
+    }
+    if let Some(m) = st.subst_memo() {
+        m.insert(e, kind, &[n], &[], (e, made));
+    }
+    made
+}
+
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
 /// `#0` (Lean's `abstract`).
 pub fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
@@ -673,7 +704,7 @@ mod tests {
                 parts(st, x, off + more, seen);
             }
         }
-        let mut sizes = [0; 2];
+        let (mut sizes, mut lets, mut fewer) = ([0; 2], 0, 0);
         for case in 0..400 {
             let r = &mut Random::of_case(135, case);
             let mut st = base.local();
@@ -703,8 +734,53 @@ mod tests {
             assert_eq!(instantiate_rev_counted(&mut st, e, &values), first);
             let one = instantiate1_counted(&mut st, e, values[2]);
             assert_eq!(one.1, made, "case {case}, one value");
+            // Counted without being made: for all variables twice, and for the first `n` where the others have closed values already. A part
+            // that has one of these counts, unless the node doesn't say which it has, for it has a `let`. Where there are no others all count.
+            for _ in 0..2 {
+                assert_eq!(terms_of_values(&mut st, e, 4), made, "case {case}");
+            }
+            for n in 1..4 {
+                let has = |&&(x, off): &&_| (off..off + n).any(|i| has_loose_bvar(&st, x, i));
+                let of_these: Vec<_> = seen.keys().filter(has).collect();
+                let says = |x: &&&(ExprId, u32)| st.expr(x.0).support_mask().is_some();
+                let counted = match st.expr(e).loose_bvar_range() <= n {
+                    true => of_these.len(),
+                    false => of_these.iter().filter(says).count(),
+                };
+                lets += usize::from(counted != of_these.len());
+                let ours = terms_of_values(&mut st, e, n);
+                assert_eq!(ours as usize, counted, "case {case}, {n} values");
+                // (Lean's makes them of the term in which the others have theirs, where two of these parts can be one)
+                let after = fill_loose_bvars(&mut st, e, &mut |st, i| match i < n {
+                    true => st.mk_bvar(i),
+                    false => values[0],
+                });
+                let leans = instantiate_rev_counted(&mut st, after, &values[..n as usize]).1;
+                assert!(leans as usize <= of_these.len(), "case {case}, {n} values");
+                fewer += usize::from((leans as usize) < of_these.len());
+            }
         }
+        assert!(lets > 100 && fewer > 100, "{lets}, {fewer}");
         assert!(sizes.iter().all(|&n| n > 100), "{sizes:?}");
+    }
+
+    /// spec 001 FR5: a node says which variables it has up to the 31st. So a part that has one past that, too, isn't counted for the first few of them,
+    /// and it's counted for all.
+    #[test]
+    fn a_part_with_a_variable_past_the_31st_counts_for_all_of_them_alone() {
+        let base = slean_term::Store::new().freeze();
+        for (far, for_the_first) in [(30, 3), (31, 1), (40, 1)] {
+            let st = &mut base.local();
+            let [first, last, value] = [st.mk_bvar(0), st.mk_bvar(far), st.mk_fvar(FVarId(0))];
+            // `#0 #0 #far (#0 #0)`
+            let two = st.mk_app(first, first);
+            let three = st.mk_app(two, last);
+            let e = st.mk_app(three, two);
+            assert_eq!(terms_of_values(st, e, 1), for_the_first, "#{far}");
+            assert_eq!(terms_of_values(st, e, far + 1), 3, "#{far}");
+            let all = vec![value; far as usize + 1];
+            assert_eq!(instantiate_rev_counted(st, e, &all).1, 3, "#{far}");
+        }
     }
 
     /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),

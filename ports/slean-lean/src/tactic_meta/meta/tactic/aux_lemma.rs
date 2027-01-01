@@ -71,18 +71,21 @@ fn cached(s: &AuxLemmas, key: &AuxLemmaKey, level_params: &List<Name>) -> Option
 /// `fun ⟨lemmas⟩ => ⟨lemmas.insert key (name, levelParams)⟩`, which `auxLemmasExt`'s state is changed by. It holds them where whoever asks what a command
 /// keeps finds them (spec 043 FR28).
 pub fn adds(key: AuxLemmaKey, name: Name, level_params: List<Name>) -> Obj {
-    let held = (key, name, level_params);
-    let f = lean_obj::closure::Closure::over(held, 1, |(key, name, level_params), mut args| {
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
-        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            AuxLemmaKey,
-            Prod<Name, List<Name>>,
-        >::from_obj(s.lemmas().clone())
-        .insert(key, Prod::new(name, level_params));
-        AuxLemmas::mk(lemmas.into_obj()).into_obj()
-    });
-    f.into_obj()
+    let held = [key.into_obj(), name.into_obj(), level_params.into_obj()];
+    crate::env::journal::By::AuxLemma.holding(held)
+}
+
+/// The state `s` of `auxLemmasExt`, with what [`adds`] holds.
+pub(crate) fn with_lemma(held: &mut [Obj], s: Obj) -> Obj {
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let [key, name, level_params] = [0, 1, 2].map(|i| held[i].take());
+    let lemma = Prod::new(Name::from_obj(name), List::<Name>::from_obj(level_params));
+    let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        AuxLemmaKey,
+        Prod<Name, List<Name>>,
+    >::from_obj(AuxLemmas::from_obj(s).lemmas().clone())
+    .insert(AuxLemmaKey::from_obj(key), lemma);
+    AuxLemmas::mk(lemmas.into_obj()).into_obj()
 }
 
 /// `mkAuxLemma levelParams type value kind? cache inferRfl forceExpose defeq`.

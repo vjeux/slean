@@ -94,6 +94,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
             _ => Vec::new(),
         };
         if syntax_find(&attrs, &is_alt_attr).is_some() {
+            crate::env::raw_fields::looked_at_info_trees();
             let trees: Vec<InfoTree> = m.with_state(|st| {
                 st.info_state().trees().foldl(Vec::new(), |mut v, t| {
                     v.push(t.clone());

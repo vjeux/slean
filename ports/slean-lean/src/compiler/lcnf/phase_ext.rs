@@ -70,6 +70,13 @@ fn record_key<T: Value>(env: &LeanEnvironment, ext: &Obj, key: &Name, found: &LO
 }
 
 /// A declaration's name (`decl.name`, a field of the `Signature` it extends).
+/// The state `s` of `impureExt`, with `decl`.
+pub(crate) fn with_impure_decl(decl: Obj, s: Obj) -> Obj {
+    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
+    let name = decl_name(Decl::cast_ref(&decl)).clone();
+    DeclExtState::from_obj(s).insert(name, decl).into_obj()
+}
+
 fn decl_name(decl: &Decl) -> &Name {
     decl.to_signature().name()
 }
@@ -548,21 +555,11 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
                     .clone(),
             );
             let async_mode = e.async_mode().clone();
-            let insert = lean_obj::closure::Closure::from_fn_with(
-                vec![decl.into_obj()],
-                1,
-                |caps, mut s| {
-                    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
-                    let s = DeclExtState::from_obj(s.pop().expect("the extension's state"));
-                    let decl = &caps[0];
-                    s.insert(decl_name(Decl::cast_ref(decl)).clone(), decl.clone())
-                        .into_obj()
-                },
-            );
+            let insert = crate::env::journal::By::ImpureDecl.holding([decl.into_obj()]);
             let env = crate::env::environment::env_ext_modify_state(
                 e,
                 env,
-                insert.into_obj(),
+                insert,
                 &async_mode,
                 Name::anonymous(),
                 true,
