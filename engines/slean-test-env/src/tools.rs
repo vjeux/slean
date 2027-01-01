@@ -81,6 +81,17 @@ pub fn users_command(program: impl AsRef<OsStr>) -> Command {
     c
 }
 
+/// `program`, which the toolchain `toolchain` has linked, as its user starts it: as [`users_command`], with that toolchain's programs first in `PATH`. (On Windows the libraries that it shares with
+/// `lean` lie beside these, and nowhere else.)
+pub fn users_program(toolchain: &Path, program: &Path) -> Command {
+    let mut c = users_command(program);
+    let lean = toolchain.join("bin/lean");
+    if let Some(path) = path_with(&lean, std::env::var_os("PATH")) {
+        c.env("PATH", path);
+    }
+    c
+}
+
 /// `path` with the directory of `program` first, where that's a toolchain's: one with a `lean`.
 fn path_with(program: &Path, path: Option<OsString>) -> Option<OsString> {
     let bin = std::path::absolute(program.parent()?).ok()?;

@@ -2228,6 +2228,11 @@ mod tests {
     /// spec 015 FR65: Windows' loader tells of each module that comes or goes, and what it has is there for all who ask, whatever others load meanwhile.
     #[test]
     fn the_loader_tells_of_what_comes_and_goes() {
+        // (other tests load libraries and let them go)
+        let test = "objects::tests::the_loader_tells_of_what_comes_and_goes";
+        if !crate::tests::goes_on_alone(test) {
+            return;
+        }
         let here = the_loader_tells_of_what_comes_and_goes as *const () as usize;
         let (was, before) = (changes(), objects());
         // (0 is what one gets who asks before the loader has been asked to tell)

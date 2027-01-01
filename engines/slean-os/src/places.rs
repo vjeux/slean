@@ -93,6 +93,11 @@ mod tests {
     /// out the file is anybody's to shorten.
     #[test]
     fn a_place_stays_taken_while_a_view_comes_and_goes() {
+        // (once it's given back another test's memory may come there)
+        let test = "places::tests::a_place_stays_taken_while_a_view_comes_and_goes";
+        if !crate::tests::goes_on_alone(test) {
+            return;
+        }
         let dir = std::env::temp_dir().join(format!("slean-places-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         for size in [96, 4096, 10_000, 65_536, 70_001] {
