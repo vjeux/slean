@@ -13,6 +13,7 @@
 mod coff;
 mod elf;
 mod first;
+mod macho;
 pub mod make;
 pub mod take;
 
@@ -31,13 +32,20 @@ enum System {
     LinuxX86,
     LinuxArm,
     WindowsX86,
+    MacX86,
+    MacArm,
 }
 
 impl System {
     fn of(number: u16) -> Option<System> {
-        [System::LinuxX86, System::LinuxArm, System::WindowsX86]
-            .into_iter()
-            .find(|s| s.number() == number)
+        let all = [
+            System::LinuxX86,
+            System::LinuxArm,
+            System::WindowsX86,
+            System::MacX86,
+            System::MacArm,
+        ];
+        all.into_iter().find(|s| s.number() == number)
     }
 
     /// The number that its object files have for the processor. (No two have the same.)
@@ -46,14 +54,20 @@ impl System {
             System::LinuxX86 => elf::EM_X86_64,
             System::LinuxArm => elf::EM_AARCH64,
             System::WindowsX86 => coff::MACHINE,
+            System::MacX86 => macho::X86,
+            System::MacArm => macho::ARM,
         }
+    }
+
+    fn is_mac(self) -> bool {
+        matches!(self, System::MacX86 | System::MacArm)
     }
 
     /// What's between two functions, where no processor goes on: instructions that end the process.
     fn between(self) -> u8 {
         match self {
-            System::LinuxX86 | System::WindowsX86 => 0xcc,
-            System::LinuxArm => 0,
+            System::LinuxX86 | System::WindowsX86 | System::MacX86 => 0xcc,
+            System::LinuxArm | System::MacArm => 0,
         }
     }
 }
@@ -80,9 +94,12 @@ enum Kind {
     /// lean-obj's `lean_export`.
     Exports,
     Bss,
-    /// Windows' alone, as all that follow: which records of the unwinder's each function has.
+    /// Which records of the unwinder's each function has, on Windows; a line for each function, on macOS.
     Functions,
-    /// Where `lean_export`'s list begins, and where it ends.
+    /// macOS' alone: what the loader has for each thread's own variables, and the unwinder's other records.
+    Variables,
+    Unwinding,
+    /// Windows' alone, as all that follow: where `lean_export`'s list begins, and where it ends.
     FirstExport,
     LastExport,
     /// The tables of what a program takes from DLLs: the DLLs, each one's names, their addresses, which the loader writes, and both sorts of names.
@@ -93,7 +110,7 @@ enum Kind {
     LibraryNames,
 }
 
-const KINDS: [Kind; 21] = [
+const KINDS: [Kind; 23] = [
     Kind::Text,
     Kind::RoData,
     Kind::Except,
@@ -108,6 +125,8 @@ const KINDS: [Kind; 21] = [
     Kind::Exports,
     Kind::Bss,
     Kind::Functions,
+    Kind::Variables,
+    Kind::Unwinding,
     Kind::FirstExport,
     Kind::LastExport,
     Kind::Libraries,
@@ -180,7 +199,7 @@ impl Counts {
     }
 }
 
-/// A reference in a part: where, the relocation's type in ELF (or [`coff::FROM_THE_IMAGE`]), to what, and what's added.
+/// A reference in a part: where, the relocation's type in ELF (or one of [`coff`]'s or [`macho`]'s own), to what, and what's added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Ref {
     at: u32,

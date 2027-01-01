@@ -19,6 +19,8 @@ pub struct Library<'a> {
     pub nothing: (&'a [String], &'a str),
     /// The libraries that every host has which links programs, the C library's: they have the names that no part has.
     pub outside: &'a [PathBuf],
+    /// And names that a system's libraries have where no file says it, macOS', each with whether that's the C library.
+    pub named: &'a [(String, bool)],
     /// zstd's level.
     pub level: i32,
 }
@@ -91,7 +93,9 @@ pub(super) struct Object<'a> {
 
 pub(super) struct Section<'a> {
     pub kind: Kind,
+    /// Its place is `lead` more than a multiple of `align`.
     pub align: u64,
+    pub lead: u64,
     pub size: u64,
     pub bytes: Cow<'a, [u8]>,
     /// Whether another section with the same bytes can stand for it.
@@ -239,6 +243,7 @@ pub fn make(library: &Library<'_>, out: &std::path::Path) -> Result<Made, String
         let read = match system {
             System::LinuxX86 | System::LinuxArm => elf::read(name, bytes, system),
             System::WindowsX86 => coff::read(name, bytes),
+            System::MacX86 | System::MacArm => macho::read(name, bytes, system),
         };
         read.map_err(|e| format!("{name}: {e}"))
     });
@@ -259,7 +264,9 @@ fn members_of<'a>(
     bytes: &'a [u8],
     all: &mut Vec<(String, &'a [u8])>,
 ) -> Result<(), String> {
-    let is_object = |bytes: &[u8]| elf::is(bytes) || coff::is(bytes).is_some();
+    let is_object = |bytes: &[u8]| {
+        elf::is(bytes) || coff::is(bytes).is_some() || macho::system(bytes).is_some()
+    };
     if is_object(bytes) {
         all.push((name.to_string(), bytes));
         return Ok(());
@@ -281,6 +288,7 @@ fn members_of<'a>(
 struct Part<'a> {
     kind: Kind,
     align: u64,
+    lead: u64,
     size: u64,
     bytes: Cow<'a, [u8]>,
     refs: Vec<Ref>,
@@ -303,6 +311,8 @@ struct Whole<'a> {
     always: Vec<u32>,
     /// The entry that `slean_exports` begins with, which names nothing.
     first: Option<u32>,
+    /// Names that nobody has, each with a file that asks for it.
+    lacks: FxMap<u32, &'a str>,
 }
 
 impl<'a> Whole<'a> {
@@ -321,6 +331,7 @@ impl<'a> Whole<'a> {
             tables: FxMap::default(),
             always: Vec::new(),
             first: None,
+            lacks: FxMap::default(),
         };
         let mut groups: FxSet<&[u8]> = FxSet::default();
         let mut same: FxMap<(&[u8], u64), u32> = FxMap::default();
@@ -347,6 +358,7 @@ impl<'a> Whole<'a> {
                     whole.parts.push(Part {
                         kind: section.kind,
                         align: section.align,
+                        lead: section.lead,
                         size: section.size,
                         bytes: Cow::Borrowed(&section.bytes),
                         refs: Vec::new(),
@@ -382,7 +394,7 @@ impl<'a> Whole<'a> {
         for name in library.nothing.0 {
             whole.defined.entry(name.as_bytes()).or_insert(nothing);
         }
-        let outside = Outside::of(library.outside)?;
+        let outside = Outside::of(library.outside, library.named)?;
         let mut named: FxMap<&[u8], u32> = FxMap::default();
         let files = (0..).zip(objects.iter().zip(&numbers));
         let files = files.map(|(number, (object, parts))| One {
@@ -480,18 +492,20 @@ impl<'a> Whole<'a> {
                     (None, true) if symbol.local => Means::Gone,
                     _ => {
                         let name: &'a [u8] = &symbol.name;
-                        match (defined(name), elf::bound(name)) {
+                        match (
+                            defined(name),
+                            elf::bound(name).or_else(|| macho::bound(name)),
+                        ) {
                             (Some(place), _) => {
                                 Means::At(To::Part(place.part), i64::from(place.at))
                             }
                             (None, Some(bound)) => Means::At(bound, 0),
                             (None, None) => {
-                                if !symbol.weak && !outside.has(name) {
-                                    let name = String::from_utf8_lossy(name);
-                                    return Err(format!("nobody has `{name}`"));
-                                }
                                 let next = self.names.len() as u32;
                                 let n = *named.entry(name).or_insert(next);
+                                if !symbol.weak && !outside.has(name) {
+                                    self.lacks.entry(n).or_insert(&object.name);
+                                }
                                 if n == next {
                                     self.names.push((name, symbol.weak));
                                 } else if !symbol.weak {
@@ -620,6 +634,11 @@ impl<'a> Whole<'a> {
                 })
             }
             coff::FROM_THE_IMAGE
+            | macho::VARIABLE_PAGE
+            | macho::VARIABLE_IN_PAGE
+            | macho::VARIABLE_PC32
+            | macho::DISTANCE_IN_4
+            | macho::DISTANCE_TO_WHOSE
             | R_X86_64_64
             | R_X86_64_PC32
             | R_X86_64_PC64
@@ -660,6 +679,7 @@ impl<'a> Whole<'a> {
             self.parts.push(Part {
                 kind: Kind::RelRo,
                 align: 8,
+                lead: 0,
                 size: 8,
                 bytes: Cow::Borrowed(&[0; 8]),
                 refs: vec![Ref {
@@ -811,6 +831,11 @@ impl<'a> Whole<'a> {
                 }
             }
         }
+        let mut lacks = self.lacks.iter();
+        if let Some((n, object)) = lacks.find(|(n, _)| names[**n as usize].is_some()) {
+            let name = String::from_utf8_lossy(self.names[*n as usize].0);
+            return Err(format!("{object}: nobody has `{name}`"));
+        }
         let number = |all: &mut Vec<Option<u32>>| {
             let there = all.iter_mut().filter_map(Option::as_mut);
             there.zip(0..).for_each(|(n, i)| *n = i);
@@ -886,6 +911,7 @@ impl<'a> Whole<'a> {
             tables: FxMap::default(),
             always: (self.always.iter().filter_map(|p| parts[*p as usize])).collect(),
             first: self.first.and_then(|first| parts[first as usize]),
+            lacks: FxMap::default(),
         })
     }
 
@@ -979,7 +1005,11 @@ impl<'a> Whole<'a> {
         }
         for (p, part) in self.parts.iter().enumerate() {
             index.push(part.kind as u8);
-            index.push(part.align.trailing_zeros() as u8);
+            // (one byte where its place is a multiple of the alignment, as nearly everywhere)
+            put(
+                &mut index,
+                part.lead << 6 | u64::from(part.align.trailing_zeros()),
+            );
             put(&mut index, part.size);
             let mut needs: Vec<u32> = self.needs(p as u32).map(|to| counts.number(to)).collect();
             needs.sort_unstable();
@@ -1009,13 +1039,16 @@ impl<'a> Whole<'a> {
 struct Outside(FxMap<Vec<u8>, bool>);
 
 impl Outside {
-    fn of(libraries: &[PathBuf]) -> Result<Outside, String> {
+    fn of(libraries: &[PathBuf], named: &[(String, bool)]) -> Result<Outside, String> {
         use object::read::{Object as _, ObjectSymbol as _};
         // (the linker's own)
         const THE_LINKERS: [&[u8]; 3] = [b"_GLOBAL_OFFSET_TABLE_", b"__dso_handle", b"_DYNAMIC"];
         const OF_C: [&str; 4] = ["libc.", "libm.", "libc_nonshared.", "ld-linux"];
         let of_the_linker = THE_LINKERS.iter().map(|n| (n.to_vec(), false));
-        let mut names: FxMap<Vec<u8>, bool> = of_the_linker.collect();
+        let named = named
+            .iter()
+            .map(|(n, of_c)| (n.clone().into_bytes(), *of_c));
+        let mut names: FxMap<Vec<u8>, bool> = of_the_linker.chain(named).collect();
         for library in libraries {
             let why = |e: &dyn std::fmt::Display| format!("{}: {e}", library.display());
             let file_name = library.file_name().unwrap_or_default().to_string_lossy();
@@ -1052,8 +1085,9 @@ impl Outside {
 
 /// The system whose object file `data` is; `None`: one that has no library in parts.
 fn system_of(data: &[u8]) -> Result<Option<System>, String> {
-    match coff::is(data) {
-        Some(_) => Ok(Some(System::WindowsX86)),
+    let windows = coff::is(data).map(|_| System::WindowsX86);
+    match windows.or_else(|| macho::system(data)) {
+        Some(system) => Ok(Some(system)),
         None => elf::system(data),
     }
 }

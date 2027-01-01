@@ -84,6 +84,7 @@ fn library(dir: &Dir, files: &[PathBuf], given: &[&str]) -> Result<take::Library
         instead: &[("set_up", "set_up_a_program")],
         nothing: (&["initialize_nothing".to_string()], "nothing"),
         outside: &outside(),
+        named: &[],
         level: 1,
     };
     make::make(&library, &dir.file(slean_ir::parts::FILE))?;

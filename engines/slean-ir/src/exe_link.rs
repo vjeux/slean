@@ -349,6 +349,11 @@ fn change(
         let object = dir.join("lean.o");
         parts.take(&wanted, &object)?;
         more.push(object.display().to_string());
+        // (macOS has the C++ library itself, and C's compiler names it for C++ alone. The others have it in the parts.)
+        let cxx = "-lc++".to_string();
+        if cfg!(target_vendor = "apple") && !args.contains(&cxx) {
+            more.push(cxx);
+        }
         return Ok(Some(Change {
             not_static: true,
             before: Vec::new(),

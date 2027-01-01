@@ -257,9 +257,7 @@ fn does(
         .envs(sysroot.iter().copied())
         .output()
         .map_err(|e| format!("{}: {e}", tool.display()))?;
-    let mut made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
-    // (slean's own library beside a program that calls Lean's functions, which is in the program on Linux alone: DIFFERENCES.md)
-    made.retain(|file| cfg!(target_os = "linux") || !file.starts_with("SleanExeShim_"));
+    let made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
     let program = ["p", "a.out"]
         .map(|p| at.join(p))
         .into_iter()

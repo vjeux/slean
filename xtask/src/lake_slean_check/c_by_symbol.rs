@@ -34,8 +34,8 @@ const FUNCTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// What each program reads itself: an instance of `Init`'s that slean itself needs nothing of, a constant. (A program that imports nothing of
-/// `Lean` never has all of it initialized. On macOS and Windows a shim is loaded with `Lean`, so what a library reads as it's loaded isn't
-/// asked there.)
+/// `Lean` never has all of it initialized. On macOS and Windows a shim is loaded with `Lean` where a library is linked against that, so what such a one reads as it's
+/// loaded isn't asked there.)
 const SUM: &str = "@[noinline] def rings (n : Nat) : List (Lean.Grind.CommRing UInt8) := if n = 5 then [] else [inferInstance]
 @[noinline] def sum : List (Lean.Grind.CommRing UInt8) → UInt8\n  | r :: _ => r.toSemiring.toAdd.add 3 254\n  | [] => 0\n";
 
@@ -48,7 +48,7 @@ const PLACES: &[(&str, &str)] = &[
     ("bare", "moreLinkLibs := #[lib{f}bare]"),
 ];
 
-/// Those programs that call what slean has no native code for, and whose own link sees that: they have it within them, or where the toolchain has no parts, from slean's library and their shim.
+/// Those programs that call what slean has no native code for, and whose own link sees that: they have it within them, or where the toolchain has no parts, from slean's library.
 const LACKING: [&str; 4] = [
     "object_lacks",
     "object_lacks_lean",
@@ -85,8 +85,7 @@ fn object(f: &str) -> String {
 fn package(ws: &Path) -> Result<Vec<String>, String> {
     let mut lakefile = String::from("import Lake\nopen System Lake DSL\npackage w\n");
     let mut programs = Vec::new();
-    let asked = |(f, _, _): &(&str, &str, &str)| cfg!(target_os = "linux") || *f != "loads";
-    for (f, declaration, body) in FUNCTIONS.into_iter().filter(asked) {
+    for (f, declaration, body) in FUNCTIONS {
         write(
             &ws.join(format!("{f}.c")),
             &format!(
@@ -105,7 +104,10 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
                 );
             }
         }
-        for (place, gets) in PLACES {
+        let asked = |(place, _): &&(&str, &str)| {
+            cfg!(target_os = "linux") || f != "loads" || *place == "object"
+        };
+        for (place, gets) in PLACES.iter().filter(asked) {
             // (stock Lean 4.33.1 ends a program that initializes all of Lean twice)
             let imports = [("", ""), ("_lean", "import Lean\n")];
             let imports = imports.into_iter().take(if f == "loads" { 1 } else { 2 });

@@ -17,6 +17,7 @@ pub struct Library {
 pub(super) struct Head<'a> {
     pub kind: Kind,
     pub align: u64,
+    lead: u64,
     size: u64,
     needs: &'a [u8],
 }
@@ -51,12 +52,14 @@ pub(super) enum Symbol {
     End(Kind),
     Name(u32),
     /// A variable of each thread's own, at this place in its section.
-    Thread(Kind, u64),
+    At(Kind, u64),
 }
 
 /// A relocation of the object.
 pub(super) struct Relocation {
     pub at: u64,
+    /// Where its part begins.
+    pub from: u64,
     pub how: u32,
     pub to: Symbol,
     pub plus: i64,
@@ -134,17 +137,16 @@ impl Library {
         });
         let given = given.collect();
         let parts = (0..counts.parts).map(|_| {
-            let [kind, align] = *from.take(2) else {
-                unreachable!("two")
-            };
-            let size = from.get();
+            let kind = from.take(1)[0];
+            let (align, size) = (from.get(), from.get());
             let needs = from.0;
             for _ in 0..from.get() {
                 from.get();
             }
             Head {
                 kind: KINDS[usize::from(kind)],
-                align: 1 << align,
+                align: 1 << (align & 63),
+                lead: align >> 6,
                 size,
                 needs,
             }
@@ -204,6 +206,7 @@ impl Parts<'_> {
         match self.system {
             System::LinuxX86 | System::LinuxArm => object.write_elf(file).map_err(why),
             System::WindowsX86 => object.write_coff(file).map_err(why),
+            System::MacX86 | System::MacArm => object.write_macho(file).map_err(why),
         }
     }
 }
@@ -241,7 +244,7 @@ impl<'a> Parts<'a> {
             if !taken {
                 return 0;
             }
-            let at = size.next_multiple_of(part.align);
+            let at = size.saturating_sub(part.lead).next_multiple_of(part.align) + part.lead;
             *size = at + part.size;
             at
         });
@@ -302,9 +305,12 @@ impl<'a> Parts<'a> {
                         continue;
                     }
                 }
-                let made = self.relocation(at, r, places);
-                if self.system == System::WindowsX86 {
-                    coff::add(made.how, made.plus, &mut data[(at - *begin) as usize..])?;
+                let made = self.relocation(at, place, r, places);
+                let there = &mut data[(at - *begin) as usize..];
+                match self.system {
+                    System::LinuxX86 | System::LinuxArm => {}
+                    System::WindowsX86 => coff::add(&made, there)?,
+                    System::MacX86 | System::MacArm => macho::add(self.system, &made, there)?,
                 }
                 relocations.push(made);
             }
@@ -328,13 +334,24 @@ impl<'a> Parts<'a> {
         }
     }
 
-    /// The reference `r`, which is at `at` in its section.
-    pub(super) fn relocation(&self, at: u64, r: &Ref, places: &[u64]) -> Relocation {
+    /// The reference `r`, which is at `at` in its section, in the part that begins at `from`.
+    fn relocation(&self, at: u64, from: u64, r: &Ref, places: &[u64]) -> Relocation {
         use elf::*;
         let (to, plus) = match r.to {
             To::Part(p) => {
                 let (kind, place) = (self.parts[p as usize].kind, places[p as usize]);
                 match (kind, r.how) {
+                    // (few of macOS' relocations are to more than a symbol. What a linker makes for a name is for the name alone.)
+                    (_, how) if self.system.is_mac() => {
+                        match macho::is_by_name(how) {
+                            // fits: a name's place in its part, counted from the reference's end
+                            Some(end) => {
+                                let of = place.wrapping_add_signed(r.plus + end);
+                                (Symbol::At(kind, of), -end)
+                            }
+                            None => (Symbol::At(kind, place), r.plus),
+                        }
+                    }
                     // (a thread's own variable has to be a symbol: its address is made by the loader or the linker)
                     (
                         Kind::TData | Kind::TBss,
@@ -345,7 +362,7 @@ impl<'a> Parts<'a> {
                     ) => {
                         // fits: `make` has the symbol's place in `plus`, which counts from the instruction's end
                         let of = place.wrapping_add_signed(r.plus + 4);
-                        (Symbol::Thread(kind, of), -4)
+                        (Symbol::At(kind, of), -4)
                     }
                     // (a call belongs to the reference before it, and has the same symbol. All of ARM's have the variable's own place.)
                     (
@@ -359,10 +376,10 @@ impl<'a> Parts<'a> {
                         | R_AARCH64_TLSDESC_CALL,
                     ) => {
                         let of = place.wrapping_add_signed(r.plus);
-                        (Symbol::Thread(kind, of), 0)
+                        (Symbol::At(kind, of), 0)
                     }
                     (Kind::TData | Kind::TBss, _) if self.system != System::WindowsX86 => {
-                        (Symbol::Thread(kind, place), r.plus)
+                        (Symbol::At(kind, place), r.plus)
                     }
                     // fits: an object of 2^63 bytes
                     _ => (Symbol::Section(kind), place as i64 + r.plus),
@@ -373,7 +390,13 @@ impl<'a> Parts<'a> {
             To::End(kind) => (Symbol::End(KINDS[usize::from(kind)]), r.plus),
         };
         let how = r.how;
-        Relocation { at, how, to, plus }
+        Relocation {
+            at,
+            from,
+            how,
+            to,
+            plus,
+        }
     }
 }
 
@@ -410,6 +433,34 @@ pub(super) struct Object<'a> {
 }
 
 impl Object<'_> {
+    /// The unwinder's records (`.eh_frame`) and their relocations.
+    pub fn unwinding(&self) -> (Vec<u8>, Vec<Relocation>) {
+        let (mut bytes, mut relocations) = (Vec::new(), Vec::new());
+        let mut commons = vec![None; self.index.commons.len()];
+        let mut put = |id: Option<usize>, u: &Unwinding| {
+            let at = bytes.len();
+            let len = 4 + u.bytes.len() as u32;
+            bytes.extend_from_slice(&len.to_le_bytes());
+            // (a function's record says how far before it the common one is)
+            let back = id.map_or(0, |common| (at + 4 - common) as u32);
+            bytes.extend_from_slice(&back.to_le_bytes());
+            bytes.extend_from_slice(&u.bytes);
+            let of = |r: &Ref| {
+                let at = at as u64 + 8 + u64::from(r.at);
+                self.index.relocation(at, 0, r, self.places)
+            };
+            relocations.extend(u.refs.iter().map(of));
+            at
+        };
+        for (_, u) in self.read.iter().flat_map(|t| &t.unwinding) {
+            let common = &mut commons[u.common as usize];
+            let common =
+                *common.get_or_insert_with(|| put(None, &self.index.commons[u.common as usize]));
+            put(Some(common), u);
+        }
+        (bytes, relocations)
+    }
+
     /// Writes the bytes of the section of `kind`.
     pub fn bytes(&self, kind: Kind, out: &mut dyn std::io::Write) -> std::io::Result<()> {
         let mut written = 0;
