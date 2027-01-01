@@ -6,7 +6,7 @@
 use slean_rt_core::cell_reads::{Hooks, a_builtin_made, set_hooks};
 use slean_rt_core::lean::*;
 use slean_rt_core::mutex::*;
-use slean_rt_core::object::{cell_get, cell_put, cell_take};
+use slean_rt_core::object::{cell_exchange, cell_get, cell_put, cell_take};
 use slean_rt_core::task_context::{TaskContextHooks, set_task_context_hooks};
 use slean_rt_core::task_reads::by_ports;
 use std::cell::Cell;
@@ -41,7 +41,7 @@ unsafe extern "C-unwind" fn until_canceled(_: *mut lean_object) -> *mut lean_obj
 /// The one of a builtin initializer's that's no registry.
 static CACHE: AtomicUsize = AtomicUsize::new(0);
 
-/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `W`: a registry; `S`: shared in a context); `a`, `c`, `t` or
+/// What was told, in order, and of what: `r`, `b`, `w` or `s` (read, about to be written, written, shared; `R`, `W`: a registry; `S`: shared in a context); `a`, `c`, `t` or
 /// `f` (asked for its state, changed, taken, freed; the letter in capitals: of a task made in a context).
 static TOLD: Mutex<Vec<(char, usize)>> = Mutex::new(Vec::new());
 
@@ -78,7 +78,9 @@ fn quiet(r: *mut lean_object) {
 #[test]
 fn shared_cells_are_told_of() {
     set_hooks(Hooks {
-        read: |c| tell('r', c),
+        read: |c, registry| tell(if registry { 'R' } else { 'r' }, c),
+        token: |c| tell('q', c),
+        writes: |c| tell('b', c),
         written: |c, registry| tell(if registry { 'W' } else { 'w' }, c),
         is_a_cache: |c| c == CACHE.load(Relaxed),
         shared: |c| tell(if CONTEXT.get() == 0 { 's' } else { 'S' }, c),
@@ -105,7 +107,7 @@ fn shared_cells_are_told_of() {
     }
     assert_eq!(told(), [('s', id(shared))]);
     compiled(shared);
-    let all = |c| [('r', c), ('w', c), ('w', c), ('w', c)];
+    let all = |c| ['r', 'b', 'w', 'b', 'w', 'b', 'w'].map(|what| (what, c));
     assert_eq!(told(), all(id(shared)));
     quiet(shared);
     by_ports(|| compiled(shared));
@@ -118,12 +120,61 @@ fn shared_cells_are_told_of() {
     compiled(persistent);
     assert_eq!(told(), all(id(persistent)));
     quiet(persistent);
-    assert_eq!(told(), [('w', id(persistent)), ('w', id(persistent))]);
+    assert_eq!(
+        told(),
+        ['b', 'w', 'b', 'w'].map(|what| (what, id(persistent)))
+    );
     by_ports(|| {
         compiled(persistent);
         quiet(persistent);
     });
     assert_eq!(told(), []);
+
+    // Looked at and written in one step: nobody reads it or writes it meanwhile, and only a write is told of.
+    for cell in [own, shared, persistent] {
+        let is_told = if cell == own { 0 } else { 2 };
+        let holds = |n| {
+            // SAFETY: a live cell that holds a scalar.
+            assert_eq!(unsafe { cell_get(cell) }, lean_box(n));
+        };
+        // SAFETY: a live cell, and a scalar for it.
+        unsafe {
+            cell_put(cell, lean_box(5));
+            told();
+            cell_exchange(cell, false, |was| (was == lean_box(6)).then(|| lean_box(7)));
+            holds(5);
+            assert_eq!(told(), []);
+            cell_exchange(cell, true, |was| (was == lean_box(5)).then(|| lean_box(7)));
+        }
+        holds(7);
+        assert_eq!(told(), [('b', id(cell)), ('w', id(cell))][..is_told]);
+    }
+    for cell in [shared, persistent].map(id) {
+        let at = move || cell as *mut lean_object;
+        std::thread::scope(|s| {
+            // SAFETY: a live cell, shared between threads, and scalars for it.
+            unsafe {
+                cell_exchange(at(), false, |was| {
+                    let looks = s.spawn(move || {
+                        let mut is_asked = false;
+                        cell_exchange(at(), true, |_| {
+                            is_asked = true;
+                            None
+                        });
+                        is_asked
+                    });
+                    assert!(!looks.join().unwrap(), "another one is at it");
+                    s.spawn(move || {
+                        cell_exchange(at(), false, |was| Some(lean_box(lean_unbox(was) + 1)))
+                    });
+                    Some(lean_box(lean_unbox(was) + 10))
+                });
+            }
+        });
+        // SAFETY: as above.
+        assert_eq!(unsafe { cell_get(at()) }, lean_box(18));
+        assert_eq!(told().iter().filter(|(what, _)| *what == 'b').count(), 2);
+    }
 
     // A builtin initializer's, in a process without sessions: a registry, by itself or in what it made (a `Std.Mutex`), and one that's none. No scalar and nothing else is a cell.
     // SAFETY: fresh cells and a fresh object over one, marked and kept for the process's life.
@@ -144,12 +195,17 @@ fn shared_cells_are_told_of() {
             a_builtin_made(value);
         }
     }
-    for (cell, writes) in [(registry, 'W'), (held, 'W'), (cache, 'w')] {
+    for (cell, [read, writes]) in [
+        (registry, ['R', 'W']),
+        (held, ['R', 'W']),
+        (cache, ['r', 'w']),
+    ] {
         compiled(cell);
-        let writes = [(writes, id(cell)); 3];
-        assert_eq!(told(), [&[('r', id(cell))][..], &writes].concat());
+        let all = [read, 'b', writes, 'b', writes, 'b', writes];
+        assert_eq!(told(), all.map(|what| (what, id(cell))));
         quiet(cell);
-        assert_eq!(told(), writes[1..]);
+        let all = ['b', writes, 'b', writes];
+        assert_eq!(told(), all.map(|what| (what, id(cell))));
     }
 
     // A task's answer becomes shared in the task's context.

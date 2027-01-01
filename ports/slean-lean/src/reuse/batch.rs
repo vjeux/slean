@@ -144,6 +144,8 @@ pub fn install_read_hooks() {
         slean_rt::observe::set_reads_hook(crate::env::raw_fields::read_of_the_file);
         slean_rt::cell_reads::set_hooks(slean_rt::cell_reads::Hooks {
             read: slean_record::cells::read,
+            token: slean_record::cells::token,
+            writes: slean_record::cells::writes,
             written: slean_record::cells::written,
             is_a_cache,
             shared: slean_record::cells::shared,
@@ -215,6 +217,7 @@ fn record_effect(e: Effect<'_>) {
     if !slean_record::recording_enabled() {
         return;
     }
+    slean_record::cells::asks_outside();
     match e {
         Effect::Read(p) => {
             slean_record::record(
@@ -240,6 +243,7 @@ pub fn reset(record: bool) {
     if let Some(it) = CUT_OFF.get() {
         (it.reset)();
     }
+    crate::env::journal::begins();
     STASH
         .get()
         .lock()

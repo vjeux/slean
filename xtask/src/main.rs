@@ -19,6 +19,7 @@ mod cdn;
 mod cdn_consumer_check;
 mod checker_fuzz;
 mod checks;
+mod commands_check;
 mod commits;
 mod compiler_diff;
 mod concurrency_check;
@@ -60,6 +61,7 @@ mod incr_lake;
 mod ir_fuzz;
 mod ir_ownership;
 mod ir_skeleton;
+mod journal_check;
 mod kbench;
 mod kernel_fuzz;
 mod kernel_rules;
@@ -247,6 +249,8 @@ fn usage() -> String {
         mutant_fuzz::USAGE,
         incr_check::USAGE,
         moved_numbers::USAGE,
+        commands_check::USAGE,
+        journal_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
         alike::USAGE,
@@ -330,6 +334,8 @@ const ACTING: &[&str] = &[
     "whole-mathlib",
     "module-ab",
     "moved-numbers",
+    "commands-check",
+    "journal-check",
     "alike",
     "parallel-places",
     "pre-push",
@@ -546,6 +552,8 @@ fn main() {
         Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("moved-numbers") => moved_numbers::run_cmd(args),
+        Some("commands-check") => commands_check::run_cmd(args),
+        Some("journal-check") => journal_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("alike") => alike::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),

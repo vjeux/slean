@@ -10,6 +10,7 @@ use lean_types::lean::meta::basic::{
     SynthInstanceCacheKey,
 };
 use lean_types::prelude::*;
+use slean_rt::containers::PersistentHashMapExt as _;
 
 type SynthInstanceCache =
     PersistentHashMap<SynthInstanceCacheKey, lean_types::List<SynthInstanceCacheEntry>>;
@@ -22,14 +23,22 @@ pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
 }
 
 /// [`environment_synth_cache`], whose caller lists what he's looking for.
-pub(crate) fn kept_in(env: &LeanEnvironment) -> SynthInstanceCache {
+pub fn kept_in(env: &LeanEnvironment) -> SynthInstanceCache {
     if let Some(v) = env.synth_cache_raw_q().get() {
         let c = PersistentSynthInstanceCache::from_obj(v.clone().into_obj());
         if *c.r#gen() == crate::env::environment::tracked_gen(env) {
             return c.entries().clone();
         }
     }
-    slean_rt::containers::PersistentHashMapExt::empty()
+    PersistentHashMap::empty()
+}
+
+/// `Environment.setSynthCache env c`, called by a program: a step by itself (spec 043 FR41).
+#[lean_obj::lean_export("Lean.Environment.setSynthCache")]
+pub fn set_synth_cache_by_itself(env: LeanEnvironment, c: SynthInstanceCache) -> LeanEnvironment {
+    crate::env::journal::by_itself(env, "setSynthCache", |env| {
+        environment_set_synth_cache(env, c)
+    })
 }
 
 /// `Environment.setSynthCache env c`: `c` tagged with the environment's `trackedGen`.

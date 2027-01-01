@@ -65,6 +65,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
     let Some((cmd_start, cmd_stop)) = info_range_any(cmd_stx) else {
         return Ok(());
     };
+    crate::env::raw_fields::looked_at_info_trees();
     let pa_trees = m.with_state(|st| st.info_state().trees().clone());
     // spec 023 FR8: skip the InfoTree walk in O(1) when the command has no binder `Expr::Fvar`.
     if !crate::elab::linter::info_summary::get_or_build(&pa_trees).has_binder_fvar {

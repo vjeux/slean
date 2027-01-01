@@ -21,6 +21,7 @@ lean-types = { path = "../lean-types" }
 # The ports the entry points call directly (spec 016): the
 # environment's module index, the IR declarations, options.
 slean-lean = { path = "../slean-lean" }
+slean-reuse = { path = "../slean-reuse" }
 slean-leanobj = { path = "../slean-leanobj" }
 # Where the parsers that imports make are kept, with their modules' code (spec 012 FR8).
 slean-tables = { path = "../slean-tables" }

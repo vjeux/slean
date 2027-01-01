@@ -14,7 +14,7 @@
 //! a new one (FR51), where the modules noted have a process each. Where a target of the build is half done, it ends
 //! the programs the build waits for, and the build.
 
-use slean_base::imported::Says;
+use slean_base::imported::{GoesBy, Says};
 use std::path::{Component, Path, PathBuf};
 
 mod end;
@@ -25,8 +25,8 @@ pub(crate) use end::is_let_go;
 pub use end::set_up;
 pub(crate) use end::{before_reaping, fatal, needs, starting, stopped};
 pub use noted::{
-    OfLakes, Run, before, effect, goes_along, goes_along_with_a_worker, goes_to_its_end,
-    note_served, repeatable, run, targets_run, to_its_end, until_traced,
+    OfLakes, Run, before, before_an_effect, effect, goes_along, goes_along_with_a_worker,
+    goes_to_its_end, note_served, repeatable, run, targets_run, to_its_end, until_traced,
 };
 pub(crate) use noted::{of_a_task, reads_input};
 
@@ -45,6 +45,11 @@ pub fn imports_are_there(modules: usize) {
     if let Some(says) = OWN.says.get() {
         says.are_there(modules);
     }
+}
+
+/// spec 043 FR39: this process's run says how far it has come with what its module's commands had left: whether whoever has started it can know that.
+pub fn goes_by(how: GoesBy) -> bool {
+    OWN.says.get().is_some_and(|says| says.goes_by(how))
 }
 
 /// What the build said in the variable `v`, which is gone after that.
@@ -250,7 +255,12 @@ pub(crate) fn is_nobodys(path: &[u8]) -> bool {
 /// unless it is one of the run's own.
 pub(crate) fn effect_on(path: &Path) {
     own_files(|own| _ = own.nobodys().remove(path.as_os_str().as_encoded_bytes()));
-    if !own_files(|own| own.has(path)) {
+    // (its own are known by their whole names)
+    let whole = match path.is_absolute() {
+        true => None,
+        false => crate::session::getcwd().ok().map(|dir| dir.join(path)),
+    };
+    if !own_files(|own| own.has(whole.as_deref().unwrap_or(path))) {
         effect()
     }
 }

@@ -201,7 +201,8 @@ vars! {
     SLEAN_INTERNAL_RUNS, Process, "`<name>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there: each gets the memory's file from Lake, or on Windows finds it by that name (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
-    SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147).";
+    SLEAN_INTERNAL_COMMANDS, Run, "Set by Lake for the `lean` of a module that somebody has edited since it was built last: the module's file of then. The run gives back what its commands left, where they'd do the same again, and keeps its own in the new file (spec 043 FR39). `cargo xtask commands-check` gives a file for them alone, named `*.commands`.";
+    SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147); and how far it has come with what its commands had left at the last build (spec 043 FR39).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
@@ -462,6 +463,20 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
 ];
 
+/// The variables that Lean goes by itself in a module's run, whatever its programs ask: where its packages are, the manual that messages link to, how large a number the kernel
+/// works out, how deep the stack is, and what a panic says and does.
+pub const LEANS_OWN: [Var; 9] = [
+    LEAN_PATH,
+    LEAN_MANUAL_ROOT,
+    LEAN_NAT_MAX_SIZE,
+    LEAN_STACK_SIZE_KB,
+    LEAN_MAIN_USE_THREAD,
+    LEAN_BACKTRACE,
+    LEAN_BACKTRACE_RAW,
+    LEAN_ABORT_ON_PANIC,
+    LEAN_ABORT_ON_NONLINEAR,
+];
+
 /// spec 007 FR5: the features of `SLEAN_OFF`.
 pub const OFF_FEATURES: &[Entry] = &[];
 
@@ -626,6 +641,14 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "decl",
         "The fast kernel prints each declaration's type and value.",
+    ),
+    e(
+        "journal",
+        "What each command of a file did to the environment is done again without it, on the environment that it began with, and what comes of that is compared with what the command left; `SLEAN_LOG=incr` says for each what came of it (spec 043 FR41).",
+    ),
+    e(
+        "journal-file",
+        "A module's file is written of the environment that all of its commands' steps make, done again without the commands, beginning with what the import left (spec 043 FR41).",
     ),
     e(
         "recheck",

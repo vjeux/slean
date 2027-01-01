@@ -854,23 +854,33 @@ fn apart(
     args: &SpawnArgs,
     setup: Option<&Setup>,
 ) -> Result<lean_types::init::system::io::Output, Failed> {
-    let nothing = LOption::none();
+    let ran = apart_by(log, args, setup, |log, args| {
+        let out = crate::util::proc::raw_proc_in(log, args, true, &LOption::none())?;
+        Ok((out, ()))
+    })?;
+    Ok(ran.0)
+}
+
+/// The same by `run`, which says something of the run besides.
+fn apart_by<T>(
+    log: &mut Log,
+    args: &SpawnArgs,
+    setup: Option<&Setup>,
+    run: impl FnOnce(&mut Log, &SpawnArgs) -> Result<(lean_types::init::system::io::Output, T), Failed>,
+) -> Result<(lean_types::init::system::io::Output, T), Failed> {
     let Some(setup) = setup else {
-        return crate::util::proc::raw_proc_in(log, args, true, &nothing);
+        return run(log, args);
     };
     let its: Vec<String> = args.args().iter().map(|a| a.as_str().into()).collect();
     let its = setup.for_another_process(&its);
     let its = its.map_err(|e| log.error(&format!("{}: {e}", setup.name())))?;
     let its = its.iter().map(|a| LString::new(a)).collect();
     let args = args.clone().with_args(LArray::from_vec(its));
-    let out = crate::util::proc::raw_proc_in(log, &args, true, &nothing)?;
+    let (out, its) = run(log, &args)?;
     let of_it = |text: &LString| LString::new(&setup.said(text.as_str().to_string()));
     let (stdout, stderr) = (of_it(out.stdout()), of_it(out.stderr()));
-    Ok(lean_types::init::system::io::Output::mk(
-        out.exit_code(),
-        stdout,
-        stderr,
-    ))
+    let out = lean_types::init::system::io::Output::mk(out.exit_code(), stdout, stderr);
+    Ok((out, its))
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -1041,6 +1051,7 @@ pub(crate) fn compile_lean_module_at(
             if let Some(making) = making {
                 making.is_run_by((&s(&lean), &args, &env), imports);
             }
+            let commands = making.and_then(|making| making.commands());
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             log.push(TRACE, &cmd_log(&spawn_args));
             // spec 031 FR66: in a worker (logged as the command it stands for);
@@ -1051,18 +1062,27 @@ pub(crate) fn compile_lean_module_at(
                 setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
             let priority = crate::build::lake_workers::schedule::priority(&module);
-            let ran = || {
+            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
                 let ahead = ahead.and_then(|ahead| ahead(&s(&lean), &args, &env));
-                ahead.or_else(|| worker_output(&s(&lean), &args, &env, given))
-            };
-            let out =
-                crate::build::lake_workers::schedule::with_priority(priority, || match ran() {
+                // (what's there already goes first)
+                let back = match (&ahead, commands) {
+                    (None, Some(file)) => {
+                        let command = (&*s(&lean), &*args, &*env);
+                        given_its_commands(log, command, given, file, imports)
+                    }
+                    _ => None,
+                };
+                if let Some(out) = back {
+                    return out;
+                }
+                match ahead.or_else(|| worker_output(&s(&lean), &args, &env, given)) {
                     Some(out) => Ok(out),
                     None => {
                         let run = || apart(log, &spawn_args, given);
                         crate::build::lake_workers::with_imports(imports, run)
                     }
-                })?;
+                }
+            })?;
             let out_log_pos = log.pos();
             say_what_lean_said(log, &out, &rel_lean_file);
             let stderr = out.stderr().as_str();
@@ -1088,6 +1108,42 @@ pub(crate) fn compile_lean_module_at(
         }
         made
     })
+}
+
+/// spec 043 FR39: what the module's `lean` answers that's given what the module's commands left when it was built last, in the pack `file`, and keeps its own in the new one. One that gave something back
+/// and ended before it was through, for whatever reason, counts for nothing: it runs once more, with nothing to give back. None where that can't be taken out of the file. (It has a process of its own:
+/// code that other runs have had compiled in this one tells nobody what it reads.)
+fn given_its_commands(
+    log: &mut Log,
+    (lean, args, env): (&str, &[String], &[(&str, String)]),
+    setup: Option<&Setup>,
+    file: &Path,
+    imports: u64,
+) -> Option<Result<lean_types::init::system::io::Output, Failed>> {
+    use slean_base::imported::GoesBy;
+    let commands = slean_base::env::SLEAN_INTERNAL_COMMANDS.name;
+    let env: Vec<(&str, String)> = (env.iter().cloned())
+        .chain([(commands, file.to_str()?.to_string())])
+        .collect();
+    let spawn_args = spawn(lean, args.to_vec(), env);
+    let mut run = || {
+        let run = || apart_by(log, &spawn_args, setup, crate::util::proc::run_module);
+        crate::build::lake_workers::with_imports(imports, run)
+    };
+    let mut ran = run();
+    if let Ok((_, goes_by @ (GoesBy::Them | GoesBy::Refused))) = &ran {
+        if *goes_by == GoesBy::Refused {
+            slean_base::eprintln!(
+                "warning: what the commands of {} had left when it was built last is no good, and it's built from nothing. \
+                 Please tell us: https://github.com/vjeux/slean/issues",
+                file.display()
+            );
+        }
+        let none = slean_pack::made_of::Commands::none();
+        none.put_into(file).ok()?;
+        ran = run();
+    }
+    Some(ran.map(|(out, _)| out))
 }
 
 /// What the `lean` of the module whose source is `rel_lean_file` has written (`out`), as entries of the log.

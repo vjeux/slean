@@ -11,9 +11,16 @@ fn set_ref(tk: &CancelToken) -> &Ref<Obj, Obj> {
     Ref::cast_ref(tk.set_ref())
 }
 
-/// `IO.CancelToken.new` (BaseIO): a fresh promise and a reference holding `false`.
-#[lean_obj::lean_export("IO.CancelToken.new", world, boxed)]
+/// `IO.CancelToken.new` (BaseIO), for slean's own code: the work that it's for is asked whether it's still wanted by this alone ([`is_set_by_lean`]).
 pub fn new() -> CancelToken {
+    let token = new_by_lean();
+    lean_obj::containers::is_for_a_token_of_sleans(token.promise().as_obj());
+    token
+}
+
+/// `IO.CancelToken.new` as Lean code calls it: a fresh promise and a reference holding `false`.
+#[lean_obj::lean_export("IO.CancelToken.new", world, boxed)]
+pub fn new_by_lean() -> CancelToken {
     let promise = lean_types::externs::init::system::promise::new::<Obj>();
     let set_ref = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(0));
     CancelToken::mk(promise, set_ref.into_obj())
@@ -52,9 +59,14 @@ pub fn is_set(tk: &CancelToken) -> bool {
     slean_rt::wanted::is_set(tk.as_obj())
 }
 
-/// `IO.CancelToken.isSet tk` as Lean code calls it ([`set_by_lean`]).
+/// `IO.CancelToken.isSet tk` as Lean code calls it ([`set_by_lean`]). `Core.checkInterrupted` is a part of whatever calls it, so a program's tactics ask that at their steps, of the token that slean's own code has
+/// made for them: that's a read like any other, but nobody who does it waits for somebody to set it (spec 043 FR39).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set_by_lean(tk: &CancelToken) -> bool {
+    if lean_obj::containers::is_of_a_token_of_sleans(tk.promise().as_obj()) {
+        lean_obj::containers::asks_a_token(tk.set_ref());
+        return is_set(tk);
+    }
     slean_rt::observe::looks_or_sleeps();
     lean_types::externs::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
 }

@@ -609,6 +609,12 @@ pub fn trace_of(path: &Path) -> Option<(Record, Option<u64>)> {
     }
 }
 
+/// What the module's own pack at `own` has as the module's trace, whose place is `trace`.
+pub fn trace_in(own: &Path, trace: &Path) -> Option<Vec<u8>> {
+    let (mut records, _) = read_whole(own)?;
+    Some(records.remove(&own_key(trace)?)?.data)
+}
+
 /// spec 043 FR34: which versions there were of the module whose own pack is at `own`, as [`kept_in`] has them.
 pub fn grown_in(own: &Path, trace: &Path) -> Option<Grown> {
     let (records, behind) = read_whole(own)?;

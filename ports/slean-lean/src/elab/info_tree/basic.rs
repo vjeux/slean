@@ -325,6 +325,11 @@ static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
     Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
 });
 
+/// Whether `i` is what a node has that `mkLinterInfoGroupNode` made.
+pub(crate) fn is_linter_info_group(i: &Info) -> bool {
+    i.as_obj().ptr_eq(LINTER_INFO_GROUP_INFO.get().as_obj())
+}
+
 /// `mkLinterInfoGroupNode trees`.
 #[lean_obj::lean_export("Lean.Elab.mkLinterInfoGroupNode")]
 pub fn mk_linter_info_group_node(trees: Trees) -> InfoTree {

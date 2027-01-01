@@ -449,8 +449,8 @@ fn splice(
     edited: &lean_types::List<lean_types::init::prelude::Syntax>,
     next: &mut Next<'_>,
 ) -> Result<(Splice, SplicedCommands), String> {
-    use slean_lean::elab::command_linters::before_linters;
-    use slean_lean::elab::language::lean::main::{GivenBack, lint_again};
+    use slean_lean::reuse::beside::{GivenBack, lint_again};
+    use slean_lean::reuse::lints::before_linters;
     let started = std::time::Instant::now();
     let file_map = ctx.to_processing_context().to_input_context().file_map();
     let old_snap = a.old_snap.get();
@@ -498,6 +498,9 @@ fn splice(
         new_state,
         shift.moved(a.old_len, a.new_len),
     )?;
+    if effects.parser {
+        return Err(rl::ANOTHER_PARSER.into());
+    }
     // The later commands' states hold the edited commands' `variable` binders and attributes as the earlier version elaborated them: one that
     // stands elsewhere now would reach the next version's commands. Those behind the edit go with what's below it.
     let delta = a.new_len as i64 - a.old_len as i64;
