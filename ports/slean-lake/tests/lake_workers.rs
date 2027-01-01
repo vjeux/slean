@@ -537,8 +537,7 @@ fn a_runner_and_a_job_share_the_builds_slots() {
 static SESSIONS: AtomicUsize = AtomicUsize::new(0);
 
 fn session(
-    _lean: &str,
-    _args: &[String],
+    _command: lake_workers::Command<'_>,
     _env: &[(String, String)],
     _run: Option<&slean_rt::runs::Run>,
     _begun: Option<lake_workers::Begun<'_>>,
@@ -562,15 +561,15 @@ fn a_c_only_run_is_never_a_session_of_this_process() {
     let missing = "/nonexistent/slean-test/lean";
     let args = vec!["M.lean".to_string(), "-c".to_string(), "M.c".to_string()];
     let asked = slots_asked(Kind::Lean);
-    assert!(lake_workers::run(missing, &args, &[]).is_some());
+    assert!(lake_workers::run((missing, &args, None), &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
     // Out of process: no session; the worker it would go to cannot start here.
-    let ran = lake_workers::out_of_process(|| lake_workers::run(missing, &args, &[]));
+    let ran = lake_workers::out_of_process(|| lake_workers::run((missing, &args, None), &[]));
     assert!(ran.is_none());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
     assert_eq!(slots_asked(Kind::Lean), asked + 2);
     // And the next run is a session again.
-    assert!(lake_workers::run(missing, &args, &[]).is_some());
+    assert!(lake_workers::run((missing, &args, None), &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 2);
 }
 

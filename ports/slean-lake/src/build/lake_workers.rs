@@ -12,7 +12,9 @@
 
 #![forbid(unsafe_code)]
 
+use setup::Setup;
 use slean_base::sync::{Condvar, Mutex};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -22,6 +24,8 @@ mod machine_lanes;
 mod room;
 #[path = "schedule.rs"]
 pub mod schedule;
+#[path = "setup.rs"]
+pub mod setup;
 
 /// What a module's `lean` did: as `IO.Process.output` reports it.
 #[derive(Debug, PartialEq, Eq)]
@@ -882,12 +886,14 @@ pub enum Here {
 /// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
 /// last but one is where the run's effects are noted (spec 044 FR41). The last: a run ahead of its turn (spec 031 FR151), and who's told of its session as that begins.
 pub type InProcessRunner = fn(
-    &str,
-    &[String],
+    Command<'_>,
     &[(String, String)],
     Option<&slean_rt::runs::Run>,
     Option<Begun<'_>>,
 ) -> Option<Here>;
+
+/// A module's `lean`, its arguments, and the setup that one of these names, where that's no file (spec 017 FR102).
+pub type Command<'a> = (&'a str, &'a [String], Option<&'a Setup>);
 
 /// Who is told of the session of a run ahead of its turn, before that begins, and says whether it may.
 pub type Begun<'a> = &'a dyn Fn(&slean_base::sync::Arc<slean_rt::session::Session>) -> bool;
@@ -917,7 +923,8 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
 /// another `lean` or environment than the workers', no worker could start, or the worker declined,
 /// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41);
 /// and a module that needs a process of its own (FR48).
-pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+pub fn run(command: Command<'_>, env: &[(&str, String)]) -> Option<Ran> {
+    let (lean, args, setup) = command;
     use slean_rt::runs::Before;
     let file = module_file(args);
     match slean_rt::runs::before(file) {
@@ -955,14 +962,18 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
             // spec 010 FR58: the module holds a place in the process's thread budget, which the helpers of whoever still asks that for them leave
             // room for. (It goes when nobody does any more.)
             && let Some(here) =
-                slean_base::desks::occupies(|| runner(lean, args, &env, noted, None))
+                slean_base::desks::occupies(|| runner(command, &env, noted, None))
         {
             return match here {
                 Here::Ran(ran) => Some(ran),
                 Here::Left => None,
             };
         }
-        muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
+        let args: Cow<'_, [String]> = match setup {
+            Some(setup) => setup.for_another_process(args).ok()?.into(),
+            None => args.into(),
+        };
+        muxed::run(lean, &args, &env, noted, count(), AT_ONCE).or_else(|| {
             let broken = noted.is_some_and(|run| run.had_effects());
             broken.then(not_again)
         })
@@ -986,11 +997,11 @@ fn is_for_its_own_process(file: &str, args: &[String]) -> bool {
 /// spec 031 FR151: [`run`] ahead of the module's turn, as a session of this process that leaves before anything that somebody else could see; `begun` is told of it. By a thread that has a
 /// module's slot ([`enqueue_lean_job`]). None where it has left, or can't run so.
 pub(crate) fn run_ahead(
-    lean: &str,
-    args: &[String],
+    command: Command<'_>,
     env: &[(String, String)],
     begun: Begun<'_>,
 ) -> Option<Ran> {
+    let (_, args, _) = command;
     let file = module_file(args);
     if slean_rt::runs::before(file).is_some() || is_for_its_own_process(file, args) {
         return None;
@@ -998,7 +1009,7 @@ pub(crate) fn run_ahead(
     let runner = IN_PROCESS.get()?;
     let note = slean_rt::runs::own_process_note(args);
     let noted = slean_rt::runs::run(file, note.as_deref());
-    let here = || runner(lean, args, env, noted.as_ref(), Some(begun));
+    let here = || runner(command, env, noted.as_ref(), Some(begun));
     match slean_base::desks::occupies(here)? {
         Here::Ran(ran) => Some(ran),
         Here::Left => None,

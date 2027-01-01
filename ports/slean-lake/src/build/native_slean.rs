@@ -6,6 +6,7 @@
 //! that the traces are Lake's and importers' `--setup` names the file in Lake's shape.
 
 use crate::build::kept::Known;
+use crate::build::lake_workers::setup::Setup;
 use crate::build::module_hash::{ModuleHash, PartHash};
 use crate::config::module as md;
 use crate::slean_files::{self, Held};
@@ -525,8 +526,8 @@ impl Names {
 pub(crate) struct Making {
     pub(crate) made: PathBuf,
     pub(crate) own: PathBuf,
-    /// The digest of the setup file that `lean` is given.
-    setup: OnceLock<slean_base::hash::Digest>,
+    /// The setup that `lean` is given, and the digest of its text.
+    setup: OnceLock<(Arc<Setup>, slean_base::hash::Digest)>,
     /// The `lean` that makes it, its arguments and the variables that it's given.
     by: OnceLock<By>,
     /// `lean` has said what's wrong with the module.
@@ -620,9 +621,15 @@ impl Making {
         Some(((lean, args, env), *imports))
     }
 
-    /// `lean` is given a setup file with the text `setup`.
-    pub(crate) fn has_setup(&self, setup: &str) {
-        let _ = self.setup.set(slean_base::hash::digest(setup.as_bytes()));
+    /// `lean` is given the setup `setup`.
+    pub(crate) fn has_setup(&self, setup: &Arc<Setup>) {
+        let digest = slean_base::hash::digest(setup.text().as_bytes());
+        let _ = self.setup.set((setup.clone(), digest));
+    }
+
+    /// The setup that `lean` is given.
+    pub(crate) fn setup(&self) -> Option<&Setup> {
+        self.setup.get().map(|(setup, _)| &**setup)
     }
 
     /// The module's `lean` has ended with errors that it found in the module.
@@ -637,7 +644,7 @@ impl Making {
 
     /// What the module's `lean` is to be given: this setup file, and a source whose text has the hash `source`.
     pub(crate) fn is_given(&self, source: u64) -> Option<slean_pack::made_of::Given> {
-        let setup = *self.setup.get()?;
+        let (_, setup) = *self.setup.get()?;
         Some(slean_pack::made_of::Given { source, setup })
     }
 }

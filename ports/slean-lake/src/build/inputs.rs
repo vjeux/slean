@@ -982,18 +982,13 @@ impl Inputs for ModuleC {
         // for a slot, and a session of this process would need the threads that other modules' waiting `:c`
         // jobs hold (a static library livelocked).
         w.run(|log| {
+            let setup = lean_types::lean::setup::ModuleSetup::from_obj(setup);
+            let files = lean_types::lean::setup::ModuleArtifacts::from_obj(files);
+            let of = (src, rel, setup, md::setup_file(m.clone()), files);
+            let (args, path) = (common::la(args), lean_types::List::from_obj(path));
+            let own = Some(actions::ByLake::default());
             crate::build::lake_workers::out_of_process(|| {
-                actions::compile_lean_module(
-                    src,
-                    rel,
-                    lean_types::lean::setup::ModuleSetup::from_obj(setup),
-                    md::setup_file(m.clone()),
-                    lean_types::lean::setup::ModuleArtifacts::from_obj(files),
-                    common::la(args),
-                    lean_types::List::from_obj(path),
-                    lean,
-                    log,
-                )
+                actions::compile_lean_module_at(of, args, path, lean, own, log)
             })
         })
         .map(drop)
@@ -1029,13 +1024,14 @@ impl Inputs for ModuleCode {
             .io(crate::util::io::create_parent_dirs(setup_file.clone()))?;
         let setup = w.setup(m, presetup)?;
         let log = w.log();
-        log.io(actions::write_setup(&setup_file, &setup, false))?;
+        let given = log.io(actions::setup_given(&setup_file, &setup, false))?;
         log.io(misc::clear_ir_output_artifacts(m.clone()))?;
         log.io(misc::clear_ir_output_hashes(m.clone()))?;
         let (leanir, path) = (self.leanir.get().clone(), self.lean_path.get().clone());
         let (file, c) = (file.clone(), md::c_file(m.clone()));
         let path = lean_types::List::from_obj(path);
-        w.run(|log| actions::compile_lean_ir(setup_file, file, c, path, leanir, log))
+        let files = [setup_file, file, c];
+        w.run(|log| actions::compile_lean_ir_of(given.as_ref(), files, path, leanir, log))
             .map(drop)
     }
 }

@@ -74,6 +74,7 @@ mod native_reads;
 mod needs;
 #[cfg(unix)]
 mod no_answer;
+mod no_setup_files;
 mod nobodys;
 mod one_ends;
 mod one_limit;
@@ -5429,9 +5430,11 @@ fn step_72(check: &Check) -> Result<(), String> {
             // The module files slean's native build keeps as one `.slean` (spec 017 FR45) and stock
             // Lake as `.olean` and IR files are left out, and so are Lake's records and the
             // `.ilean` files, which the `.slean` holds (spec 017 DEC-10, FR62, spec 031 FR117), and
-            // the C a native build compiles only for a target that compiles it (spec 017 FR63).
+            // the C a native build compiles only for a target that compiles it (spec 017 FR63), and
+            // the setup files, of which it leaves none (FR102).
             names.retain(|n| {
                 !(n.contains(".olean")
+                    || n.ends_with(".setup.json")
                     || n.contains(".slean")
                     || n.ends_with(".ir")
                     || n.contains(".ir.")
@@ -8481,6 +8484,20 @@ fn step_187(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 188 of [`run`].
+fn step_188(check: &Check) -> Result<(), String> {
+    // 188. Modules' setups stay in no file (spec 017 FR102): see [`no_setup_files`].
+    let dir = check.scratch.join("no-setup-files");
+    let wrong = no_setup_files::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        188,
+        "a module's setup stays in no file (spec 017 FR102)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 186 of [`run`].
 fn step_186(check: &Check) -> Result<(), String> {
     // 186. One store of packages for a workspace of stock Lake's and one of slean's (spec 017 FR64): see [`shared_store`].
@@ -9111,6 +9128,7 @@ const STEPS: &[Step] = &[
     (183, step_183),
     (186, step_186),
     (187, step_187),
+    (188, step_188),
     (172, step_172),
     (177, step_177),
     (174, step_174),

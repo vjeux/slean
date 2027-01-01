@@ -2689,6 +2689,7 @@ slean-lean	env::environment	READ_BY_LEAN	lock	process	a command's own table of d
 slean-lean	env::environment	MADE_OF	lock	session-scoped	a SessionLocal: what the values realized for a file's own constants were made of, by their addresses, each held (spec 043 FR27)
 slean-lean	env::environment	LEAN_S_TABLES	once	immutable	the tables that Lean registers itself, as they were before any program ran (spec 043 FR34): the same whichever run asked first, since each session begins with the process's own
 slean-lean	env::native_slean	GIVEN	lock	session-scoped	a SessionLocal: what each session's run was given to make its module of (spec 017 FR88)
+slean-lean	env::setup	GIVEN	lock	session-scoped	a SessionLocal: the setup that each session's run is given in memory (spec 017 FR102)
 slean-lean	env::native_slean	PROOF_ENTRIES	lock	session-scoped	a SessionLocal: the proof terms each session's module stores (spec 017 FR48)
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: the packs this thread builds deferred entries from, by spec 017 FR74's key: the same pack whatever ran before
 slean-lean	env::pack_read	READING	thread-local	thread	a flag of this thread, set and cleared around its own import's reads (spec 017 FR72)
