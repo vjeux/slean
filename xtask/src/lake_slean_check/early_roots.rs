@@ -5,7 +5,7 @@
 //! outside, which may be done once and only behind the needs, or imports a module that does as it's imported, or that reads such a file then; one that finds errors, or says something; a module that a root imports, which is
 //! another one since the last build.
 
-use super::{REFERENCE, STAY, run_in, write};
+use super::{REFERENCE, run_in, write};
 use std::path::Path;
 
 /// A library whose modules mostly are for nobody, so that whoever needs all of it waits, and one that takes long.
@@ -495,8 +495,7 @@ fn by_turns(
                     "{}.slean: its early run: taken",
                     root.name.replace('.', std::path::MAIN_SEPARATOR_STR)
                 ));
-                // (a run is ahead only where what it asks is noted, as for a module that stays)
-                if root.early.is_some_and(|early| (early && STAY) != is_taken) {
+                if root.early.is_some_and(|early| early != is_taken) {
                     wrong.push(format!("{}: taken early: {is_taken}\n{log}", root.name));
                 }
             }

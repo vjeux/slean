@@ -84,9 +84,11 @@ structure Lists where
   three : Array String := #["c"]
   four : Array String := #["d"]
   five : Array String := #["e"]
+  six : Option (String × String) := some ("f", "g")
+  seven : Option (String × String) := some ("h", "i")
   isShort : Bool := true
 def lists : Lists := {}
-@[noinline] def its (l : Lists) : Array String := l.two ++ l.three ++ l.four ++ l.five
+@[noinline] def its (l : Lists) : Array String := l.two ++ l.three ++ l.four ++ l.five ++ (l.six.map (·.1)).toArray ++ (l.seven.map (·.2)).toArray
 #eval its lists
 #eval its {}
 --! then
@@ -114,52 +116,50 @@ def head : Head := {}
 --! more A.lean
 theorem n : 1 = 1 := rfl
 
---! case a structure with as many fields as an environment of the kernel's, whose first has two maps with entries
+--! case a structure with as many fields as an environment of the kernel's, whose first has two arrays
 --! kept
 --! file A.lean
 def g (n : Nat) : Nat := n
 --! file B.lean
 import A
-import Std.Data.HashMap
 structure Maps where
-  isOne : Bool := true
-  (a b : Std.HashMap Nat Nat := {(3, 4)})
+  (a b : Array Nat := #[3])
 structure World where
   maps : Maps := {}
   isOne : Bool := true
   one : String := "a"
-  places : Std.HashMap Nat Nat := {}
+  others : Maps := {}
   states : Array (Array Nat × Nat) := #[(#[1], 2)]
-  others : Array (Array Nat × Nat) := #[]
-  (c d e : Nat := 3)
-def world : World := { places := {(1, 2)} }
-@[noinline] def its (w : World) : Nat := w.places.size + w.states.size + w.others.size + w.maps.a.size
+  more : Array (Array Nat × Nat) := #[]
+  (c d : Nat := 3)
+  counts : Array Nat := #[4]
+def world : World := { d := 4 }
+@[noinline] def its (w : World) : Nat := w.maps.a.size + w.others.a.size + w.states.size + w.more.size + w.counts.size
 #eval its world
 #eval its { c := 4 }
 --! then
 --! more A.lean
 theorem n : 1 = 1 := rfl
 
---! case a structure with as many fields as an environment of the kernel's, whose first has two maps without any, as what others see of the imports can be
---! needn't
+--! case a structure with as many fields as an environment of the kernel's, whose first has two arrays without any
+--! kept
 --! file A.lean
 def g (n : Nat) : Nat := n
 --! file B.lean
 import A
-import Std.Data.HashMap
 structure Maps where
-  isOne : Bool := true
-  (a b : Std.HashMap Nat Nat := {})
+  (a b : Array Nat := #[])
 structure World where
   maps : Maps := {}
   isOne : Bool := true
   one : String := "a"
-  places : Std.HashMap Nat Nat := {}
+  others : Maps := {}
   states : Array (Array Nat × Nat) := #[(#[1], 2)]
-  others : Array (Array Nat × Nat) := #[]
-  (c d e : Nat := 3)
-def world : World := { places := {(1, 2)} }
-@[noinline] def its (w : World) : Nat := w.places.size + w.states.size + w.others.size + w.maps.a.size
+  more : Array (Array Nat × Nat) := #[]
+  (c d : Nat := 3)
+  counts : Array Nat := #[4]
+def world : World := { d := 4 }
+@[noinline] def its (w : World) : Nat := w.maps.a.size + w.others.a.size + w.states.size + w.more.size + w.counts.size
 #eval its world
 #eval its { c := 4 }
 --! then
@@ -178,6 +178,45 @@ def m : SMap Nat Nat := (SMap.empty |>.insert 1 2 |>.insert 3 4)
 def staged : SMap Nat Nat := m.switch |>.insert 5 6
 #eval staged.fold (fun n k v => n + k + v) 0
 #eval (staged.find? 3, staged.contains 5, staged.map₁.size)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a user's own tree with nodes like those of the imports', whose children are an array
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+inductive Tree where
+  | one (n : Nat) (t : String)
+  | two (key : String) (entry : Option Nat) (below : Array Tree)
+  | three (key : String) (entry : Option Nat) (below : Array Tree)
+partial def Tree.size : Tree → Nat
+  | .one .. => 1
+  | .two _ e ts | .three _ e ts => ts.foldl (fun n t => n + t.size) (e.getD 0)
+def tree : Tree := .three "a" (some 3) #[.one 1 "b", .two "c" none #[.one 2 "d"]]
+#eval tree.size
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case the same, whose children are made when somebody asks: nobody can tell it from a node of the imports'
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+inductive Tree where
+  | one (n : Nat) (t : String)
+  | two (key : String) (entry : Option Nat) (below : Array Tree)
+  | three (key : String) (entry : Option Nat) (below : Thunk (Array Nat))
+@[noinline] def Tree.size : Tree → Nat
+  | .one .. => 1
+  | .two _ e ts => ts.size + e.getD 0
+  | .three _ e ts => ts.get.size + e.getD 0
+def tree : Tree := .three "a" (some 3) (Thunk.mk fun _ => #[1, 2])
+#eval tree.size
 --! then
 --! more A.lean
 theorem n : 1 = 1 := rfl

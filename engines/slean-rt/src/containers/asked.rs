@@ -257,9 +257,6 @@ pub fn counted() {
 /// What isn't a question of a name's by itself, but leads to one: a run knows it again where a program has it.
 #[derive(Clone, Default)]
 struct Given {
-    /// The imports' maps of constants that programs were given (`Environment.constants`), by address: they look names up there themselves, or go through
-    /// them.
-    maps: FxHashSet<usize>,
     /// The counts of heartbeats that slean's own code has taken, among them each that it put into a context of Lean's: whoever reads one of these there has
     /// the process's count.
     counts: FxHashSet<u64>,
@@ -315,32 +312,6 @@ pub fn count_read(value: &Obj) {
     }
 }
 
-/// A program is given the map that has `imported` for the imports' constants.
-pub fn give(imported: &Obj) {
-    if on() {
-        given(|g| _ = g.maps.insert(imported.addr()));
-    }
-}
-
-/// Whether the map `m` is the imports' part of one that a program was given.
-pub fn is_given(m: &Obj) -> bool {
-    was_given(|g| g.maps.contains(&m.addr()))
-}
-
-/// A program looked for `n` in the map `m`.
-pub fn looked_in(m: &Obj, n: &Obj) {
-    if is_given(m) {
-        name(Name::cast_ref(n));
-    }
-}
-
-/// A program goes through the map `m`.
-pub fn through(m: &Obj) {
-    if is_given(m) {
-        everything("a program went through all constants");
-    }
-}
-
 /// What the run has asked so far and what its programs were given, for an import that other runs are given ready-made ([`as_well`]).
 #[derive(Clone, Default)]
 pub struct SoFar {
@@ -360,7 +331,6 @@ pub fn as_well(of: &SoFar) {
     if on() {
         told(|r| r.add(&of.record));
         given(|g| {
-            g.maps.extend(&of.given.maps);
             g.counts.extend(&of.given.counts);
             for (index, names) in &of.given.placed {
                 g.placed.entry(*index).or_default().extend(names);
@@ -577,38 +547,29 @@ mod tests {
         assert_eq!(b.run(take).unwrap(), a.run(take).unwrap());
     }
 
-    /// spec 043 FR34: a run that's given an import which another one made knows what that one's programs were given while they made it: a map of the
-    /// imports' constants that an extension keeps, and a count of heartbeats in a context that it keeps.
+    /// spec 043 FR34: a run that's given an import which another one made knows what that one's programs were given while they made it: a count of heartbeats in a context that an extension
+    /// keeps, and what that one had asked. (The imports' constants say themselves that they are asked, whoever keeps them: `const_cache.rs`, `raw_fields.rs`.)
     #[test]
     fn what_programs_were_given_goes_along_with_an_import() {
-        use slean_base::buckets::Buckets;
         begin();
         let run = |f: Box<dyn FnOnce() + Send>| {
             let run = Session::new();
             run.run(f).unwrap();
             run
         };
-        let map = Buckets::for_capacity(8).unwrap();
-        let map = crate::containers::hash_map::raw::empty(map.count());
-        let kept = lean_obj::Shared::new(map);
-        let asks = |kept: lean_obj::Shared<Obj>| {
-            looked_in(kept.get(), name("g").as_obj());
+        let asks = || {
             count_read(Nat::from_u64(7).as_obj());
             take()
         };
-        let maker = run(Box::new({
-            let kept = kept.clone();
-            move || {
-                give(kept.get());
-                count_taken(7);
-            }
+        let maker = run(Box::new(|| {
+            super::name(&name("g"));
+            count_taken(7);
         }));
         let so_far = maker.run(so_far).unwrap();
         let g = name_hash(name("g").as_obj());
         let taker = run(Box::new(move || as_well(&so_far)));
         for (who, knows) in [(taker, true), (maker, true), (Session::new(), false)] {
-            let kept = kept.clone();
-            let its = who.run(move || asks(kept)).unwrap();
+            let its = who.run(asks).unwrap();
             assert_eq!(its.names.contains(&g), knows);
             assert_eq!(!its.whole.is_empty(), knows, "{:?}", its.whole);
         }
@@ -690,9 +651,7 @@ mod tests {
         assert_eq!(its.codes, of(&["f"]));
     }
 
-    /// spec 043 FR34: a limit that was met and the count of heartbeats say that nothing can be said of the run. In a
-    /// map of constants that a program was given, a name that it looks for is noted, and whoever goes through it has
-    /// asked for all; in any other map neither is.
+    /// spec 043 FR34: a limit that was met, the count of heartbeats and what's outside Lean say that nothing can be said of the run.
     #[test]
     fn what_no_name_answers_for_says_so() {
         begin();
@@ -708,21 +667,6 @@ mod tests {
             ["the limit of heartbeats"]
         );
         assert_eq!(after(Box::new(counted)).1, ["the count of heartbeats"]);
-        let asks = |given: bool, f: fn(&Obj)| {
-            after(Box::new(move || {
-                let (its, others) = (name("a.map").into_obj(), name("another").into_obj());
-                give(&its);
-                f(if given { &its } else { &others });
-            }))
-        };
-        let looks: fn(&Obj) = |m| looked_in(m, name("x").as_obj());
-        assert_eq!(asks(true, looks), (1, Vec::new()));
-        assert_eq!(asks(false, looks), nothing());
-        assert_eq!(
-            asks(true, through).1,
-            ["a program went through all constants"]
-        );
-        assert_eq!(asks(false, through), nothing());
         // what's reached outside Lean is a program's from the file's imports on until the record is taken
         let clock = || outside(None);
         assert_eq!(after(Box::new(clock)), nothing());

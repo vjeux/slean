@@ -239,7 +239,7 @@ import Lean
 --! more A.lean
 def Foo.special : Nat := 1
 
---! case a lemma, where a program reads const2ModIdx
+--! case a function with a helper, where a program reads importedExtraConsts
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -247,12 +247,13 @@ def g (l : List Nat) : Nat := l.length
 import Lean
 import A
 open Lean Meta Elab
-run_cmd logInfo m!"{(← getEnv).const2ModIdx.size}"
+run_cmd logInfo m!"{(← getEnv).toKernelEnv.importedExtraConsts.size}"
 --! then
 --! more A.lean
-theorem n : 1 = 1 := rfl
+@[noinline] def app0 (f : Nat → Nat) : Nat := f 1 + f 2
+def n (k : Nat) : Nat := app0 (fun x => x + k * 3)
 
---! case a lemma, where a program reads map₁ as a hash map
+--! case a lemma, where a program asks map₁ for its name
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -260,7 +261,7 @@ def g (l : List Nat) : Nat := l.length
 import Lean
 import A
 open Lean Meta Elab
-run_cmd logInfo m!"{(← getEnv).constants.map₁.contains `n}"
+run_cmd logInfo m!"{((← getEnv).constants.map₁.find? `n).isSome}"
 --! then
 --! more A.lean
 theorem n : 1 = 1 := rfl
@@ -846,7 +847,7 @@ run_cmd do
 --! more A.lean
 def nosuch := 1
 
---! case the kernel environment: `find?` on another half: map₁.contains
+--! case the kernel environment: `find?` on another half: map₁.findConstCached?
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -857,12 +858,12 @@ open Lean
 run_cmd do
   let c := (← getEnv).constants
   let m := c.map₁
-  logInfo m!"{m.contains `nosuch}"
+  logInfo m!"{(m.findConstCached? `nosuch).isSome}"
 --! then
 --! more A.lean
 def nosuch := 1
 
---! case const2ModIdx by Lean code
+--! case importedExtraConsts by Lean code
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -871,26 +872,12 @@ import Lean
 import A
 open Lean
 run_cmd do
-  let c := (← getEnv).const2ModIdx
-  logInfo m!"{c.contains `nosuch}"
+  let c := (← getEnv).toKernelEnv.importedExtraConsts
+  logInfo m!"{(c.findExtraEntryCached? `nosuch._lam_0).isSome}"
 --! then
 --! more A.lean
-def nosuch := 1
-
---! case toKernelEnv.const2ModIdx
---! runs
---! file A.lean
-def g (l : List Nat) : Nat := l.length
---! file B.lean
-import Lean
-import A
-open Lean
-run_cmd do
-  let c := (← getEnv).toKernelEnv.const2ModIdx
-  logInfo m!"{c.contains `nosuch}"
---! then
---! more A.lean
-def nosuch := 1
+@[noinline] def app0 (f : Nat → Nat) : Nat := f 1 + f 2
+def nosuch (k : Nat) : Nat := app0 (fun x => x + k * 3)
 
 --! case an extension of the file's own that reads `importedEntries`
 --! runs
@@ -922,7 +909,7 @@ run_cmd logInfo m!"{(← getEnv).constants.numBuckets}"
 --! more A.lean
 def nosuch := 1
 
---! case a program: constants.map₁.isEmpty and size
+--! case a program: constants.map₁.size
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -930,7 +917,7 @@ def g (l : List Nat) : Nat := l.length
 import Lean
 import A
 open Lean Meta Elab Command
-run_cmd logInfo m!"{(← getEnv).constants.map₁.isEmpty} {(← getEnv).constants.map₁.size}"
+run_cmd logInfo m!"{(← getEnv).constants.map₁.size}"
 --! then
 --! more A.lean
 def nosuch := 1
@@ -983,7 +970,7 @@ run_cmd do
 --! more A.lean
 def nosuch := 1
 
---! case a program: constants, matched as ⟨stage₁, map₁, map₂⟩
+--! case a program: constants, matched as ⟨map₁, map₂⟩
 --! runs
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
@@ -992,7 +979,7 @@ import Lean
 import A
 open Lean Meta Elab Command
 run_cmd do
-  let ⟨_, m, _⟩ := (← getEnv).constants
+  let ⟨m, _⟩ := (← getEnv).constants
   logInfo m!"{m.size}"
 --! then
 --! more A.lean
@@ -1007,7 +994,7 @@ import Lean
 import A
 open Lean Meta Elab Command
 run_cmd do
-  let ⟨_, m, _⟩ := (← getEnv).toKernelEnv.constants
+  let ⟨m, _⟩ := (← getEnv).toKernelEnv.constants
   logInfo m!"{m.size}"
 --! then
 --! more A.lean
@@ -1022,8 +1009,8 @@ import Lean
 import A
 open Lean Meta Elab Command
 run_cmd do
-  let ⟨_, m, _⟩ := (← getEnv).checked.get.constants
-  logInfo m!"{m.contains `nosuch}"
+  let ⟨m, _⟩ := (← getEnv).checked.get.constants
+  logInfo m!"{(m.findConstCached? `nosuch).isSome}"
 --! then
 --! more A.lean
 def nosuch := 1
@@ -1454,7 +1441,7 @@ def f (k : Nat) : Nat := app (fun x => x + k * 3)
 def f._lam_0 (k x : Nat) : Nat := 77
 
 --! case a helper of a module beside A: `M.f._lam_0`
---! runs
+--! needn't
 --! file A.lean
 def g (l : List Nat) : Nat := l.length
 --! file M.lean

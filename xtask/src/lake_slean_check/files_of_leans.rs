@@ -58,25 +58,21 @@ enum By {
     Slean,
 }
 
-/// What stands on `P.A` and on `P.D`, with these. (On `main` each of them stays above such an edit; here all are built again, as `looks_elsewhere.rs` says.)
-const ABOVE_A: &[&str] = &["P", "P.A", "P.B", "P.C"];
-const ABOVE_D: &[&str] = &["P", "P.D", "P.E"];
-
 /// What's done: a file gets a line more, or the package's files are written anew as they were; then somebody builds. And which of the project's modules slean runs then.
 const DOES: [(&str, &str, By, &[&str]); 10] = [
     (
         "P/A.lean",
         "theorem a₁ : True := trivial\n",
         By::Slean,
-        ABOVE_A,
+        &["P.A"],
     ),
     (
         "P/D.lean",
         "public theorem d₁ : True := trivial\n",
         By::Slean,
-        ABOVE_D,
+        &["P.D"],
     ),
-    ("P/A.lean", "def a₂ : Nat := 3\n", By::Slean, ABOVE_A),
+    ("P/A.lean", "def a₂ : Nat := 3\n", By::Slean, &["P.A"]),
     (
         "dep/Dep/Plain.lean",
         "theorem dep₁ : True := trivial\n",
@@ -87,14 +83,14 @@ const DOES: [(&str, &str, By, &[&str]); 10] = [
         "P/A.lean",
         "theorem a₃ : True := trivial\n",
         By::Slean,
-        ABOVE_A,
+        &["P.A"],
     ),
     ("", "", By::Official, &[]),
     (
         "P/A.lean",
         "theorem a₄ : True := trivial\n",
         By::Slean,
-        ABOVE_A,
+        &["P.A"],
     ),
     (
         "dep/Dep/Modern.lean",
@@ -102,7 +98,12 @@ const DOES: [(&str, &str, By, &[&str]); 10] = [
         By::Official,
         &["P", "P.A", "P.B", "P.C", "P.D", "P.E"],
     ),
-    ("P/D.lean", "public def d₂ : Nat := 3\n", By::Slean, ABOVE_D),
+    (
+        "P/D.lean",
+        "public def d₂ : Nat := 3\n",
+        By::Slean,
+        &["P.D"],
+    ),
     (
         "dep/Dep/Plain.lean",
         "theorem dep₃ : True := trivial\n",

@@ -35,7 +35,7 @@ meta import Lean.Elab.Command
 open Lean Elab Command
 run_cmd do
   let env ← getEnv
-  logInfo m!"{env.base.public.constants.map₁.contains `h}"
+  logInfo m!"{(env.base.public.constants.map₁.find? `h).isSome}"
 --! then
 --! file A.lean
 module
@@ -63,7 +63,7 @@ module
 prelude
 public axiom h : Type
 
---! case the map of the constants that others see, without any, asked if it has any
+--! case the tree of the constants that others see, without any, gone through by the program itself
 --! runs
 --! file A.lean
 module
@@ -77,7 +77,8 @@ meta import Lean.Elab.Command
 open Lean Elab Command
 run_cmd do
   let env ← getEnv
-  logInfo m!"{env.base.public.constants.map₁.isEmpty}"
+  let n : Nat := match env.base.public.constants.map₁.tree with | .mod _ (.inner _ cs) => cs.size | _ => 7
+  logInfo m!"{n}"
 --! then
 --! file A.lean
 module
@@ -98,7 +99,7 @@ meta import Lean.Elab.Command
 open Lean Elab Command
 run_cmd do
   let env ← getEnv
-  logInfo m!"{env.base.public.constants.map₁.toList.length}"
+  logInfo m!"{env.base.public.constants.map₁.toArray.size}"
 --! then
 --! file A.lean
 module

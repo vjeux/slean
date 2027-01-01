@@ -6,7 +6,7 @@
 //! read `/proc/uptime` stayed, too: its times say nothing of what it holds. So did one that had been told that there's nothing at `w/none/inner`, once a file at `w/none` stood in the way and the
 //! reason was another one; and one that had asked for the `.olean` of a module that nobody had built by then: slean puts that into the module's pack, and the disk never has it.)
 
-use super::{REFERENCE, STAY, run_in, write};
+use super::{REFERENCE, run_in, write};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -330,8 +330,7 @@ pub(super) fn wrong(
                         of_stock(step)
                     ));
                 }
-                let is_another = step == 0 || of_stock(step) != of_stock(step - 1);
-                let has_to = !STAY || *runs == Always || is_another;
+                let has_to = step == 0 || *runs == Always || of_stock(step) != of_stock(step - 1);
                 if how == "none-again" && (has_to && !ran || !has_to && *ran && *runs == Otherwise)
                 {
                     wrong.push(format!(

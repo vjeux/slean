@@ -19,6 +19,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::key::{Instances, Key, KeyOps, Static};
 use slean_rt::containers::phash_map::raw;
+use slean_rt::containers::{asked, const_trie};
 use std::marker::PhantomData;
 
 /// `ImportedDeclKeyedMap.Key κ` of a Rust key type: the key's declaration name, and a strict total
@@ -209,15 +210,14 @@ fn val_at(vs: Option<&LArray<Obj>>, j: usize, default: &Obj) -> Obj {
     }
 }
 
-/// `ImportedDeclKeyedMap.findOwned? m k`.
+/// `ImportedDeclKeyedMap.findOwned? m k`. (Which module declares the name is a question of the imports: spec 043 FR34.)
 fn find_owned(ops: &impl DeclKeyOps, m: &Imported, k: &Obj, default: &Obj) -> Option<Obj> {
     if m.owned_keys().is_empty() {
         return None;
     }
-    let i = match slean_rt::containers::const_trie::find_mod_idx(
-        m.consts().as_obj(),
-        &ops.decl_name(k),
-    ) {
+    let name = ops.decl_name(k);
+    asked::name(&name);
+    let i = match const_trie::find_mod_idx(m.consts().as_obj(), &name) {
         0 => return None,
         i => i - 1,
     };

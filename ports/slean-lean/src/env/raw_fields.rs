@@ -29,10 +29,10 @@ use lean_types::lean::environment::kinds;
 use slean_base::hash::table::FxHashSet;
 use slean_base::sync::RwLock;
 use slean_record::ConstPart;
-use slean_rt::containers::{asked, hash_map::raw};
+use slean_rt::containers::asked;
 use slean_rt::lean::{
     Boxed, Held, LeanArray, LeanClosure, LeanExternal, LeanMPZ, LeanMaxCtorTag, LeanString,
-    LeanTask,
+    LeanTask, LeanThunk,
 };
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
@@ -196,6 +196,25 @@ const METADATA: Shape = Shape {
     scalars: 8,
 };
 
+/// `ImportedTree.lazy key entry? children`.
+const LAZY: Shape = Shape {
+    constructor: 2,
+    objects: 3,
+    scalars: 0,
+};
+
+/// The object field `field` of a node of the imports' merged trees.
+const fn of_a_tree(field: u32, before_read: Notes) -> Field {
+    Field {
+        shape: LAZY,
+        field,
+        known_by: TREES,
+        holds: anything,
+        tells_of_moves: true,
+        before_read,
+    }
+}
+
 /// The object field `field` of a constructor of `SourceInfo`'s.
 const fn of_source_info(shape: Shape, field: u32, known_by: &'static [Held]) -> Field {
     Field {
@@ -231,7 +250,7 @@ const TOKENS: &[Held] = &[a_constructor(2)];
 const KEPT_QUESTIONS: &[Held] = &[a_constructor(0), that_or_none(1)];
 const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
 const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
-const MAPS: &[Held] = &[a_constructor(0)];
+const TREES: &[Held] = &[an(2, LeanThunk)];
 const DATA: &[Held] = &[
     an(0, LeanArray),
     an(1, LeanArray),
@@ -1021,21 +1040,20 @@ pub fn tells_of_moves(number: u32) -> bool {
 
 /// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34). Each is told of by the value that's read, which is all that
 /// anybody learns there: nothing in an object says of which type it is, and a structure of a user's can have as many fields as one of Lean's.
-pub static ASKED: [Field; 10] = [
-    // `map₁`, the imports' constants where the map is an environment's that a program was given
-    noted::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(
-        0,
-        Notes::OfValue(asked::through),
-        MAPS,
-    ),
-    // `constants` and `const2ModIdx`
+pub static ASKED: [Field; 13] = [
+    // what the merged trees of the imports have at a node, and what's below it
+    of_a_tree(1, Notes::OfImports(of_a_node)),
+    of_a_tree(2, Notes::OfValue(all_below)),
+    // `constants` and `importedExtraConsts`
     noted::<kinds::KernelEnvironment>(0, Notes::OfValue(given_constants), KERNEL_ENVIRONMENTS),
-    noted::<kinds::KernelEnvironment>(2, Notes::OfValue(all_modules_of_names), KERNEL_ENVIRONMENTS),
-    // `constNames`, `constants`, `extraConstNames` and `entries` of a module's data
+    noted::<kinds::KernelEnvironment>(2, Notes::OfValue(given_a_tree), KERNEL_ENVIRONMENTS),
+    // `constNames`, `constants`, `extraConstNames`, `entries` and the two trees of a module's data
     noted::<kinds::ModuleData>(1, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(2, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(3, Notes::OfValue(all_of_a_module), DATA),
     noted::<kinds::ModuleData>(4, Notes::OfValue(all_of_a_module), DATA),
+    noted::<kinds::ModuleData>(5, Notes::OfValue(all_of_a_module), DATA),
+    noted::<kinds::ModuleData>(6, Notes::OfValue(all_of_a_module), DATA),
     // `regions` of an environment's header, each with the size of a module's file
     noted::<kinds::EnvironmentHeader>(2, Notes::OfValue(files_of_modules), HEADERS),
     // `value`, the proof
@@ -1062,25 +1080,45 @@ fn proof_of_a_theorem(data: &Obj) {
     }
 }
 
-/// A program reads `constants`: it's given the map in it, if that's one from names or has no entry. (What others see of the imports can be nothing at all, in a file of
-/// the module system with `prelude`.)
-fn given_constants(constants: &Obj) {
-    use crate::env::environment::is_name;
-    use lean_types::lean::data::s_map::{SMapApi as _, kinds::SMap};
-    if let Some(constants) = constants.downcast::<SMap<Obj, Obj>>() {
-        let imported = constants.map1().as_obj();
-        if raw::first_key(imported).is_some_and(|key| key.is_none_or(is_name)) {
-            asked::give(imported);
-        }
+/// A program reads what's below a node of the merged trees (`ImportedTree.lazy`), which nobody makes but an import, or who has merged modules' trees himself: it goes through the constants by its own
+/// code. All of them hang below the root, so whoever reads that has asked for every one.
+fn all_below(children: &Obj) {
+    if children.tag() == Some(LeanThunk) {
+        asked::everything("a program went through all constants");
     }
 }
 
-/// A program reads `const2ModIdx`, of all that the imports have, if that's a map with a name in it. Both views of an environment have the same one, and who can read
-/// it imports `Lean`, by which that has some.
-fn all_modules_of_names(modules: &Obj) {
-    let key = raw::first_key(modules).flatten();
-    if key.is_some_and(crate::env::environment::is_name) {
-        asked::everything("the modules of all names");
+/// A program reads what such a `node` has itself: at the root the constant of the name without parts, if there's one. (What it reads can be a number or a pair, which says nothing. The node is known by what's below it.)
+fn of_a_node(node: &Obj) {
+    if let Some(node) = node.ctor_of(LAZY.constructor, LAZY.objects, 0) {
+        all_below(node.field(2));
+    }
+}
+
+/// A program reads `constants`: it's given what the imports have in it.
+fn given_constants(constants: &Obj) {
+    use lean_types::lean::const_map::{ConstMapApi as _, kinds::ConstMap};
+    if let Some(constants) = constants.downcast::<ConstMap>() {
+        given_a_tree(constants.map1().as_obj());
+    }
+}
+
+/// A program is given `imported`, if that's what an environment has of its imports' constants, or of the names that the compiler made there (`ImportedConsts`). It looks a name up by functions that
+/// say so themselves (`slean-frontend`'s `const_cache.rs`), or goes through all by its own code from the root on, which is watched ([`all_below`]). But where a single module has any, as what others see of the
+/// imports can be, the root is that module's own tree (`ImportedTree.mod`), and nothing tells that from other objects: so the program counts as one that goes through it.
+pub(crate) fn given_a_tree(imported: &Obj) {
+    use lean_types::lean::const_trie::{ImportedConstsApi as _, kinds::ImportedConsts};
+    if asked::on()
+        && let Some(imported) = imported.downcast::<ImportedConsts<Obj>>()
+        && let Some(root) = imported.tree().as_obj().ctor_of(0, 2, 0)
+        && is_number(root.field(0))
+        && let Some(tree) = root.field(1).ctor()
+        && tree
+            .fields()
+            .first()
+            .is_some_and(|key| key.unbox() == Some(0))
+    {
+        asked::everything("all constants, which one module has");
     }
 }
 
@@ -1097,9 +1135,10 @@ fn files_of_modules(regions: &Obj) {
 
 /// What an import has of a module is never freed: it lies in the region of the module's file, or was built of its pack for the process
 /// (`pack_read.rs`: `keep_parts`). So an array that can go is a program's own, in a structure of the same shape or in the data of the module
-/// that's being made. (Where one asked this of the structure instead, nobody could tell it from an import's once it may have lost a part.)
-fn all_of_a_module(array: &Obj) {
-    if array.is_array() && lean_obj::Persistent::of(array).is_some() {
+/// that's being made. (Where one asked this of the structure instead, nobody could tell it from an import's once it may have lost a part.) So is `some` of a tree.
+fn all_of_a_module(its: &Obj) {
+    let is_some_tree = || its.ctor_of(1, 1, 0).is_some();
+    if (its.is_array() || is_some_tree()) && lean_obj::Persistent::of(its).is_some() {
         asked::everything("all of a module's data");
     }
 }

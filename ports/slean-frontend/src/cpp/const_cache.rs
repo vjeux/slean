@@ -6,16 +6,18 @@
 
 use lean_obj::Obj;
 use lean_types::init::prelude::Name;
-use slean_rt::containers::const_trie::LookupCache;
+use slean_rt::containers::{asked, const_trie::LookupCache};
 
 /// `ImportedConsts.findConstEntryCachedImpl cache? t n : Option (ConstantInfo × Nat)` (and
-/// `findExtraEntryCachedImpl`'s `Option (Unit × Nat)`).
+/// `findExtraEntryCachedImpl`'s `Option (Unit × Nat)`). A program asks it of the imports' constants, whichever way it came to them, or of what it made of a module's data (spec 043 FR34).
 pub fn find_entry_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj {
+    asked::name(n);
     LookupCache::of_option(cache).find_entry(root, n)
 }
 
 /// `findConstModIdxCachedImpl cache? t n`: the module index plus one, zero when not found.
 pub fn find_mod_idx_cached(cache: &Obj, root: &Obj, n: &Name) -> Obj {
+    asked::name(n);
     Obj::boxed(LookupCache::of_option(cache).find_mod_idx(root, n))
 }
 

@@ -12,7 +12,6 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_init::core_data::lean_std::data::hash_map::basic::hash_map_fold_m;
-use slean_rt::containers::asked;
 use slean_rt::containers::hash_map::raw as hmap;
 use slean_rt::containers::key::{Instances, KeyOps};
 use slean_rt::containers::phash_map::raw as pmap;
@@ -95,11 +94,6 @@ fn find_obj<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<&'a Obj> {
     if !stage1 && let Some((_, v)) = pmap::find_entry_aux(ops, m2, ops.hash(k), k) {
         return Some(v);
     }
-    imported(ops, m1, k)
-}
-/// What the map's first part has of `k`, which holds the imports' constants where the map is an environment's.
-fn imported<'a>(ops: &impl KeyOps, m1: &'a Obj, k: &Obj) -> Option<&'a Obj> {
-    asked::looked_in(m1, k);
     hmap::find_entry(ops, m1, k).map(|(_, v)| v)
 }
 /// `find? m k`.
@@ -136,7 +130,7 @@ pub fn find_bang(
 pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj) -> bool {
     let ops = ops(&beq, &hash);
     let (m1, m2, stage1) = fields(m.as_obj());
-    imported(&ops, m1, &k).is_some()
+    hmap::find_entry(&ops, m1, &k).is_some()
         || (!stage1 && pmap::find_entry_aux(&ops, m2, ops.hash(&k), &k).is_some())
 }
 /// `find?' m k`: `map₁` first.
@@ -144,7 +138,7 @@ pub fn contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj) -> bool {
 pub fn find_q_prime(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Map, k: Obj) -> LOption<Obj> {
     let ops = ops(&beq, &hash);
     let (m1, m2, stage1) = fields(m.as_obj());
-    if let Some(v) = imported(&ops, m1, &k) {
+    if let Some((_, v)) = hmap::find_entry(&ops, m1, &k) {
         return LOption::from_option(Some(v.clone()));
     }
     if stage1 {
@@ -174,7 +168,6 @@ pub fn fold_stage2(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, s: Obj, m: Ma
 pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, m: Map) -> Obj {
     let f = Closure::from_obj(f);
     let (m1, m2, _) = fields(m.as_obj());
-    asked::through(m1);
     let acc = hmap::fold(m1, init, |acc, k, v| {
         f.clone().into_apply3(acc, k.clone(), v.clone())
     });
@@ -185,7 +178,6 @@ pub fn fold(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, f: Obj, init: Obj, m: Map) -
 /// The pairs in `fold`'s order.
 fn pairs(m: &Obj) -> Vec<(Obj, Obj)> {
     let (m1, m2, _) = fields(m);
-    asked::through(m1);
     let mut v = hmap::fold(m1, Vec::new(), |mut v, k, x| {
         v.push((k.clone(), x.clone()));
         v
@@ -207,7 +199,6 @@ pub fn fold_m(
     map: Map,
 ) -> Obj {
     let (m1, m2, _) = fields(map.as_obj());
-    asked::through(m1);
     let x = hash_map_fold_m(inst.clone(), f.clone(), init, HashMap::cast_ref(m1));
     let caps = vec![inst.as_obj().clone(), f, m2.clone()];
     Dict::new(&inst).bind_with(x, caps, |c, acc| {
@@ -227,7 +218,6 @@ pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: 
 #[lean_obj::lean_export("Lean.SMap.numBuckets", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn num_buckets(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &Map) -> Nat {
     let (m1, _, _) = fields(m.as_obj());
-    asked::through(m1);
     Nat::from_u64(hmap::num_buckets(m1) as u64)
 }
 /// `toList m`: the pairs consed in `fold`'s order.

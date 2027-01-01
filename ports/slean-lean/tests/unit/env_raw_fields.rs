@@ -274,15 +274,16 @@ fn a_piece_of_another_text_is_no_place() {
 }
 
 /// spec 043 FR34: a run is told by the value that's read, whatever object has it, also one that may have lost some of its parts: a module's data by an array
-/// that an import never frees, the map of an environment's constants by itself, the modules of all names by a name that it has, the modules' files by one of
+/// that an import never frees or a tree of one, the imports' merged constants by the thunk that a node has, or by the root that is a single module's own tree, the modules' files by one of
 /// them, and the count of heartbeats by a number that slean took for it. So a program's own structure of any of these shapes says nothing. (In a process of
 /// its own: what its runs ask is written down in all of it.)
 #[test]
 fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
     use lean_types::lean::compacted_region::CompactedRegion;
+    use lean_types::lean::const_map::kinds::ConstMap;
+    use lean_types::lean::const_trie::kinds::ImportedConsts;
     use lean_types::lean::core_m::kinds::Cold;
-    use lean_types::lean::data::s_map::kinds::SMap;
-    use slean_rt::containers::{HashMapExt as _, asked};
+    use slean_rt::containers::{asked, const_trie};
     let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
     if !alone.is_set() {
         let test = "env_raw_fields::what_a_run_reads_of_the_imports_is_known_by_its_value";
@@ -300,21 +301,14 @@ fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
     const COUNT: u64 = 4_567;
     let kept = array(&[number(1)]);
     kept.mark_persistent();
-    // (a map from names, or one of a program's from numbers)
-    let names = |empty: bool| -> Obj {
-        type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Name, Nat>;
-        let map = Map::empty();
-        match empty {
-            true => map.into_obj(),
-            false => map
-                .insert(Name::cast_ref(&name()).clone(), Nat::small(5))
-                .into_obj(),
-        }
-    };
-    let numbers = || -> Obj {
-        type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>;
-        Map::empty().insert(Nat::small(3), Nat::small(5)).into_obj()
-    };
+    // (a module's own tree of its constants, and those of several, merged as somebody first asks)
+    let tree = || const_trie::of_names(&[name()]);
+    let of_one = || made(0, &[number(3), tree()], 0);
+    let children = || lean_obj::LThunk::pure(array(&[of_one()])).into_obj();
+    let of_several = || made(2, &[number(0), number(0), children()], 0);
+    let imported = |root: Obj| a::<ImportedConsts<Obj>>(&[number(0), root]);
+    let some_tree = made(1, &[tree()], 0);
+    some_tree.mark_persistent();
     let region = CompactedRegion::from_obj(a::<
         lean_types::lean::compacted_region::kinds::CompactedRegion,
     >(&[text()]));
@@ -324,7 +318,9 @@ fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
     let data = shape(kinds::ModuleData::STRUCTURE);
     let kernel = shape(kinds::KernelEnvironment::STRUCTURE);
     let mut told = vec![
-        (of(kernel, 2), names(false)),
+        (of(kernel, 0), a::<ConstMap>(&[imported(of_one())])),
+        (of(kernel, 2), imported(of_one())),
+        (of((2, 3, 0), 2), children()),
         (
             of(shape(kinds::EnvironmentHeader::STRUCTURE), 2),
             array(&[region.into_obj()]),
@@ -335,10 +331,12 @@ fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
         ),
     ];
     told.extend((1..=4).map(|field| (of(data, field), kept.clone())));
+    told.extend([5, 6].map(|field| (of(data, field), some_tree.clone())));
     let nothing = |field: u32, of: (u8, u8, usize)| -> Vec<Obj> {
         let mut all = others();
-        all.extend([names(true), numbers()]);
-        all.push(array(&[a::<SMap<Obj, Obj>>(&[names(true), number(0)])]));
+        all.extend([tree(), of_one(), of_several(), imported(of_several())]);
+        all.push(a::<ConstMap>(&[imported(of_several())]));
+        all.push(made(1, &[tree()], 0));
         all.push(Nat::from_u64(COUNT + 1).into_obj());
         if (of, field) != (shape(Cold::STRUCTURE), 6) {
             all.push(Nat::from_u64(COUNT).into_obj());
@@ -372,19 +370,21 @@ fn what_a_run_reads_of_the_imports_is_known_by_its_value() {
             );
         }
     }
-    // the map of constants: a program that reads it out of an environment looks names up there itself
-    let constants = |imported: &Obj| a::<SMap<Obj, Obj>>(&[imported.clone(), number(0)]);
-    let its = |(_, field, s, _): &(u32, u32, Shape, _)| (s.objects, *field) == (kernel.1, 0);
-    let (n, ..) = watched(For::Asked).find(its).expect("`constants`");
-    let [imported, another, own] = [names(false), names(false), numbers()];
-    // (what others see of the imports can be nothing at all)
-    let empty = names(true);
-    let run = lean_obj::session::Session::new();
-    let its = run.run(|| {
-        before_read(n, None, &constants(&imported));
-        before_read(n, None, &constants(&own));
-        before_read(n, None, &constants(&empty));
-        [&imported, &another, &own, &empty].map(asked::is_given)
-    });
-    assert_eq!(its.unwrap(), [true, false, false, true]);
+    // what the root of the merged trees has itself: known by what's below it, where the program could look at that, too
+    let of_a_root = |(_, field, s, _): &(u32, u32, Shape, _)| (s.constructor, *field) == (2, 1);
+    let (n, ..) = watched(For::Asked)
+        .find(of_a_root)
+        .expect("a root's own entry");
+    let whole = |o: Option<&Obj>| {
+        let run = lean_obj::session::Session::new();
+        let its = run.run(|| {
+            let run = asked::Run::begins();
+            before_read(n, o, &number(0));
+            run.takes()
+        });
+        its.unwrap().whole
+    };
+    let another = made(2, &[number(0), number(0), array(&[])], 0);
+    let its = [Some(&of_several()), Some(&another), None].map(|o| whole(o).is_empty());
+    assert_eq!(its, [false, true, true]);
 }

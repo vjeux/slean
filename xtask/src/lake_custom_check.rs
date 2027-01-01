@@ -2,7 +2,6 @@
 //! workspace whose library needs a custom target (spec 031 FR86: user Lake code runs in
 //! slean-lake, the one Lake).
 
-use crate::lake_slean_check::STAY;
 use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
@@ -210,7 +209,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let s = run_lake(&lake, &ours, step_args)?;
         let r = run_lake(&reference, &theirs, step_args)?;
         let same = s.code == r.code
-            && comparable(&s.out) == but_for(comparable(&r.out), if STAY { stay } else { &[] })
+            && comparable(&s.out) == but_for(comparable(&r.out), stay)
             && comparable(&s.err) == comparable(&r.err);
         println!(
             "{:>2}. {name:<14} lake {:<10} exit {}  {}",
