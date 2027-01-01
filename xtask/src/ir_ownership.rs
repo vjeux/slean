@@ -82,11 +82,12 @@ const BUGS: [(&str, &str, &str); 10] = [
 /// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10), functions in which somebody who's told of the
 /// read of an object's field may look into the object (spec 043 FR20), places where a field would be taken out (FR22), and functions in which what an
 /// object has would go over to the function at the object's release (spec 015 FR130). Each is compiled as it was,
-/// which is right and slower, and nothing else says so: these numbers may only fall. (Lean v4.37.0's `Init` has a loop more of the kind than v4.36.0's, `Substring.Raw.splitOn`'s.)
+/// which is right and slower, and nothing else says so: these numbers may only fall. (Lean v4.37.0's `Init` has two loops more of the kind than v4.36.0's:
+/// `Substring.Raw.splitOn`'s, and the one that writes a `Lean.Omega.LinearCombo`, which calls `Nat.reprFast`.)
 const REFUSED: [(&str, [usize; 9]); 3] = [
     ("lib", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
     // (loops: with larger callees' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's.)
-    ("exe", [0, 0, 0, 11, 0, 1, 0, 0, 0]),
+    ("exe", [0, 0, 0, 12, 0, 1, 0, 0, 0]),
     ("told", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
 ];
 
