@@ -40,14 +40,21 @@ fn idle() {
     }
 }
 
+/// Whether the first cell of each page stays, which no run has then.
+static ONE_STAYS: AtomicBool = AtomicBool::new(false);
+
 /// 64 MiB of a list's cells. (No array of them: the C library keeps a large block that it has seen before.)
 unsafe extern "C-unwind" fn list(_: *mut lean_object) -> *mut lean_object {
-    // SAFETY: fresh objects, each given to the next.
+    // SAFETY: fresh objects, each given to the next, or to nobody.
     unsafe {
-        let mut l = lean_box(0);
+        let (mut l, mut page) = (lean_box(0), 0);
         for i in 0..64 * 1024 * 1024 / 24 {
             let cell = lean_alloc_ctor(1, 2, 0);
             lean_ctor_set(cell, 0, lean_box(i));
+            lean_ctor_set(cell, 1, lean_box(0));
+            if std::mem::replace(&mut page, cell as usize >> 16) != page && ONE_STAYS.load(SeqCst) {
+                continue;
+            }
             lean_ctor_set(cell, 1, l);
             l = cell;
         }
@@ -128,6 +135,18 @@ fn a_runs_end_reaches_the_workers_that_sleep() {
         LET_GO.load(SeqCst) == 2
     });
     soon("the memory of the second run goes back", || {
+        resident() < before + held / 4
+    });
+
+    // spec 010 FR129: on each page a cell stays that another one has. The worker, which sleeps, may be back in a moment: so it leaves the pages when it's told, and gives back what's free of
+    // them later, by itself
+    ONE_STAYS.store(true, SeqCst);
+    let run = a_run();
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(resident() - before > 60, "{} MiB", resident() - before);
+    run.end();
+    drop(run);
+    soon("what's free of the third run's pages goes back", || {
         resident() < before + held / 4
     });
 }
