@@ -14,6 +14,7 @@ use slean_base::hash::table::FxHashMap;
 use slean_base::names::{self, Part};
 use slean_base::number::Natural;
 use slean_base::sync::{Arc, Mutex};
+use slean_rt_core::task_context::TaskContextHooks;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -526,6 +527,8 @@ struct FrameState {
     stands: Option<(Stands, Held)>,
     /// The values that it was given while work on them still ran ([`given`]).
     given: Vec<Arc<Noted>>,
+    /// Held once more by all that a task of a program's own has of the frame, until that ends ([`Frame::waits_for_a_program`]).
+    own_tasks: Arc<()>,
 }
 
 /// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first; while the
@@ -539,6 +542,8 @@ pub struct Frame(
     Vec<Work>,
     Option<Branch>,
     Arc<Numbers>,
+    /// [`FrameState::own_tasks`], in the hands of such a task and of what it does.
+    Option<Arc<()>>,
 );
 
 /// Whether a branch of the environment has a constant itself, which it's given as its owner names it.
@@ -719,9 +724,11 @@ impl Frame {
             in_its_cells: false,
             stands: None,
             given: Vec::new(),
+            own_tasks: Arc::new(()),
         };
         let state = Arc::new(Mutex::new(state));
-        Frame(state, new_number(), Vec::new(), None, Numbers::from(first))
+        let numbers = Numbers::from(first);
+        Frame(state, new_number(), Vec::new(), None, numbers, None)
     }
 
     /// A new one for a part of what the current frame's command does.
@@ -749,7 +756,7 @@ impl Frame {
         st.entries.clone_from(&rec.entries);
         st.key_writes.clone_from(&rec.key_writes);
         drop(st);
-        Frame(frame.0, rec.frame, Vec::new(), None, frame.4)
+        Frame(frame.0, rec.frame, Vec::new(), None, frame.4, None)
     }
 
     /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
@@ -761,6 +768,23 @@ impl Frame {
             linters.is_none_or(|(l, _)| l.settled())
                 && !with_theirs(&st.given).iter().any(|of| of.runs())
         }
+    }
+
+    /// Whether a task of a program's own still has it, or one of its linters' frames, and nothing else does that ends by itself: a kernel check, or a linter.
+    fn waits_for_a_program(&self) -> bool {
+        self.held_by_programs().is_some_and(|n| n > 0)
+    }
+
+    /// How many hold it, and its linters' frames, for tasks of a program's own. None if anybody else does.
+    fn held_by_programs(&self) -> Option<usize> {
+        let all = Arc::strong_count(&self.0);
+        let st = self.0.lock().unwrap();
+        let own = Arc::strong_count(&st.own_tasks) - 1;
+        if all != 1 + own || with_theirs(&st.given).iter().any(|of| of.runs()) {
+            return None;
+        }
+        let theirs = st.linters.iter().map(|(l, _)| l.held_by_programs());
+        theirs.fold(Some(own), |n, of| Some(n? + of?))
     }
 
     fn into_recording(self) -> Recording {
@@ -842,7 +866,7 @@ pub fn with_frame<T>(frame: Frame, f: impl FnOnce() -> T) -> T {
 /// ([`record_checked`]). (`None` where nothing is recorded.)
 pub fn for_a_branch<T>(of: Option<Branch>, f: impl FnOnce() -> T) -> T {
     match current_frame().filter(|_| of.is_some()) {
-        Some(frame) => with_frame(Frame(frame.0, frame.1, frame.2, of, frame.4), f),
+        Some(frame) => with_frame(Frame(frame.0, frame.1, frame.2, of, frame.4, frame.5), f),
         None => f(),
     }
 }
@@ -924,6 +948,11 @@ impl CollectedCommand {
             CommandReads::Frame(f) => f.settled(),
             CommandReads::Given(_) => true,
         }
+    }
+
+    /// Whether it isn't settled only since tasks that a program made still run. One of those can run as long as it likes, and nobody waits for it but who asks for what it comes to.
+    pub fn waits_for_a_program(&self) -> bool {
+        matches!(&self.reads, CommandReads::Frame(f) if f.waits_for_a_program())
     }
 
     /// What the command recorded so far.
@@ -1093,13 +1122,18 @@ pub fn take_collected() -> Vec<CollectedCommand> {
 /// plain data, so the runtime holds tokens.
 static TASK_FRAMES: Mutex<Vec<Option<Frame>>> = Mutex::new(Vec::new());
 
-fn task_capture() -> usize {
+/// (What a program's task has slean's own code make tasks for is that task's, too.)
+fn task_capture(by_a_program: bool) -> usize {
     if SUPPRESSED.with(|s| s.get() != 0) {
         return 0;
     }
-    let Some(frame) = current_frame() else {
+    let Some(mut frame) = current_frame() else {
         return 0;
     };
+    if by_a_program {
+        let own = frame.0.lock().unwrap().own_tasks.clone();
+        frame.5 = Some(own);
+    }
     let mut slots = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
     match slots.iter().position(Option::is_none) {
         Some(i) => {
@@ -1156,11 +1190,15 @@ fn task_release(token: usize) {
     drop(frame);
 }
 
-/// The hooks that make frames follow tasks (spec 031 FR88), for the runtime's
-/// `task_context` (slean-rt): `(capture, enter, exit, release)`. A task created while a frame is
+/// The hooks that make frames follow tasks (spec 031 FR88), for the runtime. A task created while a frame is
 /// current runs in that frame on whichever thread runs it.
-pub fn task_context_hooks() -> (fn() -> usize, fn(usize), fn(usize), fn(usize)) {
-    (task_capture, task_enter, task_exit, task_release)
+pub fn task_context_hooks() -> TaskContextHooks {
+    TaskContextHooks {
+        capture: task_capture,
+        enter: task_enter,
+        exit: task_exit,
+        release: task_release,
+    }
 }
 
 /// Opens a frame on this thread without a closure, for hooks that see a query's start and end as
@@ -2864,13 +2902,19 @@ mod tests {
     /// recording is suppressed, carries nothing.
     #[test]
     fn task_hooks_carry_the_spawning_frame() {
-        let (capture, enter, exit, release) = task_context_hooks();
-        assert_eq!(capture(), 0);
+        let TaskContextHooks {
+            capture,
+            enter,
+            exit,
+            release,
+            ..
+        } = task_context_hooks();
+        assert_eq!(capture(false), 0);
         let ((), rec) = recording(|| {
             record(Read::Option { name: 1 }, 7);
-            let token = capture();
+            let token = capture(false);
             assert_ne!(token, 0);
-            assert_eq!(unrecorded(capture), 0);
+            assert_eq!(unrecorded(|| capture(false)), 0);
             slean_base::thread::spawn(move || {
                 for (name, fp) in [(2, 8), (3, 9)] {
                     enter(token);
@@ -2900,10 +2944,16 @@ mod tests {
     #[test]
     fn collected_commands_include_their_tasks_late_reads() {
         let _turn = collecting();
-        let (capture, enter, exit, release) = task_context_hooks();
+        let TaskContextHooks {
+            capture,
+            enter,
+            exit,
+            release,
+            ..
+        } = task_context_hooks();
         push_frame();
         record(Read::Option { name: 1 }, 7);
-        let token = capture();
+        let token = capture(false);
         let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
         collected(42, 9, frame, Default::default());
         let cmds = take_collected();
@@ -2924,6 +2974,59 @@ mod tests {
             vec![(Read::Option { name: 1 }, 7), (Read::Option { name: 2 }, 8)]
         );
         assert!(take_collected().is_empty());
+    }
+
+    /// spec 043 FR19: where only a program's tasks still run of a command, nobody waits for it. Where one that slean's own code made does as well, somebody does, until that has ended. What a program's
+    /// task has slean make tasks for is that task's; and a linter's counts for its command.
+    #[test]
+    fn a_programs_task_is_nobodys_to_wait_for() {
+        let _turn = collecting();
+        let hooks = task_context_hooks();
+        // (`more`: that task makes another one, not a program's)
+        let command = |tasks: &[bool], in_a_linter: bool, more: bool| {
+            push_frame();
+            if in_a_linter {
+                push_frame();
+            }
+            let mut tokens: Vec<usize> = tasks.iter().map(|by| (hooks.capture)(*by)).collect();
+            if more {
+                (hooks.enter)(tokens[0]);
+                tokens.push((hooks.capture)(false));
+                (hooks.exit)(tokens[0]);
+            }
+            let mut frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+            if in_a_linter {
+                let linter = frame;
+                frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("pushed");
+                frame.0.lock().unwrap().linters = Some((linter, Arc::new(())));
+            }
+            collected(1, 1, frame, Default::default());
+            (take_collected().pop().expect("collected"), tokens)
+        };
+        for in_a_linter in [false, true] {
+            for (tasks, more, waits) in [
+                (&[][..], false, &[false][..]),
+                (&[false], false, &[false, false]),
+                (&[true], false, &[true, false]),
+                (&[true], true, &[true, true, false]),
+                (&[false, true], false, &[false, true, false]),
+                (&[true, false], false, &[false, false, false]),
+            ] {
+                let (c, tokens) = command(tasks, in_a_linter, more);
+                let mut said = vec![c.waits_for_a_program()];
+                for token in tokens {
+                    assert!(!c.settled());
+                    // (while it runs, too)
+                    (hooks.enter)(token);
+                    assert_eq!(Some(&c.waits_for_a_program()), said.last());
+                    (hooks.exit)(token);
+                    (hooks.release)(token);
+                    said.push(c.waits_for_a_program());
+                }
+                assert!(c.settled());
+                assert_eq!(said, waits, "{tasks:?} {in_a_linter} {more}");
+            }
+        }
     }
 
     /// spec 031 FR99, spec 043 FR12: a collected command answers for the very syntax object it was
@@ -3077,7 +3180,7 @@ mod tests {
                     record(own, 0);
                     record(inner, 0);
                 });
-                (inner_made, task_capture())
+                (inner_made, task_capture(false))
             });
             (made.expect("recorded"), inner_made.expect("recorded"), task)
         });

@@ -1009,10 +1009,11 @@ fn entry(port: &Port, symbol: &Ident, cps: &[(Ident, CTy)], body: Tokens) -> syn
             quote!(#n: #t)
         })
         .collect();
-    let reads = port
-        .reads
-        .iter()
-        .map(|r| quote!(::lean_obj::reads(::lean_obj::Reads::#r);));
+    let reads = port.reads.iter().map(|r| match r == "Threads" {
+        // (what's made of tasks in here is a program's)
+        true => quote!(let _its = ::lean_obj::about_tasks();),
+        false => quote!(::lean_obj::reads(::lean_obj::Reads::#r);),
+    });
     // PLAN Phase 1 #4: the port switch and the check modes are gone (spec 002 FR28), so the entry
     // is its Rust call alone: no original to fall back to, no comparison wrapper.
     // Arguments the Rust call does not take (erased types, `void`) are unused.

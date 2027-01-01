@@ -63,7 +63,7 @@ pub mod graph;
 pub mod init_watch;
 pub mod later;
 /// What a port reads for the Lean code that calls it (`#[lean_export(.., reads = ..)]`).
-pub use slean_rt::observe::{Reads, reads};
+pub use slean_rt::observe::{Reads, about_tasks, reads};
 /// spec 044: sessions (slean-rt-core's).
 pub use slean_rt::session;
 pub mod lean_export;

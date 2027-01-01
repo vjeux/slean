@@ -10,7 +10,7 @@ and matching stock Lean v4.36.0.
 ## Scope
 
 0. **Part 0 — Size classes, alignment and the addresses of blocks (`namespace SizeClasses`):** `bin_of`, `bin_size`, `segment_of`,
-   `page_of`, `RustAlloc::from_heap` and `heap_size`, and where a block lies: coverage, minimality, alignment to 8 and 16, that a
+   `page_of`, `RustAlloc::from_heap` and `heap_size`, and where a block lies: coverage, minimality, alignment to 8 and up to 128, that a
    block's segment and page are found from its address, and that blocks and pages don't overlap. (In `AllocProtocol.lean` until
    Dec 25 2026, whose model of the page's protocol before the packed word is gone with it: `alloc.rs` has no `remote_busy` since
    `46e4d4c0a3`.)
@@ -102,8 +102,9 @@ and matching stock Lean v4.36.0.
 | `binSize` | `engines/slean-rt-core/src/alloc.rs` `bin_size` | `eb83a696` |
 | `segmentOf` | `engines/slean-rt-core/src/alloc.rs` `segment_of` | `21699dc3` |
 | `pageIdxOf` | `engines/slean-rt-core/src/alloc.rs` `page_of` | `bf6feefa` |
-| `fromHeap` | `engines/slean-rt-core/src/alloc.rs` `from_heap` | `d4caccac` |
-| `heapSize` | `engines/slean-rt-core/src/alloc.rs` `heap_size` | `1836c852` |
+| `fromHeap` | `engines/slean-rt-core/src/alloc.rs` `from_heap` | `8e6eb078` |
+| `heapSize` | `engines/slean-rt-core/src/alloc.rs` `heap_size` | `1250a04f` |
+| `MOST_ALIGNED` | `engines/slean-rt-core/src/alloc.rs` `MOST_ALIGNED` | `a1475c8f` |
 | `SEG_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `SEG_SHIFT` | `798e0e82` |
 | `PAGE_SHIFT` | `engines/slean-rt-core/src/alloc.rs` `PAGE_SHIFT` | `19c8942f` |
 | `MEDIUM_MAX` | `engines/slean-rt-core/src/alloc.rs` `MEDIUM_MAX` | `9bd675da` |
@@ -186,6 +187,8 @@ def PAGE_SIZE : Nat := 2 ^ PAGE_SHIFT      -- 64 KiB = 65,536
 def PAGES_PER_SEG : Nat := SEG_SIZE / PAGE_SIZE  -- 64
 def MEDIUM_MAX : Nat := 32 * 1024          -- 32,768
 def NBINS : Nat := 128 + 8 * 5             -- 168
+/-- How far a block of the heap can be aligned (`MOST_ALIGNED`). -/
+def MOST_ALIGNED : Nat := 128
 
 /-- Floor log2 for `n ≥ 1`, equal to `usize::BITS - 1 - n.leading_zeros()` (`alloc.rs:L37`). -/
 def floorLog2 (n : Nat) : Nat :=
@@ -212,12 +215,12 @@ def binSize (bin : Nat) : Nat :=
 
 /-- Exact Lean specification of `RustAlloc::from_heap` (`alloc.rs:L1961-1963`). -/
 def fromHeap (size align : Nat) : Bool :=
-  decide (align ≤ 16 ∧ size ≤ MEDIUM_MAX)
+  decide (align ≤ MOST_ALIGNED ∧ size ≤ MEDIUM_MAX)
 
-/-- Exact Lean specification of `RustAlloc::heap_size` (`alloc.rs:L1970-1972`).
-    Note `(size + 15) & !15 = ((size + 15) / 16) * 16`. -/
+/-- Exact Lean specification of `RustAlloc::heap_size`.
+    Note `(size + align - 1) & !(align - 1) = ((size + align - 1) / align) * align` for a power of two. -/
 def heapSize (size align : Nat) : Nat :=
-  if align > 8 then ((size + 15) / 16) * 16 else size
+  ((size + align - 1) / align) * align
 
 /-- Exact Lean specification of `segment_of(p)` (`alloc.rs:L412-414`):
     `p & !(SEG_SIZE - 1) = (p / SEG_SIZE) * SEG_SIZE`. -/
@@ -445,67 +448,71 @@ theorem binSize_dvd_8 {bin : Nat} : 8 ∣ binSize bin ∧ 0 < binSize bin := by
     · have : 0 < 2 ^ k := Nat.pow_pos (by omega)
       omega
 
-/-- For any 16-byte aligned size `1 ≤ sz ≤ MEDIUM_MAX`, `binSize (binOf sz)` is a multiple of 16
-    (`alloc.rs:L1965-1972`: 16-aligned blocks stay 16-aligned in their size class). -/
-theorem binSize_binOf_dvd_16 {sz : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) (h16 : 16 ∣ sz) :
-    16 ∣ binSize (binOf sz) := by
-  obtain ⟨m, rfl⟩ := h16
-  have hm1 : 1 ≤ m := by omega
+/-- For any size `1 ≤ sz ≤ MEDIUM_MAX` that is a multiple of `2 ^ e`, where that is 128 at the most, `binSize (binOf sz)` is one, too: what's aligned so stays
+    so in its size class. -/
+theorem binSize_binOf_dvd {sz e : Nat} (h1 : 1 ≤ sz) (h2 : sz ≤ MEDIUM_MAX) (he : e ≤ 7) (h : 2 ^ e ∣ sz) :
+    2 ^ e ∣ binSize (binOf sz) := by
+  by_cases he3 : e ≤ 3
+  · -- (every class is a multiple of 8)
+    exact Nat.dvd_trans (Nat.pow_dvd_pow 2 he3) binSize_dvd_8.1
+  have h8 : 8 ∣ sz := Nat.dvd_trans (Nat.pow_dvd_pow 2 (by omega : 3 ≤ e)) h
   unfold binOf
   split
   · next hle =>
-    have hlt : (max (16 * m) 1 - 1) / 8 < 128 := by omega
+    -- (up to 1024 a multiple of 8 is a class of its own)
+    have hlt : (max sz 1 - 1) / 8 < 128 := by omega
     unfold binSize
     simp only [hlt, ↓reduceIte]
-    have hbin : (max (16 * m) 1 - 1) / 8 + 1 = 2 * m := by omega
-    rw [hbin]
-    exact ⟨m, by omega⟩
+    have hbin : ((max sz 1 - 1) / 8 + 1) * 8 = sz := by omega
+    rw [hbin]; exact h
   · next hgt =>
+    -- (above it each is a multiple of 128)
     dsimp only
-    have ⟨hklo, _⟩ := floorLog2_range (n := 16 * m - 1) (by omega) (by unfold MEDIUM_MAX at h2; omega)
-    generalize hk : floorLog2 (16 * m - 1) = k at hklo ⊢
-    generalize hj : (16 * m - 1) / 2 ^ (k - 3) % 8 = j
+    have ⟨hklo, _⟩ := floorLog2_range (n := sz - 1) (by omega) (by unfold MEDIUM_MAX at h2; omega)
+    generalize hk : floorLog2 (sz - 1) = k at hklo ⊢
+    generalize hj : (sz - 1) / 2 ^ (k - 3) % 8 = j
     have hge : ¬ (128 + (k - 10) * 8 + j < 128) := by omega
     unfold binSize
     simp only [hge, ↓reduceIte]
     have hd : (128 + (k - 10) * 8 + j - 128) / 8 + 10 = k := by omega
     have hm' : (128 + (k - 10) * 8 + j - 128) % 8 = j := by omega
     rw [hd, hm']
-    have h16_step : 16 ∣ 2 ^ (k - 3) := by
-      have : k - 3 = 4 + (k - 7) := by omega
-      rw [this, Nat.pow_add]
-      exact ⟨2 ^ (k - 7), rfl⟩
-    have h16_k : 16 ∣ 2 ^ k := by
-      have : k = 4 + (k - 4) := by omega
-      rw [this, Nat.pow_add]
-      exact ⟨2 ^ (k - 4), rfl⟩
-    exact Nat.dvd_add h16_k (Nat.dvd_trans h16_step (Nat.dvd_mul_left _ _))
+    exact Nat.dvd_add (Nat.pow_dvd_pow 2 (by omega)) (Nat.dvd_trans (Nat.pow_dvd_pow 2 (by omega)) (Nat.dvd_mul_left _ _))
 
-/-- `RustAlloc::from_heap` + `heap_size` properties:
-    1. `heapSize` covers `size` and stays `≤ MEDIUM_MAX`.
-    2. When `align > 8`, `heapSize` is a multiple of 16, so `binSize (binOf (heapSize ...))` is
-       a multiple of 16 (when `size ≥ 1`).
+/-- `RustAlloc::from_heap` + `heap_size` properties, for an alignment as Rust has it, a power of two:
+    1. `heapSize` covers `size` and stays `≤ MEDIUM_MAX`, and `≤ 4096` where `size` is (`RustAlloc::alloc` looks such a one up in a table).
+    2. It is a multiple of `align`, and so is `binSize (binOf (heapSize ...))` (when `size ≥ 1`).
     3. `alloc`, `dealloc`, and `realloc` agree on routing because `fromHeap` depends only on
        `(size, align)`. -/
-theorem rustAlloc_routing_and_alignment {size align : Nat}
-    (hfh : fromHeap size align = true) :
-    size ≤ heapSize size align ∧
-    heapSize size align ≤ MEDIUM_MAX ∧
-    (align > 8 → 16 ∣ heapSize size align) ∧
-    (1 ≤ size → align > 8 → 16 ∣ binSize (binOf (heapSize size align))) := by
-  unfold fromHeap MEDIUM_MAX at hfh
+theorem rustAlloc_routing_and_alignment {size e : Nat}
+    (hfh : fromHeap size (2 ^ e) = true) :
+    size ≤ heapSize size (2 ^ e) ∧
+    heapSize size (2 ^ e) ≤ MEDIUM_MAX ∧
+    (size ≤ 4096 → heapSize size (2 ^ e) ≤ 4096) ∧
+    2 ^ e ∣ heapSize size (2 ^ e) ∧
+    (1 ≤ size → 2 ^ e ∣ binSize (binOf (heapSize size (2 ^ e)))) := by
+  unfold fromHeap at hfh
   simp only [decide_eq_true_eq] at hfh
   obtain ⟨halign, hsz⟩ := hfh
-  unfold heapSize MEDIUM_MAX
-  split
-  · next hgt =>
-    have hle : ((size + 15) / 16) * 16 ≤ 32768 := by omega
-    have hge : size ≤ ((size + 15) / 16) * 16 := by omega
-    have hdvd : 16 ∣ ((size + 15) / 16) * 16 := ⟨(size + 15) / 16, Nat.mul_comm ..⟩
-    refine ⟨hge, hle, fun _ => hdvd, fun h1 _ => ?_⟩
-    exact binSize_binOf_dvd_16 (by omega) hle hdvd
-  · next hle =>
-    exact ⟨Nat.le_refl _, hsz, fun hgt => absurd hgt hle, fun _ hgt => absurd hgt hle⟩
+  have he : e ≤ 7 := (Nat.pow_le_pow_iff_right (by omega : 1 < 2)).1 halign
+  have hpos : 0 < 2 ^ e := Nat.pow_pos (by omega)
+  have hdvd : 2 ^ e ∣ heapSize size (2 ^ e) := ⟨(size + 2 ^ e - 1) / 2 ^ e, Nat.mul_comm ..⟩
+  have hge : size ≤ heapSize size (2 ^ e) := by
+    unfold heapSize
+    have := Nat.lt_div_mul_add (a := size + 2 ^ e - 1) hpos
+    omega
+  -- (what it's rounded up to is no more than any multiple of `2 ^ e` that's as large)
+  have least : ∀ {m}, 2 ^ e ∣ m → size ≤ m → heapSize size (2 ^ e) ≤ m := by
+    intro m ⟨q, hq⟩ hm
+    unfold heapSize
+    have h3 : (size + 2 ^ e - 1) / 2 ^ e ≤ q := by
+      refine Nat.le_of_lt_succ ((Nat.div_lt_iff_lt_mul hpos).2 ?_)
+      rw [Nat.succ_mul, Nat.mul_comm q]; omega
+    calc _ ≤ q * 2 ^ e := Nat.mul_le_mul_right _ h3
+      _ = m := by rw [hq, Nat.mul_comm]
+  have hle : heapSize size (2 ^ e) ≤ MEDIUM_MAX := least (Nat.pow_dvd_pow 2 (by omega : e ≤ 15)) hsz
+  refine ⟨hge, hle, least (Nat.pow_dvd_pow 2 (by omega : e ≤ 12)), hdvd, fun h1 => ?_⟩
+  exact binSize_binOf_dvd (by omega) hle he hdvd
 
 /-- Block address lies strictly inside its page `[pageStart, pageEnd)` and inside its segment
     `[seg + segHeader, seg + SEG_SIZE)`. -/
@@ -591,8 +598,7 @@ theorem pageIdxOf_blockAddr {seg idx segHeader bsize j : Nat}
     omega
 
 /-- Block alignment: with `SEG_SIZE`-aligned segment and 256-aligned `segHeader` (`alloc.rs:L110`),
-    every block is aligned to `a` whenever `a ∣ 256` and `a ∣ bsize` (covering both 8-byte and
-    16-byte alignment!). -/
+    every block is aligned to `a` whenever `a ∣ 256` and `a ∣ bsize` (so up to 128). -/
 theorem blockAddr_aligned {seg idx segHeader bsize j a : Nat}
     (hseg : SEG_SIZE ∣ seg)
     (hhdr : 256 ∣ segHeader)
@@ -4699,7 +4705,7 @@ end SafetyTheorems
 #print axioms SizeClasses.binOf_minimal
 #print axioms SizeClasses.binSize_last
 #print axioms SizeClasses.binSize_dvd_8
-#print axioms SizeClasses.binSize_binOf_dvd_16
+#print axioms SizeClasses.binSize_binOf_dvd
 #print axioms SizeClasses.rustAlloc_routing_and_alignment
 #print axioms SizeClasses.blockAddr_bounds
 #print axioms SizeClasses.segmentOf_blockAddr

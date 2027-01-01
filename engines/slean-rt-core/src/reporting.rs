@@ -9,7 +9,9 @@ use crate::frame::{Borrowed, FromC as _};
 use crate::lean::b_lean_obj_arg;
 use crate::mutex::thread_token;
 use crate::session::Session;
-use slean_base::sync::{Arc, Mutex, TryLockError};
+use crate::task_queue::Queue;
+use slean_base::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -26,6 +28,8 @@ struct One {
     thread: std::thread::Thread,
     /// Whether the end comes: it's to wait for nothing any more.
     told: AtomicBool,
+    /// The queue in which it's counted for it how often a task comes to rest, once it has asked whether any goes on.
+    counts: Mutex<Option<Arc<Queue>>>,
 }
 
 /// The threads that report for the process, or for a session.
@@ -77,6 +81,8 @@ impl Reports {
 pub struct Reporting {
     session: Option<Arc<Session>>,
     one: Arc<One>,
+    /// How many tasks had come to rest as it was told last that none goes on.
+    rest: Cell<Option<u64>>,
     _if_left: slean_base::scoped::IfLeft,
 }
 
@@ -87,12 +93,14 @@ impl Reporting {
             token: thread_token(),
             thread: std::thread::current(),
             told: AtomicBool::new(false),
+            counts: Mutex::default(),
         });
         of(session.as_deref()).with(|all| all.push(one.clone()));
         let (s, left) = (session.clone(), one.clone());
         Reporting {
             session,
             one,
+            rest: Cell::new(None),
             _if_left: slean_base::scoped::if_left(move || is_done(s.as_deref(), &left)),
         }
     }
@@ -111,10 +119,37 @@ impl Reporting {
     /// # Safety
     /// `t` is a live task object.
     pub unsafe fn has_more_while_somebody_goes_on(&self, t: b_lean_obj_arg) -> Option<bool> {
+        // SAFETY: the caller's contract.
+        unsafe { self.has_more_until_a_rest(t, None) }
+    }
+
+    /// The same where it was told `None` and could do nothing about that: so it isn't told once more of what was so then, but waits until the task has its value, or another one has come to rest
+    /// since then (or the same one again) and nobody goes on. None that did meanwhile is missed, whatever this thread was at.
+    ///
+    /// # Safety
+    /// `t` is a live task object.
+    pub unsafe fn has_more_at_the_next_rest(&self, t: b_lean_obj_arg) -> Option<bool> {
+        // SAFETY: the caller's contract.
+        unsafe { self.has_more_until_a_rest(t, self.rest.get()) }
+    }
+
+    /// # Safety
+    /// `t` is a live task object.
+    unsafe fn has_more_until_a_rest(&self, t: b_lean_obj_arg, after: Option<u64>) -> Option<bool> {
         // SAFETY: a live task (the caller's contract), borrowed for the call.
         let task = unsafe { Borrowed::from_c(t) };
-        let has_one = task.has_a_value_while_somebody_goes_on(&self.one.told);
-        (has_one || self.one.told.load(Ordering::Acquire)).then_some(has_one)
+        let Some(queue) = crate::task::queue_of(self.session.as_ref()) else {
+            // (each task runs as it's made: what has no value now has none until this thread gives it one)
+            return task.has_its_value().then_some(true);
+        };
+        self.one.counts_rests(&queue);
+        let (has_one, rest) =
+            task.has_a_value_while_somebody_goes_on(&self.one.told, &queue, after);
+        if has_one || self.one.told.load(Ordering::Acquire) || queue.is_left() {
+            return Some(has_one);
+        }
+        self.rest.set(rest);
+        None
     }
 
     /// The end comes, and what stands behind the task `t` was there before it: waits for `t`, too, a linter's of a command further up, as
@@ -159,6 +194,24 @@ impl Reporting {
 /// Nobody waits for `one` any more.
 fn is_done(session: Option<&Session>, one: &Arc<One>) {
     of(session).with(|all| all.retain(|o| !Arc::ptr_eq(o, one)));
+    if let Some(queue) = one.counts().take() {
+        queue.counts_no_rests();
+    }
+}
+
+impl One {
+    fn counts(&self) -> MutexGuard<'_, Option<Arc<Queue>>> {
+        self.counts.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// From now on it's counted in the queue how often a task comes to rest, until this one is done.
+    fn counts_rests(&self, queue: &Arc<Queue>) {
+        let mut counts = self.counts();
+        if counts.is_none() {
+            queue.counts_rests();
+            *counts = Some(queue.clone());
+        }
+    }
 }
 
 impl Drop for Reporting {

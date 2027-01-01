@@ -539,19 +539,28 @@ pub unsafe fn lean_task_prio_of_nat(prio: lean_obj_arg) -> u32 {
 #[inline(always)]
 pub unsafe fn lean_task_spawn(c: lean_obj_arg, prio: lean_obj_arg) -> lean_obj_res {
     // SAFETY: `c` and `prio` satisfy `lean_task_spawn_core`'s contract.
-    unsafe { lean_task_spawn_core(c, lean_task_prio_of_nat(prio), false) }
+    unsafe {
+        let _its = crate::task_context::by_a_program();
+        lean_task_spawn_core(c, lean_task_prio_of_nat(prio), false)
+    }
 }
 /// # Safety
 /// `x` is an owned task, `f` an owned closure from its value to a task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_bind(x: lean_obj_arg, f: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_bind_core(x, f, lean_task_prio_of_nat(prio), sync != 0, false) }
+    unsafe {
+        let _its = crate::task_context::by_a_program();
+        lean_task_bind_core(x, f, lean_task_prio_of_nat(prio), sync != 0, false)
+    }
 }
 /// # Safety
 /// `f` is an owned closure on the task's value, `t` an owned task, and `prio` a boxed `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_map(f: lean_obj_arg, t: lean_obj_arg, prio: lean_obj_arg, sync: u8) -> lean_obj_res {
-    unsafe { lean_task_map_core(f, t, lean_task_prio_of_nat(prio), sync != 0, false) }
+    unsafe {
+        let _its = crate::task_context::by_a_program();
+        lean_task_map_core(f, t, lean_task_prio_of_nat(prio), sync != 0, false)
+    }
 }
 /// # Safety
 /// `t` is an owned task object; blocks until its value is set and returns a new reference to it.

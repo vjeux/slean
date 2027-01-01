@@ -31,18 +31,18 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
-use lean_types::lean::language::lean::LeanProcessingContextApi;
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
+use lean_types::lean::language::lean::{LeanProcessingContext, LeanProcessingContextApi};
 use lean_types::lean::message::{BaseMessage, MessageData};
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
 use slean_lean::env::extra_mod_uses::noted_between;
-use slean_lean::reuse::batch::{IleanShift, Next, Recordings, Splice, log, settle, with_stash};
+use slean_lean::reuse::batch::{IleanShift, Next, Recordings, Splice, log, with_stash};
 use slean_lean::reuse::kept::{MOD_USES, MODULE_DOCS, RANGES, same};
-use slean_lean::reuse::shift::{Edit, LOST, Said, Shift, edit};
+use slean_lean::reuse::shift::{Edit, LOST, Moved, Said, Shift, edit};
 use slean_record::{CollectedCommand, Fp, Read, Recording};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -178,6 +178,8 @@ struct Armed {
     new_len: usize,
     /// Whether [`try_splice`] already decided.
     decided: bool,
+    /// Those of the later commands that run again now, where it gives back none before they've ended.
+    since: Option<Since>,
     /// The later commands it spliced, if it did.
     spliced: Option<SplicedCommands>,
 }
@@ -204,6 +206,58 @@ impl Armed {
 fn starts_now(spans: &[(usize, usize)], old: usize, new: usize) -> Option<Vec<usize>> {
     let now = |&(start, _): &(usize, usize)| (start + new).checked_sub(old);
     spans.iter().map(now).collect()
+}
+
+/// spec 043 FR42: commands below the edit that run again, one behind the other, and what the decision behind them goes by.
+struct Since {
+    /// The first command below the edited ones.
+    below: usize,
+    /// Where the first and the last one of them start in the new text, and the command behind them.
+    starts: [usize; 2],
+    behind: usize,
+    /// What the commands that ran left otherwise, but for what the states themselves say ([`rl::Effects::at`]): those above these, and once they've ended
+    /// these, too.
+    changed: fast::Changed,
+    /// The references that linters above them write again.
+    written: HashSet<Read>,
+    /// The state that they begin with, and the one that they leave if they do what they did.
+    states: [Shared<CmdState>; 2],
+    /// Once they've ended: whether something is in the way of giving back any command below, and what.
+    ended: Option<Result<(), String>>,
+}
+
+impl Since {
+    /// They've ended with `state`. The one that the commands below go on from: with the environment that the ones given back have, if there's nothing else in theirs.
+    fn end(&mut self, state: CmdState, label: &str) -> CmdState {
+        // (both stand at one place in the new text)
+        let nowhere = Moved {
+            lines: false,
+            bytes: false,
+        };
+        let all = "commands below the edit ran again and left";
+        // (once their proofs are checked)
+        let [began, would_leave] = self.states.each_ref().map(Shared::get);
+        let are_through = rl::are_through(&[began, would_leave, &state]);
+        let effects = are_through.and_then(|()| rl::changes(began, would_leave, &state, nowhere));
+        let effects = effects.and_then(|effects| match effects.in_the_way(true) {
+            Some(why) => Err(why),
+            None => Ok(effects.changed),
+        });
+        let (state, ended) = match effects {
+            Ok(changed) if changed.is_nothing() => {
+                log(&format!("{label}{all} what they had left"));
+                (state.with_env(would_leave.env().clone()), Ok(()))
+            }
+            Ok(changed) => {
+                log(&format!("{label}{all} something else"));
+                self.changed.add(changed);
+                (state, Ok(()))
+            }
+            Err(why) => (state, Err(why)),
+        };
+        self.ended = Some(ended);
+        state
+    }
 }
 
 /// The later commands a splice gave back.
@@ -282,6 +336,7 @@ pub fn arm_kept(
         after,
         starts,
         decided: false,
+        since: None,
         spliced: None,
     });
 }
@@ -336,6 +391,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         after,
         starts,
         decided: false,
+        since: None,
         spliced: None,
     });
 }
@@ -345,42 +401,31 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
 /// snapshot (the last one's state patched, FR3) up to the first that read what the edited commands
 /// changed, with what the run elaborates on with; `None` to elaborate every later command.
 /// `edited` holds the commands before; `next` makes the task of the command after
-/// the spliced ones, given where it starts.
+/// the spliced ones, given where it starts. The language server asks again behind those that run again (FR42).
 pub fn try_splice(
     parser_state: &lean_types::lean::parser::module::ModuleParserState,
     cmd_state: &CmdState,
-    ctx: &lean_types::lean::language::lean::LeanProcessingContext,
+    ctx: &LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: &mut Next<'_>,
 ) -> Option<Splice> {
-    use lean_types::lean::data::position::FileMapApi as _;
-    let file_map = ctx.to_processing_context().to_input_context().file_map();
-    // The armed cut-off is taken out for the decision, which may wait for the edited commands'
-    // recordings: the language server arms the next version meanwhile without waiting for it.
-    let mut a = {
-        let armed_cell = ARMED.get();
-        let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
-        let a = armed.as_mut()?;
-        // The language server armed the cut-off of the version whose text is this object: a run of
-        // an earlier one, which the server goes on processing until it cancels it, splices nothing.
-        if let Some(t) = &a.lsp
-            && !t.text.get().as_obj().ptr_eq(file_map.source().as_obj())
-        {
-            return None;
-        }
-        // (Behind a command that doesn't parse the next one starts where the parser gave up. Both versions stand between the same two
-        // commands again at the earliest behind that next one, which counts as edited, too.)
-        let at = parser_state.pos().byte_idx().to_small()?;
-        if a.decided || !a.go_on_from(at) {
-            return None;
-        }
-        armed.take()?
-    };
+    // (Behind a command that doesn't parse the next one starts where the parser gave up. Both versions stand between the same two
+    // commands again at the earliest behind that next one, which counts as edited, too.)
+    let at = parser_state.pos().byte_idx().to_small()?;
+    let mut a = taken(ctx, |a| !a.decided && a.go_on_from(at))?;
     a.decided = true;
     let r = match splice(&a, parser_state, cmd_state, ctx, edited, next) {
-        Ok((s, spliced)) => {
-            a.spliced = Some(spliced);
-            Some(s)
+        Ok((given, since)) => {
+            if let Some(since) = &since {
+                a.starts.drain(..since.behind - a.after);
+                a.after = since.behind;
+                a.decided = false;
+            }
+            a.since = since;
+            given.map(|(splice, spliced)| {
+                a.spliced = Some(spliced);
+                splice
+            })
         }
         // (behind the next command, perhaps)
         Err(why) if why == rl::PARSED_OTHERWISE => {
@@ -392,13 +437,60 @@ pub fn try_splice(
             None
         }
     };
-    // Back in place (a batch run's `.ilean` reads it), unless the next version was armed meanwhile.
+    put_back(a);
+    r
+}
+
+/// The cut-off of the version whose text `ctx` holds, if `is_wanted`. It's taken out for as long as somebody goes by it, who may wait for commands to end: the language server
+/// arms the next version meanwhile without waiting for that.
+fn taken(ctx: &LeanProcessingContext, is_wanted: impl FnOnce(&mut Armed) -> bool) -> Option<Armed> {
+    use lean_types::lean::data::position::FileMapApi as _;
+    let text = ctx
+        .to_processing_context()
+        .to_input_context()
+        .file_map()
+        .source();
+    let armed_cell = ARMED.get();
+    let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
+    let a = armed.as_mut()?;
+    // The language server armed the cut-off of the version whose text is this object: a run of
+    // an earlier one, which the server goes on processing until it cancels it, splices nothing.
+    if let Some(t) = &a.lsp
+        && !t.text.get().as_obj().ptr_eq(text.as_obj())
+    {
+        return None;
+    }
+    is_wanted(a).then(|| armed.take()).flatten()
+}
+
+/// Puts back what was [`taken`] (a batch run's `.ilean` reads it), unless the next version was armed meanwhile.
+fn put_back(a: Armed) {
     let armed_cell = ARMED.get();
     let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     if armed.is_none() {
         *armed = Some(a);
     }
-    r
+}
+
+/// spec 043 FR42: the state that the command which begins at `at` hands on, where it ended with `state`: that, unless it's the last one of those below an edit that ran again, and they left what they
+/// had left ([`Since::end`]).
+pub fn left(
+    at: &lean_types::init::prelude::PosRaw,
+    state: CmdState,
+    ctx: &LeanProcessingContext,
+) -> CmdState {
+    let at = at.byte_idx().to_small();
+    let ends_here = |since: &Since| since.ended.is_none() && at == Some(since.starts[1]);
+    let Some(mut a) = taken(ctx, |a| a.since.as_ref().is_some_and(ends_here)) else {
+        return state;
+    };
+    let label = a.label();
+    let state = match &mut a.since {
+        Some(since) => since.end(state, &label),
+        None => state,
+    };
+    put_back(a);
+    state
 }
 
 /// Why the later command whose text is the bytes `at` of the loaded text and whose snapshots are `tree`, its messages
@@ -440,15 +532,18 @@ fn changed_by_its_place(
     None
 }
 
+/// What's given back, if anything is, and which commands run again behind it, if some below them may be given back, too.
+type Decided = (Option<(Splice, SplicedCommands)>, Option<Since>);
+
 /// The decision and the splice ([`try_splice`]).
 fn splice(
     a: &Armed,
     parser_state: &lean_types::lean::parser::module::ModuleParserState,
     new_state: &CmdState,
-    ctx: &lean_types::lean::language::lean::LeanProcessingContext,
+    ctx: &LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
     next: &mut Next<'_>,
-) -> Result<(Splice, SplicedCommands), String> {
+) -> Result<Decided, String> {
     use slean_lean::elab::command_linters::before_linters;
     use slean_lean::elab::language::lean::main::{GivenBack, lint_again};
     let started = std::time::Instant::now();
@@ -463,18 +558,26 @@ fn splice(
     if j > last {
         return Err("no command after the edit".into());
     }
-    // Every later line moves by as many lines as the edit adds, its columns kept.
-    let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, spans[i].0, spans[j].0)?;
+    // Every later line moves by as many lines as the edit adds, its columns kept: those of the commands that ran again, too, whose text is as it was.
+    let edited_from = spans[i].0;
+    let first_below = a.since.as_ref().map_or(j, |since| since.below);
+    let below_from = spans[first_below].0;
+    let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, edited_from, below_from)?;
     if !crate::left::parses_alike([oc.parser_before(j), parser_state]) {
         return Err(rl::PARSED_OTHERWISE.into());
     }
     // The new edited commands, once they and their kernel checks are done: those whose syntax was
     // collected (a version the language server cancelled may have left frames of its own commands at the same positions), all of them.
-    let _ = new_state.env().checked().get();
-    // Those of them that start at or after the first edited command's start are the edited ones, each matched to the frame
+    let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
+    rl::are_through(&[&before_i, &before_j, new_state])?;
+    // Those of them that start at or after the first edited command's start are the edited ones (or behind what was given back: those that ran again), each matched to the frame
     // of its own elaboration by its syntax (a version cancelled midway may have left a frame for the same text at the same
     // position, missing the reads it never made).
     let mut wanted: Vec<lean_obj::Obj> = Vec::new();
+    let ran_from = a
+        .since
+        .as_ref()
+        .map_or(edited_from, |since| since.starts[0]);
     for stx in edited.iter().collect::<Vec<_>>().into_iter().rev() {
         let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
@@ -482,7 +585,7 @@ fn splice(
         else {
             return Err("an edited command has no position".into());
         };
-        if (p as usize) < spans[i].0 {
+        if (p as usize) < ran_from {
             break;
         }
         if (p as usize) < a.cut() {
@@ -490,20 +593,30 @@ fn splice(
         }
     }
     let wait = std::time::Duration::from_secs(5);
-    settle(&wanted, wait, slean_rt::session::interrupted)?;
-    let mut effects = rl::changes(
-        &oc.state_before(i),
-        &oc.state_before(j),
-        new_state,
-        shift.moved(a.old_len, a.new_len),
-    )?;
+    rl::settle(&wanted, wait, slean_rt::session::interrupted)?;
+    let mut effects = match &a.since {
+        None => {
+            let moved = shift.moved(a.old_len, a.new_len);
+            let effects = rl::changes(&before_i, &before_j, new_state, moved)?;
+            if let Some(why) = effects.in_the_way(a.lsp.is_some()) {
+                return Err(why);
+            }
+            effects
+        }
+        // (what those that ran again left is compared since they ended: [`left`])
+        Some(since) => {
+            let ended = since.ended.clone().filter(|_| since.behind == j);
+            ended.ok_or("a command that ran again ends elsewhere than it did")??;
+            rl::Effects::at(since.changed.clone(), [&before_j, new_state])?
+        }
+    };
     // The later commands' states hold the edited commands' `variable` binders and attributes as the earlier version elaborated them: one that
     // stands elsewhere now would reach the next version's commands. Those behind the edit go with what's below it.
     let delta = a.new_len as i64 - a.old_len as i64;
-    let from = [spans[j].0, a.edit.old_end].into_iter().find(|&from| {
+    let from = [below_from, a.edit.old_end].into_iter().find(|&from| {
         let as_it_is = Box::new(|env: &LeanEnvironment, _| Ok(env.clone()));
         let mut moved = Rebase::new(from, delta, shift, &a.old_text, file_map, as_it_is);
-        let was = moved.scopes(&oc.state_before(j));
+        let was = moved.scopes(&before_j);
         !rl::scope_syntax_moved(was.scopes(), new_state.scopes())
     });
     let from = from.ok_or("a variable or attribute of the edited commands moved")?;
@@ -511,26 +624,18 @@ fn splice(
     effects.changed.given_back = true;
     let changed = &effects.changed;
     // spec 043 FR38: a later command makes the same with other numbers, but for those that say otherwise below.
-    let numbers = Numbers::new([&oc.state_before(i), &oc.state_before(j), new_state])
+    let numbers = Numbers::new([&before_i, &before_j, new_state])
         .ok_or("the edited commands set a name generator back")?;
-    // (What a proof made on a branch of its own is in the kernel's environment, and nobody below has it on his: the editor's states get
-    // it and lose it. A build writes all that's there into its file, in an order that isn't known here.)
-    if effects.own_set || (changed.const_set && a.lsp.is_none()) {
-        return Err("the set of constants or their order changed".into());
-    }
-    if let Some((name, part)) = &effects.beyond_proofs {
-        return Err(format!("{name}'s {part:?} changed"));
-    }
     // The constants the edited commands added, the auxiliary ones their proofs' tasks added
     // included (`omega`'s `t._proof_1_1`, which the generations of the main environment do not
     // list): the same names in both runs but for what a proof made on its branch, or the later commands are not given back.
     let local = |s: &CmdState| slean_lean::env::environment::local_constant_names(s.env());
-    let base = local(&oc.state_before(i));
+    let base = local(&before_i);
     let added = |s: &CmdState| -> BTreeMap<names::Name, Name> {
         let local = local(s).into_iter();
         local.filter(|(k, _)| !base.contains_key(k)).collect()
     };
-    let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
+    let (old_added, new_added) = (added(&before_j), added(new_state));
     // (what one of the two runs made alone, a proof on its branch, and which of it somebody below made, too)
     let alone = |of: &BTreeMap<names::Name, Name>, there: &BTreeMap<names::Name, Name>| {
         let alone = of.iter().filter(|(k, _)| !there.contains_key(*k));
@@ -543,11 +648,9 @@ fn splice(
             "the edited commands' declarations differ (an auxiliary one added or removed)".into(),
         );
     }
-    let below = slean_lean::env::environment::MadeBelow::of(
-        oc.state_before(j).env(),
-        oc.state_after(last - 1).env(),
-        &one_s,
-    );
+    // (a version is kept once all of it is through)
+    let ends = oc.state_after(last - 1);
+    let below = slean_lean::env::environment::MadeBelow::of(before_j.env(), ends.env(), &one_s);
     // The first later command to elaborate again (FR1): one that read what the edited commands
     // changed, or whose reads are not known, or that its new place in the text changes; and the end
     // of the input at the latest, whose module linters are given every command's syntax. A command
@@ -615,7 +718,8 @@ fn splice(
     // Those whose linters run again, with their recordings, and the references these linters wrote: they
     // will again, and what the commands after them read there is no more what it was.
     let mut lint: HashMap<usize, Arc<Recording>> = HashMap::new();
-    let mut again: HashSet<Read> = HashSet::new();
+    let written = a.since.as_ref().map(|since| since.written.clone());
+    let mut again: HashSet<Read> = written.unwrap_or_default();
     let (mut until, mut why) = (last, String::new());
     for at in j..last {
         match given_back(at, &again) {
@@ -630,18 +734,22 @@ fn splice(
             }
         }
     }
-    if until == j {
-        return Err(if why.is_empty() {
-            "no command between the edit and the end of the input".into()
-        } else {
-            format!("a later command {why}")
-        });
+    if until == last && until == j {
+        return Err("no command between the edit and the end of the input".into());
     }
-    if !why.is_empty() {
+    // FR42: in the language server the decision is asked for once more behind those that run again. They're the ones up to the next that would stand as things are, and nothing
+    // that they leave changes that: what's otherwise above a command stays so.
+    let may_stand = |at: &usize| a.lsp.is_some() && given_back(*at, &again).is_ok();
+    let behind = (until + 1..last).find(may_stand);
+    if until == j && behind.is_none() {
+        return Err(format!("a later command {why}"));
+    }
+    if until < last {
+        let to = behind.map_or_else(String::new, |behind| format!("up to {behind} "));
+        let all = last + 1;
         log(&format!(
-            "{}elaborating again from command {until} of {}: it {why}",
-            a.label(),
-            last + 1
+            "{}elaborating again from command {until} {to}of {all}: it {why}",
+            a.label()
         ));
     }
     let old_final = oc.state_after(until - 1);
@@ -673,8 +781,8 @@ fn splice(
     }
     // (What both runs have alike stays in the later states as it is: `f.congr_simp`, say, which the edited commands had worked out for an
     // `f` above them. It's kept with `f`, and a later command that asked for it as well has it in more places than they left it in.)
-    let was = oc.state_before(j);
-    names.retain(|n| !slean_lean::env::environment::has_alike([was.env(), new_state.env()], n));
+    let both = [before_j.env(), new_state.env()];
+    names.retain(|n| !slean_lean::env::environment::has_alike(both, n));
     // The patch of a later command's state, the final one's (FR3), and in the language server
     // every spliced command's (FR12): the next version continues from the state of the command
     // before its edit, which must hold the edited constants as they are now.
@@ -684,18 +792,18 @@ fn splice(
         true => Some(index_of(MOD_USES)?),
         false => None,
     };
-    let (before_i, before_j) = (oc.state_before(i), oc.state_before(j));
     // In the language server, every spliced command's environments get their declaration ranges
     // patched (FR12): the later declarations' ones from prefix maps built once ([`RangeShift`]).
+    let ranges_to = |end: &CmdState| {
+        let ranges = &effects.ranges;
+        RangeShift::new(&before_j, end, new_state, ranges, decl_range_idx, shift)
+    };
     let range_shift = if a.lsp.is_some() {
-        Some(std::cell::RefCell::new(RangeShift::new(
-            &before_j,
-            &old_final,
-            new_state,
-            &effects.ranges,
-            decl_range_idx,
-            shift,
-        )?))
+        // (those of the commands that run again, too, if their places are known)
+        let with_these = behind.map(|behind| ranges_to(&oc.state_after(behind - 1)));
+        let ranges = with_these.and_then(Result::ok);
+        let ranges = ranges.map_or_else(|| ranges_to(&old_final), Ok)?;
+        Some(std::cell::RefCell::new(ranges))
     } else {
         None
     };
@@ -729,7 +837,7 @@ fn splice(
     let patch_all_but_contexts = |env: &LeanEnvironment| -> Result<LeanEnvironment, String> {
         let mut env = slean_lean::env::environment::replace_local_constants(
             env.clone(),
-            new_state.env(),
+            both,
             &names,
             &below,
             &lists,
@@ -746,9 +854,9 @@ fn splice(
         env = ranges(env)?;
         // The later commands' module documentation, moved by the edit's lines.
         if !shift.is_none() {
-            let (idx, before) = (module_doc_idx, before_j.env());
+            let idx = module_doc_idx;
             env = moved_entries(|lost| {
-                slean_lean::env::environment::map_later_list_entries(env, before, idx, &|d| {
+                slean_lean::env::environment::map_later_list_entries(env, both, idx, &|d| {
                     shift.module_doc(d).unwrap_or_else(|| lost(d))
                 })
             })?;
@@ -782,6 +890,25 @@ fn splice(
             .behind(state)
             .ok_or_else(|| "a later command set a name generator back".into())
     };
+    // Those that run again begin with the state `began`: what they'd leave if they were given back, too.
+    let since = |began: &CmdState| -> Option<Since> {
+        let behind = behind?;
+        let starts = starts_now(&spans[until..behind], a.old_len, a.new_len)?;
+        let would_leave = patch(&oc.state_after(behind - 1)).ok()?;
+        Some(Since {
+            below: first_below,
+            starts: [*starts.first()?, *starts.last()?],
+            behind,
+            changed: changed.clone(),
+            written: again.clone(),
+            states: [began, &would_leave].map(|s| Shared::new(s.clone())),
+            ended: None,
+        })
+    };
+    if until == j {
+        let since = since(new_state).ok_or_else(|| format!("a later command {why}"))?;
+        return Ok((None, Some(since)));
+    }
     let final_state = patch(&old_final)?;
     // An info context's environment in the language server: the edited constants' declaration
     // ranges as the new run has them, and the later declarations' ones moved by the edit's lines,
@@ -895,21 +1022,20 @@ fn splice(
         started.elapsed().as_secs_f64() * 1000.0,
         names.len()
     ));
+    let since = since(&cmd_state);
     let spliced = SplicedCommands {
         head: Shared::new(head.clone()),
         count,
         shift,
         numbers: numbers.fresh,
     };
-    Ok((
-        Splice {
-            head,
-            parser_state,
-            cmd_state,
-            cmds: cmds_before,
-        },
-        spliced,
-    ))
+    let splice = Splice {
+        head,
+        parser_state,
+        cmd_state,
+        cmds: cmds_before,
+    };
+    Ok((Some((splice, spliced)), since))
 }
 
 /// spec 043 FR2: the run's [`IleanShift`], when it spliced commands the edit moved.

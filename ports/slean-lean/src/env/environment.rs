@@ -7109,11 +7109,6 @@ impl MadeBelow {
         MadeBelow(made)
     }
 
-    /// Whether one run of the edited commands alone made `n`.
-    fn is_one_s(&self, n: &Name) -> bool {
-        self.0.contains_key(n)
-    }
-
     /// Whether `env`, one of the later commands', has `n` from them.
     pub(crate) fn has(&self, env: &LeanEnvironment, n: &Name) -> bool {
         let by = self.0.get(n).into_iter().flatten();
@@ -7162,13 +7157,13 @@ impl Above<'_> {
 /// environments (private and public) and the checked one. The state a run whose later commands
 /// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
 /// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them (but for those that both runs
-/// have alike, [`has_alike`]). One that only a proof of one of the two runs made, on a branch of its own, gets into what the kernel has, or out of it, unless
-/// somebody below made it, too (`below`). `Err` when
+/// have alike, [`has_alike`]). `both` are what the two runs of the edited commands left, the snapshot's and the new one. One that neither has on its own branch was made on a proof's: whoever has it on his below made it
+/// himself, and keeps it. And one that only a proof of one of the two runs made gets into what the kernel has, or out of it, unless somebody below made it, too (`below`). `Err` when
 /// a constant is not held by the same maps in both but for that, the checked environment of either is not computed, or the imported constants
 /// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
 pub fn replace_local_constants(
     old: LeanEnvironment,
-    new: &LeanEnvironment,
+    [before, new]: [&LeanEnvironment; 2],
     names: &[Name],
     below: &MadeBelow,
     lists: &ReplacedLists,
@@ -7179,13 +7174,7 @@ pub fn replace_local_constants(
     slean_kernel_lean::environment::has_the_imports_of(nk, ok)?;
     let mut env = old;
     for n in names {
-        // (what a proof made on its branch is nobody else's: a later command that has one of its name there made it itself)
-        let sides = if below.is_one_s(n) {
-            &[][..]
-        } else {
-            &[false, true]
-        };
-        for &public in sides {
+        for public in [false, true] {
             let pick = |e: &LeanEnvironment| -> AsyncConsts {
                 let m = e.async_consts_map();
                 if public {
@@ -7194,6 +7183,20 @@ pub fn replace_local_constants(
                     m.private().clone()
                 }
             };
+            let kpick = |e: &LeanEnvironment| -> KernelEnvironment {
+                if public {
+                    e.base().public().clone()
+                } else {
+                    e.base().private().clone()
+                }
+            };
+            let has_it_itself = |e: &&LeanEnvironment| {
+                async_consts_find(&pick(e), n).is_some()
+                    || kpick(e).constants_unrecorded().local().find(n).is_some()
+            };
+            if ![before, new].iter().any(has_it_itself) {
+                continue;
+            }
             let (oac, nac) = (pick(&env), pick(new));
             match (
                 async_consts_find(&oac, n).is_some(),
@@ -7217,13 +7220,6 @@ pub fn replace_local_constants(
                     ));
                 }
             }
-            let kpick = |e: &LeanEnvironment| -> KernelEnvironment {
-                if public {
-                    e.base().public().clone()
-                } else {
-                    e.base().private().clone()
-                }
-            };
             let (ok, nk) = (kpick(&env), kpick(new));
             match (
                 ok.constants_unrecorded().local().find(n).is_some(),
@@ -7555,66 +7551,61 @@ pub fn map_name_map_state(
 }
 
 /// spec 043 FR3: `final_` with the entries of the simple persistent extension at `idx` (its state
-/// a list of the module's entries, newest first, and a `PersistentArray` of them in order: Lean's
-/// `moduleDocExt`) that `before` does not have mapped by `f`, in its private base environment:
-/// the later commands' module documentation moved by the lines an edit added or removed above
-/// them. `Err` when the list does not end with `before`'s.
+/// a pair of a list, newest first, and a `PersistentArray` of the same entries: Lean's
+/// `moduleDocExt`) as the new run has them: those that it has where `before` ends, in `now`, and behind them the ones that `final_` has more than `before`,
+/// mapped by `f`. `Err` when `final_` doesn't begin with `before`'s: a command below may have put back an earlier environment. (They're compared by what's in them: the same can be another object,
+/// where a command below ran again.)
 pub fn map_later_list_entries(
     final_: LeanEnvironment,
-    before: &LeanEnvironment,
+    [before, now]: [&LeanEnvironment; 2],
     idx: usize,
     f: &dyn Fn(&Obj) -> Obj,
 ) -> Result<LeanEnvironment, String> {
+    use crate::reuse::kept::same;
     use lean_types::lean::data::persistent_array::PersistentArray;
     use slean_rt::containers::persistent_array::PersistentArrayExt;
+    type Entries = lean_types::Prod<List<Obj>, PersistentArray<Obj>>;
     let at =
         |e: &LeanEnvironment| -> Option<Obj> { e.base().private().extensions().get(idx).cloned() };
-    let (Some(fs), Some(bs)) = (at(&final_), at(before)) else {
+    let (Some(fs), Some(bs), Some(ns)) = (at(&final_), at(before), at(now)) else {
         return Ok(final_);
     };
-    if fs.ptr_eq(&bs) {
+    if fs.ptr_eq(&ns) {
         return Ok(final_);
     }
-    let fs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
-    let bs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&bs);
-    let fpair = lean_types::Prod::<List<Obj>, PersistentArray<Obj>>::cast_ref(fs.state()).clone();
-    let bpair = lean_types::Prod::<List<Obj>, PersistentArray<Obj>>::cast_ref(bs.state());
-    // The list: the entries before `before`'s list, mapped, then `before`'s list itself.
-    let stop = bpair.fst().as_obj().clone();
-    let mut later = Vec::new();
-    let mut l = fpair.fst().clone();
-    loop {
-        if l.as_obj().ptr_eq(&stop) {
-            break;
-        }
-        let next = match l.view() {
-            lean_types::containers::ListView::Nil => {
-                return Err("the extension's list does not end with the earlier one's".into());
-            }
-            lean_types::containers::ListView::Cons { head, tail } => {
-                later.push(f(head));
-                tail.clone()
-            }
-        };
-        l = next;
-    }
-    let mut list = bpair.fst().clone();
-    for e in later.into_iter().rev() {
-        list = List::cons(e, list);
-    }
-    // The array: the entries past `before`'s, mapped.
-    let mut arr = fpair.snd().clone();
+    let of = |s: &Obj| {
+        let state = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(s).state();
+        Entries::cast_ref(state).clone()
+    };
+    let (all, old, new) = (of(&fs), of(&bs), of(&ns));
+    let other = "the extension's list does not end with the earlier one's";
     // (an array made by hand can say any size)
-    let of = |a: &PersistentArray<Obj>| PersistentArrayExt::size(a).to_small();
+    let size = |a: &Entries| PersistentArrayExt::size(a.snd()).to_small();
     let none = "the extension's array hasn't all the entries that it says";
-    let (Some(from), Some(to)) = (of(bpair.snd()), of(&arr)) else {
+    let (Some(from), Some(to)) = (size(&old), size(&all)) else {
         return Err(none.into());
     };
-    for i in from..to {
-        let x = arr.get(i).map(f).ok_or(none)?;
-        arr = arr.set(i, x);
+    let [listed, before] = [&all, &old].map(|a| a.fst().iter().count());
+    let (Some(more), true) = (listed.checked_sub(before), to >= from) else {
+        return Err(other.into());
+    };
+    let mut its = all.fst().iter().skip(more).zip(old.fst().iter());
+    let both = |i| all.snd().get(i).zip(old.snd().get(i));
+    if !its.all(|(a, b)| same(a, b)) || !(0..from).all(|i| both(i).is_some_and(|(a, b)| same(a, b)))
+    {
+        return Err(other.into());
     }
-    let patched = fs
+    let later: Vec<Obj> = all.fst().iter().take(more).map(f).collect();
+    let list = later
+        .into_iter()
+        .rev()
+        .fold(new.fst().clone(), |list, e| List::cons(e, list));
+    let mut arr = new.snd().clone();
+    for i in from..to {
+        arr = arr.push(all.snd().get(i).map(f).ok_or(none)?);
+    }
+    let patched = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
+    let patched = patched
         .with_state(lean_types::Prod::new(list, arr).into_obj())
         .into_obj();
     Ok(final_.update_base(|b| {

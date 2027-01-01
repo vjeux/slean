@@ -5,13 +5,16 @@
 //! program's monad (`addDeclarationRangesFromSyntax`): it asks whether there is a place, and hands the bytes to another of Lean's functions ([`TAKE`]),
 //! which has the file's text, too, and knows what it makes of them: a declaration's range, or a line.
 //!
+//! And code can make a place of numbers of its own ([`makes_one`]): a message on the ninth line, whatever stands there. It tells of that, for nothing that's kept of
+//! the command says it: in the command's own lines such a message looks like any other.
+//!
 //! [`only_go_on`] finds the calls of which that's true, in one function's body: what the call gives is held by variables that are only counted, asked for their
 //! constructor, taken apart, given to join points and handed to such functions. There nobody is told by the function that gives the place ([`watch`]), and the
 //! one that takes it tells. (proofs/PlacesThatGoOn.lean)
 
 use crate::code::FxMap;
 use crate::name::Name;
-use crate::types::{Arg, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
+use crate::types::{Arg, CtorInfo, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
 use slean_base::name;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::OnceLock;
@@ -67,19 +70,27 @@ const TAKE: [(NameLit, &[(usize, Place)]); 4] = [
     ),
 ];
 
-/// The two, by the names that a function's body has, and who says to the function that's called next that the place that it gives only goes on.
+/// What Lean's place in a text is made by: a line and a column.
+const POSITION: NameLit = name!("Lean.Position.mk");
+
+/// The two, by the names that a function's body has, who says to the function that's called next that the place that it gives only goes on, and who's told
+/// that code makes a place.
 struct Known {
     give: [(names::Name, Place); GIVE.len()],
     take: [(names::Name, &'static [(usize, Place)]); TAKE.len()],
+    position: names::Name,
     moves: fn(),
+    made: fn(),
 }
 
 impl Known {
-    fn new(moves: fn()) -> Known {
+    fn new(moves: fn(), made: fn()) -> Known {
         Known {
             give: GIVE.map(|(f, place)| (f.into(), place)),
             take: TAKE.map(|(f, at)| (f.into(), at)),
+            position: POSITION.into(),
             moves,
+            made,
         }
     }
 
@@ -97,9 +108,22 @@ impl Known {
 static KNOWN: OnceLock<Known> = OnceLock::new();
 
 /// From now on code that's compiled calls `moves` where the function that it calls next gives a place which only goes on: that function
-/// tells nobody then. (In a process that records nothing nobody would be told anyway.)
-pub fn watch(moves: fn()) {
-    let _ = KNOWN.set(Known::new(moves));
+/// tells nobody then. And it calls `made` where it makes a place itself. (In a process that records nothing nobody would be told anyway.)
+pub fn watch(moves: fn(), made: fn()) {
+    let _ = KNOWN.set(Known::new(moves, made));
+}
+
+/// Whether the constructor makes a place in a text, of which code that's compiled from now on tells ([`made`]). One that changes a field of a place in its cell
+/// needn't: who made that one has told.
+pub(crate) fn makes_one(c: &CtorInfo) -> bool {
+    KNOWN.get().is_some_and(|known| known.position == *c.name)
+}
+
+/// Code makes a place in a text.
+pub(crate) extern "C-unwind" fn made() {
+    if let Some(known) = KNOWN.get() {
+        (known.made)();
+    }
 }
 
 /// The function of Lean's that's called next tells nobody of the place that it gives.
@@ -292,7 +316,7 @@ mod tests {
     }
 
     fn goes_on(b: &FnBody) -> FxMap<VarId, Vec<Name>> {
-        found(&Known::new(|| {}), b)
+        found(&Known::new(|| {}, || {}), b)
     }
 
     fn vars(xs: &[VarId]) -> Vec<Arg> {
