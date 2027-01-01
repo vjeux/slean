@@ -38,6 +38,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         if arg.tag != Tag::Const {
             return Ok(None);
         }
+        // (spec 014 FR116) One whose answer is kept sees only what its digest is of, and a constant's code is no part of what the constant says: `implemented_by` changes it alone.
+        if self.sees.is_some() {
+            return decline("a check whose answer is kept runs no compiled code");
+        }
         let Some(loading) = self.loading else {
             return decline("no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`");
         };
