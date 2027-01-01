@@ -969,7 +969,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         declined.extend(
             mine.err
                 .lines()
-                .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("its setup loads "))
                 // (it imports `Lake`: Lake's own library is loaded beside `Foo`'s, in a process of the module's own)
                 .filter(|l| !l.contains("/LakeTest.lean "))
                 .map(String::from),

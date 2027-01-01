@@ -1159,7 +1159,7 @@ mod tests {
         }
         let given = crate::made_of::Given {
             source: 1,
-            setup: [2; 32],
+            setup: Some([2; 32]),
         };
         let made = crate::made_of::with(bytes, given, std::iter::empty()).unwrap();
         std::fs::write(&p, made).unwrap();
