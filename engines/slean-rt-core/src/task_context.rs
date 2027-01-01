@@ -4,7 +4,8 @@
 //! reads is recorded in the frame of the query that spawned it (spec 031 FR88). Nothing is
 //! registered unless something records; then a task's creation costs the hook's `capture` (a
 //! thread-local check), and its runs and its end one atomic load each while no task carries a
-//! context.
+//! context. Whether nobody is to hear of a panic goes with a task in the same way
+//! ([`crate::panics::unheard`]).
 
 use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
@@ -24,8 +25,17 @@ pub struct TaskContextHooks {
 
 static HOOKS: OnceLock<TaskContextHooks> = OnceLock::new();
 
-/// The captured contexts by task (the task object's address, unique while it lives).
-static CONTEXTS: Mutex<Option<HashMap<usize, usize>>> = Mutex::new(None);
+/// What a task has of whoever made it.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+struct Context {
+    /// The hooks' ([`TaskContextHooks::capture`]), or 0.
+    captured: usize,
+    /// Whether nobody is to hear of a panic that it comes to.
+    is_unheard: bool,
+}
+
+/// The contexts of those tasks that have one (by the task object's address, unique while it lives).
+static CONTEXTS: Mutex<Option<HashMap<usize, Context>>> = Mutex::new(None);
 
 /// How many contexts [`CONTEXTS`] holds, read without its lock.
 static LIVE: AtomicUsize = AtomicUsize::new(0);
@@ -35,26 +45,37 @@ pub fn set_task_context_hooks(hooks: TaskContextHooks) -> bool {
     HOOKS.set(hooks).is_ok()
 }
 
-fn contexts() -> slean_base::sync::MutexGuard<'static, Option<HashMap<usize, usize>>> {
+fn contexts() -> slean_base::sync::MutexGuard<'static, Option<HashMap<usize, Context>>> {
     CONTEXTS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// A task was created on this thread: carry this thread's context to it.
 pub(crate) fn created(task: usize) {
-    let Some(h) = HOOKS.get() else { return };
-    let ctx = (h.capture)(BY_A_PROGRAM.get());
-    if ctx == 0 {
+    let hooks = HOOKS.get();
+    let its = Context {
+        captured: hooks.map_or(0, |h| (h.capture)(BY_A_PROGRAM.get())),
+        is_unheard: crate::panics::is_unheard(),
+    };
+    if its == Context::default() {
         return;
     }
     let old = contexts()
         .get_or_insert_with(HashMap::new)
-        .insert(task, ctx);
+        .insert(task, its);
     match old {
         // The leftover of a task freed without notice at the same address.
-        Some(old) => (h.release)(old),
+        Some(old) => release(old),
         None => {
             LIVE.fetch_add(1, Ordering::Relaxed);
         }
+    }
+}
+
+fn release(its: Context) {
+    if its.captured != 0
+        && let Some(h) = HOOKS.get()
+    {
+        (h.release)(its.captured);
     }
 }
 
@@ -76,33 +97,46 @@ pub(crate) fn by_a_program() -> slean_base::scoped::Set<bool> {
 
 /// The context that `task` was created in, unless it has ended (0: none, or not known).
 pub(crate) fn of(task: usize) -> usize {
+    its(task).captured
+}
+
+fn its(task: usize) -> Context {
     if LIVE.load(Ordering::Relaxed) == 0 {
-        return 0;
+        return Context::default();
     }
     let contexts = contexts();
-    contexts
-        .as_ref()
-        .and_then(|m| m.get(&task).copied())
-        .unwrap_or(0)
+    let its = contexts.as_ref().and_then(|m| m.get(&task).copied());
+    its.unwrap_or_default()
+}
+
+/// What a task's run has of its context: gone with it ([`exit`]).
+pub(crate) struct Entered {
+    captured: usize,
+    _is_heard: Option<slean_base::scoped::Set<bool>>,
 }
 
 /// The task's closure is about to run on this thread: installs its context; returns what
 /// [`exit`] takes afterwards.
-pub(crate) fn enter(task: usize) -> usize {
-    let Some(h) = HOOKS.get() else { return 0 };
-    let ctx = of(task);
-    if ctx != 0 {
-        (h.enter)(ctx);
+pub(crate) fn enter(task: usize) -> Entered {
+    let its = its(task);
+    if its.captured != 0
+        && let Some(h) = HOOKS.get()
+    {
+        (h.enter)(its.captured);
     }
-    ctx
+    Entered {
+        captured: its.captured,
+        // (a task can run in the middle of other work, which may be heard where the task isn't, or the other way round)
+        _is_heard: crate::panics::as_the_work_of(its.is_unheard),
+    }
 }
 
 /// The task's closure returned: removes the context [`enter`] installed.
-pub(crate) fn exit(ctx: usize) {
-    if ctx != 0
+pub(crate) fn exit(entered: Entered) {
+    if entered.captured != 0
         && let Some(h) = HOOKS.get()
     {
-        (h.exit)(ctx);
+        (h.exit)(entered.captured);
     }
 }
 
@@ -111,11 +145,10 @@ pub(crate) fn finished(task: usize) {
     if LIVE.load(Ordering::Relaxed) == 0 {
         return;
     }
-    let Some(h) = HOOKS.get() else { return };
-    let ctx = contexts().as_mut().and_then(|m| m.remove(&task));
-    if let Some(ctx) = ctx {
+    let its = contexts().as_mut().and_then(|m| m.remove(&task));
+    if let Some(its) = its {
         LIVE.fetch_sub(1, Ordering::Relaxed);
-        (h.release)(ctx);
+        release(its);
     }
 }
 
@@ -157,7 +190,7 @@ mod tests {
         });
         // No context where it is created: nothing is carried.
         created(0x1000);
-        assert_eq!(enter(0x1000), 0);
+        assert_eq!(enter(0x1000).captured, 0);
         finished(0x1000);
         // Created in context 7, run on another thread twice.
         CURRENT.with(|c| c.borrow_mut().push(7));

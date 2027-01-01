@@ -47,7 +47,7 @@ pub fn isolated<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) 
 
 /// `x`, which stock Lean doesn't run there: nobody hears what it writes, and it reads nothing. (An editor's or a REPL's
 /// streams are its protocol's.)
-pub(crate) fn unheard<T>(x: impl FnOnce() -> T) -> T {
+pub fn unheard<T>(x: impl FnOnce() -> T) -> T {
     run_isolated(true, x).1
 }
 
