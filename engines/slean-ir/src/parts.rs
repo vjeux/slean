@@ -10,6 +10,7 @@
 //! What a part needs is in the parts or in the C library: [`make`] refuses a library with a name that neither has. So a link never lacks
 //! anything, whatever the program uses.
 
+mod coff;
 mod elf;
 pub mod make;
 pub mod take;
@@ -23,33 +24,35 @@ const MAGIC: &[u8; 16] = b"slean's parts 2\n";
 /// How far an ARM processor's call goes, in bytes.
 const A_CALL: u64 = 1 << 27;
 
-/// Whose instructions the parts have.
+/// Whose object files the parts are made of, and a program's link gets one of: the system's form, and the processor's instructions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Processor {
-    X86,
-    Arm,
+enum System {
+    LinuxX86,
+    LinuxArm,
+    WindowsX86,
 }
 
-impl Processor {
-    fn of(number: u16) -> Option<Processor> {
-        [Processor::X86, Processor::Arm]
+impl System {
+    fn of(number: u16) -> Option<System> {
+        [System::LinuxX86, System::LinuxArm, System::WindowsX86]
             .into_iter()
-            .find(|p| p.number() == number)
+            .find(|s| s.number() == number)
     }
 
-    /// ELF's number for it.
+    /// The number that its object files have for the processor. (No two have the same.)
     fn number(self) -> u16 {
         match self {
-            Processor::X86 => elf::EM_X86_64,
-            Processor::Arm => elf::EM_AARCH64,
+            System::LinuxX86 => elf::EM_X86_64,
+            System::LinuxArm => elf::EM_AARCH64,
+            System::WindowsX86 => coff::MACHINE,
         }
     }
 
     /// What's between two functions, where no processor goes on: instructions that end the process.
     fn between(self) -> u8 {
         match self {
-            Processor::X86 => 0xcc,
-            Processor::Arm => 0,
+            System::LinuxX86 | System::WindowsX86 => 0xcc,
+            System::LinuxArm => 0,
         }
     }
 }
@@ -76,9 +79,20 @@ enum Kind {
     /// lean-obj's `lean_export`.
     Exports,
     Bss,
+    /// Windows' alone, as all that follow: which records of the unwinder's each function has.
+    Functions,
+    /// Where `lean_export`'s list begins, and where it ends.
+    FirstExport,
+    LastExport,
+    /// The tables of what a program takes from DLLs: the DLLs, each one's names, their addresses, which the loader writes, and both sorts of names.
+    Libraries,
+    Lookups,
+    Addresses,
+    Hints,
+    LibraryNames,
 }
 
-const KINDS: [Kind; 13] = [
+const KINDS: [Kind; 21] = [
     Kind::Text,
     Kind::RoData,
     Kind::Except,
@@ -92,6 +106,14 @@ const KINDS: [Kind; 13] = [
     Kind::Data,
     Kind::Exports,
     Kind::Bss,
+    Kind::Functions,
+    Kind::FirstExport,
+    Kind::LastExport,
+    Kind::Libraries,
+    Kind::Lookups,
+    Kind::Addresses,
+    Kind::Hints,
+    Kind::LibraryNames,
 ];
 
 impl Kind {
@@ -152,7 +174,7 @@ impl Counts {
     }
 }
 
-/// A reference in a part: where, the relocation's type in ELF, to what, and what's added.
+/// A reference in a part: where, the relocation's type in ELF (or [`coff::FROM_THE_IMAGE`]), to what, and what's added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct Ref {
     at: u32,

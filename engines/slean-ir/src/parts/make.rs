@@ -39,6 +39,42 @@ fn is_called(objects: &[Object<'_>], name: &str) -> bool {
     })
 }
 
+/// The bytes of a file, whose numbers have the smallest byte first.
+pub(super) struct File<'a>(pub &'a [u8]);
+
+impl<'a> File<'a> {
+    pub fn part(&self, at: u64, size: u64) -> Result<&'a [u8], String> {
+        let end = at.checked_add(size).ok_or("a cut object file")?;
+        let its = self.0.get(at as usize..end as usize);
+        its.ok_or_else(|| "a cut object file".into())
+    }
+
+    fn number<const N: usize>(&self, at: u64) -> Result<u64, String> {
+        let its = self.part(at, N as u64)?;
+        Ok(its.iter().rev().fold(0, |n, b| n << 8 | u64::from(*b)))
+    }
+
+    pub fn half(&self, at: u64) -> Result<u16, String> {
+        self.number::<2>(at).map(|n| n as u16)
+    }
+
+    pub fn word(&self, at: u64) -> Result<u32, String> {
+        self.number::<4>(at).map(|n| n as u32)
+    }
+
+    pub fn long(&self, at: u64) -> Result<u64, String> {
+        self.number::<8>(at)
+    }
+
+    /// The text at `at`, up to its 0.
+    pub fn text(&self, at: u64) -> Result<&'a [u8], String> {
+        let from = self.0.get(at as usize..);
+        let from = from.ok_or("a name beyond its table")?;
+        let len = from.iter().position(|b| *b == 0);
+        Ok(&from[..len.ok_or("a name without its end")?])
+    }
+}
+
 /// One object file, read.
 pub(super) struct Object<'a> {
     pub name: String,
@@ -46,15 +82,17 @@ pub(super) struct Object<'a> {
     pub sections: Vec<Option<Section<'a>>>,
     pub symbols: Vec<Symbol<'a>>,
     /// The sections that go where another object has a group of that name already.
-    pub groups: Vec<(&'a [u8], Vec<usize>)>,
+    pub groups: Vec<(Cow<'a, [u8]>, Vec<usize>)>,
     pub unwinding: Vec<Section<'a>>,
+    /// Sections, each with one that's there where it is, though it doesn't refer to it.
+    pub beside: Vec<(usize, usize)>,
 }
 
 pub(super) struct Section<'a> {
     pub kind: Kind,
     pub align: u64,
     pub size: u64,
-    pub bytes: &'a [u8],
+    pub bytes: Cow<'a, [u8]>,
     /// Whether another section with the same bytes can stand for it.
     pub merges: bool,
     /// Whether it's there whatever refers to it (Rust's `#[used]`).
@@ -72,7 +110,7 @@ pub(super) struct Raw {
 }
 
 pub(super) struct Symbol<'a> {
-    pub name: &'a [u8],
+    pub name: Cow<'a, [u8]>,
     /// The section that defines it. `None`: another object does.
     pub section: Option<usize>,
     pub at: u64,
@@ -80,6 +118,35 @@ pub(super) struct Symbol<'a> {
     pub function: bool,
     pub local: bool,
     pub weak: bool,
+}
+
+impl Object<'_> {
+    /// One with nothing in it.
+    pub fn empty(name: &str) -> Self {
+        Object {
+            name: name.to_string(),
+            sections: Vec::new(),
+            symbols: Vec::new(),
+            groups: Vec::new(),
+            unwinding: Vec::new(),
+            beside: Vec::new(),
+        }
+    }
+}
+
+impl Symbol<'_> {
+    /// One of the file's own, without a name, that stands for nothing.
+    pub fn none() -> Self {
+        Symbol {
+            name: Cow::Borrowed(&[]),
+            section: None,
+            at: 0,
+            size: 0,
+            function: false,
+            local: true,
+            weak: false,
+        }
+    }
 }
 
 /// What a symbol of an object stands for.
@@ -117,13 +184,25 @@ pub fn make(library: &Library<'_>, out: &std::path::Path) -> Result<Made, String
         members_of(&name, bytes, &mut members).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     let (_, first) = members.first().ok_or("a library of no object files")?;
-    let processor = elf::processor(first)?.ok_or("a library for another processor")?;
+    let system = system_of(first)?.ok_or("a library for another processor")?;
+    let is_import = |(_, bytes): &(String, &[u8])| coff::is(bytes) == Some(coff::Is::Import);
+    let (imports, members): (Vec<_>, Vec<_>) = members.into_iter().partition(is_import);
     let objects = each(members.len(), |i| {
         let (name, bytes) = &members[i];
-        elf::read(name, bytes, processor).map_err(|e| format!("{name}: {e}"))
+        let read = match system {
+            System::LinuxX86 | System::LinuxArm => elf::read(name, bytes, system),
+            System::WindowsX86 => coff::read(name, bytes),
+        };
+        read.map_err(|e| format!("{name}: {e}"))
     });
-    let objects = objects.into_iter().collect::<Result<Vec<_>, String>>()?;
-    let whole = Whole::of(&objects, library, processor)?;
+    let mut objects = objects.into_iter().collect::<Result<Vec<_>, String>>()?;
+    if !imports.is_empty() {
+        let read = imports
+            .into_iter()
+            .map(|(name, bytes)| coff::import(bytes).map_err(|e| format!("{name}: {e}")));
+        objects.push(coff::imports(read.collect::<Result<Vec<_>, _>>()?));
+    }
+    let whole = Whole::of(&objects, library, system)?;
     whole.write(library, out)
 }
 
@@ -133,8 +212,8 @@ fn members_of<'a>(
     bytes: &'a [u8],
     all: &mut Vec<(String, &'a [u8])>,
 ) -> Result<(), String> {
-    const IS_ELF: &[u8] = b"\x7fELF";
-    if bytes.starts_with(IS_ELF) {
+    let is_object = |bytes: &[u8]| elf::is(bytes) || coff::is(bytes).is_some();
+    if is_object(bytes) {
         all.push((name.to_string(), bytes));
         return Ok(());
     }
@@ -143,7 +222,7 @@ fn members_of<'a>(
         let member = member.map_err(|e| e.to_string())?;
         let data = member.data(bytes).map_err(|e| e.to_string())?;
         // (Rust's metadata is no object)
-        if data.starts_with(IS_ELF) {
+        if is_object(data) {
             let of = String::from_utf8_lossy(member.name());
             all.push((format!("{name}({of})"), data));
         }
@@ -166,7 +245,7 @@ struct Part<'a> {
 
 /// All that's in the library.
 struct Whole<'a> {
-    processor: Processor,
+    system: System,
     parts: Vec<Part<'a>>,
     names: Vec<(&'a [u8], bool)>,
     commons: Vec<Unwinding>,
@@ -183,11 +262,11 @@ impl<'a> Whole<'a> {
     fn of(
         objects: &'a [Object<'a>],
         library: &'a Library<'_>,
-        processor: Processor,
+        system: System,
     ) -> Result<Whole<'a>, String> {
         // The parts' numbers, by object and section.
         let mut whole = Whole {
-            processor,
+            system,
             parts: Vec::new(),
             names: Vec::new(),
             commons: Vec::new(),
@@ -202,7 +281,7 @@ impl<'a> Whole<'a> {
         for object in objects {
             let mut gone = FxSet::default();
             for (by, members) in &object.groups {
-                if !groups.insert(by) {
+                if !groups.insert(&**by) {
                     gone.extend(members.iter().copied());
                 }
             }
@@ -213,7 +292,7 @@ impl<'a> Whole<'a> {
                 };
                 let next = u32::try_from(whole.parts.len()).map_err(|_| "too many parts")?;
                 let number = match section.merges && section.refs.is_empty() {
-                    true => *same.entry((section.bytes, section.align)).or_insert(next),
+                    true => *same.entry((&section.bytes, section.align)).or_insert(next),
                     false => next,
                 };
                 its[i] = Some(number);
@@ -222,12 +301,17 @@ impl<'a> Whole<'a> {
                         kind: section.kind,
                         align: section.align,
                         size: section.size,
-                        bytes: Cow::Borrowed(section.bytes),
+                        bytes: Cow::Borrowed(&section.bytes),
                         refs: Vec::new(),
                         functions: Vec::new(),
                         unwinding: Vec::new(),
                         brings: Vec::new(),
                     });
+                }
+            }
+            for (of, it) in &object.beside {
+                if let (Some(of), Some(it)) = (its[*of], its[*it]) {
+                    whole.parts[of as usize].brings.push(it);
                 }
             }
             numbers.push(its);
@@ -285,13 +369,13 @@ impl<'a> Whole<'a> {
                         at: place.at,
                         size: place.size,
                         function: true,
-                        name: symbol.name,
+                        name: &symbol.name,
                     });
                 }
                 if symbol.local {
                     continue;
                 }
-                let known = self.defined.entry(symbol.name).or_insert(place);
+                let known = self.defined.entry(&symbol.name).or_insert(place);
                 if known.weak && !place.weak {
                     *known = place;
                 }
@@ -320,7 +404,7 @@ impl<'a> Whole<'a> {
                     (Some(part), _) if symbol.local => Means::At(To::Part(part), symbol.at as i64),
                     (None, true) if symbol.local => Means::Gone,
                     _ => {
-                        let name = symbol.name;
+                        let name: &'a [u8] = &symbol.name;
                         // (Rust's archives have the C library's memory and math functions, too, weakly: for systems without one)
                         let its_own = self.defined.get(name);
                         let its_own = its_own.filter(|p| !(p.weak && outside.is_of_c(name)));
@@ -335,9 +419,9 @@ impl<'a> Whole<'a> {
                                     return Err(format!("nobody has `{name}`"));
                                 }
                                 let next = self.names.len() as u32;
-                                let n = *named.entry(symbol.name).or_insert(next);
+                                let n = *named.entry(name).or_insert(next);
                                 if n == next {
-                                    self.names.push((symbol.name, symbol.weak));
+                                    self.names.push((name, symbol.weak));
                                 } else if !symbol.weak {
                                     self.names[n as usize].1 = false;
                                 }
@@ -356,7 +440,7 @@ impl<'a> Whole<'a> {
             let (Some(section), Some(part)) = (section, its[i]) else {
                 continue;
             };
-            let mut bytes = Cow::Borrowed(section.bytes);
+            let mut bytes: Cow<'a, [u8]> = Cow::Borrowed(&section.bytes);
             let mut refs = Vec::with_capacity(section.refs.len());
             for raw in &section.refs {
                 let to = stands(raw);
@@ -458,7 +542,8 @@ impl<'a> Whole<'a> {
                     ..of(raw.at, raw.plus)
                 })
             }
-            R_X86_64_64
+            coff::FROM_THE_IMAGE
+            | R_X86_64_64
             | R_X86_64_PC32
             | R_X86_64_PC64
             | R_X86_64_TLSGD
@@ -593,7 +678,16 @@ impl<'a> Whole<'a> {
             if self.parts[entry].kind != Kind::Exports {
                 continue;
             }
-            let its = &self.parts[entry];
+            // (Windows' list has a pointer to each)
+            let there = self.parts[entry].refs.first().map(|r| (r.to, r.plus));
+            let its = match there {
+                Some((To::Part(its), 0)) if self.system == System::WindowsX86 => its as usize,
+                _ if self.system == System::WindowsX86 => {
+                    return Err("an entry of `.slexp` that leads to none".into());
+                }
+                _ => entry,
+            };
+            let its = &self.parts[its];
             let named = its.refs.iter().filter_map(|r| {
                 let len = its.bytes.get(r.at as usize + 8..r.at as usize + 16)?;
                 let len = u64::from_le_bytes(len.try_into().expect("eight")) as usize;
@@ -743,7 +837,7 @@ impl<'a> Whole<'a> {
             .map(|(_, n)| n)
             .collect();
         Ok(Whole {
-            processor: self.processor,
+            system: self.system,
             parts: kept,
             names,
             commons,
@@ -804,7 +898,7 @@ impl<'a> Whole<'a> {
         });
         let made = made.into_iter().collect::<Result<Vec<_>, String>>()?;
         let mut index = Vec::new();
-        put(&mut index, u64::from(self.processor.number()));
+        put(&mut index, u64::from(self.system.number()));
         put(&mut index, u64::from(counts.parts));
         put(&mut index, u64::from(counts.names));
         for (name, weak) in &self.names {
@@ -912,5 +1006,13 @@ impl Outside {
     /// Whether the C library has `name`.
     fn is_of_c(&self, name: &[u8]) -> bool {
         self.0.get(name) == Some(&true)
+    }
+}
+
+/// The system whose object file `data` is; `None`: one that has no library in parts.
+fn system_of(data: &[u8]) -> Result<Option<System>, String> {
+    match coff::is(data) {
+        Some(_) => Ok(Some(System::WindowsX86)),
+        None => elf::system(data),
     }
 }
