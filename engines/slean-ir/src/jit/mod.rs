@@ -1044,6 +1044,14 @@ mod rt {
                 "slean_ir_rt_set_anew",
                 crate::numbers::set_anew as *const u8,
             ),
+            (
+                "slean_ir_rt_made_like_one",
+                crate::numbers::made_like_one as *const u8,
+            ),
+            (
+                "slean_ir_rt_counts_on_otherwise",
+                crate::numbers::counts_on_otherwise as *const u8,
+            ),
         ]
     }
 }
@@ -1999,6 +2007,8 @@ impl Jit {
             ("slean_ir_rt_asked", &[I64], &[I32]),
             ("slean_ir_rt_made_anew", &[I64], &[]),
             ("slean_ir_rt_set_anew", &[I64], &[]),
+            ("slean_ir_rt_made_like_one", &[I64], &[]),
+            ("slean_ir_rt_counts_on_otherwise", &[], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -3977,10 +3987,54 @@ impl Translator<'_, '_> {
         }
     }
 
+    /// The same, where `prefix` is put into the first field of an object that may be taken for a generator, ([`numbers::made_like_one`]): nobody has to be asked where that's no name.
+    fn tell_of_one_like_it(&mut self, prefix: ir::Value) {
+        let [object, other, ask, on] = [(); 4].map(|()| self.b.create_block());
+        self.b.set_cold_block(ask);
+        let is_scalar = self.b.ins().band_imm_u(prefix, 1);
+        self.b.ins().brif(is_scalar, on, &[], object, &[]);
+        self.b.switch_to_block(object);
+        // (the header's second half)
+        let head = self.b.ins().load(types::I32, NOTRAP, prefix, 4);
+        let is = numbers::NAMES.map(i64::from);
+        let first = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, is[0]);
+        self.b.ins().brif(first, ask, &[], other, &[]);
+        self.b.switch_to_block(other);
+        let second = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, is[1]);
+        self.b.ins().brif(second, ask, &[], on, &[]);
+        self.b.switch_to_block(ask);
+        self.call_rt("slean_ir_rt_made_like_one", &[prefix]);
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
+    /// The same, of a number that's read of `y` and only counted on from, if `y` is a generator of one of these `kinds` ([`numbers::counts_on`]).
+    fn tell_on(&mut self, y: VarId, kinds: u8) {
+        if kinds == 0 || self.jit.is_aot() || !numbers::is_to_tell() {
+            return;
+        }
+        let o = self.get(y);
+        // (the header's second half)
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        let on = self.b.create_block();
+        for header in numbers::headers_of(kinds) {
+            let next = self.b.create_block();
+            let is = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header));
+            self.b.ins().brif(is, on, &[], next, &[]);
+            self.b.switch_to_block(next);
+        }
+        self.call_rt("slean_ir_rt_counts_on_otherwise", &[]);
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
     /// The same, of a read of field `i` of `y`, which gives `x`; the one behind the last is for what it has beside objects.
     fn tell_look(&mut self, x: VarId, i: u32, y: VarId) {
         let known = self.facts.ctors.get(&y).and_then(|known| known.1);
         let how = self.reads.how(x);
+        if let Some(kinds) = self.reads.counts.on.get(&x).copied() {
+            return self.tell_on(y, kinds);
+        }
         let tells_of_maps = self.tells_of(y);
         let forms: Vec<(u32, numbers::Of, Vec<abi::Held>)> = numbers::of_a_map(i)
             .filter(|(_, of, _)| match of {
@@ -3988,12 +4042,10 @@ impl Translator<'_, '_> {
                 numbers::Of::Generator => self.how_it_tells().tells_of_generators(),
             })
             .collect();
-        // (what's only moved, or let go of, is nothing that anybody sees)
+        // (what's let go of is nothing that anybody sees)
         if forms.is_empty()
             || known.is_some_and(|(_, is_of_a_map)| !is_of_a_map)
             || how == Read::LetGo
-            || self.reads.moved(x) != 0
-            || self.reads.counts.on.contains(&x)
         {
             return;
         }
@@ -4228,6 +4280,14 @@ impl Translator<'_, '_> {
                         let prefix = self.arg(prefix);
                         self.call_rt("slean_ir_rt_made_anew", &[prefix]);
                     }
+                    if let Expr::Ctor(i, ys) | Expr::Reuse(_, i, _, ys) = e
+                        && let Some(prefix) = numbers::like_one(i, ys)
+                        && !self.jit.is_aot()
+                        && numbers::is_to_tell()
+                    {
+                        let prefix = self.arg(prefix);
+                        self.tell_of_one_like_it(prefix);
+                    }
                     if let Expr::Proj(_, y) = e
                         && k >= told
                     {
@@ -4334,11 +4394,15 @@ impl Translator<'_, '_> {
                 }
                 Instr::Set(x, i, y) => {
                     let o = self.get(*x);
-                    let counts = y.var().is_some_and(|y| self.reads.counts.on.contains(&y));
+                    let on = &self.reads.counts.on;
+                    let counts = y.var().is_some_and(|y| on.contains_key(&y));
                     if !counts && self.makes_anew() {
                         self.call_rt("slean_ir_rt_set_anew", &[o]);
                     }
                     let v = self.arg(y);
+                    if *i == 0 && y.var().is_some() && !self.jit.is_aot() && numbers::is_to_tell() {
+                        self.tell_of_one_like_it(v);
+                    }
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i) as i32);
                 }
                 Instr::SetTag(x, c) => {

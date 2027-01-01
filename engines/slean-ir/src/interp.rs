@@ -2826,6 +2826,11 @@ impl Interp {
                         numbers::made_anew(self.arg(bp, *prefix) as Obj);
                     }
                 }
+                Op::MadeLikeOne(prefix) => {
+                    if numbers::is_watched() {
+                        numbers::made_like_one(self.arg(bp, *prefix) as Obj);
+                    }
+                }
                 Op::SetAnew(x) => {
                     if numbers::is_watched() {
                         numbers::set_anew(self.obj(bp, *x));
@@ -2934,8 +2939,16 @@ impl Interp {
                     }
                     crate::field_reads::field(o, *i, false, 0) as u64
                 }
-                Ex::ProjMoved(i, x, opened, moved) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, *opened, *moved) as u64
+                Ex::ProjMoved(i, x, opened, moved, on) => {
+                    let o = self.obj(bp, *x);
+                    if numbers::is_watched() {
+                        match on {
+                            Some(kinds) => numbers::counts_on(o, *kinds),
+                            // (for whom it only moves says nothing of a generator, nor of a map)
+                            None => self.tell_look(o, *i, *x, *opened),
+                        }
+                    }
+                    crate::field_reads::field(o, *i, *opened, *moved) as u64
                 }
                 Ex::ProjOpened(i, x) => {
                     let o = self.obj(bp, *x);
