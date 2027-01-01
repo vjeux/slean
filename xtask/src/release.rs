@@ -920,9 +920,11 @@ fn build(args: &Args) -> Result<(), String> {
             .map_err(|e| format!("{}: {e}", stage.join(d).display()))?;
     }
     // spec 035 FR51: slean's library in parts, for programs that run without it
-    let parts = Path::new("lib/lean").join(slean_ir::parts::FILE);
-    let copied = std::fs::copy(toolchain.join(&parts), stage.join(&parts));
-    copied.map_err(|e| format!("{}: {e}", toolchain.join(&parts).display()))?;
+    if crate::whole_library::has_parts(platform) {
+        let parts = Path::new("lib/lean").join(slean_ir::parts::FILE);
+        let copied = std::fs::copy(toolchain.join(&parts), stage.join(&parts));
+        copied.map_err(|e| format!("{}: {e}", toolchain.join(&parts).display()))?;
+    }
     for b in slean_tools(&toolchain)? {
         stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
@@ -2278,7 +2280,9 @@ fn check_unpacked_with(
     if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
         glibc_is_portable(dir)?;
     }
-    crate::whole_library::check_parts(dir)?;
+    if crate::whole_library::has_parts(platform) {
+        crate::whole_library::check_parts(dir)?;
+    }
     // spec 015 FR94: and the programs built with it on every CPU of x86-64.
     if platform == Platform::Linux {
         crate::any_cpu::check_library(dir)?;
@@ -3091,8 +3095,10 @@ fn smoke(
         for step in steps {
             run_step(step, &mut out)?;
         }
-        needs_no_library_of_leans(&exem)?;
-        out.push("ok: that executable needs no library of slean's".into());
+        if crate::whole_library::has_parts(made_for()) {
+            needs_no_library_of_leans(&exem)?;
+            out.push("ok: that executable needs no library of slean's".into());
+        }
         proves_in_a_file(started(&bin_tool("cadical"), &[], &elab), &elab)?;
         out.push("ok: cadical (a binary proof in a file, byte for byte)".into());
         // spec 035 FR5: the language server, as an editor starts it.

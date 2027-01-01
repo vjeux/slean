@@ -155,9 +155,10 @@ pub fn complete(
     let _ = std::fs::remove_file(&parts);
     match cxx {
         Some(cxx) => in_parts(&again, &made, cxx, (&parts, level))?,
-        None => eprintln!(
+        None if has_parts(made_for()) => eprintln!(
             "lean.parts: not made, since `cc` finds no libstdc++.a: a program that imports Lean will need this toolchain where it runs. (Fedora has it in libstdc++-static, Debian and Ubuntu in libstdc++-<version>-dev; spec 035 FR51)"
         ),
+        None => {}
     }
     install_parts(&parts, toolchain)?;
     let _ = std::fs::remove_dir_all(dir.join("rest"));
@@ -177,6 +178,12 @@ pub fn complete(
         (start.elapsed() - compiled).as_secs_f64()
     );
     Ok(())
+}
+
+/// spec 035 FR51: whether a toolchain for `platform` has the library in parts, too, for programs that run without it. (macOS' has none for now: on ARM
+/// some functions of Rust's standard library got a wrong place for the routine that deals with a panic, Jan 1, 2027.)
+pub fn has_parts(platform: Platform) -> bool {
+    !platform.is_mac()
 }
 
 /// The file `name` that the C compiler of [`made_for`] links with, if it has one.
@@ -199,6 +206,7 @@ pub(crate) fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
 /// itself.) A toolchain that's built where the compiler has none has no parts, and no release is such a one ([`check_parts`]).
 fn cxx() -> Result<Option<Vec<PathBuf>>, String> {
     let names: &[&str] = match made_for() {
+        platform if !has_parts(platform) => return Ok(None),
         platform if platform.is_mac() => &[],
         platform if platform.is_windows() => &["libc++.a", "libunwind.a"],
         _ => &["libstdc++.a"],
