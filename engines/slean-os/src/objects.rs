@@ -862,9 +862,10 @@ pub fn build_id() -> Option<Vec<u8>> {
 )]
 pub fn build_id() -> Option<Vec<u8>> {
     const LC_UUID: u32 = 0x1b;
-    // SAFETY: the first image is the program, which is never unloaded; `LC_UUID`'s command has 16 bytes behind its two words.
+    // SAFETY: the program is an image that's never unloaded; `LC_UUID`'s command has 16 bytes behind its two words.
     unsafe {
-        let base = libc::_dyld_get_image_header(0).addr();
+        let all = (0..libc::_dyld_image_count()).map(|i| libc::_dyld_get_image_header(i).addr());
+        let base = all.into_iter().find(|&base| macho::is_the_program(base))?;
         let mut commands = macho::commands(base);
         let uuid = commands.find(|(command, _)| *command == LC_UUID)?.1;
         Some(uuid.get(8..24)?.to_vec())
@@ -880,6 +881,17 @@ mod macho {
     //! What an image says of itself, where it is loaded.
 
     use super::*;
+
+    /// Whether the image at `base` is the process's program: what it says of itself. (It isn't always dyld's first: libraries that `DYLD_INSERT_LIBRARIES` names are in front of it.)
+    ///
+    /// # Safety
+    /// As [`commands`]', or `base` is 0.
+    pub(super) unsafe fn is_the_program(base: usize) -> bool {
+        const MH_EXECUTE: u32 = 2;
+        let header = core::ptr::with_exposed_provenance::<libc::mach_header_64>(base);
+        // SAFETY: an image begins with its header.
+        unsafe { header.as_ref() }.is_some_and(|header| header.filetype == MH_EXECUTE)
+    }
 
     /// The load commands of the image at `base`: each with its number and its bytes.
     ///
@@ -1450,6 +1462,10 @@ fn all() -> Vec<Object> {
                 parts,
                 code,
             });
+        }
+        // (the others as dyld has them)
+        if let Some(i) = out.iter().position(|o| macho::is_the_program(o.base)) {
+            out[..=i].rotate_right(1);
         }
     }
     out
@@ -2085,6 +2101,60 @@ mod tests {
 #[cfg(all(test, target_vendor = "apple"))]
 mod tests {
     use super::*;
+
+    /// spec 031 FR128, spec 043 FR10: the program is the first one, and known by its own build, also where a library was put into the process, which dyld has in front of it.
+    #[test]
+    #[allow(deprecated, reason = "as above")]
+    fn the_program_is_the_first_whatever_was_put_in_front() {
+        const PUT_IN: &str = "DYLD_INSERT_LIBRARIES";
+        let here = the_program_is_the_first_whatever_was_put_in_front as *const () as usize;
+        let hex = |id: Vec<u8>| id.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let id = hex(build_id().expect("the linker has written it"));
+        assert!(objects()[0].has(here), "{:?}", objects()[0]);
+        if std::env::var_os(PUT_IN).is_some() {
+            // (that it's so: or nothing is asked)
+            // SAFETY: a question; the first one is there as long as the process.
+            let first = unsafe { libc::_dyld_get_image_header(0).addr() };
+            println!(
+                "dyld's first is the program: {}",
+                first == objects()[0].base
+            );
+            println!("the build is {id}.");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-put-in-front-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let library = dir.join("it.dylib");
+        std::fs::write(
+            dir.join("it.c"),
+            "int nobody_asks_for_it(void) { return 7; }",
+        )
+        .unwrap();
+        let cc = std::process::Command::new("cc")
+            .args(["-dynamiclib", "-o"])
+            .args([&library, &dir.join("it.c")])
+            .status();
+        assert!(cc.unwrap().success());
+        let test = "objects::tests::the_program_is_the_first_whatever_was_put_in_front";
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env(PUT_IN, &library)
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{out:?}");
+        assert!(
+            said.contains(&format!("the build is {id}.")),
+            "{id}: {said}"
+        );
+        // (a program for Intel that was made for macOS before 12 is dyld's first all the same)
+        let is_intel = cfg!(target_arch = "x86_64");
+        assert!(
+            is_intel || said.contains("dyld's first is the program: false"),
+            "{said}"
+        );
+    }
 
     /// spec 015 FR65: what an image says of its own names is what the loader finds by them, in the system's own images, which lie in one file that has them all, and in
     /// one of a file of its own; and the filter that's made of them lets each of them pass and few others.
