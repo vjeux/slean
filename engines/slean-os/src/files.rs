@@ -543,6 +543,10 @@ mod tests {
     /// other opening of it.
     #[test]
     fn a_lock_keeps_nobody_from_the_file() {
+        // (a program that another test starts has all files of this process for a moment, and so their locks)
+        if !crate::tests::goes_on_alone("files::tests::a_lock_keeps_nobody_from_the_file") {
+            return;
+        }
         let path = std::env::temp_dir().join(format!("slean-os-lock-{}", std::process::id()));
         std::fs::write(&path, "before").unwrap();
         let open = || File::options().read(true).write(true).open(&path).unwrap();
