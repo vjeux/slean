@@ -121,7 +121,7 @@ struct Page {
     /// Blocks handed out and not yet returned to `free`.
     used: u32,
     block_size: u32,
-    /// Blocks in `[bump, end)` were never used.
+    /// Blocks in `[bump, end)` were never used, or count as such again ([`settles`]).
     bump: *mut u8,
     end: *mut u8,
     /// Blocks freed by other threads: a list's head, with [`TF_FULL`] and [`TF_CLAIMED`] in its
@@ -138,8 +138,14 @@ struct Page {
     /// The page's memory was given back to the system while it was free ([`give_back`]), until the page is assigned
     /// again ([`take_back`]), or nobody ever touched it (owner thread only).
     purged: bool,
-    /// When the page last became free ([`now_ms`]), for the purge delay (owner thread only).
-    free_since: u32,
+    /// What lies behind `bump` was given back to the system ([`settles`]), until blocks come from there again ([`extend_free`]; owner thread only).
+    rest_purged: bool,
+    /// A sweep has looked for what's free of this page, which has blocks in use, and nothing of it has changed since ([`settles`]; owner thread only).
+    settled: bool,
+    /// For the purge delay ([`now_ms`]; owner thread only): when the page last became free; of one that has blocks in use, when a sweep first saw it as it
+    /// is, which is `seen` ([`looks`]).
+    since: u32,
+    seen: u32,
     remote_next: *mut Page,
     start: *mut u8,
 }
@@ -296,7 +302,10 @@ static EMPTY_PAGE: SyncCell<Page> = SyncCell(Page {
     in_full: false,
     assigned: false,
     purged: false,
-    free_since: 0,
+    rest_purged: false,
+    settled: false,
+    since: 0,
+    seen: 0,
     remote_next: null_mut(),
     start: null_mut(),
 });
@@ -879,10 +888,11 @@ unsafe fn alloc_page(heap: *mut Heap, bin: usize) -> *mut Page {
         (*pg).bin = bin as u16;
         (*pg).in_full = false;
         (*pg).assigned = true;
-        if (*pg).purged && (*seg).gave_back {
+        if (*pg).purged && (*seg).gave_back || (*pg).rest_purged {
             take_back((*pg).start as usize, page_end as usize);
         }
-        (*pg).purged = false;
+        ((*pg).purged, (*pg).rest_purged) = (false, false);
+        ((*pg).seen, (*pg).settled) = (0, false);
         (*pg).next = null_mut();
         (*pg).prev = null_mut();
         pg
@@ -895,7 +905,7 @@ unsafe fn free_page(heap: *mut Heap, pg: *mut Page) {
     unsafe {
         let seg = segment_of(pg as *mut u8);
         (*pg).assigned = false;
-        (*pg).free_since = now_ms();
+        (*pg).since = now_ms();
         // its remote list (blocks of the page, now free with it) and flags: no thread holds a block
         (*pg).thread_free.store(0, Ordering::Relaxed);
         (*pg).used = 0;
@@ -997,6 +1007,10 @@ unsafe fn extend_free(pg: *mut Page) -> bool {
     unsafe {
         if (*pg).bump >= (*pg).end {
             return false;
+        }
+        if (*pg).rest_purged {
+            take_back((*pg).bump as usize, page_base(pg) + PAGE_SIZE);
+            (*pg).rest_purged = false;
         }
         let bsize = (*pg).block_size as usize;
         let n = ((*pg).end as usize - (*pg).bump as usize) / bsize;
@@ -1992,13 +2006,19 @@ fn sweep_own(purge: Purge) -> bool {
     })
 }
 
-/// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, not
+/// spec 010 FR18: [`collect`], every free page's and empty segment's memory given back now, and what's free of the others (FR129), not
 /// only what stayed free past the purge delay: `task::collect_all`'s, between a long-lived
 /// process's requests (a language server's file worker between document versions), where what
 /// was just freed is not about to be used again. With the delay, a file worker kept 46 MiB of
 /// free pages resident across 16 edits of a Mathlib file (frontend's `heap_stats` census).
 pub fn collect_all_free() -> bool {
     sweep_own(Purge::All)
+}
+
+/// spec 010 FR129: [`collect_all_free`], for a worker of the task manager that hears of a run's end and may be at another one's tasks in a moment: it takes its blocks from the pages that it has
+/// just worked on then. So of a page in use it gives back what's free only where the last sweep saw the page as it is now. Returns whether something is left for a later call.
+pub fn collect_at_a_runs_end() -> bool {
+    sweep_own(Purge::ButWhatIsNew)
 }
 
 /// spec 010 FR18: the least time between two sweeps of [`collect_if_due`]. What a busy thread freed goes
@@ -2181,7 +2201,9 @@ enum Purge {
     /// Free pages, and the pool's segments, free or empty for at least the purge delay
     /// ([`purge_delay_ms`]).
     Old,
-    /// Every free page: a thread that exits.
+    /// Every free page, and what's free of those in use that the last sweep saw as they are ([`settles`]): a worker that hears of a run's end.
+    ButWhatIsNew,
+    /// Every free page, and what's free of any other: a thread that exits, or one that lies down for want of work.
     All,
 }
 
@@ -2309,7 +2331,7 @@ fn whole_pages(start: usize, end: usize, page: usize) -> (usize, usize) {
 /// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]), until it's asked for again ([`take_back`]). What it held may still be there
 /// or zeros ([`slean_os::give_back`]), and nothing here reads it: a reassigned page is rebuilt, and zeroed allocations clear their blocks.
 ///
-/// spec 010 FR130: a large page of which only a part goes back is split before that, once. It may be a large one again when all of it went back, which is always by one call ([`sweep_heap`]).
+/// spec 010 FR130: a large page of which only a part goes back is split before that, once. It may be a large one again once all of it has gone back by one call.
 ///
 /// # Safety
 /// `[start, end)` lies in a segment (I1) that's the calling thread's own, or that it has taken out of the pool, and holds no block handed out.
@@ -2447,7 +2469,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         // allocates. (A thread waited for its own lock for good.)
         let delay = match purge {
             Purge::Old => purge_delay_ms(),
-            Purge::No | Purge::All => 0,
+            Purge::No | Purge::ButWhatIsNew | Purge::All => 0,
         };
         let now = now_ms();
         if purge != Purge::No {
@@ -2457,7 +2479,12 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         let old = |since: u32| match purge {
             Purge::No => false,
             Purge::Old => age(since, now) >= delay,
-            Purge::All => true,
+            Purge::ButWhatIsNew | Purge::All => true,
+        };
+        // (and what's free of a page in use, which a sweep saw as it is at `since` for the first time: this one, where it's `new`)
+        let settled = |since: u32, new: bool| match purge {
+            Purge::ButWhatIsNew => !new,
+            _ => old(since),
         };
         let mut pending = false;
         drain_remote_pages(heap);
@@ -2484,7 +2511,9 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         queue_remove(heap, pg);
                     }
                     free_page(heap, pg);
-                } else if (*pg).in_full && (tf_count(w) > 0 || !(*pg).free.is_null()) {
+                    continue;
+                }
+                if (*pg).in_full && (tf_count(w) > 0 || !(*pg).free.is_null()) {
                     // a full page that received frees goes back to its queue (its remote list
                     // taken when the queue reaches it), unless a remote free claimed it meanwhile
                     let old = (*pg).thread_free.fetch_and(!TF_FULL, Ordering::AcqRel);
@@ -2492,6 +2521,9 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                         (*pg).in_full = false;
                         queue_push_back(heap, pg);
                     }
+                }
+                if purge != Purge::No && !(*pg).in_full {
+                    pending |= settles(seg, pg, now, settled);
                 }
             }
             seg = (*seg).heap_next;
@@ -2536,7 +2568,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                     }
                     if range
                         .clone()
-                        .all(|i| (*page(i)).purged || old((*page(i)).free_since))
+                        .all(|i| (*page(i)).purged || old((*page(i)).since))
                     {
                         give_back(
                             seg as usize + range.start * PAGE_SIZE,
@@ -2560,7 +2592,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                     if i < PAGES_PER_SEG {
                         let pg = &raw mut (*seg).pages[i];
                         if !(*pg).assigned && !(*pg).purged {
-                            take = old((*pg).free_since);
+                            take = old((*pg).since);
                             pending |= !take;
                         }
                     }
@@ -2587,6 +2619,112 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
             pending |= POOL.give_back(0, old);
         }
         pending
+    }
+}
+
+/// What a page is like, for [`settles`], by its list, how many of its blocks are in use and its remote list ([`Page::thread_free`]): most likely another number once a block of it was taken or
+/// given back.
+fn looks(free: *mut Block, used: u32, thread_free: usize) -> u32 {
+    let all = free as u64 ^ (thread_free as u64).rotate_left(13) ^ u64::from(used).rotate_left(40);
+    // fits: the upper half
+    (all.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 32) as u32
+}
+
+/// spec 010 FR129: what lies behind the last block in use of the page `pg` goes back to the system, once the page has been as it is for long enough, which `old` says by the time at which a
+/// sweep saw it so for the first time, and by whether that's this one: then it's as if the blocks there had never been used. Most of the pages that a build's threads keep have a few blocks at their front that somebody needs for long, and a free
+/// rest. Whether a later sweep has to look at it again.
+///
+/// # Safety
+/// `pg` is a page of `seg`, of a heap that the calling thread owns (I2). It's in its bin's queue and has blocks in use.
+unsafe fn settles(
+    seg: *mut Segment,
+    pg: *mut Page,
+    now: u32,
+    old: impl Fn(u32, bool) -> bool,
+) -> bool {
+    // SAFETY: I2, I4: the page's fields and the blocks on its list are this thread's, and so is its remote list once it's taken (as in `take_remote`).
+    unsafe {
+        // (each block that it counts begins as a free one from here on)
+        let mut w = (*pg).thread_free.load(Ordering::Acquire);
+        let is = looks((*pg).free, (*pg).used, w);
+        let is_new = (*pg).seen != is;
+        if is_new {
+            ((*pg).seen, (*pg).since, (*pg).settled) = (is, now, false);
+        }
+        let (start, size) = ((*pg).start as usize, (*pg).block_size as usize);
+        let used_up_to = (*pg).bump as usize;
+        let n = (used_up_to - start) / size;
+        let in_use = ((*pg).used - tf_count(w)) as usize;
+        // (most pages: nothing to win here)
+        let page = slean_os::page_size();
+        if (*pg).settled || (n - in_use) * size < page {
+            return false;
+        }
+        if !old((*pg).since, is_new) {
+            return true;
+        }
+        // A free block begins with null or the address of another one of the page ([`Block`]), so one that begins with anything else is in use. Most pages have such a one on the last of the
+        // system's whole pages below `bump`: then there's nothing to give back.
+        let begins_as_free = |i: &usize| {
+            let word = slean_os::word_at(start + i * size);
+            word == 0 || (start..used_up_to).contains(&word)
+        };
+        let end = used_up_to / page * page;
+        let has_free_end = || {
+            let first = (end - page - start) / size;
+            (first..n).rev().all(|i| begins_as_free(&i))
+        };
+        if end < start + page || !has_free_end() {
+            (*pg).settled = true;
+            return false;
+        }
+        // What other threads gave back is the page's from here on.
+        let mut others = null_mut();
+        if tf_count(w) > 0 {
+            w = (*pg).thread_free.fetch_and(TF_FLAGS, Ordering::Acquire);
+            others = tf_head(pg, w);
+            (*pg).used -= tf_count(w);
+            w &= TF_FLAGS;
+        }
+        // Which blocks are free: those that begin so, if it's as many as are free. Else one in use does, too, or a thread is just about to give one back; then the two lists say it.
+        let (mut is_free, mut how_many) = ([0u64; PAGE_SIZE / 8 / 64], 0);
+        for i in (0..n).filter(begins_as_free) {
+            is_free[i / 64] |= 1 << (i % 64);
+            how_many += 1;
+        }
+        if how_many != n - (*pg).used as usize {
+            is_free.fill(0);
+            for mut b in [(*pg).free, others] {
+                while !b.is_null() {
+                    let i = (b as usize - start) / size;
+                    is_free[i / 64] |= 1 << (i % 64);
+                    b = (*b).next;
+                }
+            }
+        }
+        let is_free = |i: &usize| is_free[i / 64] >> (i % 64) & 1 != 0;
+        let behind_last = (0..n).rev().find(|i| !is_free(i)).map_or(0, |i| i + 1);
+        let rest = start + behind_last * size;
+        let (from, to) = whole_pages(rest, used_up_to, page);
+        let n = if from < to { behind_last } else { n };
+        // (the free ones that stay are on its list as they lie)
+        let mut list = null_mut::<Block>();
+        for i in (0..n).rev().filter(is_free) {
+            let b = (start + i * size) as *mut Block;
+            (*b).next = list;
+            list = b;
+        }
+        (*pg).free = list;
+        if from < to {
+            (*pg).bump = rest as *mut u8;
+            // (to the page's end: a huge page has memory behind what was ever used, too)
+            give_back(rest, page_base(pg) + PAGE_SIZE);
+            (*pg).rest_purged = true;
+            (*seg).gave_back = true;
+        }
+        // (by what it is now: what another thread has given back since is a change)
+        ((*pg).seen, (*pg).settled) = (looks(list, (*pg).used, w), true);
+        false
     }
 }
 
@@ -3152,11 +3290,13 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
     let mut kinds: std::collections::HashMap<(String, u32), (usize, usize, usize)> =
         std::collections::HashMap::new();
     let mut free: Vec<bool> = Vec::new();
+    // (a page's blocks as they were: its thread may take them, give them back and give their memory to the system meanwhile)
+    let mut blocks = vec![0u64; PAGE_SIZE / 8];
     for &seg in segs {
         let seg = seg as *mut Segment;
         for i in 0..PAGES_PER_SEG {
             // SAFETY: I1: a live segment's page header, read volatile as in `heap_stats`; the
-            // blocks read lie in the page's carved range, mapped memory, whatever they hold.
+            // blocks copied lie in the page's carved range, this heap's memory, whatever they hold.
             unsafe {
                 let pg = &raw mut (*seg).pages[i];
                 if !(&raw const (*pg).assigned).read_volatile() {
@@ -3170,6 +3310,11 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                     continue;
                 }
                 let n = (bump - start) / bsize;
+                let blocks = &mut blocks[..n * bsize / 8];
+                if !slean_os::copies_if_there(start, blocks) {
+                    continue;
+                }
+                let word = |at: usize| blocks[(at - start) / 8];
                 free.clear();
                 free.resize(n, false);
                 let mut mark = |mut b: usize, max: usize| {
@@ -3182,7 +3327,7 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                             break;
                         }
                         free[k] = true;
-                        b = (b as *const usize).read_volatile();
+                        b = word(b) as usize;
                     }
                 };
                 mark((&raw const (*pg).free).read_volatile() as usize, n);
@@ -3197,7 +3342,7 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                 };
                 for (k, _) in free.iter().enumerate().filter(|(_, f)| !**f) {
                     let o = start + k * bsize;
-                    let h = (o as *const u64).read_volatile();
+                    let h = word(o);
                     let (rc, other, tag) = (h as u32 as i32, (h >> 48) as u8, (h >> 56) as u8);
                     let class = match rc {
                         0 => "p",
@@ -3221,10 +3366,12 @@ fn survivors_of(segs: &[usize], s: &mut Survivors) {
                     if tag == 249 && s.strings.len() < SURVIVOR_STRINGS && bsize > 32 {
                         // `lean_string_object`: its header, then size (with the NUL), capacity
                         // and length, then the bytes
-                        let size = ((o + 8) as *const usize).read_volatile();
+                        let size = word(o + 8) as usize;
                         let len = size.saturating_sub(1).min(40).min(bsize - 32);
-                        let bytes = core::slice::from_raw_parts((o + 32) as *const u8, len);
-                        s.strings.push(String::from_utf8_lossy(bytes).into_owned());
+                        let bytes =
+                            (0..len.div_ceil(8)).flat_map(|i| word(o + 32 + i * 8).to_ne_bytes());
+                        let bytes: Vec<u8> = bytes.take(len).collect();
+                        s.strings.push(String::from_utf8_lossy(&bytes).into_owned());
                     }
                     // fits: a block of at most `MEDIUM_MAX` bytes
                     let e = kinds.entry((kind, bsize as u32)).or_insert((0, 0, 0));
@@ -4505,9 +4652,7 @@ mod stress {
                 let pages: Vec<usize> = (0..PAGES_PER_SEG).filter(free).collect();
                 assert!(pages.len() >= 2, "{pages:?}");
                 let later = now_ms() + 1000;
-                pages
-                    .iter()
-                    .for_each(|&i| (*seg).pages[i].free_since = later);
+                pages.iter().for_each(|&i| (*seg).pages[i].since = later);
                 assert!(collect(), "they stay for a later sweep");
                 assert_eq!(
                     pages.into_iter().filter(|i| !free(i)).collect::<Vec<_>>(),
@@ -4515,6 +4660,159 @@ mod stress {
                 );
                 free_small(kept as *mut lean_object);
             }
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// The blocks of this thread's page `pg` that are on its own list, in their order there, and those on its remote one.
+    #[cfg(not(feature = "memcheck"))]
+    unsafe fn lists(pg: *mut Page) -> [Vec<usize>; 2] {
+        // SAFETY: the caller's page, and its free blocks.
+        unsafe {
+            let all = |mut b: *mut Block| {
+                let mut its = Vec::new();
+                while !b.is_null() {
+                    its.push((b as usize - (*pg).start as usize) / (*pg).block_size as usize);
+                    b = (*b).next;
+                }
+                its
+            };
+            let w = (*pg).thread_free.load(Ordering::Relaxed);
+            [all((*pg).free), all(tf_head(pg, w))]
+        }
+    }
+
+    /// spec 010 FR129: what a page is after a sweep has gone through it, for pages of blocks of 8 bytes to 32 KiB: whichever blocks are in use, freed by this thread or by another one,
+    /// each one that's free behind the last one in use has never been used as far as the page goes, and each other free one is on its list, once, as they lie. Where less than a page of
+    /// the system's would go back, all stay. So it is whatever the blocks in use begin with: a number, or null or the address of a block, as a free one does. Nothing of this happens before
+    /// the delay is over, nor again until something changes.
+    #[cfg(not(feature = "memcheck"))]
+    #[test]
+    fn a_settled_page_is_as_if_its_rest_had_never_been_used() {
+        slean_base::thread::spawn(|| {
+            let mut r = slean_base::random::Random::new(129);
+            let (mut goes_back, mut at_a_look) = (0, 0);
+            for round in 0..1200usize {
+                let size = [8, 24, 64, 200, 1024, 4096, 9000, MEDIUM_MAX][round % 8];
+                let layout = core::alloc::Layout::from_size_align(size, 8).unwrap();
+                // SAFETY: blocks of this thread's or freed once by another one; the page of its own heap, which nobody else touches then.
+                unsafe {
+                    use core::alloc::GlobalAlloc as _;
+                    let first = RustAlloc.alloc(layout) as usize;
+                    let seg = segment_of(first as *mut u8);
+                    let pg = page_of(seg, first as *mut u8);
+                    let of_it = |p: &usize| page_of(segment_of(*p as *mut u8), *p as *mut u8) == pg;
+                    let many = 1 + r.below(
+                        ((*pg).end as usize - (*pg).start as usize) / bin_size((*pg).bin as usize),
+                    );
+                    let mut all = vec![first];
+                    all.extend((1..many).map(|_| RustAlloc.alloc(layout) as usize));
+                    // (one in `n` stays, or one alone, at the front or anywhere)
+                    let n = 1 + r.below(100);
+                    let among = [1, many][r.below(2)];
+                    let one = r.below(among);
+                    let stays = |i: usize, r: &mut slean_base::random::Random| {
+                        i == one || n > 1 && round % 3 > 0 && r.below(n * 4) == 0
+                    };
+                    let (stay, mut go): (Vec<_>, Vec<_>) = all
+                        .iter()
+                        .copied()
+                        .enumerate()
+                        .partition(|&(i, _)| stays(i, &mut r));
+                    // (in any order)
+                    (1..go.len()).rev().for_each(|i| go.swap(i, r.below(i + 1)));
+                    let (here, there) = go.split_at(r.below(go.len() + 1));
+                    let free = |these: &[(usize, usize)]| {
+                        these
+                            .iter()
+                            .for_each(|(_, p)| RustAlloc.dealloc(*p as *mut u8, layout))
+                    };
+                    free(here);
+                    std::thread::scope(|s| _ = s.spawn(|| free(there)));
+                    let in_use: std::collections::BTreeSet<usize> = stay
+                        .iter()
+                        .filter(|(_, p)| of_it(p))
+                        .map(|(_, p)| (p - (*pg).start as usize) / (*pg).block_size as usize)
+                        .collect();
+                    if (*pg).in_full || in_use.is_empty() {
+                        stay.into_iter()
+                            .for_each(|(_, p)| RustAlloc.dealloc(p as *mut u8, layout));
+                        continue;
+                    }
+                    let (start, bsize) = ((*pg).start as usize, (*pg).block_size as usize);
+                    let n = ((*pg).bump as usize - start) / bsize;
+                    for i in &in_use {
+                        let begins = [usize::MAX / 3, 0, start + r.below(n) * bsize];
+                        let begins = begins[round / 8 % 3];
+                        ((start + i * bsize) as *mut usize).write(begins);
+                    }
+                    let (before, was_purged) =
+                        ((lists(pg), (*pg).bump, (*pg).used), (*pg).rest_purged);
+                    let is = |pg: *mut Page| {
+                        let w = (*pg).thread_free.load(Ordering::Relaxed);
+                        looks((*pg).free, (*pg).used, w)
+                    };
+                    (*pg).seen = is(pg);
+                    ((*pg).since, (*pg).settled) = (5, false);
+                    let free_now = n - in_use.len();
+                    assert_eq!(
+                        settles(seg, pg, 9, |_, _| false),
+                        free_now * bsize >= slean_os::page_size()
+                    );
+                    assert_eq!(
+                        (lists(pg), (*pg).bump, (*pg).used),
+                        before,
+                        "not before the delay is over"
+                    );
+                    assert!(!settles(seg, pg, 9, |since, new| since == 5 && !new));
+                    let last = in_use.last().unwrap() + 1;
+                    let (from, to) = whole_pages(
+                        start + last * bsize,
+                        start + n * bsize,
+                        slean_os::page_size(),
+                    );
+                    let used_up_to = if from < to { last } else { n };
+                    if free_now * bsize >= slean_os::page_size() {
+                        goes_back += usize::from(from < to);
+                        assert_eq!(
+                            (*pg).bump as usize,
+                            start + used_up_to * bsize,
+                            "{size}: {n}, {in_use:?}"
+                        );
+                        // (or it went back before, and nobody has taken blocks from there since)
+                        assert_eq!((*pg).rest_purged, was_purged || from < to);
+                        // (where nothing went back the page can be as it was: one look at its last blocks says it)
+                        let is_as_it_was = from >= to && lists(pg) == before.0;
+                        at_a_look += usize::from(is_as_it_was);
+                        if !is_as_it_was {
+                            let free = (0..used_up_to).filter(|i| !in_use.contains(i));
+                            assert_eq!(lists(pg), [free.collect(), vec![]]);
+                            assert_eq!((*pg).used as usize, in_use.len());
+                        }
+                        assert!((*pg).settled && (*pg).seen == is(pg));
+                    }
+                    // (new ones come from where the others were, and no block twice)
+                    let again: Vec<usize> = (0..many)
+                        .map(|_| RustAlloc.alloc(layout) as usize)
+                        .collect();
+                    let mut each: Vec<usize> = again
+                        .iter()
+                        .copied()
+                        .chain(stay.iter().map(|(_, p)| *p))
+                        .collect();
+                    each.iter()
+                        .for_each(|p| (*p as *mut u8).write_bytes(0xa5, size));
+                    each.sort_unstable();
+                    assert!(each.windows(2).all(|two| two[0] + size <= two[1]));
+                    each.into_iter()
+                        .for_each(|p| RustAlloc.dealloc(p as *mut u8, layout));
+                }
+            }
+            assert!(
+                goes_back > 150 && at_a_look > 50,
+                "{goes_back} pages' rests went back, and {at_a_look} were as they were"
+            );
         })
         .join()
         .unwrap();
