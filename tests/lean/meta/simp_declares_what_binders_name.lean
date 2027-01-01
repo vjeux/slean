@@ -111,3 +111,90 @@ run_meta do
   peel "one in a hypothesis" (.lam `h (eq m) two .default)
   peel "one in it" (at' ``at_u 1 (mkNatAdd m (mkNatLit 2)))
   peel "one in it, gone" (at' ``at_u 1 m)
+
+/-! The same in the value of a constant that `simp` unfolds, where the question's own terms don't have the metavariable. A
+definition with a mistake in it can be one: Lean keeps it with a metavariable. -/
+
+def after (name : Name) (e : Expr) : MetaM Unit := do
+  let ctx ← Simp.mkContext {} #[({} : SimpTheorems).addDeclToUnfoldCore name] (← getSimpCongrTheorems)
+  let s ← ({} : Simprocs).add ``peels false
+  let asked (w : String) : Simproc := fun e => do
+    logInfo m!"{w} {e}"
+    return .continue
+  for (how, run) in [("a simproc", Meta.simp e ctx #[s]), ("methods", Simp.main e ctx {} { pre := asked "before", post := asked "behind" })] do
+    try logInfo m!"{name}, {how}: {(← run).1.expr}"
+    catch ex => logInfo m!"{name}, {how}: {ex.toMessageData}"
+
+run_meta do
+  let u ← withoutModifyingMCtx mkFreshLevelMVar
+  let m ← withoutModifyingMCtx (mkFreshExprMVar (mkConst ``Nat))
+  let at' (u : Level) (n : Expr) :=
+    let unit := mkConst ``PUnit [u]
+    mkApp3 (mkConst ``at_u [u]) unit n (.lam `x unit (.bvar 0) .default)
+  for (name, value) in [(`one, at' 1 (mkNatAdd m (mkNatLit 2))), (`alone, at' 1 m), (`level, at' u (mkNatLit 2)), (`bare, m)] do
+    try addDecl (.defnDecl { name, levelParams := [], type := mkConst ``Nat, value, hints := .abbrev, safety := .safe })
+    catch _ => logInfo m!"{name} isn't there"
+    after name (mkConst name)
+
+def mistaken (xs : List Nat) : Nat := match xs with | ys => match ys wth | z::zs => 1 | _ => 2
+#check mistaken.eq_1
+#check mistaken.eq_def
+example : mistaken [] = 2 := by simp [mistaken]
+example : mistaken [] = 2 := by unfold mistaken; rfl
+example : mistaken [] = 2 := by dsimp only [mistaken]
+run_meta after ``mistaken (mkApp (mkConst ``mistaken) (mkApp (mkConst ``List.nil [0]) (mkConst ``Nat)))
+
+/-! One that a program made while `simp` tried a congruence theorem which it then gave up: Lean's context doesn't have it any
+more, and the term that `simp` remembers has it. -/
+
+def both (a b : Nat) : Nat := a + b
+def universe_of (n : Nat) : Nat := n
+def hole_of (n : Nat) : Nat := n
+theorem both_congr {a a' b : Nat} (_ : a = a') (no : False) : both a b = both a' b := no.elim
+
+def another (e new : Expr) : MetaM Simp.Step := do
+  return .visit { expr := new, proof? := some (← mkSorry (← mkEq e new) false) }
+simproc_decl makes_a_universe (universe_of _) := fun e => do
+  let u ← mkFreshLevelMVar
+  another e (mkApp3 (mkConst ``at_u [u]) (mkConst ``PUnit [u]) e.appArg! (.lam `x (mkConst ``PUnit [u]) (.bvar 0) .default))
+simproc_decl makes_a_hole (hole_of _) := fun e => do
+  another e (mkApp3 (mkConst ``at_u [1]) (mkConst ``Nat) (← mkFreshExprMVar (mkConst ``Nat)) (.lam `x (mkConst ``Nat) (.bvar 0) .default))
+simproc_decl looks_at_both (both _ _) := fun e => do
+  let first := e.appFn!.appArg!
+  let known ← first.getAppFn.constLevels!.mapM fun
+    | .mvar u => return (← getMCtx).lDecls.contains u
+    | _ => return true
+  let holes ← (← getMVarsNoDelayed first).mapM fun m => return (← getMCtx).decls.contains m
+  logInfo m!"{first.getAppFn.constName!} beside {e.appArg!}: universes {known}, holes {holes}"
+  return .continue
+
+run_meta do
+  let congrs ← getSimpCongrTheorems
+  for (how, congrs) in [("nothing given up", congrs), ("given up", addSimpCongrTheoremEntry congrs (← mkSimpCongrTheorem ``both_congr 1000))] do
+    let s ← (← (← ({} : Simprocs).add ``makes_a_universe false).add ``makes_a_hole false).add ``looks_at_both true
+    for f in [``universe_of, ``hole_of] do
+      let e := mkApp2 (mkConst ``both) (mkApp (mkConst f) (mkNatLit 2)) (mkNatLit 3)
+      try
+        let new := (← Meta.simp e (← Simp.mkContext {} #[] congrs) #[s]).1.expr
+        logInfo m!"{f}, {how}: {new.appFn!.appArg!.getAppFn.constName!} beside {new.appArg!}"
+      catch ex => logInfo m!"{f}, {how}: {ex.toMessageData}"
+
+/-! The same of a universe that `simp` itself made for such a theorem, applied or given up: a program was handed it by the type of a binder of the
+theorem's, and gave back a term that names it. -/
+
+def first (n : Nat) : Nat := n
+theorem both_by.{u} {a a' b : Nat} (_ : ∀ _ : PUnit.{u}, a = a') : both a b = both a' b := by rename_i h; rw [h .unit]
+theorem both_by_no.{u} {a a' b : Nat} (_ : ∀ _ : PUnit.{u}, a = a') (no : False) : both a b = both a' b := no.elim
+simproc_decl gives_the_binder_s (first _) := fun e => do
+  let some (.cdecl (type := .const ``PUnit [u]) ..) := (← getLCtx).decls.toList.getLast?.join | return .continue
+  another e (mkApp3 (mkConst ``at_u [u]) (mkConst ``PUnit [u]) e.appArg! (.lam `x (mkConst ``PUnit [u]) (.bvar 0) .default))
+
+run_meta do
+  for thm in [``both_by, ``both_by_no] do
+    let congrs := addSimpCongrTheoremEntry (← getSimpCongrTheorems) (← mkSimpCongrTheorem thm 1000)
+    let s ← (← ({} : Simprocs).add ``gives_the_binder_s false).add ``looks_at_both true
+    let e := mkApp2 (mkConst ``both) (mkApp (mkConst ``first) (mkNatLit 2)) (mkNatLit 3)
+    try
+      let new := (← Meta.simp e (← Simp.mkContext {} #[] congrs) #[s]).1.expr
+      logInfo m!"{thm}: {new.appFn!.appArg!.getAppFn.constName!} beside {new.appArg!}"
+    catch ex => logInfo m!"{thm}: {ex.toMessageData}"

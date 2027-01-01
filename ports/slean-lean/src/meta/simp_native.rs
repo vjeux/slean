@@ -152,8 +152,8 @@ impl SimpSeed {
 }
 
 /// The engine leaves a `withNewMCtxDepth` ([`foreign::MCtxScope::leave`]).
-pub(super) fn leave_mctx_depth(ctx: &mut MetaCtx<'_>) {
-    foreign::MCtxScope::leave(ctx);
+pub(super) fn leave_mctx_depth(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
+    foreign::MCtxScope::leave(chk);
 }
 
 /// The entries a call under `diagnostics` recorded for `Simp.State.diag`'s counters, in order.
