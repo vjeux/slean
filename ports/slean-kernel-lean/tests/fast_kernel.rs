@@ -120,10 +120,36 @@ fn a_block_is_refused_for_what_stock_lean_refuses_it_for() {
 /// (Each of them proved `False` until Jan 1, 2027.)
 #[test]
 fn a_number_in_a_form_that_lean_never_makes_stands_for_no_other() {
+    let refused = |what: &str| format!("{what}: refused\n");
+    let names: String = (0..4).map(|i| refused(&format!("names {i}"))).collect();
+    let others = ["universe parameters", "a literal", "a literal by itself"].map(refused);
+    let asks = names.clone() + &others.concat() + "the usual one: accepted\n";
+    let modules = ["Forms", "IsTrue", "IsFalse", "Unchecked"];
+    both_say_of_stock_leans_modules(
+        "two_forms",
+        &modules,
+        &[("Asks", &asks), ("Beside", &names)],
+    );
+}
+
+/// spec 014 FR119: Lean goes by the word that stands beside a level and a term, and doesn't look for a universe parameter in one that says that it has none. Official Lean takes a
+/// theorem that's right only by that, and writes its module; and what its kernel refuses over that module slean's does, which puts the parameter's value in wherever the parameter is. So
+/// it refuses what names a constant that says something else of itself than its parts do. (Each of them proved `False` until Jan 1, 2027.)
+#[test]
+fn a_term_that_says_something_else_than_its_parts_is_refused() {
+    let refused: String = (0..4).map(|i| format!("{i}: refused\n")).collect();
+    let asks = refused + "the usual one: accepted\nwhat has none of them: accepted\n";
+    let modules = ["Words", "Lies", "Unchecked"];
+    both_say_of_stock_leans_modules("words", &modules, &[("Asks", &asks)]);
+}
+
+/// Official Lean writes the `modules` of `tests/data/<of>` in their order; of each file of `asks` over them official Lean and slean, by its files and its packs, say what stands beside it;
+/// and the `leanchecker` of both refuses the theorem that the last module, `Unchecked`, has without a check.
+fn both_say_of_stock_leans_modules(of: &str, modules: &[&str], asks: &[(&str, &str)]) {
     let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("slean-two-forms-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-{of}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a directory");
     let run = |toolchain: &std::path::Path, tool: &str, pack: &str, args: &[&str]| {
         let mut c = users_command(toolchain.join("bin").join(tool));
@@ -135,31 +161,24 @@ fn a_number_in_a_form_that_lean_never_makes_stands_for_no_other() {
         let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
         (out.status.success(), said)
     };
-    for module in ["Forms", "IsTrue", "IsFalse", "Unchecked", "Asks", "Beside"] {
-        let file = format!("{module}.lean");
-        let text = data("two_forms").join(&file);
-        std::fs::copy(text, dir.join(&file)).expect("the module");
-        if !["Asks", "Beside"].contains(&module) {
-            let made = run(
-                &stock,
-                "lean",
-                "0",
-                &["-o", &format!("{module}.olean"), &file],
-            );
-            assert_eq!(made, (true, String::new()), "{module}");
-        }
+    let file = |name: &str| {
+        let file = format!("{name}.lean");
+        std::fs::copy(data(of).join(&file), dir.join(&file)).expect("the file");
+        file
+    };
+    for module in modules {
+        let (olean, file) = (format!("{module}.olean"), file(module));
+        let made = run(&stock, "lean", "0", &["-o", &olean, &file]);
+        assert_eq!(made, (true, String::new()), "{module}");
     }
     let slean = lean
         .parent()
         .and_then(|bin| bin.parent())
         .expect("a toolchain");
-    let refused = |what: &str| format!("{what}: refused\n");
-    let names: String = (0..4).map(|i| refused(&format!("names {i}"))).collect();
-    let others = ["universe parameters", "a literal", "a literal by itself"].map(refused);
-    let asks = names.clone() + &others.concat() + "the usual one: accepted\n";
-    for (file, said) in [("Asks.lean", &asks), ("Beside.lean", &names)] {
+    for (name, said) in asks {
+        let file = file(name);
         for (toolchain, pack) in [(&*stock, "0"), (slean, "0"), (slean, "1")] {
-            let (ends_well, says) = run(toolchain, "lean", pack, &[file]);
+            let (ends_well, says) = run(toolchain, "lean", pack, &[&file]);
             assert!(
                 ends_well && says == *said,
                 "{file}, {}, {pack}: {says}",
