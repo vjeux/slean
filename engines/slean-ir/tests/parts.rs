@@ -286,6 +286,64 @@ extern "C" int again(int n) { try { return shared(n) + 1; } catch (int thrown) {
     }
 }
 
+/// What a file does before `main` is done in a program that has something which this file alone has, not for a constant or a function that others have as well. (Red first:
+/// each program with Lean's code had CaDiCaL's own tester within it and made its data as it began, for a constant of one byte.) And what makes a variable is there where the
+/// variable is, if they're in one group: the file that asks for it may have had the same group, which is gone.
+#[test]
+fn what_runs_first_goes_with_its_own_file() {
+    const FILE: &str = r#"
+#include <cstdio>
+template <int N> __attribute__((noinline)) int times(int n) { std::puts("times"); return n * N; }
+struct First { First() { std::puts("NAME's own"); } } first;
+extern "C" int NAME(int n) { return times<3>(n); }
+"#;
+    const MADE: &str = r#"
+__asm__(".pushsection .bss.made,\"awG\",%nobits,made,comdat\n.weak made\n.type made,%object\nmade: .zero 4\n.size made,4\n.popsection\n"
+        ".pushsection .init_array,\"awG\",%init_array,made,comdat\n.balign 8\n.quad NAME_makes_it\n.popsection\n");
+extern int made;
+void NAME_makes_it(void) { made += 42; }
+int NAME(int n) { return made + n; }
+"#;
+    let dir = Dir::new("first");
+    let nothing = "void nothing(void) {}\nvoid set_up_a_program(void) {}\n";
+    let mut files = vec![dir.object("nothing.c", nothing)];
+    for (text, name) in [
+        (FILE, "one"),
+        (FILE, "two"),
+        (MADE, "three"),
+        (MADE, "four"),
+    ] {
+        let end = if text == FILE { "cpp" } else { "c" };
+        files.push(dir.object(&format!("{name}.{end}"), &text.replace("NAME", name)));
+    }
+    let library = library(&dir, &files, &["one", "two", "three", "four"]).unwrap();
+    let says = |wanted: &[&str]| {
+        let object = taken(&dir, &library, wanted);
+        let calls = wanted
+            .iter()
+            .map(|w| format!("printf(\"%d\\n\", {w}(5)); "));
+        let main = format!(
+            "#include <stdio.h>\n{}int main(void) {{ {}return 0; }}\n",
+            wanted
+                .iter()
+                .map(|w| format!("int {w}(int);\n"))
+                .collect::<String>(),
+            calls.collect::<String>()
+        );
+        let (main, program) = (dir.object("main.c", &main), dir.file("program"));
+        run(Command::new("c++")
+            .args([&main, &object])
+            .arg("-o")
+            .arg(&program));
+        run(&mut Command::new(&program))
+    };
+    assert_eq!(says(&["two"]), "two's own\ntimes\n15\n");
+    assert_eq!(says(&["one"]), "one's own\ntimes\n15\n");
+    // (once: the second file's group is gone)
+    assert_eq!(says(&["four"]), "47\n");
+    assert_eq!(says(&["three", "four"]), "47\n47\n");
+}
+
 /// A file that is cut or has another byte somewhere is an error, and never another program.
 #[test]
 fn a_damaged_file_is_an_error() {

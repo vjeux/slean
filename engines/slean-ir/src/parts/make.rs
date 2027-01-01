@@ -117,7 +117,10 @@ pub(super) struct Symbol<'a> {
     pub size: u64,
     pub function: bool,
     pub local: bool,
+    /// Whether another file's goes before it, and nothing is lacking where nobody has it.
     pub weak: bool,
+    /// Whether other files may have the same one, as C++'s inline functions.
+    pub shared: bool,
 }
 
 impl Object<'_> {
@@ -145,6 +148,7 @@ impl Symbol<'_> {
             function: false,
             local: true,
             weak: false,
+            shared: false,
         }
     }
 }
@@ -711,7 +715,6 @@ impl<'a> Whole<'a> {
             }
         }
         for (object, its) in objects.iter().zip(numbers) {
-            let numbered = || its.iter().flatten().copied();
             let mut inits = Vec::new();
             for (section, part) in object.sections.iter().zip(its) {
                 if let (Some(section), Some(part)) = (section, part)
@@ -723,9 +726,20 @@ impl<'a> Whole<'a> {
                     }
                 }
             }
-            if !inits.is_empty() {
-                for part in numbered() {
-                    self.parts[part as usize].brings.extend(&inits);
+            if inits.is_empty() {
+                continue;
+            }
+            // (Not what several files have, a constant or an inline function of C++'s: whoever uses that has it in its own file, whose initializers are there
+            // then. And not the unwinder's, which is there for the function's sake.)
+            let shared = object.symbols.iter().filter(|s| s.shared);
+            let shared: FxSet<usize> = shared.filter_map(|s| s.section).collect();
+            for (i, (section, part)) in object.sections.iter().zip(its).enumerate() {
+                if let (Some(section), Some(part)) = (section, part)
+                    && !section.merges
+                    && !matches!(section.kind, Kind::Except | Kind::Functions)
+                    && !shared.contains(&i)
+                {
+                    self.parts[*part as usize].brings.extend(&inits);
                 }
             }
         }

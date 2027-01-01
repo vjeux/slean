@@ -47,7 +47,8 @@ const SYM_ABSOLUTE: u32 = 0xffff;
 const SYM_FUNCTION: u16 = 0x20;
 /// Of a weak name: it's the one that it says where nobody has it.
 const WEAK_EXTERN_SEARCH_ALIAS: u8 = 3;
-/// The selection of a section that goes with another one.
+/// The selection of a section that no other file has, and that of one that goes with another.
+const COMDAT_NODUPLICATES: u8 = 1;
 const COMDAT_ASSOCIATIVE: u8 = 5;
 
 /// The sections of a Windows program's parts, each with what it is. (A linker puts those of one name before the `$` together, by what follows it.)
@@ -211,6 +212,7 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8]) -> Result<Object<'a>, String>
     // (Several files can have a section by one name, of which a linker takes one. Here each file's is there, others mean the first by the name, and nobody
     // reaches the rest.)
     let (mut symbols, mut beside, mut weak) = (Vec::new(), Vec::new(), Vec::new());
+    let mut shared: FxSet<usize> = FxSet::default();
     let mut more = 0;
     for i in 0..entries {
         let at = table + entry * i;
@@ -255,18 +257,27 @@ pub(super) fn read<'a>(name: &str, data: &'a [u8]) -> Result<Object<'a>, String>
             function: sort == SYM_FUNCTION,
             local: ![SYM_CLASS_EXTERNAL, SYM_CLASS_WEAK_EXTERNAL].contains(&class) || section < 0,
             weak: class == SYM_CLASS_WEAK_EXTERNAL,
+            shared: false,
         });
-        // (what's said beside a section's own symbol)
+        // (what's said beside a section's own symbol: which of several files' a linker takes)
         let said = at + entry;
         let is_a_sections = class == SYM_CLASS_STATIC && value == 0 && more > 0;
-        if let Some(of) = of.filter(|_| is_a_sections)
-            && file.part(said + 14, 1)?[0] == COMDAT_ASSOCIATIVE
-        {
-            let number = usize::from(file.half(said + 12)?);
-            let high = if big { file.half(said + 16)?.into() } else { 0 };
-            let with = (high << 16 | number).checked_sub(1);
-            beside.push((with.ok_or("a section that goes with none")?, of));
+        let Some(of) = of.filter(|_| is_a_sections) else {
+            continue;
+        };
+        match file.part(said + 14, 1)?[0] {
+            0 | COMDAT_NODUPLICATES => {}
+            COMDAT_ASSOCIATIVE => {
+                let number = usize::from(file.half(said + 12)?);
+                let high = if big { file.half(said + 16)?.into() } else { 0 };
+                let with = (high << 16 | number).checked_sub(1);
+                beside.push((with.ok_or("a section that goes with none")?, of));
+            }
+            _ => drop(shared.insert(of)),
         }
+    }
+    for its in &mut symbols {
+        its.shared = !its.local && its.section.is_some_and(|s| shared.contains(&s));
     }
 
     // A weak name is another's place, unless somebody defines it: nothing's, where that one is a constant (0).
