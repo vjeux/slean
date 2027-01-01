@@ -544,8 +544,8 @@ fn splice(
     edited: &lean_types::List<lean_types::init::prelude::Syntax>,
     next: &mut Next<'_>,
 ) -> Result<Decided, String> {
-    use slean_lean::elab::command_linters::before_linters;
-    use slean_lean::elab::language::lean::main::{GivenBack, lint_again};
+    use slean_lean::reuse::beside::{GivenBack, lint_again};
+    use slean_lean::reuse::lints::before_linters;
     let started = std::time::Instant::now();
     let file_map = ctx.to_processing_context().to_input_context().file_map();
     let old_snap = a.old_snap.get();

@@ -1200,7 +1200,7 @@ pub fn finalize_build(
 
 // ----- The build entry points (`runFetchM`, `runBuild`, `checkNoBuild`).
 
-/// `IO.CancelToken.new` when the configuration fails fast (`BuildConfig.failFast`, byte 3).
+/// A cancellation token where the configuration fails fast (`BuildConfig.failFast`, byte 3).
 fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
     if cfg.ctor().expect("a BuildConfig").u8(3) != 0 {
         LOption::some(slean_init::system::init::system::cancel_token::new())

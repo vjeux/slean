@@ -112,22 +112,3 @@ pub fn without_answers(env: LeanEnvironment) -> LeanEnvironment {
         None => now,
     }
 }
-
-/// Whether no snapshot of `tree` says anything. This waits for its tasks.
-pub fn is_silent(tree: &lean_types::lean::language::basic::SnapshotTree) -> bool {
-    use lean_types::lean::language::basic::{
-        DiagnosticsApi as _, SnapshotApi as _, SnapshotTaskApi as _, SnapshotTreeApi as _,
-    };
-    use lean_types::lean::message::MessageLogApi as _;
-    use lean_types::lean::util::trace::TraceStateApi as _;
-    use slean_rt::containers::PersistentArrayExt;
-    let its = tree.element();
-    let log = its.diagnostics().msg_log();
-    let messages = [log.reported(), log.unreported()];
-    messages
-        .iter()
-        .all(|m| PersistentArrayExt::size(*m).is_zero())
-        && PersistentArrayExt::size(its.traces().traces()).is_zero()
-        && !its.is_fatal()
-        && tree.children().iter().all(|c| is_silent(c.task().get()))
-}

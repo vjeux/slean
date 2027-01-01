@@ -5,7 +5,7 @@ use lean_obj::Obj;
 use lean_types::init::system::promise::Promise;
 
 /// `IO.Promise.isResolved promise` (BaseIO): `IO.hasFinished promise.result?`.
-#[lean_obj::lean_export("IO.Promise.isResolved", erased = [0], world, boxed, reads = threads, red_arg(x1 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("IO.Promise.isResolved", erased = [0], world, boxed, reads = ended, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn is_resolved(promise: &Promise<Obj>) -> bool {
     let task = lean_types::externs::init::system::promise::result_q(promise);
     // `IO.TaskState.finished`

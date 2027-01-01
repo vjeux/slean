@@ -3256,6 +3256,7 @@ mod info_hole_paps {
 /// `getInfoTrees`'s `return s.trees` (its `_lam_0`).
 #[lean_obj::lean_export("Lean.Elab.getInfoTrees._redArg._lam_0")]
 pub fn get_info_trees_ret(to_pure: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    crate::env::raw_fields::looked_at_info_trees();
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     let trees = InfoState::from_obj(s).trees().clone().into_obj();
     lean_obj::closure::Closure::from_obj(to_pure).into_apply(vec![lean_obj::Obj::boxed(0), trees])

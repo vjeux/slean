@@ -103,7 +103,7 @@ fn end_of(child: Borrowed<'_>, waited: bool) -> Result<Option<u32>, c_int> {
 #[abi(frame)]
 pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
     // (how it ends is the process's own, whose start was told)
-    crate::observe::outside().known();
+    crate::observe::looks_outside().known();
     #[cfg(unix)]
     let code = crate::task::waiting(|| crate::os::wait_child(pid_of(child), true))
         .and_then(|s| s.map(exit_code).ok_or(libc::EIO));
@@ -118,7 +118,7 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
 /// `IO.Process.Child.tryWait`: `some` exit code once the child has exited, else `none`.
 #[abi(frame)]
 pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     #[cfg(unix)]
     let code = crate::os::wait_child(pid_of(child), false).map(|s| s.map(exit_code));
     #[cfg(windows)]

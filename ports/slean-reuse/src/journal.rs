@@ -3,8 +3,11 @@
 mod again;
 mod plain;
 
-pub(crate) use again::{Kernel, refused, replay};
-pub(crate) use plain::Plain;
+pub(crate) use again::{
+    Kernel, a_program_was_first, goes_by_the_kernel, has_branches, outlined, refused, replay,
+    replay_and_tell, run_own_code,
+};
+pub(crate) use plain::{Plain, moved, whole};
 
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;

@@ -1,6 +1,6 @@
 //! spec 043 FR41: steps done again, each by the function that did it. What they're read from is their plain form ([`super::plain`]).
 
-use super::plain::Whole;
+use super::plain::{Whole, has_own_code};
 use super::{Done, as_said};
 use crate::answers;
 use lean_obj::closure::Closure;
@@ -20,9 +20,12 @@ use lean_types::{List, Option as LOption, Prod};
 use slean_base::sync::Mutex;
 use slean_lean::data::vocab::declaration::get_names;
 use slean_lean::env::environment as env;
-use slean_lean::env::journal::{Event, Kind, made_of, realized_again};
+use slean_lean::env::journal::{
+    Event, Kind, between, is_a_programs, made_names, made_of, realized_again,
+};
 use slean_lean::reuse::kept::same;
-use slean_record::Noted;
+use slean_record::{Fp, Noted};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -36,6 +39,8 @@ pub(crate) enum Kernel {
     Checks,
     /// The same of what's worked out for a constant (`realizeConst`): Lean has some of it checked only when another environment takes it over.
     ChecksLater,
+    /// None: it's only compared with something.
+    Believes,
 }
 
 /// `on` after `steps`, in their plain form, those of a command that had read `of`, where that's known.
@@ -50,8 +55,32 @@ pub(crate) fn replay(
         kernel,
         waits: kernel != Kernel::ChecksBeside,
         of,
+        others: None,
     }
     .all(on, steps)
+}
+
+/// What isn't what it was where an old command's steps are done again on another environment, whatever comes of them ([`replay_and_tell`]).
+#[derive(Default)]
+pub(crate) struct Others {
+    /// The constants of which the kernel makes something else.
+    pub constants: Vec<Name>,
+    /// The tables that a step changes by code of the file's own. That isn't run: it's the code of before the edit, and what it calls may take other things by now.
+    pub tables: Vec<Fp>,
+}
+
+/// `on` after `steps`, believed, and what of it nobody can say. An error where one of them makes a constant that `on` has already: an edit has put another command before it.
+pub(crate) fn replay_and_tell(on: LeanEnvironment, steps: &Obj) -> Done<(LeanEnvironment, Others)> {
+    let again = Again {
+        whole: Whole::new(),
+        kernel: Kernel::Believes,
+        waits: true,
+        of: None,
+        others: Some(RefCell::default()),
+    };
+    let now = again.all(on, steps)?;
+    let others = again.others.map(RefCell::into_inner);
+    Ok((now, others.unwrap_or_default()))
 }
 
 struct Again {
@@ -61,6 +90,8 @@ struct Again {
     waits: bool,
     /// What the command had read, where that's known: whoever is given what it had worked out has read that, too.
     of: Option<Arc<Noted>>,
+    /// The constants that came out otherwise, for who wants to know ([`replay_and_tell`]); for anybody else that's an error.
+    others: Option<RefCell<Others>>,
 }
 
 /// Why something was refused that a task did again in this run.
@@ -102,6 +133,7 @@ impl Kernel {
         use lean_types::lean::declaration::DeclarationView;
         let is_axiom = matches!(decl.view(), DeclarationView::AxiomDecl { .. });
         match self {
+            Kernel::Believes => Ok(false),
             _ if is_axiom => Err("it adds an axiom".into()),
             Kernel::ChecksLater => Ok(did),
             Kernel::Checks | Kernel::ChecksBeside if !did => {
@@ -150,6 +182,13 @@ impl Again {
         let word = |i: usize| self.whole.of(said(i)?, &on);
         Ok(match kind {
             Kind::Write => {
+                if let Some(others) = &self.others
+                    && has_own_code(said(3)?, &on)
+                {
+                    let ext = env::ext_key(EnvExtension::<Obj>::cast_ref(&word(2)?));
+                    others.borrow_mut().tables.push(ext);
+                    return Ok(on);
+                }
                 let [ext, f, mode, decl] = [word(2)?, word(3)?, word(4)?, word(5)?];
                 let mode = AsyncMode::from_obj(mode);
                 let (decl, counts) = (Name::from_obj(decl), is_set(said(6)?));
@@ -166,6 +205,7 @@ impl Again {
             Kind::Declare => {
                 use lean_types::init::prelude::ExceptView;
                 let decl = Declaration::from_obj(word(2)?);
+                self.is_new(&on, get_names(decl.clone()).iter())?;
                 let (heartbeats, depth) = (limit(said(3)?)?, limit(said(4)?)?);
                 let checks = self.kernel.checks(is_set(said(5)?), &decl)?;
                 let token = LOption::<CancelToken>::none();
@@ -178,7 +218,10 @@ impl Again {
                 match made.view() {
                     ExceptView::Ok { a0 } => {
                         if !same(&made_of(a0, &decl), said(6)?) {
-                            return Err("the kernel makes something else of a type".into());
+                            let others = self.others.as_ref();
+                            let others =
+                                others.ok_or("the kernel makes something else of a type")?;
+                            others.borrow_mut().constants.extend(made_names(a0, &decl));
                         }
                         if checks && !at_once {
                             checks_beside(a0, &decl);
@@ -190,6 +233,7 @@ impl Again {
             }
             Kind::Async => {
                 let (name, exported) = (Name::from_obj(word(2)?), LOption::from_obj(word(4)?));
+                self.is_new(&on, std::iter::once(&name))?;
                 let kind = said(3)?.unbox().and_then(|k| u8::try_from(k).ok());
                 let kind = kind.filter(|k| *k <= ConstantKind::Recursor as u8);
                 let res = env::add_const_async(
@@ -214,11 +258,18 @@ impl Again {
             Kind::Realize => {
                 let names = [word(2)?, word(3)?].map(Name::from_obj);
                 let [for_const, name] = names;
+                if self.others.is_some() && run_own_code(said(4)?, &on)? {
+                    return Err("code of the file's own has worked something out".into());
+                }
+                let kernel = match self.kernel {
+                    Kernel::Believes => Kernel::Believes,
+                    _ => Kernel::ChecksLater,
+                };
                 let of = self.of.clone();
                 let again = Closure::from_fn_with([said(4)?.clone()], 3, move |held, args| {
                     let own = LeanEnvironment::cast_ref(&args[0]).clone();
                     // (a constant that isn't there is told by whoever looks for it)
-                    let made = replay(own.clone(), &held[0], Kernel::ChecksLater, of.clone());
+                    let made = replay(own.clone(), &held[0], kernel, of.clone());
                     let made = made.unwrap_or_else(|why| {
                         slean_lean::reuse::batch::log(&format!("nothing is worked out: {why}"));
                         own
@@ -230,7 +281,10 @@ impl Again {
                     }
                     made
                 });
-                realized_again(&on, &for_const, &name, said(4)?);
+                // (who compares has a table of his own of what's worked out, and it's none of the run's)
+                if self.others.is_none() {
+                    realized_again(&on, &for_const, &name, said(4)?);
+                }
                 let made = env::realize_const(on, for_const, name, again.into_obj());
                 made.map_err(as_said)?.fst().clone()
             }
@@ -269,6 +323,18 @@ impl Again {
             Kind::Otherwise => return Err("a step that nobody can do again".into()),
             Kind::Branch | Kind::Command => on,
         })
+    }
+
+    /// An error where `on` has one of these constants already that an old command made.
+    fn is_new<'a>(
+        &self,
+        on: &LeanEnvironment,
+        mut names: impl Iterator<Item = &'a Name>,
+    ) -> Done<()> {
+        match self.others.is_some() && names.any(|n| env::has_one_called(on, n)) {
+            true => Err("an old command's constant is there already".into()),
+            false => Ok(()),
+        }
     }
 
     /// Goes through the `events` of the branch `of` from the one with the number `from` on, before which it was as `at` says.
@@ -414,6 +480,65 @@ fn asks_the_kernel(steps: &Obj) -> Done<bool> {
     })
 }
 
+/// What the step says of what others can see of it at once: of an asynchronous constant's its signature; of a change of a table only which table that is (where something stands in the text is in a
+/// table as well). By this nobody knows what a step does, only whether it's likely that somebody has edited nothing but a proof.
+pub(crate) fn outlined(step: &Obj) -> Obj {
+    let is_a_signature = |event: &&Obj| {
+        let first = Words::cast_ref(event).get(0);
+        first.and_then(Event::numbered) == Some(Event::Signature)
+    };
+    let all = Words::cast_ref(step).as_slice();
+    let kept = match (all.first().and_then(Kind::numbered), all) {
+        (Some(Kind::Write), [kind, ext, ..]) => vec![kind.clone(), ext.clone()],
+        (Some(Kind::Async | Kind::Checked), [given @ .., events]) => {
+            let events = Words::cast_ref(events).iter().filter(is_a_signature);
+            let events = Words::from_vec(events.cloned().collect()).into_obj();
+            given.iter().cloned().chain([events]).collect()
+        }
+        _ => return step.clone(),
+    };
+    Words::from_vec(kept).into_obj()
+}
+
+/// Whether one of the steps from the list `was` to the list `now` made a branch, on which a task may still be at work.
+pub(crate) fn has_branches(was: &Obj, now: &Obj) -> bool {
+    let is = |(step, _): &(Words, Obj)| {
+        let kind = step.get(0).and_then(Kind::numbered);
+        matches!(kind, Some(Kind::Async | Kind::Checked))
+    };
+    between(was, now).is_none_or(|steps| steps.0.iter().any(is))
+}
+
+/// Whether the kernel made something of a declaration in one of `steps` that this doesn't say ([`made_of`]).
+pub(crate) fn goes_by_the_kernel(steps: &Obj) -> Done<bool> {
+    any_step(steps, &|kind, step| {
+        Ok(kind == Kind::Declare && step.get(5).and_then(Obj::unbox) != Some(0))
+    })
+}
+
+/// Whether one of `steps` has something worked out that a program's code has by now, in the file whose constants are in `env`. That's done once, by whoever asks first: Lean's own code makes the same of it
+/// whoever that is, a program's needn't.
+pub(crate) fn a_program_was_first(steps: &Obj, env: &LeanEnvironment) -> Done<bool> {
+    any_step(steps, &|kind, step| {
+        let word = |i: usize| step.get(i).filter(|_| kind == Kind::Realize);
+        let Some((for_const, name)) = word(2).zip(word(3)) else {
+            return Ok(false);
+        };
+        let whole = Whole::new();
+        let [for_const, name] =
+            [whole.of(for_const, env)?, whole.of(name, env)?].map(Name::from_obj);
+        Ok(is_a_programs(env, &for_const, &name))
+    })
+}
+
+/// Whether one of `steps` runs code of the file's own, whose constants are in `env`. They say which by its name: two that say the same can do different things.
+pub(crate) fn run_own_code(steps: &Obj, env: &LeanEnvironment) -> Done<bool> {
+    any_step(steps, &|kind, step| {
+        let f = step.get(3).filter(|_| kind == Kind::Write);
+        Ok(f.is_some_and(|f| has_own_code(f, env)))
+    })
+}
+
 /// The rest of a branch's `events` ([`Again::events`]), done by a task once the kernel's environment is there that the branch begins with.
 fn goes_on_beside(
     events: &Obj,
@@ -445,6 +570,7 @@ fn goes_on_beside(
             kernel: Kernel::ChecksBeside,
             waits: true,
             of: read.clone(),
+            others: None,
         };
         let done = again.events(&held[0], held[1].unbox().unwrap_or(0), at, &of);
         if let Err(why) = done {

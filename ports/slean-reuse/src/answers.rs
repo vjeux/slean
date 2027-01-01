@@ -10,10 +10,13 @@ use lean_types::lean::meta::basic::{
     SynthInstanceCacheEntry, SynthInstanceCacheEntryApi as _, SynthInstanceCacheKey,
 };
 use lean_types::prelude::*;
-use slean_lean::env::journal::answers::is_silent;
-use slean_lean::env::journal::answers::with_answer;
+use slean_lean::env::journal::answers::{question, told, with_answer};
 use slean_lean::meta::cache_keys::kept_in;
-use slean_rt::containers::PersistentHashMapExt as _;
+use slean_lean::reuse::beside::is_silent;
+use slean_lean::reuse::kept::same;
+use slean_record::Fp;
+use slean_rt::containers::{Key as _, PersistentHashMapExt as _};
+use std::collections::{HashMap, HashSet};
 
 /// `env`, in which the answer of `key` that says the same as `told` ([`told`]) is put back as of now ([`stamped`](slean_lean::meta::synth_instance::cache::stamped)): none where
 /// there's no such one.
@@ -26,8 +29,7 @@ pub(crate) fn put_back(
     let told = SynthInstanceCacheEntry::from_obj(told);
     let its = kept_in(&env).find(&key)?.clone();
     let is = |e: &&SynthInstanceCacheEntry| {
-        same_question(e, &told)
-            && slean_lean::reuse::kept::same(e.result_q().as_obj(), told.result_q().as_obj())
+        same_question(e, &told) && same(e.result_q().as_obj(), told.result_q().as_obj())
     };
     let there = its.iter().find(is)?.clone();
     let entry = stamped(&there, &env).unwrap_or(there);
@@ -67,6 +69,42 @@ pub(crate) fn told_in(env: &LeanEnvironment, entry: Obj) -> SynthInstanceCacheEn
         ))
         .with_base_const_gen(then(env.const_gen(), deps.base_const_gen()));
     entry.with_deps(deps)
+}
+
+/// The answers that `was` and `now` have otherwise, by [`question`]: what one has alone, or has another one for.
+pub(crate) fn answers_changed([was, now]: [&LeanEnvironment; 2]) -> HashSet<Fp> {
+    type Answers = lean_types::List<SynthInstanceCacheEntry>;
+    let of = |env: &LeanEnvironment| {
+        kept_in(env).foldl(
+            HashMap::new(),
+            |mut all: HashMap<Fp, Vec<(SynthInstanceCacheKey, Answers)>>, key, its| {
+                all.entry(question(key))
+                    .or_default()
+                    .push((key.clone(), its.clone()));
+                all
+            },
+        )
+    };
+    let same = |a: &(SynthInstanceCacheKey, Answers), b: &(SynthInstanceCacheKey, Answers)| {
+        let entries = |env, its: &Answers| its.iter().map(|e| told(env, e)).collect::<Vec<_>>();
+        a.1.as_obj().ptr_eq(b.1.as_obj())
+            || a.0.key_eq(&b.0) && {
+                let (was, now) = (entries(was, &a.1), entries(now, &b.1));
+                was.len() == now.len() && was.iter().zip(&now).all(|(a, b)| same(a, b))
+            }
+    };
+    let (all, mut others) = (of(was), of(now));
+    let mut changed: HashSet<Fp> = HashSet::new();
+    for (question, its) in all {
+        let there = others.remove(&question).unwrap_or_default();
+        let is_so =
+            its.len() == there.len() && its.iter().all(|a| there.iter().any(|b| same(a, b)));
+        if !is_so {
+            changed.insert(question);
+        }
+    }
+    changed.extend(others.into_keys());
+    changed
 }
 
 /// Whether what `realizeConst` answers says nothing: no message, no trace and no error, and neither does any of its tasks, for which this waits.
