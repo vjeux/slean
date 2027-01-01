@@ -255,17 +255,40 @@ fn eval_nat_app<F: MetaForm>(
 }
 
 /// `isOffset? e`: `a` and `k`, where `e` is `a + k`.
+///
+/// Lean's calls itself for each `+ k` and each `Nat.succ`, and takes the same heartbeats for each: an instance search whose goals get longer at
+/// each step, like `HasCoerce a (Top n.succ)` from `HasCoerce a (Bot n)`, ends by them.
 pub fn is_offset<F: MetaForm>(
     f: &mut F,
     e: F::Expr,
 ) -> Result<Option<(F::Expr, Natural)>, F::Error> {
+    let (mut at, mut sum, mut steps) = (e, None::<Natural>, 0);
+    let r = loop {
+        match less_than(f, at) {
+            Ok(Some((a, k))) => {
+                steps += 1;
+                sum = Some(match sum {
+                    Some(s) => s + k,
+                    None => k,
+                });
+                at = a;
+            }
+            Ok(None) => break Ok(sum.map(|k| (at, k))),
+            Err(e) => break Err(e),
+        }
+    };
+    f.charge(crate::beats::OFFSET * steps);
+    r
+}
+
+/// One step of [`is_offset`]: `a` and `k` where `e` is written `a + k`, or `1` where it's `Nat.succ a`.
+fn less_than<F: MetaForm>(f: &mut F, e: F::Expr) -> Result<Option<(F::Expr, Natural)>, F::Error> {
     let e = f.instantiate_if_mvar_app(e);
     let Some((h, args)) = nat_app(f, e) else {
         return Ok(None);
     };
     if h.op == NatOp::Succ {
-        let (a, k) = get_offset(f, args[0])?;
-        return Ok(Some((a, k + Natural::ONE)));
+        return Ok(Some((args[0], Natural::ONE)));
     }
     if h.op != NatOp::Add {
         return Ok(None);
@@ -277,16 +300,7 @@ pub fn is_offset<F: MetaForm>(
         }
     }
     let (a, b) = (args[h.arity - 2], args[h.arity - 1]);
-    let Some(b) = eval_nat(f, b)? else {
-        return Ok(None);
-    };
-    let (a, k) = get_offset(f, a)?;
-    Ok(Some((a, k + b)))
-}
-
-/// `getOffset e`
-fn get_offset<F: MetaForm>(f: &mut F, e: F::Expr) -> Result<(F::Expr, Natural), F::Error> {
-    Ok(is_offset(f, e)?.unwrap_or((e, Natural::ZERO)))
+    Ok(eval_nat(f, b)?.map(|b| (a, b)))
 }
 
 /// What the engine's constant `c` is of [`NAT_HEADS`].
