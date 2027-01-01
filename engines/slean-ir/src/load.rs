@@ -105,9 +105,15 @@ impl View for FileObj<'_> {
     fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R> {
         self.img.str(self.ptr).map(f).map_err(olean_err)
     }
-    fn mpz_limbs(self) -> Result<Vec<u64>> {
-        let n = self.img.nat(self.ptr).map_err(olean_err)?;
-        Ok(n.limbs().to_vec())
+    fn with_last_part<R>(self, f: impl FnOnce(slean_base::names::Part<'_>) -> R) -> Result<R> {
+        let last = |o| self.img.last_part(&o, f).map_err(olean_err);
+        self.obj().and_then(last)
+    }
+    fn name_hash(self) -> Result<Option<u64>> {
+        self.obj()?.scalar_u64(0).map(Some).map_err(olean_err)
+    }
+    fn number(self) -> Result<(bool, Vec<u64>)> {
+        self.obj()?.mpz_limbs().map_err(olean_err)
     }
     fn array(self) -> Result<Vec<Self>> {
         let it = self.img.array(self.ptr).map_err(olean_err)?;

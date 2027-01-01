@@ -49,7 +49,7 @@ use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::Cache;
 use slean_base::file;
 use slean_base::hash::table::FxHashMap;
-use slean_base::names::{self, Part};
+use slean_base::names::{self, Number, Part};
 use slean_base::sync::OnceLock;
 use slean_lean::elab::proof_cache::{
     Body, Keeper, Marks, Theorem, has_no_hits, is_disabled, is_served, read_only, writes_module,
@@ -161,10 +161,12 @@ const T_PROJ: u8 = 20;
 /// An object the elaboration shared with a term the environment holds (an entry's [`Source`]):
 /// the source, the path to the object in it, and the object's hash.
 const T_FOREIGN: u8 = 21;
+/// A name that holds another hash than its parts have: the one with these parts, and the hash.
+const T_NAME_HOLDING: u8 = 22;
 
 /// The entry format and the Lean release in every key and entry file: a cache directory shared
 /// with another release's slean never serves its entries.
-const MAGIC: &[u8] = b"slean-fr6-v8-lean-4.33.1\n";
+const MAGIC: &[u8] = b"slean-fr6-v9-lean-4.33.1\n";
 
 /// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
 /// each imported module, in the header's order, by its content where the pack holding it records
@@ -216,7 +218,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     let mut h = blake3::Hasher::new();
     h.update(b"modules\0");
     for n in slean_lean::env::environment::all_imported_module_names(env).iter() {
-        let key = lean_types::names::parts(n, slean_record::name_parts_fp);
+        let key = slean_record::keyed::name_fp(n);
         h.update(&key.to_le_bytes());
         match content.get(&lean_types::names::kept(n)) {
             Some(b) => {
@@ -358,18 +360,16 @@ impl Enc {
         id
     }
     fn nat(&mut self, n: &Nat) {
-        match n.to_u64() {
-            Some(v) => {
-                self.var(0);
-                self.var(v);
-            }
+        match n.parts() {
+            // (a scalar: the number itself)
             None => {
-                let limbs = n.limbs().unwrap_or(&[]).to_vec();
-                self.var(1);
+                self.var(0);
+                self.var(n.low_u64());
+            }
+            Some((below_zero, limbs)) => {
+                self.var(1 + u64::from(below_zero));
                 self.var(limbs.len() as u64);
-                for l in limbs {
-                    self.var(l);
-                }
+                limbs.iter().for_each(|l| self.var(*l));
             }
         }
     }
@@ -391,6 +391,14 @@ impl Enc {
                 self.nat(i);
             }
             _ => self.out.push(T_NAME_ANON),
+        }
+        // (`unsafe` code can make an object that holds another hash than its parts have: another name to Lean)
+        if !lean_types::names::is_as_made(n) {
+            let of_parts = self.next;
+            self.next += 1;
+            self.out.push(T_NAME_HOLDING);
+            self.var(of_parts.into());
+            self.var(n.hash());
         }
         self.done(n.obj())
     }
@@ -669,13 +677,13 @@ impl Dec<'_> {
     fn nat(&mut self) -> Option<Nat> {
         match self.var()? {
             0 => Some(Nat::from_u64(self.var()?)),
-            1 => {
+            form @ (1 | 2) => {
                 let n = self.var()? as usize;
                 let mut limbs = Vec::with_capacity(n);
                 for _ in 0..n {
                     limbs.push(self.var()?);
                 }
-                Some(Nat::from_limbs(&limbs))
+                Some(Nat::object_with(form == 2, &limbs))
             }
             _ => None,
         }
@@ -712,6 +720,10 @@ impl Dec<'_> {
             T_NAME_NUM => {
                 let p = self.name()?;
                 Name::num(p, self.nat()?).into_obj()
+            }
+            T_NAME_HOLDING => {
+                let of_parts = self.name()?;
+                lean_types::names::holding(of_parts, self.var()?).into_obj()
             }
             T_LVL_ZERO => Level::zero().into_obj(),
             T_LVL_SUCC => Level::succ(self.level()?).into_obj(),
@@ -1326,7 +1338,9 @@ impl Key {
     }
 }
 
+/// A name into a digest: its parts, and the hash that each object says (a wrong one makes another name to Lean).
 fn hash_name(h: &mut blake3::Hasher, n: &Name) {
+    h.update(&n.hash().to_le_bytes());
     match n.view() {
         NameView::Str { pre, str } => {
             hash_name(h, pre);
@@ -1336,8 +1350,7 @@ fn hash_name(h: &mut blake3::Hasher, n: &Name) {
         NameView::Num { pre, i } => {
             hash_name(h, pre);
             h.update(&[2]);
-            h.update(i.to_string().as_bytes());
-            h.update(&[0]);
+            hash_nat(h, i);
         }
         _ => {
             h.update(&[0]);
@@ -1580,16 +1593,16 @@ fn level_digest(l: &Level, memo: &mut FxHashMap<usize, [u8; 32]>) -> Option<[u8;
     Some(d)
 }
 
-/// A natural number into a digest (its decimal digits, length first).
+/// A natural number into a digest: as Lean has it, so that two that it tells apart are two.
 fn hash_nat(h: &mut blake3::Hasher, n: &Nat) {
-    match n.to_u64() {
-        Some(v) => {
+    match lean_types::names::number_of(n) {
+        Number::Word(v) => {
             h.update(&[0]);
             h.update(&v.to_le_bytes());
         }
-        None => {
+        Number::Text(text) => {
             h.update(&[1]);
-            hash_str(h, n.to_string().as_bytes());
+            hash_str(h, text.as_bytes());
         }
     }
 }

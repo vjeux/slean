@@ -2815,6 +2815,16 @@ impl Interp {
                     }
                 }
                 Op::PlaceMade => crate::places::made(),
+                Op::MadeAnew(prefix) => {
+                    if numbers::is_watched() {
+                        numbers::made_anew(self.arg(bp, *prefix) as Obj);
+                    }
+                }
+                Op::SetAnew(x) => {
+                    if numbers::is_watched() {
+                        numbers::set_anew(self.obj(bp, *x));
+                    }
+                }
                 Op::Set(x, i, y) => {
                     abi::lean_ctor_set(self.obj(bp, *x), *i, self.arg(bp, *y) as Obj)
                 }
@@ -2916,17 +2926,17 @@ impl Interp {
                     if numbers::is_watched() {
                         self.tell_look(o, *i, *x, false);
                     }
-                    crate::field_reads::field(o, *i, false, false) as u64
+                    crate::field_reads::field(o, *i, false, 0) as u64
                 }
-                Ex::ProjMoved(i, x, opened) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, *opened, true) as u64
+                Ex::ProjMoved(i, x, opened, moved) => {
+                    crate::field_reads::field(self.obj(bp, *x), *i, *opened, *moved) as u64
                 }
                 Ex::ProjOpened(i, x) => {
                     let o = self.obj(bp, *x);
                     if numbers::is_watched() {
                         self.tell_look(o, *i, *x, true);
                     }
-                    crate::field_reads::field(o, *i, true, false) as u64
+                    crate::field_reads::field(o, *i, true, 0) as u64
                 }
                 Ex::LetGo(i, x) => abi::lean_ctor_get(self.obj(bp, *x), *i) as u64,
                 Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
@@ -3049,27 +3059,38 @@ impl Interp {
     /// spec 043 FR38: whether the function that runs tells of the number that it sees of what the slot `x` has. (Not the form that a closure has of a function whose
     /// caller asks by himself.)
     fn tells_of(&self, x: u32) -> bool {
-        let st = self.st();
-        let running = st.frames.last().and_then(|f| self.slot(*f).ok());
-        let tells = |code: &Code| {
-            let how = code.tells_numbers.get_or_init(|| {
-                // (it runs, so it was read)
-                let its_own = code.body().ok().flatten().and_then(|b| b.its_own.as_ref());
-                numbers::How::of(&code.name, its_own, || self.env.is_look(&code.name))
-            });
-            how.tells_of(x + 1)
-        };
-        match running.map_or(numbers::Tells::No, |(code, _)| tells(code)) {
-            numbers::Tells::No => false,
-            numbers::Tells::Yes => true,
-            numbers::Tells::UnlessAsked => st.asked != st.frames.len(),
+        match self.how_it_tells(|how| how.tells_of(x + 1)) {
+            None | Some(numbers::Tells::No) => false,
+            Some(numbers::Tells::Yes) => true,
+            Some(numbers::Tells::UnlessAsked) => {
+                let st = self.st();
+                st.asked != st.frames.len()
+            }
         }
+    }
+
+    /// The same: `asks` of what the function tells that runs.
+    fn how_it_tells<R>(&self, asks: impl FnOnce(&numbers::How) -> R) -> Option<R> {
+        let (code, _) = self.slot(*self.st().frames.last()?).ok()?;
+        let how = code.tells_numbers.get_or_init(|| {
+            // (it runs, so it was read)
+            let its_own = code.body().ok().flatten().and_then(|b| b.its_own.as_ref());
+            numbers::How::of(&code.name, its_own, || self.env.is_look(&code.name))
+        });
+        Some(asks(how))
     }
 
     /// The same: it reads field `i` of `o`, which the slot `x` has; the one behind the last stands for what `o` has beside objects. `opened`: it may have lost some of its parts.
     fn tell_look(&self, o: Obj, i: u32, x: u32, opened: bool) {
         // SAFETY: a live constructor's object, and what's read of it is live.
-        if unsafe { numbers::may_be_a_maps(o, i) } && self.tells_of(x) {
+        let is = unsafe { numbers::may_be(o, i, opened) };
+        let tells = is.is_some_and(|is| match is {
+            numbers::Of::AMap => self.tells_of(x),
+            numbers::Of::Generator => {
+                self.how_it_tells(numbers::How::tells_of_generators) == Some(true)
+            }
+        });
+        if tells {
             match opened {
                 true => numbers::looks_into_opened(o, i),
                 false => numbers::looks_into(o),

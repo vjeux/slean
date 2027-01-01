@@ -6,10 +6,12 @@
 //! their values decoded into a small expression tree, and reports the combinators they call (the
 //! inventory a generator needs: the ports it calls).
 
+use slean_base::names::{ANONYMOUS_HASH, BIG_NUMBER_HASH};
 use slean_olean::decode::{DataValue, Decoder, TermSink};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_term::BinderInfo;
+use slean_term::hash::{lean_mix_hash, lean_string_hash};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -51,15 +53,15 @@ pub enum Node {
 /// Names and expressions of one module, as [`Decoder`] produces them.
 #[derive(Default)]
 pub struct Arena {
-    /// `(prefix, component)`; index 0 is the anonymous name.
-    names: Vec<(u32, String)>,
+    /// The prefix, the last component and Lean's hash of each; index 0 is the anonymous name.
+    names: Vec<(u32, String, u64)>,
     pub exprs: Vec<Node>,
 }
 
 impl Arena {
     pub(crate) fn new() -> Arena {
         Arena {
-            names: vec![(0, String::new())],
+            names: vec![(0, String::new(), ANONYMOUS_HASH)],
             exprs: Vec::new(),
         }
     }
@@ -68,12 +70,19 @@ impl Arena {
         let mut parts = Vec::new();
         let mut i = n;
         while i != 0 {
-            let (pre, s) = &self.names[i as usize];
+            let (pre, s, _) = &self.names[i as usize];
             parts.push(s.as_str());
             i = *pre;
         }
         parts.reverse();
         parts.join(".")
+    }
+
+    /// The name of `s`, whose hash is `of`, behind `pre`.
+    fn push_name(&mut self, pre: u32, s: String, of: u64) -> u32 {
+        let hash = lean_mix_hash(self.names[pre as usize].2, of);
+        self.names.push((pre, s, hash));
+        (self.names.len() - 1) as u32
     }
 
     fn push(&mut self, n: Node) -> u32 {
@@ -104,12 +113,13 @@ impl TermSink for Arena {
         0
     }
     fn name_str(&mut self, pre: u32, s: &str) -> u32 {
-        self.names.push((pre, s.to_string()));
-        (self.names.len() - 1) as u32
+        self.push_name(pre, s.to_string(), lean_string_hash(s))
     }
     fn name_num(&mut self, pre: u32, n: &slean_base::number::Natural) -> u32 {
-        self.names.push((pre, n.to_string()));
-        (self.names.len() - 1) as u32
+        self.push_name(pre, n.to_string(), n.to_u64().unwrap_or(BIG_NUMBER_HASH))
+    }
+    fn name_hash(&self, n: u32) -> u64 {
+        self.names[n as usize].2
     }
     fn level_zero(&mut self) {}
     fn level_succ(&mut self, _: ()) {}

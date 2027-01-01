@@ -130,7 +130,7 @@ impl Does {
             Op::Let(_, _, Ex::Fap(f, ..) | Ex::Const(f)) => does.calls.push(name_of(*f).clone()),
             Op::Let(_, _, Ex::Pap(f, _)) => does.closes.push(name_of(*f).clone()),
             Op::Let(_, _, Ex::Ap(..)) => does.applies = true,
-            Op::PlaceMade => does.makes_a_place = true,
+            Op::PlaceMade | Op::MadeAnew(_) | Op::SetAnew(_) => does.makes_a_place = true,
             _ => {}
         });
         does

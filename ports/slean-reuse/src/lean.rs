@@ -813,13 +813,14 @@ pub type QuotContext = (names::Name, u64);
 /// The quotation context that the name `n` is, if it's one.
 pub fn quot_context(n: &Name) -> Option<QuotContext> {
     use lean_types::init::prelude::NameView;
-    match n.view() {
-        NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
-            NameView::Num { pre, i } => i.to_u64().map(|i| (lean_types::names::kept(pre), i)),
-            _ => None,
-        },
-        _ => None,
-    }
+    let NameView::Str { pre, str } = n.view() else {
+        return None;
+    };
+    let (module, i) = lean_types::names::numbered(pre)?;
+    let context = (lean_types::names::kept(module), i);
+    // (that it's just the name that is made of the two again)
+    let is_so = str.as_bytes() == b"_hygCtx" && quot_context_name(&context.0, i) == *n;
+    is_so.then_some(context)
 }
 
 /// The name of the quotation context `i` of `module`.

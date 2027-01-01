@@ -26,20 +26,93 @@ use lean_obj::graph::{Node, Walk, node};
 use lean_obj::{Nat, Obj, Reads, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax,
+    Name, NameView, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax,
 };
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::declaration::Declaration;
+use lean_types::lean::elab::command::State;
 use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
 use slean_base::names::NameLit;
 use slean_init::core_data::init::meta::defs::syntax_get_trailing_tail_pos_q;
 use slean_record::{Fp, Read, keyed};
+use slean_rt::containers::TreeSetExt as _;
+use slean_rt::containers::name::quick_cmp;
 use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
+
+/// spec 043 FR38: the generators of names that a command begins with, of fresh ones and of auxiliary declarations', each with a prefix that's an object of its own; and the quotation contexts that the
+/// commands above it have taken. Another generator, one that an older command left somewhere or that a program has as a constant, has another object there, also where it says `_uniq` as well. So a look
+/// at the command's end tells whether it leaves the ones that it was given, however they came to where they are then.
+pub(crate) struct Given {
+    prefixes: [Name; 2],
+    contexts: TreeSet<Name>,
+}
+
+impl Given {
+    /// To the command being elaborated, which begins with `state`. It's told of a name by its form, `_uniq.557` or `_private.M.0.foo_1`; so where a program above has given a generator another prefix, a
+    /// number counts as one that shows from the start.
+    pub(crate) fn to(state: State) -> (State, Option<Given>) {
+        if !slean_record::active() {
+            return (state, None);
+        }
+        // (another object of the same name)
+        let own = |n: &Name| match n.view() {
+            NameView::Anonymous => n.clone(),
+            NameView::Str { pre, str } => Name::str(pre.clone(), str.clone()),
+            NameView::Num { pre, i } => Name::num(pre.clone(), i.clone()),
+        };
+        let prefixes = [
+            state.ngen().name_prefix(),
+            state.aux_decl_n_gen().name_prefix(),
+        ]
+        .map(own);
+        let private = crate::core::modifiers::mk_private_name(state.env(), Name::anonymous());
+        if prefixes[0] != *crate::env::core_m_ops::uniq() {
+            slean_record::a_number_shows();
+        }
+        if prefixes[1] != private {
+            slean_base::numbers::auxiliary_shows();
+        }
+        let given = Given {
+            contexts: state.used_quot_ctxts().clone(),
+            prefixes: prefixes.clone(),
+        };
+        let [fresh, auxiliary] = prefixes;
+        let fresh = state.ngen().clone().with_name_prefix(fresh);
+        let auxiliary = (state.aux_decl_n_gen().clone()).with_name_prefix(auxiliary);
+        let state = state.with_ngen(fresh).with_aux_decl_n_gen(auxiliary);
+        (state, Some(given))
+    }
+
+    /// What's told of the command at its end, where it leaves `state`: nobody knows from where another generator counts on, nor by what it is that it has taken some of the contexts away.
+    pub(crate) fn look_at(&self, state: &State) {
+        let left = [
+            state.ngen().name_prefix(),
+            state.aux_decl_n_gen().name_prefix(),
+        ];
+        let [fresh, auxiliary] = [0, 1].map(|i| left[i].as_obj().ptr_eq(self.prefixes[i].as_obj()));
+        if !fresh {
+            super::batch::log("a command leaves another generator of fresh names");
+            slean_record::a_number_shows();
+        }
+        if !auxiliary {
+            super::batch::log("a command leaves another generator of auxiliary names");
+            slean_base::numbers::auxiliary_shows();
+        }
+        let mut gone = false;
+        let taken = state.used_quot_ctxts();
+        (self.contexts).added_since(quick_cmp, taken, |_| gone = true);
+        if gone {
+            super::batch::log("a command takes quotation contexts away");
+            slean_record::record(Read::Volatile, 0);
+        }
+    }
+}
 
 /// How many objects of one that's given are looked through; what is larger may hold anything.
 const BUDGET: usize = 1_000_000;
@@ -386,8 +459,10 @@ struct Kept {
     text: bool,
     /// What the numbers of the command's fresh names begin with, where nobody has noted yet that one shows.
     own_from: Option<u64>,
-    /// One of them.
+    /// One of them, or the generator that has the next one.
     number: bool,
+    /// The generator that the file's own auxiliary declarations are counted with.
+    auxiliary: bool,
 }
 
 impl Default for Kept {
@@ -398,6 +473,7 @@ impl Default for Kept {
             text: false,
             own_from: slean_base::numbers::from(),
             number: false,
+            auxiliary: false,
         }
     }
 }
@@ -420,6 +496,10 @@ impl Kept {
         if self.number {
             super::batch::log("a command keeps a fresh name");
             slean_base::numbers::shows();
+        }
+        if self.auxiliary {
+            super::batch::log("a command keeps its generator of auxiliary names");
+            slean_base::numbers::auxiliary_shows();
         }
     }
 
@@ -524,6 +604,7 @@ fn kept_in(
                 kept.number |= kept
                     .own_from
                     .is_some_and(|first| lean_obj::numbers::is_numbered(&new, first));
+                kept.auxiliary |= lean_obj::numbers::is_auxiliary(&new);
                 kept.line |= raw_fields::is_message(&new);
                 kept.place |= raw_fields::is_tagged_format(&new);
                 let own = raw_fields::place_in_widget(&new)

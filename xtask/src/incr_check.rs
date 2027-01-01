@@ -33,7 +33,9 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] 
       reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
       that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
       did not; after `a byte` that it asked for more than a line of its own, and after `no byte` that it did not (FR35);
-      after `a number` that the number of one of its fresh names showed, and after `no number` that none did (FR38).
+      after `a number` that the number of one of its fresh names showed, and after `no number` that none did; after `an
+      auxiliary number` that one showed by which the file's own auxiliary declarations are counted, and after `no auxiliary
+      number` that none did (FR38).
       Such a file is elaborated twice: by the interpreter alone, and with each function compiled at its first call.
       --keep leaves the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
       A `-- incr-edits: with <args>` line gives each run of its scenario these besides.
@@ -242,6 +244,8 @@ enum Claimed {
     Byte,
     /// The number of one of its fresh names.
     Number,
+    /// A number by which the file's own auxiliary declarations are counted.
+    Auxiliary,
 }
 
 impl Claimed {
@@ -262,6 +266,7 @@ impl Claimed {
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
             Claimed::Byte => ["Byte", "Volatile"].contains(&read),
             Claimed::Number => read == "FreshIdBase",
+            Claimed::Auxiliary => read == "AuxNames",
         }
     }
 }
@@ -289,11 +294,13 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
                 ("no byte", ..) => (Claimed::Byte, false),
                 ("a number", ..) => (Claimed::Number, true),
                 ("no number", ..) => (Claimed::Number, false),
+                ("an auxiliary number", ..) => (Claimed::Auxiliary, true),
+                ("no auxiliary number", ..) => (Claimed::Auxiliary, false),
                 (_, Some(it), _) => (it, true),
                 (_, _, Some(it)) => (it, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place`, `a byte` or `a number`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place`, `a byte`, `a number` or `an auxiliary number`, not `{claim}`"
                     ));
                 }
             };
@@ -373,6 +380,7 @@ fn reads_pass_by(
                 Claimed::Place => "where something stands".to_string(),
                 Claimed::Byte => "more than a line of its own".to_string(),
                 Claimed::Number => "a fresh name's number".to_string(),
+                Claimed::Auxiliary => "an auxiliary declaration's number".to_string(),
             };
             wrong.push(format!(
                 "line {line}: its recording holds {} read of {what}",

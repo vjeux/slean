@@ -8,7 +8,10 @@ What has to hold, for every list of parts (`Raw`: a kind, one of four, and bytes
 
 * `read_from_the_front`, `read_from_the_back`: what's read first from either end is the first part, or the last, and what's left is as if the block had been made without it.
 * `a_block_says_its_parts`: so whoever reads a block to its end gets the parts that it was made of.
-* `one_block_for_one_name`: two names have the same block exactly where they have the same parts.
+* `one_block_for_one_name`: two names with the hashes that their parts make have the same block exactly where they have the same parts.
+* `a_block_is_its_hash_and_its_parts`: and whatever hash each has, as an object of Lean's can hold another one, they have the same block exactly where both are the same. That's when Lean takes the two
+  objects for one name.
+* `holding_another`: a name that's made of another one's block, with another hash, has the block of its parts with that hash.
 * `with_one_more`, `without_the_last`: a name that's made of another one's block, with a part behind it or without its last one, has the block that its parts make.
 * `a_number_goes_back`: a part that's a number is read as that number. Its bytes are as few as it needs, so it has one form.
 * A control: with one byte for a number where the largest one needs two, a text of 64 bytes would look like one of none (`Controls.too_narrow_is_wrong`).
@@ -27,6 +30,7 @@ Not here: that a text's bytes are a text (the code asks once more as it reads th
 | `raws` | `engines/slean-base/src/names.rs` `Name::raws` | `140641c9` |
 | `ofRaws` | `engines/slean-base/src/names.rs` `Name::of_raws` | `230d74ae` |
 | `with_one_more` | `engines/slean-base/src/names.rs` `Name::with` | `49334490` |
+| `holding_another` | `engines/slean-base/src/names.rs` `Name::holding` | `ce5cb528` |
 | `without_the_last` | `engines/slean-base/src/names.rs` `Name::prefix` | `fbc91c29` |
 | `block`, of parts that somebody else has | `engines/slean-base/src/names.rs` `Name::from_iter` | `df8338ee` |
 -/
@@ -294,17 +298,30 @@ theorem a_block_says_its_parts (hash : Nat) (parts : List Raw) (small : wide par
 /-- Lean's hash of a name: of its parts one after the other, `mix` being how one comes to those before it, and `none_` that of the name without a part. -/
 def hashOf (mix : Nat → Raw → Nat) (none_ : Nat) (parts : List Raw) : Nat := parts.foldl mix none_
 
-/-- Two names have the same block exactly where they have the same parts. -/
-theorem one_block_for_one_name (mix : Nat → Raw → Nat) (none_ : Nat) (a b : List Raw) (somea : a ≠ []) (someb : b ≠ [])
-    (smalla : wide a < 256) (smallb : wide b < 256) :
-    block (hashOf mix none_ a) a = block (hashOf mix none_ b) b ↔ a = b := by
-  refine ⟨fun h => ?_, fun h => h ▸ rfl⟩
+/-- The hash that a block has: its first eight bytes. -/
+theorem hash_of_a_block (hash : Nat) (parts : List Raw) (small : hash < 2 ^ 64) : number ((block hash parts).take 8) = hash := by
+  rw [block, List.take_left' (le_length 8 hash)]
+  exact number_le 8 hash small
+
+/-- Two names have the same block exactly where they have the same hash and the same parts. -/
+theorem a_block_is_its_hash_and_its_parts (ha hb : Nat) (a b : List Raw) (somea : a ≠ []) (someb : b ≠ [])
+    (smalla : wide a < 256) (smallb : wide b < 256) (wordsa : ha < 2 ^ 64) (wordsb : hb < 2 ^ 64) :
+    block ha a = block hb b ↔ ha = hb ∧ a = b := by
+  refine ⟨fun h => ⟨?_, ?_⟩, fun ⟨e, h⟩ => e ▸ h ▸ rfl⟩
+  · rw [← hash_of_a_block ha a wordsa, ← hash_of_a_block hb b wordsb, h]
   have e : of (wide a) a = of (wide b) b := by
     rw [← raws_of_a_block _ a smalla, ← raws_of_a_block _ b smallb, h]
   have w : wide a = wide b := congrArg Raws.wide e
   have n : a.length = b.length := by
     rw [← parts_left (wide a) (wide_pos a somea) a, e, w, parts_left (wide b) (wide_pos b someb) b]
   rw [← readAll_of (wide a) a (head_fits a), e, n, readAll_of (wide b) b (head_fits b)]
+
+/-- Two names that have the hashes of their parts have the same block exactly where they have the same parts. -/
+theorem one_block_for_one_name (mix : Nat → Raw → Nat) (none_ : Nat) (a b : List Raw) (somea : a ≠ []) (someb : b ≠ [])
+    (smalla : wide a < 256) (smallb : wide b < 256) (wordsa : hashOf mix none_ a < 2 ^ 64) (wordsb : hashOf mix none_ b < 2 ^ 64) :
+    block (hashOf mix none_ a) a = block (hashOf mix none_ b) b ↔ a = b := by
+  rw [a_block_is_its_hash_and_its_parts _ _ a b somea someb smalla smallb wordsa wordsb]
+  exact ⟨fun h => h.2, fun h => ⟨h ▸ rfl, h⟩⟩
 
 /-- The block with this hash of what a reader has, and of one part behind that. -/
 def ofRaws (hash : Nat) (its : Raws) (last : Option Raw) : List UInt8 :=
@@ -334,6 +351,12 @@ theorem with_one_more (mix : Nat → Raw → Nat) (none_ : Nat) (parts : List Ra
       block (hashOf mix none_ (parts ++ [r])) (parts ++ [r]) := by
   rw [raws_of_a_block _ _ small, ofRaws_is _ _ (wide_pos parts some_) _ _ (head_fits parts)]
   simp [hashOf]
+
+/-- A name made of another one's block, with the hash `other`. -/
+theorem holding_another (hash other : Nat) (parts : List Raw) (some_ : parts ≠ []) (small : wide parts < 256) :
+    ofRaws other (raws (block hash parts)) none = block other parts := by
+  rw [raws_of_a_block _ _ small, ofRaws_is _ _ (wide_pos parts some_) _ _ (head_fits parts)]
+  simp
 
 /-- The name without a part, which has no block, with one (`its` are no bytes, however wide). -/
 theorem with_the_first (mix : Nat → Raw → Nat) (none_ : Nat) (old : Nat) (pos : 0 < old) (r : Raw) :
@@ -403,7 +426,10 @@ end Controls
 #print axioms read_from_the_back
 #print axioms nothing_left
 #print axioms a_block_says_its_parts
+#print axioms hash_of_a_block
+#print axioms a_block_is_its_hash_and_its_parts
 #print axioms one_block_for_one_name
+#print axioms holding_another
 #print axioms with_one_more
 #print axioms with_the_first
 #print axioms without_the_last

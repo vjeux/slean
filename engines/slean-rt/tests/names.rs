@@ -325,3 +325,55 @@ fn a_fresh_name_is_found_among_a_maps_keys() {
     let last = [(mk(&[C::S("_uniq"), C::N(FIRST)], None), zero())];
     assert!(is_a_key(&makes[2].1([many, last.to_vec()].concat()), FIRST));
 }
+
+/// spec 043 FR38: the two generators of names are known by their form, too: that of fresh names by its prefix and the number that comes next, and that of the file's own auxiliary declarations by the
+/// module's private prefix. Another structure of two or three parts is none, nor is a generator below a declaration's name, which counts from 1 there, nor one whose number was there before.
+#[test]
+fn the_generators_are_known_by_their_form() {
+    use lean_obj::numbers::{has_number, is_a_key, is_auxiliary, is_numbered};
+    const FIRST: u64 = 500;
+    let made = |parts: &[Obj]| Obj::new_ctor_from(0, parts.to_vec(), &[]);
+    let name = |words: &[&str]| -> Obj {
+        let add = |n, word: &&str| match word.parse() {
+            Ok(k) => Name::num(n, Nat::from_u64(k)),
+            Err(_) => Name::str(n, LString::new(word)),
+        };
+        words.iter().fold(Name::anonymous(), add).into_obj()
+    };
+    let n = |k: u64| Nat::from_u64(k).into_obj();
+    let large = || Nat::from_limbs(&[1, 1]).into_obj();
+    for (prefix, k, is) in [
+        (name(&["_uniq"]), n(FIRST), true),
+        (name(&["_uniq"]), large(), true),
+        (name(&["foo", "_uniq"]), n(FIRST + 3), true),
+        (name(&["_uniq"]), n(FIRST - 1), false),
+        (name(&["foo"]), n(FIRST), false),
+        (name(&["_uniq", "3"]), n(FIRST), false),
+        (name(&["_uniq"]), name(&["a"]), false),
+        (n(3), n(FIRST), false),
+    ] {
+        let g = made(&[prefix, k]);
+        let all = [
+            is_numbered(&g, FIRST),
+            is_a_key(&g, FIRST),
+            has_number(&g, FIRST),
+        ];
+        assert_eq!(all, [is; 3], "{g:?}");
+    }
+    let parents = || n(0);
+    for (prefix, k, is) in [
+        (name(&["_private", "M", "0"]), n(1), true),
+        (name(&["_private", "A", "B", "0"]), large(), true),
+        (name(&["_private", "M", "0", "foo"]), n(1), false),
+        (name(&["_private", "M", "1"]), n(1), false),
+        (name(&["M", "0"]), n(1), false),
+        (name(&["foo"]), n(1), false),
+        (name(&["_private", "M", "0"]), name(&["a"]), false),
+    ] {
+        let g = made(&[prefix.clone(), k.clone(), parents()]);
+        assert_eq!(is_auxiliary(&g), is, "{g:?}");
+        // (with another number of parts it's something else)
+        assert!(!is_auxiliary(&made(&[prefix.clone(), k.clone()])));
+        assert!(!is_auxiliary(&made(&[prefix, k, parents(), parents()])));
+    }
+}

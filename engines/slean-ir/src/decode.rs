@@ -13,7 +13,7 @@ use slean_base::sync::OnceLock;
 use slean_olean::Ptr;
 
 use crate::types::*;
-use slean_base::names::Part;
+use slean_base::names::{Number, Part};
 
 /// A decoding error: the objects do not have the shape of the expected IR value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,12 +85,16 @@ pub trait View: Copy {
     fn with_last_part<R>(self, f: impl FnOnce(Part<'_>) -> R) -> Result<R> {
         last_part_by_fields(self, f)
     }
+    /// The hash that this `Name` object holds beside its parts ([`slean_base::names::Name::holding`]); `None` where its source has none, as a pack.
+    fn name_hash(self) -> Result<Option<u64>> {
+        Ok(None)
+    }
     /// Whether this is a `String` object holding `s`.
     fn str_eq(self, s: &str) -> bool {
         self.with_str(|x| x == s).unwrap_or(false)
     }
-    /// The limbs of a big `Nat` object (`LeanMPZ`).
-    fn mpz_limbs(self) -> Result<Vec<u64>>;
+    /// Whether the number that a big number object (`LeanMPZ`) is lies below zero, and its limbs, as the object has them.
+    fn number(self) -> Result<(bool, Vec<u64>)>;
     /// The elements of an `Array` object.
     fn array(self) -> Result<Vec<Self>>;
     /// The address of a heap object of the running process; `None` for scalars and for objects
@@ -106,10 +110,10 @@ pub(crate) fn last_part_by_fields<V: View, R>(o: V, f: impl FnOnce(Part<'_>) -> 
     match o.tag()? {
         1 => part.with_str(|s| f(Part::Str(s))),
         2 if part.is_scalar() => Ok(f(Part::Num(part.unbox() as u64))),
-        2 => match Nat::from_limbs(part.mpz_limbs()?) {
-            Nat::Small(n) => Ok(f(Part::Num(n))),
-            big => Ok(f(Part::Big(&big.to_decimal()))),
-        },
+        2 => {
+            let (below_zero, limbs) = part.number()?;
+            Ok(f(Number::of_object(below_zero, &limbs).part()))
+        }
         t => err(format!("invalid Name tag {t}")),
     }
 }
@@ -127,12 +131,6 @@ impl LiveObj {
         }
         // SAFETY: a live heap object.
         Ok(unsafe { (abi::lean_ptr_tag(self.0), abi::lean_is_persistent(self.0)) })
-    }
-
-    /// Whether it's a big number object, of a number below zero.
-    fn is_below_zero(self) -> bool {
-        // SAFETY: a live big number object, by its tag, whose words have the number's sign in their count.
-        self.tag() == Ok(abi::LeanMPZ) && unsafe { (*self.0.cast::<abi::mpz_object>()).m_size < 0 }
     }
 
     /// `f` over the bytes of a string object.
@@ -204,20 +202,23 @@ impl View for LiveObj {
         // (spec 010 FR84: a name that a program made can have a string that is no text)
         match self.tag()? {
             1 => self.field(1)?.with_string_bytes(|b| f(Part::of_bytes(b))),
-            // (nor is a number there always one that a file can have: `unsafe` code makes some below zero)
-            2 if self.field(1)?.is_below_zero() => {
-                let digits = Nat::from_limbs(self.field(1)?.mpz_limbs()?).to_decimal();
-                Ok(f(Part::Big(&format!("-{digits}"))))
-            }
             _ => last_part_by_fields(self, f),
         }
     }
-    fn mpz_limbs(self) -> Result<Vec<u64>> {
+    fn name_hash(self) -> Result<Option<u64>> {
+        // SAFETY: a live constructor object with two fields (`num_objs`), which a name is: eight bytes stand behind them.
+        let hash = |o: abi::Obj| unsafe { abi::lean_ctor_get_uint64(o, 16) };
+        Ok((self.num_objs()? == 2).then(|| hash(self.0)))
+    }
+    fn number(self) -> Result<(bool, Vec<u64>)> {
         if self.tag()? != abi::LeanMPZ {
             return err("expected a big number object");
         }
-        // SAFETY: a live GMP number object.
-        Ok(unsafe { abi::mpz_limbs(self.0) }.to_vec())
+        // SAFETY: a live big number object, whose words have the number's sign in their count.
+        unsafe {
+            let below_zero = (*self.0.cast::<abi::mpz_object>()).m_size < 0;
+            Ok((below_zero, abi::mpz_limbs(self.0).to_vec()))
+        }
     }
     fn array(self) -> Result<Vec<LiveObj>> {
         if self.tag()? != abi::LeanArray {
@@ -314,7 +315,13 @@ impl Decoder {
         let mut fresh_persistent = Vec::new();
         for &c in chain.iter().rev() {
             let keeper = c.keeper();
-            let made = || c.with_last_part(|part| name.with(part));
+            let made = || {
+                let of_parts = c.with_last_part(|part| name.with(part))?;
+                Ok(match c.name_hash()? {
+                    Some(hash) => of_parts.holding(hash),
+                    None => of_parts,
+                })
+            };
             // (all that a persistent name begins with is persistent, too, so what it shares with that lies there as well)
             name = match keeper {
                 Keeper::Process(_) => slean_base::mem::for_the_process(made),
@@ -346,7 +353,7 @@ impl Decoder {
         if o.is_scalar() {
             Ok(Nat::Small(o.unbox() as u64))
         } else {
-            Ok(Nat::from_limbs(o.mpz_limbs()?))
+            Ok(Nat::from_limbs(o.number()?.1))
         }
     }
 
@@ -869,9 +876,9 @@ mod decl_info_tests {
                 _ => err("not a string"),
             }
         }
-        fn mpz_limbs(self) -> Result<Vec<u64>> {
+        fn number(self) -> Result<(bool, Vec<u64>)> {
             match self.0 {
-                Fake::Big(limbs) => Ok(limbs.clone()),
+                Fake::Big(limbs) => Ok((false, limbs.clone())),
                 _ => err("not a number"),
             }
         }

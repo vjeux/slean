@@ -187,7 +187,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: whether anybody would hear of it, for a thread that works for the one that asks | `engines/slean-rt-core/src/observe.rs` `is_told_of` | `1bd53203` |
 | the same: a read of each field that's watched so | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the same: of the objects that hold what their structure is known by | `engines/slean-ir/src/field_reads.rs` `is_told_whole` | `838007e9` |
-| the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `ffbe145f` |
+| the same: which fields, all but those that commands alone are told of | `ports/slean-ir-capi/src/lib.rs` `watch_fields` | `81b1f81f` |
 | the same: `shareCommon'` | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonQuick::enter` | `1fb79b7a` |
 | the same: `shareCommon` with a state | `engines/slean-rt-core/src/sharecommon.rs` `ShareCommonFn::visit_ctor` | `16489b1f` |
 | the same: the comparison of two objects' words | `engines/slean-rt-core/src/sharecommon.rs` `Borrowed::sharecommon_eq` | `8efd7768` |

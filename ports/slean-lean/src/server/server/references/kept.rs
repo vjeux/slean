@@ -10,7 +10,7 @@ use crate::reuse::kept::same;
 use lean_obj::{LArray, LByteArray, Nat, Obj, Shared, Value};
 use lean_types::Prod;
 use lean_types::init::meta_types::NameGenerator;
-use lean_types::init::prelude::{Name, NameView, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::info_tree::types::{
     CustomInfo, Info, InfoState, InfoTree, InfoTreeView, InfoView,
 };
@@ -290,10 +290,8 @@ fn numbers_of(name: &Name, fresh: &NameGenerator) -> Option<Vec<u64>> {
     let mut numbers = Vec::new();
     let mut at = name;
     while at != fresh.name_prefix() {
-        let NameView::Num { pre, i } = at.view() else {
-            return None;
-        };
-        numbers.push(i.to_u64()?);
+        let (pre, number) = lean_types::names::numbered(at)?;
+        numbers.push(number);
         at = pre;
     }
     numbers.reverse();
