@@ -1295,9 +1295,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             crate::env::environment::eval_const_check(chk.ctx.env.clone(), opts, ty.clone(), c),
         );
         match r.view() {
-            ExceptView::Ok { a0 } if nat => Ok(slean_kernel::NativeValue::Nat(
-                lean_obj::Nat::cast_ref(a0).into(),
-            )),
+            ExceptView::Ok { a0 } if nat => {
+                let n = lean_obj::Nat::cast_ref(a0);
+                // (spec 014 FR78, as in the kernel: another number to Lean than the one that its digits say)
+                if n.form() != slean_base::number::NatForm::Leans {
+                    let why = "slean: unsupported: a number in a form that Lean never makes";
+                    return slean_meta_arena::error::throw(chk, Throw::Evaluation(why.into()));
+                }
+                Ok(slean_kernel::NativeValue::Nat(n.into()))
+            }
             ExceptView::Ok { a0 } => Ok(slean_kernel::NativeValue::Bool(a0.unbox() == Some(1))),
             ExceptView::Error { a0 } => {
                 slean_meta_arena::error::throw(chk, Throw::Evaluation(a0.as_str().to_string()))

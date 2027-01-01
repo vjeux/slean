@@ -1780,7 +1780,12 @@ fn eval_native(
     if v.unbox().is_none() && v.tag() != Some(MPZ_TAG) {
         return unexpected("Lean.reduceNat");
     }
-    Ok(NativeValue::Nat(lean_obj::Nat::cast_ref(v).into()))
+    // (`unsafe` code can give one that no store holds, spec 014 FR78: another number to Lean than the one that its digits say)
+    let n = lean_obj::Nat::cast_ref(v);
+    match crate::names::number(n) {
+        Ok(_) => Ok(NativeValue::Nat(n.into())),
+        Err(why) => Err(NativeError::Unavailable(why.reason().into())),
+    }
 }
 
 impl slean_kernel::EnvLoader for Loader<'_> {
