@@ -4,16 +4,17 @@
 #![allow(unsafe_code)]
 
 use crate::Beside;
-use crate::known::Worked;
+use crate::known::{Word, Worked};
 use crate::make::{Fault, Making, Rows};
 use crate::memory::{AT_ONCE, Memory, Parts, Rooms};
 use crate::plan::{EXPR, LEVEL, NAME, Plan, Seg};
 use crate::same::Two;
 use crate::words::Words;
+use lean_obj::Persistent;
 use slean_base::sync::Arc;
 use slean_os::late::{self, Answer};
-use slean_pack::format::Profile;
-use slean_pack::raw::{Error, Pack};
+use slean_pack::format::{Profile, Ref};
+use slean_pack::raw::{Error, Key, Pack};
 use slean_pack::terms::TermTables;
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed, Ordering::Release, Ordering::SeqCst};
@@ -31,6 +32,8 @@ pub struct Region {
     rooms: &'static Rooms,
     /// The pack's file, as a message names it.
     path: Box<str>,
+    /// Which pack it is.
+    key: Key,
 }
 
 fn regions() -> impl Iterator<Item = &'static Region> {
@@ -118,8 +121,8 @@ impl Region {
         let rows @ [names, levels, exprs] =
             [terms.n_names, terms.n_levels, terms.n_exprs].map(|n| n as usize);
         // (for the rows that wait while a word is worked out: an expression with its parts, a level with its, and a name with its prefixes; and where the texts are that
-        // the rows of some pages refer to)
-        let rooms = memory.rooms(3 * (exprs + levels) + names + AT_ONCE / 16);
+        // the rows of some pages refer to, two numbers for each: a value can have one in each of its words)
+        let rooms = memory.rooms(3 * (exprs + levels) + names + AT_ONCE / 4);
         let rooms = rooms.ok_or(no_room)?;
         let len = plan.size().next_multiple_of(page);
         let (off, slot, mut tables) = memory.take(len, Worked::size(rows)).ok_or(no_room)?;
@@ -139,6 +142,7 @@ impl Region {
             pages: off / page..(off + len) / page,
             rooms,
             path: path.to_string_lossy().into(),
+            key: pack.key(),
         }));
         slot.region.store(region, Release);
         // (whoever makes all that's left finds this one, or `late::goes_on` says no from now on)
@@ -159,6 +163,55 @@ impl Region {
         }))
     }
 
+    /// What a value of the file refers to, or an array of such: an object that's made when somebody reads it. `None`: it's to be made now, as nothing is left for later any
+    /// more, or the file's values have no place here, or it's a text, which has to be there before anybody has its address.
+    pub fn reference(&self, r: Ref) -> Result<Option<Persistent<lean_obj::Obj>>, Error> {
+        let plan = &self.rows.plan;
+        let at = match r {
+            Ref::Scalar(v) => return Ok(Persistent::of(&lean_obj::Obj::boxed(v as usize))),
+            Ref::Value(_) | Ref::Nat(_) if plan.values.is_none() => return Ok(None),
+            Ref::Value(v) | Ref::Nat(v) => Some(plan.value(v)?),
+            Ref::Name(n) => plan.name(n)?,
+            Ref::Level(l) => plan.level(l)?,
+            Ref::Expr(e) => Some(plan.expr(e)?),
+            Ref::Str(_) => return Ok(None),
+        };
+        let Some(at) = at else {
+            return Ok(Persistent::of(&lean_obj::Obj::boxed(0)));
+        };
+        Ok(late::goes_on().then(|| {
+            // SAFETY: as for [`Region::term`]'s: from the first time that somebody reads there it's an object of the region, whose count is 0 and which is never freed.
+            unsafe { Persistent::late((self.rows.base + at) as *mut lean_obj::ffi::lean_object) }
+        }))
+    }
+
+    /// Which pack the object at `addr` is of, or will be, and which of its rows. Nothing is made for that. `None`: no region has an object there that a row of a table has (a list of levels has none, nor
+    /// a literal's number or text).
+    pub fn row_at(addr: usize) -> Option<(Key, Ref)> {
+        let region = region_of(addr)?;
+        let plan = &region.rows.plan;
+        let of = || {
+            if let Some(id) = region.expr_at(addr) {
+                return Some(Ref::Expr(id));
+            }
+            if let Some(id) = region.name_at(addr) {
+                return Some(Ref::Name(id));
+            }
+            let off = addr - region.rows.base;
+            let within = |seg| {
+                let its = plan.stretch(seg);
+                its.contains(&off).then(|| off - its.start)
+            };
+            if let Some(at) = within(Seg::Levels) {
+                // fits: a row's number
+                return (at % LEVEL == 0).then_some(Ref::Level((at / LEVEL) as u32));
+            }
+            let (id, begins) = plan.values?.at(within(Seg::Values)?).ok()??;
+            (begins == within(Seg::Values)?).then_some(Ref::Value(id))
+        };
+        Some((region.key, of()?))
+    }
+
     /// Which constant the expression at `addr` is, by the row that it's made of: the tables of its file and the number of the constant's name there, or `Some(None)` if it's another expression. No
     /// page of it is made for that. `None` where that says nothing: it's no region's, or its row can't be read.
     pub fn constant_at(addr: usize) -> Option<Option<(&'static TermTables<'static>, u32)>> {
@@ -167,6 +220,51 @@ impl Region {
         // (whoever reads a damaged one is told so)
         let name = terms.constant(region.expr_at(addr)?).ok()?;
         Some(name.map(|name| (terms, name)))
+    }
+
+    /// `Expr.hash` of the expression whose object is at `addr`, or will be: no page is made for it. `waits` is the caller's room for the rows that wait while a word is worked out. `None`: it's no region's, or
+    /// no object can be made of it, and whoever reads it is told so.
+    pub(crate) fn expr_hash(addr: usize, waits: &mut Vec<u32>) -> Option<u32> {
+        let region = region_of(addr)?;
+        let id = region.expr_at(addr)?;
+        let word = match region.worked.exprs.get(id) {
+            Word::Is(word) => word,
+            Word::None => return None,
+            Word::Unknown => region.worked_out(waits, |making, stack| making.word(id, stack))??,
+        };
+        // (its lower half)
+        Some(word as u32)
+    }
+
+    /// `Name.hash` of the name whose object is at `addr`, or will be. `None` as [`Region::expr_hash`] says it.
+    pub(crate) fn name_hash(addr: usize, waits: &mut Vec<u32>) -> Option<u64> {
+        let region = region_of(addr)?;
+        let id = region.name_at(addr)?;
+        match region.worked.names.get(id) {
+            Word::Is(hash) => Some(hash),
+            Word::None => None,
+            Word::Unknown => region.worked_out(waits, |making, stack| making.name_hash(id, stack)),
+        }
+    }
+
+    /// What `f` works out of the rows in `waits`, which gets more room until it's enough. `None` where a row is damaged.
+    fn worked_out<T>(
+        &self,
+        waits: &mut Vec<u32>,
+        f: impl Fn(Making<'_, 'static>, &mut [u32]) -> Result<T, Fault>,
+    ) -> Option<T> {
+        // (so many are enough for any row: a room for pages has them, too)
+        let terms = &self.rows.plan.terms;
+        let most = 3 * (terms.n_exprs as usize + terms.n_levels as usize) + terms.n_names as usize;
+        loop {
+            match f(self.making(), waits) {
+                Ok(its) => return Some(its),
+                Err(Fault::Deep) if waits.len() < most => {
+                    waits.resize((4 * waits.len()).max(1024), 0);
+                }
+                Err(_) => return None,
+            }
+        }
     }
 
     /// Whose object is at `addr`, or will be: the region, and which of its expressions.
@@ -225,6 +323,20 @@ impl Region {
         let at = addr.checked_sub(self.rows.base + self.rows.plan.start(Seg::Exprs))?;
         let id = u32::try_from(at / EXPR).ok()?;
         (at % EXPR == 0 && id < self.rows.plan.terms.n_exprs).then_some(id)
+    }
+
+    /// Which name the object at `addr` is.
+    fn name_at(&self, addr: usize) -> Option<u32> {
+        let at = addr.checked_sub(self.rows.base + self.rows.plan.start(Seg::Names))?;
+        let id = u32::try_from(at / NAME).ok()?;
+        (at % NAME == 0 && id < self.rows.plan.terms.n_names).then_some(id)
+    }
+
+    fn making(&self) -> Making<'_, 'static> {
+        Making {
+            rows: &self.rows,
+            worked: &self.worked,
+        }
     }
 
     /// The pages of its objects, of its texts and of the mirror. No range that's opened at once goes over a border: whoever reads an object finds its texts and its numbers there.
@@ -327,11 +439,7 @@ impl Region {
             Some(first) => self.rows.make_numbers(first * page, bytes).map(|()| 0),
             None => {
                 let off = first * page;
-                let making = Making {
-                    rows: &self.rows,
-                    worked: &self.worked,
-                };
-                let made = making.make(off, bytes, numbers);
+                let made = self.making().make(off, bytes, numbers);
                 made.and_then(|()| self.rows.beside(off, len, page, numbers))
             }
         };
@@ -462,6 +570,8 @@ impl Region {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // (the runtime, whose functions count who has an object)
+    use slean_rt as _;
     use std::path::Path;
 
     /// The region of a pack of two of Lean's modules, for a process that a test has started for it.
@@ -469,34 +579,45 @@ mod tests {
         region_of_modules(dir, [["Init", "Prelude"], ["Init", "Core"]]).unwrap()
     }
 
+    /// The file of one of Lean's modules.
+    fn pack_of([a, b]: [&str; 2]) -> Pack {
+        let lib = slean_test_env::stock_lean().unwrap().join("lib/lean");
+        let olean = lib.join(a).join(b).with_extension("olean");
+        let image = slean_olean::image::Image::open_module(&olean).unwrap();
+        let name: slean_base::names::Name =
+            slean_base::names::printed(&format!("{a}.{b}")).collect();
+        let pack = slean_pack::adapter::module_pack(&name, &image, None, Vec::new()).unwrap();
+        Pack::of_bytes(pack).unwrap()
+    }
+
     fn region_of_modules<const N: usize>(
         dir: &Path,
         modules: [[&str; 2]; N],
     ) -> Option<&'static Region> {
+        let packs = modules.map(pack_of);
+        region_of(dir, &slean_pack::merge::package_of(packs).unwrap())
+    }
+
+    /// How large a page is to be, by whoever started this process ([`in_a_process`]).
+    fn pages_of() -> usize {
+        let pages = std::env::var("PAGES_OF").ok().and_then(|n| n.parse().ok());
+        pages.unwrap_or(4096).max(slean_os::page_size())
+    }
+
+    /// The region of the library's file `file`, which is written into the directory `dir`. `None`: it has none.
+    fn region_of(dir: &Path, file: &[u8]) -> Option<&'static Region> {
         std::fs::create_dir_all(dir).unwrap();
-        let lib = slean_test_env::stock_lean().unwrap().join("lib/lean");
-        let packs = modules.map(|[a, b]| {
-            let olean = lib.join(a).join(b).with_extension("olean");
-            let image = slean_olean::image::Image::open_module(&olean).unwrap();
-            let name: slean_base::names::Name =
-                slean_base::names::printed(&format!("{a}.{b}")).collect();
-            let pack = slean_pack::adapter::module_pack(&name, &image, None, Vec::new()).unwrap();
-            Pack::of_bytes(pack).unwrap()
-        });
         let path = dir.join(slean_pack::install::CORE);
-        std::fs::write(&path, slean_pack::merge::package_of(packs).unwrap()).unwrap();
-        let pack = slean_pack::install::open(&path).unwrap();
+        std::fs::write(&path, file).unwrap();
+        let pack = slean_pack::install::open(&path).ok()?;
         // (the test asks no other thread to read: no handler is needed)
         late::in_sleans_own_program();
         late::handled_by(late::Handler {
             in_place: || true,
             take_back: || (),
         });
-        let pages = std::env::var("PAGES_OF").ok().and_then(|n| n.parse().ok());
-        crate::memory::with_pages_of(pages.unwrap_or(4096).max(slean_os::page_size()));
-        let [_, _, nats, mdatas, _] = slean_pack::terms::TermTables::of(&pack)
-            .unwrap()
-            .side_counts();
+        crate::memory::with_pages_of(pages_of());
+        let [_, _, nats, mdatas, _] = slean_pack::terms::TermTables::of(&pack).ok()?.side_counts();
         let none = |n: u32| vec![1; n as usize].into_boxed_slice();
         let beside = || {
             Some(Beside {
@@ -650,6 +771,322 @@ mod tests {
     fn child_makes_the_rest() {
         // (the first page of each range among them)
         makes_all("rest", 64);
+    }
+
+    /// spec 017 FR72, FR83: each row's object is told by its address, and what lies within one is none; its hash is worked out of the rows, and it's what the object says of itself once it's made. Nothing is made
+    /// for either. And a value's object has the kind, the references and the scalars of its row.
+    #[test]
+    fn what_a_row_says_is_what_its_object_says() {
+        in_a_process("child_asks_the_rows");
+    }
+
+    #[test]
+    #[ignore = "what_a_row_says_is_what_its_object_says starts it"]
+    fn child_asks_the_rows() {
+        use lean_obj::Value as _;
+        use slean_pack::format::value_kind as kinds;
+        let (r, dir) = region_in("rows");
+        let (terms, values) = (&r.rows.plan.terms, r.rows.plan.values.expect("values"));
+        let at = |id| r.reference(id).unwrap().expect("nothing is made yet");
+        let addr = |id| at(id).get().addr();
+        let is = |id: Ref, size: usize| {
+            let its = addr(id);
+            if its & 1 == 1 {
+                return;
+            }
+            let row = |addr| Region::row_at(addr).map(|(key, row)| (key == r.key, row));
+            assert_eq!(row(its), Some((true, id)));
+            for within in (8..size).step_by(8) {
+                assert_eq!(row(its + within), None, "{id:?}, {within} bytes on");
+            }
+        };
+        let hash = |id| {
+            let mut hashes = crate::Hashes::default();
+            match id {
+                Ref::Expr(_) => hashes.expr(at(id).get()).map(u64::from),
+                _ => hashes.name(at(id).get()),
+            }
+        };
+        let exprs: Vec<_> = (0..terms.n_exprs).map(|id| hash(Ref::Expr(id))).collect();
+        let names: Vec<_> = (1..terms.n_names).map(|id| hash(Ref::Name(id))).collect();
+        (0..terms.n_exprs).for_each(|id| is(Ref::Expr(id), EXPR));
+        (0..terms.n_names).for_each(|id| is(Ref::Name(id), NAME));
+        (0..terms.n_levels).for_each(|id| is(Ref::Level(id), LEVEL));
+        (0..values.len())
+            .for_each(|id| is(Ref::Value(id), values.get(id).unwrap().object_length()));
+        assert!(exprs.len() > 10_000 && names.len() > 1000 && values.len() > 1000);
+        assert_eq!(crate::made(), 0, "nobody has looked");
+
+        late::no_more();
+        // SAFETY: an object of a region, all of which was made.
+        let object = |addr: usize| unsafe {
+            lean_obj::ffi::from_raw::<lean_obj::Obj>(addr as *mut lean_obj::ffi::lean_object)
+        };
+        let addr_of =
+            |seg, each, id: u32| r.rows.base + r.rows.plan.start(seg) + each * id as usize;
+        let word = |o: &lean_obj::Obj| o.ctor().expect("a term").u64(0);
+        for (id, hash) in (0..).zip(exprs) {
+            let its = object(addr_of(Seg::Exprs, EXPR, id));
+            assert_eq!(
+                hash,
+                Some(word(&its) & u64::from(u32::MAX)),
+                "expression {id}"
+            );
+        }
+        for (id, hash) in (1..).zip(names) {
+            let its = object(addr_of(Seg::Names, NAME, id));
+            assert_eq!(hash, Some(word(&its)), "name {id}");
+        }
+        let mut seen = [0; 2];
+        for id in 0..values.len() {
+            let (row, its) = (
+                values.get(id).unwrap(),
+                object(r.rows.base + r.rows.plan.value(id).unwrap()),
+            );
+            let fields = match row.kind {
+                kinds::CTOR => {
+                    let c = its.ctor().expect("a constructor's");
+                    let scalars: Vec<u8> = (0..c.scalar_size()).map(|i| c.u8(i)).collect();
+                    assert_eq!(c.tag(), row.tag, "value {id}");
+                    assert!(
+                        scalars.starts_with(row.scalars) && scalars.len() < row.scalars.len() + 8
+                    );
+                    seen[0] += 1;
+                    c.fields()
+                }
+                kinds::ARRAY => {
+                    seen[1] += 1;
+                    let its = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&its);
+                    assert_eq!(its.len(), row.len(), "value {id}");
+                    continue;
+                }
+                _ => continue,
+            };
+            let places = row.fields().map(|to| match to.unwrap() {
+                Ref::Str(s) => r.rows.base + r.rows.plan.string(s).unwrap(),
+                Ref::Scalar(v) => 2 * v as usize + 1,
+                Ref::Value(v) | Ref::Nat(v) => r.rows.base + r.rows.plan.value(v).unwrap(),
+                Ref::Expr(e) => addr_of(Seg::Exprs, EXPR, e),
+                Ref::Name(n) => r
+                    .rows
+                    .plan
+                    .name(n)
+                    .unwrap()
+                    .map_or(1, |at| r.rows.base + at),
+                Ref::Level(l) => r
+                    .rows
+                    .plan
+                    .level(l)
+                    .unwrap()
+                    .map_or(1, |at| r.rows.base + at),
+            });
+            let places: Vec<usize> = places.collect();
+            let its: Vec<usize> = fields.iter().map(lean_obj::Obj::addr).collect();
+            assert_eq!(its, places, "value {id}");
+        }
+        assert!(seen.iter().all(|n| *n > 100), "{seen:?}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// spec 017 FR72: a number is the one that an import makes, whatever digits its row has, so also where somebody has made the file up: zeros above the others are no part of it, and 0 isn't
+    /// below 0. So whoever compares two by their digits is told the same by both.
+    #[test]
+    fn a_number_is_the_one_that_an_import_makes() {
+        in_a_process("child_reads_numbers");
+    }
+
+    #[test]
+    #[ignore = "a_number_is_the_one_that_an_import_makes starts it"]
+    fn child_reads_numbers() {
+        use slean_base::number::{Integer, Natural};
+        use slean_pack::format::value_kind;
+        let long = [vec![5; 700], vec![0; 700]];
+        let digits: [&[u64]; 12] = [
+            &[],
+            &[0],
+            &[0, 0],
+            &[7],
+            &[7, 0],
+            &[7, 0, 0],
+            &[0, 7],
+            &[0, 7, 0],
+            &[1 << 63],
+            &[u64::MAX, 1],
+            &long[0],
+            &long.concat(),
+        ];
+        let numbers: Vec<_> = (0..)
+            .step_by(10)
+            .zip(digits.iter().flat_map(|its| [(false, its), (true, its)]))
+            .collect();
+        let bytes = |its: &[u64]| its.iter().flat_map(|d| d.to_le_bytes()).collect();
+        let mut left = numbers.iter().peekable();
+        let pack = pack_of(["Init", "Core"]);
+        let file = slean_pack::form::changed::with_values(&pack, |row, one| {
+            if let Some((_, (sign, its))) = left.next_if(|(at, _)| *at == row) {
+                *one = (value_kind::NAT, u8::from(*sign), Vec::new(), bytes(its));
+            }
+        });
+        let dir = std::env::temp_dir().join(format!("slean-late-numbers-{}", std::process::id()));
+        let r = region_of(&dir, &file.unwrap()).unwrap();
+        late::no_more();
+        for (row, (sign, its)) in numbers {
+            let number = Integer::new(sign, Natural::from_limbs(its.to_vec()));
+            let import = lean_obj::Nat::imported_object(&number);
+            // SAFETY: two numbers' objects: a header, how many digits there are, where these lie, and the digits.
+            let of = |o: usize| unsafe {
+                let [head, n, at] = *(o as *const [u64; 3]);
+                let digits = core::slice::from_raw_parts(at as *const u64, n as u32 as usize);
+                // (who has it is another matter)
+                (head >> 32, n, digits.to_vec())
+            };
+            let here = r.rows.base + r.rows.plan.value(row).unwrap();
+            let o: &lean_obj::Obj = lean_obj::Value::as_obj(&import);
+            assert_eq!(of(here), of(o.addr()), "{sign} {} digits", its.len());
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// spec 017 FR83: what's in a part of a region follows from the file and from where the part lies, whoever asks for which part first: each word by itself is the one that's there where all is made
+    /// at once, also where nothing but the end of an object lies in the part, its scalars or a number's digits. And whoever asks for each word by itself is told of the same texts and numbers that
+    /// these refer to.
+    #[test]
+    fn a_word_by_itself_is_the_one_that_all_have() {
+        in_a_process("child_makes_word_by_word");
+    }
+
+    #[test]
+    #[ignore = "a_word_by_itself_is_the_one_that_all_have starts it"]
+    fn child_makes_word_by_word() {
+        let (size, mut numbers) = (slean_os::page_size(), vec![0; 1 << 22]);
+        let mut is_right = |r: &Region, of: &str| {
+            let (making, all) = (r.making(), r.rows.plan.size());
+            let mut pages = [(); 2].map(|()| std::collections::BTreeSet::new());
+            let mut beside = |off, len, which: usize| {
+                let n = r.rows.beside(off, len, size, &mut numbers).unwrap();
+                pages[which].extend(numbers[..n].chunks_exact(2).map(|its| [its[0], its[1]]));
+            };
+            let mut words = vec![[0; 8]; all / 8];
+            let mut stack = vec![0; 1 << 16];
+            // (the last one first: of what it's made of nobody has made anything)
+            for (k, word) in words.iter_mut().enumerate().rev() {
+                making.make(8 * k, word, &mut stack).unwrap();
+                beside(8 * k, 8, 0);
+            }
+            let mut whole = vec![0; all];
+            making.make(0, &mut whole, &mut stack).unwrap();
+            beside(0, all, 1);
+            let other = (0..)
+                .zip(words.iter().zip(whole.as_chunks::<8>().0))
+                .find(|(_, (word, all))| word != all);
+            assert_eq!(other, None, "{of}: the word with this number");
+            assert!(pages[0] == pages[1], "{of}: what's beside it");
+            all
+        };
+        let dir = std::env::temp_dir().join(format!("slean-late-words-{}", std::process::id()));
+        for rows in 1..=48 {
+            let r = region_of(&dir.join(rows.to_string()), &values_of_all_kinds(rows)).unwrap();
+            assert_eq!(r.rows.plan.values.unwrap().len(), rows);
+            is_right(r, &format!("{rows} values"));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+        let (r, dir) = region_in("words");
+        assert!(is_right(r, "two modules") > 1 << 20);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The file of `rows` values, each with other references, and words of scalars behind them or a number's digits.
+    fn values_of_all_kinds(rows: u32) -> Vec<u8> {
+        use slean_pack::format::{Ref, value_kind as kinds};
+        let value = |row: u32| {
+            let refs = (0..row % 35).map(|k| Ref::Scalar(u64::from(row + 100 * k)));
+            let words = vec![u64::from(row) + 1; row as usize % 4 + 1];
+            let bytes = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            match row % 5 {
+                1 => (kinds::NAT, (row % 2) as u8, Vec::new(), bytes),
+                2 => (kinds::ARRAY, 0, refs.collect(), Vec::new()),
+                _ => (kinds::CTOR, 0, refs.collect(), bytes),
+            }
+        };
+        let by_hand = slean_pack::form::changed::ByHand {
+            values: (0..rows).map(value).collect(),
+            ..Default::default()
+        };
+        by_hand.file(|_| ()).unwrap().0
+    }
+
+    /// spec 017 FR83: a file whose rows somebody has changed, its checksums right again, is refused, or each part of its region is made or an error. Nothing panics: in a handler that would end the
+    /// process with no word of the file. And what one part has is what all others say of it.
+    #[test]
+    fn whatever_a_file_says_its_pages_are_made_or_an_error() {
+        in_a_process("child_makes_pages_of_damaged_files");
+    }
+
+    #[test]
+    #[ignore = "whatever_a_file_says_its_pages_are_made_or_an_error starts it"]
+    fn child_makes_pages_of_damaged_files() {
+        use slean_pack::form::changed::Apart;
+        let dir = std::env::temp_dir().join(format!("slean-late-damaged-{}", std::process::id()));
+        let small = slean_pack::merge::package_of([pack_of(["Init", "Coe"])]).unwrap();
+        let files = [small, values_of_all_kinds(300)].map(|file| Apart::of(&file).unwrap());
+        let (mut stack, mut numbers) = (vec![0; 1 << 16], vec![0; 1 << 20]);
+        // (how many files have a region, and of how many parts of these there's an error)
+        let (mut opened, mut errors, mut parts) = (0, 0, 0);
+        for case in 0..200 {
+            // (others with each size of a page)
+            let random = &mut slean_base::random::Random::of_case(pages_of() as u64, case);
+            let mut file = files[case as usize % 2].clone();
+            for _ in 0..1 + random.below(3) {
+                let pieces = file.pieces.len();
+                let piece = &mut file.pieces[random.below(pieces)];
+                if !piece.is_empty() {
+                    let at = random.below(piece.len());
+                    piece[at] = match random.chance(1, 2) {
+                        true => piece[at] ^ 1 << random.below(8),
+                        false => random.bits() as u8,
+                    };
+                }
+            }
+            if !random.chance(1, 8) {
+                file.values_begin_again();
+            }
+            let Some(r) = region_of(&dir.join(case.to_string()), &file.file()) else {
+                continue;
+            };
+            opened += 1;
+            let (making, all) = (r.making(), r.rows.plan.size());
+            let page = r.memory.page();
+            let whole: Vec<_> = (0..all.div_ceil(page))
+                .map(|k| {
+                    let mut bytes = vec![0; page];
+                    let made = making.make(k * page, &mut bytes, &mut stack);
+                    parts += 1;
+                    errors += usize::from(made.is_err());
+                    let _ = r.rows.beside(k * page, page, page, &mut numbers);
+                    made.is_ok().then_some(bytes)
+                })
+                .collect();
+            for _ in 0..200 {
+                let word = random.below(all / 8);
+                let words = (1 + random.below(40)).min(all / 8 - word);
+                let (off, mut bytes) = (8 * word, vec![0; 8 * words]);
+                let made = making.make(off, &mut bytes, &mut stack);
+                let _ = r.rows.beside(off, bytes.len(), page, &mut numbers);
+                if made.is_err() {
+                    continue;
+                }
+                for (k, its) in bytes.chunks(8).enumerate() {
+                    let at = off + 8 * k;
+                    if let Some(whole) = &whole[at / page] {
+                        let there = &whole[at % page..at % page + 8];
+                        assert_eq!(its, there, "case {case}, the word at {at}");
+                    }
+                }
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+        println!("{opened} of 200 files, {parts} pages of theirs, {errors} an error");
+        assert!(opened > 100 && errors > 50 && parts - errors > 50);
     }
 
     /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are.

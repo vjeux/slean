@@ -62,6 +62,7 @@ structure Known where
   shapes : List Shape
   textBegins : List Nat
   levelBegins : List Nat
+  valueBegins : List Nat
   constFirsts : List Nat
   codeFirsts : List Nat
   modules : List (List Nat)
@@ -83,14 +84,15 @@ def openFront (file front : Bytes) : Out Known := do
   let shapes ← slots.array front 6 8 >>= rowsOf 24 shapeRow
   let texts ← slots.array front 2 1 >>= rowsOf 4 wordRow
   let levels ← slots.array front 2 3 >>= rowsOf 4 wordRow
-  let _ ← when (beginsRight (tables.getD 1 noRows).pieces texts && beginsRight (tables.getD 3 noRows).pieces levels)
+  let values ← slots.array front 2 8 >>= rowsOf 4 wordRow
+  let _ ← when (beginsRight (tables.getD 1 noRows).pieces texts && beginsRight (tables.getD 3 noRows).pieces levels && beginsRight (tables.getD 8 noRows).pieces values)
   let consts ← slots.array front 5 12 >>= rowsOf 4 wordRow
   let codes ← slots.array front 5 13 >>= rowsOf 4 wordRow
   let _ ← when (consts.length = (tables.getD 12 noRows).pieces ∧ codes.length = (tables.getD 13 noRows).pieces)
   let modules ← slots.array front 3 0 >>= rowsOf 96 moduleRow
   let last ← modulesLoop (tables.getD 10 noRows).n 0 modules
   let _ ← when (last = (tables.getD 10 noRows).n)
-  ok ⟨rows, begins, tables, shapes, texts, levels, consts, codes, modules, (slots 9 0).2, match slots.array front 4 0 >>= rowsOf 8 pairRow with
+  ok ⟨rows, begins, tables, shapes, texts, levels, values, consts, codes, modules, (slots 9 0).2, match slots.array front 4 0 >>= rowsOf 8 pairRow with
     | ok l => l
     | _ => []⟩
 
@@ -111,7 +113,7 @@ def Known.opened (k : Known) (hash : Bytes → Bytes) (file : Bytes) (room : Nat
     let p ← idx k.rows c
     let from_ ← beginOf k.begins k.rows c
     pieceOf hash file p from_ ((List.range (roomFor p).2).map fun i => (room c).getD i 0)
-  begins := fun t => if t = 1 then k.textBegins else k.levelBegins
+  begins := fun t => if t = 1 then k.textBegins else if t = 3 then k.levelBegins else k.valueBegins
   firsts := fun t => if t = 12 then k.constFirsts else k.codeFirsts
   shapes := k.shapes
   makers := k.makers
@@ -242,6 +244,8 @@ structure Known.Right (k : Known) (file : Bytes) : Prop where
   shapes : ∀ s ∈ k.shapes, s.kinds.length = 16
   texts : beginsRight (k.tables.getD 1 noRows).pieces k.textBegins = true
   levels : beginsRight (k.tables.getD 3 noRows).pieces k.levelBegins = true
+  values : beginsRight (k.tables.getD 8 noRows).pieces k.valueBegins = true
+  words : (∀ x ∈ k.textBegins, x < 2 ^ 32) ∧ (∀ x ∈ k.levelBegins, x < 2 ^ 32) ∧ ∀ x ∈ k.valueBegins, x < 2 ^ 32
   consts : k.constFirsts.length = (k.tables.getD 12 noRows).pieces
   codes : k.codeFirsts.length = (k.tables.getD 13 noRows).pieces
   modules : ∀ m ∈ k.modules, ModuleRight m
@@ -271,11 +275,11 @@ theorem shapeRow_ok (x : Bytes) (h : x.length = 24) : Calm (shapeRow x) ∧ ∀ 
   rw [e1, e2, e3, cut_of (by omega), cut_of (by omega), cut_of (by omega)]
   exact ⟨nofun, fun p e => by cases e; simp; omega⟩
 
-theorem wordRow_ok (x : Bytes) (h : x.length = 4) : Calm (wordRow x) ∧ ∀ v, wordRow x = ok v → True := by
-  obtain ⟨a, e1, -⟩ := wordOf_some (n := 4) (k := 0) (w := x) (by omega)
+theorem wordRow_ok (x : Bytes) (h : x.length = 4) : Calm (wordRow x) ∧ ∀ v, wordRow x = ok v → v < 2 ^ 32 := by
+  obtain ⟨a, e1, l1⟩ := wordOf_some (n := 4) (k := 0) (w := x) (by omega)
   unfold wordRow
   rw [e1]
-  exact ⟨nofun, fun _ _ => trivial⟩
+  exact ⟨nofun, fun _ e => by cases e; simpa using l1⟩
 
 theorem moduleRow_ok (x : Bytes) (h : x.length = 96) : Calm (moduleRow x) ∧ ∀ m, moduleRow x = ok m → m.length = 16 := by
   have := mapAll_ok (f := fun x => wordOf 4 x 0) (P := fun _ => True) ((List.range 16).map fun i => (x.drop (4 * i)).take 4) fun y hy => by
@@ -352,13 +356,17 @@ theorem openFile_ok (hash : Bytes → Bytes) (number file : Bytes) : Calm (openF
   obtain ⟨n9, r9⟩ := k9 tables h9
   obtain ⟨c10, k10⟩ := arr (P := fun s : Shape => s.kinds.length = 16) 6 8 24 shapeRow (by decide) shapeRow_ok
   refine step_ok c10 fun shapes h10 => ?_
-  refine step_ok (arr (P := fun _ => True) 2 1 4 wordRow (by decide) wordRow_ok).1 fun texts _ => ?_
-  refine step_ok (arr (P := fun _ => True) 2 3 4 wordRow (by decide) wordRow_ok).1 fun levels _ => ?_
+  refine step_ok (arr 2 1 4 wordRow (by decide) wordRow_ok).1 fun texts g1 => ?_
+  have g1 := (arr 2 1 4 wordRow (by decide) wordRow_ok).2 texts g1
+  refine step_ok (arr 2 3 4 wordRow (by decide) wordRow_ok).1 fun levels g2 => ?_
+  have g2 := (arr 2 3 4 wordRow (by decide) wordRow_ok).2 levels g2
+  refine step_ok (arr 2 8 4 wordRow (by decide) wordRow_ok).1 fun values g3 => ?_
+  have g3 := (arr 2 8 4 wordRow (by decide) wordRow_ok).2 values g3
   refine step_ok (calm_when _) fun _ h11 => ?_
   have h11 := when_ok.mp h11
-  rw [Bool.and_eq_true] at h11
-  refine step_ok (arr (P := fun _ => True) 5 12 4 wordRow (by decide) wordRow_ok).1 fun consts _ => ?_
-  refine step_ok (arr (P := fun _ => True) 5 13 4 wordRow (by decide) wordRow_ok).1 fun codes _ => ?_
+  rw [Bool.and_eq_true, Bool.and_eq_true] at h11
+  refine step_ok (arr 5 12 4 wordRow (by decide) wordRow_ok).1 fun consts _ => ?_
+  refine step_ok (arr 5 13 4 wordRow (by decide) wordRow_ok).1 fun codes _ => ?_
   refine step_ok (calm_when _) fun _ h12 => ?_
   have h12 := when_ok.mp h12
   rw [decide_eq_true_eq] at h12
@@ -373,7 +381,7 @@ theorem openFile_ok (hash : Bytes → Bytes) (number file : Bytes) : Calm (openF
   refine step_ok (calm_when _) fun _ _ => ?_
   refine ⟨nofun, fun k hk => ?_⟩
   cases hk
-  refine ⟨⟨n9, fun t T hT => ?_⟩, r5, ⟨_, _, h6⟩, k10 shapes h10, h11.1, h11.2, h12.1, h12.2, modulesLoop_right h14 top (k13 modules h13), runs, by cases u; exact h8, fun t T hT => ?_⟩
+  refine ⟨⟨n9, fun t T hT => ?_⟩, r5, ⟨_, _, h6⟩, k10 shapes h10, h11.1.1, h11.1.2, h11.2, ⟨g1, g2, g3⟩, h12.1, h12.2, modulesLoop_right h14 top (k13 modules h13), runs, by cases u; exact h8, fun t T hT => ?_⟩
   · have := r9 t T hT
     rw [Nat.zero_add] at this
     exact this.2
@@ -392,7 +400,7 @@ theorem Known.checked {k : Known} {file : Bytes} (h : k.Right file) (hash : Byte
   have at_ : ∀ t, t < TABLES → ∃ T, k.tables[t]? = some T ∧ k.tables.getD t noRows = T := fun t ht => by
     have hq : k.tables[t]? = some k.tables[t] := List.getElem?_eq_getElem (by omega)
     exact ⟨_, hq, by rw [List.getD_eq_getElem?_getD, hq]; rfl⟩
-  refine ⟨fun t ht => ?_, fun c size hc => ?_, fun size hs => ?_, fun t ht => ?_, fun t ht => ?_, h.shapes, h.modules⟩
+  refine ⟨fun t ht => ?_, fun c size hc => ?_, fun size hs => ?_, fun t ht => ?_, fun t ht => ?_, fun t ht => ?_, h.shapes, h.modules⟩
   · obtain ⟨T, h1, h2⟩ := at_ t ht
     show RowsRight _ _ (k.tables.getD t noRows) ∧ (k.tables.getD t noRows).n < 2 ^ 32
     rw [h2, List.length_map]
@@ -411,10 +419,16 @@ theorem Known.checked {k : Known} {file : Bytes} (h : k.Right file) (hash : Byte
     exact pieceOf_ok (by simp)
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hs
     exact h.rows p hp
-  · show ((if t = 1 then k.textBegins else k.levelBegins).length = _) ∧ _
-    rcases ht with e | e <;> subst e
+  · show ((if t = 1 then k.textBegins else if t = 3 then k.levelBegins else k.valueBegins).length = _) ∧ _
+    rcases ht with e | e | e <;> subst e
     · exact beginsRight_ok h.texts
     · exact beginsRight_ok h.levels
+    · exact beginsRight_ok h.values
+  · show ∀ x ∈ (if t = 1 then k.textBegins else if t = 3 then k.levelBegins else k.valueBegins), x < 2 ^ 32
+    rcases ht with e | e | e <;> subst e
+    · exact h.words.1
+    · exact h.words.2.1
+    · exact h.words.2.2
   · show (if t = 12 then k.constFirsts else k.codeFirsts).length = _
     rcases ht with e | e <;> subst e
     · exact h.consts

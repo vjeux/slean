@@ -42,6 +42,15 @@ impl<'a> Named<'a> {
         }
     }
 
+    /// The expression and the name that the entry at place `at` is made of, where each is a structure of these two.
+    pub fn expr_and_name(&self, at: usize) -> Result<(u32, Ref), Error> {
+        let its = self.values.get(self.row(at)?)?;
+        match (its.field(0)?, its.field(1)?) {
+            (Ref::Expr(e), n @ (Ref::Name(_) | Ref::Scalar(0))) => Ok((e, n)),
+            _ => Err(bad("an entry that isn't an expression and a name")),
+        }
+    }
+
     /// The row of the name that the entry at place `at` goes by, or none for the anonymous one.
     pub fn name(&self, at: usize) -> Result<Option<u32>, Error> {
         let mut its = self.entry(at)?;

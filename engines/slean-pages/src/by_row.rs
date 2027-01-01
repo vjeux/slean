@@ -100,6 +100,28 @@ impl ByRow {
     }
 }
 
+/// The hashes of expressions and names that lie in files' regions, worked out of their rows: no page is made for that. (For whoever goes through many of them: the room for what waits
+/// meanwhile is there once.)
+#[derive(Default)]
+pub struct Hashes(Vec<u32>);
+
+impl Hashes {
+    /// `Expr.hash` of `e`. `None`: it's no region's, or no object can be made of it, and whoever reads it is told so.
+    pub fn expr(&mut self, e: &Obj) -> Option<u32> {
+        slean_os::late::is_late(e.addr()).then(|| Region::expr_hash(e.addr(), &mut self.0))?
+    }
+
+    /// `Name.hash` of the name `n`. `None` as [`Hashes::expr`] says it.
+    pub fn name(&mut self, n: &Obj) -> Option<u64> {
+        self.name_at(n.addr())
+    }
+
+    /// The same of the name whose object is at `addr`, or will be ([`Place::at`]).
+    pub fn name_at(&mut self, addr: usize) -> Option<u64> {
+        slean_os::late::is_late(addr).then(|| Region::name_hash(addr, &mut self.0))?
+    }
+}
+
 /// No object can be made of the row `id`.
 #[cold]
 fn too_big(table: SectionKind, id: u32) -> Error {

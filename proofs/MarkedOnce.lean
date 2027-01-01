@@ -19,7 +19,8 @@ What has to hold, for any objects, and any threads that mark at once, each what 
 * `nothing_else`: and nothing else than that and what was marked before.
 * `parts_first`: so it's the same in the end whether a thread marks the whole, or others marked parts of it before, early or not, in any order.
 
-What's asked of the start: what's marked there leads to nothing that isn't. That's what an earlier end gives (`end_is_closed`).
+What's asked of the start: what's marked there leads to nothing that isn't. That's what an earlier end gives (`end_is_closed`). An object of a file's region that nobody has read yet (spec 017 FR83) is one of those that are
+marked from the start, and so is all that it leads to: it's never freed from the first read on. Both walks know it by its address (`is_late`), and don't read it.
 
 A thread that finds an object marked by another one leaves it there, though that one may not have gone into it yet: so it's "once nobody has anything left", as it was before.
 Meanwhile nothing goes: what's marked keeps what it holds.
@@ -31,8 +32,8 @@ What a count is and what's stored: `SessionRefcount.lean`, `PagesMadeWhenRead.le
 
 | here | in the code | as read |
 |---|---|---|
-| `Step` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `bd75d4e1` |
-| `Step` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `be11078d` |
+| `Step` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `9ef91da1` |
+| `Step` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `cff0e8bd` |
 | `Step.apart`, `early`, `cell` | `engines/slean-rt-core/src/object.rs` `mark_persistent_but_cells` | `d79f73be` |
 | `Step.look`: what comes on no list | `engines/slean-rt-core/src/object.rs` `has_children` | `66efd6a4` |
 | `Step.next`: `holds` | `engines/slean-rt-core/src/object.rs` `push_children` | `ccf4e6ce` |

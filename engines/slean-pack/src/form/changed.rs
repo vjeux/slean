@@ -25,6 +25,22 @@ fn word(b: &[u8], at: usize) -> Option<usize> {
     Some(u32::from_le_bytes(*its) as usize)
 }
 
+/// The piece whose bytes in the file are `packed`, and which has `long` bytes itself. `None` where it can't have so many: nobody makes room for them then.
+fn unpacked(packed: &[u8], long: usize) -> Option<Vec<u8>> {
+    if long > packed.len().checked_mul(layout::MOST_FROM_ONE)? {
+        return None;
+    }
+    if packed.len() == long {
+        return Some(packed.to_vec());
+    }
+    let mut room = vec![0; long.checked_add(super::lz4::margin(packed.len()))?];
+    let from = room.len().checked_sub(packed.len())?;
+    room[from..].copy_from_slice(packed);
+    super::lz4::unpack(&mut room, packed.len(), long).then_some(())?;
+    room.truncate(long);
+    Some(room)
+}
+
 impl Apart {
     /// `None` where `file` hasn't this form, or not in all that this goes by.
     pub fn of(file: &[u8]) -> Option<Apart> {
@@ -41,20 +57,9 @@ impl Apart {
         let mut at = from;
         for i in 0..n {
             let row = rows + i * layout::PIECE_ROW;
-            let (packed, unpacked) = (word(file, row)?, word(file, row + 4)?);
-            let piece = file.get(at..at.checked_add(packed)?)?;
-            at += packed;
-            its.pieces.push(match packed == unpacked {
-                true => piece.to_vec(),
-                false => {
-                    let mut room = vec![0; unpacked + super::lz4::margin(packed)];
-                    let from = room.len().checked_sub(packed)?;
-                    room[from..].copy_from_slice(piece);
-                    super::lz4::unpack(&mut room, packed, unpacked).then_some(())?;
-                    room.truncate(unpacked);
-                    room
-                }
-            });
+            let piece = file.get(at..at.checked_add(word(file, row)?)?)?;
+            at += piece.len();
+            its.pieces.push(unpacked(piece, word(file, row + 4)?)?);
         }
         its.behind = file[at..].to_vec();
         Some(its)
@@ -65,7 +70,8 @@ impl Apart {
         let b = &self.says;
         let row = |i: usize| layout::HEAD + 4 + i * layout::ARRAY_ROW;
         let is_it = |r: &usize| b.get(*r..*r + 2) == Some(&[what as u8, table as u8]);
-        let r = (0..word(b, layout::HEAD)?).map(row).find(is_it)?;
+        let mut rows = (0..word(b, layout::HEAD)?).map(row);
+        let r = rows.by_ref().take_while(|r| *r < b.len()).find(is_it)?;
         Some((layout::HEAD.checked_add(word(b, r + 8)?)?, word(b, r + 4)?))
     }
 
@@ -76,11 +82,14 @@ impl Apart {
         let i = (0..n)
             .rev()
             .find(|&i| of(i, 0).is_some_and(|first| first <= row as usize))?;
-        let (from, shift) = (
-            row as usize - of(i, 0)?,
-            *self.says.get(runs + i * layout::RUN_ROW + 8)?,
-        );
-        Some((of(i, 4)? + (from >> shift), from & ((1 << shift) - 1)))
+        let (from, each) = (row as usize - of(i, 0)?, self.each(runs, i)?);
+        Some((of(i, 4)? + from / each, from % each))
+    }
+
+    /// How many rows each piece of run `i` has but the last, of the runs that lie at `runs`. `None` where that's more than a number.
+    fn each(&self, runs: usize, i: usize) -> Option<usize> {
+        let shift = *self.says.get(runs + i * layout::RUN_ROW + 8)?;
+        1usize.checked_shl(shift.into())
     }
 
     /// The pieces of `table`.
@@ -152,6 +161,77 @@ impl Apart {
     pub fn entries(&mut self, what: Array, long: usize) -> Option<&mut [u8]> {
         let (at, n) = self.array(what, Table::Name)?;
         self.says.get_mut(at..at + n * long)
+    }
+
+    /// How many rows each piece of `table` has, with the piece's number. `None` where the runs say more pieces than the file has.
+    fn rows_of(&self, table: Table) -> Option<Vec<(usize, usize)>> {
+        let (runs, n) = self.array(Array::Runs, table)?;
+        let of = |i: usize, column: usize| word(&self.says, runs + i * layout::RUN_ROW + column);
+        let mut all = Vec::new();
+        for i in 1..n {
+            let (from, to, first) = (of(i - 1, 0)?, of(i, 0)?, of(i - 1, 4)?);
+            let each = self.each(runs, i - 1)?;
+            let pieces = to.checked_sub(from)?.div_ceil(each);
+            if first + pieces > self.pieces.len() || all.len() + pieces > self.pieces.len() {
+                return None;
+            }
+            let rows = (from..to).step_by(each).map(|at| each.min(to - at));
+            all.extend((first..).zip(rows));
+        }
+        Some(all)
+    }
+
+    /// The shapes of the values ([`layout::value::ShapeRow`]).
+    pub fn shapes(&mut self) -> Option<&mut [u8]> {
+        let (at, n) = self.array(Array::Shapes, Table::Value)?;
+        self.says.get_mut(at..at + n * layout::value::SHAPE_ROW)
+    }
+
+    /// Makes it right again what the front says of how much room the values' objects take, by what the shapes and the pieces say now.
+    pub fn values_begin_again(&mut self) -> Option<()> {
+        use layout::value::{GIVEN, RARE, SHAPE_ROW, object_words};
+        let shapes = self.shapes()?.to_vec();
+        let (mut before, mut words) = (vec![0], 0);
+        for (piece, rows) in self.rows_of(Table::Value)? {
+            let (b, mut at) = (self.pieces.get(piece)?, 0);
+            // (of nothing a piece has more than it has bytes)
+            let count = |at: &mut usize| {
+                let n = usize::try_from(layout::number(b, at)?).ok()?;
+                (n <= b.len()).then_some(n)
+            };
+            let far: Option<Vec<usize>> = (0..8).map(|_| count(&mut at)).collect();
+            for (kind, n) in (0..).zip(far?) {
+                // (how long each one is, and then they themselves)
+                let length = |i: usize| {
+                    let how = b.get(at + i / 4)? >> (2 * (i % 4)) & 3;
+                    Some(usize::from(layout::far::of_kind(kind)[usize::from(how)]))
+                };
+                let lengths = (0..n).map(length).sum::<Option<usize>>()?;
+                at += n.div_ceil(4) + lengths;
+            }
+            let says = b.get(at..at + rows)?;
+            at += rows;
+            for &shape in says {
+                let shape = match shape {
+                    RARE => count(&mut at)?,
+                    shape => shape.into(),
+                };
+                let shape = shapes.chunks_exact(SHAPE_ROW).nth(shape)?;
+                let mut said = |k: usize| match u16::from_le_bytes([shape[k], shape[k + 1]]) {
+                    GIVEN => count(&mut at),
+                    n => Some(n.into()),
+                };
+                let (refs, scalars) = (said(2)?, said(4)?);
+                words += object_words(shape[0], refs, scalars);
+            }
+            before.push(words as u32);
+        }
+        let (at, n) = self.array(Array::Begins, Table::Value)?;
+        let its = self.says.get_mut(at..at + 4 * n)?;
+        for (its, words) in its.chunks_exact_mut(4).zip(&before) {
+            its.copy_from_slice(&words.to_le_bytes());
+        }
+        (n == before.len()).then_some(())
     }
 
     /// The word `word` ([`layout::module`]) of the row that the front has of the module `row`.
@@ -283,38 +363,53 @@ pub fn called(mut file: Vec<u8>, profile: Profile) -> Vec<u8> {
 }
 
 /// The bytes of the file `whole` that was changed to `changed`, everything right again that it says of its bytes: of a file with pieces the lengths and the checksums of
-/// what's there now. One whose head or front can't be read any more is left as it is: it's refused at the door either way.
+/// what's there now, and how much room its values' objects take; but if that's what somebody has changed, it stays. One whose head or front can't be read any more is
+/// left as it is: it's refused at the door either way.
 pub fn sealed_again(changed: Vec<u8>) -> Vec<u8> {
     let rows = || {
         changed.starts_with(&layout::MAGIC).then_some(())?;
         let from = layout::HEAD.checked_add(word(&changed, layout::FRONT_LENGTH_AT)?)?;
-        let says = Apart {
+        let its = Apart {
             says: changed.get(..from)?.to_vec(),
             pieces: Vec::new(),
             behind: Vec::new(),
         };
-        let (rows, n) = says.array(Array::Pieces, Table::Name)?;
-        (rows + n * layout::PIECE_ROW <= from).then_some((says.says, rows, n, from))
+        let (rows, n) = its.array(Array::Pieces, Table::Name)?;
+        (rows + n * layout::PIECE_ROW <= from).then_some((its, rows, n, from))
     };
-    let Some((mut says, rows, n, mut at)) = rows() else {
+    let Some((mut its, rows, n, mut at)) = rows() else {
         return changed;
     };
-    let from = at;
+    let (from, of_values) = (at, its.pieces_of(Table::Value));
     for i in 0..n {
         let row = rows + i * layout::PIECE_ROW;
-        let packed = word(&says, row).and_then(|packed| changed.get(at..at.checked_add(packed)?));
+        let packed =
+            word(&its.says, row).and_then(|packed| changed.get(at..at.checked_add(packed)?));
         let Some(packed) = packed else {
             return changed;
         };
         at += packed.len();
         let mut padded = packed.to_vec();
         padded.resize(layout::padded(packed.len()), 0);
-        says[row + 8..row + layout::PIECE_ROW]
+        its.says[row + 8..row + layout::PIECE_ROW]
             .copy_from_slice(&slean_base::hash::digest(&padded)[..16]);
+        let long = word(&its.says, row + 4).filter(|_| of_values.contains(&i));
+        let piece = long.and_then(|long| unpacked(packed, long));
+        its.pieces.push(piece.unwrap_or_default());
     }
-    let identity = [&says[..layout::IDENTITY_AT], &says[layout::HEAD..]].concat();
-    says[layout::IDENTITY_AT..layout::HEAD].copy_from_slice(&slean_base::hash::digest(&identity));
-    [&says, &changed[from..]].concat()
+    let identity = |says: &[u8]| {
+        let of = [&says[..layout::IDENTITY_AT], &says[layout::HEAD..]].concat();
+        slean_base::hash::digest(&of)
+    };
+    let mut again = its.clone();
+    // (with what was changed there right again it'd be the file that it was)
+    let is_another = |says: &[u8]| identity(says)[..] != changed[layout::IDENTITY_AT..layout::HEAD];
+    if again.values_begin_again().is_some() && is_another(&again.says) {
+        its = again;
+    }
+    let identity = identity(&its.says);
+    its.says[layout::IDENTITY_AT..layout::HEAD].copy_from_slice(&identity);
+    [&its.says, &changed[from..]].concat()
 }
 
 #[cfg(test)]
@@ -398,6 +493,69 @@ mod tests {
                     "the piece {i}"
                 );
             }
+        }
+    }
+
+    /// spec 017 FR74: whoever seals a file again that somebody has made up goes by nothing that the file says more of than it has: how many rows a run has and how many of them a piece, how long a
+    /// piece is once it's unpacked. Such a file is refused at the door, and its front is sealed as it is.
+    #[test]
+    fn a_made_up_file_says_no_more_than_it_has() {
+        for file in files() {
+            let apart = Apart::of(&file).unwrap();
+            let (runs, n) = apart.array(Array::Runs, Table::Value).unwrap();
+            let (last, pieces) = (
+                runs + (n - 1) * layout::RUN_ROW,
+                apart.rows_of(Table::Value).unwrap(),
+            );
+            assert!(!pieces.is_empty());
+            // (how many rows there are, and that each piece of the last run has so many: 2 to the power of this)
+            for (rows, shift) in [
+                (1u32 << 26, 0),
+                (u32::MAX, 0),
+                (u32::MAX, 13),
+                (0, 13),
+                (1 << 26, 64),
+                (1 << 26, 255),
+            ] {
+                let mut changed = file.clone();
+                changed[last..last + 4].copy_from_slice(&rows.to_le_bytes());
+                changed[last - layout::RUN_ROW + 8] = shift;
+                let its = Apart::of(&changed).unwrap();
+                assert_eq!(its.rows_of(Table::Value), None, "{rows} rows, {shift}");
+                let sealed = sealed_again(changed.clone());
+                assert!(sealed[layout::HEAD..] == changed[layout::HEAD..]);
+                // (what its front says is what's asked, so it's sealed)
+                let why = Pack::of_bytes(sealed).err().map(|e| e.to_string());
+                let of_the_runs = |why: &String| why.contains("runs of the table Value");
+                assert!(
+                    why.as_ref().is_some_and(of_the_runs),
+                    "{rows} rows, {shift}: {why:?}"
+                );
+            }
+            // (anything else that the front says, and the pieces: whoever seals it again gives a file back)
+            for case in 0..3000 {
+                let random = &mut slean_base::random::Random::of_case(74, case);
+                let mut changed = file.clone();
+                for _ in 0..1 + random.below(3) {
+                    let end = match random.chance(3, 4) {
+                        true => apart.says.len(),
+                        false => changed.len(),
+                    };
+                    let at = layout::HEAD + random.below(end - layout::HEAD);
+                    changed[at] = match random.chance(1, 2) {
+                        true => changed[at] ^ 1 << random.below(8),
+                        false => [0, 1, 0x7F, 0x80, 0xFF][random.below(5)],
+                    };
+                }
+                assert_eq!(sealed_again(changed).len(), file.len(), "case {case}");
+            }
+            let (rows, n) = apart.array(Array::Pieces, Table::Name).unwrap();
+            assert!(n > pieces[0].0);
+            let mut changed = file.clone();
+            let row = rows + pieces[0].0 * layout::PIECE_ROW;
+            changed[row + 4..row + 8].copy_from_slice(&u32::MAX.to_le_bytes());
+            assert!(Apart::of(&changed).is_none());
+            assert!(Pack::of_bytes(sealed_again(changed)).is_err());
         }
     }
 

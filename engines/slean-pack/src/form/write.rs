@@ -157,6 +157,8 @@ struct Source<'a, R> {
     /// The modules whose `extraConstNames` don't name their functions ([`module::OTHER_NAMES`]).
     with_other_names: FxHashSet<u32>,
     beside: Beside,
+    /// How many words of 8 bytes the objects of the values before each one have, and those of all.
+    objects: Vec<u32>,
 }
 
 impl<R: Rows> Source<'_, R> {
@@ -793,13 +795,17 @@ pub(super) fn of_rows<R: Rows>(
         return Err(full(Table::Name, expr::NAME));
     }
     let mut shapes: FxHashMap<value::ShapeRow, u32> = FxHashMap::default();
-    // The shapes in the order in which the values come to them, and how many have come before each.
+    // The shapes in the order in which the values come to them, and how many have come before each; and how many words the objects have of the values before each.
     let (mut shape_rows, mut before) = (Vec::new(), Vec::new());
+    let mut objects = vec![0];
+    let mut words = 0;
     let mut refs = Vec::new();
     for v in 0..rows.count(Table::Value) {
         refs.clear();
         let (kind, tag, scalars) = rows.value(v, &mut refs)?;
         let shape = shape(v, kind, tag, &refs, scalars)?;
+        words += value::object_words(kind, refs.len(), scalars.len());
+        objects.push(u32::try_from(words).map_err(|_| full(Table::Value, u32::MAX))?);
         before.push(shape_rows.len() as u32);
         let uses = shapes.entry(shape).or_insert_with(|| {
             shape_rows.push(shape);
@@ -882,6 +888,7 @@ pub(super) fn of_rows<R: Rows>(
         of_two,
         with_other_names,
         beside,
+        objects,
     };
     for table in IN_A_GROUP {
         number(super::read::kind(table), source.length(table), u32::MAX)?;
@@ -1050,6 +1057,10 @@ impl Front {
                             for l in from..to {
                                 before = and(before, source.rows.levels(l)?.len())?;
                             }
+                        }
+                        Table::Value => {
+                            begins.extend_from_slice(&source.objects[from as usize].to_le_bytes());
+                            before = source.objects[to as usize];
                         }
                         Table::ConstIndex => {
                             firsts.extend_from_slice(&source.consts[from as usize].0.to_le_bytes());

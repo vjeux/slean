@@ -26,6 +26,7 @@ mod known;
 mod make;
 #[cfg(target_os = "linux")]
 mod memory;
+mod opened;
 #[cfg(target_os = "linux")]
 mod plan;
 #[cfg(target_os = "linux")]
@@ -39,7 +40,8 @@ pub use memory::with_pages_of;
 #[cfg(target_os = "linux")]
 pub use region::{Region, made, same};
 
-pub use by_row::{ByRow, Place};
+pub use by_row::{ByRow, Hashes, Place};
+pub use opened::{says_when, the_one_of};
 
 #[cfg(not(target_os = "linux"))]
 mod elsewhere;

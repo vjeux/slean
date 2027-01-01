@@ -74,9 +74,14 @@ impl Place {
     /// The entry, unless that's there: an object that's never freed, and that nobody can write into any more (spec 003 FR33). The one that's there now.
     pub fn entry_is(&self, its: Obj) -> Obj {
         match Persistent::of(&its) {
-            Some(its) => self.entry.set(its).to_owned(),
+            Some(its) => self.entry_at(its),
             None => its,
         }
+    }
+
+    /// [`Place::entry_is`] of one that may not be there until somebody reads it (spec 017 FR83): it isn't read here.
+    pub fn entry_at(&self, its: Persistent<Obj>) -> Obj {
+        self.entry.set(its).to_owned()
     }
 }
 

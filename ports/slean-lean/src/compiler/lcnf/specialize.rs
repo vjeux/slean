@@ -10,7 +10,7 @@ use crate::compiler::lcnf::basic::{
 };
 use crate::compiler::lcnf::closure::{self, params_array};
 use crate::compiler::lcnf::compiler_m::{CompilerTrace, beside_leans, find_param};
-use crate::compiler::lcnf::copies::{self, Kept};
+use crate::compiler::lcnf::copies;
 use crate::compiler::lcnf::fvar_util::{arg_for_fvar, code_for_fvar, let_value_for_fvar};
 use crate::compiler::lcnf::internalize::Internalize;
 use crate::core::rt::core_m::CoreOps;
@@ -39,6 +39,7 @@ use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::containers::hash_map::HashMapExt;
+use slean_tables::copies::{Kept, by_call, by_copy, some_with};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -991,15 +992,15 @@ impl Spec {
             }
             found = Found::Others;
         }
-        if find_spec_cache_q(m.inner(), &copies::some_with(key)).is_none() {
+        if find_spec_cache_q(m.inner(), &some_with(key)).is_none() {
             return Ok(found);
         }
-        let by_call = copies::by_call(key, &of_call());
+        let by_call = by_call(key, &of_call());
         if let Some(cached) = find_spec_cache_q(m.inner(), &by_call) {
             return Ok(Found::This(cached));
         }
         let copy = asked(m, |m| make(m).and_then(|d| finish(m, d, false)))?;
-        let by_copy = copy.map(|d| copies::by_copy(key, &copies::whole(&d)));
+        let by_copy = copy.map(|d| by_copy(key, &copies::whole(&d)));
         let cached = by_copy.and_then(|by_copy| find_spec_cache_q(m.inner(), &by_copy));
         Ok(cached.map_or(Found::Others, Found::This))
     }
@@ -1296,27 +1297,6 @@ pub fn monad_scope_with_scope(
     ])
 }
 
-pub mod cache_entries {
-    use super::*;
-    use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
-    use lean_types::lean::data::s_map::SMap;
-
-    /// `addEntry cache e`: `cache.insert e.key e.declName` (the extension's `addEntryFn`); of a [`Kept`], by all that finds it.
-    pub fn add_entry(
-        cache: SMap<lean_types::lean::expr::Expr, Name>,
-        e: CacheEntry,
-    ) -> SMap<lean_types::lean::expr::Expr, Name> {
-        use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use slean_rt::containers::smap::SMapExt as _;
-        match Kept::of(e.key()) {
-            None => cache.insert(e.key().clone(), e.decl_name().clone()),
-            Some(kept) => kept
-                .found_by()
-                .fold(cache, |c, key| c.insert(key, e.decl_name().clone())),
-        }
-    }
-}
-
 /// `cacheSpec key declName`: `modifyEnv fun env => specCacheExt.addEntry env { key, declName }`.
 pub fn cache_spec(
     c: &mut lean_types::monad::CoreM<'_>,
@@ -1470,7 +1450,7 @@ pub mod startup {
 }
 
 /// `builtin_initialize specCacheExt : SimplePersistentEnvExtension CacheEntry Cache`: its
-/// `initFn`, every descriptor function a Rust closure over [`cache_entries::add_entry`].
+/// `initFn`, every descriptor function a Rust closure over [`slean_tables::copies::add_entry`].
 pub mod spec_cache_ext_startup {
     use super::*;
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
@@ -1480,46 +1460,18 @@ pub mod spec_cache_ext_startup {
     type Cache = SMap<lean_types::lean::expr::Expr, Name>;
 
     fn add_entry(s: Cache, e: &lean_obj::Obj) -> Cache {
-        cache_entries::add_entry(s, CacheEntry::from_obj(e.clone()))
+        slean_tables::copies::add_entry(s, CacheEntry::cast_ref(e))
     }
 
-    /// The copies that the modules of an import have, by their `entries`: `mkStateFromImportedEntries addEntry {} es`.
-    fn made_of(entries: &LArray<LArray<lean_obj::Obj>>) -> lean_obj::Obj {
-        use lean_types::lean::data::s_map::SMapApi as _;
-        crate::env::pack_read::build_each(entries.iter());
-        let all = entries.iter().flat_map(|its| its.iter());
-        let made = all.fold(Cache::empty(), add_entry);
-        made.map1().as_obj().clone()
-    }
-
-    /// These, once somebody asks for one.
-    struct Imported(lean_obj::Shared<LArray<LArray<lean_obj::Obj>>>);
-
-    impl Imported {
-        /// The state of an import. It's made at once where a module's entries lie in a file of its own: a program may free that, and then nobody reads there any more (spec 003 FR17).
-        fn state(entries: LArray<LArray<lean_obj::Obj>>) -> Cache {
-            if !crate::env::pack_read::are_of_packs(&entries) {
-                return Cache::over(made_of(&entries));
-            }
-            let its = Imported(lean_obj::Shared::new(entries));
-            Cache::over(lean_obj::later::later(
-                None,
-                slean_base::sync::Arc::new(its),
-                false,
-            ))
-        }
-    }
-
-    impl lean_obj::later::Later for Imported {
-        fn make(&self) -> (usize, LArray<lean_obj::Obj>) {
-            use slean_rt::containers::hash_map::raw;
-            let map = made_of(self.0.get());
-            (raw::size(&map), raw::bucket_array(&map).clone())
-        }
-
-        fn made_of(&self) -> Option<&lean_obj::Obj> {
-            Some(self.0.get().as_obj())
-        }
+    /// The state of an import: a table that's made when somebody reads it ([`slean_tables::copies`]).
+    fn imported(entries: LArray<LArray<lean_obj::Obj>>) -> Cache {
+        use crate::env::pack_read::{are_of_packs, build_each, in_place};
+        let files = slean_tables::copies::Files {
+            may_be_freed: !are_of_packs(&entries),
+            in_file: |its| in_place(its)?.exprs_and_names(),
+            there: |its| build_each(its.iter().copied()),
+        };
+        slean_tables::copies::state(entries, files)
     }
 
     /// The extension's `initFn`.
@@ -1544,7 +1496,7 @@ pub mod spec_cache_ext_startup {
         });
         // `addImportedFn := fun es => (mkStateFromImportedEntries addEntry {} es).switch`
         let add_imported_fn = crate::env::env_extension::hands_on(1, |mut args| {
-            Imported::state(LArray::from_obj(args.pop().expect("one argument"))).into_obj()
+            imported(LArray::from_obj(args.pop().expect("one argument"))).into_obj()
         });
         // `toArrayFn := fun es => es.toArray`
         let to_array_fn = Closure::from_fn(1, |mut args| {
@@ -1586,7 +1538,7 @@ pub mod spec_cache_ext_startup {
                     let there = |key: &lean_types::lean::expr::Expr| s.find(key).is_some();
                     !match Kept::of(key) {
                         None => there(key),
-                        Some(kept) => there(&copies::by_call(&kept.key, &kept.call)),
+                        Some(kept) => there(&by_call(&kept.key, &kept.call)),
                     }
                 })
                 .cloned()

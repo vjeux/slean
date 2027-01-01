@@ -3,7 +3,7 @@
 
 mod files;
 
-use files::{all_is_freed, entries, holders, tree_of};
+use files::{ends, entries, holders, tree_of};
 use lean_obj::session::Session;
 use lean_obj::{LArray, Obj};
 use lean_types::lean::scoped_env_extension::Entry;
@@ -19,11 +19,6 @@ fn file() -> Arc<Session> {
     s.shares_process(false);
     s.run(begins).ok().expect("it ran");
     s
-}
-
-fn ends(file: Arc<Session>) {
-    drop(file);
-    all_is_freed();
 }
 
 /// The tree of the file's table, whose import has these modules.

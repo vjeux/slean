@@ -40,7 +40,7 @@ def arraysOfTable (s : Content) (all : List Piece) (t : Nat) : List Arr :=
   let runs := putRuns t (s.count t) all
   if runs = [] then [] else
     [⟨0, t, runs.length, (runs.map putRunRow).flatten⟩] ++
-    (if t = 1 ∨ t = 3 then [⟨2, t, (beginsOf s t runs).length, ((beginsOf s t runs).map (bytes 4)).flatten⟩] else []) ++
+    (if t = 1 ∨ t = 3 ∨ t = 8 then [⟨2, t, (beginsOf s t runs).length, ((beginsOf s t runs).map (bytes 4)).flatten⟩] else []) ++
     (if t = 12 ∨ t = 13 then [⟨5, t, (firstsOf s t runs).length, ((firstsOf s t runs).map (bytes 4)).flatten⟩] else [])
 
 /-- The arrays that every file has once. -/
@@ -202,7 +202,7 @@ theorem length_put {α : Type} {put : α → Bytes} {n : Nat} {l : List α} (h :
     omega
 
 /-- Of what kind an array of a table is. -/
-theorem arraysOfTable_is {s : Content} {all : List Piece} {t : Nat} : ∀ a ∈ arraysOfTable s all t, a.table = t ∧ putRuns t (s.count t) all ≠ [] ∧ (a.what = 0 ∨ a.what = 2 ∧ (t = 1 ∨ t = 3) ∨ a.what = 5 ∧ (t = 12 ∨ t = 13)) ∧
+theorem arraysOfTable_is {s : Content} {all : List Piece} {t : Nat} : ∀ a ∈ arraysOfTable s all t, a.table = t ∧ putRuns t (s.count t) all ≠ [] ∧ (a.what = 0 ∨ a.what = 2 ∧ (t = 1 ∨ t = 3 ∨ t = 8) ∨ a.what = 5 ∧ (t = 12 ∨ t = 13)) ∧
     ∃ each, ENTRIES[a.what]? = some each ∧ 4 ≤ each ∧ a.bytes.length = each * a.count ∧ a.bytes.length % 4 = 0 := by
   intro a ha
   have four : ∀ (l : List Nat), ((l.map (bytes 4)).flatten).length = 4 * l.length := fun l => length_put fun _ _ => by simp
@@ -281,7 +281,7 @@ theorem arrays_apart {s : Content} {all : List Piece} {rows : List PieceRow} {mo
     simp only
     split
     · exact .nil
-    · by_cases c1 : t = 1 ∨ t = 3 <;> by_cases c2 : t = 12 ∨ t = 13 <;> simp [c1, c2]
+    · by_cases c1 : t = 1 ∨ t = 3 ∨ t = 8 <;> by_cases c2 : t = 12 ∨ t = 13 <;> simp [c1, c2]
   · rw [List.pairwise_map]
     refine List.pairwise_lt_range.imp fun {t u} lt a ha b hb c => ?_
     have := (arraysOfTable_is a ha).1
@@ -333,7 +333,7 @@ theorem front_is {s : Content} {all : List Piece} {rows : List PieceRow} {mods :
       exact h2 e
     · have := arraysOnce_are sized sums sum16 a m
       omega
-  refine ⟨⟨inOrder_is (arrays_apart sized sums sum16), fun a ha => ?_, fun a ha each he => ?_, small⟩, once _ ?_, fun t ht => ⟨fun e => none_ t ht e 0 (.inl rfl), fun ne => table t ht _ ?_⟩, fun t ht => ⟨fun e => none_ t (by rcases ht with e | e <;> subst e <;> decide) e 2 (.inr (.inl rfl)), fun ne => table t (by rcases ht with e | e <;> subst e <;> decide) _ ?_⟩,
+  refine ⟨⟨inOrder_is (arrays_apart sized sums sum16), fun a ha => ?_, fun a ha each he => ?_, small⟩, once _ ?_, fun t ht => ⟨fun e => none_ t ht e 0 (.inl rfl), fun ne => table t ht _ ?_⟩, fun t ht => ⟨fun e => none_ t (by rcases ht with e | e | e <;> subst e <;> decide) e 2 (.inr (.inl rfl)), fun ne => table t (by rcases ht with e | e | e <;> subst e <;> decide) _ ?_⟩,
     fun t ht => ⟨fun e => none_ t (by rcases ht with e | e <;> subst e <;> decide) e 5 (.inr (.inr rfl)), fun ne => table t (by rcases ht with e | e <;> subst e <;> decide) _ ?_⟩, once _ ?_, once _ ?_, ⟨putMakers x.makers, once _ ?_⟩, once _ ?_, pairs⟩
   · have := inside a ha
     rcases (mem a).mp ha with ⟨t, ht, m⟩ | m

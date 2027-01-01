@@ -82,29 +82,11 @@ fn region_of(
     pack: &Arc<Pack>,
     at_import: u32,
 ) -> Option<&'static slean_pages::Region> {
-    use crate::sync::{Mutex, OnceLock};
-    type Region = Arc<OnceLock<Option<&'static slean_pages::Region>>>;
-    static ALL: Mutex<Option<HashMap<Key, Region>>> = Mutex::new(None);
-    let its = for_the_process(|| {
-        let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
-        let its = all.get_or_insert_default().entry(pack.key());
-        its.or_default().clone()
-    });
-    // (whoever wants another pack's waits for nobody: an import has thousands of modules)
-    *its.get_or_init(|| {
-        let region = for_the_process(|| open_region(path, pack));
-        let which = match at_import {
-            0 => "types and values",
-            _ => "proofs, and what importers don't see,",
-        };
-        slean_base::logln!(
-            "env-loader",
-            "{which} of {}: {}",
-            path.display(),
-            when_made(&region)
-        );
-        region.ok()
-    })
+    let which = match at_import {
+        0 => "types and values",
+        _ => "proofs, and what importers don't see,",
+    };
+    slean_pages::the_one_of(path, pack, which, || beside(path, pack))
 }
 
 /// spec 017 FR83: how many expressions of `pack`, the first ones, are made with their constants. Of a module's own file these are what everybody sees who imports it, in a process
@@ -118,23 +100,6 @@ fn made_at_the_import(pack: &Pack, terms: &TermTables<'_>) -> u32 {
     }
 }
 
-fn open_region(
-    path: &Path,
-    pack: &Arc<Pack>,
-) -> Result<&'static slean_pages::Region, &'static str> {
-    match slean_base::debug("terms-now") {
-        true => Err("SLEAN_DEBUG=terms-now says so"),
-        false => slean_pages::Region::open(pack, path, || beside(path, pack)),
-    }
-}
-
-fn when_made(region: &Result<&'static slean_pages::Region, &'static str>) -> String {
-    match region {
-        Ok(_) => "made when they're read".to_string(),
-        Err(why) => format!("made at the import: {why}"),
-    }
-}
-
 /// spec 017 FR83: when the terms of Lean's own library are made in this process, and why not later, for `lean --slean-version`; `None`
 /// where that library is no pack that can be read.
 pub fn when_terms_are_made() -> Option<String> {
@@ -143,7 +108,9 @@ pub fn when_terms_are_made() -> Option<String> {
         .join(slean_base::layout::LEAN_LIB)
         .join(slean_pack::install::CORE);
     let pack = open_pack(&path).ok()?;
-    Some(when_made(&open_region(&path, &pack)))
+    Some(slean_pages::says_when(&path, &pack, || {
+        beside(&path, &pack)
+    }))
 }
 
 /// The objects that the terms of the region of `pack` refer to and that aren't in it ([`slean_pages::Beside`]).
@@ -386,7 +353,7 @@ fn defer(from: &PackMat, rows: &[(What, usize)]) -> Vec<LArray<Obj>> {
     slean_rt::object::set_entries_of(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
     WAITING.fetch_add(arrays.len(), std::sync::atomic::Ordering::SeqCst);
-    let deferred = for_the_process(|| Deferred::record(from, arrays.iter().zip(rows), false));
+    let deferred = record_all(from, &arrays, rows, false);
     // (asked once the table has them: `build_all`, run once there is such code, finds them there, or this
     // finds the code)
     if defers_nothing() {
@@ -398,6 +365,18 @@ fn defer(from: &PackMat, rows: &[(What, usize)]) -> Vec<LArray<Obj>> {
         }
     }
     arrays
+}
+
+/// [`Deferred::record`] of arrays that are there, all persistent.
+fn record_all(
+    from: &PackMat,
+    arrays: &[LArray<Obj>],
+    rows: &[(What, usize)],
+    built: bool,
+) -> &'static [Deferred] {
+    let of = |its| lean_obj::Persistent::of(its).expect("a persistent array");
+    let arrays: Vec<_> = arrays.iter().map(of).collect();
+    for_the_process(|| Deferred::record(from, arrays.iter().zip(rows), built))
 }
 
 /// Whether no entries are left to be built, on this thread: the process has native code, which reads them
@@ -438,12 +417,13 @@ impl Drop for Reading {
     }
 }
 
-/// The deferred entries whose array is `entries`, not built yet; `None` for any other array.
+/// The deferred entries whose array is `entries`, not built yet, or one that's made when somebody reads it ([`Builder::in_place`]): whoever looks for one entry asks the file. `None` for any other array.
 fn unbuilt(entries: &LArray<Obj>) -> Option<&'static Deferred> {
-    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) || !entries.may_wait() {
+    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
         return None;
     }
-    deferred_at(entries.as_obj().addr())
+    let addr = entries.as_obj().addr();
+    (slean_os::late::is_late(addr) || entries.may_wait()).then(|| deferred_at(addr))?
 }
 
 use by_place::deferred_at;
@@ -451,7 +431,7 @@ use by_place::deferred_at;
 /// spec 017 FR59: whether `entries` (an imported entries array, empty) stands for a pack-held
 /// module's deferred entries, not built yet.
 pub fn is_deferred_marker(entries: &LArray<Obj>) -> bool {
-    unbuilt(entries).is_some()
+    unbuilt(entries).is_some_and(|d| d.built.get().is_none())
 }
 
 /// spec 017 FR59: how many entries an imported entries array has, deferred or not. The one way to ask
@@ -501,7 +481,52 @@ pub fn are_of_packs(entries: &LArray<LArray<Obj>>) -> bool {
 
 /// spec 017 FR59: builds the entries every deferred array of `arrays` stands for.
 pub fn build_each<'a>(arrays: impl Iterator<Item = &'a LArray<Obj>>) {
-    build_many(arrays.filter_map(unbuilt).collect());
+    let waits = |d: &&Deferred| d.built.get().is_none();
+    build_many(arrays.filter_map(unbuilt).filter(waits).collect());
+}
+
+/// A module's entries as imported, by the rows of their file, whose terms have their places in the process: so whoever goes through all entries of an import reads none of their objects, and none is made.
+pub(crate) struct InPlace {
+    its: slean_pack::entries::Named<'static>,
+    len: usize,
+    region: &'static slean_pages::Region,
+    of: &'static Deferred,
+}
+
+/// `entries` as imported as [`InPlace`]. `None`: they're there as objects, or [`build_each`] makes them. (A module's own file would be kept open for that alone. Not where somebody has it open.)
+pub(crate) fn in_place(entries: &LArray<Obj>) -> Option<InPlace> {
+    let of = unbuilt(entries)?;
+    let is_open = slean_os::late::is_late(entries.as_obj().addr());
+    if !is_open && of.pack.profile != Profile::Package as u8 {
+        return None;
+    }
+    let its = of.named().ok()?;
+    let at_import = made_at_the_import(&of.pack, &its.names);
+    Some(InPlace {
+        its,
+        len: of.len,
+        region: region_of(&of.path, &of.pack, at_import)?,
+        of,
+    })
+}
+
+impl InPlace {
+    /// Of each entry, a structure of an expression and a name, the two objects, and whether the expression is a projection. `None` where nothing is left any more to be made when it's read.
+    pub(crate) fn exprs_and_names(
+        &self,
+    ) -> Option<Vec<(lean_obj::Persistent<Expr>, lean_obj::Persistent<Name>, bool)>> {
+        let one = |at| -> Result<Option<_>, Error> {
+            let (e, n) = self.its.expr_and_name(at)?;
+            let is_projection = matches!(self.its.names.expr(e)?, slean_term::ExprView::Proj(..));
+            let object = |r| self.region.reference(r);
+            let (Some(e), Some(n)) = (object(Ref::Expr(e))?, object(n)?) else {
+                return Ok(None);
+            };
+            Ok(Some((e.cast(), n.cast(), is_projection)))
+        };
+        let all = (0..self.len).map(one).collect::<Result<Option<_>, _>>();
+        all.unwrap_or_else(|e| self.of.unreadable(&e.to_string()))
+    }
 }
 
 /// spec 017 FR59: [`build_each`] of the arrays in `entries`, a field Lean code reads of an object that has a
@@ -519,7 +544,8 @@ pub fn build_module_entries(entries: &Obj) {
         (is_name && entries.is_array()).then(|| LArray::cast_ref(entries))
     }
     let pairs = LArray::<Obj>::cast_ref(entries).there().iter();
-    let waiting: Vec<_> = pairs.map_while(of_pair).filter_map(unbuilt).collect();
+    let waiting = pairs.map_while(of_pair).filter_map(unbuilt);
+    let waiting: Vec<_> = waiting.filter(|d| d.built.get().is_none()).collect();
     if waiting.is_empty() {
         return;
     }
@@ -770,12 +796,12 @@ impl Deferred {
     /// them. All that one part of a module has go into the table before anybody has one of them.
     fn record<'a>(
         from: &PackMat,
-        arrays: impl Iterator<Item = (&'a LArray<Obj>, &'a (What, usize))>,
+        arrays: impl Iterator<Item = (&'a lean_obj::Persistent<LArray<Obj>>, &'a (What, usize))>,
         built: bool,
     ) -> &'static [Deferred] {
         let (path, number) = (Arc::<Path>::from(&*from.path), from.number);
-        let of = |(array, &(what, len)): (&LArray<Obj>, &(What, usize))| Deferred {
-            array: lean_obj::Persistent::of(array).expect("a persistent array"),
+        let of = |(array, &(what, len)): (&lean_obj::Persistent<_>, &(What, usize))| Deferred {
+            array: array.clone(),
             path: path.clone(),
             number,
             pack: from.pack.clone(),
@@ -2101,7 +2127,9 @@ impl Builder<'_> {
         if !rows.is_empty() {
             // (built with the rest, the rows they share once, where nothing may wait; and recorded
             // all the same: [`deferred_source`])
-            let arrays = if defers_nothing() {
+            let arrays = if let Some(its) = self.in_place(&rows)? {
+                its
+            } else if defers_nothing() {
                 let built = rows
                     .iter()
                     .filter_map(|&(what, _)| what.entries())
@@ -2111,7 +2139,7 @@ impl Builder<'_> {
                         Ok(array)
                     });
                 let built: Vec<_> = built.collect::<Result<_, Error>>()?;
-                for_the_process(|| Deferred::record(self.of, built.iter().zip(&rows), true));
+                record_all(self.of, &built, &rows, true);
                 built
             } else {
                 defer(self.of, &rows)
@@ -2123,24 +2151,59 @@ impl Builder<'_> {
         Ok(LArray::from_vec(out).into_obj())
     }
 
-    /// The elements of a deferred array, persistent.
+    /// What the file refers to by `r`, for a process with native code, which reads objects without telling (spec 017 FR72): at its place in the file's region, where it's made
+    /// when somebody reads it. `None` in any other process, and where there's no such place ([`slean_pages::Region::reference`]).
+    fn for_native_code(&self, r: Ref) -> Result<Option<lean_obj::Persistent<Obj>>, Error> {
+        let region = slean_base::natives::foreign_code().then(|| self.of.region());
+        let region = region.flatten();
+        Ok(region
+            .map(|region| region.reference(r))
+            .transpose()?
+            .flatten())
+    }
+
+    /// The arrays of these rows at their places in the file's region, in a process with native code ([`Builder::for_native_code`]). They're recorded as those that wait are: slean's own code asks the
+    /// file for one entry of them, and reads none ([`unbuilt`]).
+    fn in_place(&self, rows: &[(What, usize)]) -> Result<Option<Vec<LArray<Obj>>>, Error> {
+        let mut arrays = Vec::with_capacity(rows.len());
+        for row in rows.iter().filter_map(|(what, _)| what.entries()) {
+            let Some(its) = self.for_native_code(Ref::Value(row))? else {
+                return Ok(None);
+            };
+            arrays.push(its);
+        }
+        let of = |its: &lean_obj::Persistent<Obj>| its.cast::<LArray<Obj>>();
+        let arrays: Vec<_> = arrays.iter().map(of).collect();
+        for_the_process(|| Deferred::record(self.of, arrays.iter().zip(rows), true));
+        Ok(Some(arrays.iter().map(|its| its.to_owned()).collect()))
+    }
+
+    /// The elements of a deferred array, persistent. Where the file's values have their places in the process ([`slean_pages::Region::reference`]) an element is no object
+    /// before somebody reads it, but for texts and constants: so nobody has to tell that he reads one, and C code finds what it reads (spec 017 FR72).
     fn elements(&mut self, what: What) -> Result<Vec<lean_obj::Persistent<Obj>>, Error> {
         let mut out = Vec::new();
-        let mut has = |x: Obj| {
-            x.mark_persistent();
-            out.extend(lean_obj::Persistent::of(&x));
+        let mut has = |b: &mut Self, r: Ref| -> Result<(), Error> {
+            out.push(match b.for_native_code(r)? {
+                Some(its) => its,
+                None => {
+                    let its = b.obj(r)?;
+                    its.mark_persistent();
+                    lean_obj::Persistent::of(&its).expect("marked")
+                }
+            });
+            Ok(())
         };
         match what {
             What::Entries(row) | What::Code(row, _) => {
                 let values = self.tables.0;
                 for f in values.get(row)?.fields() {
-                    has(self.obj(f?)?);
+                    has(self, f?)?;
                 }
             }
             What::ConstNames(from, to) => {
                 for i in from..to {
                     let name = self.tables.1.get(i)?.name;
-                    has(self.name(name)?.into_obj());
+                    has(self, Ref::Name(name))?;
                 }
             }
             // (one that's kept is persistent, with terms that nobody has read)
@@ -2152,7 +2215,7 @@ impl Builder<'_> {
             What::Names(list) => {
                 let lists = self.tables.2;
                 for n in lists.get(list)? {
-                    has(self.name(n)?.into_obj());
+                    has(self, Ref::Name(n))?;
                 }
             }
         }
@@ -3200,6 +3263,20 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
                     row,
                 ));
             }
+        }
+        if slean_os::late::is_late(addr) {
+            let (key, row) = slean_pages::Region::row_at(addr)?;
+            let (table, row) = match row {
+                Ref::Name(row) => (2, row),
+                Ref::Level(row) => (3, row),
+                Ref::Expr(row) => (4, row),
+                Ref::Value(row) => (5, row),
+                Ref::Scalar(_) | Ref::Str(_) | Ref::Nat(_) => return None,
+            };
+            let of = |m: &Option<Rc<PackMat>>| m.as_ref().is_some_and(|m| m.pack.key() == key);
+            let dep = u16::try_from(st.packs.iter().position(of)?).ok()?;
+            st.rows += 1;
+            return Some(slean_olean_abi::live::pack_ref(dep, table, row));
         }
         if st.refs.is_none() {
             let t = std::time::Instant::now();

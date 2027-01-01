@@ -1591,7 +1591,9 @@ dependencies = [
  "lean-types",
  "slean-base",
  "slean-leanobj",
+ "slean-pages",
  "slean-rt",
+ "slean-term",
 ]
 
 [[package]]

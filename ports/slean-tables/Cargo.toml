@@ -1,6 +1,6 @@
 [package]
 name = "slean-tables"
-description = "The tables that an import makes of its modules' simp lemmas and instances, from trees that all files of a build share (spec 012 FR5)"
+description = "The tables that an import makes of its modules' simp lemmas and instances, from trees that all files of a build share (spec 012 FR5), and of copies of functions (spec 017 FR101)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,9 @@ lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 slean-base = { path = "../../engines/slean-base" }
 slean-leanobj = { path = "../slean-leanobj" }
+slean-pages = { path = "../../engines/slean-pages" }
 slean-rt = { path = "../../engines/slean-rt" }
+slean-term = { path = "../../engines/slean-term" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

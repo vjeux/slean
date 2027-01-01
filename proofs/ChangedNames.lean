@@ -205,7 +205,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
 | the same: which one is a program's | `ports/slean-lean/src/env/environment.rs` `is_a_program_s_own` | `76e67554` |
 | the same: by which name one gets the modules' entries | `ports/slean-lean/src/env/environment.rs` `has_the_entries_of` | `d5b15de9` |
-| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `c7970415` |
+| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `4216e9a1` |
 | the same: whoever asks a program's table for a module's part, be it for one name | `ports/slean-lean/src/env/environment.rs` `asked_for_a_program_s` | `efbaee82` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_entries` | `a18cd013` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_ir_entries` | `4ddc2c77` |
@@ -433,7 +433,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: ahead of the walk | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: for its parts, or for an entry of the import's that has waited until somebody reads it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::open` | `b429103a` |
 | the same: of a module's own pack | `ports/slean-lean/src/env/pack_read.rs` `read_parts_of` | `9c5ac6d4` |
-| no question of a module's: `lean --slean-version` | `ports/slean-lean/src/env/pack_read.rs` `when_terms_are_made` | `a7779b57` |
+| no question of a module's: `lean --slean-version` | `ports/slean-lean/src/env/pack_read.rs` `when_terms_are_made` | `7d060b64` |
 | the same | `ports/slean-lean/src/env/import_walk.rs` `Walk::found` | `ab7c7b27` |
 | the same: its parts | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `a075ac68` |
 | the same: whether each file of an import that a process has kept is still the one | `ports/slean-lean/src/elab/import.rs` `stale_file` | `7c5a45d2` |

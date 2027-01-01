@@ -194,6 +194,16 @@ impl Obj {
         self.ptr == other.ptr
     }
 
+    /// The same object, for one more who has it. One that isn't there until somebody reads it (spec 017 FR83) isn't read for that: its count is 0, and nobody counts who has it.
+    #[inline]
+    pub fn clone_unread(&self) -> Obj {
+        match slean_os::late::is_late(self.addr()) {
+            // SAFETY: an object that's never freed from the first read on: whoever gets it owns nothing.
+            true => unsafe { Obj::from_raw(self.ptr) },
+            false => self.clone(),
+        }
+    }
+
     /// The object's address (for pointer-identity caches, which must keep the object alive to
     /// keep the address meaningful).
     #[inline]

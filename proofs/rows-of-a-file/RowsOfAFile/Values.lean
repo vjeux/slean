@@ -4,7 +4,7 @@ import RowsOfAFile.Words
 /-!
 # Values
 
-`Source::values`, `shape` and `kind_of` of `write.rs`; `Values`, `Counted` and `References` of `rows.rs`; `value::most` and `value::width` of `layout.rs`.
+`Source::values`, `shape` and `kind_of` of `write.rs`; `Values`, `Counted` and `References` of `rows.rs`; `value::most`, `value::width` and `value::object_words` of `layout.rs`.
 -/
 
 namespace RowsOfAFile
@@ -127,6 +127,12 @@ def ALL : Nat := 1
 def MIXED : Nat := 2
 def KINDS : Nat := 32
 
+/-- `value::object_words`: how many words of 8 bytes the object of a value has that's of the kind `kind`, with so many references and so many bytes of scalars. -/
+def objectWords (kind refs scalars : Nat) : Nat := (if kind = CTOR then 1 else 3) + refs + (scalars + 7) / 8
+
+/-- Those of a value's. -/
+def Value.words (v : Value) : Nat := objectWords v.kind v.refs.length v.scalars.length
+
 /-- `ShapeRow`. -/
 structure Shape where
   kind : Nat
@@ -239,25 +245,27 @@ structure Counted where
   refs : Nat
   mixed : Nat
   scalars : Nat
+  objects : Nat
 deriving Repr, DecidableEq
 
 /-- `said` in `Counted::read`: a count that the shape says, or the row itself. -/
 def given (b : Bytes) (n p : Nat) : Out (Nat × Nat) := if n = GIVEN then readCount b p else ok (n, p)
 
-/-- `Counted::read`: over a row that says `said` as its shape. (`checked_add`: past 64 bits there's no such piece.) -/
+/-- `Counted::read`: over a row that says `said` as its shape. (`checked_add`: past 64 bits there's no such piece. `saturating_add`: the words of the objects stay at the largest number that there is, which no front says of a piece.) -/
 def Counted.read (b : Bytes) (shapes : List Shape) (a : Counted) (said : Nat) : Out (Shape × Nat × Nat × Counted) := do
   let (k, p) ← (if said = RARE then readNumber b a.counts else ok (said, a.counts))
   let shape ← of shapes[k]?
   let (refs, p) ← given b shape.refs p
   let (scalars, p) ← given b shape.scalars p
+  let objects := objectWords shape.kind refs scalars
   let _ ← when (a.refs + refs < 2 ^ 64 ∧ a.scalars + scalars < 2 ^ 64)
-  ok (shape, refs, scalars, ⟨p, a.refs + refs, if shape.how = MIXED then a.mixed + refs else a.mixed, a.scalars + scalars⟩)
+  ok (shape, refs, scalars, ⟨p, a.refs + refs, if shape.how = MIXED then a.mixed + refs else a.mixed, a.scalars + scalars, min (a.objects + objects) (2 ^ 64 - 1)⟩)
 
 /-! `EVERY`, `REFS`, `PARTS` and `COUNTED`: the numbers themselves. -/
 macro "EVERY" : term => `((8 : Nat))
 macro "REFS" : term => `((16 : Nat))
 macro "PARTS" : term => `((15 : Nat))
-macro "COUNTED" : term => `((4 : Nat))
+macro "COUNTED" : term => `((5 : Nat))
 
 /-- `words`: how many words a far number of the kind has. -/
 def wordsOf (kind : Nat) : Nat := if kind = 0 then 2 else 1
@@ -309,7 +317,7 @@ def farLists (b : Bytes) : (kind : Nat) → (n : List Nat) → (p next : Nat) �
 def countRows (b : Bytes) (shapes : List Shape) : (i : Nat) → (says : Bytes) → Counted → Words → Out (Counted × Words)
   | _, [], a, w => ok (a, w)
   | i, s :: says, a, w => do
-    let w ← (if i % EVERY = 0 then w.setAll (PARTS + COUNTED * (i / EVERY)) [a.counts, a.refs, a.mixed, a.scalars] else ok w)
+    let w ← (if i % EVERY = 0 then w.setAll (PARTS + COUNTED * (i / EVERY)) [a.counts, a.refs, a.mixed, a.scalars, a.objects] else ok w)
     let (_, _, _, a) ← a.read b shapes s.toNat
     countRows b shapes (i + 1) says a w
 
@@ -322,14 +330,15 @@ def placesOf (b : Bytes) (controls refs width places : Nat) : (n i p : Nat) → 
     let l ← long (b.drop (controls + i * REFS)) (min (refs - i * REFS) REFS) width
     placesOf b controls refs width places n (i + 1) (p + l) w
 
-/-- `Values::work`: what it wrote. -/
-def valueWork (b : Bytes) (rows : Nat) (shapes : List Shape) (to : Words) : Out Words := do
+/-- `Values::work`, of values whose objects have `objects` words, as the front says: what it wrote. -/
+def valueWork (b : Bytes) (rows : Nat) (shapes : List Shape) (objects : Nat) (to : Words) : Out Words := do
   let (n, places, p) ← valueFar b rows
   let (p, next, w) ← farLists b 0 n p (firstFar rows) to
   let w ← w.set 14 next
   let itsShapes := p
   let says ← own b p rows
-  let (all, w) ← countRows b shapes 0 says ⟨p + rows, 0, 0, 0⟩ w
+  let (all, w) ← countRows b shapes 0 says ⟨p + rows, 0, 0, 0, 0⟩ w
+  let _ ← when (all.objects = objects)
   let _ ← own b all.counts all.mixed
   let controls := all.counts + all.mixed
   let _ ← own b controls all.refs
@@ -348,19 +357,29 @@ structure Found where
   kinds : Nat
   scalars : Bytes
 
-/-- The loop in `Values::row`: over `n` rows, whose shapes' bytes begin at `p`. -/
+/-- The loop in `Values::before`: over `n` rows, whose shapes' bytes begin at `p`. -/
 def overRows (b : Bytes) (shapes : List Shape) : (n p : Nat) → Counted → Out Counted
   | 0, _, a => ok a
   | n + 1, p, a => do
     let (_, _, _, a) ← a.read b shapes (← byteAt b p)
     overRows b shapes n (p + 1) a
 
+/-- `Values::before`: how much the rows before the row `i` have. -/
+def valuesBefore (b : Bytes) (shapes : List Shape) (w : Words) (i : Nat) : Out Counted := do
+  let known := PARTS + COUNTED * (i / EVERY)
+  let a : Counted := ⟨← w.get known, ← w.get (known + 1), ← w.get (known + 2), ← w.get (known + 3), ← w.get (known + 4)⟩
+  let itsShapes ← w.get 0
+  overRows b shapes (i % EVERY) (itsShapes + i / EVERY * EVERY) a
+
+/-- `Values::begins`: how many words the objects of the rows before the row `i` have. -/
+def valueBegins (b : Bytes) (shapes : List Shape) (w : Words) (i : Nat) : Out Nat := do
+  let all ← valuesBefore b shapes w i
+  ok all.objects
+
 /-- `Values::row`, row `i` of the piece. -/
 def valueRow (b : Bytes) (shapes : List Shape) (w : Words) (i : Nat) : Out Found := do
-  let known := PARTS + COUNTED * (i / EVERY)
-  let a : Counted := ⟨← w.get known, ← w.get (known + 1), ← w.get (known + 2), ← w.get (known + 3)⟩
+  let before ← valuesBefore b shapes w i
   let itsShapes ← w.get 0
-  let before ← overRows b shapes (i % EVERY) (itsShapes + i / EVERY * EVERY) a
   let (shape, n, scalars, _) ← before.read b shapes (← byteAt b (itsShapes + i))
   let from_ := (← w.get 3) + before.scalars
   let places ← w.get 5
@@ -418,23 +437,36 @@ def refRead (b : Bytes) (w : Words) (f : Found) (id i control p width : Nat) : O
   let r ← of (refOf kind v)
   ok (r, p + more)
 
+/-- `References::number_at`: where the number of reference `i` begins. -/
+def refNumber (b : Bytes) (w : Words) (f : Found) (i : Nat) : Out Nat := do
+  let controls ← w.get 2
+  let width ← w.get 4
+  let k := f.first + i
+  if i < REFS then do
+    if controls + f.first > b.length then panics else
+    ok (f.numbers + (← long (b.drop (controls + f.first)) i width))
+  else do
+    if controls + k / REFS * REFS > b.length then panics else
+    let its ← long (b.drop (controls + k / REFS * REFS)) (k % REFS) width
+    ok ((← w.get ((← w.get 5) + k / REFS)) + its)
+
 /-- `References::get`. -/
 def refGet (b : Bytes) (w : Words) (f : Found) (id i : Nat) : Out Ref := do
   if i ≥ f.n then no else
   let controls ← w.get 2
   let width ← w.get 4
-  let k := f.first + i
-  let p ← (if i < REFS then do
-      if controls + f.first > b.length then panics else
-      ok (f.numbers + (← long (b.drop (controls + f.first)) i width))
-    else do
-      if controls + k / REFS * REFS > b.length then panics else
-      let its ← long (b.drop (controls + k / REFS * REFS)) (k % REFS) width
-      ok ((← w.get ((← w.get 5) + k / REFS)) + its))
-  let (r, _) ← refRead b w f id i (← byteAt b (controls + k)) p width
+  let p ← refNumber b w f i
+  let (r, _) ← refRead b w f id i (← byteAt b (controls + (f.first + i))) p width
   ok r
 
-/-- `References::one_by_one`: the references from the `i`-th on, whose control bytes are `cs`. -/
+/-- `References::may_be`. -/
+def refMayBe (f : Found) (kind : Nat) : Bool :=
+  let kindOf (i : Nat) := f.shape.kinds[i / 2]?.map fun k => k >>> (4 * (i % 2)) &&& 15
+  if f.shape.how = EACH then (List.range (min f.n 32)).any fun i => kindOf i == some kind
+  else if f.shape.how = ALL then f.n > 0 && kindOf 0 == some kind
+  else true
+
+/-- The references from the `i`-th on, whose control bytes are `cs` and the first one's number is at `p`: what `References::one_by_one_from` gives, one after the other. -/
 def refsFrom (b : Bytes) (w : Words) (f : Found) (id width : Nat) : (i : Nat) → (cs : Bytes) → (p : Nat) → Out (List Ref)
   | _, [], _ => ok []
   | i, c :: cs, p => do
@@ -446,5 +478,18 @@ def refsAll (b : Bytes) (w : Words) (f : Found) (id : Nat) : Out (List Ref) := d
   let width ← w.get 4
   let cs ← RowsOfAFile.cut b (controls + f.first) f.n
   refsFrom b w f id width 0 cs f.numbers
+
+/-- `References::one_by_one_from`. -/
+def refsOn (b : Bytes) (w : Words) (f : Found) (id from_ : Nat) : Out (List Ref) := do
+  let controls ← w.get 2
+  let width ← w.get 4
+  let p ← (if from_ > 0 ∧ from_ < f.n then refNumber b w f from_ else ok f.numbers)
+  let cs ← RowsOfAFile.cut b (controls + f.first) f.n
+  refsFrom b w f id width from_ (cs.drop from_) p
+
+/-- `References::one_by_one_from` from the first one on. -/
+theorem refsOn_zero (b : Bytes) (w : Words) (f : Found) (id : Nat) : refsOn b w f id 0 = refsAll b w f id := by
+  unfold refsOn refsAll
+  simp only [Nat.lt_irrefl, gt_iff_lt, false_and, ite_false, ok_then, List.drop_zero]
 
 end RowsOfAFile
