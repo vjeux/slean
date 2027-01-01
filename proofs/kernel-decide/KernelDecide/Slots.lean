@@ -111,7 +111,6 @@ structure Book (O : Type) where
   string : Option Nat
   /-- Whether the level is 0 as it stands: the maker takes nothing else for a proposition by its name. (`E.isZero`: whether it's 0 whatever its parameters are.) -/
   is0 : Nat → Bool
-  is0_ok : ∀ {l}, is0 l = true → E.isZero l = true
 
 /-- A term's number with what it stands for, taken apart. -/
 theorem view_tm {t : Table} {e : Nat} {n : Node} (h : t.view e = n) : t.tm e = n.tm t.tm := by rw [t.tm_eq, h]

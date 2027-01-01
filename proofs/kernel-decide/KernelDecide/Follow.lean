@@ -73,7 +73,6 @@ def Reached.line (f : File) (r : Reached P g pc) (l : String) : Err (Reached P g
   | ["O"] => do (← r.step texts (.ins .one)).settle texts 100000000
   | ["K"] => do (← r.step texts (.ins .keeps)).settle texts 100000000
   | ["F", w] => do (← r.step texts (.ins (.found (f.logWord w)))).settle texts 100000000
-  | "W" :: ws => do (← r.step texts (.ins (.asked (ws.map f.logWord)))).settle texts 100000000
   | ["C", n] => do
     let p := planOf f.terms.size r.m
     let r ← r.step texts (.copied p.to p.from_ p.next)
@@ -96,8 +95,8 @@ def Checked.begin {f : File} (c : Checked f) : Err (Reached c.B.P 0 c.pc) := mat
 `Bool.true`, if it's a good one. -/
 def File.IsTrue (f : File) : Prop := ∀ T : Theory (f.world f.table), T.ok (f.table.tm f.asked) → T.eq (f.table.tm f.asked) (.const (f.pre 3) 0)
 
-/-- So in every environment, a forged one too, the kernel's own steps lead from that term to `Bool.true`, in some order and both ways, if the machine didn't go by types. -/
-theorem File.IsTrue.by_steps {f : File} (nothing : f.grounded = false) (h : f.IsTrue) : Eqv (f.world f.table) (f.table.tm f.asked) (.const (f.pre 3) 0) := h (.least _ nothing) trivial
+/-- So in every environment, a forged one too, the kernel's own steps lead from that term to `Bool.true`, in some order and both ways. -/
+theorem File.IsTrue.by_steps {f : File} (h : f.IsTrue) : Eqv (f.world f.table) (f.table.tm f.asked) (.const (f.pre 3) 0) := h (.least _) trivial
 
 def Reached.says {f : File} (c : Checked f) (r : Reached c.B.P 0 c.pc) : Option (PLift f.IsTrue) := match r with
   | ⟨m, .gives w, ok⟩ =>

@@ -170,11 +170,6 @@ def QN.add (q : QN) (n : Nat) : Nat := Quot.lift (β := Nat → Nat) (fun n m =>
 def ofQ (mk : Nat → QN) (get : QN → Nat) : Nat := Nat.add (get (mk 4)) ((Lst.cons 1 (.cons 2 .nil)).map (fun n => get (mk n)) |>.sum 0)
 axiom anyQ : QN
 
-/-- A type that's nested in another one: the kernel gives it a helper beside itself, and asks whether somebody has that one's name (`_nested.Lst_1`). -/
-inductive Tree | node (n : Nat) (ts : Lst Tree)
-noncomputable def Tree.all (t : Tree) : Bool :=
-  Tree.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (fun n _ b => and (Nat.ble n 7) b) true (fun _ _ a b => and a b) t
-
 namespace Yes
 def sum := Nat.beq (sums (upto 100 .nil)) 9900
 def map := Nat.beq (((upto 4 .nil).map (three 1 2)).sum 0) 486
@@ -236,7 +231,6 @@ def quotients_as_functions := Nat.beq (ofQ (Quot.mk _) (Quot.lift (fun n => n) (
 def quotients_in_a_list := Nat.beq (((upto 40 .nil).map (fun n => ((qn n).map (Nat.add 1)).get)).sum 0) 820
 /-- (`Quot.rec` changes the type of what it gives, by a proof that two quotients are one.) -/
 def quotient_rec := Quot.rec (motive := fun _ => Bool) (fun n => Nat.beq n 3) (fun a b h => by cases h; rfl) (qn 3)
-noncomputable def nested := (Tree.node 1 (.cons (.node 7 .nil) (.cons (.node 0 .nil) .nil))).all
 end Yes
 namespace No
 def sum := Nat.beq (sums (upto 100 .nil)) 9901

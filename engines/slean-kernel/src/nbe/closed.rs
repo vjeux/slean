@@ -8,15 +8,11 @@
 //! check right, and the whole check made again by this kernel's own way. They take turns, and whichever ends first gives the answer. A refusal is always
 //! this kernel's own, and so is a limit that's come to.
 //!
-//! The machine has steps that are right only among well typed terms, and says whether it took one. Then its `true` counts once this kernel has checked all that
-//! the question rests on ([`super::grounded`]), and that's part of the machine's way.
-//!
 //! Both count what they do, and no clock is asked. How the work is counted decides only how long a check takes ([`Vk::with_the_rules`] says how long at
 //! most), never what's answered.
 
-use super::grounded::Grounding;
 use super::value::V;
-use super::{VarsRead, Vk, at_limit, decline};
+use super::{VarsRead, Vk, decline};
 use crate::builtins::{NAT_OPS, nat_ops};
 use crate::error::{KernelError, Limit, R};
 use crate::loader::EnvLoader;
@@ -30,7 +26,7 @@ use std::rc::Rc;
 /// How many of the machine's steps a value or an environment that the kernel makes counts for: making them is most of its work. One takes as long as
 /// 7 of these steps in the law files and in Mathlib and as 24 in three proofs about magmas, which hold much (medians; Dec 28, one processor of an
 /// EPYC 9D64). So no number is equal work everywhere, and this one lies between. Where it's more or less it costs time, never an answer.
-pub(super) const A_VALUE: u64 = 16;
+const A_VALUE: u64 = 16;
 
 /// The closed `Bool` that a check has left in its middle, and gone on as if it were `true`.
 pub(super) struct Left {
@@ -40,14 +36,8 @@ pub(super) struct Left {
 }
 
 /// The machine at work on it.
-pub(super) struct Beside<'a, const FLAT: bool, L: EnvLoader> {
+pub(super) struct Beside {
     machine: Option<Box<Machine>>,
-    /// The question, as the machine has it.
-    of: ExprId,
-    /// The machine has said `true`, by steps that are right among well typed terms: whether everything is, that the question rests on.
-    ground: Option<Box<Grounding<'a, FLAT, L>>>,
-    /// The steps that the machine took, once it has ended.
-    taken: u64,
     /// The steps that it may take in any case: this kernel's work on the question before it was left.
     least: u64,
     /// Whether it says `true`, once it has ended.
@@ -136,7 +126,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> World<'a>
     }
 }
 
-impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FLAT, L> {
+impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The closed `Bool` that is compared with `true` where `t` and `s` are, if it may be left.
     #[inline(always)]
     pub(super) fn closed_bool(&self, t: V, s: V) -> Option<V> {
@@ -159,14 +149,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
         (asked && !self.open(of)).then_some(of)
     }
 
-    /// The steps that this kernel has taken.
-    pub(super) fn steps_taken(&self) -> u64 {
-        self.steps + u64::from(self.poll_interval - self.poll_left)
-    }
-
     /// What this kernel has done, in the machine's steps.
-    pub(super) fn work(&self) -> u64 {
-        self.steps_taken() + A_VALUE * (self.vals.len() + self.envs.len()) as u64
+    fn work(&self) -> u64 {
+        let steps = self.steps + u64::from(self.poll_interval - self.poll_left);
+        steps + A_VALUE * (self.vals.len() + self.envs.len()) as u64
     }
 
     /// Whether `of` is `true` by `own`, this kernel's way, whatever the machine says: for `SLEAN_DEBUG=recheck`, which holds each check of a run against
@@ -176,13 +162,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
         let began = self.work();
         let r = own(self);
         let work = self.work().saturating_sub(began);
-        let asked = self.ask_the_rules(of);
+        let machine = self.ask_the_rules(of);
         // (for as long as this one took, or a tenth of a second)
-        let says = asked.and_then(|(e, mut m)| {
-            let says = m.go(self, work.max(1 << 22))?;
-            let counts = says == Ended::Left || !m.goes_by_types() || self.is_grounded(e);
-            counts.then_some(says)
-        });
+        let says = machine.and_then(|mut m| m.go(self, work.max(1 << 22)));
         let differ = match &r {
             // (in a wrong import the one can be a definition of the other, and both are right)
             Ok(true) => says == Some(Ended::False) && !self.is_false_true(),
@@ -286,8 +268,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
     /// part of it outside of the question that's left, and `M` the machine's steps for that one. The first check does a part of `K`, and no more than `2 O`.
     /// Where it asks the tables that's all that's added: `2 K` in all. Else the machine gets as many steps as this kernel does work from there on, so
     /// whichever ends first, the other one has done no more by then: in all at most `3 K`, and at most `2 (O + M)` where the machine answers. So a check takes
-    /// at most three times the better one of its two ways alone, and one without such a question what it took before. (`M` has what [`Grounding`] does, too; and that's done to its end where
-    /// this kernel's own way ends without a yes.)
+    /// at most three times the better one of its two ways alone, and one without such a question what it took before.
     pub(super) fn with_the_rules<T>(&mut self, check: &mut impl FnMut(&mut Self) -> R<T>) -> R<T> {
         self.polls_from_here();
         let taken = (self.steps, self.poll_left, self.poll_interval);
@@ -323,23 +304,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
         (self.steps, self.poll_left, self.poll_interval) = taken;
         self.began = self.work();
         let r = check(self);
-        let (Some(is), Some(b)) = (yes, self.beside.take()) else {
-            return r;
-        };
-        let has_ended = matches!(&r, Err(e) if !self.is_put_off(e));
-        let says = match b.ground {
-            // The machine has said `true`, and this kernel's own way has ended without a yes: at a limit, most likely. Whether everything is well typed takes less work where it was found out
-            // before. So it's found out to its end now, and the check ends the same whatever this process has checked.
-            Some(mut g) if has_ended => {
-                let says = g.go(u64::MAX, self.limits, self.stack_floor);
-                if g.needs_stack() {
-                    return at_limit(Limit::Stack);
-                }
-                says
-            }
-            _ => b.says,
-        };
-        if says == Some(true) { Ok(is) } else { r }
+        match (yes, self.beside.take().and_then(|b| b.says)) {
+            (Some(is), Some(true)) => Ok(is),
+            _ => r,
+        }
     }
 
     fn is_put_off(&self, e: &KernelError) -> bool {
@@ -347,26 +315,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
         stopped || self.heavy_put_off.is_some()
     }
 
-    /// Whether the question `e` is right with all that it rests on, whatever was found before.
-    pub(crate) fn is_grounded(&mut self, e: ExprId) -> bool {
-        let limits = super::Limits {
-            steps: None,
-            ..self.limits
-        };
-        let ground = Grounding::new(self, e, false);
-        ground.and_then(|mut g| g.go(u64::MAX, limits, self.stack_floor)) == Some(true)
-    }
-
-    fn beside_of(&mut self, left: Left) -> Box<Beside<'a, FLAT, L>> {
-        let asked = self.ask_the_rules(left.of);
-        let of = asked.as_ref().map_or(ExprId::NONE, |a| a.0);
-        let machine = asked.map(|a| a.1);
+    fn beside_of(&mut self, left: Left) -> Box<Beside> {
+        let machine = self.ask_the_rules(left.of);
         Box::new(Beside {
             says: machine.is_none().then_some(false),
             machine,
-            of,
-            ground: None,
-            taken: 0,
             least: match first_by_chance() {
                 true => FIRST_AT_MOST,
                 false => left.work,
@@ -383,30 +336,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
                 return Ok(Some(false));
             };
             let mut has_done_it = true;
-            let may = work.max(b.least);
             if let Some(m) = &mut b.machine {
+                let may = work.max(b.least);
                 let to = m.steps().saturating_add(piece).min(may);
-                let ended = m.go(self, to);
+                b.says = m.go(self, to).map(|e| e == Ended::True);
                 has_done_it = to == may;
-                if let Some(ended) = ended {
-                    b.taken = m.steps();
-                    let by_types = ended == Ended::True && m.goes_by_types();
-                    b.machine = None;
-                    match by_types {
-                        false => b.says = Some(ended == Ended::True),
-                        true => match Grounding::new(self, b.of, true) {
-                            Some(g) => (b.ground, has_done_it) = (Some(Box::new(g)), false),
-                            None => b.says = Some(false),
-                        },
-                    }
-                }
-            } else if let Some(g) = &mut b.ground {
-                // (all of it at once: a constant's check needs its steps in one piece, and it asks by itself whether to go on)
-                let its = may.saturating_sub(b.taken);
-                b.says = g.go(its, self.limits, self.stack_floor);
             }
             if b.says.is_some() {
-                b.ground = None;
+                b.machine = None;
                 #[cfg(test)]
                 {
                     self.by_the_rules += u32::from(b.says == Some(true));
@@ -425,11 +362,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
     /// goes on alone, as it would have without one. (Else a limit that this way stays below, `lean -M`, would refuse a right proof for the machine's sake.)
     pub(super) fn stopped_without_the_rules(&mut self) -> Option<Limit> {
         let why = self.stopped()?;
-        let beside = self.beside.as_mut();
-        let held = beside.map(|b| (b.machine.take(), b.ground.take()));
-        match (why, held) {
-            (Limit::Memory, Some(held)) if held.0.is_some() || held.1.is_some() => {
-                drop(held);
+        let machine = self.beside.as_mut().and_then(|b| b.machine.take());
+        match (why, machine) {
+            (Limit::Memory, Some(m)) => {
+                drop(m);
                 if let Some(b) = &mut self.beside {
                     b.says = Some(false);
                 }
@@ -457,50 +393,32 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'a, OVERLAY, FL
         crate::rules::stands_alone(&self.st, e).then_some(e)
     }
 
-    /// The machine for the question whether `of` is `true`, and that question.
-    fn ask_the_rules(&mut self, of: V) -> Option<(ExprId, Box<Machine>)> {
+    /// The machine for the question whether `of` is `true`.
+    fn ask_the_rules(&mut self, of: V) -> Option<Box<Machine>> {
         let e = self.as_a_question(of)?;
-        let (n, own) = (self.names.clone(), self.own_for_the_rules());
-        Some((e, Box::new(Machine::new(self, n, own, e))))
-    }
-
-    /// What's Lean's own here, as the machine has to know it.
-    fn own_for_the_rules(&mut self) -> Own {
         let b = self.builtins();
         let ops = nat_ops(&self.names).into_iter().zip(NAT_OPS).enumerate();
-        Own {
+        let own = Own {
             nat: b.nat,
             strings: b.string_expand && self.texts,
             ops: ops
                 .filter(|(i, _)| b.nat_op(*i))
                 .map(|(_, op)| op)
                 .collect(),
-            #[cfg(test)]
-            by_types: true,
-        }
+        };
+        let n = self.names.clone();
+        Some(Box::new(Machine::new(self, n, own, e)))
     }
 
-    /// The bytes that the machine at work holds, or whoever looks whether its answer counts.
+    /// The bytes that the machine at work holds.
     pub(super) fn bytes_of_the_rules(&self) -> usize {
-        let Some(b) = &self.beside else {
-            return 0;
-        };
-        let machine = b.machine.as_ref().map_or(0, |m| m.bytes());
-        machine + b.ground.as_ref().map_or(0, |g| g.bytes())
+        let machine = self.beside.as_ref().and_then(|b| b.machine.as_ref());
+        machine.map_or(0, |m| m.bytes())
     }
 }
 
 #[cfg(test)]
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
-    /// Whether the closed term `e` equals `Bool.true` by this kernel's own way. `None`: it ends with an error.
-    pub(crate) fn is_equal_to_true(&mut self, e: ExprId) -> Option<bool> {
-        use super::value::{EnvId, Sub};
-        assert!(!self.may_leave);
-        let v = self.eval(e, EnvId::EMPTY, Sub::ID).ok()?;
-        let yes = self.w.bool_true;
-        self.def_eq(v, yes).ok()
-    }
-
     /// The question whether `of` is `true`, in a check whose questions are followed: the run goes to the proof's checker. It's the machine's own question, for
     /// that is read back from the kernel's: evaluated again it has to be the same term. And the machine has to come to the same end at one go, and by turns.
     /// (The check itself leaves none of them.)
@@ -512,16 +430,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
             return;
         };
         let (k, ended) = hand_over(self, e, over);
-        // (what each of them rests on is looked at, too)
-        if ended == Some(Ended::True)
-            && let Some((_, mut m)) = self.ask_the_rules(of)
-            && m.go(self, u64::MAX) == ended
-            && m.goes_by_types()
-        {
-            let ground = Grounding::new(self, e, true);
-            let is = ground.and_then(|mut g| g.go(u64::MAX, self.limits, self.stack_floor));
-            CAME.by_types(is == Some(true));
-        }
         let again = self.eval(e, EnvId::EMPTY, Sub::ID);
         let again = again.and_then(|v| Ok(self.key(v)? == self.key(of)?));
         if !matches!(again, Ok(true)) {
@@ -531,8 +439,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         if ended.is_some() {
             let at_once = self
                 .ask_the_rules(of)
-                .and_then(|(_, mut m)| m.go(self, u64::MAX));
-            let by_turns = self.ask_the_rules(of).and_then(|(_, mut m)| {
+                .and_then(|mut m| m.go(self, u64::MAX));
+            let by_turns = self.ask_the_rules(of).and_then(|mut m| {
                 // (as it gets them beside a check: as many as the kernel's work since its last poll, about)
                 (1..).find_map(|turn| m.go(self, turn << 14))
             });
@@ -553,7 +461,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: EnvLoader> crate::rules::foll
     for Vk<'a, OVERLAY, FLAT, L>
 {
     fn own_of_the_rules(&mut self) -> Own {
-        self.own_for_the_rules()
+        let b = self.builtins();
+        let ops = nat_ops(&self.names).into_iter().zip(NAT_OPS).enumerate();
+        Own {
+            nat: b.nat,
+            strings: b.string_expand && self.texts,
+            ops: ops
+                .filter(|(i, _)| b.nat_op(*i))
+                .map(|(_, op)| op)
+                .collect(),
+        }
     }
 
     fn major_of(&mut self, r: &slean_term::decl::RecursorVal) -> Option<NameId> {
@@ -703,7 +620,7 @@ mod tests {
                 .map(|e| w.name_str(e.info.name()))
                 .filter(bools)
                 .collect();
-            assert_eq!(names.len(), 81);
+            assert_eq!(names.len(), 80);
             let mut decided = 0;
             for name in &names {
                 // (`Yes.long` with a poll at every step takes minutes)
@@ -910,7 +827,7 @@ mod tests {
             let a = st.intern_expr(slean_term::ExprView::Str(a));
             let e = st.mk_apps(rec, &[motive, minor, a]);
             let of = w.eval(e, EnvId::EMPTY, Sub::ID).ok().expect("a value");
-            let (_, mut m) = w.ask_the_rules(of).expect("a machine");
+            let mut m = w.ask_the_rules(of).expect("a machine");
             m.go(w, 1 << 20)
         };
         assert_eq!(says(&mut w), Some(Ended::True));
@@ -940,7 +857,7 @@ mod tests {
             let e = w.st_mut().mk_const(sum, LevelsId::EMPTY);
             let of = w.eval(e, EnvId::EMPTY, Sub::ID).ok().expect("a value");
             w.limit = limit;
-            let (_, mut m) = w.ask_the_rules(of).expect("a machine");
+            let mut m = w.ask_the_rules(of).expect("a machine");
             assert_eq!(m.go(&mut w, 1 << 24), Some(want), "{limit}");
             // (its value is known by now; the functions that it calls aren't there)
             if limit > upto_at && limit <= sum_at {
@@ -1005,7 +922,7 @@ mod tests {
         (w.may_leave, w.asks_apart) = (true, true);
         let (no, yes) = (w.w.bool_false, w.w.bool_true);
         assert_eq!(w.closed_bool(no, yes), Some(no));
-        let (_, mut m) = w.ask_the_rules(no).expect("a machine");
+        let mut m = w.ask_the_rules(no).expect("a machine");
         assert_eq!(m.go(&mut w, 1 << 20), Some(Ended::False));
         assert_eq!(w.def_eq(no, yes).ok(), Some(true));
         assert!(w.may_leave);
@@ -1048,10 +965,7 @@ mod tests {
         let of = w.eval(five, EnvId::EMPTY, Sub::ID).ok().expect("a value");
         assert!(w.as_a_question(of).is_some());
         assert_eq!(
-            w.ask_the_rules(of)
-                .expect("a machine")
-                .1
-                .go(&mut w, 1 << 20),
+            w.ask_the_rules(of).expect("a machine").go(&mut w, 1 << 20),
             Some(Ended::True)
         );
         // (a variable that somebody opened: a value with it is open, and no term of it is one of a question)

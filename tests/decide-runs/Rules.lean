@@ -33,8 +33,6 @@ structure Tab where
   /-- What's known of the constants that have been met. -/
   values : HashMap (Nat × Nat) Tm := {}
   types : HashMap (Nat × Nat) Tm := {}
-  /-- By a constant alone: its type as it stands. -/
-  says : HashMap Nat Tm := {}
   sides : HashMap (Nat × Nat × Nat) Tm := {}
   ctors : HashMap Nat (Nat × Nat × Nat) := {}
   recs : HashMap Nat Recursor := {}
@@ -137,8 +135,6 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
     | none => meet env r
     | some i =>
       let mut more := r
-      let own ← toTm i.type
-      modify fun s => { s with says := s.says.insert c own }
       match i with
       | .ctorInfo k => let t ← name k.induct; modify fun s => { s with ctors := s.ctors.insert c (t, k.numParams, k.numFields) }
       | .inductInfo t => if let d :: _ := t.ctors then
@@ -184,8 +180,7 @@ partial def meet (env : Environment) : List (Nat × Nat) → M Unit
 def opNames : List (Name × String) := [(``Nat.add, "Add"), (``Nat.sub, "Sub"), (``Nat.mul, "Mul"), (``Nat.div, "Div"), (``Nat.mod, "Mod"), (``Nat.gcd, "Gcd"), (``Nat.beq, "Beq"),
   (``Nat.ble, "Ble"), (``Nat.land, "Land"), (``Nat.lor, "Lor"), (``Nat.xor, "Xor"), (``Nat.shiftLeft, "Shl"), (``Nat.shiftRight, "Shr"), (``Nat.pow, "Pow")]
 
-/-- `grounded`: whether every constant has been checked. -/
-def Tab.world (s : Tab) (grounded : Bool) : World String where
+def Tab.world (s : Tab) : World String where
   value c l := s.values[(c, l)]?
   ctor c := s.ctors[c]?
   recursor c := s.recs[c]?
@@ -206,8 +201,6 @@ def Tab.world (s : Tab) (grounded : Bool) : World String where
   isZero l := match s.levels[l]? with
     | some l => l.normalize == .zero
     | none => false
-  says c := s.says[c]?
-  grounded := grounded
 
 /-! ## By chance -/
 
@@ -441,25 +434,24 @@ def Way.up (t : Tm) (f : Tm → Tm) (w : Way) : Way :=
   let t' := f w.after
   { w with after := t', ask := w.ask.orElse fun _ => if t.isBelow 0 && t'.isBelow 0 then some (t, t') else none }
 
-/-- `kv`: what `K` gives by values for a recursor and its proof. -/
-def ways (w : Option Cond) (E : World String) (all : Nat → List Nat) (anySteps : Tm → List Tm) (kv : Tm → Tm → List (String × Tm)) (t : Tm) : List Way :=
+def ways (w : Option Cond) (E : World String) (all : Nat → List Nat) (anySteps : Tm → List Tm) (t : Tm) : List Way :=
   let k := match t with
-    | .app g p => if t.isBelow 0 then kSteps w E all anySteps g p ++ kv g p else []
+    | .app g p => if t.isBelow 0 then kSteps w E all anySteps g p else []
     | _ => []
   let here := (steps w E t ++ k).filterMap fun (r, u) =>
     let (a, b) := (t.isBelow 0, u.isBelow 0)
     if (a || w == some .closed) && (b || w == some .closedAfter || !a) then some { rule := r, after := u, ask := if a && b then some (t, u) else none } else none
   here ++ match t with
-    | .app f a => (ways w E all anySteps kv f).map (·.up t (.app · a)) ++ (ways w E all anySteps kv a).map (·.up t (.app f ·))
-    | .lam ty b => (ways w E all anySteps kv b).map (·.up t (.lam ty ·))
-    | .pi ty b => (ways w E all anySteps kv b).map (·.up t (.pi ty ·))
-    | .letE ty v b => (ways w E all anySteps kv v).map (·.up t (.letE ty · b)) ++ (ways w E all anySteps kv b).map (·.up t (.letE ty v ·))
-    | .proj s i x => (ways w E all anySteps kv x).map (·.up t (.proj s i ·))
-    | .data m x => (ways w E all anySteps kv x).map (·.up t (.data m ·))
+    | .app f a => (ways w E all anySteps f).map (·.up t (.app · a)) ++ (ways w E all anySteps a).map (·.up t (.app f ·))
+    | .lam ty b => (ways w E all anySteps b).map (·.up t (.lam ty ·))
+    | .pi ty b => (ways w E all anySteps b).map (·.up t (.pi ty ·))
+    | .letE ty v b => (ways w E all anySteps v).map (·.up t (.letE ty · b)) ++ (ways w E all anySteps b).map (·.up t (.letE ty v ·))
+    | .proj s i x => (ways w E all anySteps x).map (·.up t (.proj s i ·))
+    | .data m x => (ways w E all anySteps x).map (·.up t (.data m ·))
     | _ => []
 
 /-- What a closed term comes to by one step anywhere in it that isn't of `K`'s kind. -/
-def anywhere (E : World String) (t : Tm) : List Tm := ((ways none E (fun _ => []) (fun _ => []) (fun _ _ => []) t).filter (·.rule != "K")).map (·.after) |>.filter (·.isBelow 0)
+def anywhere (E : World String) (t : Tm) : List Tm := ((ways none E (fun _ => []) (fun _ => []) t).filter (·.rule != "K")).map (·.after) |>.filter (·.isBelow 0)
 
 def size : Tm → Nat
   | .app a b | .lam a b | .pi a b => size a + size b + 1
@@ -549,20 +541,6 @@ def equal (env : Environment) (a b : Expr) : Option Bool := match Kernel.isDefEq
   | .error .deepRecursion | .error .deterministicTimeout | .error .excessiveMemory | .error .interrupted => none
   | .error _ => some false
 
-/-- The type that Lean's kernel finds for a term, if it accepts it. -/
-def typeOf (env : Environment) (e : Expr) : Option Expr := (Kernel.check env {} e).toOption
-
-/-- Whether two terms that it accepts are of one type. -/
-def ofOneType (env : Environment) (a b : Expr) : Option Bool := match typeOf env a, typeOf env b with
-  | some t, some u => equal env t u
-  | _, _ => none
-
-/-- What `K` gives by values for this recursor, whose proof is this one, if Lean's kernel accepts the two together. -/
-def byValues (env : Environment) (tab : Tab) (E : World String) (g p : Tm) : List (String × Tm) :=
-  match valueSteps none E (fun t u => equal env (tab.ex t) (tab.ex u) == some true) g with
-  | [] => []
-  | l => if good env (tab.ex (.app g p)) == some true then l else []
-
 /-- The largest closed parts of a term, in their order, with a variable for each in its place: what `Tm.inst` puts in again. -/
 def holes (t : Tm) : Tm × Array Tm := go t 0 #[]
 where
@@ -577,8 +555,8 @@ where
     | t => (t, a)
 
 /-- What `Theory` says of a good term and one step of it, asked of Lean's kernel: each with its name, and the terms if it's denied. `a` is good, and `b` is `a` after a step at `a`'s head or in
-a part of it. `others`: terms beside it, of its type or not. -/
-def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm → List Tm) (others : List Tm) : List (String × Bool × String) := Id.run do
+a part of it. -/
+def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm → List Tm) : List (String × Bool × String) := Id.run do
   let ex := tab.ex
   let mut out := []
   let ask (law : String) (x : Option Bool) (say : String) : List (String × Bool × String) := match x with
@@ -590,7 +568,6 @@ def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm
   | .app f a => out := ask "fn" (good env (ex f)) s!"{ex f}" ++ ask "arg" (good env (ex a)) s!"{ex a}" ++ out
   | .letE _ v _ => out := ask "value" (good env (ex v)) s!"{ex v}" ++ out
   | .proj _ _ x => out := ask "inner" (good env (ex x)) s!"{ex x}" ++ out
-  | .pi a _ => out := ask "dom" (good env (ex a)) s!"{ex a}" ++ out
   | _ => pure ()
   -- the declared type, and for a type of `K`'s kind its first constructor with its parameters
   if let some ty := tyOf E t then
@@ -604,33 +581,8 @@ def laws (env : Environment) (tab : Tab) (E : World String) (t : Tm) (steps : Tm
           let m := (Tm.const d us).apps (its.take r.params)
           out := ask "first" (good env (ex m)) s!"{ex t} has {ex m}" ++ out
   -- a step at its head
-  let byValue := match t with
-    | .app g p => byValues env tab E g p
-    | _ => []
-  for (rule, u) in Rules.steps none E t ++ byValue do
-    if u.isBelow 0 then
-      out := ask s!"step {rule}" ((good env (ex u)).bind fun g => (equal env (ex t) (ex u)).map (g && ·)) s!"{ex t}   ==>   {ex u}" ++ out
-      -- (equal ones are of equal types)
-      out := ask "one_eq" (some (ofOneType env (ex t) (ex u) != some false)) s!"{ex t} and {ex u}" ++ out
-  -- what two equal functions get is of one type
-  if let .app f a := t then
-    for g in f :: (steps f).take 2 do
-      for b in others do
-        if good env (ex (.app g b)) == some true then out := ask "one_arg" (some (ofOneType env (ex a) (ex b) != some false)) s!"{ex a} and {ex b}, for {ex f} and {ex g}" ++ out
-  if let (.const c ls, as) := t.spine [] then
-    -- two of one type are equal where the function takes a proof by what's declared
-    for type in (E.type c ls).toList ++ (E.says c).toList do
-      for (is, a) in (takesProofs E [] type).zip as do
-        if is then
-          for b in others do
-            if ofOneType env (ex a) (ex b) == some true then out := ask "proof" (equal env (ex a) (ex b)) s!"{ex a} and {ex b}, of {ex t}" ++ out
-    -- one constructor in two terms of one type
-    if let some (_, np, _) := E.ctor c then
-      for b in others do
-        if let (.const c' ls', bs) := b.spine [] then
-          if c' == c && np ≤ as.length && bs.length == as.length && ofOneType env (ex t) (ex b) == some true then
-            let u := (Tm.const c ls).apps (as.take np ++ bs.drop np)
-            out := ask "con" ((good env (ex u)).bind fun g => (equal env (ex ((Tm.const c ls').apps bs)) (ex u)).map (g && ·)) s!"{ex b} and {ex u}" ++ out
+  for (rule, u) in Rules.steps none E t do
+    if u.isBelow 0 then out := ask s!"step {rule}" ((good env (ex u)).bind fun g => (equal env (ex t) (ex u)).map (g && ·)) s!"{ex t}   ==>   {ex u}" ++ out
   -- closed parts under its binders, each exchanged for what a step makes of it
   let (t', parts) := holes t
   if parts.size > 0 then
@@ -648,33 +600,11 @@ def closedParts (t : Tm) : List Tm := (if t.isBelow 0 then [t] else []) ++ match
   | .proj _ _ x | .data _ x => closedParts x
   | _ => []
 
-/-- An application of a constructor with parameters, whose levels and parameters are others that come to the same. -/
-def otherwise (env : Environment) (e : Expr) : Option Expr := match e.getAppFn with
-  | .const c ls => match env.toKernelEnv.find? c with
-    | some (.ctorInfo k) =>
-      let as := e.getAppArgs
-      if k.numParams == 0 || as.size < k.numParams then none else
-      let ps := (as.extract 0 k.numParams).map fun p => match typeOf env p with
-        | some t => .app (.lam `x t (.bvar 0) .default) p
-        | none => p
-      some (mkAppN (.const c (ls.map fun l => .max l l)) (ps ++ as.extract k.numParams as.size))
-    | _ => none
-  | _ => none
-
-/-- The closed parts of a term. -/
-partial def closedOf (e : Expr) : List Expr := (if e.hasLooseBVars then [] else [e]) ++ match e with
-  | .app a b | .lam _ a b _ | .forallE _ a b _ => closedOf a ++ closedOf b
-  | .letE _ a b c _ => closedOf a ++ closedOf b ++ closedOf c
-  | .proj _ _ x | .mdata _ x => closedOf x
-  | _ => []
-
 /-! ## A case for each condition -/
 
 structure Case where
   cond : Cond
   what : String
-  /-- Whether it's one where everything has been checked. -/
-  grounded : Bool := false
   /-- What a wrong import says. -/
   change : ConstantInfo → ConstantInfo := id
   term : Expr
@@ -742,9 +672,7 @@ def cases : List Case :=
        (defines `V.r1 (mkAppN (c `V.J.rec [1]) #[lam (c ``Bool) (lam (.app (c `V.J) (.bvar 0)) (c ``Bool)), yes, yes, .app (num 3) (num 1)]) i)),
      term := onType `V.onQ [yes, c `V.r1, c `V.fq0, yes] },
    { cond := .sort, what := "two proofs in a type that says that it takes one argument less: Lean's kernel infers no sort for it", change := on `V.Q (fun | .inductInfo t => .inductInfo { t with type := arrow (c `V.R) (.sort 0) } | i => i),
-     term := onType `V.onQ [c `V.r, c `V.r1, c `V.qrs, yes] },
-   { cond := .grounded, what := "a proof that says that it's of J false where one of J true is taken", change := says `V.jt (.app (c `V.J) no), term := onType `V.onJ [yes, c `V.jt, yes] },
-   { cond := .byValues, what := "a recursor that takes a proof of J false, where the constructor says J true", grounded := true, term := onType `V.onJ [no, c `V.jf, yes] }]
+     term := onType `V.onQ [c `V.r, c `V.r1, c `V.qrs, yes] }]
 
 /-- What the relation allows, over a wrong import, and Lean's kernel doesn't: a definition that says that it's a proof is unfolded in `K`'s type, where the kernel first asks for its type.
 The maker doesn't take it: it brings the type to its name by the kernel's own steps, and compares the parts as they stand. -/
@@ -785,11 +713,10 @@ unsafe def main (args : List String) : IO UInt32 := do
                                     let t ← toTm x.term; meet env (parts t []); return t : M Tm).run {}
         let mut out := []
         let mut now := [t0]
-        let E := tab.world x.grounded
         for _ in [0:9] do
           let mut next := []
           for t in now do
-            for way in ways w E tab.all (fun _ => []) (fun g _ => valueSteps w E (fun t u => equal env (tab.ex t) (tab.ex u) == some true) g) t do
+            for way in (ways w tab.world tab.all (fun _ => []) t) do
               if let some (a, b) := way.ask then
                 if let .no why := leans env true (tab.ex a) (tab.ex b) then out := s!"{way.rule}: {tab.ex a}  ==>  {tab.ex b}  (Lean's: {why})" :: out
               if !next.contains way.after then next := way.after :: next
@@ -854,53 +781,33 @@ unsafe def main (args : List String) : IO UInt32 := do
     let env := Environment.ofKernelEnv (cs.foldl addRaw base.toKernelEnv)
     let mut tab : Tab := (do for n in [``Nat.zero, ``Nat.succ, ``Bool.true, ``Bool.false] do discard (name n) : M Unit).run {} |>.2
     for _ in [0:num terms] do
-      let draw : R (Expr × List Expr) := do
+      let draw : R Expr := do
         let s ← if ← chance 70 then pure .bool else oneOf small
-        let e ← gen (3 + (← upTo 2)) [] s
-        let mut beside := []
-        for _ in [0:4] do beside := (← gen 1 [] (← oneOf [.r, .iaa, .quotR, .quot, .list, .t, .bool, .r])) :: beside
-        return (e, beside)
-      let ((e, beside), g') := draw.run g
+        gen (3 + (← upTo 2)) [] s
+      let (e, g') := draw.run g
       g := g'
       if e.hasLooseBVars then continue
-      let beside := ((closedOf e).filterMap (otherwise env)).take 4 ++ beside
-      let ((t0, beside), tab') := (do
-        let t ← toTm e
-        meet env (parts t [])
-        let us ← beside.mapM toTm
-        for u in us do meet env (parts u [])
-        return (t, us) : M (Tm × List Tm)).run tab
+      let (t0, tab') := (do let t ← toTm e; meet env (parts t []); return t : M Tm).run tab
       tab := tab'
-      let grounded := !forged || lawless
-      let E := tab.world grounded
-      let kv := if forged then fun _ _ => [] else byValues env tab E
+      let E := tab.world
       let mut t := t0
       let mut wide := false
       if !forged || lawless then
-        let parts := (closedParts t0).take 40
-        let others := beside.filter (·.isBelow 0) ++ parts.take 8
-        for p in parts do
-          for (law, yes, say) in laws env tab E p (anywhere E) others do
+        for p in (closedParts t0).take 40 do
+          for (law, yes, say) in laws env tab E p (anywhere E) do
             sum := { sum with laws := sum.laws.insert law ((sum.laws[law]?).getD 0 + 1) }
             if !yes then
               sum := { sum with broken := sum.broken + 1 }
               IO.println s!"LAW {law} at {seed}: {say}"
       for _ in [0:num long] do
         if size t > 300 then break
-        let next := (ways w E tab.all (anywhere E) kv t).filter (·.ask.isSome)
+        let next := (ways w E tab.all (anywhere E) t).filter (·.ask.isSome)
         if next.isEmpty then break
         let (k, g') := (upTo next.length).run g
         g := g'
         let some way := next[k]? | break
         let some (a, b) := way.ask | break
         sum := { sum with asked := sum.asked.insert way.rule ((sum.asked[way.rule]?).getD 0 + 1) }
-        -- (no term is drawn that begins with a recursor of `K`'s kind: they come out of the steps, so the law for these is asked here)
-        if grounded && way.rule.startsWith "K" && good env (tab.ex a) == some true then
-          if let some yes := (good env (tab.ex b)).bind fun g => (equal env (tab.ex a) (tab.ex b)).map (g && ·) then
-            sum := { sum with laws := sum.laws.insert s!"step {way.rule}" ((sum.laws[s!"step {way.rule}"]?).getD 0 + 1) }
-            if !yes then
-              sum := { sum with broken := sum.broken + 1 }
-              IO.println s!"LAW step {way.rule} at {seed}: {tab.ex a}   ==>   {tab.ex b}"
         match leans env forged (tab.ex a) (tab.ex b) with
         | .yes => pure ()
         | .byParts => sum := { sum with byParts := sum.byParts + 1 }
