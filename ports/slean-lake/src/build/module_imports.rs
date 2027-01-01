@@ -2742,17 +2742,26 @@ fn build_lean_in(
             let hashes = hashes.lock().unwrap_or_else(|e| e.into_inner()).take();
             // (its turn has read them, before the outputs went: [`its_turn`])
             let hashes = hashes.unwrap_or_else(|| crate::build::module_misc::KeptHashes::of(m));
-            if made.is_none() {
+            if let Some(making) = &made {
+                let trace = std::path::PathBuf::from(path_s(&trace_file));
+                let mut gone = its.lock().unwrap_or_else(|e| e.into_inner());
+                if gone.is_none() {
+                    // (Lean code that has a module built by this function alone)
+                    let clear = crate::build::module_misc::clear_old_artifacts;
+                    match jm.log.io(clear(m, &trace, |_: &str, _| false))? {
+                        Went::Gone(is) => *gone = Some(is),
+                        Went::Stays(_) => unreachable!("nothing keeps it"),
+                    }
+                }
+                let was_there = gone.as_ref().is_some_and(|gone| gone.was_there);
+                drop(gone);
+                if crate::build::kept::is_on() {
+                    let source = source_read(&mut jm, m)?;
+                    making.has_commands(&trace, source, was_there);
+                }
+            } else {
                 jm.log
                     .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-            } else if its.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
-                // (Lean code that has a module built by this function alone)
-                let trace = std::path::PathBuf::from(path_s(&trace_file));
-                let clear = crate::build::module_misc::clear_old_artifacts;
-                match jm.log.io(clear(m, &trace, |_: &str, _| false))? {
-                    Went::Gone(is) => *its.lock().unwrap_or_else(|e| e.into_inner()) = Some(is),
-                    Went::Stays(_) => unreachable!("nothing keeps it"),
-                }
             }
             // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)
             crate::build::common::without_trace(&mut jm, &trace_file, |jm| {

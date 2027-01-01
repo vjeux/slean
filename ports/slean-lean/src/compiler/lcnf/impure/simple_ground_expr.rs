@@ -89,12 +89,11 @@ pub fn add_simple_ground_decl(
     expr: SimpleGroundExpr,
 ) -> LeanEnvironment {
     let x = ext();
-    let env = env;
-    let f = add_simple_ground_decl_modify(decl_name.into_obj(), expr.into_obj());
+    let f = crate::env::journal::By::GroundDecl.holding([decl_name.into_obj(), expr.into_obj()]);
     crate::env::environment::modify_state_core(
         x.clone(),
         env,
-        f.into_obj(),
+        f,
         &x.async_mode().clone(),
         Name::anonymous(),
     )
@@ -816,10 +815,6 @@ pub fn add_simple_ground_decl_lam_0(decl_name: Obj, expr: Obj, s: Obj) -> Obj {
     let rev = List::cons(decl_name, s.rev_names().clone());
     drop(s);
     SimpleGroundExtState::mk(map.into_obj(), rev).into_obj()
-}
-
-lean_obj::import! {
-    pap fn add_simple_ground_decl_modify(decl_name: Obj, expr: Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_addSimpleGroundDecl___lam__0" / 3;
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.simpleGround (inherited := true)`: its `initFn`.

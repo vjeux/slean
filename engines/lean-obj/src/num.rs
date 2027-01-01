@@ -4,7 +4,7 @@
 
 use crate::obj::{Obj, Value, sealed};
 use slean_base::mag::{bit_length, decimal_room, from_decimal_into, to_decimal, word_from_decimal};
-use slean_base::number::{Cut, Integer, Natural};
+use slean_base::number::{Cut, Integer, NatForm, Natural};
 use slean_rt::lean::*;
 use slean_rt::nat::Room;
 use std::cmp::Ordering;
@@ -44,6 +44,13 @@ impl Nat {
     /// Whether the number is below 0: an `Int` that unsafe code cast.
     pub fn is_below_zero(&self) -> bool {
         matches!(Int::cast_ref(self.as_obj()).parts(), Some((true, _)))
+    }
+
+    /// Whether it's the number that its digits say to Lean, too.
+    #[inline]
+    pub fn form(&self) -> NatForm {
+        let of = |(below_zero, limbs): (bool, &[u64])| NatForm::of(below_zero, limbs);
+        self.parts().map_or(NatForm::Leans, of)
     }
 
     /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
@@ -468,13 +475,13 @@ impl Nat {
     /// The number `i` as an object, however small it is: what a sum with a number below zero is in Lean's runtime
     /// (`mpz_to_nat_core`), where only numbers of 2^63 and more are objects otherwise.
     pub fn object_of(i: &Integer) -> Nat {
+        Nat::object_with(i.is_below_zero(), i.magnitude().limbs())
+    }
+
+    /// The object that has just these limbs and this sign, as `unsafe` code or a module's file can have it, in whatever form ([`NatForm`]).
+    pub fn object_with(below_zero: bool, limbs: &[u64]) -> Nat {
         // SAFETY: a new object, owned.
-        Nat::from_obj(unsafe {
-            Obj::from_raw(slean_rt::nat::alloc_mpz(
-                i.is_below_zero(),
-                i.magnitude().limbs(),
-            ))
-        })
+        Nat::from_obj(unsafe { Obj::from_raw(slean_rt::nat::alloc_mpz(below_zero, limbs)) })
     }
 
     /// spec 017 FR54: [`Nat::object_of`] of a number that a module's file has as an object, as an import finds it ([`Nat::imported`]). The file

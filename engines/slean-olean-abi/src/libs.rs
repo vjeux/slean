@@ -12,14 +12,20 @@ pub struct LibInfo {
     pub id: String,
 }
 
-/// Every loaded library, sorted by load address.
+/// Every loaded library, sorted by load address. The program is one of them, and has an empty name on every system ([`library_identity`]): the loaders of macOS and Windows have a path for it, which another
+/// copy of it hasn't.
 pub fn loaded_libs() -> Vec<LibInfo> {
-    let info = |o: slean_os::objects::Object| LibInfo {
+    let info = |(i, o): (usize, slean_os::objects::Object)| LibInfo {
         base_addr: o.base,
         end: o.parts.iter().map(|part| part.end).max().unwrap_or(o.base),
-        id: o.name.to_string_lossy().into_owned(),
+        id: match i {
+            // (the loader's first)
+            0 => String::new(),
+            _ => o.name.to_string_lossy().into_owned(),
+        },
     };
-    let mut libs: Vec<LibInfo> = slean_os::objects::objects().into_iter().map(info).collect();
+    let all = slean_os::objects::objects().into_iter().enumerate();
+    let mut libs: Vec<LibInfo> = all.map(info).collect();
     libs.sort_by_key(|l| l.base_addr);
     libs
 }
@@ -31,7 +37,7 @@ pub fn loaded_libs() -> Vec<LibInfo> {
 /// elsewhere in the new code. The program itself (an empty name) is known by what the linker wrote into it to tell that
 /// build from any other, so a copy of it is the same one, and so it is under another name (a hard link moves its file's
 /// time): a snapshot saved by another build of slean is refused rather than read with its closures pointing
-/// into other code (it crashed `--incr-load`). Where the linker wrote nothing (Windows) it's the file that runs. A library's
+/// into other code (it crashed `--incr-load`). Where the linker wrote nothing it's the file that runs. A library's
 /// file is the one this process loaded, not what is at its path by now. None for a file that cannot be read.
 pub fn library_identity(id: &str) -> Option<String> {
     if !id.is_empty() {
@@ -80,4 +86,22 @@ pub fn used_libs(
         .filter(|(_, u)| *u)
         .map(|(l, _)| l.clone())
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 043 FR10: the program has no name among the libraries, whatever the system's loader calls it: what a snapshot says of it is its build, which a copy and a hard link of it have, too. (On macOS and
+    /// Windows it had its path and its file's identity, so a snapshot was refused once the file had one more name.)
+    #[test]
+    fn the_program_is_known_by_its_build_alone() {
+        let here = the_program_is_known_by_its_build_alone as *const () as usize;
+        let of = used_libs(&loaded_libs(), [here].into_iter()).unwrap();
+        let [program] = &of[..] else { panic!("{of:?}") };
+        assert_eq!(program.id, "");
+        assert!((program.base_addr..program.end).contains(&here));
+        let unnamed = loaded_libs().into_iter().filter(|l| l.id.is_empty());
+        assert!(unnamed.into_iter().any(|l| l == *program));
+    }
 }

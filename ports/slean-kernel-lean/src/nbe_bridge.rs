@@ -951,7 +951,8 @@ struct Reader<'s> {
     /// FR15): something the store's terms cannot hold as Lean's objects do, so that slean-kernel
     /// cannot check it (DIFFERENCES.md). A natural number literal holding a negative number (an
     /// `Int` cast to `Nat` by `unsafeCast`: lake's tests/challenge-olean-issue), which Lean's kernel
-    /// computes with as the runtime does; a name that is none of a store's ([`crate::names::Unfit`]);
+    /// computes with as the runtime does; a number in another form than Lean's, which is another number to it, there or in a name, and any other name
+    /// that is none of a store's ([`crate::names::Unfit`]);
     /// a variable's index or a count past 2^32, which would be read as another (two indices made one).
     unsupported: Option<&'static str>,
     /// Constants to be looked up, and those that the decoded terms name, where that's asked for.
@@ -1145,7 +1146,13 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         n: &'o lean_obj::Nat,
     ) -> Result<ExprView, Self::Stop> {
         let n = codec::nat_value(st, n);
-        let n = n.unwrap_or_else(|_| self.unfit(NEGATIVE_LITERAL, NatValue::Small(0)));
+        let n = n.unwrap_or_else(|why| {
+            let why = match why {
+                crate::names::Unfit::NegativeNumber => NEGATIVE_LITERAL,
+                why => why.reason(),
+            };
+            self.unfit(why, NatValue::Small(0))
+        });
         Ok(ExprView::Nat(n))
     }
 

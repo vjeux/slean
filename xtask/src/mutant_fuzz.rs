@@ -284,7 +284,7 @@ fn one<'a, T>(all: &'a [T], rng: &mut Random) -> Option<&'a T> {
 }
 
 /// `text` with a mistake in it, and what the mistake was. `other` is another of the tests.
-fn mutate(text: &str, other: &str, rng: &mut Random) -> (String, String) {
+pub(crate) fn mutate(text: &str, other: &str, rng: &mut Random) -> (String, String) {
     loop {
         // (two lines that are the same change nothing by changing places)
         if let Some(edit) = try_mutate(text, other, rng).filter(|(edited, _)| edited != text) {

@@ -345,7 +345,7 @@ pub fn lean_uv_timer_mk(timeout: u64, repeating: u8) -> Owned {
 /// `Std.Internal.UV.Timer.next (timer : @& Timer) : IO (IO.Promise Unit)`
 #[abi(frame)]
 pub fn lean_uv_timer_next(obj: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     Owned::io_ok(TimerRef::of(obj).next())
 }
 

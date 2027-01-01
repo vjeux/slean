@@ -408,7 +408,8 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `Room.new` | `engines/slean-pack/src/form/walk.rs` `Walk::new` | `5bb31d38` |
 | `ctor` | `engines/slean-pack/src/form/walk.rs` `Walk::ctor` | `d857388c` |
 | `text` | `engines/slean-pack/src/form/walk.rs` `Walk::text` | `755b492b` |
-| `nat`, `isNatural` | `engines/slean-pack/src/form/walk.rs` `Walk::nat` | `e98d275f` |
+| `nat` | `engines/slean-pack/src/form/walk.rs` `Walk::nat` | `f3bea667` |
+| `isNatural` | `engines/slean-base/src/number.rs` `NatForm::of` | `684cb1c6` |
 | `smallNat` | `engines/slean-pack/src/form/walk.rs` `Walk::small` | `665f1052` |
 | `natValue` | `engines/slean-pack/src/form/walk.rs` `Walk::nat_value` | `409e7bfb` |
 | `list` | `engines/slean-pack/src/form/walk.rs` `Walk::list` | `3d1afb2c` |

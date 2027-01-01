@@ -379,7 +379,7 @@ pub fn lean_uv_signal_mk(signum: u32, repeating: u8) -> Owned {
 /// `Std.Internal.UV.Signal.next (signal : @& Signal) : IO (IO.Promise Int)`
 #[abi(frame)]
 pub fn lean_uv_signal_next(obj: Borrowed<'_>) -> Owned {
-    crate::observe::outside();
+    crate::observe::looks_outside();
     // spec 044 FR49: a signal's handler is its process's
     if let Some(e) = crate::io::leaves("a signal it waits for") {
         return e;

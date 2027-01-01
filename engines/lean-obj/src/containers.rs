@@ -1128,6 +1128,36 @@ impl<T: Value> LTask<T> {
     }
 }
 
+fn is_a_promise(promise: &Obj) -> &Obj {
+    assert!(
+        promise.tag() == Some(slean_rt::lean::LeanPromise as u8),
+        "not a promise: {promise:?}"
+    );
+    promise
+}
+
+/// The promise is that of a cancellation token of slean's own ([`slean_rt::task::is_for_a_token_of_sleans`]).
+pub fn is_for_a_token_of_sleans(promise: &Obj) {
+    // SAFETY: a promise (checked), which lives as long as the borrow.
+    unsafe { slean_rt::task::is_for_a_token_of_sleans(is_a_promise(promise).as_raw()) }
+}
+
+/// Compiled code is about to ask whether a cancellation token of slean's own is set, whose flag the reference cell `flag` is ([`slean_rt::cell_reads`]).
+pub fn asks_a_token(flag: &Obj) {
+    assert!(
+        flag.tag() == Some(slean_rt::lean::LeanRef as u8),
+        "not a reference: {flag:?}"
+    );
+    // SAFETY: a cell (checked), which lives as long as the borrow.
+    slean_rt::cell_reads::asks_a_token(unsafe { slean_rt::frame::FromC::from_c(flag.as_raw()) })
+}
+
+/// Whether that was said of it.
+pub fn is_of_a_token_of_sleans(promise: &Obj) -> bool {
+    // SAFETY: as above.
+    unsafe { slean_rt::task::is_of_a_token_of_sleans(is_a_promise(promise).as_raw()) }
+}
+
 /// Resolves the promise with `value`, unless it's resolved; nobody is told of it ([`slean_rt::cell_reads`]).
 pub fn resolve_promise(promise: &Obj, value: Obj) {
     assert!(

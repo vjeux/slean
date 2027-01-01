@@ -20,11 +20,16 @@ use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-/// Who is told of the accesses: each gets the cell's address.
+/// Who is told of the accesses: each gets the cell's address, and `read` and `written` whether it is a registry, one that a builtin
+/// initializer made ([`a_builtin_made`]) and slean's ports read.
 pub struct Hooks {
     /// The cell is about to be read.
-    pub read: fn(usize),
-    /// The cell was written; whether it is a registry, one that a builtin initializer made ([`a_builtin_made`]) and slean's ports read.
+    pub read: fn(usize, bool),
+    /// The cell, the flag of a cancellation token of slean's own, is about to be read: by work that asks whether it's still wanted.
+    pub token: fn(usize),
+    /// The cell is about to be written, which [`Hooks::written`] follows: whoever reads it from here on may find that.
+    pub writes: fn(usize),
+    /// The cell was written.
     pub written: fn(usize, bool),
     /// Whether the cell of a builtin initializer's, by the address that the program has for it, is no registry: it keeps what somebody has worked out.
     pub is_a_cache: fn(usize) -> bool,
@@ -74,31 +79,68 @@ pub(crate) unsafe fn read(r: b_lean_obj_arg) {
         unsafe {
             let cell = crate::session::cell_of(r);
             if ref_maybe_mt(cell) && !crate::task_reads::in_port() {
-                (hooks.read)(cell as usize);
+                (hooks.read)(cell as usize, is_a_registry(r, hooks));
             }
         }
     }
 }
 
-/// The cell `r` was written: by compiled code, or by slean's own when `quiet`, which only a persistent
-/// cell is told of.
+/// Compiled code is about to ask whether a cancellation token of slean's own is set, whose flag the cell `r` is.
+pub fn asks_a_token(r: Borrowed<'_>) {
+    if let Some(hooks) = HOOKS.get() {
+        // SAFETY: a live cell (borrowed), as the one the bound session has for it.
+        let cell = unsafe { crate::session::cell_of(r.obj()) };
+        // SAFETY: as above.
+        if unsafe { ref_maybe_mt(cell) } && !crate::task_reads::in_port() {
+            (hooks.token)(cell as usize);
+        }
+    }
+}
+
+/// A write of the cell `r` is told of, just before it and just after it: one by compiled code where the cell is shared, and one by slean's own (`quiet`) where it's persistent.
+///
+/// # Safety
+/// `r` is a live reference cell, and the write is one of it.
+#[inline]
+pub(crate) unsafe fn told_of<T>(r: b_lean_obj_arg, quiet: bool, write: impl FnOnce() -> T) -> T {
+    let Some(hooks) = HOOKS.get() else {
+        return write();
+    };
+    // SAFETY: a live cell (the caller's contract), as the one the bound session has for it.
+    let (cell, is_told) = unsafe {
+        let cell = crate::session::cell_of(r);
+        let is_told = if quiet {
+            lean_is_persistent(r) || lean_is_persistent(cell)
+        } else {
+            ref_maybe_mt(cell)
+        };
+        (cell, is_told && !crate::task_reads::in_port())
+    };
+    if !is_told {
+        return write();
+    }
+    // (`modify` has said so as it took the value out)
+    if quiet || !crate::object::is_taken(cell) {
+        (hooks.writes)(cell as usize);
+    }
+    let its = write();
+    // SAFETY: as above.
+    (hooks.written)(cell as usize, unsafe { is_a_registry(r, hooks) });
+    its
+}
+
+/// Compiled code is about to take the value of the cell `r` out, to put another one there.
 ///
 /// # Safety
 /// `r` is a live reference cell.
 #[inline]
-pub(crate) unsafe fn written(r: b_lean_obj_arg, quiet: bool) {
+pub(crate) unsafe fn takes(r: b_lean_obj_arg) {
     if let Some(hooks) = HOOKS.get() {
         // SAFETY: a live cell (the caller's contract), as the one the bound session has for it.
-        unsafe {
-            let cell = crate::session::cell_of(r);
-            let told = if quiet {
-                lean_is_persistent(r) || lean_is_persistent(cell)
-            } else {
-                ref_maybe_mt(cell)
-            };
-            if told && !crate::task_reads::in_port() {
-                (hooks.written)(cell as usize, is_a_registry(r, hooks));
-            }
+        let cell = unsafe { crate::session::cell_of(r) };
+        // SAFETY: as above.
+        if unsafe { ref_maybe_mt(cell) } && !crate::task_reads::in_port() {
+            (hooks.writes)(cell as usize);
         }
     }
 }

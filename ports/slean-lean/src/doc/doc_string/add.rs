@@ -160,6 +160,8 @@ fn log_doc_parse_errors(
 ) -> R<bool> {
     let errors = crate::parser::safe::entries::parser_state_all_errors(s.clone());
     if !errors.is_empty() {
+        // (some of these say a line, where the parser made the message; whoever gets it can compare it, and nothing moves it with an edit)
+        crate::env::raw_fields::wrote_its_line();
         for e in errors.iter() {
             let (pos, err) = (e.fst().clone(), e.snd().snd().clone());
             let data = crate::parser::safe::entries::error_to_string(err);

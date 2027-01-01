@@ -121,7 +121,7 @@ pub fn lean_uv_dns_get_info(name: Borrowed<'_>, service: Borrowed<'_>, family: u
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    crate::observe::outside();
+    crate::observe::looks_outside();
     crate::runs::effect();
     let name = name.str_bytes().expect("a String");
     let service = service.str_bytes().expect("a String");
@@ -213,7 +213,7 @@ pub fn lean_uv_dns_get_name(addr: Borrowed<'_>) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    crate::observe::outside();
+    crate::observe::looks_outside();
     crate::runs::effect();
     Owned::io_ok(get_name(addr))
 }

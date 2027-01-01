@@ -10,12 +10,11 @@ use lean_types::lean::declaration as obj;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use slean_base::hash::Digest;
-use slean_kernel::said::{ConstantIn, ExprIn, Heap, NameIn, Number, Said};
+use slean_kernel::said::{ConstantIn, ExprIn, Heap, NameIn, Said};
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_term::decl::Parts;
 use slean_term::form::{Form as _, LevelView, View};
 use smallvec::SmallVec;
-use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::hash::Hash;
 
@@ -49,20 +48,6 @@ impl<T: Value> Ord for At<'_, T> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.as_obj().addr().cmp(&other.0.as_obj().addr())
     }
-}
-
-/// The number `n`; `None` for one below zero, which no store holds.
-pub(crate) fn number(n: &Nat) -> Option<Number<'_>> {
-    if n.is_below_zero() {
-        return None;
-    }
-    // (one from a file can have zeros above its digits)
-    let limbs = n.limbs().unwrap_or_default();
-    let digits = limbs.iter().rposition(|&l| l != 0).map_or(0, |i| i + 1);
-    Some(match digits {
-        0 | 1 => Number::Small(n.to_u64()?),
-        _ => Number::Big(Cow::Borrowed(&limbs[..digits])),
-    })
 }
 
 /// Lean's objects.
@@ -103,7 +88,7 @@ impl<'a> Heap<'a> for InMemory<'a> {
             View::Pi(n, t, b, i) => View::Pi(At(n), At(t.0), At(b.0), i),
             View::Let(n, t, v, b, i) => View::Let(At(n), At(t.0), At(v.0), At(b.0), i),
             View::Sort(l) => View::Sort(At(l)),
-            View::Nat(n) => View::Nat(number(n)?),
+            View::Nat(n) => View::Nat(crate::names::number(n).ok()?),
             View::Str(s) => View::Str(s.as_bytes()),
             View::MData(_, e) => View::MData((), At(e.0)),
             // (what a store has for a field from 2^31 on isn't that number: such a one is in no text)

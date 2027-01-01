@@ -2767,13 +2767,25 @@ pub fn install() {
     watch_fields(raw_fields::For::All);
     raw_fields::set_watch_recording(|| watch_fields(raw_fields::For::Recording));
     raw_fields::set_watch_asked(|| watch_fields(raw_fields::For::Asked));
-    // (a module's `lean` that Lake has started, or one that somebody asks for it; Lake's own process and its workers say so themselves)
-    if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set() || slean_base::env::debug("asked") {
+    // (a module's `lean` that Lake has started, or one that keeps its commands, or that somebody asks for it; Lake's own process and its workers say so themselves)
+    if slean_base::env::SLEAN_INTERNAL_MADE_AT.is_set()
+        || slean_base::env::SLEAN_INTERNAL_COMMANDS.is_set()
+        || slean_base::env::debug("asked")
+    {
         raw_fields::watch_asked();
     }
     slean_base::natives::before_foreign_code(|| {
         slean_lean::env::pack_read::build_all();
         lean_obj::later::make_all();
+    });
+    slean_reuse::cells::ask_the_initializers_by(|| {
+        let all = initialized::values().into_iter();
+        let value = |at: usize| {
+            let p = at as RawLean;
+            // SAFETY: a constant's value, which lives as long as the session or the process.
+            unsafe { lean_obj::ffi::borrow::<LObj>(&p) }.clone()
+        };
+        all.map(|(at, name)| (value(at), (*name).clone())).collect()
     });
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.

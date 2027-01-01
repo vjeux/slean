@@ -46,7 +46,8 @@ fn structures() -> Vec<Obj> {
     use lean_types::lean::data::declaration_range::kinds::DeclarationRange;
     use lean_types::lean::data::position::kinds::FileMap;
     use lean_types::lean::data::s_map::kinds::SMap;
-    use lean_types::lean::elab::command::kinds::Context;
+    use lean_types::lean::elab::command::kinds::{Context, State};
+    use lean_types::lean::elab::info_tree::types::kinds::InfoState;
     use lean_types::lean::language::basic::kinds::SnapshotTask;
     use lean_types::lean::message::kinds::BaseMessage;
     use lean_types::lean::parser::types::kinds as parser;
@@ -65,6 +66,9 @@ fn structures() -> Vec<Obj> {
     let stack = made(0, &[array(&[]), number(0)], 0);
     let gives = Closure::from_fn(1, |_| Obj::boxed(0)).into_obj();
     let context = made(0, &[number(0), number(0), number(0), array(&[])], 1);
+    let empty = || made(0, &[array(&[])], 0);
+    // (`PersistentArray`)
+    let trees = made(0, &[empty(), array(&[]), number(0), number(0)], 8);
     vec![
         a::<kinds::LeanEnvironment>(&[two]),
         kernel,
@@ -92,6 +96,12 @@ fn structures() -> Vec<Obj> {
         a::<parser::ParserCacheKey>(&[context, name(), number(3)]),
         a::<parser::ParserCacheEntry>(&[node, number(0), number(9), number(0)]),
         a::<SnapshotTask<Obj>>(&[number(0), some(number(0)), number(0), task()]),
+        a::<InfoState>(&[empty(), empty(), trees]),
+        {
+            let mut of_a_command = vec![number(0); 12];
+            of_a_command.push(array(&[task()]));
+            a::<State>(&of_a_command)
+        },
         // (`Name.num`)
         made(2, &[name(), number(9)], 8),
     ]
@@ -159,6 +169,8 @@ fn reads_of(number: u32, o: Option<&Obj>, value: &Obj) -> slean_record::Recordin
 /// them, a read of the extensions' states asks for the list of all extensions, and nobody has initialized that here.)
 #[test]
 fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
+    use lean_types::lean::elab::command::kinds::State;
+    use lean_types::lean::elab::info_tree::types::kinds::InfoState;
     if !crate::goes_on_alone("env_raw_fields::what_a_structure_is_known_by_is_what_is_asked_of_it")
     {
         return;
@@ -171,7 +183,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 42);
+    assert_eq!(all.len(), 44);
     // Where something is made, and nothing noted: all that every process is told of but `extensions` and `exts?`.
     let noted = |of: (u8, usize), field| {
         let its = |(_, i, s, _): &&(u32, u32, Shape, _)| {
@@ -179,6 +191,10 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         };
         all.iter().find(its).expect("it's told of").0
     };
+    // (a persistent array says by itself that it's one. In a structure whose other fields aren't as an `InfoState`'s it's somebody else's, and nobody has to be told.)
+    let trees = noted(InfoState::STRUCTURE, 2);
+    // (what the linters above have noted: nobody knows by what it's otherwise, so whoever reads it isn't given back)
+    let entries = noted(State::STRUCTURE, 12);
     let noted = [
         noted(kinds::KernelEnvironment::STRUCTURE, 3),
         noted(kinds::AsyncConst::STRUCTURE, 1),
@@ -215,7 +231,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
                 for o in [o, &changed] {
                     let known = known_by.iter().all(|h| holds(o, h));
                     let noted = is_noted((*n, *field), o);
-                    assert!(known || !noted, "field {n}, with {x:?} in {i}");
+                    let is_known = known || *n == trees && i != *field as usize;
+                    assert!(is_known || !noted, "field {n}, with {x:?} in {i}");
                 }
             }
         }
@@ -236,7 +253,9 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
             assert!(noted.reads.is_empty(), "field {n}");
             continue;
         }
-        assert_eq!(noted.is_volatile(), tells_of_moves(*n), "field {n}");
+        let by_the_object = tells_of_moves(*n) && *n != trees;
+        let is_volatile = by_the_object || *n == entries;
+        assert_eq!(noted.is_volatile(), is_volatile, "field {n}");
         assert!(!noted.reads.is_empty(), "field {n}");
     }
 }
