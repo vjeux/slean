@@ -20,6 +20,8 @@ slean-term = { path = "../slean-term" }
 
 [dev-dependencies]
 libc = { workspace = true }
+# (lean-obj calls the runtime by Lean's C ABI, which somebody has to define where slean-kcheck's tests are built with these)
+slean-rt = { path = "../slean-rt", features = ["abi"] }
 slean-os = { path = "../slean-os", features = ["testing"] }
 slean-pack = { path = "../slean-pack", features = ["testing"] }
 slean-test-env = { path = "../slean-test-env" }
