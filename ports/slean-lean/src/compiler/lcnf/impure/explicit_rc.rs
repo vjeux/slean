@@ -458,7 +458,8 @@ impl Rc<'_, '_> {
         let Some(info) = self.ctx.derived.get(f) else {
             return live;
         };
-        info.children.fold(live, |mut live, child| {
+        // order: what's added is the same in any. A value comes in once all its parents are in, and whichever of these comes last goes through its children again
+        info.children.fold_in_any_order(live, |mut live, child| {
             // `derivedValMap.get! child`
             let parents_ok = match self.ctx.derived.get(child) {
                 Some(c) => c
@@ -548,7 +549,8 @@ impl Rc<'_, '_> {
         self.live = self
             .ctx
             .borrowed_values
-            .fold(LiveVars::default(), |mut live, x| {
+            // order: the same
+            .fold_in_any_order(LiveVars::default(), |mut live, x| {
                 live.borrows = live.borrows.insert(x.clone());
                 self.add_descendants(x, live, &|_| true)
             });
