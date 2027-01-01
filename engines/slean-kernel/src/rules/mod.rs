@@ -744,6 +744,24 @@ mod tests {
             rec(c, &|r| r.rules[0].ctor = n);
         });
         assert_eq!(zero, Some(Ended::Left));
+        // a successor that says it has no field: to the kernel that's no constructor that is nothing but its name, but what comes before a number
+        for stands_there in [false, true] {
+            let those = ["Yes.numbers", "Nat.succ"];
+            let successor = with_others("Yes.numbers", &those, |c, st| match c {
+                ConstantInfo::Ctor(k) => k.num_fields = 0,
+                // `beq (succ 2) 3`, and `beq succ succ`
+                c => {
+                    let [beq, succ] = ["Nat.beq", "Nat.succ"].map(|n| con(st, n, &[]));
+                    let (two, three) = (number(st, 2), number(st, 3));
+                    let args = match stands_there {
+                        true => [succ; 2],
+                        false => [st.mk_app(succ, two), three],
+                    };
+                    is(c, st.mk_apps(beq, &args));
+                }
+            });
+            assert_eq!(successor, Some(Ended::Left), "by itself: {stands_there}");
+        }
         // more levels than there are
         let levels = with_another("Yes.field", "P.read", |c, st| {
             let u = st.mk_name_from_dotted("u");

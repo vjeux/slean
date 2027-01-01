@@ -92,10 +92,10 @@ The functions that this is about, as they were when it was last read against the
 | `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `2220134f` |
 | `neverRuns`, `neverRunsAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::never_runs` | `e58be8cd` |
 | `consume` | `engines/slean-rt-core/src/task.rs` `take_value` | `dc62fcfc` |
-| `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `f19854fe` |
+| `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `0f9f30e5` |
 | `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
 | `promiseGone`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
-| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f4f163aa` |
+| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f1dd7fbf` |
 | `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
 | `abandon`: each task that's found in the table, with its lock held | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `9e781b66` |
 | `abandon` | `engines/slean-rt-core/src/task.rs` `gives_up` | `627dafd8` |

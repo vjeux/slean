@@ -1199,6 +1199,7 @@ fn elab_and_report(
         e.given,
         ctx,
     );
+    let cmd_state = crate::reuse::batch::left(&e.begin_pos, cmd_state, ctx);
     let mut reported_cmd_state = cmd_state.clone();
     let cmdline = (crate::data::data::options::get(
         e.scope.opts(),

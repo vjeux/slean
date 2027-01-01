@@ -155,7 +155,7 @@ fn shared_cells_are_told_of() {
 
     // A task's answer becomes shared in the task's context.
     set_task_context_hooks(TaskContextHooks {
-        capture: || CONTEXT.get(),
+        capture: |_| CONTEXT.get(),
         enter: |c| CONTEXT.set(c),
         exit: |_| CONTEXT.set(0),
         release: |_| (),

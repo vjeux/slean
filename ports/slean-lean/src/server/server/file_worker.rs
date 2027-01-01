@@ -2045,6 +2045,8 @@ pub fn handle_request(
 
 /// `runRefreshTasks.sleepWithCancellation ms` (BaseIO): naps of 200 ms; `true` when cancelled.
 pub fn run_refresh_tasks_sleep_with_cancellation(ms: u32) -> bool {
+    // (spec 010 FR128: these tasks are there for as long as the file is open, and nobody waits for what they do)
+    slean_rt::task::asks_in_vain();
     if lean_types::externs::init::system::io::check_canceled() {
         return true;
     }

@@ -3450,26 +3450,28 @@ pub(crate) fn register_segment(seg: usize) {
 }
 
 /// slean-rt's heap as Rust's global allocator, for binaries whose runtime is slean-rt: blocks of
-/// up to `MEDIUM_MAX` bytes aligned to at most 16 come from the runtime's heap, without counting
+/// up to `MEDIUM_MAX` bytes aligned to at most [`MOST_ALIGNED`] come from the runtime's heap, without counting
 /// heartbeats (Lean counts only its own objects); larger or more aligned ones from the C library.
 pub struct RustAlloc;
 
 /// spec 010 FR52: whether a block of `size` bytes aligned to `align` comes from the heap: up to
-/// `MEDIUM_MAX` bytes aligned to at most 16. Hash tables are 16-aligned (hashbrown's 16-byte
-/// control groups), as are 128-bit integers: sent to the C library, whose arenas are few
+/// `MEDIUM_MAX` bytes aligned to at most [`MOST_ALIGNED`]. Hash tables are 16-aligned (hashbrown's 16-byte
+/// control groups), as are 128-bit integers, and what shall have a line of the processor's cache to itself to 64 or 128: sent to the C library, whose arenas are few
 /// (`glibc-arena-max`, spec 010 FR38), every thread's tables serialized on their locks.
 #[inline(always)]
 fn from_heap(size: usize, align: usize) -> bool {
-    align <= 16 && size <= MEDIUM_MAX
+    align <= MOST_ALIGNED && size <= MEDIUM_MAX
 }
 
-/// The size class a heap block of `size` bytes aligned to `align` is taken from: a 16-aligned
-/// block's size rounded up to a multiple of 16, whose class's blocks are all 16-aligned (a page's
-/// blocks start at its start, 256-aligned, and lie a class size apart: the sizes of 16 to 1024
+/// How far a block of the heap can be aligned: each size class above 1 KiB is a multiple of this.
+const MOST_ALIGNED: usize = 128;
+
+/// The size class a heap block of `size` bytes aligned to `align` is taken from: that of the next multiple of `align`, whose blocks are all aligned so (a page's
+/// blocks start at its start, 256-aligned, and lie a class size apart: the sizes of 8 to 1024
 /// bytes in steps of 8, then multiples of 128).
 #[inline(always)]
 fn heap_size(size: usize, align: usize) -> usize {
-    if align > 8 { (size + 15) & !15 } else { size }
+    (size + align - 1) & !(align - 1)
 }
 
 #[cfg(windows)]
@@ -3576,11 +3578,15 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // `Mathlib.Algebra.Group.Basic`) is popped from its bin's page with no register saved, its
         // bin looked up by its slot; anything else is a call of its own
         let (size, align) = (l.size(), l.align());
-        if cfg!(feature = "memcheck") || crate::heap_sites::on() || align > 16 || size > SMALL_MAX {
+        if cfg!(feature = "memcheck")
+            || crate::heap_sites::on()
+            || align > MOST_ALIGNED
+            || size > SMALL_MAX
+        {
             // SAFETY: as the impl states.
             return unsafe { rust_alloc_other(l) };
         }
-        // SAFETY: as `alloc_block_now`; the block's size (`size` rounded up to 16 when 16-aligned)
+        // SAFETY: as `alloc_block_now`; the block's size (`size` rounded up to a multiple of `align`, which divides `SMALL_MAX`)
         // is at most `SMALL_MAX`, so its slot is one of `SMALL_BINS`, whose bins are
         // below `NBINS`.
         unsafe {
@@ -3939,21 +3945,24 @@ mod tests {
         }
     }
 
-    /// spec 010 FR52: Rust's 16-aligned blocks (hash tables', 128-bit integers') of up to
-    /// `MEDIUM_MAX` bytes come from the heap, 16-aligned, in each size class; more aligned or larger
+    /// spec 010 FR52: Rust's aligned blocks (hash tables' and 128-bit integers' to 16, what has a cache line to itself to 64 or 128) of up to
+    /// `MEDIUM_MAX` bytes come from the heap, aligned so, in each size class; more aligned or larger
     /// ones from the C library; a block that grows past `MEDIUM_MAX` and shrinks back keeps its bytes.
     #[test]
-    fn sixteen_aligned_blocks_come_from_the_heap() {
+    fn aligned_blocks_come_from_the_heap() {
         use core::alloc::{GlobalAlloc, Layout};
-        let sizes = (1..=64).chain([100, 1000, 1024, 1025, 1100, 4000, 20000, MEDIUM_MAX]);
-        for size in sizes {
-            let l = Layout::from_size_align(size, 16).unwrap();
+        let classes = (0..NBINS).flat_map(|bin| [bin_size(bin) - 7, bin_size(bin)]);
+        let sizes = (1..=64).chain([100, 1000, 1025, 1100, 4000, 20000]);
+        let sizes: Vec<usize> = sizes.chain(classes).collect();
+        let all = [16, 32, 64, MOST_ALIGNED];
+        for (size, align) in all.iter().flat_map(|a| sizes.iter().map(|s| (*s, *a))) {
+            let l = Layout::from_size_align(size, align).unwrap();
             // SAFETY: blocks of `l`, written within their size and freed with `l`.
             unsafe {
                 let ps: Vec<*mut u8> = (0..40).map(|_| RustAlloc.alloc(l)).collect();
                 for &p in &ps {
-                    assert_eq!(p as usize % 16, 0, "size {size}");
-                    assert!(in_segment(p), "size {size} from the heap");
+                    assert_eq!(p as usize % align, 0, "{l:?}");
+                    assert!(in_segment(p), "{l:?} from the heap");
                     core::ptr::write_bytes(p, 0xab, size);
                 }
                 for p in ps {
@@ -3962,8 +3971,9 @@ mod tests {
             }
         }
         for l in [
-            Layout::from_size_align(64, 32).unwrap(),
+            Layout::from_size_align(64, 2 * MOST_ALIGNED).unwrap(),
             Layout::from_size_align(MEDIUM_MAX + 1, 16).unwrap(),
+            Layout::from_size_align(MEDIUM_MAX + 1, 64).unwrap(),
         ] {
             // SAFETY: a block of `l`, freed with `l`.
             unsafe {
@@ -4022,12 +4032,12 @@ mod tests {
     }
 
     /// spec 010 FR4: `RustAlloc` serves a layout of up to the small objects' bound from a block of
-    /// the bin of its size (rounded up to 16 when 16-aligned), aligned as asked, and a larger or more
+    /// the bin of its size (rounded up to a multiple of its alignment), aligned as asked, and a larger or more
     /// aligned one from a medium block or the C library.
     #[test]
     fn rust_blocks_take_their_sizes_bin() {
         use core::alloc::{GlobalAlloc, Layout};
-        for align in [1, 2, 4, 8, 16, 32] {
+        for align in [1, 2, 4, 8, 16, 32, 64, 128, 256] {
             let sizes = (1..=SMALL_MAX + 200).chain([MEDIUM_MAX, MEDIUM_MAX + 1]);
             for size in sizes {
                 let l = Layout::from_size_align(size, align).unwrap();

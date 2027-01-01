@@ -259,7 +259,7 @@ pub(super) fn wrong(
     };
     holds(&[b'x'; 200])?;
     let o = side.run(&["build", "Above2"])?;
-    // (up to v4.34 it runs in the module's own job, and reads the setup that `lean` has read)
+    // (up to v4.35 it runs in the module's own job, and reads the setup that `lean` has read)
     let of_code = "Above2.setup.json";
     if o.code == 0 || !(o.out.contains("leanir") && o.out.contains(of_code)) {
         let said = o.out + &o.err;

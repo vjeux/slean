@@ -34,12 +34,18 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | the same: the kernel's, or `Meta`'s | `ports/slean-kernel-lean/src/nbe_bridge.rs` `Loader::record_read` | `9fb66b63` |
 | the same: while it works for a branch | `engines/slean-record/src/lib.rs` `record_checked` | `e78e5147` |
 | `Fine` | `ports/slean-reuse/src/fast.rs` `conflicts` | `0f47037b` |
-| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `4481afcc` |
+| `a` and `b`: what's otherwise, and where | `ports/slean-reuse/src/lean.rs` `changes` | `8096b10f` |
+| the same: a map by names is what's under each of them, whatever tree has them | `ports/slean-reuse/src/lean.rs` `same_state` | `82db70db` |
+| `Known.and` | `ports/slean-reuse/src/fast.rs` `Changed::add` | `364c6952` |
+| `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `779e6560` |
+| the same: then the ones behind go on from what these would have left; `more`, where something is | `ports/slean-reuse/src/splice.rs` `Since::end` | `4c5b1396` |
+| `x.and ..`, behind those that ran again | `ports/slean-reuse/src/lean.rs` `Effects::at` | `1ae2bac6` |
+| `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `c5fa850f` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `d7b8c482` |
 | `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |
 | the same: of a branch that left such a one | `ports/slean-lean/src/env/environment.rs` `Above::made_for` | `886e8a05` |
-| `patched`: constants | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `2e5c9dbe` |
+| `patched`: constants; what neither has itself stays as it is | `ports/slean-lean/src/env/environment.rs` `replace_local_constants` | `431fbce2` |
 | the same: what the extensions keep by their names | `ports/slean-lean/src/env/environment.rs` `replace_checked_map_keys` | `688433df` |
 | the same: a constant is taken out of what the kernel has | `ports/slean-kernel-lean/src/environment.rs` `without_constant` | `fd223900` |
 | `Step.workedOut`, `Step.aside`: who asks the kernel for a module's use | `ports/slean-lean/src/env/extra_mod_uses.rs` `asks_who_noted` | `6d0c88dd` |
@@ -236,6 +242,108 @@ theorem given_back {made : Worked} {w : Name → Prop} {a b : State} {cs : List 
   simp only [h] at own_eq checked_eq
   simp [patched] at own_eq checked_eq ⊢
   exact ⟨own_eq, checked_eq⟩
+
+/-! ## Behind a command that runs again (spec 043 FR42)
+
+One of the commands below asked for something that's otherwise now, and runs again. Those behind it are asked about anew, by the state that it leaves now. What's otherwise there is known without a look at all
+of it: what the edited commands left otherwise, and what the one that ran again left otherwise than it would have if it had been given back, too. -/
+
+/-- What's known to be otherwise: on the file's branch, and in what the kernel has. -/
+structure Known where
+  own : Name → Prop
+  checked : Name → Prop
+
+/-- Whatever is another in `b` than in `a` is known to be. -/
+def Known.Covers (x : Known) (a b : State) : Prop := (∀ k, a.own k ≠ b.own k → x.own k) ∧ (∀ k, a.checked k ≠ b.checked k → x.checked k)
+
+def Known.and (x y : Known) : Known := ⟨fun k => x.own k ∨ y.own k, fun k => x.checked k ∨ y.checked k⟩
+
+/-- **`s` is what a command left before, and `now` what it leaves now that it ran again. If `y` has all that's otherwise in `now` than in `s` put right, `x` and `y` have all that's otherwise in `now` than in `s`.** -/
+theorem covers_behind {x y : Known} {a b s now : State} {os : List Out} (h : x.Covers a b) (more : y.Covers (patched a b os s) now) : (x.and y).Covers s now := by
+  constructor
+  · intro k hk
+    by_cases same : a.own k = b.own k
+    · refine .inr (more.1 k ?_)
+      simpa [patched, same] using hk
+    · exact .inl (h.1 k same)
+  · intro k hk
+    by_cases same : a.checked k = b.checked k
+    · refine .inr (more.2 k ?_)
+      simpa [patched, same] using hk
+    · exact .inl (h.2 k same)
+
+/-- Where nothing is otherwise in what the one that ran again left, the ones behind it go on from what it would have left: that's the same state. -/
+theorem left_the_same {y : Known} {a b s now : State} {os : List Out} (more : y.Covers (patched a b os s) now) (none : ∀ k, ¬ y.own k ∧ ¬ y.checked k) : now = patched a b os s := by
+  have own : (patched a b os s).own = now.own := funext fun k => Classical.byContradiction fun h => (none k).1 (more.1 k h)
+  have checked : (patched a b os s).checked = now.checked := funext fun k => Classical.byContradiction fun h => (none k).2 (more.2 k h)
+  cases now
+  simp_all [patched]
+
+/-- `Fine`, as it's found: no question is about a name that's known to be otherwise. -/
+def FineBy (x : Known) (w : Name → Prop) : List Out → State → List Cmd → Prop
+  | _, _, [] => True
+  | os, s, c :: cs => (∀ k, (c.asked s).own k → ¬ x.own k) ∧ (∀ k, (c.asked s).checked k → ¬ x.checked k ∨ w k ∧ below os k = true) ∧ FineBy x w (c.run s :: os) (s.after (c.run s)) cs
+
+theorem fine_by {x : Known} {w : Name → Prop} {a b : State} (h : x.Covers a b) : ∀ {cs : List Cmd} {os : List Out} {s : State}, FineBy x w os s cs → Fine w a b os s cs
+  | [], _, _, _ => trivial
+  | _ :: _, _, _, f =>
+    ⟨fun k hk => Classical.byContradiction fun no => f.1 k hk (h.1 k no),
+      fun k hk => (f.2.1 k hk).imp (fun not => Classical.byContradiction fun no => not (h.2 k no)) id, fine_by h f.2.2⟩
+
+/-- The commands below an edit as the editor goes through them: some that are given back, some that run again, and so on. -/
+abbrev Below := List (List Cmd × List Cmd)
+
+def Below.all (all : Below) : List Cmd := all.flatMap fun (given, again) => given ++ again
+
+/-- What the editor makes of them, where `a` is what was left above them before, and `b` what's left there now: what they say, and the state behind them. -/
+noncomputable def edited : State → State → Below → List Out × State
+  | _, b, [] => ([], b)
+  | a, b, (given, again) :: rest =>
+    let was := runs a given
+    let now := runs (patched a b was.1 was.2) again
+    let behind := edited (runs was.2 again).2 now.2 rest
+    (was.1 ++ now.1 ++ behind.1, behind.2)
+
+/-- What the editor asks before it gives any of them back. `x` is what's known to be otherwise above them, and `more` finds what one that ran again left otherwise. -/
+def Allowed (made : Worked) (w : Name → Prop) (more : State → State → Known) : Known → State → State → Below → Prop
+  | _, _, _, [] => True
+  | x, a, b, (given, again) :: rest =>
+    let was := runs a given
+    let old := runs was.2 again
+    let now := runs (patched a b was.1 was.2) again
+    let would := patched a b (was.1 ++ old.1) old.2
+    FineBy x w [] a given ∧ (∀ k, a.checked k ≠ b.checked k → below was.1 k = true → w k) ∧ Allowed made w more (x.and (more would now.2)) old.2 now.2 rest
+
+theorem runs_append : ∀ {cs ds : List Cmd} {s : State}, runs s (cs ++ ds) = ((runs s cs).1 ++ (runs (runs s cs).2 ds).1, (runs (runs s cs).2 ds).2)
+  | [], _, _ => rfl
+  | c :: cs, ds, s => by simp [runs, runs_append (cs := cs) (ds := ds) (s := s.after (c.run s))]
+
+theorem good_behind {made : Worked} {w : Name → Prop} : ∀ {cs : List Cmd} {s : State}, (∀ c ∈ cs, c.Works made w) → Good made w s.checked → Good made w (runs s cs).2.checked
+  | [], _, _, h => h
+  | c :: cs, s, all, h => by
+    obtain ⟨own, beside⟩ := all c (List.mem_cons_self ..) s h
+    exact good_behind (cs := cs) (fun d hd => all d (List.mem_cons_of_mem _ hd)) (good_after h own beside)
+
+/-- **What the editor makes of the commands below an edit is what a run of all of them makes: each says the same, and the state behind them is the same,** however often one runs again and the editor goes
+on behind it, as long as `more` misses nothing that's otherwise. -/
+theorem goes_on {made : Worked} {w : Name → Prop} {more : State → State → Known} (finds : ∀ s t, (more s t).Covers s t) :
+    ∀ {all : Below} {x : Known} {a b : State}, (∀ c ∈ all.all, c.Tells made w ∧ c.Works made w ∧ c.AsksFirst) → Good made w a.checked → Good made w b.checked → x.Covers a b →
+      Allowed made w more x a b all → edited a b all = runs b all.all
+  | [], _, _, _, _, _, _, _, _ => rfl
+  | (given, again) :: rest, x, a, b, all, ga, gb, known, ok => by
+    have inGiven : ∀ c ∈ given, c.Tells made w ∧ c.Works made w ∧ c.AsksFirst := fun c h => all c (by simp [Below.all, h])
+    have inAgain : ∀ c ∈ again, c.Tells made w ∧ c.Works made w ∧ c.AsksFirst := fun c h => all c (by simp [Below.all, h])
+    have inRest : ∀ c ∈ Below.all rest, c.Tells made w ∧ c.Works made w ∧ c.AsksFirst := fun c h => all c (by
+      simp only [Below.all, List.flatMap_cons, List.mem_append] at h ⊢
+      exact .inr h)
+    obtain ⟨fine, worked, next⟩ := ok
+    obtain ⟨said, state⟩ := given_back inGiven ga gb (fine_by known fine) worked
+    have ga' := good_behind (fun c h => (inAgain c h).2.1) (good_behind (fun c h => (inGiven c h).2.1) ga)
+    have gb' := good_behind (fun c h => (inAgain c h).2.1) (good_behind (fun c h => (inGiven c h).2.1) gb)
+    rw [state] at gb'
+    have behind := goes_on finds (all := rest) inRest ga' gb' (covers_behind known (finds _ _)) next
+    have split : Below.all ((given, again) :: rest) = given ++ (again ++ Below.all rest) := by simp [Below.all]
+    simp only [edited, behind, split, runs_append, said, state, List.append_assoc]
 
 /-! ## Who made it, as the code finds that out
 
@@ -458,9 +566,32 @@ theorem taken_out_for_all : Fine (fun _ => True) before now [] before [works_out
 theorem noted_by_the_file : ([Part.here (.workedOut 5)].foldl Uses.part ⟨[5], [5]⟩).checked = [5, 5] ∧
     (patchedUses ⟨[], []⟩ ⟨[5], [5]⟩ ([Part.here (.workedOut 5)].foldl Uses.part ⟨[], []⟩)).checked = [5] := by decide
 
+/-- An edited command left the constant 5 otherwise. -/
+def five (v : Val) : State := ⟨fun k => if k = 5 then some v else none, fun k => if k = 5 then some v else none⟩
+
+/-- One that says what 5 is. -/
+def says_five : Cmd where
+  run s := ⟨nothing, nothing, (s.own 5).getD 0⟩
+  asked _ := ⟨fun k => k = 5, fun _ => False⟩
+
+/-- One that looks at the clock: it runs again each time, and leaves what it left. -/
+def the_clock : Cmd where
+  run _ := ⟨nothing, nothing, 0⟩
+  asked _ := ⟨fun _ => False, fun _ => False⟩
+
+/-- Behind one that ran again and left what it had left, whoever goes by that alone gives back a command that asks for what the edit changed, and that says something else now. What's known of the edit
+(`x`) says that it has to run. -/
+theorem forgets_the_edit : (runs (five 1) [the_clock, says_five]).1.map (·.said) ≠ (runs (five 2) [the_clock, says_five]).1.map (·.said) ∧
+    FineBy ⟨fun _ => False, fun _ => False⟩ (fun _ => True) [] (five 1) [says_five] ∧
+    ¬ FineBy (Known.and ⟨fun k => k = 5, fun k => k = 5⟩ ⟨fun _ => False, fun _ => False⟩) (fun _ => True) [] (five 1) [says_five] :=
+  ⟨by decide, ⟨fun _ _ h => h, fun _ h => h.elim, trivial⟩, fun h => h.1 5 rfl (.inl rfl)⟩
+
 end Controls
 
 #print axioms given_back
+#print axioms goes_on
+#print axioms left_the_same
+#print axioms Controls.forgets_the_edit
 #print axioms uses_given_back
 #print axioms own_ones
 #print axioms Controls.asked_by_hand

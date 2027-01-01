@@ -692,26 +692,23 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     if !hidden && let Some(&p) = registered_symbols().read().unwrap().get(name) {
         return p as *mut c_void;
     }
-    let p = dynamic_symbol(name, objects::symbol);
-    // (what is hidden is slean's own: a module of the user's may have the name of one of its tools')
-    let p = match hidden && is_own(p) {
-        true => dynamic_symbol(name, objects::symbol_of_others),
-        false => p,
-    };
-    if !crate::jit::plugin::is_in_a_door(p.addr()) {
+    let p = dynamic_symbol(name);
+    // Two things are in the way of a library that was loaded after them: what is hidden, slean's own, though a module of the user's may have the name of one of its tools';
+    // and one that has all of Lean's names, and nothing by them (spec 015 FR18).
+    if !(hidden && is_own(p)) && !crate::jit::plugin::is_in_a_door(p.addr()) {
         return p;
     }
-    // (one that has all of Lean's names, and nothing by them, is in the way of those that were loaded after it: spec 015 FR18)
+    // (The loader says it on Linux alone. It stays loaded, as one does in which the loader has found something for everybody.)
     let others = native_objects();
     let mut found = others.iter().filter(|o| !o.is_program());
-    let found = found.find_map(|o| Some(o.symbol(name)).filter(|p| !p.is_null()));
+    let found = found.find_map(|o| Some(o.code(name)).filter(|p| !p.is_null()));
     found.unwrap_or(std::ptr::null_mut())
 }
 
-/// The dynamic linker's process-wide definition of `name`, as `find` asks for it, null when none.
+/// The dynamic linker's process-wide definition of `name`, null when none.
 /// The name is made a C string on the stack when it fits (every Lean symbol in practice), so that
 /// a lookup allocates nothing (spec 015 FR34).
-fn dynamic_symbol(name: &str, find: fn(&CStr) -> *mut c_void) -> *mut c_void {
+fn dynamic_symbol(name: &str) -> *mut c_void {
     let b = name.as_bytes();
     if b.contains(&0) {
         return std::ptr::null_mut();
@@ -725,14 +722,14 @@ fn dynamic_symbol(name: &str, find: fn(&CStr) -> *mut c_void) -> *mut c_void {
         heap = CString::new(name).expect("no NUL (checked above)");
         &heap
     };
-    find(name)
+    objects::symbol(name)
 }
 
 /// spec 015 FR18: whether a library loaded now can bind `name`: the dynamic linker's definition
 /// (`dlsym(RTLD_DEFAULT)`), whatever [`lookup_symbol`] answers from the functions slean-ir
 /// compiled and registered in this process, which are in no symbol table a library sees.
 pub fn bindable(name: &str) -> bool {
-    !dynamic_symbol(name, objects::symbol).is_null()
+    !dynamic_symbol(name).is_null()
 }
 
 /// Loads the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`, as Lean's `loadDynlib`).
@@ -853,7 +850,7 @@ pub const LIBM_NATIVES: &[&str] = &[
 /// linker, whose miss scans every loaded object and formats an error message (about 2,100 instructions; importing
 /// `Mathlib.Data.Set.Basic` with a library loaded missed 6,121 times): slean's own table lacks it, the others' filters stop
 /// it, and it is neither registered nor one of [`LIBM_NATIVES`], nor asked about by the probe log, which names the object of
-/// a refused definition. False where the system has neither (macOS, Windows).
+/// a refused definition. False where slean's own object doesn't say which names it has.
 fn surely_not_native(name: &str) -> bool {
     let Some(own) = objects::Table::own() else {
         return false;
@@ -1098,7 +1095,7 @@ impl Object {
     pub fn gets(&self, wanted: impl Fn(&str) -> bool) -> Option<Vec<(String, Got)>> {
         // (a library that C code has opened by itself may look for what it calls in what it is linked with first, or alone)
         let is_opened = self.0.opened.get().is_some();
-        let later = |name: &str| is_opened.then(|| dynamic_symbol(name, objects::symbol));
+        let later = |name: &str| is_opened.then(|| dynamic_symbol(name));
         let held = self.0.at.hold()?;
         let mut gets: Vec<(String, Got)>;
         let mut own: Vec<(String, Got)>;

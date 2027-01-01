@@ -23,13 +23,15 @@ use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
 use slean_lean::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use slean_lean::env::extra_mod_uses::in_one_alone;
+use slean_lean::reuse::batch::with_stash;
 use slean_lean::reuse::kept::{BY_DECLARATION, COMPARED, CONST_KINDS, MOD_USES, RANGES, same};
 use slean_lean::reuse::shift::Moved;
-use slean_record::{ConstPart, Fp, Recording, keyed};
+use slean_record::{CollectedCommand, ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 /// Why nothing is kept where the parser goes on otherwise from the edited commands ([`parses_alike`](super::left::parses_alike)).
 pub const PARSED_OTHERWISE: &str = "the parser goes on otherwise from the edited commands";
@@ -251,6 +253,91 @@ pub(super) fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
     (!same(old, new)).then_some(ConstPart::Body)
 }
 
+/// Waits until the commands whose syntax is `stxs`, all of which ended, do nothing any more: a task of theirs, a kernel check or a
+/// linter, may still run when the next command starts, and write a global reference. `Err` after `wait`, once `superseded`, and at
+/// once when one has no recording: a command's frame is collected when it ends, one a splice gave back has the recording it had, and
+/// no later wait would give it one. Nor does anybody wait for a task that a program made: Lean's next command begins while it runs, and may ask whether it does. And once nobody goes on (spec 010 FR128) such
+/// a task waits for what a command below is to do, which begins only behind this.
+pub(super) fn settle(
+    stxs: &[Obj],
+    wait: Duration,
+    superseded: impl Fn() -> bool,
+) -> Result<(), String> {
+    let deadline = Instant::now() + wait;
+    // (none of them waits for anything that this thread does)
+    slean_rt::task::asks_in_vain();
+    let settled = || loop {
+        // (asked first: a task that has ended holds nothing any more)
+        let somebody_goes_on = slean_rt::task::does_anybody_go_on();
+        let settled = with_stash(|stash| {
+            let mine: Option<Vec<&CollectedCommand>> = stxs
+                .iter()
+                .map(|stx| stash.iter().find(|c| c.is_for(stx)))
+                .collect();
+            let mine = mine.ok_or("an edited command was not recorded")?;
+            if mine.iter().any(|c| c.waits_for_a_program()) {
+                return Err("a task that an edited command made still runs".into());
+            }
+            Ok::<_, String>(mine.iter().all(|c| c.settled()))
+        })?;
+        if settled {
+            return Ok(());
+        }
+        if !somebody_goes_on {
+            return Err(
+                "a proof or a linter of an edited command waits for a command below".into(),
+            );
+        }
+        if Instant::now() > deadline {
+            return Err("an edited command's recording did not settle".into());
+        }
+        if superseded() {
+            return Err("a newer version superseded it".into());
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    let settled = settled();
+    slean_rt::task::has_an_answer();
+    settled
+}
+
+/// Waits until the environments that `states` have are as the kernel and what's worked out for others leave them, which whoever compares them asks for. An error where they'd never be, for somebody
+/// waits for what a command below does, whose turn comes only behind this: a program can hold the check of a constant back as long as it likes (`Environment.addConstAsync`), and a proof can
+/// wait for a promise.
+pub(super) fn are_through(states: &[&CmdState]) -> Result<(), String> {
+    let all = states.iter().map(|s| s.env());
+    let is_through = |env: &LeanEnvironment| {
+        env.checked().ends_if_nobody_goes_on() && env.all_realizations().ends_if_nobody_goes_on()
+    };
+    match all.into_iter().all(is_through) {
+        true => Ok(()),
+        false => Err("the check of a constant waits for a command below".into()),
+    }
+}
+
+/// The uses of modules that only one of two runs has noted, by their states of [`MOD_USES`], the file's branch's first: those on that branch, and all. `None` where they aren't known.
+fn uses_of_one(pairs: Vec<(Option<&Obj>, Option<&Obj>)>) -> [Option<HashSet<Fp>>; 2] {
+    let alone = |(a, b): (Option<&Obj>, Option<&Obj>)| in_one_alone(a?, b?);
+    let each: Vec<_> = pairs.into_iter().map(alone).collect();
+    let own = each.first().cloned().flatten();
+    let all = each.into_iter().collect::<Option<Vec<_>>>();
+    [own, all.map(|all| all.into_iter().flatten().collect())]
+}
+
+/// The index of Lean's own extension `lit`, and its states in two environments: on the file's branch, and in what the kernel has.
+fn states_of(lit: NameLit, envs: [&LeanEnvironment; 2]) -> (Option<usize>, [[Option<Obj>; 2]; 2]) {
+    let key = keyed::ext_fp(&lean_types::names::of(lit));
+    let exts = slean_lean::env::environment::env_extensions();
+    let its = exts
+        .iter()
+        .find(|e| slean_lean::env::environment::ext_key(e) == key);
+    let idx = its.and_then(|e| e.idx().to_small());
+    let at = |exts: &LArray<Obj>| exts.get(idx?).cloned();
+    let own = envs.map(|env| at(env.base().private().extensions()));
+    let checked = envs.map(|env| at(env.checked().get().extensions()));
+    (idx, [own, checked])
+}
+
 /// What the edited command changed against the previous run: the constants it added (by part),
 /// the extension states it left, with the keys that differ in them where they're maps, and whether the later commands stand
 /// elsewhere (`moved`). `Err`
@@ -262,6 +349,12 @@ pub fn changes(
     new: &CmdState,
     moved: Moved,
 ) -> Result<Effects, String> {
+    // (The fast report compares the same states at the same time as the cut-off. Where one of two thunks has its value, the other one is asked for it; and for whoever comes while a
+    // thread is at that, which nobody waits for, the two would be others. So one comes after the other.)
+    static ONE_BY_ONE: lean_obj::session::SessionLocal<slean_base::sync::Mutex<()>> =
+        lean_obj::session::SessionLocal::new();
+    let one_by_one = ONE_BY_ONE.get();
+    let _turn = one_by_one.lock().unwrap_or_else(|e| e.into_inner());
     let (was, now) = (super::left::handed(old), super::left::handed(new));
     if !same_scopes(was.scopes, now.scopes) {
         return Err("scopes changed".into());
@@ -381,18 +474,16 @@ pub fn changes(
             continue;
         };
         let pairs = || was.iter().zip(&now).map(|(a, b)| (a.get(idx), b.get(idx)));
+        let ext_fp = slean_lean::env::environment::ext_key(ext);
         let alike = |(a, b): (Option<&Obj>, Option<&Obj>)| match (a, b) {
-            (Some(a), Some(b)) => same(a, b),
+            (Some(a), Some(b)) => same_state(ext_fp, [a, b]),
             (None, None) => true,
             _ => false,
         };
         if pairs().all(alike) {
             continue;
         }
-        let (ext_n, ext_fp) = (
-            lean_types::compat::env_ext_name(ext),
-            slean_lean::env::environment::ext_key(ext),
-        );
+        let ext_n = lean_types::compat::env_ext_name(ext);
         // (an extension of a program's own may have the name of one of Lean's, but not its key)
         let is = |lit| ext_fp == keyed::ext_fp(&lean_types::names::of(lit));
         // Every later command is parsed with the parser the edit leaves.
@@ -422,10 +513,9 @@ pub fn changes(
             maps.push((ext_fp, idx, names.clone()));
         }
         if is(MOD_USES) {
-            let alone = |(a, b): (Option<&Obj>, Option<&Obj>)| in_one_alone(a?, b?);
-            uses = own.and_then(alone);
-            let all = pairs().map(alone).collect::<Option<Vec<_>>>();
-            changed.extension(ext_fp, all.map(|all| all.into_iter().flatten().collect()));
+            let all;
+            [uses, all] = uses_of_one(pairs().collect());
+            changed.extension(ext_fp, all);
         } else {
             changed.extension(ext_fp, keys);
         }
@@ -451,6 +541,90 @@ pub fn changes(
         beyond_proofs,
         definition,
     })
+}
+
+impl Effects {
+    /// Why nothing below can be given back, whatever it read, if so; `in_the_editor`: to the language server.
+    pub fn in_the_way(&self, in_the_editor: bool) -> Option<String> {
+        // (What a proof made on a branch of its own is in the kernel's environment, and nobody below has it on his: the editor's states get
+        // it and lose it. A build writes all that's there into its file, in an order that isn't known here.)
+        if self.own_set || (self.changed.const_set && !in_the_editor) {
+            return Some("the set of constants or their order changed".into());
+        }
+        let beyond = self.beyond_proofs.as_ref();
+        beyond.map(|(name, part)| format!("{name}'s {part:?} changed"))
+    }
+
+    /// What's otherwise in `now` than in `was`, which two runs left at one place, once `changed` is known to be, which the commands above left otherwise that ran. What was given back between
+    /// them isn't as it was either, so the states themselves say which numbers the names have, where declarations stand, which modules' uses are noted, and which quotation contexts
+    /// are taken.
+    pub fn at(mut changed: Changed, [was, now]: [&CmdState; 2]) -> Result<Effects, String> {
+        let names = [was, now].map(|s| super::left::handed(s).names.map(Clone::clone));
+        let [fresh, scope, aux] = [0, 1, 2].map(|i| !same(&names[0][i], &names[1][i]));
+        changed.numbers = super::fast::Numbers { fresh, aux };
+        // (one of those that ran may have loaded it, and have left nothing else)
+        changed.foreign = slean_base::natives::foreign_code();
+        let envs = [was.env(), now.env()];
+        let is_one = |[a, b]: &[Option<Obj>; 2]| match (a, b) {
+            (Some(a), Some(b)) => a.ptr_eq(b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        let otherwise = |lit: NameLit, pair: &[Option<Obj>; 2]| match pair {
+            [Some(a), Some(b)] if !is_one(pair) => {
+                declarations_changed(keyed::ext_fp(&lean_types::names::of(lit)), a, b)
+            }
+            _ => Some(Vec::new()),
+        };
+        let its = states_of(RANGES, envs)
+            .1
+            .map(|pair| otherwise(RANGES, &pair));
+        let its = its.into_iter().collect::<Option<Vec<_>>>();
+        let ranges = its.ok_or("what declRangeExt has of the imports changed")?;
+        let mut maps = Vec::new();
+        for &(lit, ..) in BY_DECLARATION.iter().filter(|(lit, ..)| *lit != RANGES) {
+            let ext = keyed::ext_fp(&lean_types::names::of(lit));
+            let in_the_kernel_s = !changed.own_exts.contains_key(&ext) && is_a_name_map(ext);
+            if changed.exts.contains_key(&ext) && in_the_kernel_s {
+                let (idx, [_, checked]) = states_of(lit, envs);
+                maps.extend(
+                    idx.zip(otherwise(lit, &checked))
+                        .map(|(i, all)| (ext, i, all)),
+                );
+            }
+        }
+        let name = lean_types::names::of(MOD_USES);
+        let key = keyed::ext_fp(&name);
+        changed.exts.remove(&key);
+        changed.own_exts.remove(&key);
+        let pairs = states_of(MOD_USES, envs).1;
+        let mut uses = None;
+        if !pairs.iter().all(is_one) {
+            let alike = |pair: &[Option<Obj>; 2]| match pair {
+                [Some(a), Some(b)] => same(a, b),
+                [a, b] => a.is_none() && b.is_none(),
+            };
+            let both = pairs.iter().map(|[a, b]| (a.as_ref(), b.as_ref()));
+            let all;
+            [uses, all] = uses_of_one(both.collect());
+            changed.names.insert(key, lean_types::names::kept(&name));
+            changed.exts.insert(key, all);
+            if !alike(&pairs[0]) {
+                changed.own_exts.insert(key, Some(HashSet::new()));
+            }
+        }
+        let (was, now) = (quot_contexts(was)?, quot_contexts(now)?);
+        Ok(Effects {
+            changed,
+            quot_diff: was.symmetric_difference(&now).cloned().collect(),
+            names_moved: fresh || scope || aux,
+            own_set: false,
+            ranges: ranges.concat(),
+            maps,
+            uses,
+            beyond_proofs: None,
+            definition: None,
+        })
+    }
 }
 
 /// What the edited command changed against the previous run.
@@ -673,6 +847,13 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
         byte_pos(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
     let s = slean_base::chars::trim_ascii(text.get(start..end)?);
     Some(string_hash(&LString::new(s)) & 0xffff_ffff)
+}
+
+/// Whether two states of the extension `ext` have the same content. Of a map by names that's what is under each: one that an edit was put into has them in another tree than one that a run made name
+/// by name, and nobody can tell that.
+pub(super) fn same_state(ext: Fp, [a, b]: [&Obj; 2]) -> bool {
+    let by_name = || declarations_changed(ext, a, b).is_some_and(|all| all.is_empty());
+    same(a, b) || is_a_name_map(ext) && by_name()
 }
 
 /// Whether all of the state of `ext`, one of [`BY_DECLARATION`], is a map or a set by the name.

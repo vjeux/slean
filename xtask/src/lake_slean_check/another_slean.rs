@@ -506,7 +506,7 @@ fn code_apart(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<
                 (true, By::Older | By::First) => continue,
                 (true, _) => {}
                 (false, _) => {
-                    // (up to v4.34 `leanir` runs in the module's own job, under the module's trace)
+                    // (up to v4.35 `leanir` runs in the module's own job, under the module's trace)
                     let (own, module) = (lib.join("A.ir.trace"), lib.join("A.trace"));
                     trace_says(if own.exists() { &own } else { &module }, by)?
                 }

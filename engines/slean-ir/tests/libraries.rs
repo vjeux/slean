@@ -1,7 +1,7 @@
 //! spec 003 FR14, FR25, spec 015 FR34, FR65: the libraries that a process has, as the loader has them: whose functions may be
 //! a declaration's native code, whatever became of their files, and which names nobody has. (With whole programs, beside
 //! stock Lean: `cargo xtask lake-precompile-check`, "libraries".)
-#![cfg(target_os = "linux")]
+#![cfg(unix)]
 
 use slean_ir::abi::{self, Object};
 use slean_os::objects;
@@ -73,6 +73,7 @@ fn with(name: &str) -> Object {
 /// spec 003 FR25: a library's functions are native code wherever its file is by now and whatever its path looks like; what it
 /// calls is told by what was loaded; and it is what the loader has of its file, by any path to that. (They were found by the
 /// file's path, as `/proc/self/maps` has it.)
+#[cfg(target_os = "linux")]
 #[test]
 fn a_library_is_known_whatever_became_of_its_file() {
     let dir = scratch("files");
@@ -107,6 +108,7 @@ fn a_library_is_known_whatever_became_of_its_file() {
 
 /// spec 003 FR25: so are those of a library that the loaded one needs, and its modules' initializers; what this program is
 /// linked with came with it, and is none.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_library_that_another_one_needs_is_one_too() {
     let dir = scratch("needed");
@@ -230,7 +232,7 @@ fn a_library_is_not_the_one_that_was_there_before_it() {
 }
 
 /// spec 004 FR26: what a tool hides is what slean's own program has under those names: a module of the user's, called as one
-/// of the other tools' packages, has its code found. (Its initializers were run a second time, by the interpreter.) And that
+/// of the other tools' packages, has its code found. (Its initializers were run a second time, by the interpreter; on macOS until Jan 1, 2027.) And that
 /// stays loaded, as what is found in the first place does (spec 003 FR25): slean keeps the address.
 #[test]
 fn a_users_module_may_be_called_as_a_tools() {
@@ -278,6 +280,7 @@ fn a_users_module_may_be_called_as_a_tools() {
 /// spec 003 FR25: what a library's code gets by a name is said to be what it calls and reads: the first one that the process has,
 /// or its own, where its linker has bound that (`-Bsymbolic`), and what a place in its data has besides. What it hasn't called yet is
 /// said to be what the process has where slean has opened the library, and where C code has, to be unknown until it's called.
+#[cfg(target_os = "linux")]
 #[test]
 fn what_a_library_gets_by_a_name_is_what_it_calls() {
     let dir = scratch("gets");
@@ -366,6 +369,7 @@ int slean_calls_TAG(void) { slean_held_TAG = slean_own_TAG; return slean_two() +
 /// spec 002 FR36: a name of a library's can be made to lead elsewhere from every place where the loader wrote what it leads to: from a
 /// call, also one that has not been made yet, from an address that the code takes and one that its data holds, and for a variable.
 /// Other names stay, and so does what the loader made read-only.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_library_s_names_can_be_led_elsewhere() {
     const TEXT: &str = "int slean_led(void) { return 1; }\nint slean_stays(void) { return 2; }\nint slean_led_word = 3;\n";

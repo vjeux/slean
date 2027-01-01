@@ -374,7 +374,8 @@ impl Machine {
         Err(self.term(e))
     }
 
-    /// The word for the constructor `c` that has neither fields nor parameters nor levels. (With any of them it's one term among others.)
+    /// The word for the constructor `c` that has neither fields nor parameters nor levels. (With any of them it's one term among others.) None for a number's: of `Nat.succ` a wrong
+    /// import can say that it has none, and to the kernel it's what comes before a number all the same.
     pub(super) fn nothing_in_it<'a, W: World<'a>>(
         &mut self,
         w: &mut W,
@@ -384,7 +385,7 @@ impl Machine {
         let ConstantInfo::Ctor(ci) = self.info(w, c)? else {
             return None;
         };
-        if ci.arity() > 0 || !w.st().levels(ls).is_empty() {
+        if ci.arity() > 0 || !w.st().levels(ls).is_empty() || self.is_a_numbers(w, c, ls) {
             return None;
         }
         Some(small(CON | u64::from(self.con(w, c)?)))

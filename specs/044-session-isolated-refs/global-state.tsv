@@ -2360,6 +2360,7 @@ slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint,
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-reuse	fast_report	FAST	static	session-scoped	a SessionLocal: each file worker's fast path (spec 031 FR99)
+slean-reuse	lean::changes	ONE_BY_ONE	lock	session-scoped	a SessionLocal: the turn of whoever compares what two runs of a command left (spec 043 FR42)
 slean-reuse	proofs	*	lazy	immutable	LeanLazy closed terms: names, built once from constants, persistent
 slean-reuse	proofs	MARKER_SEEN	atomic	process	whether the process looked at the cache directory's collection marker
 slean-reuse	proofs	PENDING	lock	session-scoped	a SessionLocal: each run's stored entries that wait to be written, each with its own key and blob
@@ -2524,6 +2525,7 @@ slean-rt-core	task::in_order	thread_local!	thread-local	thread	whether this thre
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	APART	thread-local	thread	the queue of the session whose task this thread was made for (a priority above the highest), set before that runs and taken after it: the runtime's machinery (spec 010 FR128)
+slean-rt-core	task	IN_VAIN	thread-local	thread	that the task running on this thread asks in vain, and its queue counts it so: gone with its answer, its next wait or its end: the runtime's machinery (spec 010 FR128)
 slean-rt-core	task	LENT	thread-local	thread	whether the task that this worker runs waits in code of slean's own and has one more worker for that (spec 010 FR47), set and cleared around the wait: the runtime's machinery
 slean-rt-core	task	SERVES	thread-local	thread	the queue whose task this worker runs, set when it takes one and taken out when it asks for another: the runtime's machinery (spec 010 FR110)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
@@ -2563,6 +2565,7 @@ slean-rt-core	second_stack	FREE	thread-local	thread	the second stacks this threa
 slean-rt-core	second_stack	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began
 slean-rt-core	second_stack	LEFT	lock	session-scoped	a SessionLocal: the stacks that errors left in the session, for as long as something of its may refer to them (spec 015 FR90)
 slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
+slean-rt-core	task_context	BY_A_PROGRAM	thread-local	thread	whether the task that this thread makes now is a program's own: set for the call and put back after it
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count

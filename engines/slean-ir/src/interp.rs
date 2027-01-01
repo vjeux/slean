@@ -2817,6 +2817,7 @@ impl Interp {
                         crate::places::moves();
                     }
                 }
+                Op::PlaceMade => crate::places::made(),
                 Op::Set(x, i, y) => {
                     abi::lean_ctor_set(self.obj(bp, *x), *i, self.arg(bp, *y) as Obj)
                 }
