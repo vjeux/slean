@@ -1070,6 +1070,16 @@ impl<T: Value> LTask<T> {
         Some(has_one.then(|| self.get()))
     }
 
+    /// The same where it was told `None` and could do nothing about that: what was so then doesn't count any more ([`slean_rt::reporting::Reporting::has_more_at_the_next_rest`]).
+    pub fn get_to_report_at_the_next_rest(
+        &self,
+        reporting: &slean_rt::reporting::Reporting,
+    ) -> Option<Option<&T>> {
+        // SAFETY: as above.
+        let has_one = unsafe { reporting.has_more_at_the_next_rest(self.task()) }?;
+        Some(has_one.then(|| self.get()))
+    }
+
     /// The same once the end comes, of a task that stands before something that was there by then: none when nobody works on it.
     pub fn get_before_the_end(&self, reporting: &slean_rt::reporting::Reporting) -> Option<&T> {
         // SAFETY: as above.

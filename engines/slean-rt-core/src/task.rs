@@ -57,6 +57,8 @@ thread_local! {
     static APART: RefCell<Option<Arc<Queue>>> = const { RefCell::new(None) };
     /// That task waits in [`blocking`], and its queue has one more worker for it.
     static LENT: Cell<bool> = const { Cell::new(false) };
+    /// The task that runs on this thread asks in vain ([`asks_in_vain`]), and its queue knows that.
+    static IN_VAIN: Cell<bool> = const { Cell::new(false) };
     /// spec 010 FR54: the continuation a `Task.bind` closure running on this thread returned null
     /// for (`task_bind_fn1`: its nested task is unfinished), which [`TaskManager::run_one`] takes (owned).
     static BIND_CONT: Cell<*mut lean_object> = const { Cell::new(null_mut()) };
@@ -308,10 +310,11 @@ pub(crate) struct Waiter {
 impl Waiter {
     /// The calling thread, and whether its task gives up its place.
     fn here(has_a_place: bool) -> Arc<Waiter> {
-        let of = SERVES.with_borrow(Clone::clone);
+        // (from here on it rests in another way, and whoever wakes it has an answer for it)
+        has_an_answer();
         Arc::new(Waiter {
             thread: std::thread::current(),
-            of: of.or_else(|| APART.with_borrow(Clone::clone)),
+            of: its_queue(),
             has_a_place,
             is_woken: AtomicBool::new(false),
             over: AtomicBool::new(false),
@@ -998,7 +1001,7 @@ impl TaskManager {
                 true => SERVES.with_borrow(|queue| {
                     let after = self.hands_on(turn, ready, queue.as_ref(), true, few, stores);
                     if let Some(queue) = queue {
-                        queue.looks();
+                        queue.has_come_to_rest();
                     }
                     after
                 }),
@@ -1131,6 +1134,7 @@ impl TaskManager {
             let if_left = crate::second_stack::evaluates().then(|| {
                 let (session, rest) = (session.clone(), turn.rest.clone());
                 slean_base::scoped::if_left(move || {
+                    has_an_answer();
                     // (what this thread was to hand on after it is for others)
                     let mut ready = List::default();
                     rest.into_iter().rev().flatten().for_each(|r| ready.push(r));
@@ -1146,6 +1150,8 @@ impl TaskManager {
             let bound = crate::session::task_enter(session.as_ref());
             let its_own = crate::runs::of_a_task();
             let v = lean_apply_1(c, lean_box(0));
+            // (before its end is counted)
+            has_an_answer();
             drop(its_own);
             if !v.is_null() {
                 // spec 043 FR19: a reference in the task's answer becomes shared as the work of whoever is
@@ -1711,7 +1717,7 @@ impl TaskManager {
                                 // (it's in no list any more, and has no place that anybody draws)
                                 Self::never_runs(t);
                             }
-                            queue.looks();
+                            queue.has_come_to_rest();
                             Self::task_ran(session);
                         }
                         return c;
@@ -2086,9 +2092,37 @@ pub(crate) fn on_a_worker() -> bool {
 }
 
 /// How many tasks of `session` (none: of no session) are queued, or run and neither wait for another one nor sleep until one wakes them
-/// ([`Queue::busy`]).
+/// ([`Queue::at_work`]).
 pub(crate) fn at_work(session: Option<&Arc<Session>>) -> usize {
-    tm().map_or(0, |m| m.queue_of(session).busy())
+    tm().map_or(0, |m| m.queue_of(session).at_work())
+}
+
+/// The queue of the session whose task this thread runs.
+fn its_queue() -> Option<Arc<Queue>> {
+    let serves = SERVES.with_borrow(Clone::clone);
+    serves.or_else(|| APART.with_borrow(Clone::clone))
+}
+
+/// spec 010 FR128: the task that runs on this thread has asked once more for something that nobody has changed meanwhile, or is about to sleep and look again. If another one is to change it that waits itself, it'll do so
+/// for ever, and nobody can see it by this thread, which sleeps or computes like any other. So for [`ends_if_nobody_goes_on`] it counts as one at rest from now on, whatever it does, until it [`has_an_answer`], has to wait
+/// for another task, a lock or a notification (one that has its value already, or is free, it doesn't wait for), or ends. (Said often, it costs a look at a thread-local. A thread that runs no task has nothing to say.)
+pub fn asks_in_vain() {
+    if IN_VAIN.get() || !runs_one() {
+        return;
+    }
+    if let Some(queue) = its_queue() {
+        IN_VAIN.set(true);
+        queue.asks_in_vain();
+    }
+}
+
+/// It goes on: something is otherwise than when it asked before.
+pub fn has_an_answer() {
+    if IN_VAIN.replace(false)
+        && let Some(queue) = its_queue()
+    {
+        queue.has_an_answer();
+    }
 }
 
 /// spec 010 FR128: waits until the task `t` has its value, for as long as anything of the calling thread's session is queued or runs that may give it one, and until the session is over: whether it has one.
@@ -2100,7 +2134,17 @@ pub(crate) fn at_work(session: Option<&Arc<Session>>) -> usize {
 pub unsafe fn ends_if_nobody_goes_on(t: b_lean_obj_arg) -> bool {
     // SAFETY: a live task (the caller's contract), borrowed for the call.
     let task = unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(t) };
-    task.has_a_value_while_somebody_goes_on(&AtomicBool::new(false))
+    let Some(queue) = queue_of(crate::session::current().as_ref()) else {
+        return task.has_its_value();
+    };
+    let nobody_else = AtomicBool::new(false);
+    task.has_a_value_while_somebody_goes_on(&nobody_else, &queue, None)
+        .0
+}
+
+/// The queue for the tasks of `session` (none: of no session). None without a task manager.
+pub(crate) fn queue_of(session: Option<&Arc<Session>>) -> Option<Arc<Queue>> {
+    tm().map(|m| m.queue_of(session).clone())
 }
 
 /// The value of the finished task `t` (owned, released), with a reference of its own, for the
@@ -2467,6 +2511,8 @@ fn lending<R>(lends: Lends, f: impl FnOnce(bool) -> R) -> R {
     }
     let is_lent = lends != Lends::Modules;
     if is_lent {
+        // (slean's own code waits for something here)
+        has_an_answer();
         LENT.with(|l| l.set(true));
         // (what it waits for comes by itself)
         queue.goes_on();
@@ -2683,17 +2729,17 @@ impl<'a> Borrowed<'a> {
         !value.load(Ordering::Acquire).is_null()
     }
 
-    /// [`Borrowed::has_a_value_unless`], for no longer than any task of the calling thread's session goes on ([`Queue::asks`]).
-    pub(crate) fn has_a_value_while_somebody_goes_on(self, told: &AtomicBool) -> bool {
-        let Some(m) = tm() else {
-            return self.has_its_value();
-        };
-        if self.has_its_value() {
-            return true;
+    /// [`Borrowed::has_a_value_unless`], for no longer than any task of `queue` goes on, `after` so many have come to rest ([`Queue::asks`]); and how many had as it was told that none does, if it was.
+    pub(crate) fn has_a_value_while_somebody_goes_on(
+        self,
+        told: &AtomicBool,
+        queue: &Queue,
+        after: Option<u64>,
+    ) -> (bool, Option<u64>) {
+        match self.has_its_value() {
+            true => (true, None),
+            false => queue.asks(after, |me| self.has_a_value_unless(&[&me.is_told, told])),
         }
-        let session = crate::session::current();
-        let queue = m.queue_of(session.as_ref());
-        queue.asks(|me| self.has_a_value_unless(&[&me.is_told, told]))
     }
 
     /// Waits until the task has its value, or one of `told` says to go on without it ([`TaskManager::wait_for`]): whether it has one.
@@ -3183,6 +3229,57 @@ pub(crate) mod tests {
                 lean_dec(list as *mut lean_object);
             }
         });
+    }
+
+    /// spec 010 FR128: a task that asked in vain and then has to wait rests in that way alone, and counts once more when it's woken.
+    #[test]
+    fn who_asked_in_vain_and_waits_counts_once_he_is_woken() {
+        alone(
+            "who_asked_in_vain_and_waits_counts_once_he_is_woken",
+            || {
+                lean_init_task_manager_using(1);
+                static PROMISE: AtomicPtr<lean_object> = AtomicPtr::new(null_mut());
+                static IS_RIGHT: AtomicBool = AtomicBool::new(false);
+                extern "C" fn waits(_: *mut lean_object) -> *mut lean_object {
+                    let queue = its_queue().expect("a worker's");
+                    asks_in_vain();
+                    asks_in_vain();
+                    let in_vain = (queue.busy(), queue.at_work()) == (0, 1);
+                    // SAFETY: a live promise, whose task gets a reference of its own.
+                    unsafe {
+                        let t = lean_io_promise_result_opt(PROMISE.load(Ordering::Acquire));
+                        lean_dec(lean_task_get_own(t));
+                    }
+                    let counts = (queue.busy(), queue.at_work()) == (1, 1);
+                    IS_RIGHT.store(in_vain && counts && !IN_VAIN.get(), Ordering::Release);
+                    lean_box(0)
+                }
+                // SAFETY: a fresh promise, resolved once, and a task that waits for that.
+                unsafe {
+                    let promise = lean_io_promise_new();
+                    lean_mark_mt(promise);
+                    PROMISE.store(promise, Ordering::Release);
+                    let queue = tm().unwrap().queue_of(None);
+                    let mut its = None;
+                    while_one_is_at(
+                        Stop::Waits,
+                        || {
+                            let c = lean_alloc_closure(waits as *mut c_void, 1, 0);
+                            its = Some(lean_task_spawn_core(c, 0, false));
+                        },
+                        || (),
+                    );
+                    while queue.at_work() > 0 {
+                        std::thread::yield_now();
+                    }
+                    assert_eq!(queue.busy(), 0);
+                    lean_dec(lean_io_promise_resolve(lean_box(1), promise));
+                    lean_dec(lean_task_get_own(its.unwrap()));
+                    lean_dec(promise);
+                }
+                assert!(IS_RIGHT.load(Ordering::Acquire));
+            },
+        );
     }
 
     /// spec 010 FR107: the only one of the tasks that a thread waits for ends as it has looked at that one, and before it's noted there. It goes on all the same.

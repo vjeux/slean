@@ -29,7 +29,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.dep` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
 | `Act.dep`, `LFr.adds` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
 | `Act.retTask`, `LFr.looked` | `engines/slean-rt-core/src/task.rs` `task_bind_fn1` | `ea0ccada` |
-| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `f19854fe` |
+| `Act.ret`, `LFr.looked`, `LFr.adds`; `back`: a worker whose `bind` waits comes with its end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `0f9f30e5` |
 | `LFr.runs`, one above the other: the `sync` ones after an end | `engines/slean-rt-core/src/task.rs` `TaskManager::run_begun` | `29ecf322` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_dedicated_worker` | `235a8ede` |
 | `LFr.starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_task` | `5ee6de9b` |
@@ -39,7 +39,7 @@ The functions that this is about, as they were when it was last read against the
 | `depsOf`, `stores`: they're canceled with it | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `00ce2f93` |
 | `end_`: a `sync` one begins in that step | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `tells`, for those whose own end wasn't through | `engines/slean-rt-core/src/task.rs` `TaskManager::those_that_waited_go_on` | `ca1147c8` |
-| `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `ce544e44` |
+| `Entry.settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_a_task` | `18556dbf` |
 | `Entry`; `hand`: whether it's queued | `engines/slean-rt-core/src/task.rs` `TaskManager::goes` | `21fa536e` |
 | `Entry`: all of it at once, `late` as well | `engines/slean-rt-core/src/task.rs` `TaskManager::hands_on` | `efda36cb` |
 | `hand`: one of the others has a thread of its own, or is dropped | `engines/slean-rt-core/src/task.rs` `TaskManager::after_that` | `e734f6df` |
@@ -52,7 +52,7 @@ The functions that this is about, as they were when it was last read against the
 | `Act.cancel` | `engines/slean-rt-core/src/task.rs` `TaskManager::cancel` | `fb4770fb` |
 | `Act.canceled` | `engines/slean-rt-core/src/task.rs` `lean_io_check_canceled_core` | `ba2800f0` |
 | `Act.canceled`: `shut` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutting_down` | `0910c5cf` |
-| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f4f163aa` |
+| `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `f1dd7fbf` |
 | `Act.drop` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
 | `Act.promise` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `e78b0948` |
 | `Act.resolve` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `4eaff23a` |
