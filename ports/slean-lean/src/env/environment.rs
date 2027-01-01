@@ -2264,16 +2264,8 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
 
 // ----- EnvExtension's entry points around `modifyStateCore` -----
 
-/// `EnvExtension.modifyState ext env f asyncMode asyncDecl`: `modifyStateCore`.
-pub fn env_ext_modify_state(
-    ext: EnvExtension<Obj>,
-    env: LeanEnvironment,
-    f: Obj,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-) -> LeanEnvironment {
-    modify_state_core(ext, env, f, async_mode, async_decl)
-}
+/// `EnvExtension.modifyState ext env f asyncMode asyncDecl`, which is all of it up to 4.35.
+pub use self::modify_state_core as env_ext_modify_state;
 /// `EnvExtension.setState ext env s asyncMode`.
 #[lean_obj::lean_export("Lean.EnvExtension.setState", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed), red_arg_boxed)]
 pub fn env_ext_set_state(
@@ -6734,7 +6726,9 @@ pub fn modify_state_impl_export(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: O
     modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
 }
 
-/// `EnvExtension.modifyState` for Lean code ([`env_ext_modify_state`]).
+/// `EnvExtension.modifyState` for Lean code ([`env_ext_modify_state`]). Lean calls it by its name up to 4.35 (4.36 has it within its callers,
+/// which call `modifyStateCore`): run from its definition it reads the environment's array of states, and all that an import left is made.
+#[lean_obj::lean_export("Lean.EnvExtension.modifyState", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn env_ext_modify_state_export(
     ext: EnvExtension<Obj>,
     env: LeanEnvironment,
