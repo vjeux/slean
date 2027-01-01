@@ -96,6 +96,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: one that had used none, and does now; and a command that ran again read what one below it wrote | `ports/slean-reuse/src/given.rs` `begins_anew` | `4c989e3c` |
 | a run counts once it's through: it says that it may give something back | `ports/slean-reuse/src/given.rs` `may_give` | `f80d0bcc` |
 | the same: that it's through | `ports/slean-reuse/src/given.rs` `is_through` | `a0604c03` |
+| the same: who has started it goes by that | `ports/slean-lake/src/build/actions.rs` `given_its_commands` | `a4538852` |
 | the same: the last word counts | `engines/slean-base/src/imported.rs` `Asked::goes_by` | `3096ddf5` |
 | `Build.given`: which old command it is, and where it stands (`moved`) | `ports/slean-reuse/src/given.rs` `Was::given` | `b590ed19` |
 | the same: that it asked for nothing that's otherwise (`fine`, `line`) | `ports/slean-reuse/src/given.rs` `Was::why_not` | `e1d4b92d` |

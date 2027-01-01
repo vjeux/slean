@@ -4,12 +4,12 @@
 # the total never, but for a correctness fix: a `Soundness-Fix:` or `Correctness-Fix:` line) or
 # raises a ceiling. A deletion lowers them: `cargo xtask stage5-ratchet --write`.
 path	ceiling
-ports/slean-lean/src	889063
-ports/slean-lean/src/elab	137995
-ports/slean-lean/src/meta	64175
-ports/slean-lean/src/grind	72186
-ports/slean-lean/src/sym	69905
-ports/slean-lean/src/tactic	55977
+ports/slean-lean/src	877283
+ports/slean-lean/src/elab	131942
+ports/slean-lean/src/meta	63231
+ports/slean-lean/src/grind	72053
+ports/slean-lean/src/sym	69863
+ports/slean-lean/src/tactic	55597
 ports/slean-lean/src/compiler/lcnf	61230
-ports/slean-lean/src/simp	16881
-ports/slean-lean/src/meta_match	21257
+ports/slean-lean/src/simp	16658
+ports/slean-lean/src/meta_match	21225

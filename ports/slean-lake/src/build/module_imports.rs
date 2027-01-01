@@ -2902,18 +2902,24 @@ fn build_lean_in(
             let given = made
                 .as_ref()
                 .and_then(|_| crate::build::kept::given(&mut jm, m, presetup, &largs));
-            if made.is_some() {
+            if let Some(making) = &made {
+                let trace = std::path::PathBuf::from(path_s(&trace_file));
                 let mut gone = its.lock().unwrap_or_else(|e| e.into_inner());
                 if gone.is_none() {
                     // (Lean code that has a module built by this function alone)
-                    let trace = std::path::PathBuf::from(path_s(&trace_file));
                     let clear = crate::build::module_misc::clear_old_artifacts;
                     match jm.log.io(clear(m, &trace, |_: &str, _| false))? {
                         Went::Gone(is) => *gone = Some(is),
                         Went::Stays(_) => unreachable!("nothing keeps it"),
                     }
                 }
-                built_before |= gone.as_ref().is_some_and(|gone| gone.was_there);
+                let was_there = gone.as_ref().is_some_and(|gone| gone.was_there);
+                drop(gone);
+                built_before |= was_there;
+                if crate::build::kept::is_on() {
+                    let source = source_read(&mut jm, m)?;
+                    making.has_commands(&trace, source, was_there);
+                }
             } else {
                 jm.log
                     .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
