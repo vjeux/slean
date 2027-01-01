@@ -1832,7 +1832,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
                     stx_q.clone(),
                     crate::elab::language::basic::default_reporting_range(&stx_q),
                     cancel_tk.clone(),
-                    crate::elab::mutual_def::promise_result_d(
+                    slean_init::system::init::system::promise::result_d(
                         p,
                         crate::elab::language::basic::inst_inhabited_dynamic_snapshot(),
                     ),

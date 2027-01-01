@@ -37,6 +37,7 @@ use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::util::trace::TraceElem;
 use lean_types::monad::{CommandFamily, CommandM};
 use lean_types::prelude::*;
+use slean_init::system::init::system::promise::result_d;
 
 pub(crate) type R<T> = Result<T, Exception>;
 
@@ -747,24 +748,6 @@ fn elab_async(m: &mut CommandM<'_>) -> R<bool> {
     ))
 }
 
-/// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).
-pub(crate) fn promise_result_d<T: Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task<T> {
-    let f = Closure::from_fn_with(vec![dflt.into_obj()], 2, |caps, args| {
-        let r = lean_types::Option::<Obj>::from_obj(args.into_iter().next().expect("the result"));
-        // A `BaseIO` closure returns its value directly.
-        match r.get() {
-            Some(v) => v.clone(),
-            None => caps[0].take(),
-        }
-    });
-    lean_types::externs::init::system::io::base_io_map_task::<lean_types::Option<T>, T>(
-        f.into_obj(),
-        lean_types::externs::init::system::promise::result_q(promise),
-        Nat::from_u64(0),
-        true,
-    )
-}
-
 /// `modify fun s => { s with codeQualityEntryTasks := s.codeQualityEntryTasks.push t }`.
 fn push_code_quality_task(m: &mut CommandM<'_>, t: lean_types::Task<LArray<CodeQualityLogEntry>>) {
     {
@@ -876,7 +859,7 @@ fn fresh_mvar_id(m: &mut CommandM<'_>) -> R<lean_types::lean::expr::MVarId> {
 /// be filled lazily by the linters' info tree (`promise.resultD default`).
 fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()> {
     let hole = fresh_mvar_id(m)?;
-    let lazy = promise_result_d(
+    let lazy = result_d(
         info_promise,
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
             .get()
@@ -934,7 +917,7 @@ pub(crate) fn run_linters_async_of(
     let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
         lean_types::externs::init::system::promise::new();
     let push_entries = |m: &mut CommandM<'_>| {
-        push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
+        push_code_quality_task(m, result_d(&cq_promise, LArray::new()));
     };
     if !elab_async(m)? {
         // (spec 043 FR39: in the commands' order here, too, where a linter of one that was given back may have its turn yet)
@@ -1046,7 +1029,7 @@ pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R
     }
     let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
         lean_types::externs::init::system::promise::new();
-    push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
+    push_code_quality_task(m, result_d(&cq_promise, LArray::new()));
     if !elab_async(m)? {
         crate::env::monad_env::without_modifying_env(m, |m| {
             run_module_linters(
@@ -1118,7 +1101,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             s.with_prev_linter_states(lean_types::Option::some(lean_types::Task::pure(post_st)))
         });
         if let Some(p) = &cq_promise {
-            push_code_quality_task(m, promise_result_d(p, LArray::new()));
+            push_code_quality_task(m, result_d(p, LArray::new()));
         }
         return Ok(());
     }
@@ -1128,7 +1111,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     let prev_task = prev_linter_states_task(&prev_q);
     let state_promise: Promise<LArray<Obj>> = lean_types::externs::init::system::promise::new();
     let inits = initial_linter_states();
-    let next = promise_result_d(&state_promise, inits);
+    let next = result_d(&state_promise, inits);
     m.state()
         .update(|s| s.with_prev_linter_states(lean_types::Option::some(next)));
     let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
@@ -1228,7 +1211,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     )?;
     add_info_hole(m, &info_promise)?;
     if let Some(p) = &cq_promise {
-        push_code_quality_task(m, promise_result_d(p, LArray::new()));
+        push_code_quality_task(m, result_d(p, LArray::new()));
     }
     Ok(())
 }

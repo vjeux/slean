@@ -32,6 +32,7 @@ use lean_types::lean::language::basic::SnapshotTreeTransformApi;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
+use slean_init::system::init::system::promise::result_d;
 
 static KIND_INTROS: LeanStatic<Name> = LeanStatic::new();
 static KIND_REVERT: LeanStatic<Name> = LeanStatic::new();
@@ -1567,13 +1568,13 @@ fn sep_go_even_body(
         tac_q.clone(),
         crate::elab::language::basic::default_reporting_range(&tac_q),
         cancel_tk.clone(),
-        lean_types::Task::from_obj(promise_result_d_parsed(&inner)),
+        promise_result_d_parsed(&inner),
     );
     let finished_task = SnapshotTask::<TacticFinishedSnapshot>::mk(
         tac_q.clone(),
         ReportingRange::skip(),
         cancel_tk.clone(),
-        lean_types::Task::from_obj(promise_result_d_finished(&finished)),
+        promise_result_d_finished(&finished),
     );
     let raw = TacticParsedSnapshotInner::<ParsedSnap>::mk(
         snapshot_with_desc(desc),
@@ -1592,7 +1593,7 @@ fn sep_go_even_body(
         stxs_q,
         next_range,
         cancel_tk,
-        lean_types::Task::from_obj(promise_result_d_parsed(&next)),
+        promise_result_d_parsed(&next),
     );
     let new_snap = ParsedSnap::mk(
         TransformedSnap::mk(raw, transform),
@@ -1751,19 +1752,19 @@ fn snapshot_with(
 
 fn promise_result_d_parsed(
     p: &lean_types::init::system::promise::Promise<ParsedSnap>,
-) -> lean_obj::Obj {
+) -> lean_types::Task<ParsedSnap> {
     let dflt =
         crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
             .get()
             .clone();
-    crate::tactic::elab::tactic::basic::promise_result_d_with(p, dflt)
+    result_d(p, dflt)
 }
 
 fn promise_result_d_finished(
     p: &lean_types::init::system::promise::Promise<
         lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
     >,
-) -> lean_obj::Obj {
+) -> lean_types::Task<lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot> {
     let inst =
         crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_FINISHED_SNAPSHOT
             .get()
@@ -1771,7 +1772,7 @@ fn promise_result_d_finished(
     let dflt = lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot::from_obj(
         inst.into_obj(),
     );
-    crate::tactic::elab::tactic::basic::promise_result_d_with(p, dflt)
+    result_d(p, dflt)
 }
 
 static N_GO_EVEN_DECL: LeanStatic<Name> = LeanStatic::new();
