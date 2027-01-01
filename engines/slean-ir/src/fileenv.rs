@@ -1922,6 +1922,10 @@ impl crate::jit::JitEnv for FileEnv {
         )
     }
 
+    fn declared_in(&self, f: &Name) -> Option<Name> {
+        self.declared_by(f).cloned()
+    }
+
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.decoded.read().unwrap().get(f) {
             return d.clone();

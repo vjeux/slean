@@ -27,6 +27,7 @@ use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
 };
 use crate::code::{Code, FnId, FxSet, intern};
+use crate::conv::of_others::OfOthers;
 use crate::fileenv::ModuleInfo;
 use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
@@ -47,6 +48,8 @@ pub struct Unit {
     for_programs: bool,
     /// spec 003 FR26: the C functions of packages that it may call.
     of_packages: OfPackages,
+    /// spec 046 FR7: the functions and constants of other modules that it may ask for by their symbols: those that the module's own code names, or its initializer runs, as its C does. `None`: any.
+    asks_for: Option<FxSet<Name>>,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -342,6 +345,17 @@ impl Jit {
         matches!(&self.backend, Backend::Aot(u) if u.executable)
     }
 
+    /// spec 046 FR7: an error where the module's C doesn't ask for `f`, another module's: what the linker finds here by that name can be C code of a user's, which nobody calls.
+    fn may_ask_for(&mut self, f: &Name) -> Result<(), String> {
+        let asks_for = self.unit().asks_for.as_ref();
+        match asks_for.is_none_or(|named| named.contains(f)) {
+            true => Ok(()),
+            false => Err(format!(
+                "the object would ask for {f}, which the module's C doesn't"
+            )),
+        }
+    }
+
     /// How object code calls `f`, which this module does not define: by its C symbol, which
     /// the module defining it, the runtime or Lean's libraries provide when the code is loaded.
     pub(super) fn aot_callee(&mut self, f: &Name, decl: Signature) -> Result<Callee, String> {
@@ -385,6 +399,7 @@ impl Jit {
                                 .given(f)
                                 .is_some_and(|code| !wrapper(code).is_null())
                             {
+                                self.may_ask_for(f)?;
                                 let how = self.boxed_convention(decl.params().len());
                                 self.means(&bsym, false);
                                 let func = self.declare_import(&bsym, how.sig())?;
@@ -407,6 +422,7 @@ impl Jit {
                 }
             }
         }
+        self.may_ask_for(f)?;
         let sym = self.c_name(&decl);
         self.means_exported(f, &sym);
         let how = self.convention(&decl, false);
@@ -547,6 +563,7 @@ impl Translator<'_, '_> {
         if self.jit.env.is_closed_term(f) {
             return Err(format!("closed term {f} of another module"));
         }
+        self.jit.may_ask_for(f)?;
         let sym = self.jit.c_name(&decl);
         let data = self.jit.declare_data(&sym, Linkage::Import, 8, false)?;
         let addr = self.data_addr(data);
@@ -783,12 +800,14 @@ impl Order<'_> {
 /// spec 046 FR7: the unit's calls passing a closure capturing nothing call copies of their
 /// callees specialized on it ([`crate::conv::closure_spec`]), and the copies' own calls in turn (a
 /// copy may close over another copy, capturing nothing now), a few rounds; `funcs` and `overlay`
-/// take the rewritten functions and the copies, `copies` the copies.
+/// take the rewritten functions and the copies, `copies` the copies. `own`: what the module declares; `others`: how another module's functions are in this object, without it as their module has them.
 fn closure_specialize(
+    own: &FxSet<Name>,
     funcs: &mut Vec<Arc<Decl>>,
     overlay: &mut FxMap<Name, Arc<Decl>>,
     copies: &mut Vec<Arc<Decl>>,
     env: &dyn JitEnv,
+    others: Option<&OfOthers<'_>>,
 ) {
     use crate::conv::closure_spec::{CopyNames, plan};
     let mut round: Vec<Arc<Decl>> = funcs.clone();
@@ -796,7 +815,6 @@ fn closure_specialize(
     let mut names = CopyNames::new(&declared);
     // (which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
     // library that this object is linked with. So nothing that calls C is taken from another module: no function, no wrapper, no constant)
-    let own: FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
     let is_c = |f: &Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
     let taken = |f: &Name, d: Arc<Decl>| {
         let mut called = Vec::new();
@@ -807,8 +825,24 @@ fn closure_specialize(
         (own.contains(f) || !calls_c).then_some(d)
     };
     for _ in 0..3 {
-        let given = |f: &Name| taken(f, env.body(f)?);
-        let constant = |c: &Name| taken(c, env.constant(c)?);
+        let given = |f: &Name| {
+            let Some(d) = env.body(f) else {
+                return others?.function(f);
+            };
+            let d = taken(f, d)?;
+            match others.filter(|_| !own.contains(f)) {
+                None => Some(d),
+                // (one that can't be here stays a call: how it's called is all that's known of it)
+                Some(others) => others.function(f).or_else(|| Some(Arc::new(d.as_called()))),
+            }
+        };
+        let constant = |c: &Name| {
+            let d = taken(c, env.constant(c)?)?;
+            match others.filter(|_| !own.contains(c)) {
+                None => Some(d),
+                Some(others) => others.constant(&d),
+            }
+        };
         let decl = |f: &Name| overlay.get(f).cloned().or_else(|| given(f));
         let spec = plan(&round, &decl, &constant, &mut names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
@@ -839,6 +873,15 @@ fn closure_specialize(
             funcs.push(c.clone());
             copies.push(c.clone());
             round.push(c);
+        }
+        let used = others.map(|others| others.used_by(funcs));
+        for d in used.into_iter().flatten() {
+            if !copies.iter().any(|c| c.name() == d.name()) {
+                overlay.insert(d.name().clone(), d.clone());
+                funcs.push(d.clone());
+                copies.push(d.clone());
+                round.push(d);
+            }
         }
     }
 }
@@ -910,6 +953,7 @@ fn compile_module(
     what_for: For<'_>,
 ) -> Result<Stats, String> {
     let executable = !matches!(what_for, For::AShim(..));
+    let stands_for_its_c = matches!(what_for, For::Itself(_));
     let there = match what_for {
         For::OurLibrary(there) => Some(there),
         For::Itself(_) | For::AShim(..) => None,
@@ -941,6 +985,17 @@ fn compile_module(
     builder.per_function_section(apart);
     builder.per_data_object_section(apart);
     let module = ObjectModule::new(builder);
+    // (slean's own library is linked with no C code of a user's, and a shim asks for what the library has)
+    let asks_for = stands_for_its_c.then(|| {
+        let mut named: Vec<Name> = Vec::new();
+        named.extend(info.inits.iter().map(init_order::action).cloned());
+        for f in &info.decls {
+            if let Some(Decl::Fdecl { body, .. }) = env.body(f).as_deref() {
+                body.callees(&mut named);
+            }
+        }
+        named.into_iter().collect()
+    });
     let by_borrow = super::chooses_by_borrow(module.isa());
     let short_apart = super::divides_short_apart(module.isa());
     let mut jit = Jit {
@@ -952,6 +1007,7 @@ fn compile_module(
             for_programs: executable
                 && slean_base::env::SLEAN_INTERNAL_LIBRARY_FOR_PROGRAMS.is_set(),
             of_packages,
+            asks_for,
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -1124,7 +1180,10 @@ fn compile_module(
     // its callee specialized on it.
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
-        closure_specialize(&mut decls, &mut rewritten, &mut closure_copies, &*env);
+        let of_others = OfOthers::new(&*env);
+        let others = stands_for_its_c.then_some(&of_others);
+        let (own, copies) = (info.decls.iter().cloned().collect(), &mut closure_copies);
+        closure_specialize(&own, &mut decls, &mut rewritten, copies, &*env, others);
     }
     if !rewritten.is_empty() {
         // (a function that stays keeps its signature)

@@ -5,5 +5,6 @@
 pub mod alpha;
 pub mod closure_spec;
 pub mod mv;
+pub mod of_others;
 pub mod persistent;
 pub mod scalar_const;

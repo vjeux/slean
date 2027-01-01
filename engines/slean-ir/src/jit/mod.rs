@@ -129,6 +129,12 @@ pub trait JitEnv: Env + Send + Sync {
         aot::named_as_closed_term(f)
     }
 
+    /// The imported module that declares `f`, for an environment that an object for a program is compiled in; none for any other.
+    fn declared_in(&self, f: &Name) -> Option<Name> {
+        let _ = f;
+        None
+    }
+
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
