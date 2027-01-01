@@ -471,9 +471,39 @@ impl Image {
         self.name_parts(p, |parts| names::text(parts, false))
     }
 
-    /// Whether the `Name` at `p` is `want`.
+    /// Whether the `Name` at `p` is `want`: by its parts, and by the hash that it holds, as Lean looks for it. A file can have any name there, one with a number that Lean never makes so or with another
+    /// name's hash: that's none of slean's source, and the file isn't wrong for it.
     pub fn name_is(&self, p: Ptr, want: NameLit) -> Result<bool> {
-        self.name_parts(p, |parts| names::same(parts.iter().copied(), want.parts()))
+        let parts: Vec<names::Part<'_>> = want.parts().collect();
+        let mut at = p;
+        for part in parts.into_iter().rev() {
+            if at.is_scalar() {
+                return Ok(false);
+            }
+            let o = self.ctor(at, "a Name")?;
+            if !self.last_part(&o, |its| its == part)? {
+                return Ok(false);
+            }
+            let above = o.field(0)?;
+            check_child(at, above)?;
+            at = above;
+        }
+        let has_its_parts = at.unbox() == Some(0) && !p.is_scalar();
+        Ok(has_its_parts && self.ctor(p, "a Name")?.scalar_u64(0)? == want.lean_hash())
+    }
+
+    /// What `f` makes of the last part of the `Name` object `o`, `str` or `num`, whatever string or number that is.
+    pub fn last_part<R>(&self, o: &Obj<'_>, f: impl FnOnce(names::Part<'_>) -> R) -> Result<R> {
+        let last = o.field(1)?;
+        match (o.tag(), last.unbox()) {
+            (1, _) => Ok(f(names::Part::of_bytes(self.obj(last)?.str_bytes()?))),
+            (2, Some(n)) => Ok(f(names::Part::Num(n))),
+            (2, None) => {
+                let (below_zero, limbs) = self.obj(last)?.mpz_limbs()?;
+                Ok(f(names::Number::of_object(below_zero, &limbs).part()))
+            }
+            (t, _) => Err(corrupt(format!("expected a Name, found tag {t}"))),
+        }
     }
 
     /// `ModuleData.isModule` of the module data at `p`.

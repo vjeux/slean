@@ -236,15 +236,20 @@ pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
     Name::from_obj(Obj::of_ctor(made))
 }
 
+/// What `Name.num` takes for the number `i`: `if i < UInt64.size then i.toUInt64 else 17` ([`slean_base::names::number_hash`]).
+#[inline]
+pub fn number_hash(i: &Nat) -> u64 {
+    match i.parts() {
+        // (a scalar: the number itself)
+        None => i.low_u64(),
+        Some((below_zero, limbs)) => slean_base::names::number_hash(below_zero, limbs),
+    }
+}
+
 /// `Name.num pre i`: `hash := mixHash pre.hash (if i < UInt64.size then i.toUInt64 else 17)`.
 #[inline]
 pub fn name_num(pre: Name, i: Nat) -> Name {
-    // (an `Int` that unsafe code cast to a number below 0 is below `UInt64.size` too)
-    let number = match i.to_u64() {
-        Some(n) => n,
-        None if i.is_below_zero() => i.low_u64(),
-        None => 17,
-    };
+    let number = number_hash(&i);
     let of_prefix = name_hash(pre.as_obj());
     let made = objects::name_num(pre.into_obj(), i.into_obj(), of_prefix, number);
     Name::from_obj(Obj::of_ctor(made))

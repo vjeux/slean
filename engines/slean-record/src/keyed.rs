@@ -7,7 +7,7 @@
 //! underneath is not recorded; a ported write calls [`write`] and adds the entry unrecorded too.
 
 use crate::Fp;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Name, NameApi as _};
 use slean_base::regions::Kept;
 
 /// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread (a name never changes; with
@@ -37,7 +37,13 @@ pub fn name_fp(n: &Name) -> Fp {
 }
 
 fn name_fp_uncached(n: &Name) -> Fp {
-    lean_types::names::parts(n, crate::name_parts_fp)
+    lean_types::names::parts(n, |parts| {
+        let fp = crate::name_parts_fp(parts);
+        match lean_types::names::has_its_hash(n, parts) {
+            true => fp,
+            false => crate::name_fp_holding(fp, n.hash()),
+        }
+    })
 }
 
 /// The recording key of an extension: the fingerprint of its `EnvExtension`'s name, as the

@@ -1188,7 +1188,7 @@ fn bool_to_u64(l: &Lit) -> u64 {
 fn builtin_folder(n: &Name) -> Option<F> {
     lean_types::names::parts(n, |parts| {
         let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
-        folder_of(&texts?)
+        folder_of(&texts?).filter(|_| lean_types::names::has_its_hash(n, parts))
     })
 }
 

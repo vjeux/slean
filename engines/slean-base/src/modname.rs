@@ -46,11 +46,11 @@ pub fn file_name(part: NamePart<'_>) -> OsString {
     part.to_string().into()
 }
 
-/// `module` as its files say it ([`of_path`]): each part a text, a number too, for `A.1` and `A.«1»` have the same files. The
-/// modules of a pack, which stands for files, are called so.
+/// `module` as its files say it ([`of_path`]): each part a text, a number too, for `A.1` and `A.«1»` have the same files, and with the hash that these parts make, whatever
+/// the name's object holds ([`Name::holding`]), for that says nothing of a file. The modules of a pack, which stands for files, are called so.
 pub fn of_files(module: &Name) -> Name {
     if !module.parts().any(NamePart::is_number) {
-        return module.clone();
+        return module.parts().collect();
     }
     let text = |part: NamePart<'_>| part.is_number().then(|| part.to_string());
     let texts: Vec<Option<String>> = module.parts().map(text).collect();
@@ -69,6 +69,22 @@ pub fn dir_of<'a>(file: &'a Path, module: &Name) -> Option<&'a Path> {
 mod tests {
     use super::*;
     use crate::name;
+
+    /// spec 017 FR45, spec 002 FR45: a module is found by the text of its name, whatever its name's object holds as its hash, and a part that's a number, in whatever form, is its text.
+    #[test]
+    fn a_module_s_files_know_no_hash() {
+        let plain: Name = name!("A.B").into();
+        assert_eq!(of_files(&plain), plain);
+        assert_eq!(of_files(&plain.clone().holding(42)), plain);
+        let text: Name = [NamePart::Str("A"), NamePart::Str("5")]
+            .into_iter()
+            .collect();
+        for number in [NamePart::Num(5), NamePart::Big("+5"), NamePart::Big("+05")] {
+            let module: Name = [NamePart::Str("A"), number].into_iter().collect();
+            assert_eq!(of_files(&module), text, "{number:?}");
+            assert_eq!(of_files(&module.holding(42)), text, "{number:?}");
+        }
+    }
 
     /// spec 017 FR45: a module's file is its name's parts as a path with the extension added, a last part with a `.` kept
     /// whole, and gives the name back.

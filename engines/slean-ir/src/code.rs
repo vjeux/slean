@@ -1085,7 +1085,8 @@ pub fn interned(n: &Name) -> Option<FnId> {
 /// The id of nobody's function name that has the hash `hash` ([`Name::lean_hash`]) and that `is` says yes to, if one was
 /// interned: for a name in another form, of which none is made for the question.
 pub fn interned_as(hash: u64, is: impl Fn(&Name) -> bool) -> Option<FnId> {
-    INTERNER.find(hash_of(hash, None), |m| m.owner().is_none() && is(m))
+    let is = |m: &Name| m.owner().is_none() && m.lean_hash() == hash && is(m);
+    INTERNER.find(hash_of(hash, None), is)
 }
 
 /// The name of a function id.
