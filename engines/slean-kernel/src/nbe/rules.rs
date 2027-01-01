@@ -16,7 +16,7 @@ use crate::names::Names;
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `reduce_native` (src/kernel/type_checker.cpp), asked where v4.34.1's `whnf` and `lazy_delta_reduction`
     /// ask it: the value of `Lean.reduceBool c` or `Lean.reduceNat c`, from `c`'s compiled code. The kernel has
-    /// no such rule since v4.35.0.
+    /// no such rule since v4.35.0. (A release that has one runs no code where [`Vk::sees_only`] is at work: spec 014 FR116.)
     #[inline(always)]
     pub(super) fn reduce_native(&mut self, _v: V) -> R<Option<V>> {
         Ok(None)
