@@ -701,8 +701,8 @@ mod tests {
             info: DeclInfo::default(),
         };
         let none = |_: &crate::name::Name| None::<std::rc::Rc<Sig>>;
-        own::certify(&d, &FxSet::default(), &none).expect("counted right");
-        own::whole(&d, &FxSet::default(), reads, &none)
+        own::certify(&d, &Default::default(), &none).expect("counted right");
+        own::whole(&d, &Default::default(), reads, &none)
     }
 
     /// Every read that isn't to let go as one of an object that has all its parts.

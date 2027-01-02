@@ -1110,7 +1110,7 @@ mod tests {
                 unseeing: true,
             };
             let same = new.verdict(d, new.decl(), new.state(), &|_| None, &any);
-            own::certify(d, &FxSet::default(), &|_| None).is_ok() && same.said.is_ok()
+            own::certify(d, &Default::default(), &|_| None).is_ok() && same.said.is_ok()
         })
     }
     use crate::types::DeclInfo;
