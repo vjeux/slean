@@ -223,3 +223,13 @@ theorem by_the_name_alone : ∃ (finds : Bool → Unit → Nat) (table : List (U
   ⟨fun t _ => if t then 1 else 2, [((), 1)], ⟨true, by simp⟩, false, 1, by simp, by decide⟩
 
 end NamesOfAnImport
+
+#print axioms NamesOfAnImport.only_one
+#print axioms NamesOfAnImport.search_is_first
+#print axioms NamesOfAnImport.the_same_place
+#print axioms NamesOfAnImport.one_order
+#print axioms NamesOfAnImport.sorted_either_way
+#print axioms NamesOfAnImport.from_a_prefix
+#print axioms NamesOfAnImport.comes_to_each
+#print axioms NamesOfAnImport.from_the_table
+#print axioms NamesOfAnImport.by_the_name_alone
