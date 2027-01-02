@@ -898,7 +898,7 @@ impl Asked {
         x: &Expr,
     ) -> ExprId {
         let mut id = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
-        if !chk.ctx.arena.open_locals().is_empty() && !within_question(chk, id, &mut self.within) {
+        if !chk.open_now().locals().is_empty() && !within_question(chk, id, &mut self.within) {
             id = under_binders(chk, x);
         }
         if chk.st.expr(id).has_mvar() {
@@ -1830,10 +1830,10 @@ pub(in crate::meta) fn under_binders(
 ) -> ExprId {
     use lean_types::expr_data::ExprDataApi as _;
     use slean_meta_arena::simp_arith::ArithHost as _;
-    if !x.has_fvar() || chk.ctx.arena.open_locals().is_empty() {
+    if !x.has_fvar() || chk.open_now().locals().is_empty() {
         return chk.ctx.dec.expr(&mut chk.st, x.as_obj());
     }
-    let open = chk.ctx.arena.open_locals().to_vec();
+    let open = chk.open_now().locals().to_vec();
     let open = open.into_iter().filter_map(|k| {
         let i = FVarId(k & !slean_meta_arena::LOCAL_FVAR);
         Some((MetaCtx::fvar_name(chk, i)?, chk.st.mk_fvar(i)))
@@ -1982,9 +1982,8 @@ fn exports_of(
     // The call's local context, by code: the question's, then the binders the engine is under.
     let base = chk.base_lctx();
     let open: Vec<u32> = chk
-        .ctx
-        .mctx()
-        .open_locals()
+        .open_now()
+        .locals()
         .iter()
         .copied()
         .filter(|c| c & slean_meta_arena::LOCAL_FVAR != 0)

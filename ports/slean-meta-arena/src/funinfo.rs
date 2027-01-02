@@ -5,7 +5,6 @@ use crate::Checker;
 use crate::R;
 use crate::ctx::{Effects, UnkeyedReads};
 use crate::facts::{Answer, FactKey, Meter, Unkeyed};
-use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, Terms as _, TermsMut as _};
@@ -174,56 +173,22 @@ fn fun_info_at<C: ArenaCtx>(
     C::with_config(chk, cfg, |chk| fun_info_params(chk, f, n, full))
 }
 
-/// The telescope (`forallBoundedTelescope fnType n`), then per parameter `isClass?` and `isProp`;
-/// `full`, Meta's own computation: its telescopes take the generator's names (`mkFreshFVarId`),
-/// and the rest of Meta's `FunInfo` is worked out too (`isDecInst`'s `forallTelescopeReducing`,
-/// the dependencies).
+/// The telescope (`forallBoundedTelescope fnType n`), then per parameter `isClass?` and `isProp`; `full`: the rest of Meta's `FunInfo`
+/// is worked out too (`isDecInst`'s `forallTelescopeReducing`, the dependencies).
 fn fun_info_params<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
     full: bool,
 ) -> R<FunInfo> {
-    let mut ty = crate::infer::infer_type(chk, f)?;
-    if full {
-        // Meta's `forallBoundedTelescope fnType n`, its names and local instances' `isClass?`.
-        return crate::assign::forall_bounded_telescope(chk, ty, n, |chk, xs, body| {
-            let params = xs.iter().map(|&x| {
-                let d = chk.local_decl(x).expect("a telescope's variable");
-                (d.ty, d.bi)
-            });
-            let params: Vec<_> = params.collect();
-            fun_info_under(chk, xs, &params, body, true)
+    let ty = crate::infer::infer_type(chk, f)?;
+    crate::assign::forall_bounded_telescope(chk, ty, n, |chk, xs, body| {
+        let params = xs.iter().map(|&x| {
+            let d = chk.local_decl(x).expect("a telescope's variable");
+            (d.ty, d.bi)
         });
-    }
-    scoped(chk, |chk| {
-        let mut fvars: Vec<ExprId> = Vec::new();
-        let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
-        // As Meta's `forallTelescopeReducing` does: each binder's type instantiated with the
-        // variables of the binders after the last reduction (`instantiateRevRange`), the body
-        // only where it is reduced, so that n binders cost n binder types, not n bodies.
-        let mut k = 0;
-        while fvars.len() < n {
-            if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
-                let t = chk.instantiate_rev(ty, &fvars[k..]);
-                let w = chk.whnf(t)?;
-                if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                    break;
-                }
-                ty = w;
-                k = fvars.len();
-            }
-            let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
-                unreachable!()
-            };
-            let dom = chk.instantiate_rev(dom, &fvars[k..]);
-            let x = chk.mk_local_decl(name, dom, bi);
-            enter_binders(chk, &[x]);
-            fvars.push(x);
-            params.push((dom, bi));
-            ty = body;
-        }
-        fun_info_under(chk, &fvars, &params, ty, false)
+        let params: Vec<_> = params.collect();
+        fun_info_under(chk, xs, &params, body, full)
     })
 }
 

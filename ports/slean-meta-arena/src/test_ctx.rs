@@ -85,8 +85,8 @@ impl ArenaCtx for TestCtx {
     fn projection_info(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<ProjInfo> {
         None
     }
-    fn is_class(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
-        false
+    fn is_class(chk: &mut Checker<'_, Self>, c: NameId) -> bool {
+        c == chk.st.mk_name_from_dotted("Cls")
     }
     fn out_param_positions(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<Vec<Cut>> {
         None
