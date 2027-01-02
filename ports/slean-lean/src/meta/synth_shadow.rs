@@ -829,6 +829,38 @@ pub(super) fn env_mark(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) ->
 /// See [`env_mark`].
 pub(super) fn env_rollback(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, _mark: usize) {}
 
+/// The [`LeanTiers`] the native searches running file into: the resolution's, else (between the
+/// resolutions an `isDefEq` question runs) the question's.
+fn pending_tiers<'a>(
+    chk: &'a mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Option<&'a mut LeanTiers> {
+    if let Some(s) = chk.ctx.synth.as_mut() {
+        return Some(&mut s.lean);
+    }
+    chk.ctx.synth_seed.as_mut()?.lean.as_deref_mut()
+}
+
+/// `withFreshCache` begins in a run of `simp`, which has `Meta`'s cache of resolutions from its start: nothing is in it. What was there, and how
+/// many entries wait for `Meta`.
+pub(super) fn begin_fresh(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> (Cache, usize) {
+    let l = pending_tiers(chk).expect("a run of `simp`");
+    let nothing = crate::meta::basic_state::empty_synth_instance_cache();
+    (
+        std::mem::replace(&mut l.transient, nothing),
+        l.pending.len(),
+    )
+}
+
+/// `withFreshCache` ends, which began with these: nothing that was filed since is there. (This version has no cache of resolutions in the environment.)
+pub(super) fn end_fresh(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    (before, waiting): (Cache, usize),
+) {
+    let l = pending_tiers(chk).expect("a run of `simp`");
+    l.transient = before;
+    l.pending.truncate(waiting);
+}
+
 /// [`SynthHost::lean_cache_find`]: what Meta's cache has for the query's key (the local instances, the key type and
 /// `synthPendingDepth`), in which a variable that the engine opened has the name that Meta's has.
 fn lean_cache_find(
