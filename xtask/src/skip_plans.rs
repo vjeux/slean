@@ -12,6 +12,8 @@
 //! the same: both of the builds that are compared otherwise are slean's.
 //!
 //! In half of the plans the project's library needs a directory ([`DATA`]), whose files come, go and change as well, and some of its modules ask for one of them or for all.
+//! Where one of these changes while a build runs, they never come to be as they were when that build began ([`Plan::began`]): Lake goes by what it saw of them at the
+//! beginning, so a module that asked for the file later says something else than its trace, and stock Lake, too, gives that one back where the files are so again.
 //!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
 //! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
@@ -233,6 +235,8 @@ struct Plan {
     packages: [usize; 2],
     /// What each file of [`DATA`] holds, if it's there, where the project's library needs these.
     files: Option<[Option<usize>; FILES]>,
+    /// What these held when a build began that they changed under.
+    began: Vec<[Option<usize>; FILES]>,
     modules: Vec<Module>,
     /// What each was before its edits.
     before: Vec<Vec<Module>>,
@@ -343,6 +347,7 @@ impl Plan {
                 false => [0, 0],
             },
             files: random.chance(1, 2).then_some([Some(1), Some(1), None]),
+            began: Vec::new(),
             modules: Vec::new(),
             before: Vec::new(),
             own: 0,
@@ -538,6 +543,10 @@ impl Plan {
         let one = random.below(FILES);
         if let Some(files) = self.files.as_mut().filter(|_| random.chance(1, 4)) {
             files[one] = random.chance(3, 4).then(|| random.below(3));
+            // (then one that it never was)
+            if self.began.contains(files) {
+                files[one] = Some(2 + self.began.len());
+            }
             return match files[one] {
                 Some(says) => format!("{DATA}/f{one} says {says}"),
                 None => format!("{DATA}/f{one} is gone"),
@@ -597,6 +606,14 @@ impl Plan {
         };
         self.before[k].push(was);
         format!("M{k} {what}")
+    }
+
+    /// An edit that's saved while a build runs.
+    fn edit_during_a_build(&mut self, random: &mut Random) -> String {
+        let was = self.files;
+        let edit = self.edit(random);
+        self.began.extend(was.filter(|_| was != self.files));
+        edit
     }
 
     fn write(&self, dir: &Path) -> Result<(), String> {
@@ -799,7 +816,7 @@ fn run(
                     };
                     let mut running = vec![begin("during")];
                     std::thread::sleep(moment);
-                    let edit = plan.edit(random);
+                    let edit = plan.edit_during_a_build(random);
                     said.push(format!("{moment:?} after a build began: {edit}"));
                     let written = plan.write(dir);
                     if two == 2 {
@@ -897,7 +914,8 @@ fn run(
 /// between its edits, so its own are others. But where these are the same, what a project says and what an edit can be is the same, and it doesn't go by how the
 /// run ended.)
 fn asked(seed: u64, which: &[u64], steps: usize) -> H {
-    let mut key = KeyBuilder::new("skip-plans");
+    // (since [`Plan::began`] a run asks something else with the same numbers)
+    let mut key = KeyBuilder::new("skip-plans-2");
     key.u64(steps as u64);
     for i in which {
         let random = &mut Random::of_case(seed, *i);
@@ -1049,6 +1067,31 @@ mod tests {
                 .flat_map(texts)
                 .all(|all| !all.split("--\n").any(twice))
         );
+    }
+
+    /// spec 043 FR34: the files never are again as they were when a build began that one of them changed under. Without such a build they come to be so.
+    #[test]
+    fn the_files_dont_go_back_under_a_build() {
+        let comes_back = |during: bool| {
+            (0..40).any(|seed| {
+                let mut random = Random::new(seed);
+                let mut plan = Plan::new(&mut random);
+                let mut began = BTreeSet::new();
+                (0..200).any(|i| {
+                    let was = plan.files;
+                    match during && i % 3 == 0 {
+                        true => plan.edit_during_a_build(&mut random),
+                        false => plan.edit(&mut random),
+                    };
+                    let changed = plan.files != was;
+                    let back = changed && began.contains(&plan.files);
+                    began.extend((changed && i % 3 == 0).then_some(was));
+                    back
+                })
+            })
+        };
+        assert!(comes_back(false));
+        assert!(!comes_back(true));
     }
 
     /// spec 004 FR93: a run says what it asked: the same for the same numbers, and something else for others, or for fewer steps or plans.
