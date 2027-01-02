@@ -1801,9 +1801,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         let decls = lctx_decls(&chk.ctx.lctx);
         let n = decls.len();
         let open_native: Vec<u32> = chk
-            .ctx
-            .arena
-            .open_locals()
+            .open_now()
+            .locals()
             .iter()
             .filter_map(|&c| {
                 (c & slean_meta_arena::LOCAL_FVAR != 0).then_some(c & !slean_meta_arena::LOCAL_FVAR)
@@ -1865,9 +1864,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         let decls = lctx_decls(&chk.ctx.lctx);
         let n = decls.len();
         let open_native: Vec<u32> = chk
-            .ctx
-            .arena
-            .open_locals()
+            .open_now()
+            .locals()
             .iter()
             .filter_map(|&c| {
                 (c & slean_meta_arena::LOCAL_FVAR != 0).then_some(c & !slean_meta_arena::LOCAL_FVAR)

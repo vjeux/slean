@@ -705,8 +705,9 @@ pub fn mk_no_confusion<C: ArenaCtx>(
     if c1.fields == 0 {
         // `fun P => P`
         let p = name(chk, name!("P"));
-        let p = crate::fresh_local(chk, p, target, BinderInfo::Default, None);
-        return crate::mk_binding::mk_lambda_fvars(chk, &[p], p, false);
+        return crate::synth::with_local_decl(chk, p, target, |chk, p| {
+            crate::mk_binding::mk_lambda_fvars(chk, &[p], p, false)
+        });
     }
     // The constructor's own `noConfusion`.
     let params = &params[..params.len().min(c1.params)];

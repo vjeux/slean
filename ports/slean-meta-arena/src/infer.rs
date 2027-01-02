@@ -9,7 +9,7 @@ use crate::defeq::with_infer_type_config;
 use crate::facts::{Answer, Asked, FactKey, Meter, Unkeyed};
 use crate::{ArenaCtx, Checker, R, Throw};
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, LevelId, NameId, Natural, Shape, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Shape, Terms as _, TermsMut as _};
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
 /// `default` transparency, `all` staying `all`, with every reduction and structure eta on).
@@ -201,85 +201,30 @@ fn takes_names<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
     )
 }
 
-/// `forallBoundedTelescope (← inferType aux) numAlts`'s variables (`reduceMatcher?`'s alternatives, named by the generator), `aux`
-/// the matcher's `value`, which has the universe parameters `params`, at the levels `us`, as `at_levels` gives it, applied to `prefix`:
-/// the telescope's own, outside any local context. Where nobody is to look at them (`all_made` is false) their names are taken, and no more if that's possible
-/// ([`names_of_a_telescope`](crate::synth::names_of_a_telescope)).
-pub(crate) fn matcher_alternatives<C: ArenaCtx>(
+/// `inferType aux`, `aux` the matcher's `value`, which has the universe parameters `params`, at the levels `us`, as `at_levels` gives it, applied to `prefix`.
+pub(crate) fn matcher_type<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     (value, params): (ExprId, &[NameId]),
     us: slean_term::LevelsId,
     at_levels: impl FnOnce(&mut Checker<'_, C>) -> ExprId,
     prefix: &[ExprId],
-    num_alts: usize,
-    all_made: bool,
-) -> R<Alternatives> {
-    let ty = if !params.is_empty() && at_new_levels(chk, value, us, prefix.len()) {
-        // `inferType` of the application, which has a metavariable: `inferAppType`, and `Meta`'s cache has no place for it.
-        let cfg = crate::defeq::infer_type_config(chk.ctx.config());
-        chk.with_inc_rec_depth(|chk| {
-            C::with_config(chk, cfg, |chk| {
-                chk.ctx
-                    .called(crate::beats::INFER + crate::beats::INFER_APP);
-                let levels = chk.st.levels(us).to_vec();
-                let ty = type_at_levels(chk, value, (params, &levels))?;
-                crate::typing::applied(chk, value, ty, prefix)
-            })
-        })?
-    } else {
+) -> R<ExprId> {
+    if params.is_empty() || !at_new_levels(chk, value, us, prefix.len()) {
         let value = at_levels(chk);
         let aux = chk.st.mk_apps(value, prefix);
-        infer_type(chk, aux)?
-    };
-    if !all_made && let Some(first) = crate::synth::names_of_a_telescope(chk, ty, num_alts) {
-        return Ok(Alternatives::Named {
-            ty,
-            first,
-            num_alts,
-        });
+        return infer_type(chk, aux);
     }
-    crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, xs, _| {
-        Ok(Alternatives::Made(xs.to_vec()))
+    // `inferType` of the application, which has a metavariable: `inferAppType`, and `Meta`'s cache has no place for it.
+    let cfg = crate::defeq::infer_type_config(chk.ctx.config());
+    chk.with_inc_rec_depth(|chk| {
+        C::with_config(chk, cfg, |chk| {
+            chk.ctx
+                .called(crate::beats::INFER + crate::beats::INFER_APP);
+            let levels = chk.st.levels(us).to_vec();
+            let ty = type_at_levels(chk, value, (params, &levels))?;
+            crate::typing::applied(chk, value, ty, prefix)
+        })
     })
-}
-
-/// The variables that [`matcher_alternatives`] opens.
-pub(crate) enum Alternatives {
-    Made(Vec<ExprId>),
-    /// Their names are taken, from the number `first` on (`None`: no names are taken now), and they aren't made: so many as `num_alts`, the first binders of `ty`.
-    Named {
-        ty: ExprId,
-        first: Option<Natural>,
-        num_alts: usize,
-    },
-}
-
-impl Alternatives {
-    /// The variables, which are made now if they aren't yet.
-    pub(crate) fn made<C: ArenaCtx>(self, chk: &mut Checker<'_, C>) -> Vec<ExprId> {
-        let (mut ty, mut next, num_alts) = match self {
-            Alternatives::Made(xs) => return xs,
-            Alternatives::Named {
-                ty,
-                first,
-                num_alts,
-            } => (ty, first, num_alts),
-        };
-        let mut xs = Vec::with_capacity(num_alts);
-        while xs.len() < num_alts
-            && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(ty)
-        {
-            let d = chk.instantiate_rev(d, &xs);
-            let x = chk.mk_local_decl(name, d, bi);
-            if let Some(i) = &mut next {
-                crate::note_fvar_name(chk, x, i.clone());
-                *i = &*i + Natural::from(1u32);
-            }
-            xs.push(x);
-            ty = b;
-        }
-        xs
-    }
 }
 
 /// Whether the universe parameters of `value` get a metavariable each, without a value, no two the same, as a theorem's that `simp`
@@ -391,105 +336,4 @@ fn engine_cache<C: ArenaCtx>(
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_ctx::{TestCtx, with_test_checker};
-    use slean_term::{BinderInfo, FVarId, LevelsId};
-
-    /// Of each variable its binder's name and info, its type with the ones before it as loose variables, and the number that its name has in the generator, from `first` on.
-    fn seen(
-        chk: &mut Checker<'_, TestCtx>,
-        xs: &[ExprId],
-        first: &Natural,
-    ) -> Vec<(NameId, BinderInfo, ExprId, Natural)> {
-        (xs.iter().enumerate())
-            .map(|(i, &x)| {
-                let d = chk.local_decl(x).expect("it's open");
-                let ExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
-                    panic!("a variable");
-                };
-                let n = chk.ctx.mctx().fvar_ngen[&k].clone();
-                let n = (0u32..9).find(|&j| first + Natural::from(j) == n);
-                let ty = chk.abstract_fvars(d.ty, &xs[..i]);
-                (
-                    d.name,
-                    d.bi,
-                    ty,
-                    Natural::from(n.expect("one of the next names")),
-                )
-            })
-            .collect()
-    }
-
-    /// spec 027 FR74: the variables of a telescope that nobody looks at take their names, and aren't made. Who asks for them gets the telescope's own: with the same names, types and
-    /// binders' names. Where a telescope has to reduce something it's gone through, and takes what it takes.
-    #[test]
-    fn variables_that_nobody_looks_at_take_their_names_alone() {
-        with_test_checker(|chk| {
-            let constant = |chk: &mut Checker<'_, TestCtx>, n: &str| {
-                let n = chk.st.mk_name_from_dotted(n);
-                chk.st.mk_const(n, LevelsId::EMPTY)
-            };
-            let [t, u, cls, my_eq, my_id] =
-                ["T", "U", "Cls", "myEq", "myId"].map(|n| constant(chk, n));
-            let [a, f, h] = ["a", "f", "h"].map(|n| chk.st.mk_name_from_dotted(n));
-            let (v0, v1) = (chk.st.mk_bvar(0), chk.st.mk_bvar(1));
-            let arrow = chk.st.mk_pi(a, t, u, BinderInfo::Default);
-            let of_both = chk.st.mk_apps(my_eq, &[t, v1, v1]);
-            let applied = chk.st.mk_app(v0, v0);
-            let class = chk.st.mk_app(cls, t);
-            let ty = |chk: &mut Checker<'_, TestCtx>, ds: &[(NameId, ExprId, BinderInfo)]| {
-                (ds.iter().rev()).fold(u, |b, &(n, d, bi)| chk.st.mk_pi(n, d, b, bi))
-            };
-            let (default, implicit) = (BinderInfo::Default, BinderInfo::Implicit);
-            // (the third one's type has the first variable in it, and the fourth one's is headed by the third)
-            let plain = [
-                (a, t, default),
-                (f, arrow, implicit),
-                (h, of_both, default),
-                (a, applied, default),
-            ];
-            let plain = ty(chk, &plain);
-            let one = ty(chk, &[(a, class, BinderInfo::InstImplicit)]);
-            for (ty, n) in [(plain, 4), (plain, 2), (one, 1), (u, 0)] {
-                let (open, named) = (chk.lctx.len(), chk.ctx.mctx().fvar_ngen.len());
-                let first = chk.ctx.mctx().ngen.idx.clone();
-                let taken =
-                    crate::synth::names_of_a_telescope(chk, ty, n).expect("nothing to reduce");
-                assert_eq!(taken.as_ref(), Some(&first));
-                let next = &first + Natural::from(n as u32);
-                assert_eq!(chk.ctx.mctx().ngen.idx, next);
-                assert_eq!(
-                    (chk.lctx.len(), chk.ctx.mctx().fvar_ngen.len()),
-                    (open, named)
-                );
-                let later = Alternatives::Named {
-                    ty,
-                    first: taken,
-                    num_alts: n,
-                }
-                .made(chk);
-                assert_eq!(chk.ctx.mctx().ngen.idx, next, "they have their names");
-                let later = seen(chk, &later, &first);
-                let all = crate::assign::forall_bounded_telescope(chk, ty, n, |chk, xs, _| {
-                    Ok(seen(chk, xs, &next))
-                });
-                assert_eq!(later, all.expect("no error"));
-                assert_eq!(chk.ctx.mctx().ngen.idx, &next + Natural::from(n as u32));
-            }
-            // fewer binders than asked for, and a type that says by its value alone whether it's a class
-            let one = chk.st.mk_succ(LevelId::ZERO);
-            let sort = chk.st.mk_sort(one);
-            let hidden = chk.st.mk_apps(my_id, &[sort, t]);
-            let hidden = ty(chk, &[(a, t, default), (f, hidden, default)]);
-            for (ty, n) in [(plain, 5), (hidden, 2)] {
-                let before = chk.ctx.mctx().ngen.idx.clone();
-                assert_eq!(crate::synth::names_of_a_telescope(chk, ty, n), None);
-                assert_eq!(chk.ctx.mctx().ngen.idx, before, "nothing is done");
-            }
-        });
-    }
 }
