@@ -3311,9 +3311,10 @@ import Lean.LocalContext
     }
     // (`d` calls the import's own, and so does whoever has `d`'s code: of the module's own functions there are no copies, which would call this object's `calls_itself`)
     assert!(!names_symbol(&object, "l_calls__itself___slean__here$"));
-    // (what compares lists gets a closure that compares two strings: there's a copy for that one, and the closure itself stays what `gives` hands on)
+    // (what compares lists gets a closure that compares two strings: there's a copy for that one, and the closure itself stays what `gives` hands on. It's `List.beq` since Lean 4.35.0, and `List.hasDecEq` before)
     let symbols = symbol_names(&object);
-    let of_lists = |s: &&String| s.contains("List_beq");
+    let compares = ["List_beq", "List_hasDecEq"];
+    let of_lists = |s: &&String| compares.iter().any(|c| s.contains(c));
     let of_lists: Vec<&String> = symbols.iter().filter(of_lists).collect();
     assert!(!of_lists.is_empty(), "{symbols:?}");
     assert!(

@@ -133,6 +133,8 @@ fn told(said: &str) -> Option<(f64, f64, String)> {
     Some((user, sys, parts.next()?.to_string()))
 }
 
+const UNSEEN: &str = "nobody saw how many threads there were";
+
 /// Runs `command` to its end and says what was seen of it.
 pub fn run(mut command: Command, of: &Of<'_>) -> Result<Seen, String> {
     let (within, said) = (of.within, of.said);
@@ -179,7 +181,7 @@ pub fn run(mut command: Command, of: &Of<'_>) -> Result<Seen, String> {
     // (none at all would be below any bound)
     seen.most = most.map_err(|_| "the watch of how many threads there are panicked")?;
     if seen.most[0] == 0 {
-        return Err("nobody saw how many threads there were".into());
+        return Err(UNSEEN.into());
     }
     let all: f64 = seen.at_work.values().sum();
     for (there, work) in seen.named.values_mut() {
@@ -437,11 +439,6 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_program_is_watched_to_its_end() {
-        let mut c = Command::new("sh");
-        c.args([
-            "-c",
-            "i=0; while [ $i -lt 300000 ]; do i=$((i+1)); done; echo no; echo more >&2; exit 3",
-        ]);
         let said = std::env::temp_dir().join(format!("parallel-places-{}", std::process::id()));
         let of = Of {
             within: Duration::from_secs(60),
@@ -449,7 +446,23 @@ mod tests {
             silent: false,
             asks: false,
         };
-        let seen = run(c, &of).unwrap();
+        let of_turns = |turns: u32| {
+            let mut c = Command::new("sh");
+            c.args([
+                "-c",
+                "i=0; while [ $i -lt $0 ]; do i=$((i+1)); done; echo no; echo more >&2; exit 3",
+            ]);
+            c.arg(turns.to_string());
+            run(c, &of)
+        };
+        // (a look goes over all of the machine's processes, which takes longer on a busy one than the program's half a second)
+        let mut turns = 300_000;
+        let seen = loop {
+            match of_turns(turns) {
+                Err(e) if e == UNSEEN && turns < 5_000_000 => turns *= 5,
+                seen => break seen.unwrap(),
+            }
+        };
         assert_eq!(std::fs::read_to_string(&said).unwrap(), "no\nmore\n");
         let _ = std::fs::remove_file(&said);
         assert_eq!(seen.exit, Some(3));
