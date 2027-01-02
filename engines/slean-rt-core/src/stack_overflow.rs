@@ -345,12 +345,16 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
 fn has_room_for_a_handler() -> bool {
     /// More than is ever needed (slean-pages' `a_handler_has_room_for_it`), optimized or not.
     const NEEDS: usize = 40_000;
-    /// Where the system says that the stack has run over ([`slean_os::SignalStack`]), and the pages that it takes to say it.
-    const ENDS: usize = (64 << 10) + 3 * 4096;
-    // (Code of Lean's that looks at how much is left leaves this free. What's between that and both of these is for what's called after that look, and for what Windows itself puts on the stack for the exception.)
-    const _: () = assert!(slean_base::stack::MARGIN >= ENDS + NEEDS + (12 << 10));
+    /// The pages that the system takes to say that the stack has run over.
+    const ENDS: usize = 3 * 4096;
+    /// What it keeps below them in each thread of slean's ([`slean_os::SignalStack`]).
+    const IN_SLEANS: usize = 64 << 10;
+    // (Code of Lean's that looks at how much is left leaves this free. What's between that and all of these is for what's called after that look, and for what Windows itself puts on the stack for the exception.)
+    const _: () = assert!(slean_base::stack::MARGIN >= IN_SLEANS + ENDS + NEEDS + (12 << 10));
     let here = slean_os::stack_pointer();
-    slean_os::stack().is_none_or(|(low, _)| here > low + ENDS + NEEDS)
+    // (A thread that C code has started may have 64 KiB in all, and nothing is kept there: so the thread is asked.)
+    let ends = |low| low + slean_os::kept_at_the_stacks_end() + ENDS;
+    slean_os::stack().is_none_or(|(low, _)| here > ends(low) + NEEDS)
 }
 
 #[cfg(windows)]
