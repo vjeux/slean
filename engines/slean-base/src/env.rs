@@ -328,6 +328,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function in which slean-ir puts other functions' code in the place of calls, before and after, with those functions, and copies damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR10).",
     ),
     e(
+        "ir-unmade",
+        "Each function in which slean-ir leaves out closures that needn't be made, before and after, and copies of both damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR25).",
+    ),
+    e(
         "ir-take",
         "Each function in which slean-ir takes fields out of objects that it never reads again, before and after, and copies of both damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR22).",
     ),

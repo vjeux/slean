@@ -13,7 +13,7 @@ use std::sync::Arc;
 use super::early;
 use super::held_more;
 use super::loops::{self, Unpacked};
-use super::own::{self, Granted, InFrame, Meets, Placed, Sig, Sigs};
+use super::own::{self, Copied, Granted, InFrame, LeftOut, Meets, Placed, Sig, Sigs};
 use super::reuse::{Reused, second_check};
 use super::slot;
 use super::take;
@@ -44,12 +44,15 @@ impl Judged {
         })
     }
 
-    /// `new`, which is this function but for the names of what it calls, and its own: each is the one that `of` says, or a copy of that one's (`Own.Copies`).
+    /// `new`, which is this function but for the names of what it calls, and its own: of two that differ both are copies of the one that `of` says, or that one (`Own.Copies`).
     pub fn copied(&self, new: Arc<Decl>, of: &dyn Fn(&Name) -> Name) -> Result<Judged, String> {
         self.no_frame()?;
-        let mut same = new.named(&of(new.name()));
-        same.map_callees(&|f, _| of(f));
-        match same == *self.decl {
+        let names = |d: &Decl| {
+            let mut d = d.named(&of(d.name()));
+            d.map_callees(&|f, _| of(f));
+            d
+        };
+        match names(&new) == names(&self.decl) {
             true => Ok(Judged {
                 decl: new,
                 frame: InFrame::default(),
@@ -268,6 +271,23 @@ impl Judged {
         })
     }
 
+    /// `new`, which is this function without some of the closures that it makes, or the copy `copy` of it for one that it's given (spec 048 FR25). `copies`: every copy that the unit has.
+    pub fn unmade(
+        &self,
+        new: Arc<Decl>,
+        copy: Option<&Copied>,
+        copies: &[Copied],
+        sigs: &Sigs,
+    ) -> Result<Judged, String> {
+        self.no_frame()?;
+        let (said, _) = unmade_verdict(&self.decl, &new, copy, copies, sigs);
+        said?;
+        if copy.is_none() {
+            self.same_signature(&new)?;
+        }
+        Judged::certified(new, InFrame::default(), sigs)
+    }
+
     /// `new`, which is this function writing into cells it empties: the same code otherwise, and a cell written
     /// is the function's alone. What the new object has in common with what is there is not written.
     pub fn reused(&self, new: &Reused, sigs: &Sigs) -> Result<Judged, String> {
@@ -405,6 +425,20 @@ pub(crate) fn inline_verdict(
     sigs: &Sigs,
 ) -> (Result<(), String>, own::Found) {
     own::inlined(old, new, callee, sigs, true)
+}
+
+/// What the comparison of the two codes alone says of `new`, `old` without some of its closures or the copy `copy` of it, and what it found (spec 048 FR25).
+pub(crate) fn unmade_verdict(
+    old: &Decl,
+    new: &Decl,
+    copy: Option<&Copied>,
+    copies: &[Copied],
+    sigs: &Sigs,
+) -> (Result<(), String>, LeftOut) {
+    match copy {
+        None => own::unmade(old, new, copies, sigs),
+        Some(copy) => own::unmade_copy(old, new, copy, copies, sigs),
+    }
 }
 
 #[cfg(test)]

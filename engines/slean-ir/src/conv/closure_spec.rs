@@ -38,7 +38,7 @@ pub struct Plan {
 pub struct CopyNames<'a> {
     /// Whether the environment declares the name.
     declared: &'a dyn Fn(&Name) -> bool,
-    of: FxMap<Name, (Name, usize, Name)>,
+    of: FxMap<Name, (Name, usize, Name, usize)>,
 }
 
 impl<'a> CopyNames<'a> {
@@ -49,8 +49,19 @@ impl<'a> CopyNames<'a> {
 
     /// The name of the copy of `g` on its parameter `i` for `h`, unless something else has it.
     fn take(&mut self, g: &Name, i: usize, h: &Name) -> Option<Name> {
-        let name = copy_name(g, i, h);
-        let what = (g.clone(), i, h.clone());
+        self.take_holding(g, i, h, 0)
+    }
+
+    /// The same for a closure of `h` that holds so many values ([`super::unmade`]).
+    pub(super) fn take_holding(
+        &mut self,
+        g: &Name,
+        i: usize,
+        h: &Name,
+        holds: usize,
+    ) -> Option<Name> {
+        let name = copy_name(g, i, h, holds);
+        let what = (g.clone(), i, h.clone(), holds);
         match self.of.get(&name) {
             Some(of) => *of == what,
             None if (self.declared)(&name) => false,
@@ -261,13 +272,16 @@ fn constant_closure(d: &Decl) -> Option<Name> {
 }
 
 /// The name of the copy of `g` specialized on its parameter `i` being a closure of `h`: `g`, a
-/// `_slean_spec_<i>` component, then `h`'s components ([`CopyNames`] keeps two from being one). The copy is
+/// `_slean_spec_<i>` component, with how many values the closure holds if it does, then `h`'s components ([`CopyNames`] keeps two from being one). The copy is
 /// called as `g` is, so its name ends in `_boxed` exactly when `g`'s does: that says how a function takes more
 /// than 16 parameters (spec 046 FR17, jit/convention.rs).
-fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
+fn copy_name(g: &Name, i: usize, h: &Name, holds: usize) -> Name {
     let boxed = |n: &Name| n.last_str() == Some("_boxed");
     let of = if boxed(g) { g.prefix() } else { g.clone() };
-    let of = of.str(&format!("_slean_spec_{i}"));
+    let of = match holds {
+        0 => of.str(&format!("_slean_spec_{i}")),
+        n => of.str(&format!("_slean_spec_{i}_{n}")),
+    };
     let copy = h.parts().fold(of, |n, part| n.with(part));
     match (boxed(g), boxed(h)) {
         (true, _) => copy.str("_boxed"),
@@ -343,7 +357,7 @@ fn copy_for(
     let copy = |f: &Name, k: usize| {
         let f = decl(f)?.name().clone();
         let is_copied = found.iter().any(|(d, i)| (d.name(), *i) == (&f, k));
-        is_copied.then(|| copy_name(&f, k, &of_h))
+        is_copied.then(|| copy_name(&f, k, &of_h, 0))
     };
     let mut copies = Vec::new();
     for (d, k) in &found {
@@ -606,7 +620,7 @@ mod tests {
         ];
         let mut names = std::collections::HashSet::new();
         for (g, i, h) in all.into_iter().chain(more) {
-            let copy = copy_name(&n(g), i, &n(h));
+            let copy = copy_name(&n(g), i, &n(h), 0);
             assert_eq!(
                 copy.last_str() == Some("_boxed"),
                 g.ends_with("_boxed"),

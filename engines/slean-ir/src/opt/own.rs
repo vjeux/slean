@@ -14,12 +14,15 @@ mod fits;
 mod inlined;
 mod same_code;
 mod taken;
+mod unmade;
 use fits::Types;
 pub use inlined::Found;
 pub(super) use inlined::inlined;
 pub use same_code::Granted;
 pub(super) use same_code::{Meets, Part, State, compared, same_code};
 pub use taken::{Found as FoundTaken, Placed, Site, Slot, Take, answer, taken, write};
+pub use unmade::{Closure, Copied, LeftOut, is_a_closures, stands_for};
+pub(super) use unmade::{unmade, unmade_copy};
 
 use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;

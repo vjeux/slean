@@ -91,8 +91,9 @@ const BUGS: [(&str, &str, &str); 11] = [
 /// which is right and slower, and nothing else says so: these numbers may only fall.
 const REFUSED: [(&str, [usize; 9]); 3] = [
     ("lib", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
-    // (loops: with others' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's. With imports' code in them one more isn't, since it applies a closure.)
-    ("exe", [0, 0, 0, 11, 0, 1, 0, 0, 0]),
+    // (loops: with others' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's. With imports' code in them one more isn't, since it applies a closure.
+    // Others' code: three are copies of `Lean.expandMacros` for closures that hold a `Bool`, which aren't made any more (spec 046 FR18). The copy takes that as what may be an object, and calls a function that takes it as a number.)
+    ("exe", [0, 0, 0, 11, 0, 4, 0, 0, 0]),
     ("told", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
 ];
 
@@ -190,7 +191,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 22;
+const THEOREMS: usize = 25;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -277,6 +278,9 @@ struct Tied {
     /// The same of the check of fields taken out (FR22).
     takes: usize,
     takes_yes: usize,
+    /// The same of the check of closures that aren't made (FR25).
+    unmade: usize,
+    unmade_yes: usize,
 }
 
 impl std::iter::Sum for Tied {
@@ -294,6 +298,8 @@ impl std::iter::Sum for Tied {
             inlines_yes: a.inlines_yes + b.inlines_yes,
             takes: a.takes + b.takes,
             takes_yes: a.takes_yes + b.takes_yes,
+            unmade: a.unmade + b.unmade,
+            unmade_yes: a.unmade_yes + b.unmade_yes,
         })
     }
 }
@@ -339,10 +345,17 @@ fn tied(out: &str) -> Result<Tied, String> {
             "no comparison of the check of fields taken out:\n{out}"
         ));
     };
-    if different + different2 + different3 + different5 + different6 > 0 {
+    let seventh = numbers("closures not made: ").unwrap_or_else(|| vec![0; 4]);
+    let &[unmade, unmade_yes, _, different7] = seventh.as_slice() else {
+        return Err(format!(
+            "no comparison of the check of closures that aren't made:\n{out}"
+        ));
+    };
+    if different + different2 + different3 + different5 + different6 + different7 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
-             the one of changed code on {different3}, that of inlining on {different5}, that of fields taken out on {different6}: {}",
+             the one of changed code on {different3}, that of inlining on {different5}, that of fields taken out on {different6}, \
+             that of closures that aren't made on {different7}: {}",
             differ()
         ));
     }
@@ -359,6 +372,8 @@ fn tied(out: &str) -> Result<Tied, String> {
         inlines_yes,
         takes,
         takes_yes,
+        unmade,
+        unmade_yes,
     })
 }
 
@@ -541,6 +556,43 @@ fn inlined_as_expected(path: &str, log: &Path, t: Result<Tied, String>) -> Resul
         _ => Err(format!(
             "{path}: {functions} functions have others' code in the place of calls, and of {t:?} damaged copies the wrong number is \
              accepted"
+        )),
+    }
+}
+
+/// The fewest functions of `Init` that leave closures out, with the copies of others that are called then (24 when this was written), and the fewest damaged copies of them.
+const UNMADE: [usize; 2] = [18, 1_500];
+
+/// The comparison of the checks on functions without some of their closures, and on damaged copies (`log` has `unmake nothing: ` for each function as it is): the two agree, and say yes to
+/// each that's compiled so. No damage of the new code alone is accepted, or of the old one, but for one: what stands in another order there and does the same, since the new code has nothing in
+/// its place. Where both have the same (`in both, `), they may still do the same.
+fn unmade_as_expected(log: &Path, t: Result<Tied, String>) -> Result<String, String> {
+    let text = std::fs::read_to_string(log)
+        .map_err(|e| format!("no closure was left out: {}: {e}", log.display()))?;
+    let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+    let (functions, right) = (count("unmake nothing: "), count("unmake nothing: yes"));
+    let of_both = |l: &str| l.starts_with("in both, ");
+    let harmless =
+        |l: &str| l.starts_with("in the old code, a ") && l.ends_with(" after what follows it");
+    let accepted = |l: &str| {
+        let l = l.strip_prefix("unmake ")?.strip_suffix(": yes")?;
+        (l != "nothing" && !of_both(l) && !harmless(l)).then_some(l.to_owned())
+    };
+    if let Some(l) = text.lines().find_map(accepted) {
+        return Err(format!(
+            "the check of closures that aren't made accepts damage: {l}"
+        ));
+    }
+    let t = t?;
+    // (one that's refused undamaged comes without a certificate)
+    let damaged = t.unmade.saturating_sub(functions);
+    match functions == right && functions >= UNMADE[0] && damaged >= UNMADE[1] {
+        true => Ok(format!(
+            "{functions} functions without some of their closures; the two versions of the check agree on these and on {damaged} damaged copies, {} accepted, of both codes alike",
+            t.unmade_yes - right
+        )),
+        false => Err(format!(
+            "{functions} functions are without some of their closures, {right} of them right, and there are {damaged} damaged copies"
         )),
     }
 }
@@ -795,6 +847,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
         let promises = dir.join(format!("{name}.promises"));
         let inlined = dir.join(format!("{name}.inlined"));
         let taken = dir.join(format!("{name}.taken"));
+        let unmade = dir.join(format!("{name}.unmade"));
         let mut cmd = Command::new(&slean_ir);
         let jit = dir.join(format!("{name}.log"));
         let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
@@ -803,6 +856,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
             log += &format!(",ir-damage={}", damage.display());
             log += &format!(",ir-promises={}", promises.display());
             log += &format!(",ir-take={}", taken.display());
+            log += &format!(",ir-unmade={}", unmade.display());
         }
         cmd.args(["lower", path, "Init"])
             .env("LEAN_SYSROOT", stock)
@@ -841,6 +895,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
                 passes_as_expected(&damage, tie(&checkers, &damage, &dir)),
                 promises_as_expected(tie(&checkers, &promises, &dir)),
                 taken_as_expected(&taken, tie(&checkers, &taken, &dir), TAKEN, &[]),
+                unmade_as_expected(&unmade, tie(&checkers, &unmade, &dir)),
             ];
             for c in compared {
                 match c {
@@ -1035,6 +1090,44 @@ mod tests {
         assert!(expected(n, n + copies - 1, n + 9, 0).is_err());
         assert!(expected(n, n + copies, n + copies, 0).is_err());
         assert!(expected(n, n + copies, n - 1, 0).is_err());
+        let _ = std::fs::remove_file(&file);
+    }
+
+    /// spec 048 FR25: one difference between the two versions of the check of closures that aren't made fails, and so do too few functions, too few damaged copies, one that's accepted, and a
+    /// function that the check refuses as the pass made it. Where both codes have the same damage, they may do the same.
+    #[test]
+    fn a_difference_from_the_proved_check_of_closures_fails() {
+        let file = std::env::temp_dir().join(format!("slean-iro-unmade-{}", std::process::id()));
+        let with = |right: usize, wrong: usize, asked: usize, differ: usize, kind: &str| {
+            let text =
+                "unmake nothing: yes\n".repeat(right) + &"unmake nothing: no why\n".repeat(wrong);
+            let text = text + "unmake a count one more: no why\nunmake " + kind + ": yes\n";
+            std::fs::write(&file, text).unwrap();
+            let out = format!(
+                "9 functions: 9 yes, 0 no, 0 not in the proof; 0 differ\n\
+                 closures not made: {asked} asked, {} yes, 3 refused by slean alone; {differ} differ\n",
+                right + 1
+            );
+            unmade_as_expected(&file, tied(&out))
+        };
+        let [n, copies] = UNMADE;
+        let both = "in both, a count one more";
+        assert!(with(n, 0, n + copies, 0, both).is_ok());
+        let moved = "in the old code, a closure after what follows it";
+        assert!(with(n, 0, n + copies, 0, moved).is_ok());
+        let accepted = with(n, 0, n + copies, 0, "a call left out").unwrap_err();
+        assert!(
+            accepted.contains("accepts damage: a call left out"),
+            "{accepted}"
+        );
+        let differs = with(n, 0, n + copies, 1, both).unwrap_err();
+        assert!(
+            differs.contains("that of closures that aren't made on 1"),
+            "{differs}"
+        );
+        assert!(with(n, 1, n + 1 + copies, 0, both).is_err());
+        assert!(with(n - 1, 0, n - 1 + copies, 0, both).is_err());
+        assert!(with(n, 0, n + copies - 1, 0, both).is_err());
         let _ = std::fs::remove_file(&file);
     }
 

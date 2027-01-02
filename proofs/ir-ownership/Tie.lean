@@ -1,6 +1,7 @@
 import LoopReading
 import InlineReading
 import TakeReading
+import UnmadeReading
 open Own
 
 /-- What was compared of the comparison of two codes: how many answers, how many were yes, how many slean was right to refuse although
@@ -60,6 +61,9 @@ def mayInline (what own : String) : Bool := own.endsWith "is bound twice" || wha
 def mayTake (what own : String) : Bool :=
   own.startsWith "no by the first check: " || (own == "no other code than before" && (what.endsWith "another type" || what.endsWith "(beyond the proof)"))
 
+/-- Of closures that aren't made: types, which this check doesn't read. -/
+def mayUnmake (what own : String) : Bool := what.endsWith "another type" || what.endsWith "(beyond the proof)" || own.endsWith "isn't called like a closure"
+
 /-- Reads functions, each followed by what slean's first check says of it, and by what its second says beside the
 function before (`was`) and the cells said to wait at join points (`waits`); compares that with what these say. The same of what its
 comparison of two codes says of a function (`new`) beside the one before. Of a function
@@ -71,7 +75,7 @@ def main (as : List String) : IO UInt32 := do
   let mut refused := 0; let mut otherwise := 0; let mut said := ""; let mut seconds := 0; let mut withSeconds := 0
   let mut changes : Changes := {}; let mut shapes : Option (List String) := none; let mut gr : Granted := {}
   let mut meets : List String := []; let mut now : Option IrOwnership.Fn := none
-  let mut inlines : Answers := {}; let mut takes : Answers := {}; let mut copy : Option IrOwnership.Fn := none; let mut callees : List IrOwnership.Fn := []; let mut told := ""
+  let mut inlines : Answers := {}; let mut takes : Answers := {}; let mut unmakes : Answers := {}; let mut copy : Option IrOwnership.Fn := none; let mut callees : List IrOwnership.Fn := []; let mut told := ""
   let mut was : Option IrOwnership.Fn := none; let mut J : List (Nat × List Nat) := []; let mut last : Option IrOwnership.Fn := none; let mut lastYes := false
   for f in as do
     let h ← IO.FS.Handle.mk f .read
@@ -136,6 +140,11 @@ def main (as : List String) : IO UInt32 := do
         let some old := was | IO.println "nothing before"; return 1
         let some new := copy | IO.println "nothing after"; return 1
         takes ← takes.compare "check of fields taken out" old.name (l.drop 5).toString (Taking.verdict old new told) mayTake
+      else if l.startsWith "unmade " then told := (l.drop 7).toString
+      else if l.startsWith "unmake " then
+        let some old := was | IO.println "nothing before"; return 1
+        let some new := copy | IO.println "nothing after"; return 1
+        unmakes ← unmakes.compare "check of closures that aren't made" old.name (l.drop 7).toString (Unmaking.verdict old new told) mayUnmake
       else if l.startsWith "waits " then
         let ws := (l.splitOn " ").filterMap (·.toNat?)
         let mut out := []; let mut rest := ws.drop 1
@@ -180,4 +189,6 @@ def main (as : List String) : IO UInt32 := do
     IO.println s!"inlining check: {inlines.asked} asked, {inlines.yes} yes, {inlines.beyond} refused by slean alone; {inlines.differ} differ"
   if takes.asked > 0 then
     IO.println s!"fields taken out: {takes.asked} asked, {takes.yes} yes, {takes.beyond} refused by slean alone; {takes.differ} differ"
-  return if diff == 0 && diff2 == 0 && changes.differ == 0 && inlines.differ == 0 && takes.differ == 0 && (yes > 0 || changes.yes > 0 || inlines.yes > 0) then 0 else 1
+  if unmakes.asked > 0 then
+    IO.println s!"closures not made: {unmakes.asked} asked, {unmakes.yes} yes, {unmakes.beyond} refused by slean alone; {unmakes.differ} differ"
+  return if diff == 0 && diff2 == 0 && changes.differ == 0 && inlines.differ == 0 && takes.differ == 0 && unmakes.differ == 0 && (yes > 0 || changes.yes > 0 || inlines.yes > 0) then 0 else 1

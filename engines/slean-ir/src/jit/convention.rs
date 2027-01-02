@@ -151,6 +151,14 @@ impl Jit {
         how
     }
 
+    /// How many bytes of the stack a function of ours with the parameters `ps` is given, which are passed one by one.
+    pub(super) fn on_the_stack(&self, ps: &[Param]) -> usize {
+        let there = ps.iter().filter(|p| !matches!(p.ty, IrType::Void));
+        let params: Vec<AbiParam> = there.map(|p| abi_param(&p.ty)).collect();
+        let passing = Passing::of(self.m_ref().isa());
+        passing.map_or(0, |passing| Given::of(passing, &params).bytes())
+    }
+
     /// How the boxed version of a function of `n` parameters is called where another compiler may have compiled it.
     pub(super) fn boxed_convention(&self, n: usize) -> Convention {
         let mut sig = self.m_ref().make_signature();

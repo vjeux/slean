@@ -23,19 +23,22 @@ use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::convention::{Convention, Target};
 use super::escape::Promises;
+use super::ir_dump;
 use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, inline,
     ops,
 };
 use crate::code::{Code, FnId, FxSet, intern};
+use crate::conv::closure_spec::{self, CopyNames};
 use crate::conv::of_others::{OfOthers, as_its_own, name_here};
+use crate::conv::unmade;
 use crate::fileenv::ModuleInfo;
 use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
 use crate::native;
 use crate::opt::judged::Judged;
-use crate::opt::own::{self, Sigs};
+use crate::opt::own::{self, Copied};
 use crate::types::*;
 
 /// The object file of one Lean module being compiled.
@@ -803,59 +806,163 @@ impl Order<'_> {
     }
 }
 
+/// What the passes over an executable's closures ask for of other modules' code (spec 046 FR7, FR18). `own`: what the module declares; `others`: how another module's functions are in this object, without it as their
+/// module has them.
+struct CodeOf<'a> {
+    env: &'a dyn JitEnv,
+    own: &'a FxSet<Name>,
+    others: Option<&'a OfOthers<'a>>,
+}
+
+impl CodeOf<'_> {
+    /// (Which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
+    /// library that this object is linked with. So nothing that calls C is taken from another module: no function, no wrapper, no constant.)
+    fn is_c(&self, f: &Name) -> bool {
+        self.env.signature(f).is_some_and(|d| d.is_a_packages_c())
+    }
+
+    fn taken(&self, f: &Name, d: Arc<Decl>) -> Option<Arc<Decl>> {
+        let calls_c = || match &*d {
+            Decl::Fdecl { body, .. } => !body.all_callees(&|g, _| !self.is_c(g)),
+            Decl::Extern { .. } => false,
+        };
+        (self.own.contains(f) || !self.is_c(f) && !calls_c()).then_some(d)
+    }
+
+    /// The function `f`, which this unit doesn't have so far.
+    fn function(&self, f: &Name) -> Option<Arc<Decl>> {
+        let of_others = |others: &OfOthers<'_>| Some(others.function(f)?.decl().clone());
+        let Some(d) = self.env.body(f) else {
+            return self.others.and_then(of_others);
+        };
+        let d = self.taken(f, d)?;
+        match self.others.filter(|_| !self.own.contains(f)) {
+            None => as_its_own(self.env, f).map_or(Some(d), |d| Some(d.decl().clone())),
+            // (one that can't be here stays a call: how it's called is all that's known of it)
+            Some(others) => of_others(others).or_else(|| Some(Arc::new(d.as_called()))),
+        }
+    }
+
+    /// The function `f` of another module's, if it can be here.
+    fn judged(&self, f: &Name) -> Option<Judged> {
+        match self.others {
+            Some(others) => others.function(f),
+            None => as_its_own(self.env, f),
+        }
+    }
+
+    /// What the function `f` of this object is called in its own module.
+    fn of(&self, f: &Name) -> Name {
+        self.others.map_or_else(|| f.clone(), |others| others.of(f))
+    }
+
+    fn constant(&self, c: &Name) -> Option<Arc<Decl>> {
+        let d = self.taken(c, self.env.constant(c)?)?;
+        match self.others.filter(|_| !self.own.contains(c)) {
+            None => Some(d),
+            Some(others) => others.constant(&d),
+        }
+    }
+}
+
+/// spec 046 FR18: `funcs` without the closures that needn't be made ([`unmade`]), where the check accepts that (spec 048 FR25), and behind them the copies that they call then, with what
+/// else of other modules' these call.
+fn closures_unmade(
+    jit: &mut Jit,
+    code: &CodeOf<'_>,
+    funcs: &mut Vec<Judged>,
+    names: &mut CopyNames,
+) {
+    let was = by_name(funcs);
+    let decls: Vec<Arc<Decl>> = funcs.iter().map(|d| d.decl().clone()).collect();
+    let asked = unmade::Asked {
+        decl: &|f| {
+            let here = was.get(f).map(|d| d.decl().clone());
+            here.or_else(|| code.function(f))
+        },
+        is_local: &|f| was.contains_key(f),
+        on_the_stack: &|ps| jit.on_the_stack(ps),
+    };
+    let plan = unmade::plan(&decls, &asked, names);
+    if plan.changed.is_empty() {
+        return;
+    }
+    let all: Vec<Copied> = plan.copies.iter().map(|(c, _)| c.clone()).collect();
+    let mut made: Vec<Arc<Decl>> = (plan.copies.iter()).map(|(_, d)| d.new.clone()).collect();
+    let used = (code.others).map_or(Vec::new(), |others| others.used_by(made.iter()));
+    let used: FxMap<Name, Judged> = (used.into_iter())
+        .map(|d| (d.decl().name().clone(), d))
+        .filter(|(f, _)| !was.contains_key(f))
+        .collect();
+    made.extend(used.values().map(|d| d.decl().clone()));
+    made.sort_by_cached_key(|d| d.name().to_string());
+    let changes = (plan.copies.iter().map(|(c, d)| (Some(c), d)))
+        .chain(plan.changed.iter().map(|d| (None, d)));
+    // (each with the function that it was, calling others by the names that they have here)
+    let before = |f: &Name, d: &unmade::Changed| {
+        let old = was.get(f).cloned().or_else(|| code.judged(f))?;
+        let before = Arc::new(d.before(old.decl()));
+        match before == *old.decl() {
+            true => Some(old),
+            false => old.copied(before, &|f| code.of(f)).ok(),
+        }
+    };
+    let changes: FxMap<Name, _> = changes
+        .filter_map(|(copy, d)| {
+            let f = d.new.name();
+            let old = before(copy.map_or(f, |c| &c.of), d)?;
+            Some((f.clone(), (copy, old, d.new.clone())))
+        })
+        .collect();
+    let rewritten: FxMap<Name, Arc<Decl>> = (made.iter().cloned())
+        .chain(plan.changed.iter().map(|d| d.new.clone()))
+        .map(|d| (d.name().clone(), d))
+        .collect();
+    let env = jit.env.clone();
+    let sigs = |f: &Name| {
+        let made = || Some(Signature::new(rewritten.get(f)?.clone(), |_| false));
+        Some(Rc::new(own::sig(&env.signature(f).or_else(made)?)))
+    };
+    // (what's accepted calls copies that are left, and would be accepted with these alone in `all`)
+    let judge = |f: &Name, _: &Arc<Decl>| match (changes.get(f), used.get(f)) {
+        (Some((copy, old, new)), _) => old.unmade(new.clone(), *copy, &all, &sigs),
+        (None, Some(as_it_is)) => Ok(as_it_is.clone()),
+        (None, None) => Err("no code".into()),
+    };
+    let kept = keep_judged(funcs, &rewritten, &made, &judge);
+    jit.env = Arc::new(crate::opt::OverlayEnv::new(jit.env.clone(), kept));
+    if let Some(log) = slean_base::log("ir-unmade") {
+        let mut changes: Vec<_> = changes.into_iter().collect();
+        changes.sort_by_cached_key(|(f, _)| f.to_string());
+        for (_, (copy, old, new)) in changes {
+            let codes = (&**old.decl(), &*new);
+            let (path, env) = (jit.path(), &*jit.env);
+            log.write(&ir_dump::damaged_unmade(
+                codes, copy, &all, path, env, &sigs,
+            ));
+        }
+    }
+}
+
 /// spec 046 FR7: the unit's calls passing a closure capturing nothing call copies of their
 /// callees specialized on it ([`crate::conv::closure_spec`]), and the copies' own calls in turn (a
 /// copy may close over another copy, capturing nothing now), a few rounds; `funcs` and `overlay`
-/// take the rewritten functions and the copies, `copies` the copies. `own`: what the module declares; `others`: how another module's functions are in this object, without it as their module has them.
+/// take the rewritten functions and the copies, `copies` the copies.
 fn closure_specialize(
-    own: &FxSet<Name>,
+    code: &CodeOf<'_>,
     funcs: &mut Vec<Arc<Decl>>,
     overlay: &mut FxMap<Name, Arc<Decl>>,
     copies: &mut Vec<Arc<Decl>>,
-    env: &dyn JitEnv,
-    others: Option<&OfOthers<'_>>,
+    names: &mut CopyNames,
 ) {
-    use crate::conv::closure_spec::{CopyNames, plan};
     let mut round: Vec<Arc<Decl>> = funcs.clone();
     // (a copy is made of what this object has of the module's own function, as [`as_its_own`] says of another one's)
     let now = funcs.iter().map(|d| (d.name().clone(), d.clone()));
     let now: FxMap<Name, Arc<Decl>> = now.collect();
-    let declared = |f: &Name| env.signature(f).is_some();
-    let mut names = CopyNames::new(&declared);
-    // (which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
-    // library that this object is linked with. So nothing that calls C is taken from another module: no function, no wrapper, no constant)
-    let is_c = |f: &Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
-    let taken = |f: &Name, d: Arc<Decl>| {
-        let mut called = Vec::new();
-        if let Decl::Fdecl { body, .. } = &*d {
-            body.callees(&mut called);
-        }
-        let calls_c = is_c(f) || called.iter().any(is_c);
-        (own.contains(f) || !calls_c).then_some(d)
-    };
     for _ in 0..3 {
-        let given = |f: &Name| {
-            let of_others = |others: &OfOthers<'_>| Some(others.function(f)?.decl().clone());
-            let Some(d) = env.body(f) else {
-                return others.and_then(of_others);
-            };
-            let d = taken(f, d)?;
-            match others.filter(|_| !own.contains(f)) {
-                None => as_its_own(env, f).map_or(Some(d), |d| Some(d.decl().clone())),
-                // (one that can't be here stays a call: how it's called is all that's known of it)
-                Some(others) => of_others(others).or_else(|| Some(Arc::new(d.as_called()))),
-            }
-        };
-        let constant = |c: &Name| {
-            let d = taken(c, env.constant(c)?)?;
-            match others.filter(|_| !own.contains(c)) {
-                None => Some(d),
-                Some(others) => others.constant(&d),
-            }
-        };
         let here = |f: &Name| overlay.get(f).or_else(|| now.get(f)).cloned();
-        let decl = |f: &Name| here(f).or_else(|| given(f));
-        let spec = plan(&round, &decl, &constant, &mut names);
+        let decl = |f: &Name| here(f).or_else(|| code.function(f));
+        let spec = closure_spec::plan(&round, &decl, &|c| code.constant(c), names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
         }
@@ -885,7 +992,7 @@ fn closure_specialize(
             copies.push(c.clone());
             round.push(c);
         }
-        let used = others.map(|others| others.used_by(funcs.iter()));
+        let used = code.others.map(|others| others.used_by(funcs.iter()));
         for d in used.into_iter().flatten().map(|d| d.decl().clone()) {
             if !funcs.iter().any(|f| f.name() == d.name()) {
                 overlay.insert(d.name().clone(), d.clone());
@@ -965,25 +1072,38 @@ fn of_package(env: &dyn JitEnv, d: &impl Callable) -> bool {
         .starts_with(slean_base::symbol::OF_A_PACKAGE)
 }
 
-/// What the check proved in Lean leaves of `rewritten`, the functions that passes changed, and of the `copies` they
-/// made, which are among them (spec 048 FR9): `funcs`, the module's functions as Lean's compiler gave them, get
-/// the first in their place and the second behind them. A function it refuses stays as it was. A copy it
+/// These functions by their names.
+fn by_name(funcs: &[Judged]) -> FxMap<Name, Judged> {
+    let named = funcs.iter().map(|d| (d.decl().name().clone(), d.clone()));
+    named.collect()
+}
+
+/// `new` in the place of the function `was`, or one that's made; where the first check says yes to it.
+fn changed_or_made(
+    was: Option<&Judged>,
+    new: &Arc<Decl>,
+    sigs: &own::Sigs,
+) -> Result<Judged, String> {
+    match was {
+        Some(was) => was.changed(new.clone(), Default::default(), sigs),
+        None => Judged::made(new.clone(), sigs),
+    }
+}
+
+/// What the checks proved in Lean leave of `rewritten`, the functions that passes changed, and of the `copies` they
+/// made, which are among them (spec 048 FR9): `funcs`, the module's functions as they were, get
+/// the first in their place and the second behind them. A function that `judge` refuses stays as it was. A copy it
 /// refuses is left out, and with it everything that calls it.
 fn keep_judged(
     funcs: &mut Vec<Judged>,
     rewritten: &FxMap<Name, Arc<Decl>>,
     copies: &[Arc<Decl>],
-    sigs: &Sigs,
+    judge: &dyn Fn(&Name, &Arc<Decl>) -> Result<Judged, String>,
 ) -> FxMap<Name, Judged> {
     let mut kept: FxMap<Name, Judged> = FxMap::default();
     let refused = |f: &Name, why: &str| slean_base::logln!("jit", "as it was: {f}: {why}");
-    let was: FxMap<&Name, &Judged> = funcs.iter().map(|d| (d.decl().name(), d)).collect();
     for (f, d) in rewritten {
-        let judged = match was.get(f) {
-            Some(was) => was.changed(d.clone(), Default::default(), sigs),
-            None => Judged::made(d.clone(), sigs),
-        };
-        match judged {
+        match judge(f, d) {
             Ok(new) => drop(kept.insert(f.clone(), new)),
             Err(why) => refused(f, &why),
         }
@@ -1254,16 +1374,25 @@ fn compile_module(
             *f = new;
         }
     }
+    // spec 046 FR7, FR18: in an executable, closures that needn't be made aren't, and a call passing one that captures nothing calls a copy of its callee specialized on it.
+    let own: FxSet<Name> = info.decls.iter().cloned().collect();
+    let code = CodeOf {
+        env: &*env,
+        own: &own,
+        others: stands_for_its_c.then_some(&of_others),
+    };
+    let declared = |f: &Name| env.signature(f).is_some();
+    let mut names = CopyNames::new(&declared);
+    if executable {
+        closures_unmade(&mut jit, &code, &mut funcs, &mut names);
+    }
     // The functions the passes below rewrote or copied.
     let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
     let mut decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
-    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
-    // its callee specialized on it.
     let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
     if executable {
-        let others = stands_for_its_c.then_some(&of_others);
-        let (own, copies) = (info.decls.iter().cloned().collect(), &mut closure_copies);
-        closure_specialize(&own, &mut decls, &mut rewritten, copies, &*env, others);
+        let copies = &mut closure_copies;
+        closure_specialize(&code, &mut decls, &mut rewritten, copies, &mut names);
     }
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
     // that literal. (In the copies, too.)
@@ -1283,7 +1412,9 @@ fn compile_module(
             s.untouched = batch.as_ref().map_or(Vec::new(), |b| b.of_function(f));
             Some(Rc::new(s))
         };
-        let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &sigs);
+        let was = by_name(&funcs);
+        let judge = |f: &Name, d: &Arc<Decl>| changed_or_made(was.get(f), d, &sigs);
+        let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &judge);
         // (for whoever asks for a function's body)
         jit.env = Arc::new(crate::opt::OverlayEnv::new(jit.env.clone(), kept));
     }
@@ -2732,7 +2863,9 @@ mod tests {
         ];
         let rewritten = (copies.iter().chain(&new)).map(|d| (d.name().clone(), d.clone()));
         let mut funcs: Vec<Judged> = was.iter().map(|d| Judged::test(d.clone())).collect();
-        let kept = keep_judged(&mut funcs, &rewritten.collect(), &copies, &sigs);
+        let was_judged = by_name(&funcs);
+        let judge = |f: &Name, d: &Arc<Decl>| changed_or_made(was_judged.get(f), d, &sigs);
+        let kept = keep_judged(&mut funcs, &rewritten.collect(), &copies, &judge);
         let mut names: Vec<String> = kept.keys().map(|f| f.to_string()).collect();
         names.sort_unstable();
         assert_eq!(names, ["M.h", "right"]);

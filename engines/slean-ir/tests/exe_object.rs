@@ -4027,6 +4027,49 @@ def main (args : List String) : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 046 FR18: a closure that a function makes, holding something, and uses once isn't made, also where it's given to another module's function: that one and what it hands the closure on to are copied
+/// for it. Where it's kept, or that function reads a constant of its module's, it's made as before. The function has the name that it's exported by.
+#[test]
+fn a_closure_used_once_is_not_made() {
+    let other = r#"@[noinline, nospecialize] def pick (f : Nat → Nat) (n : Nat) : Nat := if n % 2 = 0 then f n else n
+@[noinline, nospecialize] def on (f : Nat → Nat) (n : Nat) : Nat := pick f (n / 2) + 1
+@[noinline, nospecialize] def keep (f : Nat → Nat) (n : Nat) : List (Nat → Nat) := [f, f, fun k => f (k + n)]
+@[noinline] def mixed (a b n : Nat) : Nat := a * 100 + b * 10 + n
+initialize base : Nat ← return 40
+@[noinline, nospecialize] def based (f : Nat → Nat) (n : Nat) : Nat := f (base + n)
+"#;
+    let main = r#"import Other
+@[noinline] def used (a b n : Nat) : Nat := on (mixed a b) n
+@[noinline] def kept (a b n : Nat) : List Nat := (keep (mixed a b) n).map (· 5)
+@[noinline] def read (a b n : Nat) : Nat := based (mixed a b) n
+@[noinline, nospecialize] def own (n : Nat) (f : Nat → Nat) : Nat := if n = 0 then 1 else f n
+@[export both_by_name, noinline] def both (a b n : Nat) : Nat := own n (mixed a b) + own (n + 1) (mixed b a)
+def main (args : List String) : IO Unit := do
+  let k := args.length + 2
+  IO.println s!"{used k 1 (k + 2)} {used 1 k (k + 4)} {kept k 1 k} {read k 1 k} {both k 1 k}"
+"#;
+    let looks = |_: &str, object: &[u8]| {
+        let file = object::File::parse(object).unwrap();
+        // (none of them makes anything else)
+        let makes_one = |f: &str| {
+            let names = named_by(&file, f);
+            names.iter().any(|s| s.starts_with("lean_alloc"))
+        };
+        let made = [
+            "lp_twopkg_used",
+            "both_by_name",
+            "lp_twopkg_kept",
+            "lp_twopkg_read",
+        ];
+        let made = made.map(makes_one);
+        assert_eq!(made, [false, false, true, true]);
+    };
+    let [want, got] = two_module_outcomes_and("used-once", other, main, &looks);
+    let says = "213 4 [215, 215, 217] 252 335\n".to_string();
+    assert_eq!(want, Some((Some(0), says, String::new())));
+    assert_eq!(got, want);
+}
+
 /// spec 046 FR7: a copy for a known closure changes a row of an array in the row's place, as the function does that it's a copy of: one of the module's own, one of an import's, and one that comes along with that.
 /// Lean's own code finds each row shared.
 #[test]

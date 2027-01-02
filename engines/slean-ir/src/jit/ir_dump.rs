@@ -736,6 +736,94 @@ pub(super) fn damaged_inline(
     out
 }
 
+/// How many damaged copies [`damaged_unmade`] writes of one function, at most: of the new code, of the old one, and of both alike.
+const UNMADE_DAMAGE: [usize; 3] = [60, 30, 30];
+
+/// `old`, and `new`, which is that without some of its closures or the copy `copy` of it for one that it's given, with what the check says of the two (spec 048 FR25), and the same of copies
+/// damaged on purpose: of the new code, of the old one, and of both alike. With each comes what the check goes by, and with one that's refused what it goes by undamaged. After each
+/// old function comes what the first check says of it.
+pub(super) fn damaged_unmade(
+    (old, new): (&Decl, &Decl),
+    copy: Option<&own::Copied>,
+    copies: &[own::Copied],
+    path: Path,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
+    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new) else {
+        return String::new();
+    };
+    let with = |d: &Decl, body: &FnBody| {
+        let mut d = d.clone();
+        if let Decl::Fdecl { body: b, .. } = &mut d {
+            *b = body.clone();
+        }
+        d
+    };
+    let notes = Notes::default();
+    let written = |d: &Decl| line(d, path, &notes, env, sigs);
+    let word = |f: &Name| {
+        let mut o = Out(String::new());
+        o.word(&f.to_string());
+        o.0[1..].to_string()
+    };
+    let verdict_of =
+        |old: &Decl, new: &Decl| crate::opt::judged::unmade_verdict(old, new, copy, copies, sigs);
+    let told = |found: &own::LeftOut| found.text(copy.map(|c| (c, new)), &word);
+    let first = told(&verdict_of(old, new).1);
+    let mut out = String::new();
+    let from = |out: &mut String, old: &Decl| {
+        let own = verdict(old, &notes, sigs).replace('\n', " ");
+        *out += &format!("before {}\nown {own}\n", written(old));
+    };
+    let say = |out: &mut String, what: &str, old: &Decl, new: &Decl| {
+        let (said, found) = verdict_of(old, new);
+        let (said, found) = match said {
+            Ok(()) => ("yes".to_string(), told(&found)),
+            Err(e) => (format!("no {e}"), first.clone()),
+        };
+        *out += &format!(
+            "after {}\nunmade {found}\nunmake {what}: {said}\n",
+            written(new)
+        );
+    };
+    from(&mut out, old);
+    say(&mut out, "nothing", old, new);
+    let reads = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    let damaged = |b: &FnBody| {
+        let mut all = super::damage::changed_copies(b, &reads);
+        all.extend(super::damage::other_ends(b));
+        let two = super::damage::ambiguous(b, &join_numbers(b)).into_iter();
+        all.extend(two.map(|b| ("a join point given another's number".to_string(), b)));
+        all
+    };
+    let some = |all: Vec<(String, FnBody)>, n: usize| {
+        let step = all.len().div_ceil(n).max(1);
+        all.into_iter().step_by(step)
+    };
+    let [of_new, of_old, of_both] = UNMADE_DAMAGE;
+    for (what, b) in some(damaged(now), of_new) {
+        say(&mut out, &what, old, &with(new, &b));
+    }
+    for (what, b) in some(damaged(was), of_old) {
+        let old = with(old, &b);
+        from(&mut out, &old);
+        say(&mut out, &format!("in the old code, {what}"), &old, new);
+    }
+    // (an instruction of which both have one, alike, changed alike)
+    let (of_new, of_old) = (damaged(now), damaged(was));
+    let alike = of_old.into_iter().zip(of_new);
+    let alike = alike.filter(|((a, _), (b, _))| a == b);
+    let alike: Vec<_> = alike.map(|((what, b), (_, c))| (what, b, c)).collect();
+    let step = alike.len().div_ceil(of_both).max(1);
+    for (what, b, c) in alike.into_iter().step_by(step) {
+        let old = with(old, &b);
+        from(&mut out, &old);
+        say(&mut out, &format!("in both, {what}"), &old, &with(new, &c));
+    }
+    out
+}
+
 /// How many damaged copies [`damaged_take`] writes of one function, at most: of the new code, of the old one, and of both.
 const TAKE_DAMAGE: [usize; 3] = [60, 20, 60];
 
