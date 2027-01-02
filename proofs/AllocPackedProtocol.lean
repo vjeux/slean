@@ -75,7 +75,7 @@ and matching stock Lean v4.36.0.
 | `poolEmptySegment` | `engines/slean-rt-core/src/alloc.rs` `Pool::put` | `0a8b0ebc` |
 | `purgePooledSegment`: the segment is in no list for as long | `engines/slean-rt-core/src/alloc.rs` `Pool::give_back` | `c6797409` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `purge_segment` | `4eb0a605` |
-| `reclaimPage`, `sweepUnfullWin`, `sweepUnfullClaimed`, `poolEmptySegment`, `purgePage` | `engines/slean-rt-core/src/alloc.rs` `sweep_heap` | `3a79c943` |
+| `reclaimPage`, `sweepUnfullWin`, `sweepUnfullClaimed`, `poolEmptySegment`, `purgePage` | `engines/slean-rt-core/src/alloc.rs` `sweep_heap` | `ffcb5fb8` |
 | `allocPage`; `pageEnd`, `pageBlockCount` | `engines/slean-rt-core/src/alloc.rs` `alloc_page` | `cb5e3128` |
 | `extendFree`; `blockAddr` | `engines/slean-rt-core/src/alloc.rs` `extend_free` | `fca52c48` |
 | `settle`: `upToLast`, `doSettle` | `engines/slean-rt-core/src/alloc.rs` `settles` | `c4fafe81` |
@@ -89,7 +89,7 @@ and matching stock Lean v4.36.0.
 | `unfullClearWin`, `unfullAlreadyClaimed`, then `reclaimPage` | `engines/slean-rt-core/src/alloc.rs` `free_local_slow` | `6d86bb99` |
 | `doFreePage` | `engines/slean-rt-core/src/alloc.rs` `free_page` | `28165cff` |
 | `drainStart`, `drainStep`, `drainDone` | `engines/slean-rt-core/src/alloc.rs` `drain_remote_pages` | `ab493b72` |
-| `frStart`, `frCasNoClaim` (the thread doesn't touch the page again), `frCasClaim`, `frReadHeap`, `frReadHeapNull` (never comes), `frPushRemote` | `engines/slean-rt-core/src/alloc.rs` `free_remote` | `e55823c7` |
+| `frStart`, `frCasNoClaim` (the thread doesn't touch the page again), `frCasClaim`, `frReadHeap`, `frReadHeapNull` (never comes), `frPushRemote`; a segment without a heap is everybody's and has no pages (SharedBlocks.lean) | `engines/slean-rt-core/src/alloc.rs` `free_remote` | `263aef7c` |
 | `PageState.inBinQueue` | `engines/slean-rt-core/src/alloc.rs` `queue_push_front` | `6c4446e1` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `queue_push_back` | `9a2269b8` |
 | the same | `engines/slean-rt-core/src/alloc.rs` `queue_remove` | `4476364b` |

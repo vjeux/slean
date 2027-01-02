@@ -3,9 +3,9 @@
 //! Design (after mimalloc and Lean's earlier small-object allocator): every thread owns a heap of
 //! 4 MiB-aligned segments split into 64 KiB pages; a page serves one size class, keeps a free list
 //! for its owner thread and an atomic list for frees from other threads. The page of a block is
-//! found from its address (segment alignment), so `free` needs no size. Allocations above
-//! `MEDIUM_MAX` go to the system allocator; they are only big objects (arrays, strings, ...)
-//! whose size is known when they are freed.
+//! found from its address (segment alignment), so `free` needs no size. Blocks above
+//! `MEDIUM_MAX` are only big objects (arrays, strings, ...) and Rust's, whose size is known when they are freed: those of up to
+//! 2 MiB lie in segments that all threads share ([`shared`]), and the C library has the longer ones.
 //!
 //! Heartbeats (`lean_inc_heartbeat`, one per small-object allocation) live next to the heap pointer
 //! so the allocation fast path reaches both with one thread-local access. Ported from
@@ -22,12 +22,14 @@ use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering
 use slean_os::large_blocks::{self, HUGE_PAGE};
 use std::time::Instant;
 
+mod shared;
+
 const SEG_SHIFT: usize = 22;
 const SEG_SIZE: usize = 1 << SEG_SHIFT;
 const PAGE_SHIFT: usize = 16;
 const PAGE_SIZE: usize = 1 << PAGE_SHIFT;
 const PAGES_PER_SEG: usize = SEG_SIZE / PAGE_SIZE;
-/// Largest size served from pages; larger allocations use the system allocator.
+/// Largest size served from a thread's pages; larger blocks are everybody's ([`shared`]) or the C library's.
 pub const MEDIUM_MAX: usize = 32 * 1024;
 /// Size classes: multiples of 8 up to 1024, then 8 classes per power of two up to `MEDIUM_MAX`.
 const NBINS: usize = 128 + 8 * 5;
@@ -1180,10 +1182,32 @@ unsafe fn free_now(p: *mut u8, kind: crate::memcheck::Kind) {
     }
 }
 
+/// The blocks of more than [`MEDIUM_MAX`] bytes that aren't the C library's.
+static SHARED: shared::Shared = shared::Shared::new();
+
+/// spec 010 FR131: whether a block of `size` bytes aligned to `align` is one of [`SHARED`]'s. (With `memcheck` none is: its quarantine keeps blocks of the C library's.)
+#[inline(always)]
+const fn is_shared(size: usize, align: usize) -> bool {
+    size > MEDIUM_MAX
+        && size <= shared::MOST
+        && align <= shared::LINE
+        && cfg!(not(feature = "memcheck"))
+}
+
+/// A block of `size` bytes of [`SHARED`]'s, and zeros if it's to be `zeros`. (Its segments get no large pages: a block rarely fills its units, and what's behind it has no memory then, unless an earlier one has written there.)
+fn take_shared(size: usize, zeros: bool) -> *mut u8 {
+    SHARED.take(size, zeros, || {
+        // SAFETY: a fresh segment for the blocks that all threads share.
+        let seg = unsafe { os_alloc_segment(false) as usize };
+        note_segment(seg);
+        seg
+    })
+}
+
 /// Frees a block of `size` bytes from the C library's allocator; with `memcheck`, poisons and
 /// quarantines it instead.
 #[inline(always)]
-unsafe fn free_malloc(p: *mut u8, size: usize) {
+unsafe fn free_of_c(p: *mut u8, size: usize) {
     // SAFETY: I5: `p` is a block of `size` bytes from the C library's allocator.
     unsafe {
         #[cfg(feature = "memcheck")]
@@ -1251,8 +1275,11 @@ unsafe fn free_remote(seg: *mut Segment, pg: *mut Page, b: *mut Block) {
     // it only when that compare-and-swap claimed the full page (`TF_CLAIMED`): its owner then frees
     // it, marks it full or queues it no more until it took it off the heap's remote page stack.
     // I3: the segment's heap stays live (and is the page's: a segment with an assigned page stays
-    // its heap's). A segment of persistent objects is no thread's, and has no pages.
+    // its heap's). A segment of persistent objects is no thread's, and has no pages; and one of everybody's is no heap's, either.
     unsafe {
+        if (*seg).heap.is_null() {
+            return SHARED.free(b.cast());
+        }
         if (*seg).heap == persistent_heap() {
             // (what died in `persistent`: nothing uses its memory again, and it counts as persistent for whoever closes it)
             (b as *mut i32).write(0);
@@ -2048,7 +2075,7 @@ fn collect_is_due(now: Instant) -> bool {
     own_heaps().any(|heap| age(unsafe { (*heap).swept_at }, ms_at(now)) >= SWEEP_EVERY_MS)
 }
 
-/// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
+/// spec 010 FR19: gives the free memory of what all threads share back to the system: that of [`SHARED`]'s blocks, and that of the C library's heap, by glibc's
 /// `malloc_trim(0)`, which returns every arena's free pages, those between live blocks included,
 /// macOS's `malloc_zone_pressure_relief`, and what Windows' heaps have ready for later (`HeapOptimizeResources`).
 /// This allocator holds Lean's small objects; Rust's own allocations (vectors, strings, maps) and
@@ -2067,12 +2094,12 @@ pub fn trim_system_heap() {
     if crate::session::running() {
         return;
     }
+    SHARED.give_back(now_ms(), 0, || 0);
     slean_os::trim_heap();
 }
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
-/// before anything allocates much): Rust's allocations above this allocator's blocks, and Lean's
-/// large arrays, go to glibc.
+/// before anything allocates much): Rust's blocks and Lean's objects of more than 2 MiB are glibc's.
 ///
 /// **Its mmap threshold is fixed at 2 MiB:** a larger block gets pages of its own, which go back to the system as soon as it's freed (FR125). An arena keeps what's freed for whoever asks next, and gives back only its
 /// end. With 32 MiB, the most that glibc's own threshold grows to, a build of lean-web (2,391 modules, 176 processors, many `decide`s) kept some 5 GiB of the tables that its last heavy modules had left: it holds 9.1
@@ -2089,8 +2116,7 @@ pub fn trim_system_heap() {
 ///
 /// On macOS nothing is set, but the system is told of large blocks' pages from here on ([`large_blocks::goes`]), unless `mmap_threshold_kib` is 0.
 ///
-/// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
-/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's file workers (spec 042 FR8),
+/// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`],
 /// or 0 for the kernel checker's runs (`leanchecker --from-export`, `slean-kcheck`): glibc's growing thresholds
 /// kept (setting either the mmap or the trim threshold fixes both), the arenas still two. Its
 /// workers free and grow their session tables as their declarations come; with glibc's per-thread
@@ -2149,7 +2175,6 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
         if let Some(kib) = settings[1].1 {
             large_blocks::go_back_above((kib as usize) << 10);
         }
-        GROW_ALONE.store(large_blocks::above(), Ordering::Relaxed);
         for (param, value, (unit, more)) in settings {
             if let Some(v) = value {
                 let v = (v as i64 * unit + more).min(i32::MAX as i64);
@@ -2183,15 +2208,6 @@ pub const MMAP_THRESHOLD_KIB: u32 = (HUGE_PAGE >> 10) as u32;
 /// spec 010 FR38: the kernel checker's runs keep glibc's growing thresholds, with two arenas
 /// ([`tune_system_heap`]).
 pub const CHECKER_MMAP_THRESHOLD_KIB: u32 = 0;
-
-/// spec 042 FR8: the mmap threshold of the language server's file workers, in KiB: each block of
-/// more than 256 KiB is mapped apart and goes back to the system when it is freed. With a threshold of 32 MiB,
-/// the blocks the elaboration frees from version to version (the kernel's stores and
-/// tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented, and the
-/// process grew with every edit; the language server edits one file at a time, where the
-/// unmappings' cost that a higher threshold avoids (a many-threaded batch's kernel buffers freed and
-/// grown for each declaration) did not show in the edits' times.
-pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 
 /// What a sweep gives back to the system (spec 010 FR18).
 #[derive(Clone, Copy, PartialEq)]
@@ -2617,6 +2633,8 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         if purge != Purge::No {
             // the pool's segments empty long enough (or put there by a sweep that purged nothing)
             pending |= POOL.give_back(0, old);
+            // (what all threads share stays for the delay, whoever lies down or ends)
+            pending |= SHARED.give_back(now, SWEEP_EVERY_MS, purge_delay_ms);
         }
         pending
     }
@@ -2900,6 +2918,8 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
     unsafe {
         if sz <= MEDIUM_MAX {
             alloc_block(sz, For::Objects) as *mut lean_object
+        } else if is_shared(sz, 1) {
+            take_shared(sz, false) as *mut lean_object
         } else {
             let p = libc::malloc(asked_of_c(sz)) as *mut lean_object;
             if p.is_null() {
@@ -2970,17 +2990,18 @@ pub unsafe fn free_small(o: *mut lean_object) {
     unsafe { free_block(o as *mut u8) }
 }
 
-/// Frees an object of `sz` bytes allocated by `lean_alloc_object`.
+/// Frees an object that `lean_alloc_object` or [`mi_malloc`] gave, which says of itself that it has `sz` bytes.
+///
+/// spec 010 FR92: where it lies says whose its block is, and not that size: C code can have written a smaller capacity into an array or a text, which Lean's own allocator never asks for.
 #[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
-    // SAFETY: I5: `sz` is the size `o` was allocated with, which names the allocator that served
-    // it (`raw_alloc`'s split at `MEDIUM_MAX`).
+    // SAFETY: I5: a block of this heap's, or of those that all threads share ([`free_remote`]); or else one that [`raw_alloc`] has from one of the other two.
     unsafe {
-        if sz <= MEDIUM_MAX {
-            free_block(o as *mut u8)
-        } else if !free_big(o as usize) {
-            free_malloc(o as *mut u8, sz)
+        if in_a_segment(o.addr()) {
+            free_block(o.cast())
+        } else if !free_big(o.addr()) {
+            free_of_c(o.cast(), sz)
         }
     }
 }
@@ -2991,18 +3012,11 @@ pub fn may_grow(sz: usize) -> bool {
     sz > MEDIUM_MAX
 }
 
-/// Objects of more bytes than this have blocks that the C library makes longer while no other thread waits for that ([`grown`]).
-static GROW_ALONE: AtomicUsize = AtomicUsize::new(MEDIUM_MAX);
-
-/// The object `o` of `sz` bytes with room for `more`, and all that it holds: it may lie elsewhere then. None where its block is no larger one of the C
-/// library's, or doesn't get longer, or not by `realloc` ([`large_blocks::may_get_another_size`]): `o` stays, and the caller copies it.
+/// The object `o` of `sz` bytes with room for `more`, and all that it holds: it may lie elsewhere then. None where its block doesn't get longer, or not by `realloc`
+/// ([`large_blocks::may_get_another_size`]): `o` stays, and the caller copies it.
 ///
-/// spec 010 FR119: an array that grows and is nobody else's takes its pages along. A block that the system gave pages of its own for moves with them
-/// (`mremap`, by glibc), and one with free memory behind it gets longer where it lies. So nothing is copied, and nothing is there twice meanwhile.
-///
-/// Where the threads of a process share a few arenas of glibc's ([`tune_system_heap`]) that's for blocks with pages of their own alone. `realloc` holds the
-/// lock of the others' arena while it copies: with 170 threads that make arrays each of them took three times as long, and one that asked for 40 KiB meanwhile
-/// waited up to a third of a second.
+/// spec 010 FR119: an array that grows and is nobody else's takes its pages along. One of [`SHARED`]'s blocks gets longer where it lies if what's behind it is free, and a longer one of the C library's, which the system gave pages
+/// of its own for, moves with them (`mremap`, by glibc). So nothing is copied, and nothing is there twice meanwhile.
 ///
 /// # Safety
 /// The caller has the only reference to `o`, whose bytes [`lean_alloc_object`] was asked for as `sz`.
@@ -3011,14 +3025,25 @@ static GROW_ALONE: AtomicUsize = AtomicUsize::new(MEDIUM_MAX);
 pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut lean_object> {
     // SAFETY: I3: the thread's heap, its region's or a static one.
     let persistent = unsafe { (*For::Objects.heap()).persistent };
-    let alone = sz > GROW_ALONE.load(Ordering::Relaxed);
-    let stays = !alone
+    // (`memcheck` has to see the old block go)
+    if sz <= MEDIUM_MAX
         || more <= sz
         || persistent
         || is_big(o as usize)
-        || !large_blocks::may_get_another_size(sz);
-    // (`memcheck` has to see the old block go)
-    if stays || cfg!(feature = "memcheck") {
+        || cfg!(feature = "memcheck")
+    {
+        return None;
+    }
+    if in_a_segment(o.addr()) {
+        // SAFETY: I5: a block that only the caller has, of one of these segments or (that C code has written too large a capacity into) of a heap's.
+        let has = unsafe {
+            (*segment_of(o.cast())).heap.is_null()
+                && is_shared(more, 1)
+                && SHARED.has(o.cast(), more)
+        };
+        return has.then_some(o);
+    }
+    if !large_blocks::may_get_another_size(sz) {
         return None;
     }
     // SAFETY: I5: a block of the C library's ([`raw_alloc`]), which only the caller has.
@@ -3121,17 +3146,7 @@ unsafe fn big_object(o: *mut lean_object) -> *mut lean_object {
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
-    if sz <= MEDIUM_MAX {
-        return raw_alloc(sz) as *mut libc::c_void;
-    }
-    // SAFETY: asks the C library for a block, null checked.
-    unsafe {
-        let p = libc::malloc(sz);
-        if p.is_null() {
-            out_of_memory(sz, last_error());
-        }
-        p
-    }
+    raw_alloc(sz) as *mut libc::c_void
 }
 
 /// `mi_malloc` for at most `MI_SMALL_SIZE_MAX` bytes: what the `lean.h` of Lean v4.33 and v4.34
@@ -3143,15 +3158,17 @@ pub unsafe extern "C-unwind" fn mi_malloc_small(sz: usize) -> *mut libc::c_void 
     raw_alloc(sz) as *mut libc::c_void
 }
 
+/// Gives back a block that [`mi_malloc`] gave, or an object of Lean's, whatever its size (spec 010 FR92).
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
-    if in_a_segment(p.addr()) {
-        // SAFETY: I5: a block of this heap's.
-        unsafe { free_block(p as *mut u8) }
-    } else {
-        // SAFETY: null, or a block that `mi_malloc` took from the C library.
-        unsafe { libc::free(p) }
+    // SAFETY: I5: as [`dealloc`]; or null, or a block that `mi_malloc` took from the C library.
+    unsafe {
+        if in_a_segment(p.addr()) {
+            free_block(p.cast())
+        } else if !free_big(p.addr()) {
+            libc::free(p)
+        }
     }
 }
 
@@ -3171,7 +3188,8 @@ const ADDRESS_BITS: usize = 48;
 static SEGMENT_AT: [AtomicU64; 1 << (ADDRESS_BITS - SEG_SHIFT - 6)] =
     [const { AtomicU64::new(0) }; 1 << (ADDRESS_BITS - SEG_SHIFT - 6)];
 
-/// Whether the address lies in one of the heap's segments. (Whoever has a block of one got it after the segment was noted.)
+/// Whether the address lies in one of the heaps' segments, or of those that all threads share. (Whoever has a block of one got it after the segment was noted.)
+#[inline(always)]
 fn in_a_segment(p: usize) -> bool {
     let at = p >> SEG_SHIFT;
     let noted = SEGMENT_AT.get(at / 64);
@@ -3252,6 +3270,8 @@ pub struct HeapStats {
     pub persistent: HeapUse,
     /// The bytes of those that somebody asked for by itself, which lie in no segment (spec 003 FR33, `for_good`).
     pub for_good: usize,
+    /// The segments of the blocks above `MEDIUM_MAX` that no thread has for itself (spec 010 FR131).
+    pub shared: HeapUse,
     /// Every heap's, the pool's and those.
     pub total: HeapUse,
     /// glibc's `mallinfo2`, where the C library has it.
@@ -3417,6 +3437,7 @@ impl core::fmt::Display for HeapStats {
         }
         line(f, "  pool", &self.pool)?;
         line(f, "  persistent", &self.persistent)?;
+        line(f, "  blocks that all share", &self.shared)?;
         writeln!(
             f,
             "  persistent, asked for by itself: {:.1} MiB",
@@ -3557,6 +3578,8 @@ pub fn heap_stats() -> HeapStats {
     {
         stats.for_good = crate::for_good::bytes();
     }
+    stats.shared = SHARED.holds();
+    stats.total.add(&stats.shared);
     stats.malloc = malloc_use();
     if slean_base::log("heap-survivors").is_some() {
         for (&heap, &i) in &index {
@@ -3608,10 +3631,15 @@ fn malloc_use() -> Option<MallocUse> {
     None
 }
 
-pub(crate) fn register_segment(seg: usize) {
+/// The process holds the new segment at `seg`, and [`in_a_segment`] knows of it from here on.
+fn note_segment(seg: usize) {
     SEGMENT_COUNT.fetch_add(1, Ordering::Relaxed);
     let at = seg >> SEG_SHIFT;
     SEGMENT_AT[at / 64].fetch_or(1 << (at % 64), Ordering::Relaxed);
+}
+
+pub(crate) fn register_segment(seg: usize) {
+    note_segment(seg);
     let mut head = SEGMENTS.lock();
     // SAFETY: `seg` is a new segment, not yet in the list.
     unsafe { (*(seg as *mut Segment)).registered_next = head.get() as *mut Segment };
@@ -3662,6 +3690,12 @@ unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
     unsafe {
         if from_heap(l.size(), l.align()) {
             let p = alloc_block(heap_size(l.size(), l.align()), For::Rust);
+            if crate::heap_sites::on() {
+                sites_alloc(p, l.size());
+            }
+            p
+        } else if is_shared(l.size(), l.align()) {
+            let p = take_shared(l.size(), false);
             if crate::heap_sites::on() {
                 sites_alloc(p, l.size());
             }
@@ -3717,13 +3751,15 @@ unsafe fn rust_dealloc_other(p: *mut u8, l: core::alloc::Layout) {
     unsafe {
         if from_heap(l.size(), l.align()) {
             free_block(p)
+        } else if is_shared(l.size(), l.align()) {
+            SHARED.free(p)
         } else {
             #[cfg(windows)]
             if l.align() > 16 {
                 _aligned_free(p as *mut libc::c_void);
                 return;
             }
-            free_malloc(p, l.size())
+            free_of_c(p, l.size())
         }
     }
 }
@@ -3778,6 +3814,13 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // SAFETY: as the impl states; a block of this heap is cleared here, and `calloc`'s comes
         // cleared (16-aligned, as the C library's blocks are).
         unsafe {
+            if is_shared(l.size(), l.align()) {
+                let p = take_shared(l.size(), true);
+                if crate::heap_sites::on() {
+                    sites_alloc(p, l.size());
+                }
+                return p;
+            }
             if !from_heap(l.size(), l.align()) && l.align() <= 16 && cfg!(not(feature = "memcheck"))
             {
                 // spec 010 FR23: the C library skips clearing fresh mmapped memory, so a large
@@ -3821,8 +3864,17 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
         // alignment (`GlobalAlloc`'s contract); a block that stays with the C library is resized
         // in place, any other is copied into a new one before the old one is freed.
         unsafe {
+            let shared = [l.size(), new_size].map(|size| is_shared(size, l.align()));
+            if shared == [true; 2] && SHARED.has(p, new_size) {
+                if crate::heap_sites::on() {
+                    crate::heap_sites::forget(p);
+                    sites_alloc(p, new_size);
+                }
+                return p;
+            }
             // the C library's blocks are 16-aligned (with `memcheck`, the old block is quarantined)
             if cfg!(not(feature = "memcheck"))
+                && shared == [false; 2]
                 && !from_heap(l.size(), l.align())
                 && !from_heap(new_size, l.align())
                 && l.align() <= 16
@@ -3936,13 +3988,15 @@ mod tests {
         let goes_on = || {
             word_locks().for_each(|its| drop(its.lock()));
             drop(big());
-            // (some segments of the heap's)
+            // (some segments of the heap's, and of those that all threads share)
             use core::alloc::GlobalAlloc as _;
-            let l = core::alloc::Layout::from_size_align(4 << 10, 8).unwrap();
-            // SAFETY: blocks of that size, each freed once.
-            unsafe {
-                let all: Vec<_> = (0..3 << 10).map(|_| RustAlloc.alloc(l)).collect();
-                all.into_iter().for_each(|p| RustAlloc.dealloc(p, l));
+            for (size, many) in [(4 << 10, 3 << 10), (100 << 10, 100)] {
+                let l = core::alloc::Layout::from_size_align(size, 8).unwrap();
+                // SAFETY: blocks of that size, each freed once.
+                unsafe {
+                    let all: Vec<_> = (0..many).map(|_| RustAlloc.alloc(l)).collect();
+                    all.into_iter().for_each(|p| RustAlloc.dealloc(p, l));
+                }
             }
         };
         alone_in("alloc", NAME, || {
@@ -4028,9 +4082,10 @@ mod tests {
         });
     }
 
-    /// Whether `p` lies in one of this allocator's segments.
+    /// Whether `p` lies in one of the heaps' segments.
     fn in_segment(p: *mut u8) -> bool {
-        in_a_segment(p.addr())
+        // SAFETY: a segment, which begins with its heap.
+        in_a_segment(p.addr()) && unsafe { !(*segment_of(p)).heap.is_null() }
     }
 
     /// spec 010 FR38: of all sizes that an arena of glibc's may be asked for, each gives one that's no smaller and at most an eighth
@@ -4085,6 +4140,7 @@ mod tests {
     #[test]
     fn blocks_of_one_class_have_its_room() {
         use core::alloc::GlobalAlloc as _;
+        const _: () = assert!(shared::MOST == 2 << 20);
         // SAFETY: each block is of the C library, asked for its room and freed once.
         unsafe {
             let layout = |size| core::alloc::Layout::from_size_align(size, 8).unwrap();
@@ -4093,12 +4149,11 @@ mod tests {
                 RustAlloc.dealloc(p, layout(size));
                 room
             };
-            let sizes = [100_000, 106_000];
-            for size in sizes {
-                let least = 104 * 1024;
+            for size in [2_900_000, 3_100_000] {
+                let least = 3 << 20;
                 assert!(room(RustAlloc.alloc(layout(size)), size) >= least);
                 assert!(room(RustAlloc.alloc_zeroed(layout(size)), size) >= least);
-                for from in [40_000, 300_000] {
+                for from in [2_200_000, 7_000_000] {
                     let p = RustAlloc.alloc(layout(from));
                     let p = RustAlloc.realloc(p, layout(from), size);
                     assert!(room(p, size) >= least);
@@ -4114,7 +4169,7 @@ mod tests {
     }
 
     /// spec 010 FR52: Rust's aligned blocks (hash tables' and 128-bit integers' to 16, what has a cache line to itself to 64 or 128) of up to
-    /// `MEDIUM_MAX` bytes come from the heap, aligned so, in each size class; more aligned or larger
+    /// `MEDIUM_MAX` bytes come from the heap, aligned so, in each size class; larger ones, aligned so, from what all threads share (but where the memory checker has those, spec 010 FR131), and more aligned
     /// ones from the C library; a block that grows past `MEDIUM_MAX` and shrinks back keeps its bytes.
     #[test]
     fn aligned_blocks_come_from_the_heap() {
@@ -4138,17 +4193,27 @@ mod tests {
                 }
             }
         }
-        for l in [
-            Layout::from_size_align(64, 2 * MOST_ALIGNED).unwrap(),
-            Layout::from_size_align(MEDIUM_MAX + 1, 16).unwrap(),
-            Layout::from_size_align(MEDIUM_MAX + 1, 64).unwrap(),
+        let all_s = cfg!(not(feature = "memcheck"));
+        for (size, align, is_all_s) in [
+            (64, 2 * MOST_ALIGNED, false),
+            (MEDIUM_MAX + 1, 16, all_s),
+            (MEDIUM_MAX + 1, 64, all_s),
+            (shared::MOST, 64, all_s),
+            (shared::MOST, 128, false),
+            (shared::MOST + 1, 16, false),
         ] {
-            // SAFETY: a block of `l`, freed with `l`.
+            let l = Layout::from_size_align(size, align).unwrap();
+            // SAFETY: blocks of `l`, each freed with `l`.
             unsafe {
-                let p = RustAlloc.alloc(l);
-                assert_eq!(p as usize % l.align(), 0);
-                assert!(!in_segment(p), "{l:?} from the C library");
-                RustAlloc.dealloc(p, l);
+                let ps: Vec<*mut u8> = (0..40).map(|_| RustAlloc.alloc(l)).collect();
+                for p in ps {
+                    assert_eq!(p as usize % align, 0, "{l:?}");
+                    assert!(
+                        !in_segment(p) && in_a_segment(p.addr()) == is_all_s,
+                        "{l:?}"
+                    );
+                    RustAlloc.dealloc(p, l);
+                }
             }
         }
         // SAFETY: a 16-aligned block resized past `MEDIUM_MAX` and back, read within its size.
