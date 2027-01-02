@@ -42,32 +42,32 @@ or doesn't come to, the walk reads.
 | `codeAgain` | `ports/slean-lean/src/env/import_needs.rs` `Takes::code_again` | `eb37ed89` |
 | `few`, `limit` | `ports/slean-lean/src/env/import_needs.rs` `Takes::parts` | `f9d8340d` |
 | `Takes.or` | `ports/slean-lean/src/env/import_needs.rs` `Takes::and` | `ed04059b` |
-| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `b7034dac` |
+| `ourGo` | `ports/slean-lean/src/env/import_walk.rs` `Walk::go` | `199f9e50` |
 | `ourGo`: a module once more; `put` | `ports/slean-lean/src/env/import_walk.rs` `Walk::again` | `0af53d87` |
 | `takeIf` | `ports/slean-lean/src/env/import_walk.rs` `Walk::take` | `5bee045b` |
 | `World.find` of data | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_data` | `a075ac68` |
-| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `4bfbb196` |
+| `World.find` of code | `ports/slean-lean/src/env/import_walk.rs` `Walk::load_ir` | `7a5e3e34` |
 | the same: in a pack | `ports/slean-lean/src/env/import_walk.rs` `Walk::in_pack` | `f80984aa` |
 | `limit`: all of a module that was taken in part | `ports/slean-lean/src/env/import_walk.rs` `Walk::whole` | `e81f496b` |
 | `main`, `Met.main` | `ports/slean-lean/src/env/import_walk.rs` `main_of` | `4dcf396a` |
-| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `4b6a9c04` |
+| `Has.seen` | `ports/slean-lean/src/env/import_walk.rs` `Has::says` | `d5a62f12` |
 | the same: code in files, asked where the walk goes by it | `ports/slean-lean/src/env/import_walk.rs` `Walk::goes_by_code` | `119bfaae` |
 | `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `41faf530` |
 | `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `1489661f` |
-| the same: what it says of each part | `ports/slean-lean/src/env/import_walk.rs` `Record::read` | `efe4d432` |
+| the same: what it says of each part | `ports/slean-lean/src/env/import_walk.rs` `Record::read` | `aa3acc87` |
 | the same: of the very pack that's asked, at this path | `ports/slean-lean/src/env/import_walk.rs` `Record::there` | `331140d9` |
 | the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `ef71faf6` |
 | who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `each_import` | `d0a0b5a1` |
-| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `15989491` |
+| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `efb47cea` |
 | a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `ea3b535a` |
 | `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `49869a12` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `de3ac3e0` |
-| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `c41fb8ac` |
+| `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `9795fb55` |
 | `held`: what of a module a pack holds | `ports/slean-lean/src/env/import_walk.rs` `Met::jobs` | `ae368c25` |
 | `bad` | `ports/slean-lean/src/env/import_walk.rs` `Walk::build` | `e828a228` |
 | `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `883f8428` |
-| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `ea549221` |
+| `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `4b648112` |
 | the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `e8051caf` |
 | `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `4f1738f6` |
 | `mapOf`, once | `ports/slean-lean/src/env/import_walk.rs` `state` | `7a185a3b` |

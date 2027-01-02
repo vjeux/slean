@@ -42,7 +42,7 @@ What was found right follows from what it names (`Follows`): that's the kernel's
 | `Sets.both` | `ports/slean-kernel-lean/src/rests_on.rs` `Sets::both` | `8fa23a3b` |
 | one number for one set (`one_list`) | `ports/slean-kernel-lean/src/rests_on.rs` `Sets::of` | `dbb332ac` |
 | `World.own`, `World.to`, by the kernel's text | `ports/slean-kernel-lean/src/environment.rs` `TakenIn::leads_to` | `e2d73afa` |
-| the same, by Lean's objects where there's no text | `ports/slean-lean/src/env/collect_axioms.rs` `Report::leads_to` | `818608be` |
+| the same, by Lean's objects where there's no text | `ports/slean-lean/src/env/collect_axioms.rs` `Report::leads_to` | `a78e3606` |
 | the list goes by the texts alone, for whoever asks behind it whether each constant says what its text does | `ports/slean-lean/src/env/module_data.rs` `Given::of` | `66432dac` |
 | that's asked before a module's own file is written, whichever way it was made | `ports/slean-lean/src/env/module_data.rs` `pack_bytes` | `b0a94a54` |
 | and before its official files are | `ports/slean-lean/src/env/module_data.rs` `Given::saved` | `a6a59d52` |

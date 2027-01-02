@@ -39,7 +39,7 @@ What a session finds there costs it no heartbeats, and what it reads itself cost
 
 | here | in the code | as read |
 |---|---|---|
-| `Next.read` | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Next::read` | `b646b80e` |
+| `Next.read` | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Next::read` | `b853362f` |
 | `Reader.Step.reads`, `publishes`, `leaves`: and that nothing is read of a map that may be gone | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Terms::reads` | `5f760242` |
 | that one at a time does; `Reader.Step.stops` | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Terms::reads_on` | `c5c0711f` |
 | `Reader.Step.handsIn` | `ports/slean-kernel-lean/src/nbe_bridge/import_terms.rs` `Terms::asks_for` | `ac1c9751` |

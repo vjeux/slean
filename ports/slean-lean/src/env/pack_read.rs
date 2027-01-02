@@ -51,6 +51,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+pub(crate) mod by_name;
 mod by_place;
 
 /// The first parts of a module, each with the region it's in.

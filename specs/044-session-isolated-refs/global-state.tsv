@@ -2429,6 +2429,9 @@ slean-reuse	proofs::log_to	TO	once	immutable	slean's own debug, log or tuning sw
 slean-reuse	proofs::min_elab_us	MIN	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-reuse	snapshot	LOADED	lock	session-scoped	a SessionLocal: the recordings each run loaded (spec 031 FR88)
 slean-reuse	splice	ARMED	lock	session-scoped	a SessionLocal: each run's armed snapshot (spec 031 FR88)
+slean-rt	containers::const_trie	LEAKED	lock	immutable	the files that stand for a leaked import's trees, by the trees' objects, which are never freed: an entry never changes (spec 012 FR45)
+slean-rt	containers::const_trie	LEAKED_SO_FAR	atomic	immutable	how many such imports there are: whoever found none for an object looks again once there are more
+slean-rt	containers::const_trie::leaked	LAST	thread-local	immutable	what was found there last, by the object and how many there were
 slean-rt	containers::const_trie::LookupCache::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt	containers::const_trie::LookupCache::global	GLOBAL	lazy	immutable	lookups cached by the trie's identity: the same answers whatever ran before; it forgets all it has once a region was freed (spec 003 FR17)
 slean-rt	containers::hash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)

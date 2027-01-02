@@ -29,9 +29,9 @@ The names that one module's extra ones take from another's (spec 015 FR73) are l
 | `take`: what's there, or what the search gives from the longest prefix that is, which is put there then | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::take` | `ed2c04ae` |
 | the same: `find?`, by the tree and the name | `engines/slean-rt/src/containers/const_trie.rs` `CacheEntry::of` | `70d8f1e0` |
 | `others`: an entry that somebody else has put there stays | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::put` | `397d3f74` |
-| what's asked of an entry: the constant with its module, the module alone, the constant alone | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::find_entry` | `b7cc8999` |
-| | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::find_mod_idx` | `d683c7f1` |
-| | `engines/slean-rt/src/containers/const_trie.rs` `find_cached` | `b308b0b5` |
+| what's asked of an entry: the constant with its module, the module alone, the constant alone (of an import whose files are asked these say it: NamesInFiles.lean) | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::find_entry` | `bd5dc356` |
+| | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::find_mod_idx` | `91464242` |
+| | `engines/slean-rt/src/containers/const_trie.rs` `find_cached` | `273e6f8c` |
 | `Comes`: below the root and each node that an extra name has, those of the hashes that the extra ones have there | `ports/slean-lean/src/env/const_trie.rs` `taken_names` | `c213fcb2` |
 -/
 

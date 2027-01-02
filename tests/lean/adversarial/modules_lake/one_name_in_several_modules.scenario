@@ -1,0 +1,152 @@
+Names that several modules of an import have (spec 012 FR45): what an importing file finds under each, and in which module, goes by the order of its imports and by what each module shows. A theorem proved
+twice, a theorem beside the axiom that a `module` shows of one, a definition that's refused beside another one, one that only looks like the compiler's helper of another module, and names that begin alike.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Two"]
+[[lean_lib]]
+name = "Two"
+globs = ["Two.+"]
+--! file Two/Show.lean
+module
+public meta import Lean.Elab.Command
+open Lean Elab Command
+public meta section
+/-- What this file finds under each name: in which module, what it is, and the numbers in its type and value. -/
+elab "#which " ns:ident* : command => do
+  let env ← getEnv
+  let numbers (e : Expr) : List Nat := (e.foldConsts [] fun n l => if n.getPrefix == `mark then n.getString!.length :: l else l) ++
+    (e.find? (·.isRawNatLit)).toList.map fun | .lit (.natVal n) => n | _ => 0
+  for n in ns do
+    let n := n.getId
+    let at' := (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i]!
+    let what := match env.find? n with
+      | some (.thmInfo t) => s!"theorem {numbers t.value}"
+      | some (.axiomInfo _) => "axiom"
+      | some (.defnInfo d) => s!"definition {numbers d.value}"
+      | some _ => "another one"
+      | none => "nothing"
+    let shown := match (env.setExporting true).find? n with
+      | some c => if c.isAxiom then ", shown as an axiom" else ", shown"
+      | none => ""
+    let tree := (env.constants.map₁.findEntry? n).map fun (_, i) => env.header.moduleNames[i]!
+    logInfo m!"{n}: {what}{shown}, of {at'}; in the tree of constants {tree}"
+--! file Two/Base.lean
+module
+public section
+theorem mark.a : True := trivial
+theorem mark.bb : True := trivial
+theorem mark.ccc : True := trivial
+@[expose] def N : Nat := 5
+--! file Two/A.lean
+import Two.Base
+theorem Same.both : N = 5 := (fun _ : True => rfl) mark.a
+theorem Same.here : N = 5 := (fun _ : True => rfl) mark.a
+def Same.deep.first : Nat := 1
+def helps (n : Nat) : List Nat := (List.range n).map fun i => i + n * 3
+--! file Two/B.lean
+import Two.Base
+theorem Same.both : N = 5 := (fun _ : True => rfl) mark.bb
+theorem Same.there : N = 5 := (fun _ : True => rfl) mark.bb
+def Same.deep.second : Nat := 2
+--! file Two/C.lean
+import Two.Base
+theorem Same.both : N = 5 := (fun _ : True => rfl) mark.ccc
+theorem Same : True := trivial
+def helps._lam_0 (n : Nat) : Nat := n + 7
+def helps._redArg : Nat := 3
+--! file Two/M.lean
+module
+public import Two.Base
+public theorem Same.both : N = 5 := (fun _ : True => rfl) mark.bb
+public theorem Same.shown : N = 5 := (fun _ : True => rfl) mark.bb
+theorem Same.hidden : N = 5 := (fun _ : True => rfl) mark.bb
+public def Same.code (n : Nat) : List Nat := (List.range n).map fun i => i + n
+--! file Two/K.lean
+module
+public import Two.Base
+public theorem Same.both : N = 5 := (fun _ : True => rfl) mark.ccc
+public theorem Same.shown : N = 5 := (fun _ : True => rfl) mark.ccc
+public def helped (n : Nat) : List Nat := (List.range n).map fun i => i + n * 9
+--! file Two/AB.lean
+import Two.Show
+import Two.A
+import Two.B
+#which Same.both Same.here Same.there Same.deep Same.deep.first Same.deep.second Same Same.neither
+theorem same : Same.both = Same.here := rfl
+--! file Two/BA.lean
+import Two.B
+import Two.A
+import Two.Show
+#which Same.both Same.here Same.there Same.deep Same.deep.first Same.deep.second Same Same.neither
+--! file Two/CBA.lean
+import Two.Show
+import Two.C
+import Two.B
+import Two.A
+#which Same.both Same Same.deep.first helps helps._lam_0 helps._redArg helps._boxed
+#eval (helps 4, helps._lam_0 4, helps._redArg)
+--! file Two/AC.lean
+import Two.Show
+import Two.A
+import Two.C
+#which Same.both Same Same.deep.first helps helps._lam_0 helps._redArg helps._boxed
+#eval (helps 4, helps._lam_0 4, helps._redArg)
+--! file Two/AM.lean
+import Two.A
+import Two.M
+import Two.Show
+#which Same.both Same.shown Same.hidden Same.code Same.code._lam_0 Same.code._redArg
+--! file Two/MA.lean
+import Two.Show
+import Two.M
+import Two.A
+#which Same.both Same.shown Same.hidden Same.code Same.code._lam_0 Same.code._redArg
+--! file Two/InModule.lean
+module
+public import Two.M
+import Two.K
+meta import Two.Show
+#which Same.both Same.shown Same.hidden Same.code helped helped._lam_0
+--! file Two/InModuleAll.lean
+module
+import all Two.M
+public import Two.K
+meta import Two.Show
+#which Same.both Same.shown Same.hidden Same.code helped helped._lam_0
+--! file Two/InModuleBoth.lean
+module
+public import Two.K
+import all Two.K
+import all Two.M
+meta import Two.Show
+#which Same.both Same.shown Same.hidden Same.code helped helped._lam_0
+--! file Two/Above.lean
+import Two.Show
+import Two.AB
+import Two.BA
+import Two.InModule
+import Two.InModuleAll
+#which Same.both Same.here Same.there Same.deep Same.deep.first Same.deep.second Same Same.neither Same.shown Same.hidden
+#print axioms same
+--! probe
+import Two.Show
+import Two.CBA
+import Two.BA
+import Two.MA
+import Two.InModuleBoth
+#which Same.both Same.here Same.there Same.deep.first Same.deep.second Same helps helps._lam_0 helped Same.shown Same.hidden
+--! step another proof of a theorem that two modules have
+--! edit Two/B.lean: theorem Same.both : N = 5 := (fun _ : True => rfl) mark.bb ==> theorem Same.both : N = 5 := (fun _ : True => rfl) mark.ccc
+--! step a module has the name no more
+--! edit Two/A.lean: theorem Same.both : N = 5 := (fun _ : True => rfl) mark.a ==> theorem Same.others : N = 5 := (fun _ : True => rfl) mark.a
+--! edit Two/AB.lean: Same.both = Same.here ==> Same.others = Same.here
+--! step two modules that say different things under one name
+--! fails
+--! edit Two/A.lean: theorem Same.others : N = 5 := (fun _ : True => rfl) mark.a ==> theorem Same.both : 5 = N := (fun _ : True => rfl) mark.a
+--! step a definition beside a theorem
+--! fails
+--! edit Two/A.lean: theorem Same.both : 5 = N := (fun _ : True => rfl) mark.a ==> def Same.both : Nat := 7
+--! step as at first
+--! edit Two/A.lean: def Same.both : Nat := 7 ==> theorem Same.both : N = 5 := (fun _ : True => rfl) mark.a
+--! edit Two/AB.lean: Same.others = Same.here ==> Same.both = Same.here

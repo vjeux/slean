@@ -1665,13 +1665,29 @@ pub fn server_data_q(m: &ImportedModule, level: OLeanLevel) -> LOption<ModuleDat
 /// `ImportedModule.irData? self loadIRSig`.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.ImportedModule.irData?", boxed)]
 pub fn ir_data_q(m: &ImportedModule, load_ir_sig: bool) -> LOption<ModuleData> {
-    let main = main_module(m);
-    if m.ir_parts().is_empty() || !main.as_ref().is_some_and(|d| d.is_module()) {
-        opt(main)
-    } else if !load_ir_sig || m.to_effective_import().to_import().import_all() {
-        opt(last_of(m.ir_parts()))
-    } else {
-        opt(first_of(m.ir_parts(), 0))
+    opt(match ir_part(m, load_ir_sig) {
+        IrPart::Main => main_module(m),
+        IrPart::Code(i) => first_of(m.ir_parts(), i),
+    })
+}
+
+/// Which part of a module its `irData?` is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum IrPart {
+    /// Its `mainModule?`.
+    Main,
+    /// The one at this place of its `irParts`.
+    Code(usize),
+}
+
+pub(crate) fn ir_part(m: &ImportedModule, load_ir_sig: bool) -> IrPart {
+    let is_module = || main_module(m).is_some_and(|d| d.is_module());
+    let Some(last) = m.ir_parts().len().checked_sub(1).filter(|_| is_module()) else {
+        return IrPart::Main;
+    };
+    match !load_ir_sig || m.to_effective_import().to_import().import_all() {
+        true => IrPart::Code(last),
+        false => IrPart::Code(0),
     }
 }
 /// `ImportState.markAllExported self`: every module's `isExported` set (for `shake`).
@@ -1815,6 +1831,7 @@ pub(crate) fn walk_imports(
         imports,
         level,
         by_kernel,
+        by_name: modules.iter().map(|m| m.by_name(is_module)).collect(),
     })
 }
 
@@ -1888,6 +1905,22 @@ pub(crate) struct Walked {
     level: OLeanLevel,
     /// What the kernel keeps of it: made here, before any code of these modules has run.
     by_kernel: Arc<ImportRead>,
+    /// Where its modules are, and what it has of each, for those that are in a file.
+    by_name: Vec<Option<crate::env::pack_read::by_name::Module>>,
+}
+
+/// Which of the data parts of `m` an import has: in its private scope, and in the one that it shows if it's a `module`.
+pub(crate) fn levels_of(m: &ImportedModule, is_module: bool) -> [Option<u8>; 2] {
+    let import = m.to_effective_import();
+    let public = public_module(m).filter(|_| import.has_data());
+    let all = import.to_import().import_all();
+    let level = |d: &ModuleData| if d.is_module() && all { 2 } else { 0 };
+    [
+        public.as_ref().map(level),
+        public
+            .filter(|_| is_module && import.to_import().is_exported())
+            .map(|_| 0),
+    ]
 }
 
 impl Walked {
@@ -1919,7 +1952,7 @@ impl Walked {
             load_exts,
             self.level,
             self.level != OLeanLevel::Private,
-            Some(&self.by_kernel),
+            Some(self),
             notes,
         )
     }
@@ -2113,7 +2146,7 @@ pub fn finalize_import(
     )
 }
 
-/// [`finalize_import`]; `by_kernel` is what the kernel keeps of it, and `notes` as in [`finalize_loop`].
+/// [`finalize_import`]; `walked` is what slean's own walk has read, where that made `s` and `parts`, and `notes` as in [`finalize_loop`].
 #[allow(clippy::too_many_arguments)]
 fn finalize_import_as(
     s: &ImportState,
@@ -2125,7 +2158,7 @@ fn finalize_import_as(
     load_exts: bool,
     level: OLeanLevel,
     is_module: bool,
-    by_kernel: Option<&Arc<ImportRead>>,
+    walked: Option<&Walked>,
     notes: &mut Notes,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 031 FR85: imported modules need every module's extensions and attribute
@@ -2137,7 +2170,8 @@ fn finalize_import_as(
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
     let leak_env = leak_env && !lean_obj::session::bound();
 
-    let maps = import_const_maps(s, &imports, parts, is_module, leak_env)?;
+    let by_name = walked.map_or(&[][..], |walked| &walked.by_name);
+    let maps = import_const_maps(s, &imports, parts, by_name, is_module, leak_env)?;
     assemble_import(
         parts,
         maps,
@@ -2149,7 +2183,7 @@ fn finalize_import_as(
         level,
         is_module,
         None,
-        by_kernel,
+        walked.map(|walked| &walked.by_kernel),
         notes,
     )
 }
@@ -2215,7 +2249,8 @@ pub(crate) fn plan_extend<'a>(
     if extendable(base, parts, is_module).is_none() {
         return Ok(None);
     }
-    let maps = import_const_maps(s, &walked.imports, parts, is_module, leak_env)?;
+    let by_name = &walked.by_name;
+    let maps = import_const_maps(s, &walked.imports, parts, by_name, is_module, leak_env)?;
     let from = ExtendBase::of(kept);
     let imports = walked.imports.clone();
     Ok(Some(ExtendPlan {
@@ -2539,14 +2574,20 @@ fn const_trees_are_asked_again(data: &[ModuleData]) {
 /// `resolveImportedEntry`; the IR's extra constants merged (the first module's entry); when the
 /// importer is a `module`, the exported modules' public trees merged as the private ones. Each has
 /// a lookup cache of its own, freed with it, unless the environment is leaked (`withCache`).
+///
+/// `by_name`: where each module is whose file can be asked for names, if this is an import that slean's own walk has read. Lookups go by these files then, where all modules are in one ([`maps_by_name`]).
 fn import_const_maps(
     s: &ImportState,
     imports: &LArray<Import>,
     parts: &ImportParts,
+    by_name: &[Option<crate::env::pack_read::by_name::Module>],
     is_module: bool,
     leak_env: bool,
 ) -> Result<ConstMaps, IoError> {
     use crate::env::const_trie as ct;
+    if let Some(maps) = maps_by_name(parts, by_name, is_module, leak_env)? {
+        return Ok(maps);
+    }
     let trees = const_trees(&parts.module_data);
     let open = check_import_conflicts(s, imports, parts, &trees)?;
     // (`checkImportConflicts` has asked for them, once by its compiled code, and `privTrees` are others)
@@ -2571,23 +2612,120 @@ fn import_const_maps(
     ));
     let taken = ct::taken_names(&trees, &extra_trees);
     note_taken(extra.addr(), taken);
-    let mut public_trees = Vec::new();
-    if is_module {
-        for (i, m) in parts.modules.iter().enumerate() {
-            if m.to_effective_import().to_import().is_exported()
-                && let Some(d) = public_module(m)
-            {
-                let t = d.const_trie_q().get().map(|t| t.clone().into_obj());
-                public_trees.push(pair(Nat::small(i).into_obj(), module_trie(t)));
-            }
-        }
-    }
+    let public = public_data(parts, is_module);
+    let public_trees: Vec<Obj> = public
+        .into_iter()
+        .map(|(i, d)| {
+            let t = d.const_trie_q().get().map(|t| t.clone().into_obj());
+            pair(Nat::small(i).into_obj(), module_trie(t))
+        })
+        .collect();
     let public = with_cache(merge_resolved(&public_trees));
     Ok((
         private,
         ImportedConsts::from_obj(public),
         ImportedConsts::from_obj(extra),
     ))
+}
+
+/// What an importing `module` shows of the modules that it imports, each with its number.
+fn public_data(parts: &ImportParts, is_module: bool) -> Vec<(usize, ModuleData)> {
+    let modules = parts.modules.iter().enumerate().filter(|_| is_module);
+    let shown = modules.filter(|(_, m)| m.to_effective_import().to_import().is_exported());
+    shown
+        .filter_map(|(i, m)| Some((i, public_module(m)?)))
+        .collect()
+}
+
+/// The constants of an import whose modules' files say what each name is (spec 012 FR45): its trees are merged once somebody goes through one. `None` where Lean's own way has to be gone: a module is in no file
+/// that can be asked, or two of them define a constant differently, which that way finds as well, and says; and where there's a module alone, whose tree is the import's.
+fn maps_by_name(
+    parts: &ImportParts,
+    modules: &[Option<crate::env::pack_read::by_name::Module>],
+    is_module: bool,
+    leak_env: bool,
+) -> Result<Option<ConstMaps>, IoError> {
+    use crate::env::pack_read::by_name::{ByName, Not, Tree, Which};
+    use slean_pack::together::Scope;
+    use slean_rt::containers::const_trie::in_files;
+    if modules.len() < 2 {
+        return Ok(None);
+    }
+    let (its, taken) = match ByName::of(modules) {
+        Ok(its) => its,
+        Err(Not::Read(path, e)) => return Err(crate::env::pack_read::fail(&path, &e)),
+        Err(why @ (Not::There | Not::Alike)) => {
+            slean_base::logln!("env-loader", "constants not by their names: {why:?}");
+            return Ok(None);
+        }
+    };
+    let of = Arc::new(its);
+    let map = |which, data: Vec<(usize, ModuleData)>| {
+        let files = Tree {
+            of: of.clone(),
+            which,
+        };
+        in_files(merged_later(which, &data), Box::new(files), leak_env)
+    };
+    let all = |data: &[ModuleData]| data.iter().cloned().enumerate().collect();
+    let private = map(Which::Constants(Scope::Private), all(&parts.module_data));
+    let extra = map(Which::Functions, all(&parts.ir_data));
+    let shown = public_data(parts, is_module);
+    let public = map(Which::Constants(Scope::Public), shown);
+    note_taken(extra.addr(), taken);
+    Ok(Some((
+        ImportedConsts::from_obj(private),
+        ImportedConsts::from_obj(public),
+        ImportedConsts::from_obj(extra),
+    )))
+}
+
+/// The tree `which` of an import, merged of what its modules have, which are `data`, each with its number: `ImportedTree.lazy .anonymous none children`, where that is `mergeModuleTreesLazy`'s, whose children
+/// are made of these once somebody reads them. (Of one module the tree is that one's.)
+fn merged_later(which: crate::env::pack_read::by_name::Which, data: &[(usize, ModuleData)]) -> Obj {
+    use crate::env::pack_read::by_name::Which;
+    let of_code = which == Which::Functions;
+    let of = |(i, d): &(usize, ModuleData)| pair(Nat::small(*i).into_obj(), d.as_obj().clone());
+    let data = LArray::from_vec(data.iter().map(of).collect());
+    if data.len() == 1 {
+        return merged(&data, of_code);
+    }
+    let children = Closure::from_fn_with(
+        [data.into_obj(), Obj::boxed(of_code.into())],
+        1,
+        |caps, _| {
+            // (what an import does before anybody asks counts as nobody's heartbeats)
+            let heartbeats = slean_rt::alloc::get_num_heartbeats();
+            let tree = merged(LArray::cast_ref(&caps[0]), caps[1].unbox() == Some(1));
+            slean_rt::alloc::set_heartbeats(heartbeats);
+            let children = tree.ctor().expect("an ImportedTree.lazy").field(2);
+            lean_obj::LThunk::<LArray<Obj>>::cast_ref(children)
+                .get()
+                .clone()
+                .into_obj()
+        },
+    );
+    crate::env::const_trie::lazy_root(children.into_obj())
+}
+
+/// The tree that `mergeModuleTreesLazy` makes of what these modules have, each with its number: of their constants, or `of_code` of the names that their code has besides.
+fn merged(data: &LArray<Obj>, of_code: bool) -> Obj {
+    use crate::env::const_trie as ct;
+    let tree = |its: &Obj| {
+        let its = its.ctor().expect("a pair");
+        let d = ModuleData::cast_ref(its.field(1));
+        let tree = match of_code {
+            true => d.extra_const_trie_q().get().map(|t| t.as_obj().clone()),
+            false => d.const_trie_q().get().map(|t| t.as_obj().clone()),
+        };
+        pair(its.field(0).clone(), module_trie(tree))
+    };
+    let trees: Vec<Obj> = data.iter().map(tree).collect();
+    let its = match of_code {
+        true => ct::merge_module_trees_lazy(&trees, &ct::first_entry()),
+        false => merge_resolved(&trees),
+    };
+    its.ctor().expect("an ImportedConsts").field(1).clone()
 }
 
 /// The constants `imported`, and none of a file's own.
