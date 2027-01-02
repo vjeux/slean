@@ -271,12 +271,12 @@ pub(super) fn wrong(
             ));
         }
     }
-    // Without LLVM's library, where this machine has none: slean says so, and doesn't give a library that can't be loaded.
+    // Without LLVM's library, where this machine's `cc` has none (a `clang` may have its own): slean says so, and doesn't give a library that can't be loaded.
     let probe = ["-shared", "-nostdlib", "-o", "probe.so", "-lc++"];
     if run("cc", &probe).is_err() {
         let d = scratch.join("without");
         package(&d, &llvms, &with(&no_cxx), &[])?;
-        let ours = says(lake, &d, &[sysroot])?;
+        let ours = says(lake, &d, &[sysroot, ("CC", "cc")])?;
         let says_how = |said: &String| said.contains("Install it: `") && said.contains("libc++");
         if !ours.iter().all(says_how) {
             wrong.push(format!("without LLVM's C++ library: {ours:?}"));
