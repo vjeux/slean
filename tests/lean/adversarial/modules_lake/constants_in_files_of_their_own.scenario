@@ -35,6 +35,16 @@ public theorem Adv.proved : Adv.under = Adv.under := rfl
 module
 public def Adv.under : Nat := 7
 public abbrev Adv.Under := Nat
+--! file Adv/Splits.lean
+namespace Adv
+def split3 (n : Nat) (b : Bool) : Nat := match n, b with
+  | 0, true => 1
+  | 0, false => 2
+  | n + 1, _ => n
+theorem split_pos (n : Nat) (b : Bool) (h : n = 0) : 0 < split3 n b := by
+  unfold split3
+  split <;> simp_all
+end Adv
 --! file Look.lean
 module
 public import Lean
@@ -63,6 +73,15 @@ import Adv.B
 import Adv.A
 import Look
 run_cmd look [`Adv.one, `Adv.two, `Adv.both, `Adv.onlyA, `Adv.onlyB, `Adv.moved]
+--! file Adv/OnlySplits.lean
+import Look
+import Adv.Splits
+import Adv.A
+run_cmd look [`Adv.split3, `Adv.one, `Adv.two, `Adv.moved]
+run_cmd do
+  let env ← Lean.getEnv
+  for (m, d) in env.header.moduleNames.zip env.header.moduleData do
+    if m == `Adv.Splits then Lean.logInfo m!"{d.extraConstNames.filter d.constNames.contains}"
 --! file Adv/OnlyA.lean
 import Adv.A
 import Look
@@ -88,3 +107,8 @@ run_cmd look [`Adv.shown, `Adv.kept, `Adv.under]
 --! step a module shows what it kept, and one below has another
 --! edit Adv/S.lean: def Adv.kept : Nat := 4 ==> public def Adv.kept : Nat := 40
 --! edit Adv/T.lean: public def Adv.under : Nat := 7 ==> public def Adv.under : Nat := 70\ndef Adv.one := 0
+--! step a `match` that's split no more, and a constant where another module had one
+--! edit Adv/Splits.lean:   split <;> simp_all ==>   subst h; cases b <;> decide
+--! edit Adv/Splits.lean: end Adv ==> def moved : Nat := 1000\nend Adv
+--! edit Adv/A.lean: def onlyA := 51\ndef moved := onlyA ==> def onlyA := 52
+--! edit Adv/OnlySplits.lean: import Adv.A ==> import Adv.B

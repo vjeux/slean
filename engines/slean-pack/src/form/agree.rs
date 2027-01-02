@@ -222,13 +222,13 @@ pub(super) fn go_by_functions(
         (_, true) => listed
             .iter()
             .all(|n| functions.contains(n) || consts.contains(n)),
-        // order: whether they're the same
+        // (all but some that are constants: [`crate::together::Functions::Others`])
+        // order: whether it holds of each
         (_, false) => {
-            functions
-                .difference(&consts)
-                .copied()
-                .collect::<FxHashSet<u32>>()
-                == listed
+            listed.is_subset(&functions)
+                && functions
+                    .iter()
+                    .all(|n| listed.contains(n) || consts.contains(n))
         }
     }
 }

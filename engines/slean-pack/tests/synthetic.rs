@@ -465,7 +465,7 @@ fn a_module_with_one_name_twice() {
     let place = Place {
         module: 0,
         levels: [Some(0), None],
-        functions: Functions::Others,
+        functions: Functions::Others(0),
     };
     let counts = |names: &[&str]| {
         File::new(&of(names), 0)
@@ -477,8 +477,14 @@ fn a_module_with_one_name_twice() {
     assert_eq!(counts(&["x", "y", "x"]), None);
 }
 
-/// The module `module`, outside the module system, with these axioms, each `True`, and these functions.
-fn with_names(module: &str, names: &[String], functions: &[String]) -> Pack {
+/// The module `module`, outside the module system, with these axioms, each `True`, and these functions. `listed` says of each function that's an axiom here as well whether the
+/// `extraConstNames` name it all the same.
+fn with_names(
+    module: &str,
+    names: &[String],
+    functions: &[String],
+    listed: impl Fn(&str) -> bool,
+) -> Pack {
     use slean_base::term_data::{self, Levels};
     let mut g = Graph::default();
     let empty = g.add(GNode::Array(vec![]));
@@ -492,8 +498,10 @@ fn with_names(module: &str, names: &[String], functions: &[String]) -> Pack {
         vec![truth, Child::Scalar(1)],
         word.to_le_bytes().into(),
     ));
-    // (`extraConstNames`: those that are no constants)
-    let extra = functions.iter().filter(|name| !names.contains(name));
+    // (`extraConstNames`: those that are no constants, and some that are)
+    let extra = functions
+        .iter()
+        .filter(|name| !names.contains(name) || listed(name));
     let extra = extra.map(|name| g.name(&[name])).collect();
     let extra = g.add(GNode::Array(extra));
     let names: Vec<_> = names.iter().map(|name| g.name(&[name])).collect();
@@ -557,10 +565,15 @@ fn who_has_a_name_wherever_the_modules_are() {
             .map(name);
         (constants.collect::<Vec<_>>(), functions.collect::<Vec<_>>())
     };
+    // (whether the `extraConstNames` of a module name a function that's a constant of it, too: of every third module some)
+    let listed = |module: u32, name: &str| module % 3 == 0 && !name.ends_with('3');
     let made = |i: usize| {
         let (module, version) = (i as u32 / 2, i as u32 % 2);
         let (constants, functions) = its(module, version);
-        Arc::new(with_names(&format!("M{module}"), &constants, &functions))
+        let name = format!("M{module}");
+        Arc::new(with_names(&name, &constants, &functions, |name| {
+            listed(module, name)
+        }))
     };
     let own = slean_base::desks::each(2 * MODULES as usize, made);
     // The packages: three of ten modules of the first version each, and the first one once more, with the same bytes.
@@ -609,20 +622,23 @@ fn who_has_a_name_wherever_the_modules_are() {
                 files.push(File::new(pack, module).expect("it has an index"));
                 files.len() - 1
             });
+            // (what the module's official file says, by the file's part)
+            let parts = slean_pack::adapter::part_infos(pack).unwrap();
+            let part = parts.iter().find(|part| part.module == row).expect("one");
             let place = Place {
                 module: number,
                 levels: [Some(0), (number % 2 == 0).then_some(0)],
-                functions: Functions::Others,
+                functions: Functions::Others(part.extra),
             };
             let (constants, functions) = its(module, version);
             assert_eq!(
                 files[at].add(row, place).map(|n| n[0]),
                 Some(constants.len() as u32)
             );
-            // (`extraConstNames` leave out what's a constant of the module)
+            // (`extraConstNames` leave out most of what's a constant of the module)
             let functions = functions
                 .into_iter()
-                .filter(|n| !constants.contains(n))
+                .filter(|n| !constants.contains(n) || listed(module, n))
                 .map(|n| (n, true));
             for (name, is_function) in constants
                 .iter()
@@ -647,7 +663,7 @@ fn who_has_a_name_wherever_the_modules_are() {
                     })
                     .unwrap();
                 let there = its.iter().any(|(_, function)| *function == is_function);
-                // (a function that's a constant of the same module is found, and is no name of `extraConstNames`)
+                // (a function that's a constant of the same module is found, whether or not `extraConstNames` name it)
                 match found {
                     Some(at) => assert!(
                         its.iter().any(|(module, _)| *module == at.module),
@@ -668,8 +684,10 @@ fn who_has_a_name_wherever_the_modules_are() {
                 [its(0).collect(), its(1).filter(|its| !its.1).collect()];
             (several.name.to_string(), [all, shown])
         });
-        // (whoever has a name once is said, too, where two names begin alike)
-        let several = several.filter(|(_, its)| its[0].len() > 1);
+        // (a name that one module has is said, too, where two names begin alike)
+        let of_two =
+            |its: &[(u32, bool)]| its.first().map(|its| its.0) != its.last().map(|its| its.0);
+        let several = several.filter(|(_, its)| of_two(&its[0]));
         let several: BTreeMap<String, [Vec<(u32, bool)>; 2]> = several.collect();
         let public = |its: &[(u32, bool)]| {
             its.iter()
@@ -677,7 +695,7 @@ fn who_has_a_name_wherever_the_modules_are() {
                 .filter(|(module, is_function)| !is_function && module % 2 == 0)
                 .collect()
         };
-        let two = want.iter().filter(|(_, its)| its.len() > 1);
+        let two = want.iter().filter(|(_, its)| of_two(its));
         let two = two.map(|(name, its)| (name.clone(), [its.clone(), public(its)]));
         let two: BTreeMap<String, [Vec<(u32, bool)>; 2]> = two.collect();
         let other = two
@@ -723,7 +741,8 @@ fn who_has_a_name_wherever_the_modules_are() {
         taken.sort();
         let wants = two.iter().flat_map(|(name, its)| {
             let by = its[0][0];
-            let others = its[0][1..].iter().filter(move |its| its.1 || by.1);
+            let others = its[0].iter().filter(move |its| its.0 != by.0);
+            let others = others.filter(move |its| its.1 || by.1);
             others.map(move |its| (name.clone(), *its, by.0))
         });
         assert!(taken.into_iter().eq(wants), "{import}");

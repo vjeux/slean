@@ -801,7 +801,7 @@ impl Rows {
             let hashes: Vec<u64> = its.into_iter().map(|n| self.hashes[n as usize]).collect();
             hashes.windows(2).any(|two| two[0] >= two[1])
         });
-        // (its extra names: those of its functions that aren't constants there; and none of its constants has another's name)
+        // (its extra names: functions of it, and outside the module system all of those that aren't constants there; and none of its constants has another's name)
         let code = if is_module {
             row[module::CODE + 1]
         } else {
@@ -831,7 +831,10 @@ impl Rows {
                 (_, true) => extra
                     .iter()
                     .all(|n| functions.contains(n) || its.contains(n)),
-                (_, false) => extra == functions.difference(&its).copied().collect(),
+                (_, false) => {
+                    let all: HashSet<u32> = extra.union(&its).copied().collect();
+                    extra.is_subset(&functions) && functions.is_subset(&all)
+                }
             };
             !is || its.len() != n
         });

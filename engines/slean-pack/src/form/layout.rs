@@ -511,8 +511,8 @@ pub mod module {
     /// The flag of one that has functions in one of its official files whose names' hashes don't rise from each to the next: two of one name, or another order than Lean's writer has them in.
     /// Lean looks for one by halves (`findAtSorted?`), so there it can find another one, or none; next to no module is so.
     pub const OUT_OF_ORDER: u32 = 4;
-    /// The flag of one whose `extraConstNames` don't name its functions, as Lean's own writer has it, or that has two constants of one name: some program has put it
-    /// together. An import that has it doesn't find its constants by their names.
+    /// The flag of one whose `extraConstNames` aren't its functions, but for some that are constants of it, or that has two constants of one name: some program has put it together. An import that
+    /// has it doesn't find its constants by their names.
     pub const OTHER_NAMES: u32 = 8;
     /// The value that is its imports.
     pub const IMPORTS: usize = 2;

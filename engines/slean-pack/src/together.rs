@@ -40,8 +40,9 @@ pub struct Place {
 pub enum Functions {
     /// All: its `.ir` says so.
     All,
-    /// All that aren't constants of it: its `.olean` says so, outside the module system.
-    Others,
+    /// All that aren't constants of it, and those of its constants that are in this list of the file: its `.olean` says so, outside the module system. (Lean lists what was compiled
+    /// before it became a constant, as a `match`'s splitter, which `split` makes.)
+    Others(u32),
     /// Those whose names are in this list of the file: the import has a module of the module system without its code, and its `.olean` says which ones it shows.
     Listed(u32),
 }
@@ -129,13 +130,16 @@ impl File {
             return Ok(None);
         };
         let is_known = match place.functions {
-            Functions::All | Functions::Others => true,
-            Functions::Listed(list) => {
-                let mut all = form.list(list)?.chunks_exact(4);
-                all.any(|n| n == its.name.to_le_bytes())
-            }
+            Functions::All | Functions::Others(_) => true,
+            Functions::Listed(list) => self.lists(list, its.name)?,
         };
         Ok(is_known.then_some(place.module))
+    }
+
+    /// Whether the name at the row `name` is in the list `list`.
+    fn lists(&self, list: u32, name: u32) -> Result<bool, Error> {
+        let mut all = self.form().list(list)?.chunks_exact(4);
+        Ok(all.any(|n| n == name.to_le_bytes()))
     }
 
     /// The row of the name of what's at `at`, which is in this file.
@@ -347,8 +351,8 @@ impl Together {
                     by_name.entry((hash, number)).or_default()[scope].push(at);
                 }
             }
-            for ((hash, _), mut its) in by_name {
-                its.iter_mut().for_each(|its| self.once(its));
+            for ((hash, _), [private, public]) in by_name {
+                let its = [self.once(private)?, self.once(public)?];
                 let Some(at) = its.iter().flatten().next() else {
                     continue;
                 };
@@ -421,24 +425,28 @@ impl Together {
     }
 
     /// Of `all` that the import has under one name, without the functions that its `extraConstNames` leave out since they're a constant of the same module.
-    fn once(&self, all: &mut Vec<At>) {
+    fn once(&self, all: Vec<At>) -> Result<Vec<At>, Damaged> {
         // (each constant of a module is before its functions)
         let mut last = None;
-        all.retain(|at| {
+        let mut stays = |at: &At| {
             let is_constant_too = at.is_function && last == Some(at.module);
             if !at.is_function {
                 last = Some(at.module);
             }
-            !(is_constant_too && self.says_others(at))
-        });
+            Ok(!is_constant_too || self.lists_all_the_same(at).map_err(|e| (at.file, e))?)
+        };
+        let each = all.into_iter().map(|at| Ok(stays(&at)?.then_some(at)));
+        each.filter_map(Result::transpose).collect()
     }
 
-    /// Whether the `extraConstNames` that the import has of the module of `at` leave out what's a constant.
-    fn says_others(&self, at: &At) -> bool {
+    /// Whether the `extraConstNames` that the import has of the module of `at`, a function that's a constant of it, too, name it.
+    fn lists_all_the_same(&self, at: &At) -> Result<bool, Error> {
         let file = &self.files[at.file as usize];
-        let module = file.form().module_of_function(at.row);
-        let place = module.ok().and_then(|module| file.place(module));
-        place.is_some_and(|its| its.functions == Functions::Others)
+        let module = file.form().module_of_function(at.row)?;
+        match file.place(module).map(|its| its.functions) {
+            Some(Functions::Others(list)) => file.lists(list, at.name),
+            _ => Ok(true),
+        }
     }
 
     /// The hashes of the names that two modules have, by what the files say alone: each file of its own modules, any two packages' files by their indexes, and of modules with files of their own

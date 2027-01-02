@@ -14,6 +14,9 @@ What has to hold, for any number of threads that enter files and look for names,
 * `Part.several_right`: the halves that are said to be several modules' are those that were entered for two modules at least.
 * `asks_all`: so an import that asks only those files that the table says, and those of packages, finds whatever it would find in all of its files.
 * `two_are_told`: and each name that two modules of an import have, wherever these are, is among those that it's told to have twice (`Together::of_two`).
+* `Listed.same_names`: of a module outside the module system an import finds just the names that Lean's has of it, which goes by the module's `extraConstNames`, if its file says that it goes by its
+  functions; and `Listed.stays_if_listed`: of a name that two modules have, a function that's a constant of its module as well is told where Lean's import meets it. `Controls`: what the file said until
+  Jan 2, 2027 wasn't so of a module as Lean writes it, and an import that asks no list finds a name that Lean's doesn't.
 
 | here | in the code | as read |
 |---|---|---|
@@ -40,6 +43,11 @@ What has to hold, for any number of threads that enter files and look for names,
 | `Import.beside` | `engines/slean-pack/src/together.rs` `Together::beside` | `64fe47d0` |
 | `shared_same`: which way it's found | `engines/slean-pack/src/together.rs` `Together::shared_with` | `82b48422` |
 | `Import.inBoth` | `engines/slean-pack/src/together.rs` `in_both` | `6675ef47` |
+| `Listed.GoesBy` | `engines/slean-pack/src/form/agree.rs` `go_by_functions` | `11d9e5d3` |
+| `Listed.found`: which functions an import finds of a module | `engines/slean-pack/src/together.rs` `File::module_of_function` | `4f967015` |
+| `Listed.stays` | `engines/slean-pack/src/together.rs` `Together::once` | `65f3e112` |
+| the same: whether the list names one | `engines/slean-pack/src/together.rs` `Together::lists_all_the_same` | `1249080f` |
+| which list that is | `ports/slean-lean/src/env/import_walk.rs` `Whole::by_name` | `194d2bcb` |
 
 What's taken for granted: Rust's `Mutex`, `OnceLock` and atomics do what their documentation says. All that's in a part is written by whoever has its lock, so the writes have one order, and each here
 has its time. Whoever has read what a `Release` store wrote, by an `Acquire` load, has all that was written before; of whatever comes later he may see the old value, at each place by itself. There are
@@ -868,6 +876,70 @@ theorem two_are_told (he : i.Entered hash finds) (hs : i.SeveralRight hash sever
 
 end Import
 
+/-! ## Which functions Lean's import knows of a module -/
+
+/-- What the file says of a module outside the module system: the names of its constants, those of its functions, and its `extraConstNames`. Lean's writer lists the functions that aren't constants at that
+moment (`getIRExtraConstNames`), and that's another one than when it asks for the constants: what `split` makes of a `match` is in both. -/
+structure Listed (N : Type) where
+  consts : List N
+  functions : List N
+  extra : List N
+
+namespace Listed
+
+variable (m : Listed N)
+
+/-- `go_by_functions`: what's listed are functions, and every other function is a constant. -/
+def GoesBy : Prop := (∀ n ∈ m.extra, n ∈ m.functions) ∧ ∀ n ∈ m.functions, n ∈ m.extra ∨ n ∈ m.consts
+
+/-- The names that `const2ModIdx` gets of it in `finalizeImport`: its `constNames`, and then its `extraConstNames`. -/
+def leans : List N := m.consts ++ m.extra
+
+/-- Those that an import finds in its file: its constants, and all its functions. -/
+def found : List N := m.consts ++ m.functions
+
+/-- **An import that goes by names finds just those that Lean's has.** -/
+theorem same_names (h : m.GoesBy) (n : N) : n ∈ m.found ↔ n ∈ m.leans := by
+  simp only [found, leans, List.mem_append]
+  constructor
+  · rintro (c | f)
+    · exact Or.inl c
+    · exact (h.2 n f).symm
+  · rintro (c | l)
+    · exact Or.inl c
+    · exact Or.inr (h.1 n l)
+
+/-- `once`: a function stays that's no constant of the module, or that's listed all the same. -/
+def stays (n : N) : Prop := n ∈ m.functions ∧ (n ∈ m.consts → n ∈ m.extra)
+
+/-- **So those stay that Lean's import comes to beside the constants,** each of which another module's name can take (spec 015 FR73). -/
+theorem stays_if_listed (h : m.GoesBy) (n : N) : m.stays n ↔ n ∈ m.extra := by
+  constructor
+  · rintro ⟨f, c⟩
+    rcases h.2 n f with l | k
+    · exact l
+    · exact c k
+  · exact fun l => ⟨h.1 n l, fun _ => l⟩
+
+namespace Controls
+
+/-- What a file had to say until Jan 2, 2027: that what's listed are the functions that are no constants. -/
+def WentBy (m : Listed N) : Prop := ∀ n, n ∈ m.extra ↔ n ∈ m.functions ∧ n ∉ m.consts
+
+/-- `f`, 0, and its `match`'s splitter, 1, a constant and a function that Lean lists. -/
+def split : Listed Nat := ⟨[0, 1], [0, 1], [1]⟩
+
+theorem not_as_lean_writes_it : split.GoesBy ∧ ¬WentBy split :=
+  ⟨by unfold GoesBy; decide, fun h => ((h 1).1 (by decide)).2 (by decide)⟩
+
+/-- A function that nothing lists, and that's no constant: an import that took it for the module's would find a name that Lean's doesn't. -/
+theorem another_name_without_the_list : ∃ m : Listed Nat, ¬m.GoesBy ∧ ∃ n, n ∈ m.found ∧ n ∉ m.leans :=
+  ⟨⟨[], [0], []⟩, by unfold GoesBy; decide, 0, by decide, by decide⟩
+
+end Controls
+
+end Listed
+
 end NamesOfOwnFiles
 
 #print axioms NamesOfOwnFiles.Run.has_room
@@ -880,3 +952,7 @@ end NamesOfOwnFiles
 #print axioms NamesOfOwnFiles.Import.shared_same
 #print axioms NamesOfOwnFiles.Import.several_told
 #print axioms NamesOfOwnFiles.Import.two_are_told
+#print axioms NamesOfOwnFiles.Listed.same_names
+#print axioms NamesOfOwnFiles.Listed.stays_if_listed
+#print axioms NamesOfOwnFiles.Listed.Controls.not_as_lean_writes_it
+#print axioms NamesOfOwnFiles.Listed.Controls.another_name_without_the_list

@@ -1106,12 +1106,11 @@ impl Whole {
         let (pack, its) = self.held.as_ref()?;
         let levels = crate::env::module_data::levels_of(&self.module, is_module);
         let main = crate::env::module_data::main_module(&self.module)?;
-        let functions = match (main.is_module(), levels[0]) {
-            (false, _) => Functions::Others,
-            (true, Some(level)) if self.module.ir_parts().is_empty() => {
-                Functions::Listed(its.parts[0].get(usize::from(level))?.extra)
-            }
-            (true, _) => Functions::All,
+        let listed = || Some(its.parts[0].get(usize::from(levels[0]?))?.extra);
+        let functions = match (main.is_module(), self.module.ir_parts().is_empty()) {
+            (false, _) => Functions::Others(listed()?),
+            (true, true) => Functions::Listed(listed()?),
+            (true, false) => Functions::All,
         };
         Some(crate::env::pack_read::by_name::Module {
             name: number(&self.name),

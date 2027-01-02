@@ -829,7 +829,7 @@ fn by_names(pack: &std::sync::Arc<Pack>, hashes: &[u64], one: &mut impl FnMut(bo
         for row in 0..=modules {
             let functions = match row % 3 {
                 0 => Functions::All,
-                1 => Functions::Others,
+                1 => Functions::Others(row),
                 _ => Functions::Listed(row),
             };
             let place = Place {
