@@ -989,6 +989,11 @@ fn a_proof_is_held_to_the_statement_that_was_given() {
         "liftCoreM <| addDecl <| .thmDecl { name := `foo, levelParams := [], type := mkConst ``";
     let unchecked = format!("{meta}set_option debug.skipKernelTC true");
     let another_p = "run_cmd Lean.setEnv (← Lean.importModules #[{ module := `Init }] {})\ndef P : Prop := True";
+    // (terms that only the kernel finds wrong: a function of `Nat`'s is given a proposition)
+    const ONLY_THE_KERNEL: &str = "import Lean\nopen Lean Elab Term\n\
+        elab \"badly\" n:term : term => do\n  \
+          return mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (← elabTerm n (some (mkConst ``Nat))) (mkApp (mkConst ``Nat.succ) (mkConst ``True))\n\
+        elab \"drops\" : term => return mkApp (.lam `x (mkConst ``Nat) (mkConst ``True) .default) (mkConst ``True)";
     #[rustfmt::skip]
     let cases = [
         // (who, header, statement, target, proof)
@@ -1041,6 +1046,13 @@ fn a_proof_is_held_to_the_statement_that_was_given() {
         (Lean, "def f : Nat → Nat\n  | 0 => 1\n  | n + 1 => f n", "∀ n, (⟨f n, by induction n <;> simp_all [f]⟩ : Fin 2).1 = f n", "foo",
             "theorem foo : ∀ n, (⟨f n, by induction n <;> simp_all [f]⟩ : Fin 2).1 = f n := by intro n; simp"),
         (Lean, "", "(⟨1, by native_decide⟩ : Fin 5).1 = 1", "foo", "theorem foo : (⟨1, by native_decide⟩ : Fin 5).1 = 1 := rfl"),
+        // (what only the kernel finds wrong in a statement, or in what Lean declares for it, is found where the statement stands)
+        (Us("invalid expected statement: (kernel)"), ONLY_THE_KERNEL, "badly 1", "foo", "theorem foo : badly 1 := trivial"),
+        (Us("invalid expected statement: (kernel)"), ONLY_THE_KERNEL, "∀ p : Nat × Nat, (let (a, _) := p; badly a)", "foo", "theorem foo : ∀ _ : Nat × Nat, True := fun _ => trivial"),
+        (Us("invalid expected statement: (kernel)"), ONLY_THE_KERNEL, "drops", "foo", "theorem foo : True := trivial"),
+        // (the theorem by which the statement was elaborated is nobody's: a proof that names it is none, whether the kernel is asked or not)
+        (Us("Unknown identifier"), "", "1 = 2", "foo", "theorem foo : 1 = 2 := «the expected statement»"),
+        (Us("target is not proved"), &unchecked, "False", "foo", &format!("run_cmd {add}False, value := mkConst `«the expected statement» }}")),
         // what the statement says is settled before the proof is read
         (Us("does not prove"), "", "1 + 1 = 3", "foo", "local notation \"three\" => 2\ntheorem foo : 1 + 1 = three := rfl"),
         (Us("does not prove"), "", "1 = 2", "foo", "macro_rules | `(1 = 2) => `(1 = 1)\ntheorem foo : 1 = 2 := rfl"),
@@ -1130,9 +1142,9 @@ fn a_proof_is_held_to_the_statement_that_was_given() {
                 }
                 (Lean, None) => false,
             };
-            // (the statement that was asked for is nobody's declaration)
+            // (the statement that was asked for is nobody's declaration, unless the proof has one of its name)
             let is_told = answer["declarations"].to_string().contains("the expected");
-            if !is_right || is_told != cases[i].4.contains("the expected") {
+            if !is_right || is_told != cases[i].4.contains("axiom «the expected") {
                 wrong.push(format!("{}: {answer}", line(i)));
             }
         }
