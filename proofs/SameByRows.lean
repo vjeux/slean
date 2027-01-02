@@ -4,10 +4,12 @@ import Std.Data.String.ToNat
 # Whether two terms are the same, by the rows that they're made of (`slean-pages/src/same.rs`, spec 011 FR32, spec 017 FR83)
 
 An import asks of each name that two modules have whether both say the same type: `Expr.eqv` of the two, by which all counts but the names and the infos of binders. Asked of the
-objects, that would have the pages of both made (spec 017 FR83), and nobody else reads most of them. `Two::exprs` asks it of the rows of the files instead.
+objects, that would have the pages of both made (spec 017 FR83), and nobody else reads most of them. `Two::exprs` asks it of the rows of the files instead. So it is with the copies of functions that modules have
+(spec 017 FR101), of which two can be made for one call.
 
 * `yes_is_right`, `no_is_right`: where it says yes, the two terms are the same in that way, and where it says no they aren't. So the import goes on as if it had asked the objects.
 * `it_ends`: it comes to an end, for any two rows of any two files, whatever is in them.
+* `outline_same`: two terms of which something else is seen at the first look aren't the same. So of thousands of them only a few need be compared.
 
 It says neither where both have metadata at one place, nor where a row can't be read: then the objects are asked, as before.
 
@@ -40,6 +42,9 @@ That's right only in the end, when none is left: `closed_is_right`.
 | whose rows are asked, and where they say nothing | `engines/slean-pages/src/region.rs` `same` | `8e829080` |
 | the row of an object | `engines/slean-pages/src/region.rs` `Region::expr_at` | `7728a69c` |
 | who asks, and asks the objects where the rows say nothing | `engines/slean-olean-abi/src/import.rs` `subsumes` | `af52b73f` |
+| the same, of two copies of functions | `ports/slean-tables/src/copies.rs` `Copied::has_key_of` | `49e18c3d` |
+| `outline`, of whatever it's read of | `ports/slean-tables/src/copies.rs` `outline` | `2648fc3d` |
+| the same: of a row, or of the object where there's none | `ports/slean-tables/src/copies.rs` `outline_of` | `f10a3f12` |
 | `Eqv`, of the objects | `engines/slean-olean-abi/src/import.rs` `Eqv::eq` | `be8b74e7` |
 | `constant` | `engines/slean-pack/src/terms.rs` `TermTables::constant` | `0cbcea14` |
 | the same, of the row of an object | `engines/slean-pages/src/region.rs` `Region::constant_at` | `94d976bc` |
@@ -446,6 +451,33 @@ theorem Eqv.refl : ∀ t : Expr I M, Eqv t t
   | .let_ _ t v b _ => ⟨refl t, refl v, refl b, rfl⟩
   | .mdata _ e => ⟨rfl, refl e⟩
   | .proj _ _ e => ⟨rfl, rfl, refl e⟩
+
+/-! ## What's seen of a term without going through it
+
+The copies of functions that an import has are found by their keys (`proofs/CopiesByTheirKeys.lean`), and only those are compared with the one that's asked for that look like it: that have as many functions, definitions and
+applications around the constant that stands there in the end, in the same order, and that constant. -/
+
+/-- `outline`. `mix`: any way to put two numbers into one; `hash`: a name's. -/
+def outline (mix : Nat → Nat → Nat) (hash : Name → Nat) : Expr I M → (seen : Nat) → Nat
+  | .lam _ _ _ b, seen => outline mix hash b (mix seen 1)
+  | .pi _ _ _ b, seen => outline mix hash b (mix seen 2)
+  | .let_ _ _ _ b _, seen => outline mix hash b (mix seen 3)
+  | .app f _, seen => outline mix hash f (mix seen 4)
+  | .mdata _ e, seen => outline mix hash e (mix seen 5)
+  | .proj _ _ e, seen => outline mix hash e (mix seen 6)
+  | .const n _, seen => mix seen (hash n)
+  | _, seen => seen
+
+/-- **Theorem.** Terms that are the same look the same. -/
+theorem outline_same (mix : Nat → Nat → Nat) (hash : Name → Nat) {t u : Expr I M} (h : Eqv t u) (seen : Nat) : outline mix hash t seen = outline mix hash u seen := by
+  induction t generalizing u seen with
+  | bvar | fvar | mvar | sort | nat | text => cases u <;> first | exact False.elim h | rfl
+  | const => cases u <;> first | exact False.elim h | exact h.1 ▸ rfl
+  | app _ _ i _ => cases u <;> first | exact False.elim h | exact i h.1 _
+  | lam _ _ _ _ _ i | pi _ _ _ _ _ i => cases u <;> first | exact False.elim h | exact i h.2 _
+  | let_ _ _ _ _ _ _ _ i => cases u <;> first | exact False.elim h | exact i h.2.2.1 _
+  | mdata _ _ i => cases u <;> first | exact False.elim h | exact i h.2 _
+  | proj _ _ _ i => cases u <;> first | exact False.elim h | exact i h.2.2 _
 
 /-! ## What's said is right -/
 
@@ -1223,6 +1255,7 @@ end SameByRows
 #print axioms SameByRows.yes_is_right
 #print axioms SameByRows.no_is_right
 #print axioms SameByRows.it_ends
+#print axioms SameByRows.outline_same
 #print axioms SameByRows.levelsLoop_right
 #print axioms SameByRows.names_right
 #print axioms SameByRows.type_is_right

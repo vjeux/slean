@@ -143,6 +143,113 @@ elab "a_monad_that_keeps_the_auxiliary_number" : command => do logInfo m!"{(← 
 -- reads: an auxiliary number
 a_monad_that_keeps_the_auxiliary_number
 
+/-! The same by way of something else: a structure of the program's own, a pair, a name made by hand. -/
+
+structure Mine where
+  p : Name
+  n : Nat
+@[noinline, nospecialize] def Mine.gen (m : Mine) : NameGenerator := { namePrefix := m.p, idx := m.n }
+elab "by_a_structure " n:num : command => modify fun s => { s with ngen := (Mine.mk s.ngen.namePrefix n.getNat).gen }
+-- reads: a number
+by_a_structure 31000
+
+elab "by_a_structure_in_its_cell " n:num : command => do
+  let m ← IO.mkRef (Mine.mk `foo n.getNat)
+  let p := (← get).ngen.namePrefix
+  m.modify fun m => { m with p }
+  let m ← m.get
+  modify fun s => { s with ngen := m.gen }
+-- reads: a number
+by_a_structure_in_its_cell 32000
+
+@[noinline, nospecialize] def withTheNumberOf (m : Name × String) (n : Nat) : Name × Nat := (m.1, n)
+elab "by_a_pair_that_gets_its_number_later " n:num : command => do
+  let (p, i) := withTheNumberOf ((← get).ngen.namePrefix, "later") n.getNat
+  modify fun s => { s with ngen := { namePrefix := p, idx := i } }
+-- reads: a number
+by_a_pair_that_gets_its_number_later 32500
+
+structure MineAuxiliary where
+  p : Name
+  n : Nat
+  ps : List Nat
+@[noinline, nospecialize] def MineAuxiliary.gen (m : MineAuxiliary) : DeclNameGenerator := { namePrefix := m.p, idx := m.n, parentIdxs := m.ps }
+elab "auxiliary_by_a_structure " n:num : command => modify fun s => { s with auxDeclNGen := (MineAuxiliary.mk s.auxDeclNGen.namePrefix n.getNat []).gen }
+-- reads: an auxiliary number
+auxiliary_by_a_structure 70
+
+unsafe def castPair (m : Name × Nat) : NameGenerator := unsafeCast m
+@[implemented_by castPair] opaque taken (m : Name × Nat) : NameGenerator
+elab "by_a_pair " n:num : command => modify fun s => { s with ngen := taken (s.ngen.namePrefix, n.getNat) }
+-- reads: a number
+by_a_pair 33000
+
+structure Larger where
+  p : Name
+  n : Nat
+  a : Nat
+  b : Nat
+unsafe def castLarger (m : Larger) : NameGenerator := unsafeCast m
+@[implemented_by castLarger] opaque takenLarger (m : Larger) : NameGenerator
+elab "by_a_larger_structure " n:num : command => do
+  let g := (← get).ngen
+  modify fun s => { s with ngen := takenLarger ⟨g.namePrefix, n.getNat, 1, 2⟩ }
+  modify fun s => { s with ngen := { namePrefix := g.namePrefix, idx := g.idx } }
+-- reads: a number
+by_a_larger_structure 33500
+
+elab "leaves_a_larger_structure " n:num : command => modify fun s => { s with ngen := takenLarger ⟨s.ngen.namePrefix, n.getNat, 1, 2⟩ }
+-- reads: a number
+leaves_a_larger_structure 33700
+
+elab "by_a_name_s_prefix " n:num : command => do
+  let a ← liftCoreM mkFreshId
+  modify fun s => { s with ngen := (Mine.mk a.getPrefix n.getNat).gen }
+-- reads: a number
+by_a_name_s_prefix 34000
+
+elab "a_pair_of_others" : command => do logInfo m!"{(← pure (`foo, 3) : Name × Nat)}"
+-- reads: no number
+a_pair_of_others
+
+inductive T | a | b | c (p : Name) (n : Nat) (h : UInt64)
+@[noinline] def toT (g : DeclNameGenerator) : T := .c g.namePrefix g.idx 0
+@[noinline] def T.n : T → Nat | .c _ n _ => n | _ => 0
+elab "like_a_name" : command => do logInfo m!"{(toT (← get).auxDeclNGen).n}"
+-- reads: an auxiliary number
+like_a_name
+
+@[noinline] def asOther (g : DeclNameGenerator) : NameGenerator := ⟨g.namePrefix, g.idx⟩
+@[noinline] def idxOf (g : NameGenerator) : Nat := g.idx
+elab "as_the_other_kind" : command => do logInfo m!"{idxOf (asOther (← get).auxDeclNGen)}"
+-- reads: an auxiliary number
+as_the_other_kind
+
+elab "a_name_by_hand" : command => do let g := (← get).auxDeclNGen; logInfo m!"{(Name.num g.namePrefix g.idx).toString}"
+-- reads: an auxiliary number
+a_name_by_hand
+
+elab "compares_a_name_by_hand" : command => do let g := (← get).auxDeclNGen; logInfo m!"{(Name.num g.namePrefix g.idx) == (Name.num g.namePrefix 3)}"
+-- reads: an auxiliary number
+compares_a_name_by_hand
+
+elab "declares_one_by_hand" : command => do
+  let g := (← get).auxDeclNGen
+  modify fun s => { s with auxDeclNGen := { g with idx := g.idx + 1 } }
+  liftCoreM <| addDecl <| .defnDecl { name := Name.num g.namePrefix g.idx, levelParams := [], type := .const ``Nat [], value := .lit (.natVal 1), hints := .abbrev, safety := .safe }
+-- reads: an auxiliary number
+declares_one_by_hand
+
+inductive U | a | b | c (p : Nat) (t : Array (Std.DHashMap.Internal.AssocList Name (fun _ => Nat))) (h : UInt64)
+@[noinline] def toU (m : Std.HashMap Name Nat) : U := .c 0 m.inner.inner.buckets 0
+@[noinline] def U.keys : U → List Name | .c _ t _ => t.toList.flatMap fun b => b.toList.map (·.1) | _ => []
+elab "a_table_moved" : command => liftCoreM do
+  let mut m : Std.HashMap Name Nat := {}
+  for i in [0:6] do m := m.insert (← mkFreshId) i
+  logInfo m!"{((toU m).keys.map fun k => m[k]!).head!}"
+-- reads: a number
+a_table_moved
+
 /-! What else of a command's state says what the commands above did: the quotation contexts that are taken. Nobody knows by what these are others. -/
 
 elab "contexts" : command => do logInfo m!"{(← get).usedQuotCtxts.toList.length}"

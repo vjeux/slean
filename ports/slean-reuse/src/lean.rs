@@ -367,13 +367,17 @@ pub fn changes(
     // (An async declaration takes a child generator, so a new or removed theorem moves the later ones'
     // `_proof_` indices.)
     let [fresh, scope, aux] = [0, 1, 2].map(|i| !same(was.names[i], now.names[i]));
-    match (&was.linter_states, &now.linter_states) {
-        (None, None) => {}
-        (Some(a), Some(b)) if same(a, b) => {}
-        _ => return Err("linter states changed".into()),
-    }
+    // (linters that are still at work may hand on anything: nobody waits for them, and those below that are handed it run again)
+    let handed = match (was.linter_states, now.linter_states) {
+        (Some(a), Some(b)) if !a.as_obj().ptr_eq(b.as_obj()) => {
+            let both = a.try_get().zip(b.try_get());
+            !both.is_some_and(|(a, b)| same(a.as_obj(), b.as_obj()))
+        }
+        (a, b) => a.is_some() != b.is_some(),
+    };
     let mut changed = Changed {
         foreign: slean_base::natives::foreign_code(),
+        handed,
         moved,
         numbers: super::fast::Numbers { fresh, aux },
         given_back: false,

@@ -16,7 +16,8 @@ pub const USAGE: &str = "  commands-check [--slean BIN] [--jobs N] [--verbose] [
       --kinds takes some; with --mistakes those of `mutant-fuzz`), and each version is built twice, with what the last build
       has kept of the module's commands, and from nothing. Fails for each whose files, messages or exit code are
       others, and not those of a run either that has nothing of them and its linters in the commands' order. Says how many commands ran again, and how long both took. Or the same over the versions that a scenario of `incr-check`
-      or `lsp-replay` has, tests/incr-edits and tests/lsp-edits. One whose name has the TEXT of --exclude is
+      or `lsp-replay` has, tests/incr-edits and tests/lsp-edits. One that has the line
+      `-- commands-check: none is built anew` fails where a build has to begin anew, too. One whose name has the TEXT of --exclude is
       left out. BIN defaults to target/slean-toolchain/bin/lean,
       and what differs is kept below target/commands-check, or --out DIR.
 ";
@@ -38,6 +39,8 @@ struct Case {
     versions: Vec<[String; 3]>,
     /// Whether it's a project's, all of whose modules are built.
     is_built: bool,
+    /// Whether a build of it that has to begin anew counts as wrong: its text says so ([`NEVER_ANEW`]).
+    never_anew: bool,
 }
 
 /// How often a version is built once more, at most, to find a run that says what the build did that was given its commands: a proof that needs just about as many heartbeats as it may take is found one time
@@ -58,6 +61,9 @@ struct Left {
     files: BTreeMap<String, Vec<u8>>,
     ms: u128,
 }
+
+/// The line of a scenario whose builds give commands back each time: one that begins anew says the same, and takes as long as one from nothing.
+const NEVER_ANEW: &str = "-- commands-check: none is built anew";
 
 /// A version of a module, built both ways.
 struct Version {
@@ -296,6 +302,7 @@ fn of_scenario(path: &Path) -> Result<Case, String> {
         modules: Vec::new(),
         versions: Vec::new(),
         is_built: false,
+        never_anew: text.lines().any(|line| line == NEVER_ANEW),
     };
     // (a text that begins without a marker is the first version)
     let mut into: Option<bool> = Some(false);
@@ -529,6 +536,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 modules: Vec::new(),
                 versions: of_module(Path::new(project), name, &edits)?,
                 is_built: true,
+                never_anew: false,
             });
         }
     }
@@ -584,6 +592,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             if let Some(why) = &v.anew {
                 anew += 1;
+                wrong += usize::from(case.never_anew);
                 println!("{name}: built anew behind {}: {}: {why}", v.kind, v.edit);
             }
             if let Some(why) = &v.otherwise {

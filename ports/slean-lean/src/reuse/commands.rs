@@ -4,9 +4,10 @@
 use super::beside::{GivenBack, Turn};
 use super::lints::Lints;
 use crate::server::server::references::found::Found;
-use lean_obj::{LArray, Obj};
+use lean_obj::{LArray, Obj, Shared};
 use lean_types::Task;
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
+use lean_types::init::system::promise::Promise;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::elab::info_tree::types::InfoTree;
@@ -30,6 +31,8 @@ pub struct Given {
     pub refs: InfoTree,
     /// How many tasks of code quality entries it adds to those of the commands above, which go from state to state here (from Lean 4.36 on each command has its own).
     pub adds: usize,
+    /// What its stateful linters hand on, which `state` has: resolved with that of the command where this one runs after all.
+    pub hands_on: Option<Shared<Promise<LArray<Obj>>>>,
 }
 
 /// What runs beside the commands below one that's given back, for what it says.

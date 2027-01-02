@@ -128,8 +128,8 @@ def Junk.words (j : Junk) (n : Nat) : Words := ⟨n, j.word⟩
 
 @[simp] theorem Junk.length_bytes (j : Junk) (n : Nat) : (j.bytes n).length = n := by simp [Junk.bytes]
 
-/-- How much of all its rows' the front says that this piece has: only of the strings (1) and of the lists of levels (3). -/
-def Opened.its (f : Opened) (t ordinal : Nat) : Out (Option Nat) := if t = 1 ∨ t = 3 then do
+/-- How much of all its rows' the front says that this piece has: only of the strings (1), of the lists of levels (3) and of the values (8). -/
+def Opened.its (f : Opened) (t ordinal : Nat) : Out (Option Nat) := if t = 1 ∨ t = 3 ∨ t = 8 then do
     let next ← idx (f.begins t) (ordinal + 1)
     let this ← idx (f.begins t) ordinal
     ok (some (← sub next this))
@@ -166,7 +166,7 @@ def Opened.ask (f : Opened) (j : Junk) (c : Checks) (t id : Nat) : Out Row :=
     let w ← exprWork b a.rows (j.bytes (← exprSize b a.rows))
     ok (.expr (← exprRow b w id a.place c))
   | .values => do
-    let w ← valueWork b a.rows f.shapes (j.words (← valueSize b a.rows))
+    let w ← valueWork b a.rows f.shapes (← of (← f.its t a.ordinal)) (j.words (← valueSize b a.rows))
     let r ← valueRow b f.shapes w a.place
     ok (.value r.shape.kind r.shape.tag r.scalars (← earlierAll id (← refsAll b w r id)))
   | .consts => do

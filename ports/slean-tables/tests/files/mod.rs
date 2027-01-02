@@ -1,6 +1,6 @@
-//! What the tests of files' tables share: an import's entries, and when all that ended sessions left is freed.
+//! What the tests of files' tables share: an import's entries, and the end of a session.
 
-use lean_obj::session::{Session, SessionLocal};
+use lean_obj::session::{Session, on_session_end};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeKind;
@@ -8,7 +8,7 @@ use lean_types::lean::meta::discr_tree::types::{Key, KeyApi};
 use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi, Instances, InstancesApi};
 use lean_types::lean::scoped_env_extension::{Entry, EntryApi};
 use lean_types::prelude::*;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use slean_base::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 // Lean's library isn't linked: `==` of terms needs this symbol for metadata, which no term here has.
 #[unsafe(no_mangle)]
@@ -29,30 +29,19 @@ pub fn entries(n: usize) -> LArray<LArray<Entry<Obj>>> {
     LArray::from_vec(vec![module])
 }
 
-static GONE: AtomicUsize = AtomicUsize::new(0);
+/// What was freed of sessions that ended, by their ids.
+static FREED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
-struct Last;
-
-impl Default for Last {
-    fn default() -> Last {
-        Last
-    }
+fn freed() -> MutexGuard<'static, Vec<u64>> {
+    FREED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl Drop for Last {
-    fn drop(&mut self) {
-        GONE.fetch_add(1, Ordering::SeqCst);
-    }
-}
-
-/// Waits until what all sessions left that ended before is freed: one thread does it, the first to end first.
-pub fn all_is_freed() {
-    static LAST: SessionLocal<Last> = SessionLocal::new();
-    let before = GONE.load(Ordering::SeqCst);
-    let s = Session::new();
-    s.run(|| LAST.with(|_| ())).ok().expect("it ran");
+/// The session `s` ends, and all that it left is freed. (Any of slean's threads may do that, and what another session left that ended later may be gone before: so who waits has to say for which one.)
+pub fn ends(s: Arc<Session>) {
+    on_session_end(|id| freed().extend(id));
+    let id = s.id();
     drop(s);
-    while GONE.load(Ordering::SeqCst) == before {
+    while !freed().contains(&id) {
         std::thread::yield_now();
     }
 }

@@ -45,3 +45,4 @@ release 1.29.0
 release 1.30.0
 2026-12-31 a module that main built that day can hold a theorem that Lean's kernel refuses
 release 1.31.0
+2027-01-01 the front says how much room the objects of its values take

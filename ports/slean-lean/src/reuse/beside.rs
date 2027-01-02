@@ -4,6 +4,7 @@
 use super::commands::Entries;
 use super::lints::Lints;
 use crate::elab::command::head_scope;
+use crate::elab::command_linters::prev_linter_states_task;
 use crate::elab::language::lean::main::{
     Elaboration, PARSE_CMD_DESC, Reports, do_elab, dynamic_leaf, elab_and_report, empty_snapshot,
     new_promise, promise_result, resolve, snapshot,
@@ -17,6 +18,7 @@ use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::LeanProcessingContext;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, CommandResultSnapshot};
 use lean_types::prelude::*;
+use slean_init::system::init::system::promise::result_d;
 
 /// spec 043 FR21: what a command of an earlier version of the file left when its linters were about to start
 /// (moved onto this one's text), and its recording.
@@ -36,24 +38,17 @@ pub struct GivenBack {
 pub(crate) fn beside(
     mut to: Reports,
     mut e: Elaboration,
-    how: super::commands::Beside,
-    (left, refs, adds): (
-        &lean_types::lean::elab::command::State,
-        lean_types::lean::elab::info_tree::types::InfoTree,
-        usize,
-    ),
+    given: super::commands::Given,
     ctx: &LeanProcessingContext,
 ) -> Vec<lean_types::Task<Entries>> {
     use super::commands::Beside;
-    to.entries = (0..adds).map(|_| new_promise()).collect();
-    let entries = to.entries.iter().map(|its| {
-        use crate::elab::command_linters::promise_result_d;
-        promise_result_d(its, LArray::new())
-    });
+    to.entries = (0..given.adds).map(|_| new_promise()).collect();
+    let entries = (to.entries.iter()).map(|its| result_d(its, LArray::new()));
     let entries = entries.collect();
-    let (given, lints, turn) = match how {
+    let (refs, hands_on) = (given.refs, given.hands_on);
+    let (given, lints, turn) = match given.beside {
         Beside::Nothing => {
-            to.nothing(left.clone(), refs);
+            to.nothing(given.state, refs);
             return entries;
         }
         Beside::Linters(given, lints, turn) => (given, lints, turn),
@@ -63,7 +58,7 @@ pub(crate) fn beside(
             e.lints = Some(lints);
             let act = Closure::from_fn_with(e.into_captures(&to, ctx), 1, move |caps, _| {
                 let (to, e, ctx) = Elaboration::of_captures(caps);
-                elaborates(&to, e, &ctx, in_order);
+                elaborates(&to, e, &ctx, in_order, hands_on.as_ref());
                 Obj::boxed(0)
             });
             let task = as_a_task(act);
@@ -84,7 +79,7 @@ pub(crate) fn beside(
         let is_silent = given.is_some_and(|given| lints_in_silence(&e, given, lints, &ctx));
         Obj::boxed(is_silent.into())
     });
-    let in_order = turn.is_some();
+    let in_order = turn.as_ref().is_some_and(|turn| turn.in_order);
     let (after, stays) = turn.map_or((None, None), |turn| (turn.after, Some(turn.stays)));
     let ends = Closure::from_fn_with(its, 2, move |caps, args| {
         let (to, mut e, ctx) = Elaboration::of_captures(caps);
@@ -95,7 +90,7 @@ pub(crate) fn beside(
             (true, Some(given), Some(refs)) => to.nothing(given.state, refs),
             _ => {
                 super::commands::speaks(&e.stx);
-                elaborates(&to, e, &ctx, in_order);
+                elaborates(&to, e, &ctx, in_order, hands_on.as_ref());
             }
         }
         Obj::boxed(0)
@@ -120,16 +115,25 @@ pub(crate) fn beside(
     entries
 }
 
-/// spec 043 FR39: a command that's given back, some of whose linters had used a reference cell that a linter writes: whether that holds what they had found there is known once those above it are through.
+/// spec 043 FR39: a command that's given back, some of whose linters had used a reference cell that a linter writes, or what the stateful ones of the command before had left: whether that's what they had
+/// found there is known once those above it are through.
 pub struct Turn {
+    /// Whether those of the commands below that use a cell wait for it.
+    pub in_order: bool,
     /// The task that those above it are, if they aren't through.
     pub after: Option<Shared<lean_types::Task<Obj>>>,
     /// Asked then: whether each of these cells holds what it held; and if so, the linters needn't run, and what they had left there is put there.
     pub stays: Box<dyn Fn() -> bool + Send + Sync>,
 }
 
-/// The command `e` is elaborated, for what it says. `in_order`: whoever comes after its linters waits for this.
-fn elaborates(to: &Reports, e: Elaboration, ctx: &LeanProcessingContext, in_order: bool) {
+/// The command `e` is elaborated, for what it says. `in_order`: whoever comes after its linters waits for this. `hands_on` gets what its stateful linters leave.
+fn elaborates(
+    to: &Reports,
+    e: Elaboration,
+    ctx: &LeanProcessingContext,
+    in_order: bool,
+    hands_on: Option<&Shared<Promise<LArray<Obj>>>>,
+) {
     let above = e.before.code_quality_entry_tasks().len();
     let left = elab_and_report(to, e, ctx);
     // (the command does what it did, and adds as many)
@@ -145,6 +149,21 @@ fn elaborates(to: &Reports, e: Elaboration, ctx: &LeanProcessingContext, in_orde
         lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
             has.into_obj(),
             lean_obj::retype(its.clone()),
+            Nat::small(0),
+            true,
+        );
+    }
+    if let Some(to) = hands_on {
+        let its = prev_linter_states_task(left.prev_linter_states());
+        let to = vec![to.get().clone().into_obj()];
+        let gets = Closure::from_fn_with(to, 2, |to, mut its| {
+            let to = Promise::<Obj>::cast_ref(&to[0]);
+            lean_types::externs::init::system::promise::resolve(its.swap_remove(0), to);
+            Obj::boxed(0)
+        });
+        let _ = lean_types::externs::init::system::io::base_io_map_task::<LArray<Obj>, Obj>(
+            gets.into_obj(),
+            its,
             Nat::small(0),
             true,
         );

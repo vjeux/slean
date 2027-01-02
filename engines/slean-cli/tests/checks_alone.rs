@@ -528,6 +528,99 @@ theorem down (n : Nat) : Acc (\u{b7} < \u{b7}) n := Nat.lt_wfRel.wf.apply n
 noncomputable def byProof (n : Nat) : Nat := (down n).rec fun _ _ _ => 0
 ";
 
+/// spec 015 FR36, spec 033 FR2: the code of an import's function is found once for all files of a process that begin with it. Each of these gets the answer
+/// that official Lean gives, and the one that it gets alone, whether it's the first to ask for a function, others have, or a file before it has something of
+/// its own by that name: tactics, a linter and a macro of the import's that run, and names that are the import's in one file and the file's own in the next.
+#[test]
+fn what_others_have_found_changes_no_answer() {
+    let toolchain = slean_test_env::slean_toolchain().unwrap();
+    let dir = Dir::new("found-once");
+    std::fs::write(dir.0.join("Functions.lean"), FUNCTIONS).unwrap();
+    let mut lean = Command::new(slean_test_env::stock_toolchain().unwrap().join("bin/lean"));
+    lean.args(["-o", "Functions.olean", "Functions.lean"]);
+    let built = lean.current_dir(&dir.0).output().unwrap();
+    assert!(built.status.success(), "{built:?}");
+    let own = [
+        "theorem x : 1 + 1 = 2 := by closes",
+        "theorem x : 1 + 1 = 3 := by closes",
+        "theorem x : twice! 2 = 4 := rfl",
+        "theorem x : twice! 2 = 5 := rfl",
+        "theorem marked : True := trivial",
+        "theorem x : True := by says; trivial",
+        "theorem x : True := by says; says; trivial",
+        "set_option linter.marks false in\ntheorem marked : True := trivial",
+        "theorem x (n : Nat) : n + 0 = n := by closes",
+        "def closes := 1\ntheorem x : closes = 1 := by closes",
+        "def word := \"mine\"\ntheorem x : True := by says; trivial",
+        "def Functions.word := \"mine\"\ntheorem x : True := by says; trivial",
+        "namespace Functions\ntheorem x : word = \"the import's\" := rfl",
+        "theorem x : True := by counts; trivial",
+    ];
+    let file = |(i, code): (usize, &&str)| (format!("f{i}"), format!("import Functions\n{code}\n"));
+    let files: Vec<(String, String)> = own.iter().enumerate().map(file).collect();
+    assert_eq!(says_what_lean_says(&dir, &toolchain, &files, 11), 1);
+    let alone: Vec<Value> = of_each(&files, |f| {
+        let mut lean = slean_tool(&toolchain, "lean");
+        lean.env("LEAN_PATH", &dir.0).args(["check", "--jobs", "1"]);
+        untimed(answers_of(lean, std::slice::from_ref(f)).0.remove(0))
+    });
+    for jobs in ["1", "16"] {
+        let log = dir.0.join(format!("log{jobs}"));
+        let order: Vec<usize> = (0..200).map(|i| i * 5 % files.len()).collect();
+        let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
+        let mut lean = slean_tool(&toolchain, "lean");
+        let logs = format!("codes-for-all={}", log.display());
+        lean.env("LEAN_PATH", &dir.0).env("SLEAN_LOG", logs);
+        lean.args(["check", "--jobs", jobs]);
+        let (got, processes) = answers_of(lean, &batch);
+        for (&i, answer) in order.iter().zip(got) {
+            assert_eq!(untimed(answer), alone[i], "{:?}, {jobs} jobs", files[i]);
+        }
+        assert_eq!(processes, 1);
+        // (or this would show nothing: what the files' linter and tactics need is found in some file, and only there)
+        let said = std::fs::read_to_string(&log).unwrap();
+        for f in [
+            "Functions.closes",
+            "Functions.says",
+            "Functions.marks._lam_0",
+        ] {
+            let its = said.lines().filter(|l| l.ends_with(&format!(": {f}")));
+            assert_eq!(its.count(), 1, "{f}, {jobs} jobs: {said:.2000}");
+        }
+    }
+}
+
+/// What those files import.
+const FUNCTIONS: &str = r#"import Lean
+open Lean Meta Elab Command Tactic
+namespace Functions
+/-- What `says` says. -/
+def word := "the import's"
+def closes (g : MVarId) : MetaM Unit := do
+  unless ← isDefEq (← g.getType).appArg! (← g.getType).appFn!.appArg! do throwError "it isn't closed: {← g.getType}"
+  g.refl
+def says : TacticM Unit := do
+  logInfo m!"{word}, {(← getMainGoal).name.isAnonymous}"
+def marks : Linter where
+  run stx := do
+    unless ← getBoolOption `linter.marks true do return
+    for n in stx.topDown do
+      if n.isIdent && n.getId == `marked then logWarningAt n "this is marked"
+end Functions
+register_option linter.marks : Bool := { defValue := true }
+initialize addLinter Functions.marks
+elab "closes" : tactic => do Functions.closes (← getMainGoal); replaceMainGoal []
+elab "says" : tactic => Functions.says
+/-- How many heartbeats its own work takes, as far as that is the import's code. -/
+elab "counts" : tactic => do
+  let before ← IO.getNumHeartbeats
+  let mut names := #[]
+  for i in [0:100] do names := names.push (Name.mkNum `n i)
+  let took := (← IO.getNumHeartbeats) - before
+  logInfo m!"{names.size}, {decide (took < 100000)}"
+macro "twice! " n:term:max : term => `(($n + $n))
+"#;
+
 /// spec 015 FR129, spec 044 FR62: a tactic's options that a file gives as literals (`Lean.Meta.evalExpr'`) are no code of its own, so it's checked beside others; and what the tactic gets is what it gets
 /// in official Lean. Others leave: where the object isn't one of the type that the tactic takes it for (by a `sorry`, an axiom, a `@[csimp]`), where the type has values that are more than their shape (a number with a
 /// bound, a name with its hash, a function), where the file has declared it, and in a file with `module`, where the tactic can mean another type by the name.

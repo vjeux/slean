@@ -110,7 +110,7 @@ and matching stock Lean v4.36.0.
 | `MEDIUM_MAX` | `engines/slean-rt-core/src/alloc.rs` `MEDIUM_MAX` | `9bd675da` |
 | `NBINS` | `engines/slean-rt-core/src/alloc.rs` `NBINS` | `d2361e13` |
 | `wholePages` | `engines/slean-rt-core/src/alloc.rs` `whole_pages` | `5c3e8915` |
-| `Taken` | `engines/slean-rt-core/src/alloc.rs` `give_back` | `595833da` |
+| `Taken`. (What's split before is asked for with a page of the system's that lies in the same range.) | `engines/slean-rt-core/src/alloc.rs` `give_back` | `5548bab9` |
 
    ### C++20 / Rust Weak-Memory Ordering & ABA Audit (`75cce172b`)
    1. **Single-variable coherence (`Page::thread_free`):** Eliminating `remote_busy`, `in_remote`,

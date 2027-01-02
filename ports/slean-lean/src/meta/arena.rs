@@ -1301,8 +1301,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
-    fn leave_mctx_depth(&mut self) {
-        simp_native::leave_mctx_depth(self);
+    fn leave_mctx_depth(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        simp_native::leave_mctx_depth(chk);
     }
 
     fn question_lctx(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::Lctx {

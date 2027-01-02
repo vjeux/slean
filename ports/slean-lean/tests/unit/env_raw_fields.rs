@@ -102,13 +102,13 @@ fn structures() -> Vec<Obj> {
             of_a_command.push(array(&[task()]));
             a::<State>(&of_a_command)
         },
-        // (with a tree of names, the quotation contexts)
-        a::<State>(&[
-            number(0),
-            number(0),
-            number(0),
-            made(0, &[number(1), name(), number(0), number(1), number(1)], 0),
-        ]),
+        // (with a tree of names, the quotation contexts, and with what its linters hand on)
+        a::<State>(&{
+            let contexts = made(0, &[number(1), name(), number(0), number(1), number(1)], 0);
+            let mut its = vec![number(0); 12];
+            (its[3], its[11]) = (contexts, some(task()));
+            its
+        }),
         // (`Name.num`)
         made(2, &[name(), number(9)], 8),
     ]
@@ -190,7 +190,7 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         .into_iter()
         .flat_map(watched)
         .collect();
-    assert_eq!(all.len(), 45);
+    assert_eq!(all.len(), 46);
     // Where something is made, and nothing noted: all that every process is told of but `extensions` and `exts?`.
     let noted = |of: (u8, usize), field| {
         let its = |(_, i, s, _): &&(u32, u32, Shape, _)| {

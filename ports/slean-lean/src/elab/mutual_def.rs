@@ -18,6 +18,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_init::system::init::system::promise::result_d;
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -1734,31 +1735,6 @@ pub fn get_body_term_q(
     LOption::some(body)
 }
 
-/// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).
-pub(crate) fn promise_result_d<T: Value>(
-    promise: &lean_types::init::system::promise::Promise<T>,
-    dflt: T,
-) -> lean_types::Task<T> {
-    // the map runs on the task's thread: the default is shared
-    let dflt = lean_obj::Shared::new(dflt);
-    let f = Closure::from_fn(2, move |args| {
-        let r = LOption::<T>::from_obj(args.into_iter().next().expect("the promise result"));
-        let v = match r.get() {
-            Some(v) => v.clone(),
-            None => dflt.get().clone(),
-        };
-        // a `BaseIO` closure returns its value directly (no `EST.Out`: `BaseIO` cannot fail)
-        v.into_obj()
-    });
-    let t = lean_types::externs::init::system::promise::result_q(promise);
-    lean_types::externs::init::system::io::base_io_map_task::<LOption<T>, T>(
-        f.into_obj(),
-        t,
-        Nat::from_u64(0),
-        true,
-    )
-}
-
 /// `elabHeaders.mkTacTask body tacPromise`: a snapshot task over the tactic promise when the body
 /// is a `by` block (incremental tactics); otherwise the promise resolved to a dummy.
 #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.elabHeaders.mkTacTask", boxed, red_arg(x0, x1 borrowed, x6 borrowed, void), red_arg_boxed)]
@@ -1804,7 +1780,7 @@ pub fn mk_tac_task(
                     let dflt = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
                         .get()
                         .clone();
-                    let task = promise_result_d(tac_promise, dflt);
+                    let task = result_d(tac_promise, dflt);
                     let snap = SnapshotTask::mk(stx_q, range, cancel_tk, task);
                     return Ok(Prod::new(LOption::some(e), LOption::some(snap)));
                 }
@@ -2047,7 +2023,7 @@ fn elab_headers_core(
                 } else {
                     LOption::none()
                 },
-                promise_result_d(&body_promise, LOption::none()),
+                result_d(&body_promise, LOption::none()),
             );
             let log = crate::env::core_m_ops::get_and_empty_message_log(m.inner_mut().inner_mut())?;
             let diagnostics = crate::elab::language::basic::of_message_log(log);
@@ -2592,7 +2568,7 @@ pub fn command_elab_mutual_def(
             let cancel_tk = m.ctx().cancel_tk_q().clone();
             let stx_q = LOption::some(d.clone());
             let range = crate::elab::language::basic::default_reporting_range(&stx_q);
-            let task = promise_result_d(header_promise, LOption::none());
+            let task = result_d(header_promise, LOption::none());
             defs.push(DefParsed::mk(
                 full_header_ref,
                 SnapshotTask::mk(stx_q, range, cancel_tk, task),
@@ -3969,7 +3945,7 @@ pub fn elab_mutual_def_elab_async(
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
             .get()
             .clone();
-    let lazy = promise_result_d(&info_promise, dflt_tree);
+    let lazy = result_d(&info_promise, dflt_tree);
     let hole = info_hole.clone();
     m.inner_mut().inner_mut().state().update(move |s| {
         use lean_types::lean::core_m::StateApi as CoreStateApi;

@@ -77,33 +77,33 @@ pub extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean
 
 /// The big-integer `Int` of a value outside the scalar range (slean's big numbers, another crate's):
 /// no time here needs one.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "lean_big_int64_to_int$slean")]
 pub extern "C-unwind" fn lean_big_int64_to_int(n: i64) -> *mut lean_object {
     panic!("no big Int expected here: {n}")
 }
 
 /// The big-number `Nat` of a value outside the scalar range (slean's big numbers, another crate's):
 /// no clock or count here needs one.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "lean_big_uint64_to_nat$slean")]
 pub extern "C-unwind" fn lean_big_uint64_to_nat(n: u64) -> *mut lean_object {
     panic!("no big Nat expected here: {n}")
 }
 
 /// A big-number `Nat` as a `UInt64` (another crate's): none is made here.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "lean_uint64_of_big_nat$slean")]
 pub extern "C-unwind" fn lean_uint64_of_big_nat(_: *mut lean_object) -> u64 {
     panic!("no big Nat expected here")
 }
 
 /// Two strings of one size compared bytewise (slean-rt-std's, another crate's).
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "lean_string_eq_cold$slean")]
 pub extern "C-unwind" fn lean_string_eq_cold(a: *mut lean_object, b: *mut lean_object) -> bool {
     // SAFETY: two live strings (borrowed), read within their sizes.
     unsafe { lean_string_bytes(a) == lean_string_bytes(b) }
 }
 
 /// Big-number `Nat` equality (another crate's): no big `Nat` is made here.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "lean_nat_big_eq$slean")]
 pub extern "C-unwind" fn lean_nat_big_eq(_: *mut lean_object, _: *mut lean_object) -> bool {
     panic!("no big Nat expected here")
 }

@@ -442,6 +442,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each module: what its run asked its imports, and how much; and in `lake build`, whether it stays though one below it changed, or why it runs again (spec 043 FR34).",
     ),
     e(
+        "codes-for-all",
+        "In `slean check`, each function of an import whose code a file found for all files that begin with it, once (spec 015 FR36): `found for all files: <function>`. What was found before the first file isn't here",
+    ),
+    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend. And where something that an import may evaluate can't be read ahead of it (spec 015 FR128).",
     ),

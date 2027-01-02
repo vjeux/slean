@@ -1,2 +1,8 @@
-before	92f8f45c6bbf6e53f5cdb52f725a5a320367bff2
-engines/slean-oracle/src/corpora/growth.rs	KNOWN	fe26db29af3b	meant: the two files of "writes to a state" are right on this version as well since `a7a694c371`, so nothing is known to be wrong, as on `main`
+before	cc1ef32263f7ac649fd8f123f320b85e6925f4b0
+ports/slean-lean/src/elab/command_linters.rs	run_linters_async_of	c712c51f5511	meant: `promise.resultD` is one function in slean-init since `main`'s edf501506c; both of this version's tasks of entries stay
+ports/slean-lean/src/elab/command_linters.rs	run_stateful_linters_async	a6b6bb246feb	meant: `promise.resultD` is one function in slean-init since `main`'s edf501506c
+ports/slean-lean/src/elab/command_linters.rs	run_stateful_linters_async	a6b6bb246feb	meant: `promise.resultD` is one function in slean-init since `main`'s edf501506c
+ports/slean-lean/src/env/module_data.rs	set_imported_ir_entries_in	52a8a938ee6b	meant: an array that a file makes when somebody reads it isn't read there (`main`'s 6c823ddb17, spec 017 FR72)
+ports/slean-lean/src/reuse/beside.rs	beside	808ef8f1bd26	meant: `beside` gets the whole `Given`, as on `main`; this version's number of entries that the command adds is a field of it
+ports/slean-lean/src/reuse/beside.rs	beside	462fa70d73a4	meant: `beside` gets the whole `Given`, as on `main`; this version's number of entries that the command adds is a field of it
+ports/slean-lean/src/reuse/commands.rs	-	064af55aede8	meant: what linters hand on is a promise in `Given` since `main`'s b7195d7485; this version's entries use `LArray` there, too

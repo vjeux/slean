@@ -1,9 +1,10 @@
 /-!
 # Pages of a pack's objects that are made when they're first read (spec 017 FR83)
 
-An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules. Each of these points into
+An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules, or some of these, whichever it likes (a constant that somebody asks for by its name has all of them but a theorem's proof and an opaque constant's value, `slean-pages/src/left.rs`). Each of those that it leaves points into
 a range of addresses where nothing is yet: a library's, or a module's own, for each of thousands of modules. Whoever reads
-there first gets that page made, of the pack's rows. This file proves that no program can tell, in two halves that meet at one sentence: *the range
+there first gets that page made, of the pack's rows. In a process with native code, which reads objects without telling anybody (spec 017 FR72), what the modules' extensions have lies there, too: constructors, arrays and
+numbers, which the pack has as values. This file proves that no program can tell, in two halves that meet at one sentence: *the range
 is memory whose bytes are what they have to be from the opening of the pack on, and never change.*
 
 **The pages** (`Step`, `Run`). Any number of threads and processes, in any order of their steps. A page is any bytes at all here.
@@ -32,7 +33,7 @@ is memory whose bytes are what they have to be from the opening of the pack on, 
 * `one_maker`: two imports that make each row's object by one function make the same objects, but for which is which.
 * `same_as_today`: whatever a program does where these terms lie in the range, it can do with an import as well that makes everything at once. One
   thing is asked for: there `ptrEq` may say of one imported object that it's two. (A name in a constant's type and the constant's own name are two in
-  the range's import, and so are a type and the same term in an extension's entry.)
+  the range's import, and so are a type and the same term in an extension's entry, or a term that was made with one constant and is left for later in another one.)
 
 **Who asks whether two things are one object, and what a "no" costs.** Gone through on Dec 25, 2026: the 437 places of `ptr_eq` in slean's code, those
 that compare or keep an address, and Lean's own `ptrEq` and `isSameExpr`. A "no" leads
@@ -110,13 +111,17 @@ order, so somebody else can read one page of a range while another one is still 
 * **And it's the function by which the import makes its objects** (`Objects.Fits`, by `Objects.one_maker`): which constructor a row is, its fields in
   their order, its word and its byte are said by one Rust function for both, `slean_term::objects`, which can't look into a field. What's
   written twice is how that's put down in memory: a constructor (`Out::object` beside `Obj::of_ctor`), a text, a number from 2^63 on, which cell
-  of a list comes next. That the two agree there isn't proved: `every_kind_of_term_is_leans` compares both with the file that official Lean
-  writes, on every kind of row and at its edges. (One thing differs: a text's header says the size 1 on a page, as in a file, and 0 in the heap.
+  of a list comes next; and a value (`Making::put_value`), whose header and whose references in their order the row has. That the two agree there isn't proved: `every_kind_of_term_is_leans` compares both with the file that official Lean
+  writes, on every kind of row and at its edges, and `what_extensions_have_is_leans_where_native_code_runs` what the extensions of Lean's own modules have. (One thing differs: a text's header says the size 1 on a page, as in a file, and 0 in the heap.
   Nobody reads that of a text, whose size is worked out from its length.)
-* **Only what's reached from a constant's `type`, its `value` or a rule's `rhs` has an address in the range** (`Region::term`), and that of a text or of a number leaves in no other way than
-  on a page: that's `Given`.
+* **Only what's reached from a constant's `type`, its `value` or a rule's `rhs` has an address in the range** (`Region::term`), and, in a process with native code, from an extension's array of entries, one entry or the name of
+  a constant (`Region::reference`). Where the handler answers for texts nobody is given one's address by itself: a text, and a number that has an object of its own in the mirror, leave in no other way than on a page:
+  that's `Given`.
+* **Of a pack's values only these have a place in the range that are constructors' objects, arrays or numbers** (`Values::are_plain`). A pack that has any other one, a thunk or an array of bytes, has all of them made at the
+  import: a cell would be written into, and an array of bytes be given to the system.
 * **Nothing goes over all objects without a reason to read these.** The constant that has such a term is marked as never counted without a look at the
-  term (`Obj::mark_persistent_over_late`), and whoever marks later what holds it stops there. A walk that comes to the term all the same makes its
+  term (`Obj::mark_persistent_over_late`), and whoever marks later what holds it stops there. Where the runtime comes to an address in the range as it marks or gives up what an object holds, it knows by the address alone
+  that the count there is 0 (`is_late`), which `Counts.zero` says it leaves as it is: so it reads nothing. So it is with one more reference (`Obj::clone_unread`). A walk that comes to the term all the same makes its
   pages, and finds what the import would have made: that costs time and changes nothing.
 * **A place in the range is an address of nobody else's**: all ranges are parts of one reservation, wherever the system gives it, each is taken once (`Memory::take`), and `is_late`
   goes by where that is. An address there that no region has is nobody's: whoever reads at it by mistake isn't answered.
@@ -131,7 +136,7 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `0d1d7d71` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `4f150205` |
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `f90fa858` |
 | `Step.faults`, `refused`, `strays`, `returns`; `State.told` | `engines/slean-pages/src/region.rs` `read` | `c7663de9` |
 | `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `58820434` |
@@ -160,18 +165,21 @@ order, so somebody else can read one page of a range while another one is still 
 | `Start.may`: both places are of one file, and nobody can read at the one | `engines/slean-os/src/late/bytes.rs` `mapped_twice` | `e738f851` |
 | what of a range lies in which file | `engines/slean-os/src/late/bytes.rs` `in_pieces` | `9aaaf480` |
 | no step: what was written stays | `engines/slean-os/src/late/bytes.rs` `Mapped::rests` | `20cfbedb` |
-| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `953d769e` |
+| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `50c6efd4` |
 | `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `09e0397a` |
-| the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `7677edb7` |
+| the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `e059e71d` |
 | the same: which rows lie there | `engines/slean-pages/src/make.rs` `Rows::rows_at` | `ec2f09da` |
 | the mirror's numbers: `Layout.mirrored` | `engines/slean-pages/src/make.rs` `Rows::numbers` | `5b9e0bb6` |
 | the same: their bytes | `engines/slean-pages/src/make.rs` `Rows::make_numbers` | `e70331cf` |
-| `makes`: `World.texts` | `engines/slean-pages/src/make.rs` `Rows::beside` | `b00fde64` |
+| `makes`: `World.texts` | `engines/slean-pages/src/make.rs` `Rows::beside` | `1338a211` |
 | `makes`: what it leaves in the table | `engines/slean-pages/src/make.rs` `Making::word` | `9bee626e` |
 | the same, of a level | `engines/slean-pages/src/make.rs` `Making::level_word` | `9abfac0a` |
 | the same, of a list of levels | `engines/slean-pages/src/make.rs` `Making::levels_words` | `090588d4` |
 | the same: a large number's lowest digits | `engines/slean-pack/src/terms.rs` `TermTables::lowest_digit` | `de4fda60` |
-| `Known.Step`: `right` | `engines/slean-pages/src/make.rs` `Making::name_hash` | `55d42fc1` |
+| `Known.Step`: `right` | `engines/slean-pages/src/make.rs` `Making::name_hash` | `a9af47f9` |
+| the same, for whoever asks for a word without a page | `engines/slean-pages/src/region.rs` `Region::worked_out` | `a9ddac72` |
+| the same: an expression's | `engines/slean-pages/src/region.rs` `Region::expr_hash` | `2899473c` |
+| the same: a name's | `engines/slean-pages/src/region.rs` `Region::name_hash` | `5250f793` |
 | `Known.Step.puts`, `Known.Step.says` | `engines/slean-pages/src/known.rs` `Known::put` | `93d4e94f` |
 | `Known.Good` | `engines/slean-pages/src/known.rs` `Known::get` | `10963628` |
 | `World.right`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `0cdaf61e` |
@@ -180,17 +188,27 @@ order, so somebody else can read one page of a range while another one is still 
 | `Objects.late`, `Objects.today`: `made`; `Known.Step`: `right` | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
 | `Objects.late`: how a constructor is put down | `engines/slean-pages/src/make.rs` `Out::object` | `de4e4d1e` |
 | `Objects.today`: how a constructor is put down | `engines/lean-obj/src/obj.rs` `Obj::of_ctor` | `989e5c12` |
-| `Layout.fixed`, `Layout.up`, `Layout.start` | `engines/slean-pages/src/plan.rs` `Plan::of` | `1ec3d5b7` |
+| `Layout.fixed`, `Layout.up`, `Layout.start` | `engines/slean-pages/src/plan.rs` `Plan::of` | `8cbff213` |
 | `Layout.strings` | `engines/slean-pages/src/plan.rs` `string_at` | `5d7abb0c` |
 | `Layout.strings`: `h` | `engines/slean-pages/src/cuts.rs` `Cuts::new` | `5c4262d6` |
 | the same, whatever is in the file: `begins_go_up` and `row_is_between` of `proofs/rows-of-a-file` | `engines/slean-pack/src/terms.rs` `TermTables::string_begins` | `c062f428` |
 | the same of the lists of levels | `engines/slean-pack/src/terms.rs` `TermTables::level_list_begins` | `c9e516b3` |
+| `Layout.values` | `engines/slean-pages/src/plan.rs` `Plan::value` | `1c627dba` |
+| the same, whatever is in the file: `begins_go_up` and `row_is_between` of `proofs/rows-of-a-file` | `engines/slean-pack/src/raw.rs` `Values::begins` | `49041c2c` |
+| which packs' values lie there | `engines/slean-pack/src/raw.rs` `Values::are_plain` | `230f937d` |
 | `Layout.written`: `rows` | `engines/slean-pages/src/plan.rs` `Plan::strings_in` | `dcead3dc` |
+| the same of the values | `engines/slean-pages/src/make.rs` `Rows::values_at` | `0c364b0e` |
 | the same: the last one that begins at a place or before it | `engines/slean-pages/src/cuts.rs` `Cuts::holding` | `96a93a72` |
 | the same | `engines/slean-pages/src/cuts.rs` `last_but` | `9d2e1917` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
+| `Objects.late`, of a value | `engines/slean-pages/src/make.rs` `Making::put_value` | `fcfab2e7` |
+| the same: its references that lie there | `engines/slean-pages/src/make.rs` `references_in` | `049e958c` |
+| the same: whose addresses these are | `engines/slean-pages/src/make.rs` `Rows::reference` | `55d48f16` |
 | what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `4dd5a0fe` |
+| what has an address: what a value refers to, where native code runs | `engines/slean-pages/src/region.rs` `Region::reference` | `72361a81` |
+| which row an address is, without a page: for a snapshot, which says what it refers to by the pack's rows | `engines/slean-pages/src/region.rs` `Region::row_at` | `1e33f192` |
+| one region for each pack, whoever asks first: `Step.opensPack` once | `engines/slean-pages/src/opened.rs` `the_one_of` | `5061bd6b` |
 | our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `b870a4f5` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
 | our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |
@@ -203,16 +221,18 @@ order, so somebody else can read one page of a range while another one is still 
 | `Objects.counts` `inc`, `dec`: nothing, if it's 0 | `engines/slean-ir/src/jit/mod.rs` `count_of` | `6291f1f9` |
 | `Objects.counts` `dec` | `engines/slean-rt-core/src/lean_inline.rs` `lean_dec_ref` | `bf34eb21` |
 | `Objects.counts` `dec`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_dec_ref_cold` | `18dc366b` |
-| `Objects.counts` `dec`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `dec_todo` | `a6786184` |
+| `Objects.counts` `dec`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `dec_todo` | `c943ea10` |
 | `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_one_less` | `592b679d` |
 | `Objects.counts` `dec` | `engines/slean-ir/src/jit/mod.rs` `emit_dec` | `6259c8f1` |
 | `Objects.unstuck` | `engines/slean-rt-core/src/lean_inline.rs` `lean_is_unstuck_mt` | `3c201712` |
 | `Objects.unshared` | `engines/slean-rt-core/src/object.rs` `is_unshared` | `fb817f99` |
-| `Objects.counts` `persistent`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `bd75d4e1` |
+| `Objects.counts` `persistent`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `mark_kept` | `9ef91da1` |
 | `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `freeze_count` | `72001217` |
-| `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `lean_mark_persistent_node` | `8cb46963` |
-| `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `be11078d` |
+| `Objects.counts` `persistent` | `engines/slean-rt-core/src/object.rs` `lean_mark_persistent_node` | `9298977a` |
+| `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `cff0e8bd` |
 | `Counts.does`: what comes on the list | `engines/slean-rt-core/src/object.rs` `push_children` | `ccf4e6ce` |
+| `Counts.zero`: one more reference, of which nothing is read | `engines/lean-obj/src/obj.rs` `Obj::clone_unread` | `37d29114` |
+| the same: that it's never freed | `engines/lean-obj/src/threads.rs` `Persistent::of` | `c5ed94eb` |
 | `Step.own`, `Step.write` | `engines/lean-obj/src/obj.rs` `Obj::make_mut` | `f9d87f6c` |
 | a constant's count is 0 from the start: no mark goes on to its terms | `engines/lean-obj/src/obj.rs` `Obj::mark_persistent_over_late` | `214a2f2b` |
 -/
@@ -1792,6 +1812,29 @@ def strings (page : Nat) (hp : 0 < page) (n : Nat) (begins : Nat → Nat) (h : �
           subst this; exact Nat.le_refl _
     have := up n hi
     simp only [words]; omega
+
+/-- The values, one right behind the other, each as long as its object is: so many words of 8 bytes do all before the `i`-th one take (`Values::begins`; `proofs/rows-of-a-file` says that they only go up, `begins_go_up`, and that each has as
+many as its object takes, `row_is_between`). -/
+def values (n : Nat) (begins : Nat → Nat) (h : ∀ i, begins i ≤ begins (i + 1)) : Stretch where
+  begin := 8
+  n := n
+  at_ i := 8 * begins i
+  len i := 8 * (begins (i + 1) - begins i)
+  long := 8 * begins n
+  pos := by decide
+  next i _ := by have := h i; omega
+  last i hi := by
+    have := h i
+    have up : ∀ j, i + 1 ≤ j → begins (i + 1) ≤ begins j := fun j hj => by
+      induction j with
+      | zero => omega
+      | succ j ih =>
+        rcases Nat.lt_or_ge i j with l | l
+        · exact Nat.le_trans (ih l) (h j)
+        · have : i = j := by omega
+          subst this; exact Nat.le_refl _
+    have := up n hi
+    omega
 
 /-- With 32 bytes for a string instead of 48 two of them would overlap. -/
 example : ¬ 32 * 0 + words 0 + (32 + 8 + 1) ≤ 32 * 1 + words 8 := by decide

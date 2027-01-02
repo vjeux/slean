@@ -10,6 +10,8 @@ What has to hold, for every size, every threshold and every size of a page:
 * `asked_of_an_arena`: from an arena at most an eighth more. `asked_with_pages_of_its_own`: with pages of its own a block is made of whole huge pages, glibc's own words among them, and has less than one more
   than it needs.
 * `whole_pages_are_its_own`: what the system is told of begins and ends with a page, and has no byte that isn't the block's.
+* `needed_whole`, `partly_needed`: on Linux a block lies on huge pages where it needs them whole, and on small ones from there to the end of its last page: of these it needs less than one huge page. (A page at either end can have
+  somebody else's bytes. What the system is told there changes no byte.) Their `h` is `large_needs_more_than_one`, and `enough` is `asked_is_enough`.
 * Two controls: rounded down a block would lack room (`Controls.rounded_down_is_too_short`), and with the pages that a block only has a part of somebody else's bytes would be told of
   (`Controls.other_pages_are_others`).
 
@@ -23,8 +25,10 @@ Not here: that `madvise` does what its page says, and that nobody uses a block t
 | `asked`, with glibc and above 32 KiB, or the size itself | `engines/slean-rt-core/src/alloc.rs` `asked_of_c` | `3ba27975` |
 | `from_`, `to_` | `engines/slean-os/src/large_blocks.rs` `whole_pages` | `511686d7` |
 | `whole_pages_are_its_own`: macOS is told that they're free | `engines/slean-os/src/large_blocks.rs` `goes` | `cc568e3a` |
-| the same: that they're in use | `engines/slean-os/src/large_blocks.rs` `comes` | `e007ea64` |
-| its `h`: a large block is longer than a huge page | `engines/slean-os/src/large_blocks.rs` `is_large` | `7fa8929b` |
+| the same: that they're in use; and on Linux `needed_whole` | `engines/slean-os/src/large_blocks.rs` `comes` | `30b73e44` |
+| `rest`, `end_` | `engines/slean-os/src/large_blocks.rs` `partly_needed` | `c9a8bda8` |
+| the same pages again, before it gets another size | `engines/slean-os/src/large_blocks.rs` `gets_another_size` | `ffdb684f` |
+| its `h`, and `large`: a large block is longer than a huge page | `engines/slean-os/src/large_blocks.rs` `is_large` | `7fa8929b` |
 -/
 
 namespace LargeBlocks
@@ -125,6 +129,22 @@ theorem asked_with_pages_of_its_own (size ownPages : Nat) (its : ownPages < size
   simp only [up, hugePage, words]
   omega
 
+/-- One that's asked for with more than a huge page needs more than one itself. -/
+theorem large_needs_more_than_one (size ownPages : Nat) (h : 1024 < size) (large : hugePage < asked size ownPages) : hugePage < size := by
+  refine Nat.lt_of_not_le fun small => ?_
+  rw [asked, ite_eq_left (Or.inr small)] at large
+  obtain ⟨k, hk⟩ : ∃ k, k = (size - 1).log2 := ⟨_, rfl⟩
+  obtain ⟨j, hj⟩ : ∃ j, j = ((size - 1) >>> (k - 3)) &&& 7 := ⟨_, rfl⟩
+  have below : k < 21 := hk ▸ (Nat.log2_lt (by omega)).2 (by simp only [hugePage] at small; omega)
+  have few : j < 8 := by
+    have m : ((size - 1) >>> (k - 3)) &&& (2 ^ 3 - 1) = ((size - 1) >>> (k - 3)) % 2 ^ 3 := Nat.and_two_pow_sub_one_eq_mod _ 3
+    have : j = ((size - 1) >>> (k - 3)) % 2 ^ 3 := hj.trans m
+    omega
+  have its : binOf size = 128 + (k - 10) * 8 + j := by
+    rw [hj, hk, binOf, ite_eq_right (by omega)]
+  have all : ∀ b : Fin 216, binSize b.val ≤ hugePage := by decide +kernel
+  exact absurd (all ⟨binOf size, by omega⟩) (Nat.not_le_of_lt large)
+
 /-- No size is more than a `usize` holds. -/
 theorem asked_fits (size ownPages : Nat) (its : ownPages < size ∧ hugePage < size) (h : size < top) : asked size ownPages < top := by
   rw [asked, ite_eq_right (by omega)]
@@ -150,6 +170,34 @@ theorem whole_pages_are_its_own (p size k : Nat) (page : Nat) (hp : page = 2 ^ k
     omega
   · exact Nat.mul_le_mul_right _ (Nat.div_le_div_right (by omega))
 
+/-- Where a block of `size` bytes at `p` needs no huge page whole any more (`& !(HUGE_PAGE - 1)`). -/
+def rest (p size : Nat) : Nat := (p + size) / hugePage * hugePage
+
+/-- Where its last page ends, for the `asked` bytes that it has (`next_multiple_of`). -/
+def end_ (p asked page : Nat) : Nat := (p + asked + (page - 1)) / page * page
+
+/-- The huge pages that are asked for begin with the block's first page, and the block needs all of them but for what's before it on that. -/
+theorem needed_whole (p size k : Nat) (page : Nat) (hp : page = 2 ^ k) (h : hugePage < size) :
+    to_ p 0 page ≤ p ∧ p < rest p size ∧ rest p size ≤ p + size ∧ hugePage ∣ rest p size := by
+  have pos : 0 < page := hp ▸ Nat.two_pow_pos k
+  refine ⟨Nat.div_mul_le_self _ _, ?_, Nat.div_mul_le_self _ _, Nat.dvd_mul_left _ _⟩
+  simp only [rest, hugePage] at *
+  omega
+
+/-- What comes by small pages behind them: all up to the end of the block's last page, of which it needs less than a huge page. -/
+theorem partly_needed (p size asked k : Nat) (page : Nat) (hp : page = 2 ^ k) (enough : size ≤ asked) :
+    p + size < rest p size + hugePage ∧ rest p size ≤ end_ p asked page ∧ p + asked ≤ end_ p asked page ∧ page ∣ end_ p asked page := by
+  have pos : 0 < page := hp ▸ Nat.two_pow_pos k
+  have all : p + asked ≤ end_ p asked page := by
+    have := Nat.lt_mul_div_succ (p + asked + (page - 1)) pos
+    have e : page * ((p + asked + (page - 1)) / page + 1) = end_ p asked page + page := by
+      rw [Nat.mul_succ, Nat.mul_comm]; rfl
+    omega
+  refine ⟨?_, ?_, all, Nat.dvd_mul_left _ _⟩
+  · simp only [rest, hugePage]
+    omega
+  · exact Nat.le_trans (Nat.div_mul_le_self _ _) (Nat.le_trans (Nat.add_le_add_left enough p) all)
+
 /-- What's masked off (`& !(page - 1)`) is what's left of a division, as [`to_`] says it. -/
 theorem masked (n k : Nat) : n - (n &&& (2 ^ k - 1)) = n / 2 ^ k * 2 ^ k := by
   rw [Nat.and_two_pow_sub_one_eq_mod]
@@ -161,6 +209,9 @@ namespace Controls
 /-- Rounded down to whole huge pages a block of 3 MiB would have 2 MiB. -/
 theorem rounded_down_is_too_short : ¬3145728 ≤ (3145728 + words) / hugePage * hugePage - words := by decide
 
+/-- A table of 4 MiB at the beginning of its mapping has three huge pages, and needs two of them whole. -/
+theorem one_more_than_it_needs : (asked 4194304 2097152 + words) / hugePage = 3 ∧ rest (2097152 + 16) 4194304 = 2097152 + 2 * hugePage := by decide
+
 /-- With each page that a block has any part of, the first byte that's told of isn't its own. -/
 theorem other_pages_are_others : (16400 / 16384 * 16384 : Nat) < 16400 := by decide
 
@@ -170,9 +221,13 @@ end Controls
 #print axioms asked_of_an_arena
 #print axioms asked_with_pages_of_its_own
 #print axioms asked_fits
+#print axioms large_needs_more_than_one
 #print axioms whole_pages_are_its_own
+#print axioms needed_whole
+#print axioms partly_needed
 #print axioms masked
 #print axioms Controls.rounded_down_is_too_short
+#print axioms Controls.one_more_than_it_needs
 #print axioms Controls.other_pages_are_others
 
 end LargeBlocks

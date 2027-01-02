@@ -4,9 +4,10 @@
 //! reads is recorded in the frame of the query that spawned it (spec 031 FR88). Nothing is
 //! registered unless something records; then a task's creation costs the hook's `capture` (a
 //! thread-local check), and its runs and its end one atomic load each while no task carries a
-//! context. Whether nobody is to hear of a panic goes with a task in the same way
-//! ([`crate::panics::unheard`]).
+//! context. Whether whoever made it makes an old command's calls again goes with a task in the
+//! same way ([`crate::observe::makes_again`]).
 
+use crate::observe::Again;
 use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -30,8 +31,7 @@ static HOOKS: OnceLock<TaskContextHooks> = OnceLock::new();
 struct Context {
     /// The hooks' ([`TaskContextHooks::capture`]), or 0.
     captured: usize,
-    /// Whether nobody is to hear of a panic that it comes to.
-    is_unheard: bool,
+    again: Again,
 }
 
 /// The contexts of those tasks that have one (by the task object's address, unique while it lives).
@@ -54,7 +54,7 @@ pub(crate) fn created(task: usize) {
     let hooks = HOOKS.get();
     let its = Context {
         captured: hooks.map_or(0, |h| (h.capture)(BY_A_PROGRAM.get())),
-        is_unheard: crate::panics::is_unheard(),
+        again: crate::observe::is_made_again(),
     };
     if its == Context::default() {
         return;
@@ -112,7 +112,7 @@ fn its(task: usize) -> Context {
 /// What a task's run has of its context: gone with it ([`exit`]).
 pub(crate) struct Entered {
     captured: usize,
-    _is_heard: Option<slean_base::scoped::Set<bool>>,
+    _again: Option<slean_base::scoped::Set<Again>>,
 }
 
 /// The task's closure is about to run on this thread: installs its context; returns what
@@ -126,8 +126,8 @@ pub(crate) fn enter(task: usize) -> Entered {
     }
     Entered {
         captured: its.captured,
-        // (a task can run in the middle of other work, which may be heard where the task isn't, or the other way round)
-        _is_heard: crate::panics::as_the_work_of(its.is_unheard),
+        // (a task can run in the middle of somebody else's work)
+        _again: crate::observe::as_the_work_of(its.again),
     }
 }
 

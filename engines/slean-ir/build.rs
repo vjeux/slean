@@ -5,9 +5,9 @@ fn main() {
     // Object code (`slean-ir aot`) calls `slean_ir_throw` and `slean_ir_add_heartbeats`: the libraries that the tests load
     // find them here; and the interpreter's stub closures' code is exported as in `lean` (spec 003 FR14 test).
     let exports = [
-        ("bins", "slean_ir_throw"),
+        ("bins", "slean_ir_throw$slean"),
         ("bins", "slean_ir_add_heartbeats"),
-        ("tests", "slean_ir_throw"),
+        ("tests", "slean_ir_throw$slean"),
         ("tests", "slean_ir_add_heartbeats"),
         ("tests", "l_slean_ir_stub_*"),
         // (tests/libraries.rs: `main`, by which the program's own table of names is tried out, and a name that it hides)

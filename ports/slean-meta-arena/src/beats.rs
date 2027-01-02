@@ -292,6 +292,8 @@ pub(crate) const SYNTH_PENDING: Call = 30;
 
 /// `evalNat`: a term or an instance it looks at.
 pub(crate) const EVAL_NAT: u64 = 1;
+/// `isOffset?`: a `Nat.succ` or a sum that it takes apart, beside what `evalNat` and `matchesInstance` take.
+pub(crate) const OFFSET: u64 = 2;
 
 /// `Meta.check`: a term it visits. Lean's `checkCache` allocates for each, this walk doesn't. Lean's check of
 /// a tower of `Nat.succ` uses 30 a node, and its search for `Inhabited (Fin (succⁿ ?x))`, which checks its

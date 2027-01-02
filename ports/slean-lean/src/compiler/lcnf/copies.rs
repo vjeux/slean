@@ -3,7 +3,7 @@
 //! `match` in two ways. So calls that need two copies can have one key.
 //!
 //! A copy that's right for each call with its key stands in the table by it, as in Lean: the key can be read in one way, and what the
-//! call has given says of its types only what its values say ([`own_types`](crate::compiler::lcnf::own_types)). Any other is [`Kept`]: a
+//! call has given says of its types only what its values say ([`own_types`](crate::compiler::lcnf::own_types)). Any other is [`slean_tables::copies::Kept`]: a
 //! call takes it if both calls say the same, or if this call's own copy, which is made for that, would be the same. Of a copy that
 //! another module made there's the key and the copy itself. A call takes it if the copies that it would get for itself go beyond the
 //! values wherever that one does.
@@ -91,81 +91,6 @@ pub(crate) fn or_without<T>(
         OWN.set(Own::Copied);
     }
     done
-}
-
-/// What the table has for a copy that isn't right for each call with its key, in the place of that key: a projection, which none of
-/// Lean's keys is.
-pub(crate) struct Kept {
-    /// Lean's key.
-    pub key: Expr,
-    /// Whether it's the first with this key. That's the one that Lean makes, and the module's file has it by the key.
-    pub first: bool,
-    /// All that its call says ([`of_call`]).
-    pub call: Expr,
-    /// All that it is ([`whole`]). None if an error came before it was finished.
-    pub copy: Option<Expr>,
-}
-
-/// What a projection says by its number: that it's a [`Kept`], the first one or another, or what one is found by.
-const OTHER: usize = 0;
-const FIRST: usize = 1;
-const SOME: usize = 2;
-const BY_CALL: usize = 3;
-const BY_COPY: usize = 4;
-
-fn mark(idx: usize, e: Expr) -> Expr {
-    Expr::proj(Name::anonymous(), Nat::small(idx), e)
-}
-
-/// The table has something by this if there's a [`Kept`] with the key.
-pub(crate) fn some_with(key: &Expr) -> Expr {
-    mark(SOME, key.clone())
-}
-
-/// A [`Kept`] is found by this for a call with the same key that says the same.
-pub(crate) fn by_call(key: &Expr, call: &Expr) -> Expr {
-    mark(BY_CALL, Expr::app(call.clone(), key.clone()))
-}
-
-/// A [`Kept`] is found by this for a call with the same key whose copy would be the same.
-pub(crate) fn by_copy(key: &Expr, copy: &Expr) -> Expr {
-    mark(BY_COPY, Expr::app(copy.clone(), key.clone()))
-}
-
-impl Kept {
-    pub fn to_expr(&self) -> Expr {
-        let copy = self.copy.clone().unwrap_or_else(erased_expr);
-        let both = Expr::app(self.call.clone(), copy);
-        let idx = if self.first { FIRST } else { OTHER };
-        mark(idx, Expr::app(both, self.key.clone()))
-    }
-
-    /// `e` as one of these. None if it's a key of Lean's.
-    pub fn of(e: &Expr) -> Option<Self> {
-        let ExprView::Proj { idx, r#struct, .. } = e.view() else {
-            return None;
-        };
-        let two = |e: &Expr| match e.view() {
-            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
-            _ => unreachable!("a projection that `Kept` didn't make"),
-        };
-        let (both, key) = two(r#struct);
-        let (call, copy) = two(&both);
-        Some(Kept {
-            key,
-            first: idx.to_small() == Some(FIRST),
-            call,
-            copy: (!is_erased(&copy)).then_some(copy),
-        })
-    }
-
-    /// All that the table has it by.
-    pub fn found_by(&self) -> impl Iterator<Item = Expr> {
-        let copy = self.copy.as_ref().map(|copy| by_copy(&self.key, copy));
-        [some_with(&self.key), by_call(&self.key, &self.call)]
-            .into_iter()
-            .chain(copy)
-    }
 }
 
 /// A copy, and the types that a call gives it: as an [`Writer`] writes them, none where it gives something else.

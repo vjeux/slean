@@ -183,16 +183,19 @@ pub(crate) struct Beyond {
     pub numbers: bool,
     /// What the command says of its terms and tactics: only where the command itself runs is that there.
     pub trees: bool,
+    /// What the stateful linters of the command above handed on.
+    pub handed: bool,
 }
 
 impl Beyond {
-    fn parts(&mut self) -> [&mut bool; 5] {
+    fn parts(&mut self) -> [&mut bool; 6] {
         [
             &mut self.any,
             &mut self.bytes,
             &mut self.lines,
             &mut self.numbers,
             &mut self.trees,
+            &mut self.handed,
         ]
     }
 }
@@ -205,6 +208,8 @@ pub(crate) struct Stand {
     pub scope: Shared<Nat>,
     pub aux: Shared<DeclNameGenerator>,
     pub scopes: Scoped,
+    /// What the stateful linters of the commands above hand on, where that's data alone; `First` where none has left anything. (Known once they've ended: [`crate::given`].)
+    pub states: Content,
 }
 
 /// A state's scopes, told by digests: of what they are, with how deep a command may go and whether its info trees are kept, and of the bytes and the lines at which the syntax in them stands (`variable` binders, `attribute` instances), which
@@ -233,6 +238,7 @@ impl Stand {
                 let are = digest(&[&its.are[..], depth.as_bytes(), &told].concat());
                 Scoped { are, ..its }
             },
+            states: Content::Untold,
         }
     }
 
@@ -262,11 +268,13 @@ impl Stand {
             scope: Shared::new(on(self.scope.get(), found.scope.get(), left.scope.get())?),
             aux: Shared::new(aux.clone().with_idx(aux_at)),
             scopes: self.scopes,
+            states: Content::Untold,
         })
     }
 
     fn to_obj(&self, known: &mut Known) -> Obj {
         let Scoped { are, bytes, lines } = self.scopes;
+        let [is_known, states] = self.states.to_obj();
         list([
             self.fresh.get().clone().into_obj(),
             self.scope.get().clone().into_obj(),
@@ -274,6 +282,8 @@ impl Stand {
             known.digest(are),
             known.digest(bytes),
             known.digest(lines),
+            is_known,
+            states,
         ])
     }
 
@@ -288,6 +298,7 @@ impl Stand {
                 bytes: its.digest()?,
                 lines: its.digest()?,
             },
+            states: Content::from_words(&mut its)?,
         })
     }
 }
