@@ -35,12 +35,54 @@ fn read_down_there(low: usize, left: usize, at: usize) -> u8 {
     std::hint::black_box(read_down_there(low, left, at)) + some[3]
 }
 
+/// `f`, on a thread that C code starts: its stack is as the system makes it, and nobody has asked for anything there. (Rust's standard library has Windows keep 20 KiB at the end of each thread's that it starts.)
+fn on_a_thread_of_cs(f: impl FnOnce() -> u8 + Send + 'static) -> u8 {
+    #[cfg(unix)]
+    return std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(f)
+        .unwrap()
+        .join()
+        .unwrap();
+    #[cfg(windows)]
+    {
+        use core::ffi::c_void;
+        use windows_sys::Win32::System::Threading::{
+            CreateThread, GetExitCodeThread, INFINITE, STACK_SIZE_PARAM_IS_A_RESERVATION,
+            WaitForSingleObject,
+        };
+        type Work = Box<dyn FnOnce() -> u8 + Send>;
+        unsafe extern "system" fn runs(work: *mut c_void) -> u32 {
+            // SAFETY: the box that the caller gave it, which it forgot.
+            u32::from(unsafe { Box::from_raw(work.cast::<Work>()) }())
+        }
+        let work: Work = Box::new(f);
+        let work = Box::into_raw(Box::new(work)).cast::<c_void>();
+        let (none, mut its) = (core::ptr::null(), 0);
+        // SAFETY: a function of that type, with what it takes; and the thread's own handle.
+        unsafe {
+            let how = STACK_SIZE_PARAM_IS_A_RESERVATION;
+            let thread = CreateThread(none, 1 << 20, Some(runs), work, how, core::ptr::null_mut());
+            assert!(!thread.is_null());
+            WaitForSingleObject(thread, INFINITE);
+            assert_ne!(GetExitCodeThread(thread, &mut its), 0);
+        }
+        u8::try_from(its).unwrap()
+    }
+}
+
 /// spec 017 FR83: whoever reads what isn't there yet finds it there, however little is left of his stack: a signal's handler has a stack of its own. On Windows it runs on the thread's: where it has no room
-/// there any more the stack has run over, and the program says so, with nothing left half done.
+/// there any more the stack has run over, and the program says so, with nothing left half done. A thread that C code has started is none of slean's: nothing is set aside there for a handler, and nothing is kept
+/// at the end of its stack, so it finds what it reads with less than slean's own threads have left at their end.
 #[test]
 fn what_is_read_at_a_stacks_end_is_there_or_the_stack_has_run_over() {
     if let Some(left) = std::env::var_os(WHICH) {
-        let left: usize = left.to_str().unwrap().parse().unwrap();
+        let left = left.to_str().unwrap();
+        let (left, is_sleans) = match left.strip_suffix(" of C's") {
+            Some(left) => (left, false),
+            None => (left, true),
+        };
+        let left: usize = left.parse().unwrap();
         slean_rt_core::stack_overflow::initialize_stack_overflow();
         let room = late::room().expect("addresses");
         let (bytes, mut parts) = late::Bytes::of(room);
@@ -49,28 +91,46 @@ fn what_is_read_at_a_stacks_end_is_there_or_the_stack_has_run_over() {
             read: makes,
             all_now: || (),
         });
-        let reads = std::thread::Builder::new()
-            .stack_size(1 << 20)
-            .spawn(move || {
-                let _signal_stack = slean_os::SignalStack::new();
-                let (low, _) = slean_os::stack().expect("its stack");
-                read_down_there(low, left, room.at)
-            });
-        println!("read: {}", reads.unwrap().join().unwrap());
+        let reads = move || {
+            let _signal_stack = is_sleans.then(slean_os::SignalStack::new);
+            #[cfg(windows)]
+            {
+                let kept = slean_os::kept_at_the_stacks_end();
+                assert!(
+                    if is_sleans {
+                        kept >= 64 << 10
+                    } else {
+                        kept == 0
+                    },
+                    "{kept}"
+                );
+            }
+            let (low, _) = slean_os::stack().expect("its stack");
+            read_down_there(low, left, room.at)
+        };
+        let its = match is_sleans {
+            true => {
+                let thread = std::thread::Builder::new().stack_size(1 << 20);
+                thread.spawn(reads).unwrap().join().unwrap()
+            }
+            false => on_a_thread_of_cs(reads),
+        };
+        println!("read: {its}");
         return;
     }
     // (the third is what code of Lean's leaves free, which looks at how much there is)
     let margin = slean_base::stack::MARGIN;
     for (left, is_there) in [
-        (500_000, true),
-        (160_000, true),
-        (margin, true),
-        (90_000, cfg!(unix)),
+        ("500000", true),
+        ("160000", true),
+        (&margin.to_string(), true),
+        ("90000", cfg!(unix)),
+        ("60000 of C's", true),
     ] {
         let mut program = Command::new(std::env::current_exe().unwrap());
         let test = "what_is_read_at_a_stacks_end_is_there_or_the_stack_has_run_over";
         program.args(["--exact", test, "--nocapture"]);
-        let out = program.env(WHICH, left.to_string()).output();
+        let out = program.env(WHICH, left).output();
         let out = out.expect("it starts");
         let (said, err) = (
             String::from_utf8_lossy(&out.stdout),
