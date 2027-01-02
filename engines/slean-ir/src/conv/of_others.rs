@@ -3,6 +3,7 @@
 //! along, as a function of the object's own that has a name of its own ([`name_here`]), and so does what that one calls. What can't come, no code is taken that calls it.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use super::closure_spec::{MAX_COPIES, MAX_INSTRS, count};
@@ -11,6 +12,8 @@ use crate::code::{FxMap, FxSet};
 use crate::jit::{JitEnv, runtime_computes};
 use crate::name::Name;
 use crate::native::At;
+use crate::opt::judged::Judged;
+use crate::opt::own;
 use crate::types::*;
 
 /// What a function of another module's that an object has is called there. It ends in `_boxed` exactly when `f` does, as a copy's name does ([`super::closure_spec`]).
@@ -22,6 +25,17 @@ fn name_here(f: &Name) -> Name {
 }
 
 const HERE: &str = "_slean_here";
+
+/// The function `f` of another module's as the object of that one has it, before others' code comes in there: with fields taken out of its objects and slots of its arrays emptied (spec 015 FR124, FR126, FR127). So a
+/// copy of it copies nothing that it wouldn't.
+pub fn as_its_own(env: &dyn JitEnv, f: &Name) -> Option<Arc<Decl>> {
+    let given = Judged::given(env, f)?;
+    // spec 015 FR97
+    given.decl().binds_once().ok()?;
+    let sigs = |f: &Name| Some(Rc::new(own::sig(&env.signature(f)?)));
+    let taken = given.taken_out(&sigs, true).and_then(|(new, _)| new);
+    Some(taken.map_or(given, |(new, _)| new).decl().clone())
+}
 
 /// The functions of other modules that an object can have.
 pub struct OfOthers<'a> {
@@ -51,6 +65,7 @@ impl<'a> OfOthers<'a> {
             let all = self.with_what_it_needs(f);
             let comes = all.is_some();
             for d in all.into_iter().flatten() {
+                let d = as_its_own(self.env, d.name()).unwrap_or(d);
                 let mut new = self.as_here(&d);
                 new.rename(name_here(d.name()));
                 let name = new.name().clone();

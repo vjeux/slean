@@ -3680,6 +3680,52 @@ def main (args : List String) : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 046 FR7: a copy for a known closure changes a row of an array in the row's place, as the function does that it's a copy of: one of the module's own, one of an import's, and one that comes along with that.
+/// Lean's own code finds each row shared.
+#[test]
+fn a_copy_copies_nothing_that_its_function_does_not() {
+    let other = r#"@[noinline] def changed (why : String) (a : Array (Array Nat)) (i x : Nat) : Array (Array Nat) :=
+  if h : i < a.size then a.set i ((dbgTraceIfShared why a[i]).push x) else a
+@[noinline, nospecialize] def along (f : Nat → Nat) (why : String) : Nat → Array (Array Nat) → Array (Array Nat)
+  | 0, a => a
+  | i + 1, a => along f why i (changed why a i (f i))
+@[noinline, nospecialize] def imports (f : Nat → Nat) (why : String) : Nat → Array (Array Nat) → Array (Array Nat)
+  | 0, a => a
+  | i + 1, a => let x := f i; imports f why i (if h : i < a.size then a.set i ((dbgTraceIfShared why a[i]).push x) else a)
+"#;
+    let main = r#"import Other
+@[noinline, nospecialize] def own (f : Nat → Nat) : Nat → Array (Array Nat) → Array (Array Nat)
+  | 0, a => a
+  | i + 1, a => let x := f i; own f i (if h : i < a.size then a.set i ((dbgTraceIfShared "own" a[i]).push x) else a)
+def rows (n : Nat) : Array (Array Nat) := #[Array.range (n + 2), Array.range n]
+def main (args : List String) : IO Unit := do
+  let k := args.length
+  IO.println s!"{own (· + 7) (k + 2) (rows k)} {imports (· + 8) "imports" (k + 2) (rows (k + 1))} {along (· + 9) "along" (k + 2) (rows (k + 2))}"
+"#;
+    let has_the_copies = |_: &str, object: &[u8]| {
+        use object::{Object, ObjectSymbol};
+        let file = object::File::parse(object).unwrap();
+        let has = |f: &str| {
+            let mut names = file.symbols().filter_map(|s| s.name().ok());
+            names.any(|s| s.contains(f) && s.contains("___slean__spec__0"))
+        };
+        let all: Vec<&str> = file.symbols().filter_map(|s| s.name().ok()).collect();
+        assert!(
+            has("l_own") && has("l_imports") && has("l_along"),
+            "{all:?}"
+        );
+    };
+    let [want, got] =
+        two_module_outcomes_and("in-place", other, main, &has_the_copies).map(Option::unwrap);
+    let says = "#[#[0, 1, 7], #[8]] #[#[0, 1, 2, 8], #[0, 9]] #[#[0, 1, 2, 3, 9], #[0, 1, 10]]\n"
+        .to_string();
+    assert_eq!((want.0, &want.1), (Some(0), &says));
+    for f in ["own", "imports", "along"] {
+        assert!(want.2.contains(f), "{}", want.2);
+    }
+    assert_eq!(got, (Some(0), says, String::new()));
+}
+
 /// spec 046 FR7: a call that hands on a known closure and whose result is returned at once stays a jump: 60 million of
 /// them run on Lean's stack of 1 GiB, which holds half as many frames of the smallest kind. (The closure was released
 /// behind the call, and the process ended with a stack overflow.) `pong` is too long to be put into `ping`.

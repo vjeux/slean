@@ -27,7 +27,7 @@ use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
 };
 use crate::code::{Code, FnId, FxSet, intern};
-use crate::conv::of_others::OfOthers;
+use crate::conv::of_others::{OfOthers, as_its_own};
 use crate::fileenv::ModuleInfo;
 use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
@@ -816,6 +816,9 @@ fn closure_specialize(
 ) {
     use crate::conv::closure_spec::{CopyNames, plan};
     let mut round: Vec<Arc<Decl>> = funcs.clone();
+    // (a copy is made of what this object has of the module's own function, as [`as_its_own`] says of another one's)
+    let now = funcs.iter().map(|d| (d.name().clone(), d.clone()));
+    let now: FxMap<Name, Arc<Decl>> = now.collect();
     let declared = |f: &Name| env.signature(f).is_some();
     let mut names = CopyNames::new(&declared);
     // (which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
@@ -836,7 +839,7 @@ fn closure_specialize(
             };
             let d = taken(f, d)?;
             match others.filter(|_| !own.contains(f)) {
-                None => Some(d),
+                None => as_its_own(env, f).or(Some(d)),
                 // (one that can't be here stays a call: how it's called is all that's known of it)
                 Some(others) => others.function(f).or_else(|| Some(Arc::new(d.as_called()))),
             }
@@ -848,7 +851,8 @@ fn closure_specialize(
                 Some(others) => others.constant(&d),
             }
         };
-        let decl = |f: &Name| overlay.get(f).cloned().or_else(|| given(f));
+        let here = |f: &Name| overlay.get(f).or_else(|| now.get(f)).cloned();
+        let decl = |f: &Name| here(f).or_else(|| given(f));
         let spec = plan(&round, &decl, &constant, &mut names);
         if spec.rewritten.is_empty() && spec.copies.is_empty() {
             break;
