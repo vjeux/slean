@@ -15,8 +15,8 @@ rule that Lean's tree goes by, and any other name is whatever the first file say
 
 And `the_same_taken`: the names that one module's others take (spec 015 FR73) are those that `getModuleIdxFor?` leads elsewhere.
 
-The controls: an import that takes the first one that it finds of a name that two modules have (`the_first_found_is_another`), and one whose trees have a name at the root, which no index can say, so such an import goes Lean's way
-(`ByName::of`, `Not::There`).
+The controls: an import that takes the first one that it finds of a name that two modules have (`the_first_found_is_another`), and one whose trees have something at the root, a constant or a function without a name, which no index can
+say, so such an import goes Lean's way (`ByName::of`, `Not::There`).
 
 | here | in the code | as read |
 |---|---|---|
@@ -59,7 +59,7 @@ def val : Trie P V → Option V
 def children : Trie P V → List (P × Trie P V)
   | node _ cs => cs
 
-/-- The child of a last part (`findChildIdx?`: the first one of the run with its hash whose last part is this. NamesOfAnImport.lean has why the place doesn't depend on how it's looked for). -/
+/-- The child of a last part (`findChildIdx?`: the first one of the run with its hash whose last part is this). -/
 def child (t : Trie P V) (p : P) : Option (Trie P V) := (t.children.find? (·.1 = p)).map (·.2)
 
 /-- `ConstTrie.find?`: from the root one step for each part, the first one first. -/

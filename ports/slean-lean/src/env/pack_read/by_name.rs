@@ -161,12 +161,13 @@ impl ByName {
             known: Known::default(),
             files_of: files_of.into(),
         };
-        // (Lean's tree has that name's constant at its root, which an index can't say)
-        let nameless = its.entry(Which::Constants(Scope::Private), &Name::anonymous())?;
-        let taken = match nameless {
-            Some(_) => return Err(Not::There),
-            None => its.settle()?,
-        };
+        // (Lean's trees have at their roots what has no name, which an index can't say)
+        for which in [Which::Constants(Scope::Private), Which::Functions] {
+            if its.entry(which, &Name::anonymous())?.is_some() {
+                return Err(Not::There);
+            }
+        }
+        let taken = its.settle()?;
         Ok((its, taken))
     }
 
