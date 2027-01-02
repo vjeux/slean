@@ -38,32 +38,17 @@ pub fn last_part_eq(a: &Obj, b: &Obj) -> bool {
     }
 }
 
-/// The first of the `n` places whose hash, as `at` says it, is at least `h`: `n` where there's none. The hashes are sorted.
-///
-/// A search by halves looks at 12 of 4,000 children, each somewhere else in memory. Hashes are spread evenly, so `h` says about where it is. Every second step is a half, for hashes that somebody chose:
-/// it takes twice as many steps then. (Whichever place a step looks at, the first one that's wanted stays between `lo` and `hi`: proofs/NamesOfAnImport.lean.)
+/// The first of the `n` places whose hash, as `at` says it, is at least `h`: `n` where there's none. The hashes are sorted; where they aren't, it's the place to which Lean's steps lead (a program
+/// can make a tree by hand).
 pub fn first_at_least(n: usize, h: u64, at: impl Fn(usize) -> u64) -> usize {
     let (mut lo, mut hi) = (0, n);
-    // (what's before `lo` is less than `least`, and what's from `hi` on isn't less than `most`)
-    let (mut least, mut most) = (0, u64::MAX);
-    let mut halves = false;
     while lo < hi {
-        let by = match halves {
-            true => (hi - lo) / 2,
-            false => {
-                let part = u128::from(h.saturating_sub(least)) * (hi - lo) as u128;
-                let part = part / (u128::from(most.saturating_sub(least)) + 1);
-                (part as usize).min(hi - lo - 1)
-            }
-        };
-        let place = lo + by;
-        let its = at(place);
-        if its < h {
-            (lo, least) = (place + 1, its);
+        let mid = (lo + hi) / 2;
+        if at(mid) < h {
+            lo = mid + 1;
         } else {
-            (hi, most) = (place, its);
+            hi = mid;
         }
-        halves = !halves;
     }
     lo
 }

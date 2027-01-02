@@ -1,5 +1,6 @@
 Names that several modules of an import have (spec 012 FR45): what an importing file finds under each, and in which module, goes by the order of its imports and by what each module shows. A theorem proved
-twice, a theorem beside the axiom that a `module` shows of one, a definition that's refused beside another one, one that only looks like the compiler's helper of another module, and names that begin alike.
+twice, a theorem beside the axiom that a `module` shows of one, a definition that's refused beside another one, one that only looks like the compiler's helper of another module, names that begin alike, and
+a module whose code has a function without a name.
 
 --! file lakefile.toml
 name = "adversarial"
@@ -136,6 +137,41 @@ import Two.BA
 import Two.MA
 import Two.InModuleBoth
 #which Same.both Same.here Same.there Same.deep.first Same.deep.second Same helps helps._lam_0 helped Same.shown Same.hidden
+--! file Two/Nameless.lean
+module
+public import Lean
+meta import Lean.Compiler.IR.CompilerM
+meta import Lean.Elab.Command
+open Lean
+/-! A module whose code has a function without a name. -/
+run_cmd modifyEnv fun env => IR.declMapExt.addEntry env (.extern .anonymous #[] .object { entries := [] })
+public def one := 1
+--! file Two/Named.lean
+module
+public import Lean
+public def other := 2
+--! file Two/WithNameless.lean
+module
+public import Lean
+public import Two.Nameless
+public meta import Two.Nameless
+public import Two.Named
+public meta import Two.Named
+meta import Lean.Elab.Command
+meta import all Lean.Environment
+open Lean
+/-! What the three trees of an import have at their roots, where there's something without a name, and what's found by that name. -/
+meta def atRoot : ImportedTree Unit → String
+  | .mod _ t => s!"one module's, {t.val?.isSome}"
+  | .merged _ e cs => s!"merged, {e.isSome}, {cs.size != 0}"
+  | .lazy _ e cs => s!"merged later, {e.isSome}, {cs.get.size != 0}"
+run_cmd do
+  let env ← getEnv
+  let i := env.header.moduleNames.idxOf? `Two.Nameless
+  let extra := env.base.private.importedExtraConsts
+  let isThere (j : Option Nat) : Bool := j.isSome && j == i
+  let nameless : Nat := extra.fold (fun n k _ => if k.isAnonymous then n + 1 else n) 0
+  logInfo m!"{atRoot extra.tree}; by its name {isThere ((extra.findEntry? .anonymous).map (·.2))} {isThere (extra.findExtraModIdxCached? .anonymous)} {(extra.find? .anonymous).isSome}; its module {isThere ((env.getModuleIdxFor? .anonymous).map (·.toNat))}; without a name {nameless}"
 --! step another proof of a theorem that two modules have
 --! edit Two/B.lean: theorem Same.both : N = 5 := (fun _ : True => rfl) mark.bb ==> theorem Same.both : N = 5 := (fun _ : True => rfl) mark.ccc
 --! step a module has the name no more

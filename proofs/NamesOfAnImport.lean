@@ -2,11 +2,7 @@
 # The constant that a name is among an import's (spec 036 FR4, lean4's `src/Lean/ConstTrie.lean` and `src/library/const_cache.cpp`)
 
 Since 4.37 an import's constants are in a tree by the parts of their names, one for each module, and where several modules have something below a name, a node over theirs. A node's children are sorted by the hashes of their names, and the
-one that's wanted is the first whose hash isn't less than the name's (`findChildIdx?`). Lean looks for it by halves. slean looks where the hash says that it about is, and every second step at the half, as somebody can choose hashes for which
-the first guess is always wrong.
-
-**What is to be shown:** whatever place a step looks at, as long as it's one of those that are left, the search ends where the search by halves does (`the_same_place`): the place doesn't depend on the steps, as there is only one first
-place with a hash that isn't less than `h` (`only_one`). How many steps it takes is no question of right or wrong: every second one halves what's left.
+one that's wanted is the first whose hash isn't less than the name's (`findChildIdx?`), which slean looks for by Lean's own steps.
 
 Each node over several modules' is made when somebody first goes through it, of the children of theirs, sorted by hash and module. **What is to be shown:** where no two of these have both in common, any sort gives the same list
 (`sorted_either_way`), so a quicker one than Lean's does. Where two have, Lean's own steps sort them.
@@ -20,12 +16,12 @@ The names that one module's extra ones take from another's (spec 015 FR73) are l
 
 | here | in the code | as read |
 |---|---|---|
-| `search`, `picks` any function of the step and what's left | `engines/slean-rt/src/containers/const_trie.rs` `first_at_least` | `f3ba82ac` |
-| `IsFirst`, of the children's hashes | `engines/slean-rt/src/containers/const_trie.rs` `find_child_idx` | `31be2d75` |
 | `quick`: sorted by numbers that have hash, module and place, and no two neighbours with one hash and one module; else `leans` | `ports/slean-lean/src/env/const_trie.rs` `sort_children` | `2f940781` |
 | `below`, one step of Lean's two walks (`findEntryAux`, `findAux`) | `engines/slean-rt/src/containers/const_trie.rs` `Node::below` | `44fd36c4` |
 | | `engines/slean-rt/src/containers/const_trie.rs` `tree_find` | `121416e0` |
 | | `engines/slean-rt/src/containers/const_trie.rs` `trie_find_aux` | `131709f1` |
+| the same: the child, by Lean's own steps (`findChildIdx?`) | `engines/slean-rt/src/containers/const_trie.rs` `find_child_idx` | `31be2d75` |
+| | `engines/slean-rt/src/containers/const_trie.rs` `first_at_least` | `cb2f9c1e` |
 | `take`: what's there, or what the search gives from the longest prefix that is, which is put there then | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::take` | `ed2c04ae` |
 | the same: `find?`, by the tree and the name | `engines/slean-rt/src/containers/const_trie.rs` `CacheEntry::of` | `70d8f1e0` |
 | `others`: an entry that somebody else has put there stays | `engines/slean-rt/src/containers/const_trie.rs` `LookupCache::put` | `397d3f74` |
@@ -36,68 +32,6 @@ The names that one module's extra ones take from another's (spec 015 FR73) are l
 -/
 
 namespace NamesOfAnImport
-
-/-! ## The search among a node's children -/
-
-/-- The hashes of the `n` children are sorted. -/
-def Sorted (n : Nat) (hash : Nat → Nat) : Prop := ∀ i j, i ≤ j → j < n → hash i ≤ hash j
-
-/-- `i` is the first place with a hash that isn't less than `h`, or `n` where there's none. -/
-def IsFirst (n : Nat) (hash : Nat → Nat) (h i : Nat) : Prop :=
-  i ≤ n ∧ (∀ j, j < i → hash j < h) ∧ (∀ j, i ≤ j → j < n → h ≤ hash j)
-
-/-- There is only one such place. -/
-theorem only_one {n h i k : Nat} {hash : Nat → Nat} (a : IsFirst n hash h i) (b : IsFirst n hash h k) : i = k := by
-  obtain ⟨an, al, ag⟩ := a
-  obtain ⟨bn, bl, bg⟩ := b
-  rcases Nat.lt_trichotomy i k with lt | rfl | gt
-  · have := bl i lt; have := ag i (Nat.le_refl i) (Nat.lt_of_lt_of_le lt bn); omega
-  · rfl
-  · have := al k gt; have := bg k (Nat.le_refl k) (Nat.lt_of_lt_of_le gt an); omega
-
-/-- The loop, where step `step` picks the place `picks step lo hi` of the `hi - lo` that are left, or the last one where that's past them. (What the code knows besides, the hashes before `lo` and at `hi` and whether the next step
-halves, is known from `step`, `lo` and `hi`.) -/
-def search (hash : Nat → Nat) (h : Nat) (picks : Nat → Nat → Nat → Nat) (step lo hi : Nat) : Nat :=
-  if _ : lo < hi then
-    let place := lo + min (picks step lo hi) (hi - lo - 1)
-    if hash place < h then search hash h picks (step + 1) (place + 1) hi else search hash h picks (step + 1) lo place
-  else lo
-termination_by hi - lo
-
-/-- Lean's own: by halves. -/
-def byHalves (_ lo hi : Nat) : Nat := (hi - lo) / 2
-
-/-- The loop ends at the first place, as long as what it has left out isn't that. -/
-theorem search_is_first {n h : Nat} {hash : Nat → Nat} (sorted : Sorted n hash) (picks : Nat → Nat → Nat → Nat) (step lo hi : Nat)
-    (ordered : lo ≤ hi) (within : hi ≤ n) (before : ∀ j, j < lo → hash j < h) (after : ∀ j, hi ≤ j → j < n → h ≤ hash j) :
-    IsFirst n hash h (search hash h picks step lo hi) := by
-  unfold search
-  by_cases left : lo < hi
-  · simp only [left, dite_true]
-    have low : lo ≤ lo + min (picks step lo hi) (hi - lo - 1) := by omega
-    have high : lo + min (picks step lo hi) (hi - lo - 1) < hi := by omega
-    generalize lo + min (picks step lo hi) (hi - lo - 1) = place at low high
-    split
-    · rename_i less
-      refine search_is_first sorted picks (step + 1) (place + 1) hi (by omega) within ?_ after
-      intro j lt
-      exact Nat.lt_of_le_of_lt (sorted j place (by omega) (by omega)) less
-    · rename_i less
-      refine search_is_first sorted picks (step + 1) lo place low (by omega) before ?_
-      intro j ge lt
-      exact Nat.le_trans (Nat.le_of_not_lt less) (sorted place j ge lt)
-  · simp only [left, dite_false]
-    have same : lo = hi := by omega
-    subst same
-    exact ⟨within, before, after⟩
-termination_by hi - lo
-
-/-- **Whatever its steps look at, the search ends where the one by halves does.** -/
-theorem the_same_place {n h : Nat} {hash : Nat → Nat} (sorted : Sorted n hash) (picks : Nat → Nat → Nat → Nat) :
-    search hash h picks 0 0 n = search hash h byHalves 0 0 n := by
-  have whole : ∀ picks, IsFirst n hash h (search hash h picks 0 0 n) := fun picks =>
-    search_is_first sorted picks 0 0 n (Nat.zero_le n) (Nat.le_refl n) (fun _ lt => absurd lt (Nat.not_lt_zero _)) (fun _ ge lt => absurd lt (Nat.not_lt.mpr ge))
-  exact only_one (whole picks) (whole byHalves)
 
 /-! ## The order of a node's children -/
 
@@ -224,9 +158,6 @@ theorem by_the_name_alone : ∃ (finds : Bool → Unit → Nat) (table : List (U
 
 end NamesOfAnImport
 
-#print axioms NamesOfAnImport.only_one
-#print axioms NamesOfAnImport.search_is_first
-#print axioms NamesOfAnImport.the_same_place
 #print axioms NamesOfAnImport.one_order
 #print axioms NamesOfAnImport.sorted_either_way
 #print axioms NamesOfAnImport.from_a_prefix
