@@ -1321,7 +1321,7 @@ struct Read {
     behind: ModuleParserState,
     /// What the parser says of the header.
     said: MessageLog,
-    /// The text: of a file with something to prove the header that goes before the proof.
+    /// The text: of a file with something to prove the header alone, which goes before the proof.
     input: InputContext,
     /// The whole of it then, whose proof begins where the other one ends.
     proof: Option<InputContext>,
@@ -1331,12 +1331,13 @@ impl Read {
     /// `s`, `begins_with` an environment where there's one: Lean's parser makes an empty one for each header otherwise, and asks it for nothing.
     fn of(s: &Snippet, begins_with: Option<&LeanEnvironment>) -> Result<Read, String> {
         use slean_lean::parser::safe::module::{parse_header, parse_header_in};
-        let (code, name) = (LString::new(&s.code), LString::new(s.name()));
-        let up_to = |end: usize| {
-            let end = PosRaw::mk(Nat::small(end));
-            slean_lean::parser::safe::extension::mk_input_context(&code, &name, true, &end)
+        let name = LString::new(s.name());
+        let context = |text: &str| {
+            let (text, end) = (LString::new(text), PosRaw::mk(Nat::small(text.len())));
+            slean_lean::parser::safe::extension::mk_input_context(&text, &name, true, &end)
         };
-        let input = up_to(s.header().len());
+        // (spec 033 FR14: the header's code can read the text that it stands in, so there's no proof in that)
+        let input = context(s.header());
         let parsed = match begins_with {
             Some(env) => parse_header_in(input.clone(), env.clone()),
             None => parse_header(input.clone(), PosRaw::mk(Nat::small(0))),
@@ -1347,7 +1348,7 @@ impl Read {
             behind: r.snd().fst().clone(),
             said: r.snd().snd().clone(),
             input,
-            proof: s.expected.as_ref().map(|_| up_to(s.code.len())),
+            proof: s.expected.as_ref().map(|_| context(&s.code)),
         })
     }
 
