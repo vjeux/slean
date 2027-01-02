@@ -542,6 +542,33 @@ mod tests {
         assert_eq!(by_hand("uv_mine"), None);
     }
 
+    /// spec 035 FR48: a library in a directory that `LIBRARY_PATH` names says which names it has, by a compiler that doesn't tell of it, too (this one, as clang).
+    #[test]
+    fn a_library_where_library_path_says_is_asked_what_it_has() {
+        let (host, elsewhere) = (AHost::with(&[]), AHost::with(&[("uv", &["uv_version"])]));
+        let by_hand = |missing: &str| {
+            let says = host.says(&[missing], &[], Asked::ByHand);
+            says.unwrap_or_default()
+        };
+        let with = |dirs: String, f: &dyn Fn()| {
+            slean_base::env::telling("LIBRARY_PATH", Box::leak(dirs.into_boxed_str()), f);
+        };
+        // (set to nothing is as not set: the current directory isn't meant)
+        with(String::new(), &|| {
+            let says = by_hand("uv_version");
+            assert!(
+                says.starts_with("`uv_version` looks like part of libuv, "),
+                "{says}"
+            );
+        });
+        with(format!("{}:{}", host.at("none"), elsewhere.at("")), &|| {
+            let says = by_hand("uv_version");
+            let is = "`uv_version` is part of libuv, which slean doesn't ship. To use the one installed on your machine, ";
+            assert!(says.starts_with(is), "{says}");
+            assert_eq!(by_hand("uv_mine"), "");
+        });
+    }
+
     /// spec 035 FR48: a library is looked for and read once, however many names no file of a link has. (Until Dec 26, 2026 each of them read
     /// each library again: a link of Veil's said nothing for 178 s.)
     #[test]
