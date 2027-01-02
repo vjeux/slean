@@ -55,6 +55,32 @@ impl Object {
         open_again(self)
     }
 
+    /// The names of what its code has from others, one after the other, each ended by a NUL (on Linux with those that others find in it). `None` where it isn't loaded any more, or doesn't say that.
+    pub(crate) fn asks_for(&self) -> Option<Vec<u8>> {
+        let _held = self.hold()?;
+        // SAFETY: the object is held.
+        #[cfg(target_os = "linux")]
+        return unsafe { elf::dynamic_of(self.base)?.names() };
+        // SAFETY: as above.
+        #[cfg(target_vendor = "apple")]
+        return unsafe { macho::asks_for(self.base) };
+        // SAFETY: as above.
+        #[cfg(windows)]
+        return unsafe { pe::asks_for(self.base) };
+    }
+
+    /// Whether it came with the system, by where its file is, or would be (on macOS most of these have none). On Linux nobody can tell such a library from another one: no.
+    pub(crate) fn came_with_the_system(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return false;
+        #[cfg(target_vendor = "apple")]
+        return [&b"/usr/lib/"[..], b"/System/"]
+            .iter()
+            .any(|dir| self.name.to_bytes().starts_with(dir));
+        #[cfg(windows)]
+        return is_the_system_s(self.base);
+    }
+
     /// Whether it's one of slean's own libraries for Windows that have none of its code, but lead to it ([`DOORS`]). No name is looked for in these.
     #[cfg(windows)]
     pub fn is_a_door(&self) -> bool {
@@ -132,34 +158,49 @@ pub fn changes() -> (u64, u64) {
     changes_so_far()
 }
 
-#[cfg(target_os = "linux")]
-pub(crate) use elf::names_in;
-
-/// Where each of them is.
-#[cfg(target_os = "linux")]
-pub(crate) fn bases() -> std::collections::HashSet<usize> {
-    let mut out = std::collections::HashSet::new();
-    elf::each::<()>(|info| {
-        out.insert(info.dlpi_addr as usize);
-        None
-    });
-    out
+/// What [`Object::asks_for`] says of the library in the file `path` once it's loaded, which it isn't for this. `None` where the file can't be read, or says nothing of that.
+pub(crate) fn names_in(path: &std::path::Path) -> Option<Vec<u8>> {
+    #[cfg(target_os = "linux")]
+    use elf as its;
+    #[cfg(target_vendor = "apple")]
+    use macho as its;
+    #[cfg(windows)]
+    use pe as its;
+    its::names_in(path)
 }
 
-/// The files that those are of that aren't at one of `before`.
-#[cfg(target_os = "linux")]
-pub(crate) fn files_but(before: &std::collections::HashSet<usize>) -> Vec<PathBuf> {
-    use std::os::unix::ffi::OsStrExt as _;
-    let mut out = Vec::new();
-    elf::each::<()>(|info| {
-        if !before.contains(&(info.dlpi_addr as usize)) && !info.dlpi_name.is_null() {
-            // SAFETY: the loader's name for the object, NUL-terminated.
-            let name = unsafe { CStr::from_ptr(info.dlpi_name) };
-            out.push(std::ffi::OsStr::from_bytes(name.to_bytes()).into());
-        }
-        None
-    });
-    out
+/// Where each of them is.
+pub(crate) fn bases() -> std::collections::HashSet<usize> {
+    #[cfg(target_os = "linux")]
+    {
+        let mut out = std::collections::HashSet::new();
+        elf::each::<()>(|info| {
+            out.insert(info.dlpi_addr as usize);
+            None
+        });
+        out
+    }
+    #[cfg(not(target_os = "linux"))]
+    all().iter().map(|o| o.base).collect()
+}
+
+/// What somebody has put into the process as it was started, besides what slean's own needs, the one with this code, and what the system has in each: `LD_PRELOAD`'s and `DYLD_INSERT_LIBRARIES`', and what
+/// these need. (None on Windows: whatever is put into a process there has asked for exceptions before slean does, and slean is asked before those who were there.)
+pub(crate) fn put_in_at_first() -> Vec<Object> {
+    #[cfg(unix)]
+    {
+        let here = put_in_at_first as *const () as usize;
+        let all = all();
+        #[cfg(target_os = "linux")]
+        let belongs = came_with_this(&all);
+        #[cfg(not(target_os = "linux"))]
+        let belongs: Vec<bool> = all.iter().map(Object::came_with_the_system).collect();
+        let others = all.into_iter().zip(belongs);
+        let others = others.filter(|(o, belongs)| !belongs && !o.has(here));
+        others.map(|(o, _)| o).collect()
+    }
+    #[cfg(windows)]
+    Vec::new()
 }
 
 /// All of them, in the loader's order: the program first.
@@ -496,6 +537,19 @@ mod elf {
                 relocations: [table(at(RELA), RELASZ), table(at(JMPREL), PLTRELSZ)],
                 read_only: (0, 0),
             })
+        }
+
+        /// The names that its table has, one after the other, each ended by a NUL.
+        ///
+        /// # Safety
+        /// The object is held.
+        pub(super) unsafe fn names(&self) -> Option<Vec<u8>> {
+            // SAFETY: the object's own table, as long as it says.
+            unsafe {
+                let len = Dynamic::entries_at(self.entries).find(|e| e[0] == STRSZ)?[1];
+                let names = self.strings.cast::<u8>();
+                Some(core::slice::from_raw_parts(names, len as usize).to_vec())
+            }
         }
 
         /// # Safety
@@ -878,9 +932,18 @@ pub fn build_id() -> Option<Vec<u8>> {
     reason = "libc's own bindings, which name another crate for more of them"
 )]
 mod macho {
-    //! What an image says of itself, where it is loaded.
+    //! What an image says of itself, where it is loaded or in its file.
 
     use super::*;
+
+    /// How long an image's header is, and what of it is asked for: by which number of 4 bytes, each.
+    const HEADER: usize = size_of::<libc::mach_header_64>();
+    const PROCESSOR: usize = 1;
+    const COMMANDS: usize = 4;
+    const COMMANDS_LENGTH: usize = 5;
+    /// The commands that say where dyld finds what it binds and what others find in the image, before there were others for that.
+    const LC_DYLD_INFO: u32 = 0x22;
+    const LC_DYLD_INFO_ONLY: u32 = 0x8000_0022;
 
     /// Whether the image at `base` is the process's program: what it says of itself. (It isn't always dyld's first: libraries that `DYLD_INSERT_LIBRARIES` names are in front of it.)
     ///
@@ -898,17 +961,27 @@ mod macho {
     /// # Safety
     /// An image is loaded there, and stays for as long as these are used.
     pub(super) unsafe fn commands<'a>(base: usize) -> impl Iterator<Item = (u32, &'a [u8])> {
-        // SAFETY: an image begins with its header, and its commands are behind it, each as long as it says.
-        unsafe {
+        // SAFETY: an image begins with its header, and its commands are behind it, all together as long as that says.
+        let image = unsafe {
             let header = core::ptr::with_exposed_provenance::<libc::mach_header_64>(base);
-            let mut at = header.add(1).cast::<u8>();
-            (0..(*header).ncmds).map(move |_| {
-                let command = &*at.cast::<libc::load_command>();
-                let bytes = core::slice::from_raw_parts(at, command.cmdsize as usize);
-                at = at.add(bytes.len());
-                (command.cmd, bytes)
-            })
-        }
+            let long = HEADER + (*header).sizeofcmds as usize;
+            core::slice::from_raw_parts(header.cast::<u8>(), long)
+        };
+        commands_in(image)
+    }
+
+    /// Those in `image`, which begins with an image's header and ends with its commands. (Up to the first that would end behind that, in a file that somebody has damaged.)
+    fn commands_in(image: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+        let mut rest = image.get(HEADER..).unwrap_or_default();
+        (0..number(image, COMMANDS).unwrap_or(0)).map_while(move |_| {
+            let (command, long) = (number(rest, 0)?, number(rest, 1)?);
+            // (its number and its length are two of its words)
+            let long = usize::try_from(long).ok().filter(|long| *long >= 8)?;
+            let (its, behind) = rest.split_at_checked(long)?;
+            rest = behind;
+            // fits: it's of 4 bytes
+            Some((command as u32, its))
+        })
     }
 
     /// The segment that a command says with these bytes.
@@ -922,25 +995,36 @@ mod macho {
     /// # Safety
     /// As [`commands`]'.
     pub(super) unsafe fn names<'a>(base: usize) -> Option<trie::Trie<'a>> {
-        const LC_DYLD_INFO: u32 = 0x22;
-        const LC_DYLD_INFO_ONLY: u32 = 0x8000_0022;
         const LC_DYLD_EXPORTS_TRIE: u32 = 0x8000_0033;
-        // SAFETY: the caller's.
-        let all = || unsafe { commands(base) };
-        let number = |bytes: &[u8], i: usize| {
-            let its = bytes.get(4 * i..4 * i + 4)?;
-            Some(u32::from_ne_bytes(its.try_into().expect("four")) as u64)
-        };
         // (where it is in the file, and how long: the last two numbers of the one command, the only two of the other)
-        let (from, long) = all().find_map(|(command, bytes)| match command {
-            LC_DYLD_EXPORTS_TRIE => Some((number(bytes, 2)?, number(bytes, 3)?)),
-            LC_DYLD_INFO | LC_DYLD_INFO_ONLY => Some((number(bytes, 10)?, number(bytes, 11)?)),
-            _ => None,
-        })?;
+        // SAFETY: the caller's.
+        let (from, long) =
+            unsafe { commands(base) }.find_map(|(command, bytes)| match command {
+                LC_DYLD_EXPORTS_TRIE => Some((number(bytes, 2)?, number(bytes, 3)?)),
+                LC_DYLD_INFO | LC_DYLD_INFO_ONLY => Some((number(bytes, 10)?, number(bytes, 11)?)),
+                _ => None,
+            })?;
+        // SAFETY: the caller's.
+        unsafe { part(base, from, long) }.map(trie::Trie)
+    }
+
+    /// The `i`-th number of 4 bytes in `bytes`.
+    fn number(bytes: &[u8], i: usize) -> Option<u64> {
+        let its = bytes.get(4 * i..4 * i + 4)?;
+        Some(u32::from_ne_bytes(its.try_into().expect("four")).into())
+    }
+
+    /// What the image at `base` has of its file from `from` on, `long` bytes. `None` where that isn't loaded.
+    ///
+    /// # Safety
+    /// As [`commands`]'.
+    unsafe fn part<'a>(base: usize, from: u64, long: u64) -> Option<&'a [u8]> {
         // (By their names, as dyld has them. The system's own images lie in several files that hold many of them, each with offsets of its own: so a place in a file says nothing of which segment has it.)
         let segment_called = |name: &[u8]| {
             let is = |(command, _): &(u32, _)| *command == libc::LC_SEGMENT_64;
-            let mut segments = all().filter(is).map(|(_, bytes)| segment(bytes));
+            // SAFETY: the caller's.
+            let all = unsafe { commands(base) };
+            let mut segments = all.filter(is).map(|(_, bytes)| segment(bytes));
             segments.find(|s| {
                 let its = s.segname.iter().map(|letter| *letter as u8);
                 its.take_while(|letter| *letter != 0)
@@ -957,10 +1041,98 @@ mod macho {
         let at = (has.vmaddr + (from - has.fileoff)).wrapping_sub(text.vmaddr) as usize;
         let at = base.wrapping_add(at);
         // SAFETY: a part of the image that the loader has mapped, as the segment says, and that nobody writes to.
-        let bytes = unsafe {
+        Some(unsafe {
             core::slice::from_raw_parts(core::ptr::with_exposed_provenance(at), long as usize)
+        })
+    }
+
+    /// As [`Object::asks_for`], of the image at `base`.
+    ///
+    /// # Safety
+    /// As [`commands`]'.
+    pub(super) unsafe fn asks_for(base: usize) -> Option<Vec<u8>> {
+        // SAFETY: the caller's.
+        unsafe { undefined(commands(base), |from, long| part(base, from, long)) }
+    }
+
+    /// What an image with these commands has in its table of symbols that's defined elsewhere: each name as the C compiler writes it, and a NUL behind it. `read` gives what its file has from some place on, so many
+    /// bytes. `None` where dyld binds something that this table doesn't name: somebody has taken it out.
+    fn undefined<'a, B: AsRef<[u8]>>(
+        commands: impl Iterator<Item = (u32, &'a [u8])>,
+        read: impl Fn(u64, u64) -> Option<B>,
+    ) -> Option<Vec<u8>> {
+        const LC_SYMTAB: u32 = 0x2;
+        const LC_DYLD_CHAINED_FIXUPS: u32 = 0x8000_0034;
+        /// How long a symbol's entry is: where its name begins, what it is, and three more things.
+        const SYMBOL: usize = 16;
+        /// Of what it is: one of a debugger's; where it's defined, which is nowhere here; and that others can see it.
+        const STAB: u8 = 0xe0;
+        const TYPE: u8 = 0x0e;
+        const EXTERN: u8 = 0x01;
+        let (mut table, mut binds) = (None, false);
+        for (command, its) in commands {
+            match command {
+                LC_SYMTAB => table = Some(its),
+                // (how long what says each binding is: at once, a weak one, at its first call)
+                LC_DYLD_INFO | LC_DYLD_INFO_ONLY => {
+                    binds |= [5, 7, 9].iter().any(|i| number(its, *i) != Some(0));
+                }
+                LC_DYLD_CHAINED_FIXUPS => binds = true,
+                _ => {}
+            }
+        }
+        let its = table?;
+        let [symbols, n, names, long] = [2, 3, 4, 5].map(|i| number(its, i));
+        let (symbols, names) = (read(symbols?, n? * SYMBOL as u64)?, read(names?, long?)?);
+        let mut all = Vec::new();
+        for symbol in symbols.as_ref().chunks_exact(SYMBOL) {
+            let is = symbol[4];
+            if is & STAB == 0 && is & TYPE == 0 && is & EXTERN != 0 {
+                let name = names.as_ref().get(number(symbol, 0)? as usize..)?;
+                all.extend(CStr::from_bytes_until_nul(name).ok()?.to_bytes_with_nul());
+            }
+        }
+        (!all.is_empty() || !binds).then_some(all)
+    }
+
+    /// See [`super::names_in`].
+    pub(super) fn names_in(path: &std::path::Path) -> Option<Vec<u8>> {
+        use std::os::unix::fs::FileExt as _;
+        const HERE: u64 = match cfg!(target_arch = "aarch64") {
+            true => 0x0100_000c,
+            false => 0x0100_0007,
         };
-        Some(trie::Trie(bytes))
+        /// A file for several processors has a list of its parts first. What it begins with, how long an entry is, and how long the number in that which says where the part begins.
+        const SEVERAL: [(u64, u64, usize); 2] = [(0xcafe_babe, 20, 4), (0xcafe_babf, 32, 8)];
+        let file = std::fs::File::open(path).ok()?;
+        let size = file.metadata().ok()?.len();
+        let read = |at: u64, long: u64| {
+            let is_there = at.checked_add(long).is_some_and(|end| end <= size);
+            let mut bytes = vec![0; usize::try_from(long).ok().filter(|_| is_there)?];
+            file.read_exact_at(&mut bytes, at).ok()?;
+            Some(bytes)
+        };
+        // (the list's numbers have their highest byte first)
+        let of = |bytes: &[u8]| bytes.iter().fold(0, |n, b| n << 8 | u64::from(*b));
+        let first = read(0, 8)?;
+        let several = SEVERAL.iter().find(|(it, ..)| of(&first[..4]) == *it);
+        let begins = match several {
+            None => 0,
+            Some(&(_, entry, place)) => {
+                let all = read(8, of(&first[4..]) * entry)?;
+                let mut parts = all.chunks_exact(entry as usize);
+                // (the processor, its kind, and where the part is)
+                of(&parts.find(|part| of(&part[..4]) == HERE)?[8..8 + place])
+            }
+        };
+        let header = read(begins, HEADER as u64)?;
+        if [number(&header, 0)?, number(&header, PROCESSOR)?] != [libc::MH_MAGIC_64.into(), HERE] {
+            return None;
+        }
+        let image = read(begins, HEADER as u64 + number(&header, COMMANDS_LENGTH)?)?;
+        undefined(commands_in(&image), |from, long| {
+            read(begins.checked_add(from)?, long)
+        })
     }
 }
 
@@ -1810,36 +1982,135 @@ mod pe {
         }
     }
 
-    /// Each place of the module at `base` where the loader has written the address of something that has a name in another one, with the name.
-    ///
+    /// (what a module has from another one without a name has this bit, and a number)
+    const BY_NUMBER: u64 = 1 << 63;
+
+    /// What the module at `base` has from others.
+    struct Imports<'a> {
+        /// Each place where the loader has written the address of something that has a name there, with the name.
+        places: Vec<(&'a CStr, *mut usize)>,
+        /// Whether these are all. (Else it has something by its number, or doesn't say any more what it has from one of the others.)
+        all: bool,
+    }
+
     /// # Safety
     /// As [`directory`]'s; it stays.
-    unsafe fn places<'a>(base: usize) -> Vec<(&'a CStr, *mut usize)> {
-        /// (what has no name has this bit, and a number)
-        const BY_NUMBER: usize = 1 << 63;
-        let mut all = Vec::new();
+    unsafe fn imports<'a>(base: usize) -> Imports<'a> {
+        let mut its = Imports {
+            places: Vec::new(),
+            all: true,
+        };
         // SAFETY: the module's own tables: one entry for each module that it has something from, up to an empty one; and in each two more, up to a zero: what it's called,
         // behind a number of 2 bytes, and where it is.
         unsafe {
             let Some((at, _)) = directory(base, IMAGE_DIRECTORY_ENTRY_IMPORT) else {
-                return all;
+                return its;
             };
             let mut of: *const IMAGE_IMPORT_DESCRIPTOR = core::ptr::with_exposed_provenance(at);
             while (*of).Name != 0 {
                 let names = (*of).Anonymous.OriginalFirstThunk as usize;
-                let mut name = core::ptr::with_exposed_provenance::<usize>(base + names);
+                let mut name = core::ptr::with_exposed_provenance::<u64>(base + names);
                 let first = base + (*of).FirstThunk as usize;
                 let mut place = core::ptr::with_exposed_provenance_mut::<usize>(first);
+                its.all &= names != 0;
                 while names != 0 && *name != 0 {
-                    if *name & BY_NUMBER == 0 {
-                        all.push((text(base + *name + 2), place));
+                    match *name & BY_NUMBER == 0 {
+                        true => its.places.push((text(base + *name as usize + 2), place)),
+                        false => its.all = false,
                     }
                     (name, place) = (name.add(1), place.add(1));
                 }
                 of = of.add(1);
             }
         }
-        all
+        its
+    }
+
+    /// As [`Object::asks_for`], of the module at `base`. (One that has another one loaded at its first call asks the loader for that by itself.)
+    ///
+    /// # Safety
+    /// As [`directory`]'s.
+    pub(super) unsafe fn asks_for(base: usize) -> Option<Vec<u8>> {
+        // SAFETY: the caller's.
+        let its = unsafe { imports(base) };
+        let names = its.places.iter().map(|(name, _)| name.to_bytes_with_nul());
+        its.all.then(|| names.flatten().copied().collect())
+    }
+
+    /// See [`super::names_in`]: [`imports`], of a file.
+    pub(super) fn names_in(path: &std::path::Path) -> Option<Vec<u8>> {
+        use core::mem::offset_of;
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            IMAGE_NT_OPTIONAL_HDR64_MAGIC, IMAGE_SECTION_HEADER,
+        };
+        use windows_sys::Win32::System::SystemInformation::IMAGE_FILE_MACHINE_AMD64;
+        use windows_sys::Win32::System::SystemServices::{IMAGE_DOS_SIGNATURE, IMAGE_NT_SIGNATURE};
+        /// What's at `at` in `file`.
+        ///
+        /// # Safety
+        /// Any bytes are a `T`.
+        unsafe fn read<T>(file: &[u8], at: usize) -> Option<T> {
+            let its = file.get(at..)?.get(..size_of::<T>())?;
+            // SAFETY: as many bytes as it has, and the caller's.
+            Some(unsafe { its.as_ptr().cast::<T>().read_unaligned() })
+        }
+        let file = std::fs::read(path).ok()?;
+        // SAFETY: plain C structs of numbers, and a number.
+        unsafe {
+            let dos: IMAGE_DOS_HEADER = read(&file, 0)?;
+            let head = usize::try_from(dos.e_lfanew).ok()?;
+            let its: IMAGE_NT_HEADERS64 = read(&file, head)?;
+            if dos.e_magic != IMAGE_DOS_SIGNATURE
+                || its.Signature != IMAGE_NT_SIGNATURE
+                || its.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64
+                || its.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC
+            {
+                return None;
+            }
+            let sections = head
+                + offset_of!(IMAGE_NT_HEADERS64, OptionalHeader)
+                + usize::from(its.FileHeader.SizeOfOptionalHeader);
+            let section = |i: u16| {
+                let at = sections + usize::from(i) * size_of::<IMAGE_SECTION_HEADER>();
+                read::<IMAGE_SECTION_HEADER>(&file, at)
+            };
+            let sections = (0..its.FileHeader.NumberOfSections).map(section);
+            let sections: Vec<IMAGE_SECTION_HEADER> = sections.collect::<Option<_>>()?;
+            // (what's `at` bytes behind the module's beginning once it's loaded: where it is in the file)
+            let place = |at: u32| {
+                let behind = |s: &IMAGE_SECTION_HEADER| at.checked_sub(s.VirtualAddress);
+                let has =
+                    |s: &&IMAGE_SECTION_HEADER| behind(s).is_some_and(|n| n < s.SizeOfRawData);
+                let its = sections.iter().find(has)?;
+                Some(its.PointerToRawData as usize + behind(its)? as usize)
+            };
+            let table = its.OptionalHeader.DataDirectory[usize::from(IMAGE_DIRECTORY_ENTRY_IMPORT)];
+            let mut all = Vec::new();
+            if table.VirtualAddress == 0 {
+                return Some(all);
+            }
+            let mut of = place(table.VirtualAddress)?;
+            loop {
+                let its: IMAGE_IMPORT_DESCRIPTOR = read(&file, of)?;
+                if its.Name == 0 {
+                    return Some(all);
+                }
+                let names = its.Anonymous.OriginalFirstThunk;
+                let mut at = place(Some(names).filter(|names| *names != 0)?)?;
+                loop {
+                    let name: u64 = read(&file, at)?;
+                    if name == 0 {
+                        break;
+                    }
+                    // (by its number: that's none of 32 bits)
+                    let name = place(u32::try_from(name).ok()?.checked_add(2)?)?;
+                    let name = CStr::from_bytes_until_nul(file.get(name..)?).ok()?;
+                    all.extend(name.to_bytes_with_nul());
+                    at += size_of::<u64>();
+                }
+                of += size_of::<IMAGE_IMPORT_DESCRIPTOR>();
+            }
+        }
     }
 
     /// As [`Held::bound`], of the module at `base`. (What it's linked with to be loaded when it's first called isn't here.)
@@ -1848,7 +2119,7 @@ mod pe {
     /// As [`directory`]'s.
     pub(super) unsafe fn bound(base: usize) -> Vec<(CString, Leads)> {
         // SAFETY: the caller's; the loader has written each.
-        let all = unsafe { places(base) };
+        let all = unsafe { imports(base) }.places;
         let mut all: Vec<_> = (all.into_iter())
             // SAFETY: as above.
             .map(|(name, place)| (name.to_owned(), Leads::To(unsafe { place.read_volatile() })))
@@ -1865,7 +2136,7 @@ mod pe {
     pub(super) unsafe fn lead(base: usize, to: &dyn Fn(&CStr) -> Option<usize>) -> bool {
         use core::sync::atomic::AtomicUsize;
         // SAFETY: the caller's.
-        let all = unsafe { places(base) };
+        let all = unsafe { imports(base) }.places;
         let led = all
             .into_iter()
             .filter_map(|(name, place)| Some((place, to(name)?)));
@@ -2309,7 +2580,9 @@ mod tests {
         assert_ne!(was, (0, 0));
         let program = std::env::current_exe().unwrap();
         assert!(before[0].has(here) && before[0].path().file_name() == program.file_name());
-        assert_eq!((changes(), objects()), (was, before.clone()));
+        // (other tests load some beside this one)
+        let again = objects();
+        assert!(changes() != was || again == before, "{again:?}\n{before:?}");
         let is_there = |all: &[Object], name: &str| {
             let is = |o: &Object| {
                 o.path()

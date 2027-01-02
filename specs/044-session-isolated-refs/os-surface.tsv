@@ -24,6 +24,12 @@ engines/slean-os/src/shared.rs	drawn	std::process::id	process	a number drawn for
 engines/slean-os/src/shared.rs	imp::is_it	libc::fstat	process	how long a file is that this process was started with: whether it's that memory
 engines/slean-os/src/shared.rs	imp::is_it	libc::munmap	process	what was mapped just now of a file that isn't that memory
 engines/slean-os/src/fault.rs	before_the_end	libc::sigaction	process	who is told before a signal ends the process: a build's end (spec 044 FR40), set up before any module runs
+engines/slean-os/src/fault.rs	is_asked_before_signals	extern "C" fn mach_port_deallocate	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_asked_before_signals	extern "C" fn task_get_exception_ports	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_asked_before_signals	extern "C" fn thread_get_exception_ports	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_asked_before_signals	libc::mach_task_self	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_asked_before_signals	libc::pthread_mach_thread_np	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_asked_before_signals	libc::pthread_self	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
 engines/slean-os/src/fault.rs	on_signal	libc::raise	process	the process ends by a signal that nobody took, as if nobody had handled it
 engines/slean-os/src/fault.rs	on_signal	libc::signal	process	the process ends by a signal that nobody took, as if nobody had handled it
 engines/slean-os/src/fault.rs	takes_signals	libc::pthread_sigmask	process	the thread that ends a build gets signals again (spec 044 FR40)
@@ -462,8 +468,8 @@ engines/slean-rt-core/src/ending.rs	after_streams	std::io::stderr	session	exit: 
 engines/slean-rt-core/src/ending.rs	after_streams	std::io::stdout	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	after_streams	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigfillset	process	a set of signals of the caller's own: no state
-engines/slean-rt-core/src/stack_overflow.rs	all_but_a_cut_file	libc::sigdelset	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	is_alone	libc::sigfillset	process	a set of signals of the caller's own: no state
+engines/slean-rt-core/src/stack_overflow.rs	is_alone	libc::sigdelset	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	others::now	libc::sigaction	process	whose signal handler is in place: the process's (spec 017 FR83)
 engines/slean-rt-core/src/stack_overflow.rs	others::is_blocked	libc::pthread_sigmask	process	asks which signals the calling thread has blocked, and changes none
 engines/slean-rt-core/src/stack_overflow.rs	others::is_blocked	libc::sigismember	process	a set of signals of the caller's own: no state
@@ -472,6 +478,8 @@ engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::pthread_sigmas
 engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigaddset	process	a set of signals of the caller's own: no state
 engines/slean-rt-core/src/stack_overflow.rs	others::pass_on	libc::sigismember	process	a set of signals of the caller's own: no state
 engines/slean-os/src/objects.rs	elf::names_in	std::fs::File::open	process	a library that the process loads, read to see whether it has signal handlers (spec 017 FR83): the process's, whichever run asked for it
+engines/slean-os/src/objects.rs	macho::names_in	std::fs::File::open	process	a library that the process loads, read to see whether it has signal handlers (spec 017 FR83): the process's, whichever run asked for it
+engines/slean-os/src/objects.rs	pe::names_in	std::fs::read	process	a library that the process loads, read to see whether it has signal handlers (spec 017 FR83): the process's, whichever run asked for it
 engines/slean-os/src/pages.rs	map	libc::mmap	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own
 engines/slean-os/src/pages.rs	let_write	libc::mprotect	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own
 engines/slean-os/src/pages.rs	free	libc::munmap	process	memory is the process's, taken and given back in whole pages: whoever asks for some has its own

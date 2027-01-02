@@ -53,12 +53,13 @@ names, its levels and its expressions.
 ## What a step is
 
 One instruction of the processor's, or one call of the system. What's written to a page's second place is a step for each byte, in any order; `mprotect` one for each page, in any
-order, so somebody else can read one page of a range while another one is still closed (`written`, `opens`).
+order, so somebody else can read one page of a range while another one is still closed (`written`, `opens`). (On Windows the call that opens pages puts a view of the same section there, `MapViewOfFile3`, one for each run of pages
+that are closed still, and "page" means 64 KiB everywhere here: the least that it opens.)
 
 | here | in the code |
 |---|---|
 | `Step.opensPack` | the front is compared with the file's identity, the pack's range is taken from the process's one memory and entered; only then does anybody get an address there |
-| `Step.faults`, `asks` | SIGSEGV: the handler, on that thread, for the page, one of objects |
+| `Step.faults`, `asks` | SIGSEGV, SIGBUS on macOS, an access violation on Windows: the handler, on that thread, for the page, one of objects |
 | `isThere`, `begins`, `isMade`, `looks`, `sees`, `givesUp` | the page's word: taken, looked at so many times, and made all the same |
 | `begins` with others (`World.wider`) | the pages around it, where more than half of a block can be read with it, or near the limit of mappings |
 | `makes` | the page's bytes, and where the texts and the numbers lie that it points to (`TextsOf`), in memory of the thread's own |
@@ -72,7 +73,7 @@ order, so somebody else can read one page of a range while another one is still 
 ## What it takes for granted, and who sees to that
 
 * **The system.** `mprotect` opens a page for all threads of the process, and what was written before it is seen by whoever reads there after
-  (`mprotect` and a page fault take the same lock in the kernel; the kernel's own page tables rest on that). The memory below the range is in files in memory (a `memfd`), each mapped twice: in the range, and
+  (`mprotect` and a page fault take the same lock in the kernel; the kernel's own page tables rest on that. Windows' documentation says as much of a view: it's there for all threads once the call is back). The memory below the range is in files in memory (a `memfd`; `shm_open` on macOS; a section on Windows), each mapped twice: in the range, and
   at a place where it's written and that nobody else knows of. Each is closed once it's mapped: so nobody can shorten it, punch a hole into it, or close it by a descriptor's number. It
   keeps what was written, also while the process has given up the pages at the second place (`Mapped::rests`: what's written to a file's mapping is the file's). A page that can't be read raises SIGSEGV at
   every load and store, but for the
@@ -90,19 +91,22 @@ order, so somebody else can read one page of a range while another one is still 
   (`MADV_WIPEONFORK`), a function that macOS calls in it, tested by `a_mark_is_not_there_in_a_process_that_came_out_of_this_one`.
 * **Whether somebody read or wrote follows from the page** (`region.rs`, `read`): one that can be read stays so for good. So a thread that's stopped at the page of which it was
   told that last hasn't read there, and isn't answered: whoever reads always is, whoever writes is refused the second time at the latest. No processor has to say it.
-* **Our handler is still the first one that's called, and SIGSEGV isn't blocked** where an object of the range can be touched. It's so only in
-  slean's own programs, unless whoever started it has the signal blocked or ignored there (`is_ours_in_place` asks both); in one that a user
+* **Our handler is still the first one that's called, and the signal isn't blocked** where an object of the range can be touched. It's so only in
+  slean's own programs, unless whoever started it has the signal blocked or ignored there or has an exception port that's asked before a signal comes (`is_ours_in_place` asks all three), or a library was put into it that may be in the way (`put_in_at_first`); in one that a user
   compiled everything is made at once. A library in whose table of names is one of a function by which
   handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or by which one gets at such a function, or at a library that has one, without its name there
   (`dlsym`, `dlopen`), or that doesn't say its names, makes all pages
-  be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for SIGSEGV itself
+  be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for the signal itself
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
   handler there while it's being opened, and another thread touches a page in that moment; or one asks the kernel by a number long after it
-  was opened. There's room on the stack for the handler's frame (of the 65,536 bytes
-  of a thread's signal stack it took 28,336 at most, in a build without optimisation, where a piece was read for it; 7,808 with it, on ARM; `a_handler_has_room_for_it`), and it leaves `errno` as it was.
-* **The handler** takes no lock, allocates nothing by the program's allocator, and touches no address of any range: the signal is blocked then. It
-  has a place to work before anybody has an address (`Rooms`), never asks for a second one, and waits for one only so long.
+  was opened. (Windows asks the handlers one after the other, and whoever comes first of them by his own wish is asked before slean from then on. Nobody can see that. So whoever can become one counts there by his names, `GetProcAddress` among
+  them: not the system's own libraries, which have all of them and are no such one.) There's room on the stack for the handler's frame (of the 65,536 bytes
+  of a thread's signal stack it took 28,336 at most, in a build without optimisation, where a piece was read for it; 7,808 with it, on ARM; `a_handler_has_room_for_it`), and it leaves `errno` as it was, and Windows' last error. (On Windows it runs on the
+  thread's own stack: where that has less than 40,000 bytes left above what the system keeps for its own word about a stack's end, the thread has run over its stack, as it would have a moment later: `has_room_for_a_handler`.)
+* **The handler** takes no lock, allocates nothing by the program's allocator, and touches no address of any range. It
+  has a place to work before anybody has an address (`Rooms`), never asks for a second one, and waits for one only so long. (Of the numbers that say what's still to be worked out it has room for so many at first, and asks the
+  system for more of its own addresses where a term needs them, `Room::grows`. What was worked out by then is known, and it makes the page from its beginning. Where the system gives none the process ends, as for a page's own memory: `fails`.)
 * **What's made for a page is a function** (`World.right`, and `World.texts` for its texts) of the pack's bytes and of what's there before the range is
   entered and never changes: where the range lies, and the addresses of numbers past 64 bits and of metadata, of which none points into the range.
   A pack refers to no other pack's rows. In place of a row
@@ -136,10 +140,10 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `4f150205` |
-| `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `f90fa858` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `521a1c3b` |
+| `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `aaa7630f` |
 | `Step.faults`, `refused`, `strays`, `returns`; `State.told` | `engines/slean-pages/src/region.rs` `read` | `c7663de9` |
-| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `58820434` |
+| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `51857a98` |
 | `World.wider`, `Layout.block` | `engines/slean-pages/src/region.rs` `Region::together` | `67fc8059` |
 | `Layout.block`: the parts, one of objects, one of texts (`texts_alone`), one in the mirror | `engines/slean-pages/src/region.rs` `Region::parts` | `8cd65d5e` |
 | `Layout.Shared.opens`: only the process that made the memory | `engines/slean-pages/src/memory.rs` `Memory::is_own` | `e01fe2ff` |
@@ -150,7 +154,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1bb711d6` |
 | `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `859f3405` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
-| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e3ecff1e` |
+| `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `769cbb34` |
 | `Step.opensPack`: a range that nobody else has: `Layout.take` | `engines/slean-pages/src/memory.rs` `Memory::take` | `ab74c6d1` |
 | the same: its tables, zeros | `engines/slean-pages/src/memory.rs` `Grows::take` | `daac7285` |
 | the page that nobody can ever read: `Layout.Has.never` | `engines/slean-pages/src/memory.rs` `Memory::never` | `d782847d` |
@@ -165,7 +169,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Start.may`: both places are of one file, and nobody can read at the one | `engines/slean-os/src/late/bytes.rs` `mapped_twice` | `e738f851` |
 | what of a range lies in which file | `engines/slean-os/src/late/bytes.rs` `in_pieces` | `9aaaf480` |
 | no step: what was written stays | `engines/slean-os/src/late/bytes.rs` `Mapped::rests` | `20cfbedb` |
-| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `50c6efd4` |
+| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `02c8f688` |
 | `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `09e0397a` |
 | the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `e059e71d` |
 | the same: which rows lie there | `engines/slean-pages/src/make.rs` `Rows::rows_at` | `ec2f09da` |
@@ -212,7 +216,7 @@ order, so somebody else can read one page of a range while another one is still 
 | our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `b870a4f5` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
 | our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |
-| our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `c2973cae` |
+| our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `9eb1afda` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `look` | `2adaa1bd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `may_begin` | `fa22f60b` |
 | `Objects.counts` `inc` | `engines/slean-rt-core/src/lean_inline.rs` `lean_inc_ref_n` | `b126958a` |

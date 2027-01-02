@@ -178,7 +178,7 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, Cycle),
     ),
-    // A constant's types and values made at the import, as on Macs, on Windows and in users' programs (spec 017 FR83). On Linux they're made when somebody reads them,
+    // A constant's types and values made at the import, as in users' programs (spec 017 FR83). Else they're made when somebody reads them,
     // whatever the disk: that's what all other checks ask, and `terms-check` asks which way slean takes by itself.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-now",

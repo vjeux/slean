@@ -2,12 +2,12 @@
 //! address in it. Who makes the bytes is above this crate (`slean-pages`), and so is the handler (the runtime's); each says here
 //! what it is.
 
-use super::objects::Kept;
+use super::objects::{Kept, Object};
 #[cfg(any(test, feature = "testing"))]
 pub use bytes::can_be_read;
 pub use bytes::{Bytes, Parts, least};
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
 
 mod bytes;
@@ -164,16 +164,7 @@ static OURS: AtomicBool = AtomicBool::new(false);
 /// This process runs one of slean's own programs. (In a user's program, which runs on slean's libraries, nobody can tell a signal
 /// handler of its own from the runtime's by what the program asks for: nothing is left for later there.)
 pub fn in_sleans_own_program() {
-    let there = super::objects::objects();
-    let came = super::objects::came_with_this(&there);
-    let here = in_sleans_own_program as *const () as usize;
-    // (what `LD_PRELOAD` has added, and what that needs)
-    let others = there
-        .iter()
-        .zip(came)
-        .filter(|(o, came)| !came && !o.has(here));
-    let in_the_way = may_handle(others.map(|(o, _)| o.path()));
-    OURS.store(!in_the_way, SeqCst);
+    OURS.store(!may_handle(super::objects::put_in_at_first()), SeqCst);
 }
 
 /// Whether something may be left to be made when it's read, as far as the process goes.
@@ -202,7 +193,8 @@ pub fn no_more() {
 
 /// The names by which a program changes how the system calls signals' handlers, or on which threads, and those by which it gets at one of these, or at a library that has one, without that name. So they stand in
 /// its table of names, where a name may be the end of another one.
-const HANDLERS: [&[u8]; 21] = [
+#[cfg(unix)]
+const HANDLERS: [&[u8]; 25] = [
     b"sigaction\0",
     b"signal\0",
     b"sigset\0",
@@ -226,6 +218,28 @@ const HANDLERS: [&[u8]; 21] = [
     // (the C library's own two, which a program could call up to 2.33)
     b"__libc_dlopen_mode\0",
     b"__libc_dlsym\0",
+    // (macOS': who has such a port is asked before any signal's handler, [`super::fault::is_asked_before_signals`])
+    b"task_set_exception_ports\0",
+    b"task_swap_exception_ports\0",
+    b"thread_set_exception_ports\0",
+    b"thread_swap_exception_ports\0",
+];
+
+/// And those by which it can be asked of an exception before slean is, on Windows. (Whoever is asked after slean hears nothing of what that answers.)
+#[cfg(windows)]
+const HANDLERS: [&[u8]; 12] = [
+    b"AddVectoredExceptionHandler\0",
+    b"RtlAddVectoredExceptionHandler\0",
+    b"GetProcAddress\0",
+    b"GetProcAddressForCaller\0",
+    b"LdrGetProcedureAddress\0",
+    b"LdrGetProcedureAddressEx\0",
+    b"LdrGetProcedureAddressForCaller\0",
+    b"LoadLibraryA\0",
+    b"LoadLibraryW\0",
+    b"LoadLibraryExA\0",
+    b"LoadLibraryExW\0",
+    b"LdrLoadDll\0",
 ];
 
 /// Whether one of [`HANDLERS`] is among `names`, a library's table.
@@ -236,16 +250,15 @@ fn has_one(names: &[u8]) -> bool {
         .any(|end| HANDLERS.iter().any(|name| end.ends_with(name)))
 }
 
-/// Whether a library in one of `files` may change them: it asks for one of [`HANDLERS`], or nobody can say what it asks for.
-#[cfg(target_os = "linux")]
-fn may_handle(files: impl IntoIterator<Item = PathBuf>) -> bool {
-    let of = |file: PathBuf| super::objects::names_in(&file).is_none_or(|names| has_one(&names));
-    files.into_iter().any(of)
+/// Whether a library that asks for these `names` may change them: for one of [`HANDLERS`], or nobody can say for what.
+fn asks_for_one(names: Option<Vec<u8>>) -> bool {
+    names.is_none_or(|names| has_one(&names))
 }
 
-#[cfg(not(target_os = "linux"))]
-fn may_handle(files: impl IntoIterator<Item = PathBuf>) -> bool {
-    files.into_iter().next().is_some()
+/// Whether one of `objects`, which are loaded, may change them. (What came with the system may ask for anything, and leaves these as they are.)
+fn may_handle(objects: impl IntoIterator<Item = Object>) -> bool {
+    let mut others = objects.into_iter().filter(|o| !o.came_with_the_system());
+    others.any(|o| asks_for_one(o.asks_for()))
 }
 
 /// Which objects the process had before a library was loaded, where that matters: something may still be read that isn't made.
@@ -258,32 +271,23 @@ fn watches() -> bool {
 /// The library `path` is about to be loaded. One that has signals' handlers of its own, or blocks signals, may be in the way of a
 /// read that waits for its bytes. All of these are made first, and none is left from then on. (One without a directory in
 /// its name is looked for by the loader, and looked at afterwards.)
-#[cfg(target_os = "linux")]
 pub(crate) fn loading(path: &core::ffi::CStr) -> Watch {
-    let file = path
-        .to_str()
-        .ok()
-        .filter(|p| p.contains('/'))
-        .map(PathBuf::from);
-    // (where there's no such file there will be no library)
-    if watches() && may_handle(file.filter(|f| f.exists())) {
+    let path = path.to_str().ok().map(Path::new);
+    let file = path.filter(|p| p.components().nth(1).is_some());
+    // (where there's no such file there will be no library, or the loader finds another one)
+    let file = file.filter(|f| watches() && f.exists());
+    if file.is_some_and(|f| asks_for_one(super::objects::names_in(f))) {
         no_more();
     }
     Watch(watches().then(super::objects::bases))
 }
 
-#[cfg(not(target_os = "linux"))]
-pub(crate) fn loading(_: &core::ffi::CStr) -> Watch {
-    Watch(None)
-}
-
 /// The library is loaded, or isn't; what it does as it's loaded is done.
-#[cfg_attr(not(target_os = "linux"), expect(unused_variables))]
 pub(crate) fn loaded(watch: Watch) {
-    #[cfg(target_os = "linux")]
     if let Some(before) = watch.0 {
         // (with those that it needs)
-        look(|| may_handle(super::objects::files_but(&before)));
+        let all = || super::objects::objects().into_iter();
+        look(|| may_handle(all().filter(|o| !before.contains(&o.base))));
     }
 }
 
@@ -313,6 +317,7 @@ mod tests {
     /// spec 017 FR83: a library that asks for a signal's handler is known by its table of names, where a name can be the end of
     /// another one, as linkers write them.
     #[test]
+    #[cfg(unix)]
     fn a_name_is_found_as_a_linker_writes_it() {
         assert!(has_one(b"\0lean_inc\0my_sigaction\0"));
         assert!(has_one(b"\0signal\0") && has_one(b"\0pthread_sigmask\0"));
@@ -322,25 +327,153 @@ mod tests {
         assert!(!has_one(b"") && !has_one(b"signal") && !has_one(&[0; 100]));
     }
 
-    /// The names of a library are read from its file: the C library has these functions, the compiler's own has none of them. A file that
-    /// is no library says nothing.
+    /// spec 017 FR83: whoever has an exception port on macOS, the process's or the calling thread's, is known; and the process has as many rights as before, however often it's asked.
     #[test]
-    #[cfg(target_os = "linux")]
-    fn a_librarys_names_are_read_from_its_file() {
-        let there = super::super::objects::objects();
-        let of = |name: &str| {
-            let is = |p: &PathBuf| {
-                p.file_name()
-                    .is_some_and(|f| f.to_string_lossy().starts_with(name))
+    #[cfg(target_vendor = "apple")]
+    #[allow(deprecated, reason = "libc's own binding")]
+    fn whoever_is_asked_before_signals_is_known() {
+        use crate::fault::is_asked_before_signals;
+        use libc::{kern_return_t, mach_port_t, mach_task_self};
+        unsafe extern "C" {
+            fn mach_port_allocate(
+                of: mach_port_t,
+                right: u32,
+                port: *mut mach_port_t,
+            ) -> kern_return_t;
+            fn mach_port_insert_right(
+                of: mach_port_t,
+                name: mach_port_t,
+                port: mach_port_t,
+                how: u32,
+            ) -> kern_return_t;
+
+            fn mach_port_get_refs(
+                of: mach_port_t,
+                name: mach_port_t,
+                right: u32,
+                refs: *mut u32,
+            ) -> kern_return_t;
+            fn task_set_exception_ports(
+                of: mach_port_t,
+                kinds: u32,
+                port: mach_port_t,
+                how: i32,
+                state: i32,
+            ) -> kern_return_t;
+            fn thread_set_exception_ports(
+                of: mach_port_t,
+                kinds: u32,
+                port: mach_port_t,
+                how: i32,
+                state: i32,
+            ) -> kern_return_t;
+        }
+        // (`MACH_PORT_RIGHT_SEND` and `_RECEIVE`, `MACH_MSG_TYPE_MAKE_SEND`, `EXCEPTION_DEFAULT`; the kinds: a bad access, and an arithmetic one)
+        const SEND: u32 = 0;
+        const RECEIVE: u32 = 1;
+        const MAKE: u32 = 20;
+        const DEFAULT: i32 = 1;
+        const ACCESS: u32 = 1 << 1;
+        const ARITHMETIC: u32 = 1 << 3;
+        // (other tests read where nobody can)
+        if !crate::tests::goes_on_alone("late::tests::whoever_is_asked_before_signals_is_known") {
+            return;
+        }
+        // SAFETY: a port of the test's own, set for this process and this thread alone, and taken away again.
+        unsafe {
+            let (me, mut port) = (mach_task_self(), 0);
+            assert!(!is_asked_before_signals(), "nobody has set one");
+            assert_eq!(mach_port_allocate(me, RECEIVE, &mut port), 0);
+            assert_eq!(mach_port_insert_right(me, port, port, MAKE), 0);
+            let rights = || {
+                let mut n = 0;
+                assert_eq!(mach_port_get_refs(me, port, SEND, &mut n), 0);
+                n
             };
-            there.iter().map(|o| o.path()).find(is).unwrap()
+            let thread = libc::pthread_mach_thread_np(libc::pthread_self());
+            let task = |kinds, port| task_set_exception_ports(me, kinds, port, DEFAULT, 0);
+            let its = |kinds, port| thread_set_exception_ports(thread, kinds, port, DEFAULT, 0);
+            assert_eq!(task(ARITHMETIC, port), 0);
+            assert!(!is_asked_before_signals(), "one for something else");
+            for set in [&task as &dyn Fn(u32, mach_port_t) -> i32, &its] {
+                assert_eq!(set(ACCESS, port), 0);
+                let before = rights();
+                assert!((0..100).all(|_| is_asked_before_signals()));
+                assert_eq!(rights(), before, "what it was given goes back");
+                assert_eq!(set(ACCESS, 0), 0);
+                assert!(!is_asked_before_signals(), "it's taken away again");
+            }
+            // (another thread's is that one's)
+            assert_eq!(its(ACCESS, port), 0);
+            std::thread::spawn(|| assert!(!is_asked_before_signals()))
+                .join()
+                .unwrap();
+            assert_eq!(its(ACCESS, 0), 0);
+        }
+    }
+
+    /// What a library asks for is read from its file, and it's the same that it says once it's loaded. A Rust program has a handler for a stack that has run over, so this one asks for some of these names; and what came
+    /// with it or with the system isn't in the way, whatever it asks for. A file that is no library says nothing.
+    #[test]
+    fn what_a_library_asks_for_is_read_from_its_file() {
+        use super::super::objects::{names_in, objects};
+        // (other tests load libraries)
+        let test = "late::tests::what_a_library_asks_for_is_read_from_its_file";
+        if !crate::tests::goes_on_alone(test) {
+            return;
+        }
+        let here = has_one as *const () as usize;
+        let program = std::env::current_exe().unwrap();
+        let loaded = objects().iter().find(|o| o.has(here)).unwrap().asks_for();
+        let all_of = |names: Option<Vec<u8>>| {
+            let names = names.expect("its tables say it");
+            let each = names.split(|b| *b == 0).map(<[u8]>::to_vec);
+            each.collect::<HashSet<_>>()
         };
-        assert!(may_handle([of("libc.so")]) && !may_handle([of("libgcc_s.so")]));
-        assert!(may_handle([of("libgcc_s.so"), of("libc.so")]) && !may_handle([]));
-        assert!(
-            may_handle(["/proc/self/status".into()]),
-            "nobody can say it"
-        );
+        assert!(asks_for_one(names_in(&program)) && asks_for_one(loaded.clone()));
+        assert_eq!(all_of(names_in(&program)), all_of(loaded));
+        let (own, others): (Vec<_>, Vec<_>) = objects().into_iter().partition(|o| o.has(here));
+        assert!(may_handle(own) && !others.is_empty() && !may_handle(None));
+
+        // (on Linux the C library is one of these, and has all of them)
+        assert_eq!(may_handle(others), cfg!(target_os = "linux"));
+        assert!(!may_handle(super::super::objects::put_in_at_first()));
+        let none = program.with_extension("no-library");
+        for text in [
+            &b""[..],
+            b"MZ",
+            b"text that's no library, and longer than any head of one is",
+            &[0; 4096],
+        ] {
+            std::fs::write(&none, text).unwrap();
+            assert_eq!(names_in(&none), None, "nobody can say it");
+        }
+        std::fs::remove_file(&none).unwrap();
+        assert_eq!(names_in(&none), None, "no file");
+    }
+
+    /// A file that's cut short, or has other numbers in its head, is no library or says some names, and never anything else.
+    #[test]
+    fn a_damaged_file_is_read_to_its_end() {
+        use super::super::objects::names_in;
+        let program = std::env::current_exe().unwrap();
+        let bytes = std::fs::read(&program).unwrap();
+        let damaged = program.with_extension("damaged");
+        let says = |bytes: &[u8]| {
+            std::fs::write(&damaged, bytes).unwrap();
+            names_in(&damaged)
+        };
+        for length in [1, 60, 64, 100, 400, 4096, 70_000] {
+            assert_eq!(says(&bytes[..length]), None, "{length} bytes");
+        }
+        for at in 0..600 {
+            for to in [0, 0x7f, 0xff] {
+                let mut head = bytes[..1 << 16].to_vec();
+                head[at] = to;
+                let _ = says(&head);
+            }
+        }
+        std::fs::remove_file(&damaged).unwrap();
     }
 
     /// The program that says so is slean's own, whatever name the loader has for it.
@@ -376,21 +509,14 @@ mod tests {
         let here = 0u8;
         let here = (&raw const here).addr();
         assert!(!is_late(here) && !is_late(0) && !is_late(usize::MAX) && !is_late(1));
-        #[cfg(target_os = "linux")]
-        {
-            let Room { at, len } = room().expect("addresses");
-            assert!(is_late(at) && is_late(at + len - 1) && at % 4096 == 0);
-            assert!(!is_late(at - 1) && !is_late(at + len) && !is_late(here));
-            assert_eq!(room(), Some(Room { at, len }), "once");
-            // SAFETY: new memory of the test's own, given back.
-            let other = unsafe {
-                let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
-                let p = libc::mmap(core::ptr::null_mut(), 4096, libc::PROT_READ, flags, -1, 0);
-                libc::munmap(p, 4096);
-                p as usize
-            };
-            assert!(!is_late(other), "nobody else is given it");
-        }
+        let Room { at, len } = room().expect("addresses");
+        assert!(is_late(at) && is_late(at + len - 1) && at % 4096 == 0);
+        assert!(!is_late(at - 1) && !is_late(at + len) && !is_late(here));
+        assert_eq!(room(), Some(Room { at, len }), "once");
+        let other = super::super::pages::new(4096).expect("memory");
+        assert!(!is_late(other), "nobody else is given it");
+        // SAFETY: new memory of the test's own.
+        unsafe { super::super::pages::free(other, 4096) };
         assert_eq!(read(here), Answer::NotOurs);
     }
 }

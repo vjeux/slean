@@ -12,6 +12,7 @@ use lean_types::lean::environment::ModuleDataApi as _;
 use lean_types::prelude::*;
 use slean_kernel_lean::nbe_bridge::read_both_ways;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// Terms with text and numbers in them, binders of all kinds, `let`s, projections, metadata and levels of each form.
 const MODULES: [(&str, &str); 4] = [
@@ -58,21 +59,77 @@ impl Packed {
     }
 
     /// Runs the ignored test `child` of this file in a process of its own that has the pack in its directory, with
-    /// `SLEAN_DEBUG=debug`, `first` having been done by the shell: its exit code, and what it said.
-    fn run(&self, child: &str, debug: &str, first: &str) -> (Option<i32>, String) {
-        let program = std::env::current_exe().expect("the test binary");
-        let out = std::process::Command::new("sh")
-            .args(["-c", &format!("{first} exec \"$0\" \"$@\"")])
-            .arg(program)
+    /// `SLEAN_DEBUG=debug`: its exit code, and what it said.
+    fn run(&self, child: &str, debug: &str) -> (Option<i32>, String) {
+        self.run_with(child, debug, |_| ())
+    }
+
+    /// The same, where whoever starts the process has given it something else as well.
+    fn run_with(
+        &self,
+        child: &str,
+        debug: &str,
+        given: impl FnOnce(&mut Command),
+    ) -> (Option<i32>, String) {
+        let mut program = Command::new(std::env::current_exe().expect("the test binary"));
+        program
             .arg(format!("env_late_terms::{child}"))
             .args(["--exact", "--ignored", "--nocapture", "--test-threads=1"])
             .current_dir(&self.0)
             .env("SLEAN_DEBUG", debug)
-            .env("SLEAN_LOG", "env-loader")
-            .output()
-            .expect("the child test ran");
+            .env("SLEAN_LOG", "env-loader");
+        given(&mut program);
+        let out = program.output().expect("the child test ran");
         let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
         (out.status.code(), said.into_owned())
+    }
+}
+
+/// What a process can have from whoever starts it.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug)]
+enum Given {
+    /// This signal, blocked.
+    Blocked(i32),
+    /// This signal, ignored.
+    Ignored(i32),
+    /// No more than so much of what the system counts by this number (`ulimit`).
+    #[cfg(target_os = "linux")]
+    Limit(libc::__rlimit_resource_t, libc::rlim_t),
+}
+
+#[cfg(unix)]
+impl Given {
+    fn to(self, program: &mut Command) {
+        use std::os::unix::process::CommandExt as _;
+        let gives = move || {
+            // SAFETY: plain C structs, and questions about the process's own signals and limits, which the system answers wherever they're asked.
+            let done = unsafe {
+                match self {
+                    Given::Blocked(signal) => {
+                        let mut one: libc::sigset_t = std::mem::zeroed();
+                        libc::sigemptyset(&mut one);
+                        libc::sigaddset(&mut one, signal);
+                        libc::sigprocmask(libc::SIG_BLOCK, &one, std::ptr::null_mut()) == 0
+                    }
+                    Given::Ignored(signal) => libc::signal(signal, libc::SIG_IGN) != libc::SIG_ERR,
+                    #[cfg(target_os = "linux")]
+                    Given::Limit(of, most) => {
+                        let mut limit: libc::rlimit = std::mem::zeroed();
+                        libc::getrlimit(of, &mut limit) == 0 && {
+                            limit.rlim_cur = most;
+                            libc::setrlimit(of, &limit) == 0
+                        }
+                    }
+                }
+            };
+            match done {
+                true => Ok(()),
+                false => Err(std::io::Error::last_os_error()),
+            }
+        };
+        // SAFETY: calls of the system's alone.
+        unsafe { program.pre_exec(gives) };
     }
 }
 
@@ -82,14 +139,18 @@ impl Drop for Packed {
     }
 }
 
-/// The constants of the pack in the process's directory, module by module. (Of a test's program nobody says otherwise that it's
-/// slean's own.)
+/// Of a test's program nobody says otherwise that it's slean's own, and that is asked where somebody reads what isn't there.
+fn is_sleans_own() {
+    slean_rt_core::stack_overflow::initialize_stack_overflow();
+    slean_os::late::in_sleans_own_program();
+}
+
+/// The constants of the pack in the process's directory, module by module.
 fn constants() -> Vec<ConstantInfo> {
     if !Path::new("a program of the user's").exists() {
-        slean_os::late::in_sleans_own_program();
+        is_sleans_own();
     }
     // (as if the system gave such ones, as those of other machines do)
-    #[cfg(target_os = "linux")]
     if let Some(pages) = std::env::var("PAGES_OF").ok().and_then(|n| n.parse().ok()) {
         slean_pages::with_pages_of(pages);
     }
@@ -156,67 +217,141 @@ fn with_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
+/// What the directory's own run of `child_compares` has said, of which all terms were late, or none was, and it said how they're made.
+fn compared((code, said): (Option<i32>, String), how: &str, all_late: bool, what: &str) {
+    let all = format!("all late: {all_late}, none late: {}", !all_late);
+    assert!(
+        code == Some(0) && said.contains(how) && said.contains(&all),
+        "{what} {code:?}: {said}"
+    );
+}
+
+/// How they're made, by its own word.
+const LATE: &str = "made when they're read";
+
 /// Every constant of four of Lean's modules, its terms made at the first look at them, is the one in stock Lean's own file: each object of
-/// it, with every word that it says of itself. So it is where the pages are made many at a time, and where none is left for later: as the
-/// process's addresses are limited, or the size of its files.
+/// it, with every word that it says of itself. So it is where the pages are made many at a time, and where none is left for later.
 #[test]
 fn a_term_made_at_the_first_look_is_leans() {
     let (Some(packed), Some(own)) = (Packed::new("same"), Packed::own("same-own")) else {
         return;
     };
-    let limited = "made at the import: the system or a limit of the user's (ulimit -v, ulimit -f)";
-    let nobody = "made at the import: nobody may answer for a read";
     // (pages as the systems of other machines give them)
-    let larger = ["16384", "65536"].map(|n| format!("export PAGES_OF={n};"));
-    let late = "made when they're read";
-    for (packed, first) in [
+    for (packed, pages) in [
+        (&packed, ""),
         (&own, ""),
-        (&own, &larger[0]),
-        (&packed, &larger[0]),
-        (&packed, &larger[1]),
+        (&own, "16384"),
+        (&packed, "16384"),
+        (&packed, "65536"),
     ] {
         for debug in ["", "terms-together"] {
-            let (code, said) = packed.run("child_compares", debug, first);
-            let what = format!("{:?} {debug} {first} {code:?}: {said}", packed.0);
-            let all_late = said.contains("all late: true, none late: false");
-            assert!(code == Some(0) && said.contains(late) && all_late, "{what}");
+            let given = |program: &mut Command| _ = program.env("PAGES_OF", pages);
+            let said = packed.run_with("child_compares", debug, given);
+            let what = format!("{:?} {debug} {pages}", packed.0);
+            compared(said, LATE, true, &what);
         }
     }
-    for (debug, first, how, all_late) in [
-        ("", "", late, true),
-        ("terms-together", "", late, true),
-        (
-            "terms-now",
-            "",
-            "made at the import: SLEAN_DEBUG=terms-now",
-            false,
-        ),
+    let how = "made at the import: SLEAN_DEBUG=terms-now";
+    compared(
+        packed.run("child_compares", "terms-now"),
+        how,
+        false,
+        "terms-now",
+    );
+}
+
+/// None is left for later where whoever starts the program has limited the process's addresses, or the size of its files, or has blocked or ignored the signal that comes where somebody reads one: and each is
+/// stock Lean's.
+#[test]
+#[cfg(unix)]
+fn no_term_is_late_where_the_user_is_in_the_way() {
+    use slean_os::fault::CLOSED;
+    let Some(packed) = Packed::new("in-the-way") else {
+        return;
+    };
+    let nobody = "made at the import: nobody may answer for a read";
+    // (macOS has no limit of addresses, and what it says of files holds for none of these)
+    #[cfg(target_os = "linux")]
+    let limits = {
+        let limited =
+            "made at the import: the system or a limit of the user's (ulimit -v, ulimit -f)";
+        let addresses = Given::Limit(libc::RLIMIT_AS, 40_000_000 << 10);
         // (the system gives memory at other addresses then)
-        ("", "ulimit -s unlimited;", late, true),
-        // (whoever starts a program can have the signal blocked in it, or ignored)
-        (
-            "",
-            "exec env --block-signal=SEGV \"$0\" \"$@\";",
-            nobody,
-            false,
-        ),
-        (
-            "",
-            "exec env --ignore-signal=SEGV \"$0\" \"$@\";",
-            nobody,
-            false,
-        ),
-        ("", "ulimit -v 40000000;", limited, false),
-        ("", "ulimit -f 2000;", limited, false),
-    ] {
-        let (code, said) = packed.run("child_compares", debug, first);
-        let what = format!("{debug} {first} {code:?}: {said}");
-        assert!(code == Some(0) && said.contains(how), "{what}");
-        assert!(
-            said.contains(&format!("all late: {all_late}, none late: {}", !all_late)),
-            "{what}"
-        );
+        let no_end = Given::Limit(libc::RLIMIT_STACK, libc::RLIM_INFINITY);
+        vec![
+            (addresses, limited, false),
+            (Given::Limit(libc::RLIMIT_FSIZE, 2000 << 10), limited, false),
+            (no_end, LATE, true),
+        ]
+    };
+    #[cfg(not(target_os = "linux"))]
+    let limits = Vec::new();
+    let signals = [Given::Blocked(CLOSED), Given::Ignored(CLOSED)];
+    let all = signals
+        .map(|given| (given, nobody, false))
+        .into_iter()
+        .chain(limits);
+    for (given, how, all_late) in all {
+        let said = packed.run_with("child_compares", "", |program| given.to(program));
+        compared(said, how, all_late, &format!("{given:?}"));
     }
+    // (who has an exception port gives it to what he starts, and is asked before its handlers are)
+    #[cfg(target_vendor = "apple")]
+    compared(
+        packed.run("child_has_a_port_and_starts_one", ""),
+        nobody,
+        false,
+        "a port of whoever started it",
+    );
+}
+
+/// Has an exception port for bad accesses, whoever comes to it is never answered, and starts [`child_compares`].
+#[test]
+#[cfg(target_vendor = "apple")]
+#[ignore = "no_term_is_late_where_the_user_is_in_the_way starts it"]
+#[allow(
+    deprecated,
+    reason = "libc's own binding, which names another crate for more of them"
+)]
+fn child_has_a_port_and_starts_one() {
+    use libc::{kern_return_t, mach_port_t, mach_task_self};
+    unsafe extern "C" {
+        fn mach_port_allocate(of: mach_port_t, right: u32, port: *mut mach_port_t)
+        -> kern_return_t;
+        fn mach_port_insert_right(
+            of: mach_port_t,
+            name: mach_port_t,
+            port: mach_port_t,
+            how: u32,
+        ) -> kern_return_t;
+        fn task_set_exception_ports(
+            of: mach_port_t,
+            kinds: u32,
+            port: mach_port_t,
+            how: i32,
+            state: i32,
+        ) -> kern_return_t;
+    }
+    // (`MACH_PORT_RIGHT_RECEIVE`, `MACH_MSG_TYPE_MAKE_SEND`, `EXC_MASK_BAD_ACCESS`, `EXCEPTION_DEFAULT`)
+    const RECEIVE: u32 = 1;
+    const MAKE: u32 = 20;
+    const ACCESS: u32 = 1 << 1;
+    const DEFAULT: i32 = 1;
+    // SAFETY: a port of this process's own, which it has as long as it lives.
+    unsafe {
+        let (me, mut port) = (mach_task_self(), 0);
+        assert_eq!(mach_port_allocate(me, RECEIVE, &mut port), 0);
+        assert_eq!(mach_port_insert_right(me, port, port, MAKE), 0);
+        assert_eq!(task_set_exception_ports(me, ACCESS, port, DEFAULT, 0), 0);
+    }
+    let its = Command::new(std::env::current_exe().unwrap())
+        .arg("env_late_terms::child_compares")
+        .args(["--exact", "--ignored", "--nocapture", "--test-threads=1"])
+        .output()
+        .expect("it starts");
+    print!("{}", String::from_utf8_lossy(&its.stdout));
+    eprint!("{}", String::from_utf8_lossy(&its.stderr));
+    assert!(its.status.success(), "{}", its.status);
 }
 
 #[test]
@@ -248,12 +383,12 @@ fn what_everybody_sees_is_made_at_the_import_where_modules_are_built() {
     let (Some(own), Some(packed)) = (Packed::own("built"), Packed::new("built-library")) else {
         return;
     };
-    let (code, said) = own.run("child_builds_modules", "", "");
+    let (code, said) = own.run("child_builds_modules", "");
     assert!(
         code == Some(0) && said.contains("proofs, and what importers don't see,"),
         "{said}"
     );
-    let (code, said) = packed.run("child_builds_modules", "", "");
+    let (code, said) = packed.run("child_builds_modules", "");
     assert!(
         code == Some(0) && said.contains("types and values of"),
         "{said}"
@@ -264,7 +399,7 @@ fn what_everybody_sees_is_made_at_the_import_where_modules_are_built() {
 #[ignore = "what_everybody_sees_is_made_at_the_import_where_modules_are_built starts it"]
 fn child_builds_modules() {
     with_stack(|| {
-        slean_os::late::in_sleans_own_program();
+        is_sleans_own();
         slean_rt::session::enable();
         let is_library = Path::new(slean_pack::install::CORE).is_file();
         let is_late = |t: &Obj| slean_os::late::is_late(t.addr());
@@ -344,7 +479,7 @@ fn every_kind_of_term_is_leans() {
         let bytes = slean_pack::merge::package(&[&pack]).unwrap();
         std::fs::write(packed.0.join(slean_pack::install::CORE), bytes).unwrap();
         for (debug, late) in [("", !past), ("terms-together", !past), ("terms-now", false)] {
-            let (code, said) = packed.run("child_compares_every_kind", debug, "");
+            let (code, said) = packed.run("child_compares_every_kind", debug);
             let how = format!("late: {late}");
             assert!(
                 code == Some(0) && said.contains(&how),
@@ -447,7 +582,7 @@ fn has_every_kind(pack: &slean_pack::raw::Pack, past: bool) {
 #[ignore = "every_kind_of_term_is_leans starts it"]
 fn child_compares_every_kind() {
     with_stack(|| {
-        slean_os::late::in_sleans_own_program();
+        is_sleans_own();
         let ours = read_in(Path::new("."), "Odd", false, usize::MAX);
         let files = LArray::from_vec(vec![fp(Path::new("stock.olean"))]);
         let theirs = slean_lean::env::module_data::read_module_data_parts(&files).unwrap();
@@ -482,20 +617,20 @@ fn child_compares_every_kind() {
 
 /// spec 017 FR72: where a process has native code, which reads objects without telling anybody, what the extensions of a module have is there for it from the import on and made at the first look: the names
 /// that the module has, and each extension's entries, as stock Lean's own file has them, each object with every word of its own. slean's own code asks the file for one entry of them and makes none, and gets the one
-/// that the array has. So it is in a library's file and in a module's own, and where the process's addresses are limited, so that all is made at once.
+/// that the array has. So it is in a library's file and in a module's own, and where all is made at once.
 #[test]
 fn what_extensions_have_is_leans_where_native_code_runs() {
     let (Some(packed), Some(own)) = (Packed::new("native"), Packed::own("native-own")) else {
         return;
     };
-    for (packed, first, late) in [
+    for (packed, debug, late) in [
         (&packed, "", true),
         (&own, "", true),
-        (&packed, "ulimit -v 40000000;", false),
+        (&packed, "terms-now", false),
     ] {
-        let (code, said) = packed.run("child_reads_what_extensions_have", "", first);
+        let (code, said) = packed.run("child_reads_what_extensions_have", debug);
         let is_late = said.contains(&format!("late: {late}"));
-        assert!(code == Some(0) && is_late, "{:?} {first}: {said}", packed.0);
+        assert!(code == Some(0) && is_late, "{:?} {debug}: {said}", packed.0);
     }
 }
 
@@ -504,7 +639,7 @@ fn what_extensions_have_is_leans_where_native_code_runs() {
 fn child_reads_what_extensions_have() {
     use slean_lean::env::pack_read::{deferred_entry, entries_len, has_name, is_deferred_marker};
     with_stack(|| {
-        slean_os::late::in_sleans_own_program();
+        is_sleans_own();
         slean_base::natives::note_foreign_code();
         let is_late = |o: &Obj| slean_os::late::is_late(o.addr());
         let lib = slean_test_env::stock_lean().unwrap().join("lib/lean");
@@ -588,7 +723,7 @@ fn child_reads_what_extensions_have() {
 #[test]
 fn the_kernel_reads_by_rows_what_leans_file_has() {
     for packed in [Packed::new("kernel"), Packed::own("kernel-own")] {
-        let (code, said) = packed.unwrap().run("child_reads_for_the_kernel", "", "");
+        let (code, said) = packed.unwrap().run("child_reads_for_the_kernel", "");
         assert_eq!(code, Some(0), "{said}");
     }
 }
@@ -618,7 +753,7 @@ fn child_reads_for_the_kernel() {
 #[test]
 fn what_a_type_is_is_asked_of_its_row() {
     for packed in [Packed::new("asks"), Packed::own("asks-own")] {
-        let (code, said) = packed.unwrap().run("child_asks_types", "", "");
+        let (code, said) = packed.unwrap().run("child_asks_types", "");
         assert_eq!(code, Some(0), "{said}");
     }
 }
@@ -632,11 +767,7 @@ fn child_asks_types() {
     let (ours, theirs) = (constants(), in_leans_files());
     assert_eq!(ours.len(), theirs.len());
     let late = ours.iter().filter(|c| any_late(c)).count();
-    assert!(
-        late * 2 > ours.len() || cfg!(not(target_os = "linux")),
-        "{late} of {}",
-        ours.len()
-    );
+    assert!(late * 2 > ours.len(), "{late} of {}", ours.len());
     let head = |c: &ConstantInfo| match ci_type(c).view() {
         ExprView::Const { decl_name, .. } => Some(decl_name.clone()),
         _ => None,
@@ -663,7 +794,7 @@ fn many_threads_make_the_same_terms() {
         return;
     };
     for debug in ["", "terms-together"] {
-        let (code, said) = packed.run("child_reads_on_many_threads", debug, "");
+        let (code, said) = packed.run("child_reads_on_many_threads", debug);
         assert_eq!(code, Some(0), "{debug}: {said}");
     }
 }
@@ -708,7 +839,7 @@ fn a_text_can_be_written_by_whoever_has_it() {
     let Some(packed) = Packed::new("texts") else {
         return;
     };
-    let (code, said) = packed.run("child_writes_texts", "", "");
+    let (code, said) = packed.run("child_writes_texts", "");
     assert_eq!(code, Some(0), "{said}");
 }
 
@@ -754,7 +885,7 @@ fn a_changed_file_ends_the_process_that_reads_on() {
         };
         for change in ["link", "replaced", "touched", "stored"] {
             std::fs::write(packed.0.join("change"), change).unwrap();
-            let (code, said) = packed.run("child_reads_after_a_change", "", "");
+            let (code, said) = packed.run("child_reads_after_a_change", "");
             let well = own || change != "stored";
             let ends = "core.slean': it has changed since it was read";
             assert_eq!(
@@ -779,10 +910,7 @@ fn child_reads_after_a_change() {
         for (file, bytes) in files.iter().zip(&bytes) {
             match &std::fs::read_to_string("change").unwrap()[..] {
                 "link" => std::fs::hard_link(file, file.with_extension("another")).unwrap(),
-                "replaced" => {
-                    std::fs::write("new", b"another").unwrap();
-                    std::fs::rename("new", file).unwrap();
-                }
+                "replaced" => slean_base::replace::replace_file(file, b"another").unwrap(),
                 "touched" => std::fs::write(file, bytes).unwrap(),
                 _ => {
                     // (a byte of each thousand: some of each table)
@@ -821,7 +949,7 @@ fn terms_are_made_once_the_process_has_closed_its_files() {
         (&own, "closes replaced", false),
     ] {
         std::fs::write(packed.0.join("change"), change).unwrap();
-        let (code, said) = packed.run("child_closes_its_files", "", "");
+        let (code, said) = packed.run("child_closes_its_files", "");
         let what = said.contains("core.slean': it has changed since it was read");
         let want = (Some(i32::from(ends)), ends);
         assert_eq!((code, what), want, "{:?} {change}: {said}", packed.0);
@@ -873,17 +1001,78 @@ fn child_closes_its_files() {
     });
 }
 
-/// A library of the user's that has a signal handler of its own, or blocks signals on its threads, finds every term there, and its
-/// handler is given what isn't slean's.
+/// A library of the user's that's asked before slean where somebody reads what isn't there, or blocks the signal for it on its threads, finds every term there, and its handler is given what isn't
+/// slean's.
 #[test]
 fn a_library_with_a_signal_handler_finds_every_term() {
     let Some(packed) = Packed::new("library") else {
         return;
     };
-    // (`own`: takes the handler as it's loaded, and hands on what it doesn't know. `number`: the same by the system call's number, so that
-    // nothing in its file tells. `blocks`: a thread with every signal blocked, `holds` and `sets` by the C library's older calls. `loads`:
-    // has no handler, and loads `keeps` later, which takes it and hands nothing on)
-    let c = r#"#define _GNU_SOURCE
+    std::fs::write(packed.0.join("own.c"), BESIDE).unwrap();
+    for (name, with) in LIBRARIES {
+        make_library(&packed.0, name, with);
+        for end in ["reads", "crashes"] {
+            let file = library_called(name);
+            std::fs::write(packed.0.join("change"), format!("{file} {end}")).unwrap();
+            let (code, said) = packed.run("child_reads_beside_a_library", "");
+            // (77: the library's own handler has ended the process, asked for the first time)
+            let want = match (*name, end) {
+                ("blocks" | "holds" | "sets", "crashes") => None,
+                (_, "crashes") => Some(77),
+                _ => Some(0),
+            };
+            assert_eq!(code, want, "{name} {end}: {said}");
+        }
+    }
+}
+
+fn library_called(name: &str) -> String {
+    use std::env::consts::DLL_SUFFIX;
+    format!("lib{name}{DLL_SUFFIX}")
+}
+
+/// The library `name` in `dir`, of the C text there, with the definitions `with`. (Windows has no C compiler of its own, and stock Lean's has one that needs nothing of the system's headers here.)
+fn make_library(dir: &Path, name: &str, with: &str) {
+    let mut cc = match cfg!(windows) {
+        true => Command::new(slean_test_env::stock_lean().unwrap().join("bin/leanc.exe")),
+        false => Command::new("cc"),
+    };
+    cc.args(["-shared", "-O1", "-w", "own.c", "-o"]);
+    cc.arg(library_called(name));
+    cc.args((!with.is_empty()).then_some(with));
+    #[cfg(unix)]
+    cc.args(["-fPIC", "-ldl", "-lpthread"]);
+    let done = cc.current_dir(dir).output().expect("a C compiler");
+    let why = String::from_utf8_lossy(&done.stderr);
+    assert!(done.status.success(), "{cc:?}: {why}");
+}
+
+/// The libraries of [`BESIDE`], and what each is compiled with. `own` takes the handler as it's loaded, and hands on what it doesn't know. `blocks` has a thread with every signal blocked, `holds` and `sets` by
+/// the C library's older calls. `loads` has no handler, and loads `keeps` later, which takes it and hands nothing on.
+#[cfg(unix)]
+const LIBRARIES: &[(&str, &str)] = &[
+    ("own", ""),
+    // (the same by the system call's number, so that nothing in its file tells)
+    #[cfg(target_os = "linux")]
+    ("number", "-DBY_NUMBER"),
+    ("blocks", "-DBLOCKS"),
+    // (macOS hasn't this one)
+    #[cfg(target_os = "linux")]
+    ("holds", "-DHOLDS"),
+    ("sets", "-DSETS"),
+    ("keeps", "-DKEEPS"),
+    ("loads", "-DLOADS"),
+    // (who has such a port is asked before any handler is. `port` sets the process's as it's loaded, and `later` only as `on_a_thread` is called, which its names tell)
+    #[cfg(target_vendor = "apple")]
+    ("port", "-DPORT"),
+    #[cfg(target_vendor = "apple")]
+    ("later", "-DPORT_LATER"),
+];
+#[cfg(windows)]
+const LIBRARIES: &[(&str, &str)] = &[("own", ""), ("keeps", "-DKEEPS"), ("loads", "-DLOADS")];
+
+#[cfg(unix)]
+const BESIDE: &str = r#"#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
 #include <signal.h>
@@ -894,6 +1083,12 @@ fn a_library_with_a_signal_handler_finds_every_term() {
 static struct sigaction before;
 int handled;
 static char *own_page;
+// (where somebody reads at an address that has memory which nobody can read)
+#ifdef __APPLE__
+#define CLOSED SIGBUS
+#else
+#define CLOSED SIGSEGV
+#endif
 static void mine(int n, siginfo_t *i, void *c) {
   if ((char *)i->si_addr == (char *)16) { handled++; _Exit(handled == 1 ? 77 : 78); }
 #ifdef KEEPS
@@ -918,17 +1113,45 @@ static void take(void) {
   syscall(SYS_rt_sigaction, SIGSEGV, &its, &was, sizeof its.mask);
   before.sa_sigaction = was.to; before.sa_flags = was.flags;
 #else
-  sigaction(SIGSEGV, &a, &before);
+#ifdef __APPLE__
+  // (and where nothing is, as at 16)
+  sigaction(SIGSEGV, &a, 0);
+#endif
+  sigaction(CLOSED, &a, &before);
 #endif
 }
-#if !defined(BLOCKS) && !defined(HOLDS) && !defined(SETS) && !defined(LOADS)
+#if defined(PORT) || defined(PORT_LATER)
+#include <mach/mach.h>
+static mach_port_t port;
+// (whoever reads where nobody can is never answered: it's over at the first one)
+static void *listens(void *x) {
+  char room[1024];
+  mach_msg((mach_msg_header_t *)room, MACH_RCV_MSG, 0, sizeof room, port, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL);
+  _Exit(77);
+}
+static void sets_a_port(void) {
+  pthread_t t;
+  if (mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &port) || mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND)) _Exit(81);
+  if (task_set_exception_ports(mach_task_self(), EXC_MASK_BAD_ACCESS, port, EXCEPTION_DEFAULT, THREAD_STATE_NONE)) _Exit(82);
+  pthread_create(&t, 0, listens, 0);
+}
+#endif
+#ifdef PORT
+__attribute__((constructor)) static void start(void) { sets_a_port(); }
+#endif
+#if !defined(BLOCKS) && !defined(HOLDS) && !defined(SETS) && !defined(LOADS) && !defined(PORT) && !defined(PORT_LATER)
 __attribute__((constructor)) static void start(void) { take(); }
 #endif
 static void (*job)(void *); static void *with;
 static void *thread(void *x) { job(with); return x; }
 void on_a_thread(void (*f)(void *), void *x) {
   job = f; with = x; pthread_t t;
-#ifdef LOADS
+#ifdef PORT_LATER
+  sets_a_port();
+#endif
+#if defined(LOADS) && defined(__APPLE__)
+  if (!dlopen("./libkeeps.dylib", RTLD_NOW)) _Exit(80);
+#elif defined(LOADS)
   if (!dlopen("./libkeeps.so", RTLD_NOW)) _Exit(80);
 #endif
 #ifdef BLOCKS
@@ -953,38 +1176,40 @@ void on_a_thread(void (*f)(void *), void *x) {
   pthread_join(t, 0);
 }
 "#;
-    std::fs::write(packed.0.join("own.c"), c).unwrap();
-    for (name, with) in [
-        ("own", ""),
-        ("number", "-DBY_NUMBER"),
-        ("blocks", "-DBLOCKS"),
-        ("holds", "-DHOLDS"),
-        ("sets", "-DSETS"),
-        ("keeps", "-DKEEPS"),
-        ("loads", "-DLOADS"),
-    ] {
-        let mut cc = std::process::Command::new("cc");
-        cc.args(["-shared", "-fPIC", "-O1", "-w", "own.c", "-o"]);
-        cc.arg(format!("lib{name}.so"))
-            .args((!with.is_empty()).then_some(with));
-        let done = cc
-            .args(["-ldl", "-lpthread"])
-            .current_dir(&packed.0)
-            .status();
-        assert!(done.expect("a C compiler").success());
-        for end in ["reads", "crashes"] {
-            std::fs::write(packed.0.join("change"), format!("lib{name}.so {end}")).unwrap();
-            let (code, said) = packed.run("child_reads_beside_a_library", "", "");
-            // (77: the library's own handler has ended the process, asked for the first time)
-            let want = match (name, end) {
-                ("blocks" | "holds" | "sets", "crashes") => None,
-                (_, "crashes") => Some(77),
-                _ => Some(0),
-            };
-            assert_eq!(code, want, "{name} {end}: {said}");
-        }
-    }
+
+/// (Stock Lean's compiler for Windows has none of the system's headers.)
+#[cfg(windows)]
+const BESIDE: &str = r#"typedef struct { unsigned long code, flags; void *next, *at; unsigned long n; unsigned long long its[15]; } Record;
+typedef struct { Record *record; void *context; } Pointers;
+__declspec(dllimport) void *AddVectoredExceptionHandler(unsigned long first, long (*f)(Pointers *));
+__declspec(dllimport) int TerminateProcess(void *process, unsigned code);
+__declspec(dllimport) void *GetCurrentProcess(void);
+__declspec(dllimport) void *LoadLibraryA(const char *);
+__declspec(dllimport) void *CreateThread(void *, unsigned long long stack, unsigned long (*f)(void *), void *with, unsigned long how, unsigned long *);
+__declspec(dllimport) unsigned long WaitForSingleObject(void *, unsigned long);
+static int handled;
+static void ends(unsigned code) { TerminateProcess(GetCurrentProcess(), code); }
+static long mine(Pointers *p) {
+  if (p->record->code != 0xC0000005) return 0;
+  if (p->record->its[1] == 16) ends(++handled == 1 ? 77 : 78);
+#ifdef KEEPS
+  ends(79);
+#endif
+  return 0;
 }
+#ifndef LOADS
+__attribute__((constructor)) static void start(void) { AddVectoredExceptionHandler(1, mine); }
+#endif
+static void (*job)(void *); static void *with;
+static unsigned long thread(void *x) { job(with); return 0; }
+__declspec(dllexport) void on_a_thread(void (*f)(void *), void *x) {
+  job = f; with = x;
+#ifdef LOADS
+  if (!LoadLibraryA("libkeeps.dll")) ends(80);
+#endif
+  WaitForSingleObject(CreateThread(0, 1 << 28, thread, 0, 0x10000, 0), 0xFFFFFFFF);
+}
+"#;
 
 #[test]
 #[ignore = "a_library_with_a_signal_handler_finds_every_term starts it"]
@@ -1031,12 +1256,12 @@ fn a_users_program_has_every_term_from_the_start() {
         return;
     };
     std::fs::write(packed.0.join("a program of the user's"), "").unwrap();
-    let (code, said) = packed.run("child_compares", "", "");
     let how = "made at the import: nobody may answer for a read";
-    let none = said.contains("all late: false, none late: true");
-    assert!(
-        code == Some(0) && none && said.contains(how),
-        "{code:?}: {said}"
+    compared(
+        packed.run("child_compares", ""),
+        how,
+        false,
+        "a user's program",
     );
 }
 
@@ -1070,7 +1295,7 @@ fn a_changed_pack_with_right_ids_crashes_nobody() {
         *its[at] ^= 1 << (i % 8) | 0x40;
         let other = other.file();
         std::fs::write(&path, other).unwrap();
-        let (code, said) = packed.run("child_reads_all", "", "");
+        let (code, said) = packed.run("child_reads_all", "");
         let ends = said.contains("core.slean'") || said.contains("refused");
         match code {
             Some(0) => read += 1,
@@ -1086,7 +1311,7 @@ fn a_changed_pack_with_right_ids_crashes_nobody() {
 #[ignore = "a_changed_pack_with_right_ids_crashes_nobody starts it"]
 fn child_reads_all() {
     with_stack(|| {
-        slean_os::late::in_sleans_own_program();
+        is_sleans_own();
         let mut walk = Walk::new(usize::MAX).in_memory();
         for (m, _) in MODULES {
             let parts = match read_or_not(Path::new("."), m) {
@@ -1116,7 +1341,7 @@ fn a_write_into_a_term_ends_the_process() {
     };
     for what in ["unread", "read"] {
         std::fs::write(packed.0.join("change"), what).unwrap();
-        let (code, said) = packed.run("child_writes_into_a_term", "", "");
+        let (code, said) = packed.run("child_writes_into_a_term", "");
         assert!(
             code != Some(0) && !said.contains("still here"),
             "{what}: {said}"

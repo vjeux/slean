@@ -92,7 +92,7 @@ impl Region {
     ) -> Result<&'static Region, &'static str> {
         if !late::may_begin() {
             return Err(
-                "nobody may answer for a read of what isn't there yet: another system than Linux, a program that isn't slean's own, a library with signal handlers, or SIGSEGV blocked or ignored by whoever started the process",
+                "nobody may answer for a read of what isn't there yet: a program that isn't slean's own, a library that handles signals or exceptions, a debugger or whoever else is asked first, or the signal blocked or ignored by whoever started the process",
             );
         }
         let no_room = "the system or a limit of the user's (ulimit -v, ulimit -f) gives no room";
@@ -398,13 +398,25 @@ impl Region {
             words.take(page);
         });
         let mut room = self.rooms.take().ok_or(NO_MEMORY)?;
+        let len = pages.len() * self.memory.page();
+        let n = loop {
+            let Parts {
+                pages: bytes,
+                numbers,
+                ..
+            } = room.parts();
+            match self.make(&pages, &mut bytes[..len], numbers) {
+                // (what was worked out by then is known: it goes on from there)
+                Err(Fault::Deep) if room.grows() => {}
+                made => break made.map_err(why)?,
+            }
+        };
         let Parts {
             pages: bytes,
             beside,
             numbers,
         } = room.parts();
-        let bytes = &mut bytes[..pages.len() * self.memory.page()];
-        let n = self.make(&pages, bytes, numbers)?;
+        let bytes = &mut bytes[..len];
         // The texts and the numbers first: whoever finds one's address in a page may give it to the system.
         for its in numbers[..n].chunks_exact(2) {
             for page in its[0] as usize..=its[1] as usize {
@@ -416,7 +428,7 @@ impl Region {
                         false => page..page + 1,
                     };
                     let bytes = &mut beside[..pages.len() * self.memory.page()];
-                    self.make(&pages, bytes, &mut [])?;
+                    self.make(&pages, bytes, &mut []).map_err(why)?;
                     self.open_pages(&pages, bytes)?;
                 }
             }
@@ -431,19 +443,18 @@ impl Region {
         pages: &Range<usize>,
         bytes: &mut [u8],
         numbers: &mut [u32],
-    ) -> Result<usize, &'static str> {
+    ) -> Result<usize, Fault> {
         let (page, len) = (self.memory.page(), bytes.len());
         let first = pages.start - self.pages.start;
         bytes.fill(0);
-        let made = match first.checked_sub(self.far()) {
+        match first.checked_sub(self.far()) {
             Some(first) => self.rows.make_numbers(first * page, bytes).map(|()| 0),
             None => {
                 let off = first * page;
                 let made = self.making().make(off, bytes, numbers);
                 made.and_then(|()| self.rows.beside(off, len, page, numbers))
             }
-        };
-        made.map_err(why)
+        }
     }
 
     /// Lets everybody read `pages`, whose bytes these are.
@@ -461,7 +472,7 @@ impl Region {
 }
 
 const NO_MEMORY: &str = "there's no memory for its terms";
-const NO_MAPPING: &str = "the process has as many mappings of memory and files as the system allows it (`vm.max_map_count`)";
+const NO_MAPPING: &str = "the system gives the process no more mappings of memory and files (on Linux it has as many as `vm.max_map_count` allows)";
 const DAMAGED: &str = "it has changed since it was read, or it's damaged";
 
 fn why(fault: Fault) -> &'static str {
@@ -679,13 +690,15 @@ mod tests {
     }
 
     /// spec 017 FR83: a process that came out of another one by a `fork`, and goes on, has one memory with that one, and each gives out addresses by itself. So it has no region of its own: what
-    /// the other one reads stays what it is, and each still reads what's left in the regions that both have.
+    /// the other one reads stays what it is, and each still reads what's left in the regions that both have. (On Windows no process comes out of another one.)
     #[test]
+    #[cfg(unix)]
     fn two_processes_do_not_write_into_one_memory() {
         in_a_process("child_forks_and_goes_on");
     }
 
     #[test]
+    #[cfg(unix)]
     #[ignore = "two_processes_do_not_write_into_one_memory starts it"]
     fn child_forks_and_goes_on() {
         let (both, dir) = region_in("forks");
@@ -703,7 +716,10 @@ mod tests {
                 1
             )
         };
-        let of = |m: [&str; 2]| region_of_modules(&dir.join(m[1]), [m]);
+        // (The files are made by then. Whoever makes one wakes slean's helper threads, of which the new process has none: macOS ends a process that wakes one of those it came out of.)
+        let files = [["Init", "Core"], ["Init", "Prelude"]]
+            .map(|m| slean_pack::merge::package_of([pack_of(m)]).unwrap());
+        let of = |k: usize| region_of(&dir.join(["Core", "Prelude"][k]), &files[k]);
         let page_of = |r: &'static Region, page: usize| {
             r.fill(page, 1).unwrap();
             let at = (r.memory.base() + page * r.memory.page()) as *const u8;
@@ -715,13 +731,15 @@ mod tests {
         if unsafe { libc::fork() } == 0 {
             hear(ends[0]);
             // (whatever it has, it's made and read)
-            let own = of(["Init", "Core"]).map(|r| page_of(r, r.parts()[0].start)[0]);
+            let own = of(0).map(|r| page_of(r, r.parts()[0].start)[0]);
             let its = page_of(both, last).iter().any(|&b| b != 0);
             tell(ends[1]);
             // SAFETY: as said.
             unsafe { libc::_exit(i32::from(own.is_some() || !its)) };
         }
-        let r = of(["Init", "Prelude"]).expect("the process that made the memory has its regions");
+        // SAFETY: the end that the other one has, too: once that one is gone nobody has it, and whoever listens hears nothing.
+        unsafe { libc::close(ends[1][1]) };
+        let r = of(1).expect("the process that made the memory has its regions");
         let page = page_of(r, r.parts()[0].start);
         let before = page.to_vec();
         tell(ends[0]);
@@ -1089,7 +1107,7 @@ mod tests {
         assert!(opened > 100 && errors > 50 && parts - errors > 50);
     }
 
-    /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are.
+    /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are. (Linux says how many these are.)
     #[test]
     fn open_pages_are_counted_by_their_ranges() {
         in_a_process("child_opens_pages");
@@ -1106,10 +1124,13 @@ mod tests {
             let begins = |page: &usize| is_open(*page) && (*page == 0 || !is_open(page - 1));
             parts.iter().cloned().flatten().filter(begins).count()
         };
-        let by_system = || {
-            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
-            let ours = maps.lines().filter(|l| l.contains("slean-terms"));
-            ours.filter(|l| l.contains(" r--")).count()
+        let by_system = || match cfg!(target_os = "linux") {
+            true => {
+                let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+                let ours = maps.lines().filter(|l| l.contains("slean-terms"));
+                ours.filter(|l| l.contains(" r--")).count()
+            }
+            false => by_words(),
         };
         let mut random = slean_base::random::Random::new(26);
         let mut any = || pages.start + random.below(pages.len() as u64) as usize;
@@ -1245,7 +1266,8 @@ mod tests {
         let here = 0u64;
         let top = (&raw const here) as usize - OWN;
         let words = || (top - (128 << 10)..top).step_by(8).map(|at| at as *mut u64);
-        for word in words() {
+        // (from the top on: Windows gives a stack its memory page by page)
+        for word in words().rev() {
             // SAFETY: a word of this thread's stack, which has room for all of them, below what anybody uses.
             unsafe { word.write_volatile(PATTERN) };
         }
