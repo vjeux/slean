@@ -782,37 +782,6 @@ pub mod exports {
         Ok(lean_types::Prod::new(opt(r), v.0))
     }
 
-    /// `findSplit?.go kind exceptionSet e` (private).
-    pub fn find_split_go(
-        m: &mut MetaM<'_>,
-        kind: lean_types::lean::meta::tactic::split_if::SplitKind,
-        exception_set: lean_types::lean_std::data::hash_set::basic::HashSet<Expr>,
-        e: Expr,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        crate::tactic::init_ports();
-        let ex = exception_vec(&exception_set);
-        Ok(opt(super::find_split_go(
-            m,
-            &e,
-            SplitKind::from_u8(kind as u8),
-            &ex,
-        )?))
-    }
-
-    /// `SplitIf.getBinderName e` (private).
-    pub fn get_binder_name(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Name> {
-        crate::tactic::init_ports();
-        super::get_binder_name(m, e)
-    }
-
-    /// `getSimpContext'` (private).
-    pub fn get_simp_context_prime(
-        m: &mut MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
-        crate::tactic::init_ports();
-        super::get_simp_context_prime(m)
-    }
-
     /// `backward.split : Option Bool` (`defValue := true`).
     #[lean_obj::lean_export("Lean.Meta.backward.split", module = "Lean.Meta.Tactic.SplitIf")]
     pub fn backward_split() -> lean_types::lean::data::options::Option<lean_types::Boxed<bool>> {

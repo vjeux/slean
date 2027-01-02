@@ -579,9 +579,6 @@ pub mod exports {
     pub fn mk_diff_string(ds: LArray<Edit>) -> LString {
         LString::new(&super::mk_diff_string(&of_lean(&ds)))
     }
-    pub fn word_diff(s: &LString, t: &LString) -> LArray<Edit> {
-        to_lean(super::word_diff(s.as_str(), t.as_str()))
-    }
 }
 
 /// `return json` in `StateM Server.RpcObjectStore` (`fun s => (json, s)`): a widget's props.

@@ -1387,11 +1387,6 @@ pub fn substring_to_str(ss: &SubstringRaw) -> LString {
     )
 }
 
-/// `isIdCont c s`.
-pub fn is_id_cont(c: &ParserContext, s: &ParserState) -> bool {
-    cx(c).text().name_goes_on(state_pos(s))
-}
-
 /// `isToken idStartPos idStopPos tk`.
 fn is_token(id_start_pos: &PosRaw, id_stop_pos: &PosRaw, tk: &LOption<LString>) -> bool {
     match tk.get() {

@@ -31,12 +31,6 @@ names! {
     FALSE = "False";
 }
 
-/// `isInterpreted e`: `True`, `False`, a string or raw natural literal, or a literal in the normal
-/// form `grind` treats as a value.
-pub fn entry_is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    is_interpreted(m, &e)
-}
-
 /// `ENode.isRoot n`.
 pub fn enode_is_root(n: &ENode) -> bool {
     n.self_().ptr_eq(n.root())

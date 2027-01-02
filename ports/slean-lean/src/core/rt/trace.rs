@@ -423,29 +423,6 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
     res
 }
 
-/// `withTraceNode' cls k`: `k` returns its value and the node's message.
-pub fn with_trace_node_prime<'a, M: TraceM<'a>, T: 'static>(
-    m: &mut M,
-    cls: &Name,
-    k: impl FnOnce(&mut M) -> CoreResult<(T, MessageData)>,
-    collapsed: bool,
-    tag: &str,
-) -> CoreResult<T> {
-    with_trace_node(
-        m,
-        cls,
-        default_trace_result,
-        |_, r: &Result<(T, MessageData), Exception>| match r {
-            Ok((_, msg)) => Ok(msg.clone()),
-            Err(e) => Ok(lean::exception_to_message_data(e.clone())), // not a Lean exception: rendering
-        },
-        k,
-        collapsed,
-        tag,
-    )
-    .map(|(v, _)| v)
-}
-
 /// Whether the exception is one Lean's `tryCatch` rethrows (an interrupt or a runtime
 /// exception), for callers deciding by hand as Lean's code does.
 pub fn is_uncatchable(e: &Exception) -> bool {

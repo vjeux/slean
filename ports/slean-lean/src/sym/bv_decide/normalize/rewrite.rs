@@ -262,12 +262,6 @@ pub fn with_rewrite_rules<R>(
     Ok(res)
 }
 
-/// `rewriteRulesPass.run'` (`rewriteRulesPass._lam_0` under `withRewriteRules`): every hypothesis
-/// put through the rules' `dsimp` pre-processing, then their simp set.
-pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
-    with_rewrite_rules(m, rewrite_rules_body)
-}
-
 /// `rewriteRulesPass._lam_0 dsimpMethods dsimpConfig simpMethods simpConfig`: the hypotheses
 /// mapped through `dsimpHyp`, then `simpHyp`, with the rewrite caches.
 fn rewrite_rules_body(

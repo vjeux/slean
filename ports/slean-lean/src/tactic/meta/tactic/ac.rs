@@ -589,30 +589,6 @@ pub mod exports {
         Expr::app(Expr::app(op, l), r)
     }
 
-    pub fn abstract_atoms(
-        m: &mut MetaM<'_>,
-        pc: PreContext,
-        atoms: LArray<Expr>,
-        k: lean_obj::Obj,
-    ) -> MetaResult<Expr> {
-        use lean_obj::Value;
-        crate::tactic::init_ports();
-        let k = lean_obj::closure::Closure::from_obj(k);
-        let atoms: Vec<Expr> = atoms.iter().cloned().collect();
-        super::abstract_atoms(m, &pc, &atoms, &mut |m, pairs| {
-            let arr: Vec<lean_types::Prod<Expr, lean_types::Option<Expr>>> = pairs
-                .iter()
-                .map(|(a, b)| {
-                    lean_types::Prod::new(a.clone(), lean_types::Option::from_option(b.clone()))
-                })
-                .collect();
-            k.clone()
-                .into_call(m, vec![LArray::from_vec(arr).into_obj()])
-                .map(Expr::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     pub fn post(sm: &mut MetaSimpM<'_>, e: Expr) -> MetaResult<Step> {
         crate::tactic::init_ports();
         super::post(sm, &e)

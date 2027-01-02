@@ -656,11 +656,6 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
-    pub fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
-        crate::tactic::init_ports();
-        super::doc_comment_markdown(c, doc)
-    }
-
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.tactic_extension",
         decl = "Lean.Elab.Tactic.Doc.elabTacticExtension",

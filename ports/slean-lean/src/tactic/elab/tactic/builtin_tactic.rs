@@ -2660,21 +2660,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::find_tag_q(t, &mvar_ids, tag).map(lean_types::Option::from_option)
     }
-
-    pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
-        crate::tactic::init_ports();
-        super::get_opt_rotation(stx)
-    }
-
-    pub fn first_loop(
-        t: &mut TacticM<'_>,
-        tacs: &lean_obj::LArray<Syntax>,
-        i: lean_obj::Nat,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let tacs: Vec<Syntax> = tacs.iter().cloned().collect();
-        super::first_loop(t, &tacs, i.to_small().unwrap_or(usize::MAX))
-    }
 }
 
 // ----- The rest of `Lean.Elab.Tactic.BuiltinTactic` -----

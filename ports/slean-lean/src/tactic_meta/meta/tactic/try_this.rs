@@ -1099,42 +1099,10 @@ pub mod exports {
         .map(|()| lean_obj::Obj::boxed(0))
     }
 
-    pub fn mk_validated_tactic(
-        t: &mut TacticM<'_>,
-        tac: TSyntax,
-        msg: MessageData,
-        initial_state: TacticSavedState,
-        expected_type: lean_types::Option<Expr>,
-    ) -> TacticResult<lean_types::Option<lean_types::Prod<TSyntax, MessageData>>> {
-        crate::tactic_meta::init_ports();
-        super::mk_validated_tactic(t, &tac, &msg, &initial_state, expected_type.get())
-            .map(|r| lean_types::Option::from_option(r.map(|(a, b)| lean_types::Prod::new(a, b))))
-    }
-
-    pub fn mk_exact_suggestion_syntax(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        use_refine: bool,
-    ) -> MetaResult<lean_types::Prod<TSyntax, MessageData>> {
-        crate::tactic_meta::init_ports();
-        super::mk_exact_suggestion_syntax(m, &e, use_refine)
-            .map(|(a, b)| lean_types::Prod::new(a, b))
-    }
-
     #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.delabToRefinableSyntax", boxed)]
     pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: Expr) -> MetaResult<TSyntax> {
         crate::tactic_meta::init_ports();
         super::delab_to_refinable_syntax(m, &e)
-    }
-
-    pub fn add_exact_suggestion_core(
-        t: &mut TacticM<'_>,
-        add_subgoals_msg: bool,
-        check_state: lean_types::Option<TacticSavedState>,
-        e: Expr,
-    ) -> TacticResult<Sum<Suggestion, MessageData>> {
-        crate::tactic_meta::init_ports();
-        super::add_exact_suggestion_core(t, add_subgoals_msg, check_state.get(), &e)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1188,25 +1156,6 @@ pub mod exports {
             footer,
         )
         .map(|()| Obj::boxed(0))
-    }
-
-    pub fn eval_tactic_with_state(
-        t: &mut TacticM<'_>,
-        initial_state: TacticSavedState,
-        tac: TSyntax,
-        expected_type: lean_types::Option<Expr>,
-    ) -> TacticResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::eval_tactic_with_state(t, &initial_state, &tac, expected_type.get())
-            .map(|()| Obj::boxed(0))
-    }
-
-    pub fn mk_failed_to_make_tactic_msg(
-        target_kind: MessageData,
-        invalid_tactic: MessageData,
-    ) -> MessageData {
-        crate::tactic_meta::init_ports();
-        super::mk_failed_to_make_tactic_msg(target_kind, invalid_tactic)
     }
 
     #[allow(clippy::too_many_arguments)]

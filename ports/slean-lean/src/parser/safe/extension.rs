@@ -1219,13 +1219,6 @@ pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoRes
     Ok(())
 }
 
-/// `getAlias mapRef aliasName`.
-pub fn get_alias(map_ref: &Obj, alias_name: &Name) -> IoResult<Option<Obj>> {
-    use slean_rt::containers::TreeMapExt;
-    let r: lean_obj::monad::LeanRef<NameMap<Obj>> = builtin_ref(map_ref)?;
-    Ok(r.get().get(name_cmp, alias_name).cloned())
-}
-
 /// The `AliasValue` constructor of `v` (`const` 0, `unary` 1, `binary` 2) and its field.
 fn alias_value(v: &Obj) -> (u8, Obj) {
     match v.ctor() {

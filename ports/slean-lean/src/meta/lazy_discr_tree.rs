@@ -1497,14 +1497,6 @@ pub mod exports {
     pub fn root_key(m: &mut MetaM<'_>, e: Expr) -> R<Prod<Key, LArray<Expr>>> {
         Ok(pair(super::push_args(m, true, Vec::with_capacity(8), e)?))
     }
-    pub fn get_match(
-        m: &mut MetaM<'_>,
-        d: LazyDiscrTree<Obj>,
-        e: Expr,
-    ) -> R<Prod<MatchResult<Obj>, LazyDiscrTree<Obj>>> {
-        let (r, d) = super::get_match(m, &d, &e)?;
-        Ok(Prod::new(r, d))
-    }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

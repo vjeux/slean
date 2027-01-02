@@ -784,26 +784,6 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_inhabited_instance_handler(c, &names)
     }
-
-    pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: Expr) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::solve_mvars_with_default(t, &e)
-    }
-
-    pub fn mk_instance_cmd_q(
-        t: &mut TermM<'_>,
-        inductive_type_name: Name,
-        ctor_name: Name,
-        add_hypotheses: bool,
-    ) -> MetaResult<lean_types::Option<Syntax>> {
-        crate::tactic::init_ports();
-        let u = Using {
-            inductive_type_name,
-            ctor_name,
-            add_hypotheses,
-        };
-        u.mk_instance_cmd_q(t).map(lean_types::Option::from_option)
-    }
 }
 
 /// `withExporting x isExporting` at `TermElabM`: `x` with the environment's exporting flag set

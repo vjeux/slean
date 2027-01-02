@@ -171,14 +171,3 @@ fn log_info_or_error(m: &mut lean_types::monad::CommandM<'_>, msg: MessageData) 
     let r = crate::elab::command::get_ref(m)?;
     log_at_cmd(m, &r, msg, MessageSeverity::Error, false)
 }
-
-/// `logException ex` in a monad at or above `CoreM` (Lean source: src/Lean/Exception.lean): an
-/// error at its reference; an internal exception other than an abort or an interrupt as
-/// "internal exception: <name>" at the current reference. Added by elab-decl (for `withLogging`
-/// at `TermElabM` in MutualDef's port); runtime's shared port (`crate::core::rt::log`).
-pub fn log_exception<'a, H: crate::core::rt::log::LogM<'a>>(
-    h: &mut H,
-    ex: lean_types::lean::exception::Exception,
-) -> Res<()> {
-    crate::core::rt::log::log_exception(h, &ex)
-}

@@ -1984,29 +1984,6 @@ pub mod exports {
         super::tactic_to_discharge(t, &tactic_code).map(|(r, d)| lean_types::Prod::new(r, d))
     }
 
-    pub fn resolve_simp_id_theorem_q(
-        m: &mut lean_types::monad::TermM<'_>,
-        simp_arg_term: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult> {
-        {
-            use lean_types::init::prelude::TSyntaxApi as _;
-            super::resolve_simp_id_theorem_q(m, simp_arg_term.raw())
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub fn elab_decl_to_unfold_or_theorem(
-        m: &mut MetaM<'_>,
-        config: lean_types::lean::meta::basic::ConfigWithKey,
-        id: lean_types::lean::meta::tactic::simp::simp_theorems::Origin,
-        e: lean_types::lean::expr::Expr,
-        post: bool,
-        inv: bool,
-        kind: SimpKind,
-    ) -> MetaResult<ElabSimpArgResult> {
-        super::elab_decl_to_unfold_or_theorem(m, &config, &id, &e, post, inv, kind)
-    }
-
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Elab.Tactic.elabSimpArgs", boxed, repr(x4 = u8))]
     pub fn elab_simp_args(

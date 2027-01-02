@@ -296,22 +296,6 @@ pub fn unfold_cache_insert(
     }
 }
 
-/// `UnfoldCache` lookups: `new`'s entry, else `old`'s (`deltaBetaCached`).
-pub fn unfold_cache_find(
-    c: &lean_types::lean::meta::basic::UnfoldCache,
-    k: &lean_types::lean::expr::ExprStructEq,
-) -> (Option<Expr>, Option<Expr>) {
-    use lean_types::lean::meta::basic::UnfoldCacheApi as _;
-    let new = PersistentExprStructMap::cast_ref(c.new()).find(k).cloned();
-    if new.is_some() {
-        return (new, None);
-    }
-    (
-        None,
-        PersistentExprStructMap::cast_ref(c.old()).find(k).cloned(),
-    )
-}
-
 // ---------------------------------------------------------------------------------------------
 // Configuration keys
 

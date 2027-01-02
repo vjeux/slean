@@ -21,7 +21,6 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::{VarInfo, VarInfoApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
@@ -56,16 +55,6 @@ impl Info {
         min: Natural::ZERO,
         penalty: Natural::ZERO,
     };
-
-    fn of(info: &VarInfo) -> Info {
-        Info {
-            lower: info.max_lower_coeff().into(),
-            upper: info.max_upper_coeff().into(),
-            dvd: info.max_dvd_coeff().into(),
-            min: info.min_coeff().into(),
-            penalty: info.penalty().into(),
-        }
-    }
 
     /// `cost₁ info`: `max dvd (min lower upper)`.
     fn cost1(&self) -> &Natural {
@@ -129,16 +118,6 @@ fn collect_var_info(g: &mut GoalM<'_>) -> Res<Vec<Info>> {
         }
         infos
     })
-}
-
-/// `cost₁ info`: `max dvd (min lower upper)`.
-pub fn cost1(info: &VarInfo) -> Nat {
-    Info::of(info).cost1().into()
-}
-
-/// `cost₂ info`: `max dvd (max lower upper)`.
-pub fn cost2(info: &VarInfo) -> Nat {
-    Info::of(info).cost2().into()
 }
 
 /// `sortVars infos` (private), by `cmp`: decreasing penalty, then decreasing `cost₁`, `cost₂` and smallest coefficient, then the original order.

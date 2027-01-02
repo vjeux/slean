@@ -1003,15 +1003,6 @@ pub mod exports {
         // `Fin n` and `BitVec n` are represented by their value.
         lean_types::Option::from_option(p.map(|(n, v)| Sigma::mk(n, lean_obj::Value::into_obj(v))))
     }
-    pub fn get_string_value_q_e(e: Expr) -> lean_types::Option<LString> {
-        opt(super::get_string_value_q(&e))
-    }
-    pub fn get_fin_value_q_e(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
-        Ok(sigma(super::get_fin_value_q(m, &e)?))
-    }
     pub fn get_bit_vec_value_q_e(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1041,38 +1032,6 @@ pub mod exports {
     ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
         Ok(opt(
             super::get_char_value_q(m, &e)?.map(lean_types::Boxed::new)
-        ))
-    }
-    pub fn get_uint8_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u8>>> {
-        Ok(opt(
-            super::get_uint8_value_q(m, &e)?.map(lean_types::Boxed::new)
-        ))
-    }
-    pub fn get_uint16_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u16>>> {
-        Ok(opt(
-            super::get_uint16_value_q(m, &e)?.map(lean_types::Boxed::new)
-        ))
-    }
-    pub fn get_uint32_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
-        Ok(opt(
-            super::get_uint32_value_q(m, &e)?.map(lean_types::Boxed::new)
-        ))
-    }
-    pub fn get_uint64_value_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u64>>> {
-        Ok(opt(
-            super::get_uint64_value_q(m, &e)?.map(lean_types::Boxed::new)
         ))
     }
 }

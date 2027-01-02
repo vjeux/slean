@@ -709,16 +709,4 @@ pub mod exports {
         crate::tactic_meta::init_ports();
         super::eval_dsimp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
     }
-
-    pub fn dsimp_location_prime_go(
-        t: &mut TacticM<'_>,
-        ctx: SimpContext,
-        simprocs: LArray<Simprocs>,
-        fvar_ids_to_simp: LArray<FVarId>,
-        simplify_target: bool,
-    ) -> TacticResult<Stats> {
-        crate::tactic_meta::init_ports();
-        let v: Vec<FVarId> = fvar_ids_to_simp.iter().cloned().collect();
-        super::dsimp_location_prime_go(t, &ctx, &simprocs, &v, simplify_target)
-    }
 }
