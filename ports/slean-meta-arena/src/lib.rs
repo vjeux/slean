@@ -391,6 +391,8 @@ pub(crate) fn fresh_local<C: ArenaCtx>(
     bi: slean_term::BinderInfo,
     value: Option<ExprId>,
 ) -> ExprId {
+    // (The checker's variables have their numbers in the order in which they're opened.)
+    synth::make_open(chk);
     let x = match value {
         Some(v) => chk.mk_let_decl(n, ty, v),
         None => chk.mk_local_decl(n, ty, bi),
@@ -873,8 +875,15 @@ impl<C: ArenaCtx> Checker<'_, C> {
 
     /// The local context at the current position, which a new metavariable gets ([`MVarDecl::lctx`]).
     pub fn current_lctx(&mut self) -> Lctx {
+        synth::make_open(self);
         let base = self.base_lctx();
         self.ctx.mctx().with_binders(base)
+    }
+
+    /// The binders that the engine is under, for whoever looks at them: all of them are made.
+    pub fn open_now(&mut self) -> &synth::Open {
+        synth::make_open(self);
+        &self.ctx.mctx().open
     }
 }
 
@@ -1114,9 +1123,11 @@ pub struct MCtx {
     snap_etrail: usize,
     snap_ltrail: usize,
     snap_itrail: usize,
-    /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
-    /// telescopes take no names ([`MCtx::skip_name`]).
+    /// Inside a computation Meta does not make (what Meta's cache holds, worked out again), or makes in a state of its own
+    /// (`realizeValue`): it takes no names ([`MCtx::skip_name`]).
     pub(crate) silent: u32,
+    /// The names of the metavariables made there.
+    apart: NameGen,
     /// How often `isDefEq` emptied its two caches ([`MCtx::empty_def_eq_caches`]).
     emptied: u64,
     /// What was done so far, besides answering, for what one of Meta's caches keeps ([`lean_miss`]): who comes there again
@@ -1232,16 +1243,24 @@ pub(crate) fn silently<C: ArenaCtx, T>(
 }
 
 /// Runs `f` for nobody ([`ReduceCtx::aside`]): it takes no names, whoever would count them, and has `isDefEq` caches of its
-/// own.
+/// own. What it makes and assigns is gone at its end.
 pub fn unnamed<'a, C: ArenaCtx, T>(
     chk: &mut Checker<'a, C>,
     f: impl FnOnce(&mut Checker<'a, C>) -> T,
 ) -> T {
+    if chk.ctx.mctx().apart.prefix == NameId::ANONYMOUS {
+        // (Lean's generator numbers its names, so none of them is one of these.)
+        let prefix = chk.ctx.mctx().ngen.prefix;
+        let prefix = chk.st.mk_name_str(prefix, "apart");
+        chk.ctx.mctx_mut().apart.prefix = prefix;
+    }
     let m = chk.ctx.mctx_mut();
     m.silent += 1;
     let caches = m.def_eq_caches().map(std::mem::take);
+    let before = m.checkpoint();
     let r = f(chk);
     let m = chk.ctx.mctx_mut();
+    m.rollback(before);
     for (cache, before) in m.def_eq_caches().into_iter().zip(caches) {
         *cache = before;
     }
@@ -1525,6 +1544,7 @@ impl MCtx {
         self.snap_ltrail = 0;
         self.snap_itrail = 0;
         self.silent = 0;
+        self.apart = NameGen::default();
         self.emptied = 0;
         self.kept = ctx::Effects::default();
         clear_vec!(self.kept_open);
@@ -1724,17 +1744,6 @@ impl MCtx {
             }
         }
         true
-    }
-
-    /// The open binders' local instances, in order: each class and variable's code.
-    pub fn open_insts(&self) -> &[(NameId, u32)] {
-        self.open.insts()
-    }
-
-    /// The binders the engine opened, in order (their variables' local-context codes): what a
-    /// host hands to Lean with a term under them.
-    pub fn open_locals(&self) -> &[u32] {
-        self.open.locals()
     }
 
     /// `base`, the local context that the engine works in, then the binders that it opened (`isDefEqBinding`).
@@ -2190,10 +2199,23 @@ impl MCtx {
         first
     }
 
-    /// A fresh name from the generator (`mkFreshId`).
+    /// A fresh name for a metavariable (`mkFreshId`).
     pub fn fresh_name(&mut self, st: &mut slean_term::Local<'_>) -> NameId {
-        let i = self.take_names(1);
-        st.mk_name_num_of(self.ngen.prefix, &i)
+        let (prefix, i) = self.mvar_names(1);
+        st.mk_name_num_of(prefix, &i)
+    }
+
+    /// The names of `n` metavariables, the generator's next ones: their prefix, and the number of the first. Where names aren't taken (`silent`)
+    /// they're those of a generator apart.
+    fn mvar_names(&mut self, n: u32) -> (NameId, Natural) {
+        if self.silent == 0 {
+            return (self.ngen.prefix, self.take_names(n));
+        }
+        let next = &self.apart.idx + Natural::from(n);
+        (
+            self.apart.prefix,
+            std::mem::replace(&mut self.apart.idx, next),
+        )
     }
 
     /// What was done so far besides answering, and how much of it for what Meta's caches keep: [`ctx::ReduceCtx::effects`].
@@ -2376,9 +2398,10 @@ impl MCtx {
     /// now. Answers the first one's.
     pub fn reserve_levels(&mut self, n: u32) -> ReservedLevel {
         let next = &self.counters.levels + Natural::from(n);
+        let (prefix, name) = self.mvar_names(n);
         ReservedLevel {
-            prefix: self.ngen.prefix,
-            name: self.take_names(n),
+            prefix,
+            name,
             number: std::mem::replace(&mut self.counters.levels, next),
             depth: self.depth.clone(),
         }
