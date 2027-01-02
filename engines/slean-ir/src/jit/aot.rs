@@ -24,10 +24,11 @@ use cranelift_object::{ObjectBuilder, ObjectModule};
 use super::convention::{Convention, Target};
 use super::escape::Promises;
 use super::{
-    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
+    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, inline,
+    ops,
 };
 use crate::code::{Code, FnId, FxSet, intern};
-use crate::conv::of_others::{OfOthers, as_its_own};
+use crate::conv::of_others::{OfOthers, as_its_own, name_here};
 use crate::fileenv::ModuleInfo;
 use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
@@ -834,14 +835,15 @@ fn closure_specialize(
     };
     for _ in 0..3 {
         let given = |f: &Name| {
+            let of_others = |others: &OfOthers<'_>| Some(others.function(f)?.decl().clone());
             let Some(d) = env.body(f) else {
-                return others?.function(f);
+                return others.and_then(of_others);
             };
             let d = taken(f, d)?;
             match others.filter(|_| !own.contains(f)) {
-                None => as_its_own(env, f).or(Some(d)),
+                None => as_its_own(env, f).map_or(Some(d), |d| Some(d.decl().clone())),
                 // (one that can't be here stays a call: how it's called is all that's known of it)
-                Some(others) => others.function(f).or_else(|| Some(Arc::new(d.as_called()))),
+                Some(others) => of_others(others).or_else(|| Some(Arc::new(d.as_called()))),
             }
         };
         let constant = |c: &Name| {
@@ -883,9 +885,9 @@ fn closure_specialize(
             copies.push(c.clone());
             round.push(c);
         }
-        let used = others.map(|others| others.used_by(funcs));
-        for d in used.into_iter().flatten() {
-            if !copies.iter().any(|c| c.name() == d.name()) {
+        let used = others.map(|others| others.used_by(funcs.iter()));
+        for d in used.into_iter().flatten().map(|d| d.decl().clone()) {
+            if !funcs.iter().any(|f| f.name() == d.name()) {
                 overlay.insert(d.name().clone(), d.clone());
                 funcs.push(d.clone());
                 copies.push(d.clone());
@@ -893,6 +895,67 @@ fn closure_specialize(
             }
         }
     }
+}
+
+/// spec 015 FR23: the functions of imports whose code is to take the place of calls in `funcs`, with what these need, by the names that they have in this object ([`OfOthers::with_needed`]). These calls go to them
+/// from here on. A function that is `meta` code gets none.
+fn brought(
+    env: &dyn JitEnv,
+    of_others: &OfOthers<'_>,
+    funcs: &mut [Judged],
+    is_meta: &dyn Fn(&Name) -> bool,
+) -> Result<Vec<Judged>, String> {
+    let own: FxSet<&Name> = funcs.iter().map(|f| f.decl().name()).collect();
+    let small = |f: &Name, most: usize| {
+        env.body(f)
+            .is_some_and(|d| inline::is_put_in_place(&d, most))
+    };
+    let wanted = |by: &Judged| {
+        let mut calls = inline::calls_of(by.decl());
+        let most = inline::largest(by.decl());
+        calls.retain(|f| !own.contains(f) && !of_others.calls_no_symbol(f) && small(f, most));
+        calls
+    };
+    let run: Vec<bool> = funcs.iter().map(|f| !is_meta(f.decl().name())).collect();
+    let wanted: Vec<Vec<Name>> = (funcs.iter().zip(run))
+        .map(|(f, is_run)| is_run.then(|| wanted(f)).unwrap_or_default())
+        .collect();
+    let mut seen: FxSet<&Name> = FxSet::default();
+    let all = wanted.iter().flatten().filter(|f| seen.insert(f));
+    let (here, n) = of_others.with_needed(all.cloned());
+    let come: FxSet<&Name> = here[..n].iter().map(|d| d.decl().name()).collect();
+    for (f, wanted) in funcs.iter_mut().zip(wanted) {
+        let to =
+            |g: &Name| Some(name_here(g)).filter(|here| wanted.contains(g) && come.contains(here));
+        if wanted.iter().any(|g| to(g).is_some()) {
+            let mut new = (**f.decl()).clone();
+            new.map_callees(&|g, is_closure| {
+                let to = (!is_closure).then(|| to(g)).flatten();
+                to.unwrap_or_else(|| g.clone())
+            });
+            let wrong = |why| format!("{}: {why}", f.decl().name());
+            *f = (f.copied(Arc::new(new), &|f| of_others.of(f))).map_err(wrong)?;
+        }
+    }
+    Ok(here)
+}
+
+/// Of `all`, functions compiled together, those that the first `own` come to by their calls; these are among them.
+fn called_by(own: usize, all: &[Judged]) -> Vec<bool> {
+    let at = all.iter().enumerate().skip(own);
+    let at: FxMap<&Name, usize> = at.map(|(i, d)| (d.decl().name(), i)).collect();
+    let mut is_called: Vec<bool> = (0..all.len()).map(|i| i < own).collect();
+    let mut todo: Vec<usize> = (0..own).collect();
+    while let Some(i) = todo.pop() {
+        for f in inline::calls_of(all[i].decl()) {
+            if let Some(&k) = at.get(&f)
+                && !std::mem::replace(&mut is_called[k], true)
+            {
+                todo.push(k);
+            }
+        }
+    }
+    is_called
 }
 
 /// Whether a package declares `d`, not Lean: the package of the module that declares it, as the
@@ -1168,6 +1231,25 @@ fn compile_module(
         if let Some(new) = jit.taken_out(f, true) {
             *f = new;
         }
+    }
+    // spec 015 FR23: the small functions of imports that the module's own call are functions of this object's, too, and these calls go there: their code takes the place of the calls below. (What's there for
+    // `meta` code alone runs while others are compiled, if at all. Macros are most of that, which would be four times as large.)
+    let of_others = OfOthers::new(&*env);
+    let is_meta = |f: &Name| {
+        let its = |f: &Name| info.meta.contains(f);
+        its(f) || f.made_for().is_some_and(|of| its(&of))
+    };
+    let its_own = funcs.len();
+    if stands_for_its_c {
+        let brought = brought(&*env, &of_others, &mut funcs, &is_meta)?;
+        let by_name = brought.iter().map(|d| (d.decl().name().clone(), d.clone()));
+        jit.env = Arc::new(crate::opt::OverlayEnv::new(
+            jit.env.clone(),
+            by_name.collect(),
+        ));
+        funcs.extend(brought);
+    }
+    for f in &mut funcs {
         if let Some(new) = jit.holding_more(f) {
             *f = new;
         }
@@ -1175,8 +1257,16 @@ fn compile_module(
     // The functions the passes below rewrote or copied.
     let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
     let mut decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
+    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
+    // its callee specialized on it.
+    let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
+    if executable {
+        let others = stands_for_its_c.then_some(&of_others);
+        let (own, copies) = (info.decls.iter().cloned().collect(), &mut closure_copies);
+        closure_specialize(&own, &mut decls, &mut rewritten, copies, &*env, others);
+    }
     // spec 046 FR11: a read of a constant whose value is a small scalar built from literals is
-    // that literal.
+    // that literal. (In the copies, too.)
     for d in decls.iter_mut() {
         if let Some(rw) =
             crate::conv::scalar_const::fold(d, &|c| env.constant(c), &|f| env.signature(f))
@@ -1185,30 +1275,17 @@ fn compile_module(
             rewritten.insert(d.name().clone(), d.clone());
         }
     }
-    // spec 046 FR7: in an executable, a call passing a closure capturing nothing calls a copy of
-    // its callee specialized on it.
-    let mut closure_copies: Vec<Arc<Decl>> = Vec::new();
-    if executable {
-        let of_others = OfOthers::new(&*env);
-        let others = stands_for_its_c.then_some(&of_others);
-        let (own, copies) = (info.decls.iter().cloned().collect(), &mut closure_copies);
-        closure_specialize(&own, &mut decls, &mut rewritten, copies, &*env, others);
-    }
     if !rewritten.is_empty() {
         // (a function that stays keeps its signature)
         let sigs = |f: &Name| {
             let made = || Some(Signature::new(rewritten.get(f)?.clone(), |_| false));
-            let mut s = own::sig(&env.signature(f).or_else(made)?);
+            let mut s = own::sig(&jit.env.signature(f).or_else(made)?);
             s.untouched = batch.as_ref().map_or(Vec::new(), |b| b.of_function(f));
             Some(Rc::new(s))
         };
         let kept = keep_judged(&mut funcs, &rewritten, &closure_copies, &sigs);
-        closure_copies.retain(|c| kept.contains_key(c.name()));
         // (for whoever asks for a function's body)
         jit.env = Arc::new(crate::opt::OverlayEnv::new(jit.env.clone(), kept));
-    }
-    for c in &closure_copies {
-        jit.declare_defined(c, Linkage::Local)?;
     }
     // spec 015 FR24, FR25: which parameters of the functions compiled together leave what they are given
     // untouched, for the constructors given only to those, which are kept on the stack.
@@ -1225,8 +1302,21 @@ fn compile_module(
     let constants: FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
-    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
-    for (now, alloc_charges) in jit.all_inlined(&funcs) {
+    // spec 015 FR23: small callees inlined: each function's body as the passes above left it.
+    let all = jit.all_inlined(&funcs, its_own).into_iter();
+    let (all, charges): (Vec<Judged>, Vec<_>) = all.unzip();
+    // (of the functions that only this object calls, those are compiled that something calls)
+    let is_called = called_by(its_own, &all);
+    for (d, _) in all
+        .iter()
+        .zip(&is_called)
+        .skip(its_own)
+        .filter(|(_, is)| **is)
+    {
+        jit.declare_defined(d.decl(), Linkage::Local)?;
+    }
+    let all = all.into_iter().zip(charges).zip(is_called);
+    for (now, alloc_charges) in all.filter_map(|(d, is)| is.then_some(d)) {
         let mut pf = PreparedFn { now, alloc_charges };
         if executable && let Some(new) = jit.fewer_counts(&pf.now, &persistent) {
             pf.now = new;
@@ -1256,11 +1346,10 @@ fn compile_module(
         let Decl::Fdecl { body, .. } = &**d else {
             return None;
         };
-        (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
-            .then(|| d.clone())
+        (inline::is_loop(f, body) && inline::calls_nothing(f, body, &inline)).then(|| d.clone())
     };
     for pf in &mut prepared {
-        if let Some(d) = super::inline::inline_loops(pf.now.decl(), &callee)
+        if let Some(d) = inline::inline_loops(pf.now.decl(), &callee)
             && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
         {
             pf.now = new;

@@ -657,7 +657,9 @@ const FOR_PROGRAMS: (&str, &str) = (
 fn asks_the_runtime(toolchain: &Path, lib: &Path) -> Result<(), String> {
     use crate::symbols::Library;
     use slean_base::symbol::of_sleans_own;
-    let runtime = toolchain.join("lib/lean/libslean_rt_static.a");
+    let runtime = toolchain
+        .join("lib/lean")
+        .join(crate::shared_lib::RT_STATIC);
     let runtime = Library::read(&runtime)?;
     for archive in STATIC_ARCHIVES {
         let archive = lib.join(archive);

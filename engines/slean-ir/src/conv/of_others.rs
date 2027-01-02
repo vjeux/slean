@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::closure_spec::{MAX_COPIES, MAX_INSTRS, count};
+use super::scalar_const;
 use crate::abi;
 use crate::code::{FxMap, FxSet};
 use crate::jit::{JitEnv, runtime_computes};
@@ -17,10 +18,20 @@ use crate::opt::own;
 use crate::types::*;
 
 /// What a function of another module's that an object has is called there. It ends in `_boxed` exactly when `f` does, as a copy's name does ([`super::closure_spec`]).
-fn name_here(f: &Name) -> Name {
+pub fn name_here(f: &Name) -> Name {
     match f.last_str() {
         Some("_boxed") => f.prefix().str(HERE).str("_boxed"),
         _ => f.str(HERE),
+    }
+}
+
+/// The function that has the name `f` here, if it's one of these; `f` itself if it's any other. `declared`: whether a module declares a function of that name, which is then no such one (a program may have any name).
+pub fn is_here_of(f: &Name, declared: &dyn Fn(&Name) -> bool) -> Name {
+    match f.last_str() {
+        _ if declared(f) => f.clone(),
+        Some(HERE) => f.prefix(),
+        Some("_boxed") if f.prefix().last_str() == Some(HERE) => f.prefix().prefix().str("_boxed"),
+        _ => f.clone(),
     }
 }
 
@@ -28,20 +39,20 @@ const HERE: &str = "_slean_here";
 
 /// The function `f` of another module's as the object of that one has it, before others' code comes in there: with fields taken out of its objects and slots of its arrays emptied (spec 015 FR124, FR126, FR127). So a
 /// copy of it copies nothing that it wouldn't.
-pub fn as_its_own(env: &dyn JitEnv, f: &Name) -> Option<Arc<Decl>> {
+pub fn as_its_own(env: &dyn JitEnv, f: &Name) -> Option<Judged> {
     let given = Judged::given(env, f)?;
     // spec 015 FR97
     given.decl().binds_once().ok()?;
     let sigs = |f: &Name| Some(Rc::new(own::sig(&env.signature(f)?)));
     let taken = given.taken_out(&sigs, true).and_then(|(new, _)| new);
-    Some(taken.map_or(given, |(new, _)| new).decl().clone())
+    Some(taken.map_or(given, |(new, _)| new))
 }
 
 /// The functions of other modules that an object can have.
 pub struct OfOthers<'a> {
     env: &'a dyn JitEnv,
-    /// Those asked for, with what each needs, by the names that they have here.
-    here: RefCell<FxMap<Name, Arc<Decl>>>,
+    /// The functions that were asked for, and what each needs, by the names that they have here. Each is [`as_its_own`] object has it.
+    here: RefCell<FxMap<Name, Judged>>,
     /// Whether one can be here, of those asked for.
     known: RefCell<FxMap<Name, bool>>,
 }
@@ -56,25 +67,49 @@ impl<'a> OfOthers<'a> {
     }
 
     /// The function `f` of another module's, as it can be here: by its name here, as what it calls is. `None` if it can't be.
-    pub fn function(&self, f: &Name) -> Option<Arc<Decl>> {
+    pub fn function(&self, f: &Name) -> Option<Judged> {
         if let Some(d) = self.here.borrow().get(f) {
             return Some(d.clone());
         }
         let known = self.known.borrow().get(f).copied();
         let comes = known.unwrap_or_else(|| {
-            let all = self.with_what_it_needs(f);
-            let comes = all.is_some();
-            for d in all.into_iter().flatten() {
-                let d = as_its_own(self.env, d.name()).unwrap_or(d);
-                let mut new = self.as_here(&d);
-                new.rename(name_here(d.name()));
-                let name = new.name().clone();
-                self.here.borrow_mut().insert(name, Arc::new(new));
+            let all = self.with_what_it_needs(f).unwrap_or_default();
+            let made = all.iter().try_for_each(|d| self.make(d));
+            if let Err(why) = &made {
+                slean_base::logln!("jit", "{f} isn't here: {why}");
             }
+            let comes = !all.is_empty() && made.is_ok();
             self.known.borrow_mut().insert(f.clone(), comes);
             comes
         });
         comes.then(|| self.here.borrow()[&name_here(f)].clone())
+    }
+
+    /// Puts the function `d` of another module's into `here`, unless it's there.
+    fn make(&self, d: &Decl) -> Result<(), String> {
+        let name = name_here(d.name());
+        if self.here.borrow().contains_key(&name) {
+            return Ok(());
+        }
+        let its_own = as_its_own(self.env, d.name()).ok_or("no code")?;
+        let new = self.as_here(its_own.decl()).named(&name);
+        let new = its_own.copied(Arc::new(new), &|f| self.of(f))?;
+        self.here.borrow_mut().insert(name, new);
+        Ok(())
+    }
+
+    /// [`is_here_of`].
+    pub fn of(&self, f: &Name) -> Name {
+        is_here_of(f, &|f| self.env.signature(f).is_some())
+    }
+
+    /// spec 015 FR23: those of `wanted`, other modules' functions, that can be here, and then what else these need; and how many are of the first kind.
+    pub fn with_needed(&self, wanted: impl Iterator<Item = Name>) -> (Vec<Judged>, usize) {
+        let mut found: Vec<Judged> = wanted.filter_map(|f| self.function(&f)).collect();
+        let wanted: FxSet<Name> = found.iter().map(|d| d.decl().name().clone()).collect();
+        let needed = self.used_by(found.iter().map(Judged::decl)).into_iter();
+        found.extend(needed.filter(|d| !wanted.contains(d.decl().name())));
+        (found, wanted.len())
     }
 
     /// The constant `d` of another module's, with the names that its functions have here.
@@ -85,16 +120,16 @@ impl<'a> OfOthers<'a> {
     }
 
     /// Those of `here` that the functions `all` come to by their calls.
-    pub fn used_by(&self, all: &[Arc<Decl>]) -> Vec<Arc<Decl>> {
+    pub fn used_by<'d>(&self, all: impl Iterator<Item = &'d Arc<Decl>>) -> Vec<Judged> {
         let here = self.here.borrow();
-        let mut todo: Vec<Name> = all.iter().flat_map(|d| calls(d)).collect();
+        let mut todo: Vec<Name> = all.flat_map(|d| calls(d)).collect();
         let mut seen: FxSet<Name> = FxSet::default();
         let mut used = Vec::new();
         while let Some(f) = todo.pop() {
             if let Some(d) = here.get(&f)
                 && seen.insert(f)
             {
-                todo.extend(calls(d));
+                todo.extend(calls(d.decl()));
                 used.push(d.clone());
             }
         }
@@ -127,18 +162,20 @@ impl<'a> OfOthers<'a> {
         Some(all)
     }
 
-    /// Whether code that calls `f` calls nothing by a name that a user's C code can have: it has the instructions of that function of `lean.h`, which call nothing but the runtime's, or an object asks for it by
-    /// slean's own name.
-    fn calls_no_symbol(&self, f: &Name) -> bool {
-        self.env.signature(f).is_some_and(|d| {
-            let is_the_runtimes = |(c, at): (&str, At)| match at {
-                // (not `Float.sqrt`: the C library's function does a part of it)
-                At::Inline(_) => crate::c_types::in_header(c).is_some(),
-                At::Here(_) => abi::is_asked_for_apart(c),
-            };
-            d.in_lean().is_some()
-                || crate::native::c_function(&d, None).is_some_and(is_the_runtimes)
-        })
+    /// Whether code that calls `f`, or reads it, calls nothing by a name that a user's C code can have: it has the instructions of that function of `lean.h`, which call nothing but the runtime's, or an object asks
+    /// for it by slean's own name, or it's a constant that the code has the number of (spec 046 FR11).
+    pub fn calls_no_symbol(&self, f: &Name) -> bool {
+        let constant = |c: &Name| self.env.constant(c);
+        scalar_const::is_a_number(f, &constant, &|f| self.env.signature(f))
+            || self.env.signature(f).is_some_and(|d| {
+                let is_the_runtimes = |(c, at): (&str, At)| match at {
+                    // (not `Float.sqrt`: the C library's function does a part of it)
+                    At::Inline(_) => crate::c_types::in_header(c).is_some(),
+                    At::Here(_) => abi::is_asked_for_apart(c),
+                };
+                d.in_lean().is_some()
+                    || crate::native::c_function(&d, None).is_some_and(is_the_runtimes)
+            })
     }
 
     /// The code of `f`, if it can be here as far as its own goes. Of Lean's library that's `Init`'s and `Std`'s alone: in the place of `Lean`'s and `Lake`'s functions slean runs Rust. So it does for some of

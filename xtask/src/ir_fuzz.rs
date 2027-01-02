@@ -7,7 +7,7 @@
 //!    compiled so that it holds some of its objects once more than it has to (`SLEAN_DEBUG=held-more`, spec 048 FR22),
 //!
 //! which must all print the same and exit with 0. A seed names its programs. They come in families
-//! by turns ([`generate`]), each aimed at what some pass assumes.
+//! by turns ([`generate`]), each aimed at what some pass assumes. Every third one is two modules ([`divided`]): an import's code gets into a program in another way than its own.
 
 use rayon::prelude::*;
 use std::path::Path;
@@ -2892,6 +2892,67 @@ fn generate(rng: &mut Random, idx: usize, only: Option<usize>) -> String {
     }
 }
 
+/// What begins what a program can import from a module with all that's above it: a function or a type, whose first line says it.
+const DECLARES: [&str; 8] = [
+    "def ",
+    "@[noinline] def ",
+    "@[noinline] partial def ",
+    "@[inline] def ",
+    "partial def ",
+    "structure ",
+    "inductive ",
+    "abbrev ",
+];
+
+/// `src` as two modules, `import` being the first one's name: that one has the declarations above one that's taken at random, and the program the rest. `None` where it has less than two above its
+/// `main`, or where something in it isn't there for another module, or stands between what belongs together.
+fn divided(rng: &mut Random, src: &str, import: &str) -> Option<[String; 2]> {
+    let is_head = |l: &str| {
+        ["import ", "open ", "set_option "]
+            .iter()
+            .any(|h| l.starts_with(h))
+    };
+    let apart = |l: &str| {
+        [
+            "private",
+            "mutual",
+            "namespace ",
+            "section",
+            "variable",
+            "instance",
+            "attribute",
+            "theorem",
+            "class ",
+            "axiom",
+            "/-",
+            "local ",
+            "initialize",
+        ]
+        .iter()
+        .any(|w| l.starts_with(w))
+    };
+    let lines: Vec<&str> = src.split_inclusive('\n').collect();
+    let begins = lines
+        .iter()
+        .position(|l| !is_head(l) && !l.trim().is_empty())?;
+    let main = lines.iter().position(|l| l.starts_with("def main"))?;
+    let (head, above) = (&lines[..begins], &lines[begins..main]);
+    let places: Vec<usize> = (1..above.len())
+        .filter(|i| DECLARES.iter().any(|d| above[*i].starts_with(d)))
+        // (what's between a declaration and the line before it may be its own: a comment, or an attribute)
+        .filter(|i| above[i - 1].trim().is_empty() || !above[i - 1].starts_with(['@', '/']))
+        .collect();
+    if places.is_empty() || above.iter().any(|l| apart(l)) {
+        return None;
+    }
+    let at = begins + *rng.pick(&places);
+    let of = |lines: &[&str]| lines.concat();
+    Some([
+        of(&lines[..at]),
+        format!("import {import}\n{}{}", of(head), of(&lines[at..])),
+    ])
+}
+
 /// Entry point for `cargo xtask oracle ir-fuzz`.
 pub fn run_ir_fuzz(
     slean_arg: Option<&Path>,
@@ -3024,12 +3085,24 @@ fn run_round(
         let exe_name = format!("case{idx:03}");
         let mut src = generate(rng, first + idx, family);
         let mut roots = format!("\"{mod_name}\"");
+        let mut imports = Vec::new();
         if src.contains("import IrFuzzHelper\n") {
             let helper = format!("Help{idx:03}");
             src = src.replace("import IrFuzzHelper\n", &format!("import {helper}\n"));
-            write(idx, &helper, &helper_module_source())?;
-            roots.push_str(&format!(", \"{helper}\""));
-            helpers.push(format!("\"{helper}\""));
+            imports.push((helper, helper_module_source()));
+        }
+        let part = format!("Part{idx:03}");
+        if (first + idx) % 3 == 2
+            && let Some([above, rest]) = divided(rng, &src, &part)
+        {
+            src = rest;
+            key.str(&above);
+            imports.push((part, above));
+        }
+        for (name, text) in &imports {
+            write(idx, name, text)?;
+            roots.push_str(&format!(", \"{name}\""));
+            helpers.push(format!("\"{name}\""));
         }
         libraries[idx % 2].push_str(&format!(
             "\n[[lean_lib]]\nname = \"Lib{mod_name}\"\nroots = [{roots}]\n{PRECOMPILED}"
@@ -3187,26 +3260,29 @@ fn run_round(
     }
     let library_dir = |idx: usize| library_root(idx).join(".lake/build/lib");
 
-    // 2. Where stock Lean compiles the helpers each program imports, for its `lean --run`.
+    // 2. Where stock Lean compiles the modules each program imports, for its `lean --run`.
     let stock_lib = tmp_root.join(".stock-lib");
     std::fs::create_dir_all(&stock_lib).map_err(|e| e.to_string())?;
-    let stock_helper = |idx: usize| -> Result<(), String> {
-        let helper = tmp_root.join(format!("Help{idx:03}.lean"));
-        if !helper.exists() {
-            return Ok(());
+    let stock_imports = |idx: usize| -> Result<(), String> {
+        for name in ["Help", "Part"].map(|n| format!("{n}{idx:03}")) {
+            let file = tmp_root.join(format!("{name}.lean"));
+            if !file.exists() {
+                continue;
+            }
+            let mut cmd = Command::new(&stock.lean);
+            cmd.arg("-R")
+                .arg(tmp_root)
+                .arg("-o")
+                .arg(stock_lib.join(format!("{name}.olean")))
+                .arg(&file)
+                .env("LEAN_PATH", &stock_lib);
+            let out = crate::ide_smoke::output_within(cmd, RUN_TIMEOUT)?;
+            if !out.status.success() {
+                let said = [out.stdout, out.stderr].concat();
+                return Err(format!("{name}: {}", String::from_utf8_lossy(&said)));
+            }
         }
-        let mut cmd = Command::new(&stock.lean);
-        cmd.arg("-R")
-            .arg(tmp_root)
-            .arg("-o")
-            .arg(stock_lib.join(format!("Help{idx:03}.olean")))
-            .arg(&helper);
-        let out = crate::ide_smoke::output_within(cmd, RUN_TIMEOUT)?;
-        if out.status.success() {
-            Ok(())
-        } else {
-            Err(String::from_utf8_lossy(&out.stderr).into_owned())
-        }
+        Ok(())
     };
 
     let slean_lib = tmp_root.join(".lake/build/lib/lean");
@@ -3234,8 +3310,8 @@ fn run_round(
                 let xdg_j = tmp_root.join(format!(".xdg-j-{idx}"));
                 let _ = std::fs::create_dir_all(&xdg_i);
                 let _ = std::fs::create_dir_all(&xdg_j);
-                if let Err(e) = stock_helper(idx) {
-                    return Some(format!("{mod_name}: stock error in its helpers: {e}"));
+                if let Err(e) = stock_imports(idx) {
+                    return Some(format!("{mod_name}: stock error in what it imports: {e}"));
                 }
 
                 let (sc, sout, serr) = match run_lean_file(
@@ -3365,6 +3441,36 @@ fn run_round(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A program is divided above a declaration: the first module has what's above it with the head, the second imports that one and has the head again. One with something that another module can't
+    /// see, or whose lines belong together, stays whole.
+    #[test]
+    fn a_program_is_divided_above_a_declaration() {
+        let head = "import A\nset_option x true\n";
+        let (a, b) = ("def a := 1\n  + 2\n", "@[noinline] def b := a\n");
+        let main = "def main : IO Unit := do\n  pure ()\n";
+        let whole = format!("{head}{a}{b}{main}");
+        let halves = divided(&mut Random::new(1), &whole, "P").unwrap();
+        assert_eq!(
+            halves,
+            [format!("{head}{a}"), format!("import P\n{head}{b}{main}")]
+        );
+        for with in ["private def c := 1\n", "mutual\n", "instance : X := ⟨⟩\n"] {
+            let whole = format!("{head}{a}{with}{b}{main}");
+            assert_eq!(divided(&mut Random::new(1), &whole, "P"), None);
+        }
+        // (the attribute is the declaration's below it)
+        let whole = format!("{head}{a}@[export c]\ndef c := 1\n{main}");
+        assert_eq!(divided(&mut Random::new(1), &whole, "P"), None);
+        let mut rng = Random::new(5);
+        let all = (0..ALL_FAMILIES * 2).map(|i| generate(&mut rng, i, None));
+        let all: Vec<String> = all.collect();
+        let n = all
+            .iter()
+            .filter(|p| divided(&mut rng, p, "P").is_some())
+            .count();
+        assert!(n * 2 > all.len(), "{n} of {}", all.len());
+    }
 
     /// spec 004 FR93: a program is called by its number in the run, whichever package it's in; what's said of a whole package is no program's.
     #[test]

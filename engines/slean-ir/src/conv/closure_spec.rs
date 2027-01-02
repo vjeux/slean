@@ -9,6 +9,7 @@
 //! closes `instBEqOfDecidableEq` over it for `List.beq`, then compares strings by direct calls, not
 //! through `lean_apply_2` and the boxed wrapper.
 
+use super::of_others::is_here_of;
 use crate::code::FxMap;
 use std::sync::Arc;
 
@@ -288,6 +289,8 @@ fn copy_for(
     names: &mut CopyNames,
 ) -> Option<(Vec<Decl>, bool)> {
     let hd = decl(h)?;
+    // (another module's function is one closure, by its own name and by the one that it has here: so there's one copy)
+    let of_h = is_here_of(h, names.declared);
     let arity = hd.params().len();
     let inline = inlinable(&hd, decl);
     let mut todo = vec![(g.clone(), i)];
@@ -340,7 +343,7 @@ fn copy_for(
     let copy = |f: &Name, k: usize| {
         let f = decl(f)?.name().clone();
         let is_copied = found.iter().any(|(d, i)| (d.name(), *i) == (&f, k));
-        is_copied.then(|| copy_name(&f, k, h))
+        is_copied.then(|| copy_name(&f, k, &of_h))
     };
     let mut copies = Vec::new();
     for (d, k) in &found {
@@ -362,7 +365,7 @@ fn copy_for(
         // The inlined bodies' variables are the copy's too: later passes name theirs after them.
         let info = numbers.note(info);
         copies.push(Decl::Fdecl {
-            name: names.take(name, *k, h)?,
+            name: names.take(name, *k, &of_h)?,
             params: ps,
             ty: ty.clone(),
             body,

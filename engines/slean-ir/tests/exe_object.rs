@@ -1669,6 +1669,17 @@ fn symbol_names(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The names that the object file at `path` asks for, in their order.
+fn asked_names(path: &Path) -> Vec<String> {
+    use object::{Object, ObjectSymbol};
+    let bytes = std::fs::read(path).unwrap();
+    let file = object::File::parse(&*bytes).unwrap();
+    let asked = file.symbols().filter(|s| s.is_undefined());
+    let mut asked: Vec<String> = asked.map(|s| s.name().unwrap().to_string()).collect();
+    asked.sort_unstable();
+    asked
+}
+
 /// Whether the object file at `path` initializes the variable `sym` with the address of a data
 /// object whose name starts with `prefix`: a relocation at the variable, in a section with
 /// contents (zero-filled `.bss` holds no relocation).
@@ -3210,6 +3221,254 @@ fn two_module_outcomes_and(
     outcomes
 }
 
+/// spec 015 FR23: a program's function has the code of small functions of the modules that it imports in the place of its calls, and what those call in turn, too. Calls stay where the other
+/// module's code, or that of what it calls, names what this object can't: a closed term, which is local to that one's, a constant, C code of a package's, and what the C library or Lean's own library gives by a name that C code can have. So do calls of `Lean`'s functions, in whose place slean's library has Rust,
+/// of those that the library's own code asks the runtime for, and of one that calls itself. One that gives a closure to another function brings a copy of that one along (spec 046 FR7), where there's one to be made, or that one itself; and what the code needs besides comes along
+/// by a name of this object's own, so that it asks for no function of another module that it wouldn't ask for without that code.
+#[test]
+fn the_code_of_imports_takes_the_place_of_calls() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-of-imports-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let deep = "@[noinline] def deep (n : Nat) : Nat := n * 3 + 1\n";
+    let other = "import Deep
+@[noinline] def small (n : Nat) : Nat := deep n + deep (n + 1)
+@[noinline] def closed (xs : List Nat) : List Nat := xs ++ List.range 3
+@[extern \"own_add\"] opaque add : UInt32 → UInt32
+@[noinline] def calls_c (n : UInt32) : UInt32 := add n + 1
+@[noinline] def calls_itself (n : Nat) : Nat := if n = 0 then 1 else calls_itself (n / 2) * 2
+@[noinline, nospecialize] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)
+@[noinline] def closes (xs ys : List String) : Bool := decide (xs = ys)
+@[noinline] def captures (n m : Nat) : Nat := twice (n + · * 2) m
+@[noinline, nospecialize] def keeps (f : DecidableEq String) (n : Nat) : List (DecidableEq String) := List.replicate n f
+@[noinline] def gives (n : Nat) : Nat := (keeps inferInstance n).length
+@[noinline] def limit : Nat := 2 ^ 70
+@[noinline] def limited (n : Nat) : Bool := n < limit
+@[noinline] def below (n : Int) : Int := n - 7
+@[noinline] partial def turns (n m : Nat) : Nat := if m = 0 then n else turns (m * 2) (n / 2)
+@[noinline] def turned (n : Nat) : Nat := turns n 3 + 1
+@[noinline] def sine (x : Float) : Float := Float.sin x * x
+@[noinline] def root (x : Float) : Float := Float.sqrt x * x
+@[noinline] def failed (s : String) : String := toString (IO.userError s)
+";
+    let main = "import Other
+import Lean.LocalContext
+@[noinline] def a (n : Nat) : Nat := small n
+@[noinline] def b (xs : List Nat) : List Nat := closed xs
+@[noinline] def c (n : UInt32) : UInt32 := calls_c n
+@[noinline] def d (n : Nat) : Nat := calls_itself n
+@[noinline] def e (d : Lean.LocalDecl) : Bool := d.isLet
+@[noinline] def f (n : Nat) : String := n.repr
+@[noinline] def g (n m : Nat) : Bool := n.testBit m
+@[noinline] def h (n : Nat) (xs ys : List String) : Nat := if closes xs ys then captures n 3 else gives n
+@[noinline] def i (n : Nat) : Bool := limited n
+@[noinline] def j (n : Int) : Int := below n
+@[noinline] def k (n : Nat) : Nat := turned n
+@[noinline] def l (x : Float) (s : String) : Float × Float × String := (sine x, root x, failed s)
+";
+    for (m, text) in [("Deep", deep), ("Other", other), ("Main", main)] {
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+    }
+    let object = dir.join("Main.o");
+    let name = slean_ir::name::Name::from_dotted("Main");
+    slean_ir::exe_object::module_object(&name, &search, &object, None).unwrap();
+    // (`turned` calls a function that calls itself: that one is here, too. `gives` hands a closure to one that keeps it. And `below` has the number that its closed term is.)
+    for gone in [
+        "l_small",
+        "l_deep",
+        "l_captures",
+        "l_closes",
+        "l_turned",
+        "l_turns",
+        "l_below",
+        "l_gives",
+        "l_keeps",
+    ] {
+        assert!(!names_symbol(&object, gone), "{gone}");
+    }
+    assert!(names_symbol(&object, "l_turns___slean__here$"));
+    let stay = [
+        "l_closed",
+        "l_calls__c",
+        "l_calls__itself",
+        "l_Lean_LocalDecl_isLet",
+        "l_Nat_reprFast",
+        "l_Nat_testBit",
+        "l_limited",
+        "l_sine",
+        "l_root",
+        "l_failed",
+    ];
+    for stays in stay {
+        assert!(names_symbol(&object, stays), "{stays}");
+    }
+    // (`d` calls the import's own, and so does whoever has `d`'s code: of the module's own functions there are no copies, which would call this object's `calls_itself`)
+    assert!(!names_symbol(&object, "l_calls__itself___slean__here$"));
+    // (what compares lists gets a closure that compares two strings: there's a copy for that one, and the closure itself stays what `gives` hands on)
+    let symbols = symbol_names(&object);
+    let of_lists = |s: &&String| s.contains("List_beq");
+    let of_lists: Vec<&String> = symbols.iter().filter(of_lists).collect();
+    assert!(!of_lists.is_empty(), "{symbols:?}");
+    assert!(
+        of_lists.iter().all(|s| s.contains("slean__spec")),
+        "{of_lists:?}"
+    );
+    // (what it asks for of other modules is what its own code calls)
+    let asked = asked_names(&object);
+    let asked = asked.iter().filter(|s| s.starts_with("l_"));
+    let asked: Vec<&str> = asked.map(String::as_str).collect();
+    let mut may: Vec<&str> = stay.to_vec();
+    may.sort_unstable();
+    assert_eq!(asked, may);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 046 FR7, spec 015 FR23: an import's function that gives a closure to another one has its code in the place of a call, and the copy of that other one for the closure is this object's: the one
+/// that it has already, where the module's own code gives the same closure to the same function; and none that nothing calls.
+#[test]
+fn the_code_of_imports_brings_copies_for_its_closures() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-brings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let other = "@[noinline, nospecialize] def count (d : DecidableEq String) : List String → String → Nat → Nat
+  | [], _, n => n
+  | x :: xs, y, n => count d xs y (match d x y with | isTrue _ => n + 1 | isFalse _ => n)
+@[noinline] def both (xs : List String) (y : String) : Nat := count inferInstance xs y 0 + 1
+@[noinline] def large (xs : List String) (y : String) : Nat :=
+  let n := count inferInstance xs y 0
+  (n * 3 + 1) * (n + 7) + (n * 5 + 2) * (n + 11) + (n * 13 + 3) * (n + 17) + (n * 19 + 4) * (n + 23)
+";
+    let calls = "@[noinline] def calls (xs : List String) (y : String) : Nat := both xs y * 3\n";
+    let gives = "@[noinline] def gives (xs : List String) (y : String) : Nat := count inferInstance xs y 7\n";
+    for (m, text) in [
+        ("Other", other.to_string()),
+        ("Calls", format!("import Other\n{calls}")),
+        ("Two", format!("import Other\n{gives}{calls}")),
+        // (`meta` code runs while others are compiled: it stays as small as it is)
+        (
+            "Meta",
+            "import Other\nmeta def calls (xs : List String) (y : String) : Nat := both xs y * 3\n"
+                .to_string(),
+        ),
+        // (what only calls another function gets small ones' code alone: `large` stays a call, and it's the import's own function that is called)
+        (
+            "Only",
+            "import Other\n@[noinline] def only (xs : List String) (y : String) : Nat := large xs y\n"
+                .to_string(),
+        ),
+    ] {
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+    }
+    for (m, n, gone) in [
+        ("Calls", 1, &["l_both", "l_count"][..]),
+        ("Two", 1, &["l_both", "l_count"]),
+        ("Only", 0, &["l_count", "l_large___slean__here$"]),
+        ("Meta", 0, &["l_count"]),
+    ] {
+        let object = dir.join(format!("{m}.o"));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &object, None).unwrap();
+        let symbols = symbol_names(&object);
+        let copies: Vec<&String> = (symbols.iter())
+            .filter(|s| s.contains("count") && s.contains("slean__spec"))
+            .collect();
+        assert_eq!(copies.len(), n, "{m}: {copies:?}");
+        for gone in gone {
+            assert!(!names_symbol(&object, gone), "{m}: {gone}: {symbols:?}");
+        }
+        assert_eq!(
+            names_symbol(&object, "l_both"),
+            m == "Meta",
+            "{m}: {symbols:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR23, FR126: an import's code in the place of a call copies no more than the call: it takes the row out of its slot before the row is changed. (It was put in as Lean's compiler gave it
+/// at first, with the row's second count, and a program that goes through 20,000 rows of 20,000 numbers took 270 ms for 1.) Lean's own code finds the row shared.
+#[test]
+fn the_code_of_imports_copies_nothing_that_a_call_does_not() {
+    let other = "@[noinline] def bumped (why : String) (a : Array (Array Nat)) (i : Nat) (h : i < a.size) : Array (Array Nat) :=
+  a.set i ((dbgTraceIfShared why a[i]).push 1)
+";
+    let main = "import Other
+@[noinline] def mine (why : String) (x : Array (Array Nat)) (i : Nat) : Array (Array Nat) := if h : i < x.size then bumped why x i h else x
+def main (args : List String) : IO Unit := do
+  let x := mine s!\"copied{args.length}\" #[Array.range (args.length + 3)] args.length
+  IO.println s!\"{x}\"
+";
+    let [reference, got] = two_module_outcomes("copies", other, main).map(Option::unwrap);
+    let said = "#[#[0, 1, 2, 1]]\n".to_string();
+    assert_eq!((reference.0, &reference.1), (Some(0), &said));
+    assert!(reference.2.contains("copied0"), "{}", reference.2);
+    assert_eq!(got, (Some(0), said, String::new()));
+}
+
+/// spec 015 FR23: and a program with such code says what it says with stock Lean: what it takes apart of an import's objects, constants of the import that its code reads (one that an initializer
+/// sets, too), two modules' private functions of one name, a loop behind a tail call into an import, and an error that the import's code throws.
+#[test]
+fn a_program_with_the_code_of_its_imports_runs_as_the_c_built_one() {
+    let other = "structure State where
+  n : Nat
+  seen : List Nat
+  isOdd : Bool
+abbrev M := ExceptT String (StateM State)
+initialize counter : IO.Ref Nat ← IO.mkRef 5
+@[noinline] def table : Array Nat := (Array.range 10).map (· * 7)
+private def step (s : State) (k : Nat) : State := { s with n := s.n + k, isOdd := !s.isOdd }
+@[noinline] def tick (k : Nat) : M Unit := modify (step · k)
+@[noinline] def look (i : Nat) : M Nat := do
+  let s ← get
+  if h : i < table.size then return table[i] + s.n else throw s!\"no {i} after {s.seen.length}\"
+@[noinline] def see (k : Nat) : M Unit := modify fun s => { s with seen := k :: s.seen }
+@[noinline] def count : IO Nat := counter.modifyGet fun n => (n, n + 1)
+@[noinline] def next (n acc : Nat) (go : Nat → Nat → Nat) : Nat := if n = 0 then acc else go (n - 1) (acc + n % 3)
+@[noinline] def half (x : Float) (c : Char) (b : UInt8) : Float × Char × UInt8 := (x / 2, c.toUpper, b * 3)
+";
+    let main = "import Other
+private def step (s : State) (k : Nat) : State := { s with n := s.n * k }
+def run1 (n : Nat) : M Nat := do
+  for i in [0:n] do
+    tick i; see (i * i)
+    if i % 2 = 0 then modify (step · 2)
+  let a ← look (n % 7)
+  let b ← look (n - 3)
+  return a + b
+partial def loop (n acc : Nat) : Nat := next n acc loop
+def main (args : List String) : IO Unit := do
+  let k := args.length
+  for n in [3, 7, 12, 16] do
+    let (r, s) := (run1 (n + k)).run.run ⟨n, [], false⟩
+    match r with
+    | .ok v => IO.println s!\"{v} {s.n} {s.seen} {s.isOdd}\"
+    | .error e => IO.println s!\"{e} {s.n} {s.isOdd}\"
+  IO.println s!\"{loop (1000000 + k) 0} {← count} {← count}\"
+  let (x, c, b) := half (3.5 + k.toFloat) 'q' 100
+  IO.println s!\"{x} {c} {b}\"
+";
+    let [reference, got] = two_module_outcomes("imports", other, main);
+    assert!(
+        reference.as_ref().is_some_and(|r| r.0 == Some(0)),
+        "{reference:?}"
+    );
+    assert_eq!(got, reference);
+}
+
 /// spec 015 FR69: an array of structures that another module made has Lean's layout, whatever
 /// default the module reading it names. (A pass that stored a structure's inner structure in place
 /// took the array's layout from that default, built here: both programs printed `false`.)
@@ -3579,7 +3838,8 @@ abbrev G := List Nat → List Nat → List Nat
 
 /// spec 046 FR7: a file's own functions keep their names when the copies made for known closures would have them,
 /// and two copies that would have one are not one: the calls of each go where they did. (A call of another module's
-/// `use._slean_spec_0.owned` called the copy of that name: a program printed something else than stock Lean's.)
+/// `use._slean_spec_0.owned` called the copy of that name: a program printed something else than stock Lean's.) And
+/// another module's function that would have a copy's name in this object, as the last one here, stays a call.
 #[test]
 fn a_function_with_the_name_of_a_copy_is_still_called() {
     let other = r#"abbrev G := List Nat → List Nat → List Nat
@@ -3590,6 +3850,9 @@ fn a_function_with_the_name_of_a_copy_is_still_called() {
 @[noinline] def use._slean_spec_0.owned (k : Nat) : List Nat := [k, 99]
 @[noinline] def both (f g : G) (k : Nat) : List Nat := f [k] (g [k + 1] [])
 @[noinline] def both._slean_spec_0.owned (g : G) (k : Nat) : List Nat := g [k] [98]
+@[noinline] def owned._slean_here (a b : List Nat) : List Nat := (2 :: a).reverseAux b
+@[noinline] def last (k : Nat) (f : G) : List Nat := f [k] (f [k + 1] [])
+@[noinline] def last._slean_here._slean_spec_1.owned (k : Nat) : List Nat := [k, k]
 "#;
     let main = r#"import Other
 def main (args : List String) : IO Unit := do
@@ -3597,6 +3860,7 @@ def main (args : List String) : IO Unit := do
   IO.println s!"{use owned k} {use._slean_spec_0.owned k}"
   IO.println s!"{use borrowed k} {use borrowed._boxed._copy k}"
   IO.println s!"{both owned borrowed k} {both._slean_spec_0.owned borrowed k}"
+  IO.println s!"{last k owned._slean_here} {last._slean_here._slean_spec_1.owned k}"
 "#;
     let [want, got] = two_module_outcomes("copynames", other, main);
     assert!(want.is_some());
@@ -3636,7 +3900,9 @@ fn an_object_asks_for_what_its_c_asks_for() {
     let other = r#"@[noinline] def deep : Nat → Nat
   | 0 => 0
   | n + 1 => deep n + 2
-@[noinline, nospecialize] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f (deep n))
+@[noinline, nospecialize] def times (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, n => deep n
+  | k + 1, n => f (times f k n)
 initialize base : Nat ← return 40
 @[noinline, nospecialize] def based (f : Nat → Nat) (n : Nat) : Nat := f (f (base + n))
 @[noinline] def named (n : Nat) : Nat := n * 5 + 1
@@ -3648,7 +3914,7 @@ def mkCounter : IO (IO.Ref Nat) := IO.mkRef 5
 @[init mkCounter] opaque counter : IO.Ref Nat
 @[noinline] def less (a b : Nat) : Bool := a % 5 < b % 5
 @[noinline] def sorted (n : Nat) : List Nat := (List.range n).mergeSort less
-@[noinline] def closed (n : Nat) : Nat := twice (· + 1) n
+@[noinline] def closed (n : Nat) : Nat := times (· + 1) 2 n
 @[noinline] def read (n : Nat) : Nat := based (· + 2) n
 @[noinline] def taken (n : Nat) : Nat := names (· + 3) n
 def main (args : List String) : IO Unit := do
@@ -3670,8 +3936,8 @@ def main (args : List String) : IO Unit := do
         let more: Vec<String> = asked.filter(|s| !of_c.contains(&**s)).collect();
         assert_eq!(more, Vec::<String>::new());
         let has = |part: &str| file.symbols().any(|s| name(s).contains(part));
-        assert!(has("twice___slean__here___slean__spec__0") && has("deep___slean__here"));
-        assert!(has("splitRevInTwo___redArg___slean__here") && !has("based___slean__here"));
+        assert!(has("times___slean__here___slean__spec__0") && has("deep___slean__here"));
+        assert!(has("splitRevAt_go___redArg___slean__here") && !has("based___slean__here"));
         assert!(!has("names___slean__here"));
     };
     let [want, got] = two_module_outcomes_and("asks", other, main, &asks_for_no_more);
