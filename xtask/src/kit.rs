@@ -277,6 +277,19 @@ pub fn wine(root: &Path) -> Result<(PathBuf, PathBuf), String> {
     Ok((wine, curl))
 }
 
+/// A run of wine's `program` with the Windows that lies in `windows`, and nothing of this machine's that only Linux can read: the full check says to each check
+/// where stock Lean is, and that Windows has none there.
+fn of_wine(program: &Path, windows: &Path) -> Command {
+    let mut run = Command::new(program);
+    run.env("WINEPREFIX", windows)
+        .env("WINEDEBUG", "-all")
+        .env_remove(slean_test_env::STOCK_AT)
+        // (it asks to install .NET and a browser otherwise)
+        .env("WINEDLLOVERRIDES", "mscoree=;mshtml=")
+        .env("DISPLAY", "");
+    run
+}
+
 /// Has the xtask for Windows that lies beside `archive` check that one here, in wine, with a Windows made for it alone.
 pub fn verify_in_wine(root: &Path, archive: &Path) -> Result<(), String> {
     let archive =
@@ -297,15 +310,8 @@ pub fn verify_in_wine(root: &Path, archive: &Path) -> Result<(), String> {
     let path = std::iter::once(bin.clone()).chain(std::env::split_paths(&path));
     let path = std::env::join_paths(path).map_err(|e| format!("PATH: {e}"))?;
     let runs = |program: &str, args: &[&str]| {
-        let mut run = Command::new(bin.join(program));
-        run.args(args)
-            .current_dir(dir)
-            .env("PATH", &path)
-            .env("WINEPREFIX", &windows)
-            .env("WINEDEBUG", "-all")
-            // (it asks to install .NET and a browser otherwise)
-            .env("WINEDLLOVERRIDES", "mscoree=;mshtml=")
-            .env("DISPLAY", "");
+        let mut run = of_wine(&bin.join(program), &windows);
+        let run = run.args(args).current_dir(dir).env("PATH", &path);
         let ended = run.status().map_err(|e| format!("{program}: {e}"))?;
         match ended.success() {
             true => Ok(()),
@@ -877,6 +883,19 @@ mod tests {
         let lines: Vec<&str> = ours.lines().filter(|l| !l.starts_with('#')).collect();
         assert!(lines.is_sorted() && lines.len() > 300);
         let _ = std::fs::remove_dir_all(&kit);
+    }
+
+    /// spec 004 FR57, spec 035 FR42: a Windows in wine isn't told where this machine has stock Lean, and has its own registry.
+    #[test]
+    fn wine_hears_nothing_of_this_machines_lean() {
+        let run = of_wine(Path::new("/w/bin/wine"), Path::new("/w/windows-1"));
+        let said = |name: &str| {
+            let mut all = run.get_envs();
+            let its = all.find(|(n, _)| *n == name);
+            its.map(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        assert_eq!(said(slean_test_env::STOCK_AT), Some(None));
+        assert_eq!(said("WINEPREFIX"), Some(Some("/w/windows-1".into())));
     }
 
     /// spec 035 FR42: a Mac's libraries are made again when a crate that generates their C, or compiles it, is another one.
