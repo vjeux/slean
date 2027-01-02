@@ -1307,10 +1307,32 @@ fn slean_build_args(
 }
 
 /// This machine's directories that a build of the tree at `root` names files in, and what they are called in what a release has.
-pub(crate) fn path_maps(root: &Path) -> Vec<(PathBuf, &'static str)> {
-    let cargo = cargo_home().map(|c| (c, "/cargo"));
-    let ours = [(root.to_path_buf(), "/slean")];
-    cargo.into_iter().chain(ours).collect()
+pub(crate) fn path_maps(root: &Path) -> Vec<(PathBuf, String)> {
+    let cargo = cargo_home().map(|c| (c, "/cargo".to_string()));
+    let ours = [(root.to_path_buf(), "/slean".to_string())];
+    cargo
+        .into_iter()
+        .chain(own_library_s())
+        .chain(ours)
+        .collect()
+}
+
+/// Where Rust has the sources of its own library on this machine, and what the compiler calls them where it hasn't: with the
+/// component `rust-src` there (`session-stress --tsan` needs it), code of that library which a program makes for itself names these files.
+fn own_library_s() -> Option<(PathBuf, String)> {
+    let said = |args: &[&str]| {
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let said = Command::new(rustc).args(args).output().ok()?;
+        String::from_utf8(said.stdout).ok()
+    };
+    let sources = Path::new(said(&["--print", "sysroot"])?.trim()).join("lib/rustlib/src/rust");
+    let commit = said(&["-vV"])?;
+    let commit = commit
+        .lines()
+        .find_map(|l| l.strip_prefix("commit-hash: "))?;
+    sources
+        .is_dir()
+        .then(|| (sources, format!("/rustc/{commit}")))
 }
 
 /// Has the build `cmd` of the tree at `root` leave this machine's directories out of what it makes (FR4).
@@ -1330,7 +1352,7 @@ pub(crate) fn names_no_path_here(cmd: &mut Command, root: &Path) {
 
 /// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
 /// to `__FILE__` and to debug info alike.
-pub(crate) fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
+pub(crate) fn c_prefix_maps(maps: &[(PathBuf, String)]) -> String {
     maps.iter()
         .map(|(from, to)| format!(" -ffile-prefix-map={}={to}", from.display()))
         .collect()
@@ -4791,7 +4813,7 @@ fn switches(sub: &str) -> &'static [&'static str] {
         "cut" => &["no-watch", "dry-run"],
         "ship" => &["dry-run", "hold"],
         "smoke" => &["emulated"],
-        "every-platform" => &["rehearse"],
+        "every-platform" => &["rehearse", "apart"],
         _ => &[],
     }
 }
@@ -4805,7 +4827,8 @@ fn parsed(raw: Vec<String>) -> Result<(String, Args), String> {
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let (sub, args) = parsed(args.collect())?;
+    let given: Vec<String> = args.collect();
+    let (sub, args) = parsed(given.clone())?;
     match sub.as_str() {
         "build" => build(&args),
         "verify" => verify(&args),
@@ -4817,7 +4840,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "smoke" => smoke_inner(&args),
         "gate" => crate::release_gate::gate(&args),
         "elsewhere" => crate::elsewhere::run(&args),
-        "every-platform" => crate::every_platform::run(&args),
+        "every-platform" => {
+            crate::every_platform::run(&args, &[vec!["release".to_string()], given].concat())
+        }
         "xtask" => {
             let platform = args.value("platform").and_then(Platform::parse);
             let platform = platform.ok_or("release xtask: --platform P")?;
@@ -5207,14 +5232,30 @@ mod tests {
     #[test]
     fn c_sources_are_remapped_as_rust_ones_are() {
         let maps = [
-            (PathBuf::from("/b/u/.cargo"), "/cargo"),
-            (PathBuf::from("/b/u/slean"), "/slean"),
+            (PathBuf::from("/b/u/.cargo"), "/cargo".to_string()),
+            (PathBuf::from("/b/u/slean"), "/slean".to_string()),
         ];
         assert_eq!(
             c_prefix_maps(&maps),
             " -ffile-prefix-map=/b/u/.cargo=/cargo -ffile-prefix-map=/b/u/slean=/slean"
         );
         assert_eq!(c_prefix_maps(&[]), "");
+    }
+
+    /// spec 035 FR4: code of Rust's own library that a program makes for itself names no directory of this machine either, where that
+    /// library's sources are (the component `rust-src`), and the name that it has is the one that it has without them.
+    #[test]
+    fn rusts_own_library_has_the_name_that_it_has_everywhere() {
+        let maps = super::path_maps(Path::new("/w/slean"));
+        let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output();
+        let sysroot = String::from_utf8(sysroot.unwrap().stdout).unwrap();
+        let sources = Path::new(sysroot.trim()).join("lib/rustlib/src/rust");
+        let its = maps.iter().find(|(from, _)| *from == sources);
+        assert_eq!(its.is_some(), sources.is_dir());
+        let commit = its.map_or("", |(_, to)| to.strip_prefix("/rustc/").unwrap());
+        assert!(its.is_none() || commit.len() == 40, "{commit}");
+        // (the last map that fits is rustc's: a tree below cargo's directory or Rust's is still the tree)
+        assert_eq!(maps.last().unwrap().1, "/slean");
     }
 
     /// spec 035 FR4, DEC-7: a binary the archive carries verbatim from the stock toolchain may name

@@ -423,6 +423,11 @@ pub(crate) const TABLE: Table = &[
     ("abi-verify", Full(Code, 1, Cycle)),
     ("lints", Full(Code, 3, Merge)),
     ("other-systems", Full(Code, 6, Cycle)),
+    // (the toolchains themselves, which that doesn't make, from nothing)
+    (
+        "release every-platform --rehearse --apart --only windows,darwin_aarch64",
+        Full(Code, 14, Main),
+    ),
     // (of these two a landing asks the crates and the proofs that it changes: `of_a_landing`)
     ("crate-tests", Full(Code, 8, Cycle)),
     // (each crate's as `cargo test -p` builds them, one after the other: a quarter of an hour where the machine does nothing else)
@@ -2438,7 +2443,7 @@ pub(crate) fn many_open_files() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 55] = [
+const HOLD: [(&str, u64); 56] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2501,6 +2506,7 @@ const HOLD: [(&str, u64); 55] = [
     ("compiler-diff", 26),
     ("lake-tests-check", 22),
     ("other-systems", 16),
+    ("release every-platform", 60),
     ("rt-tests", 16),
     ("import-plans", 100),
     ("edit-plans", 37),
@@ -2544,7 +2550,7 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 22] = [
+const WITHOUT: [&str; 23] = [
     "oracle decide-runs",
     "oracle ir-ownership",
     "oracle registers",
@@ -2560,6 +2566,7 @@ const WITHOUT: [&str; 22] = [
     "abi-verify",
     "lints",
     "other-systems",
+    "release every-platform",
     "alloc-stress",
     "rt-tests",
     "proof-check --lean",

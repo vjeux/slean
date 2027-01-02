@@ -67,6 +67,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             has: has(
                 &crate::oracle::work_dir(None),
                 crate::session_stress::tsan_rust().as_deref(),
+                crate::every_platform::can_rehearse(&crate::util::repo_root()),
             ),
             checks: &FullCheck,
             pause: PAUSE,
@@ -89,8 +90,9 @@ fn clock() -> u64 {
     now.map_or(0, |n| n.as_secs())
 }
 
-/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built; and in `rust`, the Rust that ThreadSanitizer's builds take.
-fn has(work: &Path, rust: Option<&Path>) -> Has {
+/// What this machine has of [`plan::NEEDS`], in the oracle's directory `work`: each at the commit that the checks want, and Mathlib built; in `rust`, the Rust that ThreadSanitizer's builds take; and by `kits`, all that
+/// slean is built with for the other systems.
+fn has(work: &Path, rust: Option<&Path>, kits: bool) -> Has {
     use slean_oracle::corpora::{lean_bench, mathlib};
     let there = |what: &&str| {
         let dir = work.join(what);
@@ -100,6 +102,7 @@ fn has(work: &Path, rust: Option<&Path>) -> Has {
             "mathlib-modules" => is_at(mathlib::REV) && slean_oracle::fetch::is_built(&dir),
             "src/lean-bench" => is_at(lean_bench::REV),
             "rust-src" => rust.is_some_and(crate::session_stress::has_its_sources),
+            "kits" => kits,
             _ => unreachable!("{what}: nobody says when it's there"),
         }
     };
@@ -799,7 +802,7 @@ mod tests {
         use slean_oracle::corpora::{lean_bench, mathlib};
         let repo = Repo::new("cycle-has");
         let (work, rust) = (&repo.dir(), &repo.dir().join("rust"));
-        let all = || Vec::from_iter(has(work, Some(rust)));
+        let all = || Vec::from_iter(has(work, Some(rust), false));
         let put = |file: &str, text: &str| {
             let file = work.join(file);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -820,10 +823,11 @@ mod tests {
         put("mathlib-modules/.oracle-rev", mathlib::REV);
         // (a Rust without its library's sources builds none of that)
         put("rust/bin/cargo", "");
-        assert_eq!(all().len(), plan::NEEDS.len() - 1);
+        assert_eq!(all().len(), plan::NEEDS.len() - 2);
         put("rust/lib/rustlib/src/rust/library/Cargo.lock", "");
-        assert_eq!(all().len(), plan::NEEDS.len());
-        assert_eq!(has(work, None).len(), plan::NEEDS.len() - 1);
+        assert_eq!(all().len(), plan::NEEDS.len() - 1);
+        assert_eq!(has(work, None, false).len(), plan::NEEDS.len() - 2);
+        assert_eq!(has(work, Some(rust), true).len(), plan::NEEDS.len());
         // (a build that ended halfway)
         std::fs::remove_file(work.join("mathlib-modules/.oracle-built")).unwrap();
         assert_eq!(all(), ["rust-src", "src/lean-bench", "src/mathlib4"]);
