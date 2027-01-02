@@ -62,23 +62,7 @@ fn toolchain_of(root: &Path, commit: &str, kept: &Path) -> Result<PathBuf, Strin
     println!("whole-mathlib: the toolchain of {commit} isn't there yet: it's built");
     let tree = root.join("target/whole-mathlib-older");
     crate::util::worktree_of(root, &tree, commit)?;
-    let run = |program: &Path, args: &[&str]| {
-        let done = std::process::Command::new(program)
-            .args(args)
-            .current_dir(&tree)
-            .status();
-        let said = format!(
-            "{} {} in {}",
-            program.display(),
-            args.join(" "),
-            tree.display()
-        );
-        match done {
-            Ok(done) if done.success() => Ok(()),
-            Ok(done) => Err(format!("{said}: {done}")),
-            Err(e) => Err(format!("{said}: {e}")),
-        }
-    };
+    let run = |program: &Path, args: &[&str]| crate::util::done(program, args, &tree);
     let cargo = ["build", "--profile", "xtask", "-p", "xtask"];
     run(Path::new("cargo"), &cargo)?;
     let slean = ["slean", "--lto", "--library"];

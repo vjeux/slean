@@ -1390,16 +1390,11 @@ fn windows_manifest(out: &Path) -> Result<PathBuf, String> {
     Ok(object)
 }
 
-/// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
-/// release whatever the toolchain's own profile.
-fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let target = match is_elsewhere() {
-        true => elsewhere_target(root),
-        false => root.join("target").join("slean-start"),
-    };
-    let manifest = windows_manifest(&target)?;
-    let st = Command::new(cargo)
-        .current_dir(root)
+/// [`build_starter`]'s cargo command, without what it links with, for the directory `target` of cargo's. The program ships, so of the binary's `flags` it takes
+/// what a release's build calls this machine's directories, as the runtime's archive does.
+fn starter_command(cargo: &str, root: &Path, target: &Path, flags: &str) -> Command {
+    let mut cmd = Command::new(cargo);
+    cmd.current_dir(root)
         .args([
             "rustc",
             "--release",
@@ -1409,9 +1404,22 @@ fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
             "slean-start",
         ])
         .args(["--target", self::target()])
-        .env("CARGO_TARGET_DIR", &target)
+        .env("CARGO_TARGET_DIR", target)
         .env_remove("RUSTFLAGS")
-        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .env("CARGO_ENCODED_RUSTFLAGS", path_maps_of(flags).join("\x1f"));
+    cmd
+}
+
+/// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
+/// release whatever the toolchain's own profile.
+fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
+    let target = match is_elsewhere() {
+        true => elsewhere_target(root),
+        false => root.join("target").join("slean-start"),
+    };
+    let manifest = windows_manifest(&target)?;
+    let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let st = starter_command(cargo, root, &target, &flags)
         .envs(crate::kit::variables()?)
         .args(["--", "-C"])
         .arg(format!("link-arg={}", manifest.display()))
@@ -2055,6 +2063,24 @@ mod tests {
             ]
         );
         assert!(super::path_maps_of("-Zthreads=8 -Zallow-features=").is_empty());
+    }
+
+    /// spec 035 FR4, FR38: the program that each tool of Windows' is a copy of takes the path maps of a release's build, and those alone.
+    #[test]
+    fn the_starter_takes_a_release_s_path_maps() {
+        let given = "-Zthreads=8 --remap-path-prefix=/r/rust=/rustc/1 -Cprofile-use=/p --remap-path-prefix=/w=/slean";
+        let (root, target) = (std::path::Path::new("/w"), std::path::Path::new("/w/t"));
+        let flags = |given: &str| {
+            let cmd = super::starter_command("cargo", root, target, given);
+            let mut envs = cmd.get_envs();
+            let its = envs.find(|(name, _)| *name == "CARGO_ENCODED_RUSTFLAGS");
+            its.unwrap().1.unwrap().to_string_lossy().into_owned()
+        };
+        assert_eq!(
+            flags(given),
+            "--remap-path-prefix=/r/rust=/rustc/1\u{1f}--remap-path-prefix=/w=/slean"
+        );
+        assert_eq!(flags("-Zthreads=8"), "");
     }
 
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
