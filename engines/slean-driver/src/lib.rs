@@ -134,7 +134,11 @@ fn names_a_file(program: &std::ffi::OsStr, word: &str) -> bool {
 /// too: [`main`] did it all.
 pub fn library_setup() {
     if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
-        set_up_a_program(slean_frontend::set_up);
+        set_up_a_program(|| {
+            // (spec 017 FR83: what an import leaves for later is made where the program reads it)
+            slean_os::late::look_around_in_a_users_program();
+            slean_frontend::set_up()
+        });
     }
 }
 
@@ -261,7 +265,7 @@ fn run() -> i32 {
     // find modules held natively as `lean` does.
     slean_lean::env::native_slean::install_pack_hooks();
     // spec 017 FR83: constants' types and values may be made when they're first read, which takes a signal handler that nobody else has.
-    slean_os::late::in_sleans_own_program();
+    slean_os::late::look_around();
     // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
     slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
     // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
