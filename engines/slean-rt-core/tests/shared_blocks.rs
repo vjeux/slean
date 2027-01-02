@@ -40,7 +40,9 @@ fn what_shared_blocks_had_goes_back() {
     const { assert!(MEDIUM_MAX < 40 * KIB) };
     let all = 256 * MIB;
     let before = in_memory();
-    let empty: Vec<Vec<u8>> = (0..256).map(|_| vec![0; MIB]).collect();
+    let alike =
+        |many: usize, byte: u8| -> Vec<Vec<u8>> { (0..many).map(|_| vec![byte; MIB]).collect() };
+    let empty = alike(256, 0);
     let counted = heap_stats().shared;
     assert!(counted.live >= all, "{counted:?}");
     let held = in_memory().saturating_sub(before);
@@ -81,18 +83,17 @@ fn what_shared_blocks_had_goes_back() {
     let zeros: Vec<Vec<u8>> = (0..100).map(|i| vec![0; (40 + i) * KIB]).collect();
     assert!(zeros.iter().flatten().all(|&byte| byte == 0));
     drop(zeros);
+    // (as many as at first, by one thread: how many segments blocks of several sizes need differs with the order in which threads come)
     let segments = heap_stats().shared.segments;
-    round();
-    assert!(
-        heap_stats().shared.segments <= segments + 1,
-        "the same ones"
-    );
+    let again = alike(256, 7);
+    assert_eq!(heap_stats().shared.segments, segments, "the same ones");
+    drop(again);
     // (longer than the delay, and than the second that whoever frees a block lets pass after the last look)
     std::thread::sleep(Duration::from_millis(1100 + u64::from(purge_delay_ms())));
     drop(vec![1; 100 * KIB]);
     let little_stays = || {
         let left = in_memory().saturating_sub(before);
-        let most = live / 8 + in_wine(segments + 1);
+        let most = live / 8 + in_wine(heap_stats().shared.segments);
         assert!(left < most, "{left} of {live} bytes stay");
     };
     little_stays();
