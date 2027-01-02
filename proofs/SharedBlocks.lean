@@ -74,9 +74,9 @@ theorem zerosBelow_spec (n : Nat) (h : n ≠ 0) : n.testBit (zerosBelow n) = tru
   | ind n ih =>
     unfold zerosBelow
     by_cases odd : n % 2 = 1
-    · rw [ite_eq_left (Or.inr odd)]
+    · rw [if_pos (Or.inr odd)]
       exact ⟨(testBit_zero_iff n).2 odd, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
-    · rw [ite_eq_right (by omega)]
+    · rw [if_neg (by omega)]
       obtain ⟨is, below⟩ := ih (n / 2) (by omega) (by omega)
       refine ⟨by rw [Nat.testBit_succ]; exact is, fun i hi => ?_⟩
       cases i with
@@ -108,12 +108,12 @@ theorem placeFrom_spec (free : Nat) : ∀ (begins those many : Nat), 0 < those �
     have few : more ≤ those := by simp only [more]; split <;> omega
     have fits : those + more ≤ many := by simp only [more]; split <;> omega
     unfold placeFrom
-    rw [ite_eq_left h]
+    rw [if_pos h]
     exact ih (by omega) fits (begins_step is few)
   | case2 those h =>
     intro pos le is
     unfold placeFrom
-    rw [ite_eq_right h, ite_eq_left rfl]
+    rw [if_neg h, if_pos rfl]
     intro i all
     have : (0 : Nat).testBit i = true := (is i).2 fun k hk => all k (by omega)
     rw [Nat.zero_testBit] at this
@@ -123,7 +123,7 @@ theorem placeFrom_spec (free : Nat) : ∀ (begins those many : Nat), 0 < those �
     have all : those = many := by omega
     subst all
     unfold placeFrom
-    rw [ite_eq_right h, ite_eq_right some_]
+    rw [if_neg h, if_neg some_]
     obtain ⟨one, below⟩ := zerosBelow_spec begins some_
     exact ⟨(is _).1 one, fun j hj all => Bool.noConfusion ((below j hj).symm.trans ((is j).2 all))⟩
 
@@ -362,8 +362,8 @@ theorem step {v w : World} (r : v.warm → Heard v) (s : Step v w) : w.warm → 
   | frees t => exact fun _ => Or.inr (Or.inl ⟨t, Or.inr rfl⟩)
   | says t => exact fun _ => Or.inl trivial
   | takes => exact False.elim
-  | clears l h => exact fun _ => Or.inr (Or.inr ⟨l, Or.inl (ite_eq_left rfl)⟩)
-  | sees l h => exact fun _ => Or.inr (Or.inr ⟨l, Or.inr (ite_eq_left rfl)⟩)
+  | clears l h => exact fun _ => Or.inr (Or.inr ⟨l, Or.inl (if_pos rfl)⟩)
+  | sees l h => exact fun _ => Or.inr (Or.inr ⟨l, Or.inr (if_pos rfl)⟩)
   | passes l h => exact False.elim
   | ends l h =>
     intro warm
