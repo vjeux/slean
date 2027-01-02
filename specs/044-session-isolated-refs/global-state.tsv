@@ -290,6 +290,7 @@ slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol t
 slean-os	start	FEW_FILES	atomic	process	how many files this process was allowed to have open before `lake` raised that, noted once, before the first module runs in it (spec 031 FR149): what each program that it starts is given back
 slean-os	fault	TOLD	atomic	process	who is told before the process ends of what a wrong program does (spec 044 FR40): a build's end, set once before any module runs
 slean-os	fault::windows	BEFORE	atomic	process	who had what nobody takes on Windows before that, set with it
+slean-os	fault::is_in_valgrind	QUESTION	static	immutable	what a program asks Valgrind to hear whether that runs it: six numbers that nobody changes
 slean-start	main::windows	RUNS	atomic	process	whether the `lean.exe` that `lake.exe` has started runs (spec 044 FR51): a program that runs nothing else
 slean-start	main::windows	INTERRUPTED	atomic	process	whether Ctrl+C came between two of them (spec 044 FR51): a program that runs nothing else
 slean-os	older_c	slean_single_threaded	static	immutable	that a process may have several threads, for the C++ library in a program (spec 035 FR51): never written
