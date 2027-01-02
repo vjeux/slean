@@ -1923,6 +1923,7 @@ pub(super) fn define_with(
             jumps: Vec::new(),
             given: None,
             incomplete: None,
+            places: FxMap::default(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2189,6 +2190,7 @@ fn init_fn(
             jumps: Vec::new(),
             given: None,
             incomplete: None,
+            places: FxMap::default(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2335,6 +2337,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             jumps: Vec::new(),
             given: None,
             incomplete: None,
+            places: FxMap::default(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
@@ -2417,6 +2420,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             jumps: Vec::new(),
             given: None,
             incomplete: None,
+            places: FxMap::default(),
             gvs: FxMap::default(),
             frefs: FxMap::default(),
         };
