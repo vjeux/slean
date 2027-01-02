@@ -48,7 +48,7 @@ impl Promises {
                 s.untouched = p.of_function(f);
                 Some(Rc::new(s))
             };
-            let none = FxSet::default();
+            let none = own::InFrame::default();
             let kept = |f: &Name| own::certify(at[f], &none, &told).is_ok();
             let broken: Vec<Name> = p.0.keys().filter(|f| !kept(f)).cloned().collect();
             if broken.is_empty() {

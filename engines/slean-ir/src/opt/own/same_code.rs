@@ -1850,14 +1850,14 @@ fn compare(
         return Err("another signature".into());
     }
     // (the check says no to an object in the frame)
-    let frame = FxSet::default();
+    let (frame, none) = (InFrame::default(), FxSet::default());
     let me = sigs(old.name());
     let (untouched, held) = me.map_or(Default::default(), |s| {
         (s.untouched.clone(), s.held.clone())
     });
     let (was, is) = (
-        Checker::new(old, &frame, sigs, Second::Are(&frame))?,
-        Checker::new(new, &frame, sigs, Second::Are(&frame))?,
+        Checker::new(old, &frame, sigs, Second::Are(&none))?,
+        Checker::new(new, &frame, sigs, Second::Are(&none))?,
     );
     let c = Both {
         me: old.name(),

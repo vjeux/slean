@@ -5,8 +5,8 @@
 //! program of such functions (`Own.taken_ok`): each call returns the same value.
 
 use super::{
-    Certificate, Checker, Entry, Res, Second, Sig, Sigs, St, Val, alt_body, arg_var, certified,
-    first, is_obj,
+    Certificate, Checker, Entry, InFrame, Res, Second, Sig, Sigs, St, Val, alt_body, arg_var,
+    certified, first, is_obj,
 };
 use crate::c_fn::{ArrayOp, CFn, NatOp};
 use crate::code::{FxMap, FxSet};
@@ -1237,8 +1237,8 @@ pub fn taken(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs) -> (Res<()>, 
 }
 
 fn taken_by(old: &Decl, new: &Decl, places: &Placed, sigs: &Sigs, found: &mut Found) -> Res<()> {
-    let none = FxSet::default();
-    let mut c = Checker::new(new, &none, sigs, Second::Are(&none))?;
+    let (frame, none) = (InFrame::default(), FxSet::default());
+    let mut c = Checker::new(new, &frame, sigs, Second::Are(&none))?;
     c.placed = Some(places);
     let (Decl::Fdecl { body: old, .. }, body) = (old, c.body) else {
         return Err("no code".into());

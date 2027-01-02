@@ -13,7 +13,7 @@ use std::sync::Arc;
 use super::early;
 use super::held_more;
 use super::loops::{self, Unpacked};
-use super::own::{self, Granted, Meets, Placed, Sig, Sigs};
+use super::own::{self, Granted, InFrame, Meets, Placed, Sig, Sigs};
 use super::reuse::{Reused, second_check};
 use super::slot;
 use super::take;
@@ -27,7 +27,7 @@ use crate::types::{Decl, VarId};
 pub struct Judged {
     decl: Arc<Decl>,
     /// The constructors that are made in the function's stack frame.
-    frame: FxSet<VarId>,
+    frame: InFrame,
     /// Whether the first check said yes to it, as it is. It isn't asked about what an environment gives, nor about code that
     /// does what checked code did.
     checked: bool,
@@ -39,7 +39,7 @@ impl Judged {
     pub fn given(env: &dyn JitEnv, n: &Name) -> Option<Judged> {
         Some(Judged {
             decl: env.body(n)?,
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         })
     }
@@ -52,7 +52,7 @@ impl Judged {
         match same == *self.decl {
             true => Ok(Judged {
                 decl: new,
-                frame: FxSet::default(),
+                frame: InFrame::default(),
                 checked: false,
             }),
             false => Err("another function's code".into()),
@@ -61,16 +61,11 @@ impl Judged {
 
     /// `decl`, a function that a pass made: another one's copy for a closure that is given to it.
     pub fn made(decl: Arc<Decl>, sigs: &Sigs) -> Result<Judged, String> {
-        Judged::certified(decl, FxSet::default(), sigs)
+        Judged::certified(decl, InFrame::default(), sigs)
     }
 
     /// `new` in this function's place, with the constructors `frame` in its stack frame.
-    pub fn changed(
-        &self,
-        new: Arc<Decl>,
-        frame: FxSet<VarId>,
-        sigs: &Sigs,
-    ) -> Result<Judged, String> {
+    pub fn changed(&self, new: Arc<Decl>, frame: InFrame, sigs: &Sigs) -> Result<Judged, String> {
         self.same_signature(&new)?;
         Judged::certified(new, frame, sigs)
     }
@@ -79,7 +74,7 @@ impl Judged {
     pub fn holding_more(&self, sigs: &Sigs) -> Option<Result<Judged, String>> {
         self.no_frame().ok()?;
         let (new, _) = held_more::held_more(&self.decl)?;
-        Some(self.changed(Arc::new(new), FxSet::default(), sigs))
+        Some(self.changed(Arc::new(new), InFrame::default(), sigs))
     }
 
     /// What calls a function goes by its name, and by what it takes and gives.
@@ -97,7 +92,7 @@ impl Judged {
         }
     }
 
-    fn certified(decl: Arc<Decl>, frame: FxSet<VarId>, sigs: &Sigs) -> Result<Judged, String> {
+    fn certified(decl: Arc<Decl>, frame: InFrame, sigs: &Sigs) -> Result<Judged, String> {
         own::certify(&decl, &frame, sigs)?;
         Ok(Judged {
             decl,
@@ -190,7 +185,7 @@ impl Judged {
         own::taken(&self.decl, &new, places, sigs).0?;
         Ok(Judged {
             decl: new,
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: true,
         })
     }
@@ -210,7 +205,7 @@ impl Judged {
         own::fit(&new, sigs)?;
         Ok(Judged {
             decl: new,
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         })
     }
@@ -240,7 +235,7 @@ impl Judged {
         own::fit(new.decl(), sigs)?;
         Ok(Judged {
             decl: Arc::new(new.decl().clone()),
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         })
     }
@@ -261,14 +256,14 @@ impl Judged {
         self.right(sigs)?;
         for f in found.callees() {
             let ask =
-                || callee(f).is_some_and(|d| own::certify(&d, &FxSet::default(), sigs).is_ok());
+                || callee(f).is_some_and(|d| own::certify(&d, &InFrame::default(), sigs).is_ok());
             if !*right.entry(f.clone()).or_insert_with(ask) {
                 return Err(format!("{f} is not known to be right"));
             }
         }
         Ok(Judged {
             decl: new,
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         })
     }
@@ -287,7 +282,7 @@ impl Judged {
         if !same {
             return Err("not the same code, or a number kept from the last object".into());
         }
-        self.changed(Arc::new(decl), FxSet::default(), sigs)
+        self.changed(Arc::new(decl), InFrame::default(), sigs)
     }
 
     /// What compares two codes says nothing of objects in the frame.
@@ -303,7 +298,7 @@ impl Judged {
     pub fn test(decl: Arc<Decl>) -> Judged {
         Judged {
             decl,
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         }
     }
@@ -312,7 +307,7 @@ impl Judged {
         &self.decl
     }
 
-    pub fn frame(&self) -> &FxSet<VarId> {
+    pub fn frame(&self) -> &InFrame {
         &self.frame
     }
 }
@@ -455,7 +450,7 @@ mod tests {
         };
         let was = Judged {
             decl: function(of("M.f"), [of("M.g"), of("M.h._boxed")], 2),
-            frame: FxSet::default(),
+            frame: InFrame::default(),
             checked: false,
         };
         let here = |f: &str| name_here(&of(f));
@@ -576,7 +571,12 @@ mod tests {
 
     /// What the check says of `M.f (x_1 : Object) := let x_3 := (x_1, _); …`, the pair in its frame, as another
     /// one, `x_4`, would be.
-    fn check(mut then: Vec<Instr>, end: Terminal) -> Result<(), String> {
+    fn check(then: Vec<Instr>, end: Terminal) -> Result<(), String> {
+        check_at([0, 1], then, end)
+    }
+
+    /// The same. `places`: where the two are.
+    fn check_at(places: [u32; 2], mut then: Vec<Instr>, end: Terminal) -> Result<(), String> {
         then.insert(
             0,
             set(3, Expr::Ctor(pair(), vec![Arg::Var(1), Arg::Erased])),
@@ -627,7 +627,8 @@ mod tests {
             }))
         };
         let was = Judged::test(d.clone());
-        was.changed(d, FxSet::from_iter([3, 4]), &sigs).map(drop)
+        let frame = [3, 4].into_iter().zip(places).collect();
+        was.changed(d, frame, &sigs).map(drop)
     }
 
     /// spec 048 FR9, spec 015 FR25: whatever a pass gets wrong about an object in the frame, the check sees it: it
@@ -660,8 +661,8 @@ mod tests {
         }
     }
 
-    /// spec 048 FR9, spec 015 FR25: an object has one place in the frame, so there is one of it at a time: a turn
-    /// of a loop may not make its own while the last turn's is there.
+    /// spec 048 FR9, spec 015 FR25: a place in the frame has one object at a time. So a turn of a loop may not make its own
+    /// while the last turn's is there, and another object can have the place only once the one before has gone, on every way.
     #[test]
     fn a_place_in_the_frame_holds_one_object_at_a_time() {
         let made = || set(4, Expr::Ctor(pair(), vec![Arg::Erased; 2]));
@@ -677,10 +678,61 @@ mod tests {
         };
         assert_eq!(turn(vec![made(), Instr::Del(4)], 5), Ok(()));
         let said = turn(vec![made()], 4).unwrap_err();
-        assert!(
-            said.contains("x_4 is made in the frame while the last one is still there"),
-            "{said}"
-        );
+        let still = "is taken while the last one is still there";
+        assert!(said.contains(still), "{said}");
+
+        let gone = |x| Instr::Del(x);
+        let end = || Terminal::Ret(Arg::Var(1));
+        for (places, then, right) in [
+            ([0, 1], vec![made(), gone(4), gone(3)], true),
+            ([0, 0], vec![gone(3), made(), gone(4)], true),
+            ([0, 0], vec![made(), gone(4), gone(3)], false),
+            ([7, 7], vec![made(), gone(3), gone(4)], false),
+        ] {
+            let said = check_at(places, then, end());
+            let is = said.as_ref().map_err(|why| why.contains(still));
+            assert_eq!(is, if right { Ok(&()) } else { Err(true) }, "{said:?}");
+        }
+        // (on one of two ways to a block it's there still, and nobody there knows of it)
+        let ways = |instrs: Vec<Instr>| {
+            let way = |instrs: Vec<Instr>| {
+                let term = Terminal::Jmp(1, vec![Arg::Var(1)]);
+                Alt::Default(FnBody { instrs, term })
+            };
+            let bool = |cidx| CtorInfo {
+                name: Name::from_dotted(["Bool.false", "Bool.true"][cidx as usize]),
+                cidx,
+                size: 0,
+                usize: 0,
+                ssize: 0,
+            };
+            let Alt::Default(one) = way(instrs) else {
+                unreachable!()
+            };
+            let case = Terminal::Case {
+                tid: Name::from_dotted("Bool").into(),
+                x: 6,
+                x_ty: IrType::UInt8,
+                alts: vec![Alt::Ctor(bool(0), one), way(vec![gone(3)])],
+            };
+            let again = FnBody {
+                instrs: vec![made(), gone(4)],
+                term: Terminal::Ret(Arg::Var(5)),
+            };
+            let block = Instr::Jdecl(1, vec![param(5, false)], again);
+            // (a number that nobody knows)
+            let of = Instr::Vdecl(
+                7,
+                IrType::USize,
+                Expr::Lit(LitVal::Num(Nat::Small(3)), LitObj(0)),
+            );
+            let word = Expr::Fap(Name::from_dotted("M.word"), vec![Arg::Var(7)]);
+            let flag = Instr::Vdecl(6, IrType::UInt8, word);
+            check_at([0, 0], vec![block, of, flag], case)
+        };
+        assert_eq!(ways(vec![gone(3)]), Ok(()));
+        let said = ways(vec![]).unwrap_err();
+        assert_eq!(said, "no state tells of a jump to block 1");
     }
 
     /// spec 048 FR9: what the proof takes as given and the generator goes by. The generator knows an object of the
@@ -1168,7 +1220,7 @@ mod tests {
         };
         let one = || vec![param(1, false)];
         let was = Judged::test(f("M.f", one(), IrType::Object));
-        let change = |new| was.changed(new, FxSet::default(), &|_| None).map(drop);
+        let change = |new| was.changed(new, InFrame::default(), &|_| None).map(drop);
         assert_eq!(change(f("M.f", one(), IrType::Object)), Ok(()));
         let number = Param {
             ty: IrType::UInt8,
