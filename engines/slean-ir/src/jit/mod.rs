@@ -1378,7 +1378,7 @@ pub struct Jit {
     tells: crate::code::FxSet<FnId>,
     /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
     /// ([`Judged::frame`]).
-    stack_ctors: crate::code::FxSet<VarId>,
+    stack_ctors: crate::opt::own::InFrame,
     now: Option<Defined>,
     /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
     promises: Arc<escape::Promises>,
@@ -2545,7 +2545,7 @@ impl Jit {
         &self,
         was: &Judged,
         new: Arc<Decl>,
-        frame: crate::code::FxSet<VarId>,
+        frame: crate::opt::own::InFrame,
     ) -> Option<Judged> {
         let framed = if frame.is_empty() { "" } else { " (frame)" };
         let judged = was.changed(new, frame, &|f| self.called(f));
@@ -2852,12 +2852,18 @@ impl Jit {
             v.sort_unstable();
             v
         };
+        let mut stack: Vec<(VarId, u32)> = self
+            .stack_ctors
+            .iter()
+            .map(|(x, place)| (*x, *place))
+            .collect();
+        stack.sort_unstable();
         jumps.sort_unstable();
         // (a body that is there in two versions, spec 015 FR46, has each of its calls twice)
         jumps.dedup();
         let notes = ir_dump::Notes {
             jumps,
-            stack: sorted(&self.stack_ctors),
+            stack,
             returned: self.mv_returns.as_ref().map(|l| l.ctors.clone()),
             once: self.once().map_or(Vec::new(), sorted),
         };
@@ -3120,6 +3126,7 @@ impl Jit {
                 jumps: Vec::new(),
                 given: None,
                 incomplete: None,
+                places: FxMap::default(),
                 gvs: FxMap::default(),
                 frefs: FxMap::default(),
             };
@@ -3417,6 +3424,8 @@ struct Translator<'a, 'b> {
     given: Option<given::Given>,
     /// The block of a case's value that no alternative names, once there is a case without a default.
     incomplete: Option<ir::Block>,
+    /// The slot of each place in the frame that an object is made at (spec 015 FR25).
+    places: FxMap<u32, ir::StackSlot>,
     gvs: FxMap<cranelift_module::DataId, ir::GlobalValue>,
     frefs: FxMap<FuncId, ir::FuncRef>,
 }
@@ -4397,9 +4406,9 @@ impl Translator<'_, '_> {
                         self.hb += 1;
                     }
                     if let Expr::Ctor(i, ys) = e
-                        && self.jit.stack_ctors.contains(x)
+                        && let Some(&place) = self.jit.stack_ctors.get(x)
                     {
-                        let v = self.stack_ctor(i, ys);
+                        let v = self.stack_ctor(place, i, ys);
                         self.set(*x, v);
                         continue;
                     }
@@ -4470,7 +4479,7 @@ impl Translator<'_, '_> {
                 // spec 046 FR3: a value held in registers has no object to free.
                 Instr::Del(x) if self.multi.contains_key(x) => {}
                 // (an object of the frame goes with the frame)
-                Instr::Del(x) if self.jit.stack_ctors.contains(x) => {}
+                Instr::Del(x) if self.jit.stack_ctors.contains_key(x) => {}
                 Instr::Del(x) => {
                     // `lean_del_object`: the variable may hold a tagged scalar.
                     let o = self.get(*x);
@@ -5047,15 +5056,18 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// spec 015 FR25: constructor `i` in this function's stack frame, persistent (`m_rc` 0: `inc`/`dec`
+    /// spec 015 FR25: constructor `i` at this `place` in this function's stack frame, persistent (`m_rc` 0: `inc`/`dec`
     /// skip it, no callee takes it as exclusive), for the calls that never let it escape.
-    fn stack_ctor(&mut self, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
+    fn stack_ctor(&mut self, place: u32, i: &CtorInfo, ys: &[Arg]) -> ir::Value {
         let size = 8 + 8 * i.size;
-        let slot = self.b.create_sized_stack_slot(ir::StackSlotData::new(
-            ir::StackSlotKind::ExplicitSlot,
-            size,
-            3,
-        ));
+        let slot = *self.places.entry(place).or_insert_with(|| {
+            let kind = ir::StackSlotKind::ExplicitSlot;
+            self.b
+                .create_sized_stack_slot(StackSlotData::new(kind, 0, 3))
+        });
+        // (as large as the largest object that's ever there)
+        let slots = &mut self.b.func.sized_stack_slots;
+        slots[slot].size = slots[slot].size.max(size);
         let o = self.b.ins().stack_addr(types::I64, slot, 0);
         // The heartbeat the allocation would count (`lean_alloc_small`).
         self.hb += 1;
@@ -5224,7 +5236,7 @@ impl Translator<'_, '_> {
     /// so such a tail call stays a call, as in Lean's C, which releases the object after it.
     fn passes_stack_object(&self, ys: &[Arg]) -> bool {
         ys.iter()
-            .any(|a| matches!(a, Arg::Var(y) if self.jit.stack_ctors.contains(y)))
+            .any(|a| matches!(a, Arg::Var(y) if self.jit.stack_ctors.contains_key(y)))
     }
 
     /// spec 046 FR10: `let x := f ys; ret x`, the function's last instruction, as a jump to `f`

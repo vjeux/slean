@@ -138,7 +138,7 @@ impl Translator<'_, '_> {
     /// none in a function that the check of ownership doesn't say yes to.
     pub(super) fn hands(&self, is: &[Instr], k: usize) -> Hands {
         let known = |x: VarId| {
-            let of_its_own = self.multi.contains_key(&x) || self.jit.stack_ctors.contains(&x);
+            let of_its_own = self.multi.contains_key(&x) || self.jit.stack_ctors.contains_key(&x);
             let here = self.jit.inline_rc && !of_its_own;
             let of = self.facts.ctors.get(&x).filter(|_| here);
             of.map(|(objs, _)| *objs)
