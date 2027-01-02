@@ -3455,6 +3455,31 @@ fn the_code_of_imports_brings_copies_for_its_closures() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 046 FR7, FR11: an import's function that the check refuses as it would be here stays a call, and the module is compiled from its IR all the same. Here it's one with a number that Lean's compiler
+/// took out of it: more ways come to its last line than are gone through. (The function came along as it was, and read a closed term of the other module's, which no other object has.)
+#[test]
+fn an_imports_function_that_is_refused_as_it_would_be_here_stays_a_call() {
+    let ways: String = (0..12)
+        .map(|k| format!("  let x{k} := if b{k} then some a else none\n"))
+        .collect();
+    let list = |of: &str| (0..12).map(|k| format!("{of}{k}")).collect::<Vec<_>>();
+    let (bs, xs) = (list("b").join(" "), list("x").join(", "));
+    let given = ["(!b) b"; 6].join(" ");
+    let other = format!(
+        "@[noinline] def many ({bs} : Bool) (a : Array Nat) (n : Int) : List (Option (Array Nat)) × Int :=\n{ways}  ([{xs}], n - 7)
+@[noinline] def small (b : Bool) (a : Array Nat) (n : Int) : Int :=
+  let r := many {given} a n
+  r.2 + r.1.length
+"
+    );
+    let main = "import Other
+def main (args : List String) : IO Unit := IO.println s!\"{small (args.length == 0) #[1, 2] (args.length + 3)}\"
+";
+    let [want, got] = two_module_outcomes("refused", &other, main);
+    assert!(want.as_ref().is_some_and(|w| w.0 == Some(0)), "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR23, FR126: an import's code in the place of a call copies no more than the call: it takes the row out of its slot before the row is changed. (It was put in as Lean's compiler gave it
 /// at first, with the row's second count, and a program that goes through 20,000 rows of 20,000 numbers took 270 ms for 1.) Lean's own code finds the row shared.
 #[test]
