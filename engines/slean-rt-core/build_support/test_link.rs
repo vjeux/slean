@@ -11,8 +11,9 @@
 
 /// The functions only the `slean` binary defines, each with its definer.
 const BINARY_ONLY: &[&str] = &[
-    // slean-rt-core's `lean-lib` (the binary's `slean-runtime` feature).
+    // slean-rt-core's `lean-lib` (the binary's `slean-runtime` feature): by its name in C, and by slean's own (spec 010 FR25).
     "lean_profileit",
+    "lean_profileit$slean",
     // slean-frontend (src/cpp).
     "lean_instantiate_expr_mvars",
     "lean_instantiate_level_mvars",

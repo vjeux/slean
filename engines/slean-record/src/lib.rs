@@ -10,7 +10,7 @@
 //! Debugging: `SLEAN_DEBUG=record-names` keeps names for fingerprints (shown in the `record` log,
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::{self, Name, Part};
 use slean_base::sync::{Arc, Mutex};
 use slean_rt_core::task_context::TaskContextHooks;
@@ -208,9 +208,31 @@ pub struct Recording {
     pub whole: Vec<Fp>,
     /// The number of its frame ([`reader`]), 0 for another process's ([`cells::moved`]).
     pub frame: u64,
+    /// Those of the runs of its command that it goes on from ([`goes_on`]), whose reads and writes are in it.
+    pub earlier: Vec<u64>,
+    /// What [`names_begin`] was told in all of these, and in its own.
+    pub names: Names,
     /// What the command's linters read and wrote, where that is apart from what it did itself
     /// ([`begin_linters`]).
     pub linters: Option<Arc<Linted>>,
+}
+
+/// With which objects the names of a command begin, by which its elaborator knows them. They say nothing of what the command read.
+#[derive(Clone, Default)]
+pub struct Names(pub Vec<Held>);
+
+impl PartialEq for Names {
+    fn eq(&self, _: &Names) -> bool {
+        true
+    }
+}
+
+impl Eq for Names {}
+
+impl std::fmt::Debug for Names {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Names")
+    }
 }
 
 /// spec 043 FR21: the recording of a command's linters, which run as a task of their own once the command is
@@ -460,6 +482,29 @@ impl Recording {
         all
     }
 
+    /// That of a run which goes on from another one of its command, with what that one did, `before`: each read and each write once. (Of a cell that was written in between they saw different things, and that's a read for
+    /// each. The linters are its own alone: they run again.)
+    fn behind(self, before: &Recording) -> Recording {
+        let own = Recording {
+            linters: None,
+            ..self.clone()
+        };
+        let mut all = Recording::of_all([before, &own].into_iter());
+        let (mut read, mut written) = (FxHashSet::default(), FxHashSet::default());
+        all.reads.retain(|(r, fp)| {
+            let times = matches!(r, Read::Global { .. }).then_some(*fp);
+            read.insert((*r, times))
+        });
+        all.writes.retain(|w| written.insert(*w));
+        Recording {
+            frame: self.frame,
+            earlier: self.earlier,
+            names: self.names,
+            linters: self.linters,
+            ..all
+        }
+    }
+
     /// Whether the recording forbids reuse (that of the linters apart: [`Recording::parts`]).
     pub fn is_volatile(&self) -> bool {
         self.reads.iter().any(|(r, _)| *r == Read::Volatile)
@@ -525,8 +570,8 @@ struct FrameState {
     thread: Option<std::thread::ThreadId>,
     /// The frame of the command's linters and what they begin with, once [`begin_linters`] made it.
     linters: Option<(Frame, Arc<dyn std::any::Any + Send + Sync>)>,
-    /// In the frame of a command's linters, the number of the command's.
-    lints: Option<u64>,
+    /// In the frame of a command's linters, the numbers of the command's, and of those of the runs that it goes on from.
+    lints: Option<Arc<[u64]>>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
     /// In that frame, those of its linters that are recorded one by one ([`one_linter`]).
@@ -537,6 +582,14 @@ struct FrameState {
     given: Vec<Arc<Noted>>,
     /// Held once more by all that a task of a program's own has of the frame, until that ends ([`Frame::waits_for_a_program`]).
     own_tasks: Arc<()>,
+    /// How many have the frame only to ask what's in it ([`AtRest`]).
+    at_rest: usize,
+    /// The run of its command that it may go on from ([`begins`]), and the one that it does ([`goes_on`]).
+    offered: Option<Past>,
+    past: Option<Past>,
+    /// [`Recording::earlier`].
+    earlier: Vec<u64>,
+    names: Names,
 }
 
 /// A recording frame, with its number and the works in progress whose reads are noted beside it, the outermost first; while the
@@ -651,6 +704,11 @@ thread_local! {
 }
 
 impl FrameState {
+    /// How many have the frame and only ask what's in it. (A frame of linters is its command's alone, which does nothing else with it.)
+    fn only_ask(&self) -> usize {
+        self.at_rest.max(1)
+    }
+
     /// Adds `ext` to the frame's opaque and whole writes (`bits`), each once, in order.
     fn mark_ext(&mut self, ext: Fp, bits: u8) {
         let m = self.ext_marks.entry(ext).or_insert(0);
@@ -743,6 +801,11 @@ impl Frame {
             stands: None,
             given: Vec::new(),
             own_tasks: Arc::new(()),
+            at_rest: 0,
+            offered: None,
+            past: None,
+            earlier: Vec::new(),
+            names: Names::default(),
         };
         let state = Arc::new(Mutex::new(state));
         let numbers = Numbers::from(first);
@@ -773,20 +836,26 @@ impl Frame {
         st.added.clone_from(&rec.added);
         st.entries.clone_from(&rec.entries);
         st.key_writes.clone_from(&rec.key_writes);
+        st.earlier.clone_from(&rec.earlier);
+        st.names.clone_from(&rec.names);
         drop(st);
         Frame(frame.0, rec.frame, Vec::new(), None, frame.4, None)
     }
 
-    /// Whether nothing can record into the frame any more: only one holds it, and its linters'.
+    /// Whether nothing can record into the frame any more, nor into its linters'.
     fn settled(&self) -> bool {
-        let alone = |f: &Frame| Arc::strong_count(&f.0) == 1;
-        alone(self) && {
+        self.is_through() && {
             let st = self.0.lock().unwrap();
             let linters = st.linters.as_ref();
-            linters.is_none_or(|(l, _)| l.settled())
-                && st.each.iter().all(|(_, l)| l.settled())
-                && !with_theirs(&st.given).iter().any(|of| of.runs())
+            linters.is_none_or(|(l, _)| l.settled()) && st.each.iter().all(|(_, l)| l.settled())
         }
+    }
+
+    /// The same of this frame alone: whoever has it only asks.
+    fn is_through(&self) -> bool {
+        let st = self.0.lock().unwrap();
+        Arc::strong_count(&self.0) == st.only_ask()
+            && !with_theirs(&st.given).iter().any(|of| of.runs())
     }
 
     /// Whether a task of a program's own still has it, or one of its linters' frames, and nothing else does that ends by itself: a kernel check, or a linter.
@@ -796,10 +865,10 @@ impl Frame {
 
     /// How many hold it, and its linters' frames, for tasks of a program's own. None if anybody else does.
     fn held_by_programs(&self) -> Option<usize> {
-        let all = Arc::strong_count(&self.0);
         let st = self.0.lock().unwrap();
+        let all = Arc::strong_count(&self.0);
         let own = Arc::strong_count(&st.own_tasks) - 1;
-        if all != 1 + own || with_theirs(&st.given).iter().any(|of| of.runs()) {
+        if all != st.only_ask() + own || with_theirs(&st.given).iter().any(|of| of.runs()) {
             return None;
         }
         let linters = st.linters.iter().map(|(l, _)| l);
@@ -807,7 +876,28 @@ impl Frame {
         theirs.fold(Some(own), |n, l| Some(n? + l.held_by_programs()?))
     }
 
+    /// What its command did by now, in this run and in those that it goes on from.
     fn into_recording(self) -> Recording {
+        let (is_all, mut all) = self.with_earlier();
+        // (nobody waits for those, and nobody knows what they still ask for)
+        if !is_all && !all.is_volatile() {
+            all.reads.push((Read::Volatile, 0));
+        }
+        all
+    }
+
+    /// The same, and whether that's all of what the earlier ones did.
+    fn with_earlier(&self) -> (bool, Recording) {
+        let own = self.itself();
+        let mut st = self.0.lock().unwrap();
+        match st.past.as_mut().map(Past::known) {
+            None => (true, own),
+            Some((is_all, before)) => (is_all, own.behind(&before)),
+        }
+    }
+
+    /// What was recorded into this frame, and into its linters'.
+    fn itself(&self) -> Recording {
         let mut st = self.0.lock().unwrap();
         st.read_given();
         Recording {
@@ -819,6 +909,8 @@ impl Frame {
             key_writes: st.key_writes.clone(),
             whole: st.whole.clone(),
             frame: self.1,
+            earlier: st.earlier.clone(),
+            names: st.names.clone(),
             linters: st.linters.as_ref().map(|(l, from)| {
                 let (mut in_its_cells, each) = {
                     let st = l.0.lock().unwrap();
@@ -952,8 +1044,87 @@ pub struct CollectedCommand {
 }
 
 enum CommandReads {
-    Frame(Frame),
+    Frame(AtRest),
     Given(Arc<Recording>),
+}
+
+/// A frame in the hands of somebody who only asks what's in it, and records nothing. He has it a little before he's counted as such ([`FrameState::only_ask`]), and a little longer: in between it looks as if somebody
+/// recorded into it, and never the other way round.
+struct AtRest(Frame);
+
+impl AtRest {
+    fn of(frame: Frame) -> AtRest {
+        frame.0.lock().unwrap().at_rest += 1;
+        AtRest(frame)
+    }
+}
+
+impl Clone for AtRest {
+    fn clone(&self) -> AtRest {
+        AtRest::of(self.0.clone())
+    }
+}
+
+impl Drop for AtRest {
+    fn drop(&mut self) {
+        let mut st = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        st.at_rest -= 1;
+    }
+}
+
+/// What a run of a command did, with those that it went on from itself: for another one that goes on from it ([`goes_on`]).
+pub struct Past(CommandReads);
+
+impl Past {
+    /// Of the run that was recorded as `rec`.
+    pub fn of(rec: Arc<Recording>) -> Past {
+        Past(CommandReads::Given(rec))
+    }
+
+    /// Of one of which nobody knows what it did.
+    #[cfg(feature = "keyed")]
+    fn unknown() -> Past {
+        let reads = vec![(Read::Volatile, 0)];
+        Past::of(Arc::new(Recording {
+            reads,
+            ..Recording::default()
+        }))
+    }
+
+    /// What's known of it by now, and whether that's all: nobody records into its frame any more, nor into an earlier one's.
+    fn known(&mut self) -> (bool, Arc<Recording>) {
+        let frame = match &self.0 {
+            CommandReads::Frame(f) => &f.0,
+            CommandReads::Given(all) => return (true, all.clone()),
+        };
+        // (asked first: what's read behind a yes is all)
+        let is_through = frame.is_through();
+        let (earlier, all) = frame.with_earlier();
+        let is_all = is_through && earlier;
+        let all = Arc::new(Recording {
+            // (they're nothing to the run that goes on)
+            linters: None,
+            ..all
+        });
+        if is_all {
+            // (otherwise each version of a theorem would hold the frames of all those before it)
+            self.0 = CommandReads::Given(all.clone());
+        }
+        (is_all, all)
+    }
+
+    /// The numbers of its frame and of those that it went on from, and what its names and theirs begin with. (Another process's run has no number.)
+    fn runs(&self) -> (Vec<u64>, Names) {
+        let (mut all, last, names) = match &self.0 {
+            CommandReads::Frame(f) => {
+                let st = f.0.0.lock().unwrap();
+                (st.earlier.clone(), f.0.1, st.names.clone())
+            }
+            CommandReads::Given(r) => (r.earlier.clone(), r.frame, r.names.clone()),
+        };
+        all.extend((last != 0).then_some(last));
+        (all, names)
+    }
 }
 
 /// A command's syntax, held while its frame is open or collected: a command elaborated again, even
@@ -982,22 +1153,43 @@ impl CollectedCommand {
     /// every task it spawned released it.
     pub fn settled(&self) -> bool {
         match &self.reads {
-            CommandReads::Frame(f) => f.settled(),
+            CommandReads::Frame(f) => f.0.settled(),
             CommandReads::Given(_) => true,
         }
     }
 
+    /// The same, and nothing can record into the frame of the run that it goes on from: all that it did is known.
+    pub fn is_known(&self) -> bool {
+        let before_is_known = |f: &Frame| {
+            let mut st = f.0.lock().unwrap();
+            st.past.as_mut().is_none_or(|past| past.known().0)
+        };
+        self.settled()
+            && match &self.reads {
+                CommandReads::Frame(f) => before_is_known(&f.0),
+                CommandReads::Given(_) => true,
+            }
+    }
+
     /// Whether it isn't settled only since tasks that a program made still run. One of those can run as long as it likes, and nobody waits for it but who asks for what it comes to.
     pub fn waits_for_a_program(&self) -> bool {
-        matches!(&self.reads, CommandReads::Frame(f) if f.waits_for_a_program())
+        matches!(&self.reads, CommandReads::Frame(f) if f.0.waits_for_a_program())
     }
 
     /// What the command recorded so far.
     pub fn recording(&self) -> Arc<Recording> {
         match &self.reads {
-            CommandReads::Frame(f) => Arc::new(f.clone().into_recording()),
+            CommandReads::Frame(f) => Arc::new(f.0.clone().into_recording()),
             CommandReads::Given(r) => r.clone(),
         }
+    }
+
+    /// The same for a run of the command that goes on from it.
+    pub fn past(&self) -> Past {
+        Past(match &self.reads {
+            CommandReads::Frame(f) => CommandReads::Frame(f.clone()),
+            CommandReads::Given(r) => CommandReads::Given(r.clone()),
+        })
     }
 
     /// Whether this is the frame of the elaboration of the command whose syntax is `stx` (the very
@@ -1061,10 +1253,89 @@ fn collected(pos: u64, syntax: Fp, frame: Frame, stx: StxKeep) {
         c.push(CollectedCommand {
             pos,
             syntax,
-            reads: CommandReads::Frame(frame),
+            reads: CommandReads::Frame(AtRest::of(frame)),
             stx,
         })
     });
+}
+
+/// The commands being elaborated, by their syntax, with their frames, by session.
+#[cfg(feature = "keyed")]
+static RUNNING: PerSession<Vec<(StxKeep, AtRest)>> = PerSession::new();
+
+/// spec 043 FR43: the command `stx`, whose frame is current, begins. `old` is the syntax of the one that an earlier version of the file had in its place, behind the same commands, if Lean has that one's snapshot for it: its elaborator
+/// may go on from there ([`goes_on`]). `ended` finds that run where it isn't at work any more.
+#[cfg(feature = "keyed")]
+pub fn begins(
+    stx: &lean_obj::Obj,
+    old: Option<&lean_obj::Obj>,
+    ended: impl FnOnce() -> Option<Past>,
+) {
+    let Some(frame) = current_frame().filter(|_| collecting()) else {
+        return;
+    };
+    if let Some(old) = old {
+        let running = RUNNING.with(|all| {
+            let its = all.iter().rev().find(|(s, _)| is_syntax(s, old));
+            its.map(|(_, f)| Past(CommandReads::Frame(f.clone())))
+        });
+        let past = running.or_else(ended).unwrap_or_else(Past::unknown);
+        frame.0.lock().unwrap().offered = Some(past);
+    }
+    let its = (keep_syntax(stx), AtRest::of(frame));
+    let _gone = RUNNING.with(|all| {
+        // (one that an error of a program's left in the middle is no stack's any more, and never comes to its end)
+        let gone = all.extract_if(.., |(_, f)| f.0.is_through());
+        let gone = gone.collect::<Vec<_>>();
+        all.push(its);
+        gone
+    });
+}
+
+/// The command whose frame that is has ended, and is collected where commands are.
+#[cfg(feature = "keyed")]
+fn has_ended(frame: &Arc<Mutex<FrameState>>) {
+    // (what it was offered and hasn't taken; otherwise each version of a definition would hold all those before it)
+    let _offered = frame.lock().unwrap().offered.take();
+    let its = |(_, f): &mut (StxKeep, AtRest)| Arc::ptr_eq(&f.0.0, frame);
+    // (what's let go of goes behind the lock)
+    let _gone = RUNNING.with(|all| all.extract_if(.., its).collect::<Vec<_>>());
+}
+
+/// spec 043 FR43: the elaborator of the command whose frame is current is about to get the snapshot of the run that [`begins`] was told of. A theorem whose proof is edited at its end has its statement from there, and the proof's first
+/// steps: what was asked for to make these isn't asked again, and the theorem goes by it all the same. Nobody is told how much it takes, so all that the earlier run read and wrote counts as this one's, too.
+pub fn goes_on() {
+    let Some(frame) = current_frame() else { return };
+    let mut st = frame.0.lock().unwrap();
+    let Some(past) = st.offered.take() else {
+        // (the second command that one macro makes; or somebody else who elaborates it once more, a linter: nobody knows what that one takes)
+        if st.past.is_none() {
+            st.read(Read::Volatile, || 0);
+        }
+        return;
+    };
+    if let CommandReads::Frame(f) = &past.0 {
+        // (the run before that one is through by now, however fast somebody types: so there's never a long row of them)
+        let mut before = f.0.0.lock().unwrap();
+        before.past.as_mut().map(Past::known);
+    }
+    let names;
+    (st.earlier, names) = past.runs();
+    st.names.0.extend(names.0);
+    st.past = Some(past);
+}
+
+/// The names of the command whose frame is current begin with these objects.
+pub fn names_begin(with: Held) {
+    if let Some(frame) = current_frame() {
+        frame.0.lock().unwrap().names.0.push(with);
+    }
+}
+
+/// What [`names_begin`] was told of the command whose frame is current, in this run and in those that it goes on from.
+pub fn names() -> Names {
+    let frame = current_frame();
+    frame.map_or_else(Names::default, |f| f.0.lock().unwrap().names.clone())
 }
 
 /// The commands parsed and not begun yet, by their syntax, with the frames of their parses, by session.
@@ -1127,10 +1398,14 @@ pub fn begin_linters(
     let linters = Frame::of_a_part();
     {
         let mut st = linters.0.lock().unwrap();
-        (st.thread, st.lints) = (None, Some(command.1));
+        st.thread = None;
     }
     let mut st = command.0.lock().unwrap();
-    linters.0.lock().unwrap().stands = st.stands.clone();
+    {
+        let mut its = linters.0.lock().unwrap();
+        let runs = st.earlier.iter().copied().chain([command.1]);
+        (its.stands, its.lints) = (st.stands.clone(), Some(runs.collect()));
+    }
     st.linters = Some((linters, from()));
     true
 }
@@ -1161,7 +1436,11 @@ pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, u64, bool) {
     {
         let mut st = all.0.lock().unwrap();
         let mut its = own.0.lock().unwrap();
-        (its.thread, its.lints, its.stands) = (None, st.lints, st.stands.clone());
+        #[cfg(feature = "keyed")]
+        {
+            its.thread = None;
+        }
+        (its.lints, its.stands) = (st.lints.clone(), st.stands.clone());
         st.each.push((name.clone(), own.clone()));
     }
     let r = with_frame(own.clone(), f);
@@ -1613,23 +1892,18 @@ pub fn current_fp(read: &Read) -> Option<Fp> {
 }
 
 /// spec 017 FR48: what the current frame's query depended on so far: its reads, and the state
-/// each extension and key it wrote had before it (its version moves at the query's end). `None` without a frame.
+/// each extension and key it wrote had before it (its version moves at the query's end). Of a command that goes on from an earlier run ([`goes_on`]) that run's, too. `None` without a frame, or where nobody knows all of it.
 pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
-    CURRENT.with(|c| {
-        let c = c.borrow();
-        let frame = c.last()?;
-        let mut st = frame.0.lock().unwrap();
-        st.read_given();
-        let mut out = st.reads.clone();
-        for &w in &st.writes {
-            match w {
-                Read::Ext { ext } => out.push((w, ext_version(ext))),
-                Read::ExtKey { ext, key } => out.push((w, key_fp(ext, key))),
-                _ => {}
-            }
+    let (is_all, all) = current_frame()?.with_earlier();
+    let mut out = all.reads;
+    for w in all.writes {
+        match w {
+            Read::Ext { ext } => out.push((w, ext_version(ext))),
+            Read::ExtKey { ext, key } => out.push((w, key_fp(ext, key))),
+            _ => {}
         }
-        Some(out)
-    })
+    }
+    is_all.then_some(out)
 }
 
 /// A write of one key of the map-like extension `ext`, with the content fingerprint of its new
@@ -2326,9 +2600,14 @@ pub unsafe extern "C" fn slean_record_command_end(
     };
     #[cfg(not(feature = "keyed"))]
     let noop = 0;
+    #[cfg(feature = "keyed")]
+    let of = frame.0.clone();
     if collecting() {
         collected(unbox_nat(pos) as u64, syntax, frame, stx);
     }
+    // (behind that: whoever looks for the command finds it in one of the two)
+    #[cfg(feature = "keyed")]
+    has_ended(&of);
     if let (Some(log), Some(rec)) = (log, rec) {
         let input = finish(syntax, &rec);
         log.write(&log_line(unbox_nat(pos), syntax, input, noop, &rec));
@@ -2410,8 +2689,7 @@ mod encoding_tests {
             opaque: vec![41],
             key_writes: vec![(4, 99, 42)],
             whole: vec![43, 44],
-            frame: 0,
-            linters: None,
+            ..Recording::default()
         };
         let mut bytes = Vec::new();
         rec.encode(&mut bytes);
@@ -3072,7 +3350,7 @@ mod tests {
             let tokens = match by {
                 By::OneLinter => {
                     let all = current_frame().expect("pushed");
-                    all.0.lock().unwrap().lints = Some(1);
+                    all.0.lock().unwrap().lints = Some([1].into());
                     one_linter(&Name::default(), makes).0
                 }
                 By::Command | By::Linters => makes(),
@@ -3215,6 +3493,134 @@ mod tests {
         let whole = Recording::decode(&mut bytes.as_slice()).expect("encoded");
         assert_eq!((whole.reads.len(), whole.linters), (3, None));
         collect_commands(false);
+    }
+
+    /// spec 043 FR43: a run of a command that goes on from an earlier one of it has read and written what that one did, and what those before that one did, with what they saw. One that gets no snapshot has its own alone. While
+    /// somebody still records into the earlier run's frame nobody knows all of it, and of a run that nobody finds nothing is known.
+    #[cfg(feature = "keyed")]
+    #[test]
+    fn a_run_that_goes_on_has_read_what_the_earlier_one_did() {
+        let _turn = collecting();
+        use lean_obj::{LString, Obj, Value};
+        let atom =
+            |t: &str| Obj::new_ctor(2, [Obj::boxed(2), LString::new(t).into_obj()], 0).finish();
+        let option = |name| Read::Option { name };
+        collect_commands(true);
+        // (the command `stx` in the place of `old`, and whether its elaborator gets that one's snapshot)
+        let run = |stx: &Obj,
+                   old: Option<(&Obj, Option<&CollectedCommand>)>,
+                   goes: bool,
+                   f: &dyn Fn()| {
+            begin_command(&keep_syntax(stx));
+            let ended = || old?.1.map(CollectedCommand::past);
+            begins(stx, old.map(|(old, _)| old), ended);
+            if goes {
+                goes_on();
+            }
+            f();
+            let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("begun");
+            let of = frame.0.clone();
+            collected(0, 1, frame, keep_syntax(stx));
+            has_ended(&of);
+            drop(of);
+            take_collected().pop().expect("collected")
+        };
+        let [one, two, three, four] = ["1", "2", "3", "4"].map(atom);
+        let theirs = 0x9100_usize;
+        let first = run(&one, None, false, &|| {
+            record(option(1), 7);
+            cells::read(theirs, false);
+        });
+        cells::written(theirs, false);
+        let second = run(&two, Some((&one, Some(&first))), true, &|| {
+            record(option(2), 8);
+            let all = frame_dependencies().expect("the first one is through");
+            assert_eq!(all.len(), 3);
+            record(option(1), 7);
+            cells::read(theirs, false);
+        });
+        let (of_first, rec) = (first.recording(), second.recording());
+        let cell = of_first.reads[1].0;
+        // (each once, and of the cell what both saw)
+        assert_eq!(
+            rec.reads,
+            [(option(1), 7), (cell, 0), (option(2), 8), (cell, 1)]
+        );
+        assert_eq!(rec.earlier, [of_first.frame]);
+        assert!(second.is_known() && cells::moved(&rec, false).is_some());
+        let alone = run(&two, Some((&one, Some(&first))), false, &|| {
+            record(option(2), 8)
+        });
+        let alone = alone.recording();
+        assert_eq!(alone.reads, [(option(2), 8)]);
+        assert!(alone.earlier.is_empty());
+
+        // that one goes on from the second, and by it from the first
+        let third = run(&three, Some((&two, Some(&second))), true, &|| {
+            record(option(3), 9)
+        });
+        let rec = third.recording();
+        assert_eq!(rec.reads.len(), 5);
+        assert_eq!(rec.earlier, [of_first.frame, second.recording().frame]);
+        // (and one that's given back with new linters has all of that)
+        let again = run(&four, None, false, &|| given_back(&rec));
+        assert_eq!(again.recording().reads, rec.reads);
+        assert_eq!(again.recording().earlier, rec.earlier);
+
+        // nobody finds the run
+        let lost = run(&four, Some((&three, None)), true, &|| {});
+        assert!(lost.recording().is_volatile());
+
+        // the earlier run is at work, and a task of it still is once its command has ended
+        let (tell, told) = slean_base::sync::mpsc::channel::<()>();
+        begin_command(&keep_syntax(&one));
+        begins(&one, None, || None);
+        record(option(4), 1);
+        let frame = current_frame().expect("begun");
+        let task = slean_base::thread::spawn(move || {
+            with_frame(frame, || {
+                let _ = told.recv();
+                record(option(5), 2);
+            });
+        });
+        let next = {
+            let all = CURRENT.with(|c| std::mem::take(&mut *c.borrow_mut()));
+            let next = run(&two, Some((&one, None)), true, &|| record(option(6), 3));
+            CURRENT.with(|c| *c.borrow_mut() = all);
+            next
+        };
+        record(option(7), 4);
+        let frame = CURRENT.with(|c| c.borrow_mut().pop()).expect("begun");
+        let of = frame.0.clone();
+        collected(0, 1, frame, keep_syntax(&one));
+        has_ended(&of);
+        drop(of);
+        assert!(next.settled() && !next.is_known());
+        assert!(next.recording().is_volatile());
+        tell.send(()).unwrap();
+        task.join().unwrap();
+        assert!(next.is_known());
+        let rec = next.recording();
+        let names = |rec: &Recording| -> Vec<Read> { rec.reads.iter().map(|(r, _)| *r).collect() };
+        assert_eq!(names(&rec), [4, 7, 5, 6].map(option));
+        assert!(!rec.is_volatile());
+
+        // an error leaves one in the middle: it goes once the next one begins
+        let running = || RUNNING.with(|all| all.len());
+        begin_command(&keep_syntax(&one));
+        begins(&one, None, || None);
+        begin_command(&keep_syntax(&two));
+        begins(&two, None, || None);
+        assert_eq!(running(), 2);
+        CURRENT.with(|c| c.borrow_mut().pop()).expect("begun");
+        begin_command(&keep_syntax(&three));
+        begins(&three, None, || None);
+        assert_eq!(running(), 2);
+        CURRENT.with(|c| c.borrow_mut().clear());
+        run(&four, None, false, &|| {});
+        assert_eq!(running(), 0);
+        collect_commands(false);
+        drop(take_collected());
     }
 
     /// spec 043 FR22: what a command's parse read is the command's, and no other's.

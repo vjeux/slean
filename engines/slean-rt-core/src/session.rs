@@ -309,6 +309,8 @@ pub struct Session {
     /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
     /// variables absent here fall through to the process environment.
     env: Mutex<HashMap<String, Option<String>>>,
+    /// What slean tells the session alone: variables that its programs don't find, and that nobody inherits ([`slean_base::env::Of::Told`]).
+    told: Mutex<HashMap<String, String>>,
     /// spec 044 FR8: the session's own current directory, once it set one
     /// (`IO.Process.setCurrentDir`); until then the process's, which it starts in (FR23).
     cwd: Mutex<Option<Dir>>,
@@ -386,7 +388,10 @@ pub(crate) fn reached_outside() {
 impl Session {
     /// A new session, with the process's streams.
     pub fn new() -> Arc<Session> {
-        slean_base::env::runs_have_their_own(env_var);
+        slean_base::env::runs_have_their_own(slean_base::env::OfTheRun {
+            variable: env_var,
+            told,
+        });
         let share = Arc::new(Share::default());
         let others = Arc::downgrade(&share);
         Arc::new_cyclic(|me: &std::sync::Weak<Session>| Session {
@@ -415,6 +420,7 @@ impl Session {
             idle: slean_base::sync::Condvar::new(),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
+            told: Mutex::new(HashMap::new()),
             cwd: Mutex::new(None),
             priorities: Mutex::new(Vec::new()),
             title: Mutex::new(None),
@@ -535,11 +541,13 @@ impl Session {
 
     /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
     /// `UV.System.osGetenv`, and children spawned with `inheritEnv = true`, without mutating the
-    /// process environment).
+    /// process environment). What slean tells a run by one of its own is seen by slean alone.
     pub fn set_env(&self, vars: impl IntoIterator<Item = (String, String)>) {
-        let mut e = lock(&self.env);
         for (k, v) in vars {
-            e.insert(k, Some(v));
+            match slean_base::env::is_one_of_slean_s_to_a_run(&k) {
+                true => drop(lock(&self.told).insert(k, v)),
+                false => drop(lock(&self.env).insert(k, Some(v))),
+            }
         }
     }
 
@@ -1911,6 +1919,11 @@ pub fn env_var(name: &str) -> Option<Option<String>> {
     })
 }
 
+/// What slean has told the bound session by its own variable `name` ([`Session::set_env`]).
+fn told(name: &str) -> Option<String> {
+    CURRENT.with(|c| lock(&c.borrow().as_ref()?.told).get(name).cloned())
+}
+
 /// spec 044 FR11: a session's own cell for the global cell `r` starts from `fresh()` (an owned
 /// value), never from the value `r` holds: `r`'s initializer draws something each session draws
 /// again, as a fresh process would (`IO.stdGenRef`'s seed, from `IO.getRandomBytes`). Registering
@@ -2392,6 +2405,32 @@ mod tests {
         .unwrap();
         assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
         assert_eq!(read_env(), None);
+    }
+
+    /// spec 007 FR12: what slean tells a session by one of its own variables the session's code finds by no name and in no list, and no process that it starts has it; slean itself finds it there, and in no other session.
+    #[test]
+    fn a_session_is_told_what_none_of_its_programs_finds() {
+        use slean_base::env::SLEAN_INTERNAL_MADE_AT as AT;
+        let (a, b) = (Session::new(), Session::new());
+        let its = [(AT.name, "M.slean.new"), ("TEST_FR12_ITS_OWN", "seen")];
+        a.set_env(its.map(|(name, value)| (name.to_string(), value.to_string())));
+        let finds = |name: &str| {
+            let of_all = current_env_overrides().into_iter();
+            let of_all = of_all.filter(|(k, _)| k == name).find_map(|(_, v)| v);
+            // (by its name, and among those that a process gets which the session starts)
+            [env_var(name).flatten(), of_all]
+        };
+        a.run(|| {
+            assert_eq!(AT.text().as_deref(), Some("M.slean.new"));
+            assert_eq!(finds(AT.name), [None, None]);
+            assert_eq!(
+                finds("TEST_FR12_ITS_OWN"),
+                ["seen"; 2].map(|v| Some(v.into()))
+            );
+        })
+        .unwrap();
+        b.run(|| assert!(!AT.is_set())).unwrap();
+        assert!(!AT.is_set());
     }
 
     /// spec 044 FR11: a global cell registered with [`fresh_per_session`] gives each session a

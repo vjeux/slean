@@ -70,8 +70,8 @@ pub(crate) enum When {
     /// On `main`, all the time: a commit that turns one red comes out at once. A release waits for it, too.
     Cycle,
     /// On `main` alone, all the time, and no release waits for it: whether a value that compiled code gives can prove something false where a
-    /// file asks for that (`native_decide`; whoever does believes the compiler and all the code it runs, and `#print axioms` says so), and how
-    /// long what programs do takes beside stock Lean.
+    /// file asks for that (`native_decide`; whoever does believes the compiler and all the code it runs, and `#print axioms` says so), how
+    /// long what programs do takes beside stock Lean, and what only whoever works on slean meets.
     Main,
     /// Before a release alone (`--release`): what is slow, and what looks a second way at what another check looks at.
     Release,
@@ -174,7 +174,7 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, Cycle),
     ),
-    // A constant's types and values made at the import, as on Macs, on Windows and in users' programs (spec 017 FR83). On Linux they're made when somebody reads them,
+    // A constant's types and values made at the import, as in users' programs (spec 017 FR83). Else they're made when somebody reads them,
     // whatever the disk: that's what all other checks ask, and `terms-check` asks which way slean takes by itself.
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-now",
@@ -411,6 +411,8 @@ pub(crate) const TABLE: Table = &[
     ("other-systems", Full(Code, 6, Cycle)),
     // (of these two a landing asks the crates and the proofs that it changes: `of_a_landing`)
     ("crate-tests", Full(Code, 8, Cycle)),
+    // (each crate's as `cargo test -p` builds them, one after the other: a quarter of an hour where the machine does nothing else)
+    ("crate-tests --alone", Full(Code, 18, Main)),
     ("selftests", Full(Code, 1, Merge)),
     (
         "aot-bench --lean-src {lean4} --runs 1",
@@ -2442,7 +2444,7 @@ pub(crate) fn many_open_files() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 54] = [
+const HOLD: [(&str, u64); 55] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2497,6 +2499,8 @@ const HOLD: [(&str, u64); 54] = [
     ("mathlib-edit-check", 48),
     ("small-modules-over-mathlib", 48),
     ("whole-mathlib", 48),
+    // (which compiles and links: 12 in a run on 176 processors, sampled over its last two minutes)
+    ("crate-tests --alone", 26),
     // (with 32 tests of a program at a time: 130 where slean-cli's, slean-kernel-lean's and slean-rt-core's come together, whose stacks run over by a gigabyte each)
     ("crate-tests", 130),
     ("lake-slean-check", 62),

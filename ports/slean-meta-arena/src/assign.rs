@@ -17,7 +17,7 @@ use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::walk::Walk;
-use slean_term::{ExprId, ExprView, FVarId, Natural, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, FVarId, Natural, Shape, Terms as _, TermsMut as _};
 
 /// The code of the free variable `e` in a local context ([`crate::MVarDecl::lctx`]): a foreign
 /// variable's index, or a checker's own variable's with [`crate::LOCAL_FVAR`].
@@ -754,9 +754,9 @@ pub fn head_beta<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
 
 /// `isHeadBetaTargetFn false f`
 pub(crate) fn is_head_beta_target_fn<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
-    match chk.st.expr_view(f) {
-        ExprView::Lam(..) => true,
-        ExprView::MData(_, b) => is_head_beta_target_fn(chk, b),
+    match chk.st.expr(f).shape() {
+        Shape::Lam(..) => true,
+        Shape::MData(_, b) => is_head_beta_target_fn(chk, b),
         _ => false,
     }
 }

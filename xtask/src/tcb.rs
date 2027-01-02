@@ -13,11 +13,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-pub const USAGE: &str = "  crate-tests [--no-run] [CRATE]...
+pub const USAGE: &str = "  crate-tests [--no-run | --alone] [CRATE]...
       `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), built in one go and run
       several programs at once, against the toolchain in target/, stock Lean and Lean's sources (spec 004 FR74). A
       program that fails beside the others runs once more, alone. Tests that don't build fail, as a failed one does, and
       a crate that ran none. --no-run: only builds them, which needs no toolchain: a machine can do it while that is built.
+      --alone: builds them crate by crate, as `cargo test -p CRATE` does, and runs none (spec 004 FR54).
   kernel-exports
       slean's kernel, built as a release is, goes as deep as stock Lean's (spec 014 FR115). And it reads stock Lean's
       exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004 FR68).
@@ -59,13 +60,17 @@ const NO_TESTS: &[&str] = &[
 /// `cargo xtask crate-tests`.
 pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
-    let (switches, mut crates): (Vec<String>, Vec<String>) = args.partition(|a| a == "--no-run");
+    let (switches, mut crates): (Vec<String>, Vec<String>) =
+        args.partition(|a| ["--no-run", "--alone"].contains(&&**a));
     // (some crates' are asked before a landing, on the library that's there: spec 004 FR79)
     let any_library = !crates.is_empty();
     if crates.is_empty() {
         crates = members(&root)?;
     }
     let crates: Vec<&str> = crates.iter().map(String::as_str).collect();
+    if switches.iter().any(|s| s == "--alone") {
+        return each_alone(&root, &crates);
+    }
     if !switches.is_empty() {
         let programs = all_built(&root, &crates)?.len();
         println!(
@@ -90,6 +95,38 @@ pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
+    Ok(())
+}
+
+/// spec 004 FR54: builds the tests of each of `crates` by itself, as `cargo test -p CRATE` does for whoever works on that one, with the features that it has then. Where all are asked in one
+/// go, each has those of every other, and [`TEST_FEATURES`]. (Jan 1, 2027: two of 42 didn't build, slean-record for a day, slean-lean for some hours.)
+fn each_alone(root: &Path, crates: &[&str]) -> Result<(), String> {
+    let mut wrong = vec![];
+    for c in crates {
+        let started = Instant::now();
+        let args = ["test", "--no-run", "--quiet", "-p", c];
+        let built = cargo_command(root).args(args).status();
+        let built = built.map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+        let says = if built.success() {
+            "builds"
+        } else {
+            "DOESN'T BUILD"
+        };
+        println!("{c}: {says}, {} s", started.elapsed().as_secs());
+        if !built.success() {
+            wrong.push(*c);
+        }
+    }
+    if !wrong.is_empty() {
+        return Err(format!(
+            "the tests of {} don't build by themselves (`cargo test -p CRATE`; what cargo said stands above)",
+            wrong.join(", ")
+        ));
+    }
+    println!(
+        "crate-tests: ok, those of {} crates build, each by itself",
+        crates.len()
+    );
     Ok(())
 }
 

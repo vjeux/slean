@@ -11,7 +11,9 @@ use crate::ctx::{Head, ReduceCtx};
 use crate::error::R;
 use slean_kernel::expr::{fill_loose_bvars, instantiate_lparams, terms_of_values};
 use slean_kernel::level::LevelOps as _;
-use slean_term::{ExprId, ExprView, LevelId, LevelsId, Local, NameId, Terms as _, TermsMut as _};
+use slean_term::{
+    ExprId, ExprView, LevelId, LevelsId, Local, NameId, Shape, Terms as _, TermsMut as _,
+};
 
 /// An application is wide from so many arguments on. A `match` of two alternatives has four of them at each step; below that there's nearly nothing to drop. (With 16, as it was until Jan 1, 2027, a long
 /// `by decide` made 592,000 terms in place of 328,000. 400 files of Mathlib, drawn at random, took the same time within 0.3%.)
@@ -159,7 +161,7 @@ impl Machine {
     /// The `fun`s of `head` take what's on the stack.
     fn take(&mut self, st: &Local<'_>, mut head: Scoped) -> Scoped {
         let mut values = Vec::new();
-        while let ExprView::Lam(_, _, b, _) = st.expr_view(head.term)
+        while let Shape::Lam(_, b) = st.expr(head.term).shape()
             && let Some(v) = self.stack.pop()
         {
             values.push(v);
@@ -215,7 +217,7 @@ impl Below {
     /// `None`: below the `fun`s of `f` is no constant's application.
     pub fn of(st: &Local<'_>, mut f: ExprId) -> Option<Below> {
         let mut funs = 0;
-        while let ExprView::Lam(_, _, b, _) = st.expr_view(f) {
+        while let Shape::Lam(_, b) = st.expr(f).shape() {
             (f, funs) = (b, funs + 1);
         }
         let (f, args) = st.app_head_and_num_args(f);
@@ -262,7 +264,7 @@ pub(crate) fn closed<C: ReduceCtx>(chk: &Checker<'_, C>, f: ExprId, args: &[Expr
     };
     let (mut body, mut n) = (f, 0);
     while n < args.len()
-        && let ExprView::Lam(_, _, b, _) = chk.st.expr_view(body)
+        && let Shape::Lam(_, b) = chk.st.expr(body).shape()
     {
         (body, n) = (b, n + 1);
     }
@@ -294,26 +296,26 @@ pub(crate) fn reduce<C: ReduceCtx>(
     };
     let mut again = true;
     while again {
-        match chk.st.expr_view(head.term) {
-            ExprView::App(g, a) => {
-                let v = match chk.st.expr_view(a) {
-                    ExprView::BVar(i) => m.lookup(head.scope, i),
+        match chk.st.expr(head.term).shape() {
+            Shape::App(g, a) => {
+                let v = match chk.st.expr(a).shape() {
+                    Shape::BVar(i) => m.lookup(head.scope, i),
                     _ => m.value(Scoped { term: a, ..head }),
                 };
                 m.stack.push(v);
                 head.term = g;
             }
-            ExprView::BVar(i) => {
+            Shape::BVar(i) => {
                 let v = &m.values[m.lookup(head.scope, i) as usize];
                 head = v.made.map_or(v.part, Scoped::closed);
             }
-            ExprView::Lam(..) if !m.stack.is_empty() => {
+            Shape::Lam(..) if !m.stack.is_empty() => {
                 again = step(chk);
                 head = m.take(&chk.st, head);
                 m.count(chk, head);
                 at = m.at(head);
             }
-            ExprView::Const(c, ls) if m.stack.len() >= WIDE => {
+            Shape::Const(c, ls) if m.stack.len() >= WIDE => {
                 let ls = m.levels::<C>(&mut chk.st, head.scope, ls);
                 let n = m.stack.len();
                 let found = C::head_step(chk, c, ls, n, &mut |chk, i| {

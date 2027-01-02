@@ -33,6 +33,9 @@ pub(crate) use noted::{of_a_task, reads_input};
 /// Reads what the build that started this process wants to know of its run, or says of its runs: first thing in `main`, before another thread starts, for it takes the variables that say
 /// so out of the environment, which the programs this process starts inherit.
 pub fn read_environment() {
+    let all = slean_base::env::INTERNAL_VARS.iter();
+    let told = all.filter(|v| v.of == slean_base::env::Of::Told);
+    slean_base::env::is_told(told.filter_map(|v| Some((*v, taken(*v)?))).collect());
     let asked = take(slean_base::env::SLEAN_INTERNAL_IMPORTED);
     if let Some(says) = asked.and_then(|at| Says::new(at.into())) {
         let _ = OWN.says.set(says);
@@ -54,7 +57,11 @@ pub fn goes_by(how: GoesBy) -> bool {
 
 /// What the build said in the variable `v`, which is gone after that.
 fn take(v: slean_base::env::Var) -> Option<String> {
-    let value = v.text()?;
+    taken(v)?.into_string().ok()
+}
+
+fn taken(v: slean_base::env::Var) -> Option<std::ffi::OsString> {
+    let value = v.in_the_process()?;
     let _ = std::ffi::CString::new(v.name).map(|n| crate::uv::sys::unsetenv(&n));
     Some(value)
 }

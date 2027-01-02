@@ -17,7 +17,8 @@ slean-base	numbers	CALLED	thread-local	thread	the address of the function that t
 slean-base	numbers	NOTES	once	immutable	registered once when the process begins to record, the same functions whatever ran before (spec 043 FR38)
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-base	env	OF_THE_RUN	once	immutable	the function that says what a run was given for a variable (spec 007 FR12), the runtime's, set with the process's first session
+slean-base	env	OF_THE_RUN	once	immutable	the functions that say what a run was given for a variable, and what slean tells it alone (spec 007 FR12), the runtime's, set with the process's first session
+slean-base	env	AT_THE_START	once	immutable	what the process that started this one told it alone (spec 007 FR12), taken out of the environment first thing in `main`
 slean-base	env	LOG	static	immutable	what the process has `SLEAN_LOG` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
 slean-base	env	OFF	static	immutable	what the process has `SLEAN_OFF` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
 slean-base	env	TUNE	static	immutable	what the process has `SLEAN_TUNE` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
@@ -2350,6 +2351,7 @@ slean-record	crate	SUPPRESSED	thread-local	thread	how many unrecorded calls run 
 slean-record	crate	TASK_FRAMES	lock	process	the frames carried to tasks, by token: each task carries its own frame
 slean-record	crate	TYPED_NOOP_CHECK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-record	crate	PARSED	static	session-scoped	a PerSession: each session's own (FR3)
+slean-record	crate	RUNNING	static	session-scoped	a PerSession: each session's own (FR3)
 slean-record	frameless_fp	COUNT	atomic	process	a counter making frameless fingerprints unique
 slean-record	frameless_fp	NONCE	once	immutable	a nonce chosen once per process
 slean-record	hints_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("record-names""): read once from the process environment
