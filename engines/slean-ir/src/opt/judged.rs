@@ -44,6 +44,21 @@ impl Judged {
         })
     }
 
+    /// `new`, which is this function but for the names of what it calls, and its own: each is the one that `of` says, or a copy of that one's (`Own.Copies`).
+    pub fn copied(&self, new: Arc<Decl>, of: &dyn Fn(&Name) -> Name) -> Result<Judged, String> {
+        self.no_frame()?;
+        let mut same = new.named(&of(new.name()));
+        same.map_callees(&|f, _| of(f));
+        match same == *self.decl {
+            true => Ok(Judged {
+                decl: new,
+                frame: FxSet::default(),
+                checked: false,
+            }),
+            false => Err("another function's code".into()),
+        }
+    }
+
     /// `decl`, a function that a pass made: another one's copy for a closure that is given to it.
     pub fn made(decl: Arc<Decl>, sigs: &Sigs) -> Result<Judged, String> {
         Judged::certified(decl, FxSet::default(), sigs)
@@ -411,6 +426,56 @@ mod tests {
             x,
             borrow,
             ty: IrType::Object,
+        }
+    }
+
+    /// spec 048 FR10: a copy of a function is that function but for its name and the names of what it calls, each of which is the one that it had or a copy of that one.
+    #[test]
+    fn a_copy_is_the_function_but_for_the_names() {
+        use crate::conv::of_others::{is_here_of, name_here};
+        let declared = |f: &Name| *f == Name::from_dotted("M.k._slean_here");
+        let of_here = |f: &Name| is_here_of(f, &declared);
+        let of = |f: &str| Name::from_dotted(f);
+        let function = |f: Name, calls: [Name; 2], n: VarId| {
+            let [g, h] = calls;
+            let instrs = vec![
+                Instr::Vdecl(2, IrType::Object, Expr::Fap(g, vec![Arg::Var(1)])),
+                Instr::Vdecl(3, IrType::Object, Expr::Pap(h, vec![Arg::Var(n)])),
+            ];
+            Arc::new(Decl::Fdecl {
+                name: f,
+                params: vec![param(1, false)],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs,
+                    term: Terminal::Ret(Arg::Var(3)),
+                },
+                info: DeclInfo::default(),
+            })
+        };
+        let was = Judged {
+            decl: function(of("M.f"), [of("M.g"), of("M.h._boxed")], 2),
+            frame: FxSet::default(),
+            checked: false,
+        };
+        let here = |f: &str| name_here(&of(f));
+        assert_eq!(here("M.h._boxed"), of("M.h._slean_here._boxed"));
+        let copied = |new: Arc<Decl>| was.copied(new, &of_here).map(|d| d.decl().clone());
+        let copy = function(here("M.f"), [here("M.g"), here("M.h._boxed")], 2);
+        assert_eq!(copied(copy.clone()), Ok(copy));
+        // (its calls may go to the functions themselves, and a function may have a copy called alone)
+        assert!(copied(function(here("M.f"), [of("M.g"), here("M.h._boxed")], 2)).is_ok());
+        assert!(copied(function(of("M.f"), [here("M.g"), of("M.h._boxed")], 2)).is_ok());
+        for other in [
+            function(here("M.g"), [of("M.g"), of("M.h._boxed")], 2),
+            function(here("M.f"), [here("M.h"), here("M.h._boxed")], 2),
+            function(here("M.f"), [here("M.g"), here("M.h")], 2),
+            // (a function that a module declares by such a name is no copy)
+            function(here("M.f"), [here("M.k"), here("M.h._boxed")], 2),
+            function(here("M.k"), [here("M.g"), here("M.h._boxed")], 2),
+            function(here("M.f"), [here("M.g"), here("M.h._boxed")], 1),
+        ] {
+            assert!(copied(other).is_err());
         }
     }
 

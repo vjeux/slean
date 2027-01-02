@@ -93,6 +93,14 @@ fn recordings(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<(u64, Arc<R
     Some(out)
 }
 
+/// What the command `stx` did of the version that the cut-off is armed against.
+pub(crate) fn past(stx: &lean_types::init::prelude::Syntax) -> Option<slean_record::Past> {
+    let armed = ARMED.get();
+    let armed = armed.lock().unwrap_or_else(|e| e.into_inner());
+    let a = armed.as_ref()?;
+    rl::past(stx, (&a.old_text, a.old_snap.get()), &a.recs)
+}
+
 /// Whether this run may save its snapshot (`--incr-save`): not after splicing later commands.
 /// Only the final state is patched (FR3): each spliced command's own state is the loaded run's,
 /// with the edited commands' old constants and the old positions, and a later run that reused
@@ -367,19 +375,19 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         return;
     };
     let spans = oc.spans(old_text.len());
-    let Some((first, after)) = fast::edited_commands(&spans, &e) else {
-        log("no command after the edit");
-        return;
-    };
-    let Some(starts) = starts_now(&spans[after..], old_text.len(), new_text.len()) else {
-        log("no cut");
-        return;
-    };
-    log(&format!(
-        "armed: commands {first}..{after} of {} edited, the later ones from byte {}",
-        oc.cmds.len(),
-        starts[0]
-    ));
+    let starts = |after: usize| starts_now(&spans[after..], old_text.len(), new_text.len());
+    let cut = fast::edited_commands(&spans, &e)
+        .and_then(|(first, after)| Some((first, after, starts(after)?)));
+    match &cut {
+        Some((first, after, starts)) => log(&format!(
+            "armed: commands {first}..{after} of {} edited, the later ones from byte {}",
+            oc.cmds.len(),
+            starts[0]
+        )),
+        // (what those above the edit did is in the snapshot, and what the edited one did that goes on from there: the next snapshot has it, too)
+        None => log("no command after the edit"),
+    }
+    let (first, after, starts) = cut.unwrap_or_default();
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
         old_len: old_text.len(),
         new_len: new_text.len(),

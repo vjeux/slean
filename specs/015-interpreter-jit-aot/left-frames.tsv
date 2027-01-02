@@ -285,6 +285,7 @@ slean-os	descriptors	Descriptor	drop	memory	an open file or pipe: left behind, i
 slean-olean-abi	validate	LAST	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-pack	cdn::install	Read	drop	apart	around slean's own work with files
 slean-pack	cdn::install	Staged	drop	apart	around slean's own work with files
+slean-record	crate	AtRest	drop	memory	a count of who only asks for a command's recording: the session's tables and other recordings have it, and no code of a user's runs while the stack does
 slean-record	unrecorded	Restore	drop	noted	the thread-local it puts back is
 slean-record	with_frame	Pop	drop	noted	the thread-local it puts back is
 slean-record	crate	COMMANDS	thread-local	noted	put back

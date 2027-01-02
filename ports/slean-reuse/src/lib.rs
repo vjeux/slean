@@ -45,6 +45,7 @@ pub fn install() {
             save_allowed,
             encode,
             ilean_shift,
+            past: |stx| fast_report::past(stx).or_else(|| splice::past(stx)),
         }
     });
     commands::is_done_by({

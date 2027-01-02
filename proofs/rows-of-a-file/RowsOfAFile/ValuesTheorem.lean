@@ -500,60 +500,6 @@ theorem refsFrom_drop {b : Bytes} {w : Words} {f : Found} {id width : Nat} (pos 
       rw [show i + (k + 1) = i + 1 + k by omega]
       simpa using this
 
-theorem refOf_kind {k v : Nat} {r : Ref} (h : refOf k v = some r) : r.kind = k := by
-  unfold refOf at h
-  repeat' split at h
-  all_goals first | (cases h; simp only [Ref.kind]; omega) | cases h
-
-/-- **Whoever asks first whether a value can have a reference of the kind `kind` (`References::may_be`), and is told no, misses none.** `kinds` are sixteen bytes. -/
-theorem refMayBe_is {b : Bytes} {w : Words} {f : Found} {id i kind : Nat} {r : Ref} (k16 : f.shape.kinds.length = 16) (said : refMayBe f kind = false) (g : refGet b w f id i = ok r) : r.kind ≠ kind := by
-  unfold refGet at g
-  split at g
-  · cases g
-  rename_i hi
-  obtain ⟨_, _, g⟩ := then_ok.mp g
-  obtain ⟨_, _, g⟩ := then_ok.mp g
-  obtain ⟨_, _, g⟩ := then_ok.mp g
-  obtain ⟨_, _, g⟩ := then_ok.mp g
-  obtain ⟨⟨r', _⟩, g, e⟩ := then_ok.mp g
-  cases e
-  unfold refRead at g
-  obtain ⟨k, hk, g⟩ := then_ok.mp g
-  obtain ⟨_, _, g⟩ := then_ok.mp g
-  obtain ⟨v, _, g⟩ := then_ok.mp g
-  obtain ⟨r'', g, e⟩ := then_ok.mp g
-  cases e
-  have same : r.kind = k := by
-    cases e : refOf k v with
-    | none => rw [e] at g; cases g
-    | some x => rw [e] at g; cases g; exact refOf_kind e
-  rw [same]
-  intro e
-  subst e
-  unfold refKind at hk
-  unfold refMayBe at said
-  by_cases each : f.shape.how = EACH
-  · rw [ite_eq_left each] at hk said
-    obtain ⟨x, hx, hk⟩ := then_ok.mp hk
-    cases hk
-    cases e : f.shape.kinds[i / 2]? with
-    | none => rw [e] at hx; cases hx
-    | some y =>
-      rw [e] at hx; cases hx
-      have i32 : i / 2 < 16 := by rw [← k16]; exact (List.getElem?_eq_some_iff.mp e).1
-      have := List.any_eq_false.mp said i (List.mem_range.mpr (by omega))
-      simp [e] at this
-  · rw [ite_eq_right each] at hk said
-    by_cases all : f.shape.how = ALL
-    · rw [ite_eq_left all] at hk said
-      cases e : f.shape.kinds[0]? with
-      | none => rw [e] at hk; cases hk
-      | some y =>
-        rw [e] at hk; cases hk
-        have : 0 < f.n := by omega
-        simp [e, this] at said
-    · rw [ite_eq_right all] at said; cases said
-
 theorem refsFrom_length {b : Bytes} {w : Words} {f : Found} {id width : Nat} {cs : Bytes} {i p : Nat} {l : List Ref} (h : refsFrom b w f id width i cs p = ok l) : l.length = cs.length := by
   induction cs generalizing i p l with
   | nil => cases h; rfl

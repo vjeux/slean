@@ -296,6 +296,8 @@ fn run() -> i32 {
             println!("slean {}", release_version(version));
             // spec 017 FR83: whoever wonders why one machine takes more memory than another finds it here
             if args.get(2).is_some_and(|a| a == "--verbose") {
+                // (as by the time of an import, before which the runtime sees to it that it's asked where somebody reads what isn't there)
+                slean_rt::stack_overflow::initialize_stack_overflow();
                 let when = slean_lean::env::pack_read::when_terms_are_made();
                 let when =
                     when.unwrap_or_else(|| "Lean's library is in `.olean` files".to_string());

@@ -92,7 +92,7 @@ impl Region {
     ) -> Result<&'static Region, &'static str> {
         if !late::may_begin() {
             return Err(
-                "nobody may answer for a read of what isn't there yet: another system than Linux, a program that isn't slean's own, a library with signal handlers, or SIGSEGV blocked or ignored by whoever started the process",
+                "nobody may answer for a read of what isn't there yet: a program that isn't slean's own, a library that handles signals or exceptions, a debugger or whoever else is asked first, or the signal blocked or ignored by whoever started the process",
             );
         }
         let no_room = "the system or a limit of the user's (ulimit -v, ulimit -f) gives no room";
@@ -398,13 +398,25 @@ impl Region {
             words.take(page);
         });
         let mut room = self.rooms.take().ok_or(NO_MEMORY)?;
+        let len = pages.len() * self.memory.page();
+        let n = loop {
+            let Parts {
+                pages: bytes,
+                numbers,
+                ..
+            } = room.parts();
+            match self.make(&pages, &mut bytes[..len], numbers) {
+                // (what was worked out by then is known: it goes on from there)
+                Err(Fault::Deep) if room.grows() => {}
+                made => break made.map_err(why)?,
+            }
+        };
         let Parts {
             pages: bytes,
             beside,
             numbers,
         } = room.parts();
-        let bytes = &mut bytes[..pages.len() * self.memory.page()];
-        let n = self.make(&pages, bytes, numbers)?;
+        let bytes = &mut bytes[..len];
         // The texts and the numbers first: whoever finds one's address in a page may give it to the system.
         for its in numbers[..n].chunks_exact(2) {
             for page in its[0] as usize..=its[1] as usize {
@@ -416,7 +428,7 @@ impl Region {
                         false => page..page + 1,
                     };
                     let bytes = &mut beside[..pages.len() * self.memory.page()];
-                    self.make(&pages, bytes, &mut [])?;
+                    self.make(&pages, bytes, &mut []).map_err(why)?;
                     self.open_pages(&pages, bytes)?;
                 }
             }
@@ -424,26 +436,21 @@ impl Region {
         self.open_pages(&pages, bytes)
     }
 
-    /// Makes the bytes of `pages`, which are of one part. How many of `numbers` say then where the texts and the numbers are that they refer to ([`Rows::beside`]; only objects refer to
+    /// Makes the bytes of `pages`, which are of one part. How many of `numbers` say then where the texts and the numbers are that they refer to ([`Making::make`]; only objects refer to
     /// any).
     fn make(
         &self,
         pages: &Range<usize>,
         bytes: &mut [u8],
         numbers: &mut [u32],
-    ) -> Result<usize, &'static str> {
-        let (page, len) = (self.memory.page(), bytes.len());
+    ) -> Result<usize, Fault> {
+        let page = self.memory.page();
         let first = pages.start - self.pages.start;
         bytes.fill(0);
-        let made = match first.checked_sub(self.far()) {
+        match first.checked_sub(self.far()) {
             Some(first) => self.rows.make_numbers(first * page, bytes).map(|()| 0),
-            None => {
-                let off = first * page;
-                let made = self.making().make(off, bytes, numbers);
-                made.and_then(|()| self.rows.beside(off, len, page, numbers))
-            }
-        };
-        made.map_err(why)
+            None => self.making().make(first * page, bytes, page, numbers),
+        }
     }
 
     /// Lets everybody read `pages`, whose bytes these are.
@@ -461,7 +468,7 @@ impl Region {
 }
 
 const NO_MEMORY: &str = "there's no memory for its terms";
-const NO_MAPPING: &str = "the process has as many mappings of memory and files as the system allows it (`vm.max_map_count`)";
+const NO_MAPPING: &str = "the system gives the process no more mappings of memory and files (on Linux it has as many as `vm.max_map_count` allows)";
 const DAMAGED: &str = "it has changed since it was read, or it's damaged";
 
 fn why(fault: Fault) -> &'static str {
@@ -679,13 +686,15 @@ mod tests {
     }
 
     /// spec 017 FR83: a process that came out of another one by a `fork`, and goes on, has one memory with that one, and each gives out addresses by itself. So it has no region of its own: what
-    /// the other one reads stays what it is, and each still reads what's left in the regions that both have.
+    /// the other one reads stays what it is, and each still reads what's left in the regions that both have. (On Windows no process comes out of another one.)
     #[test]
+    #[cfg(unix)]
     fn two_processes_do_not_write_into_one_memory() {
         in_a_process("child_forks_and_goes_on");
     }
 
     #[test]
+    #[cfg(unix)]
     #[ignore = "two_processes_do_not_write_into_one_memory starts it"]
     fn child_forks_and_goes_on() {
         let (both, dir) = region_in("forks");
@@ -703,7 +712,10 @@ mod tests {
                 1
             )
         };
-        let of = |m: [&str; 2]| region_of_modules(&dir.join(m[1]), [m]);
+        // (The files are made by then. Whoever makes one wakes slean's helper threads, of which the new process has none: macOS ends a process that wakes one of those it came out of.)
+        let files = [["Init", "Core"], ["Init", "Prelude"]]
+            .map(|m| slean_pack::merge::package_of([pack_of(m)]).unwrap());
+        let of = |k: usize| region_of(&dir.join(["Core", "Prelude"][k]), &files[k]);
         let page_of = |r: &'static Region, page: usize| {
             r.fill(page, 1).unwrap();
             let at = (r.memory.base() + page * r.memory.page()) as *const u8;
@@ -715,13 +727,15 @@ mod tests {
         if unsafe { libc::fork() } == 0 {
             hear(ends[0]);
             // (whatever it has, it's made and read)
-            let own = of(["Init", "Core"]).map(|r| page_of(r, r.parts()[0].start)[0]);
+            let own = of(0).map(|r| page_of(r, r.parts()[0].start)[0]);
             let its = page_of(both, last).iter().any(|&b| b != 0);
             tell(ends[1]);
             // SAFETY: as said.
             unsafe { libc::_exit(i32::from(own.is_some() || !its)) };
         }
-        let r = of(["Init", "Prelude"]).expect("the process that made the memory has its regions");
+        // SAFETY: the end that the other one has, too: once that one is gone nobody has it, and whoever listens hears nothing.
+        unsafe { libc::close(ends[1][1]) };
+        let r = of(1).expect("the process that made the memory has its regions");
         let page = page_of(r, r.parts()[0].start);
         let before = page.to_vec();
         tell(ends[0]);
@@ -863,7 +877,7 @@ mod tests {
                 _ => continue,
             };
             let places = row.fields().map(|to| match to.unwrap() {
-                Ref::Str(s) => r.rows.base + r.rows.plan.string(s).unwrap(),
+                Ref::Str(s) => r.rows.base + r.rows.plan.string(s).unwrap().start,
                 Ref::Scalar(v) => 2 * v as usize + 1,
                 Ref::Value(v) | Ref::Nat(v) => r.rows.base + r.rows.plan.value(v).unwrap(),
                 Ref::Expr(e) => addr_of(Seg::Exprs, EXPR, e),
@@ -958,29 +972,31 @@ mod tests {
     #[test]
     #[ignore = "a_word_by_itself_is_the_one_that_all_have starts it"]
     fn child_makes_word_by_word() {
-        let (size, mut numbers) = (slean_os::page_size(), vec![0; 1 << 22]);
+        let mut numbers = vec![0; 1 << 22];
         let mut is_right = |r: &Region, of: &str| {
-            let (making, all) = (r.making(), r.rows.plan.size());
+            let (making, all, page) = (r.making(), r.rows.plan.size(), r.memory.page());
             let mut pages = [(); 2].map(|()| std::collections::BTreeSet::new());
-            let mut beside = |off, len, which: usize| {
-                let n = r.rows.beside(off, len, size, &mut numbers).unwrap();
+            let mut make = |off, bytes: &mut [u8], which: usize| {
+                let n = making.make(off, bytes, page, &mut numbers).unwrap();
                 pages[which].extend(numbers[..n].chunks_exact(2).map(|its| [its[0], its[1]]));
             };
             let mut words = vec![[0; 8]; all / 8];
-            let mut stack = vec![0; 1 << 16];
             // (the last one first: of what it's made of nobody has made anything)
             for (k, word) in words.iter_mut().enumerate().rev() {
-                making.make(8 * k, word, &mut stack).unwrap();
-                beside(8 * k, 8, 0);
+                make(8 * k, word, 0);
             }
             let mut whole = vec![0; all];
-            making.make(0, &mut whole, &mut stack).unwrap();
-            beside(0, all, 1);
+            make(0, &mut whole, 1);
             let other = (0..)
                 .zip(words.iter().zip(whole.as_chunks::<8>().0))
                 .find(|(_, (word, all))| word != all);
             assert_eq!(other, None, "{of}: the word with this number");
-            assert!(pages[0] == pages[1], "{of}: what's beside it");
+            let pages = pages.map(|its| {
+                let each = its.iter().flat_map(|its| its[0] as usize..=its[1] as usize);
+                each.map(|page| r.pages.start + page)
+                    .collect::<std::collections::BTreeSet<_>>()
+            });
+            assert!(pages == [needs(r), needs(r)], "{of}: what's beside it");
             all
         };
         let dir = std::env::temp_dir().join(format!("slean-late-words-{}", std::process::id()));
@@ -992,6 +1008,31 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
         let (r, dir) = region_in("words");
         assert!(is_right(r, "two modules") > 1 << 20);
+        std::fs::remove_dir_all(dir).unwrap();
+        // (and whoever makes a row's object leaves the word that's found without one: here all are made from the first one on, and there each was worked out by itself)
+        let (other, dir) = region_in("words-left");
+        let terms = &other.rows.plan.terms;
+        let (all, page) = (
+            other.parts()[0].len() * other.memory.page(),
+            other.memory.page(),
+        );
+        let made = other
+            .making()
+            .make(0, &mut vec![0; all], page, &mut numbers);
+        assert!(made.unwrap() > 0);
+        for (rows, which) in [
+            (terms.n_names, "name"),
+            (terms.n_levels, "level"),
+            (terms.n_exprs, "expression"),
+        ] {
+            let of = |r: &'static Region| match which {
+                "name" => &r.worked.names,
+                "level" => &r.worked.levels,
+                _ => &r.worked.exprs,
+            };
+            let differs = (0..rows).find(|&row| of(r).get(row) != of(other).get(row));
+            assert_eq!(differs, None, "the word of the {which} with this number");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1029,7 +1070,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-late-damaged-{}", std::process::id()));
         let small = slean_pack::merge::package_of([pack_of(["Init", "Coe"])]).unwrap();
         let files = [small, values_of_all_kinds(300)].map(|file| Apart::of(&file).unwrap());
-        let (mut stack, mut numbers) = (vec![0; 1 << 16], vec![0; 1 << 20]);
+        let mut numbers = vec![0; 1 << 20];
         // (how many files have a region, and of how many parts of these there's an error)
         let (mut opened, mut errors, mut parts) = (0, 0, 0);
         for case in 0..200 {
@@ -1059,10 +1100,9 @@ mod tests {
             let whole: Vec<_> = (0..all.div_ceil(page))
                 .map(|k| {
                     let mut bytes = vec![0; page];
-                    let made = making.make(k * page, &mut bytes, &mut stack);
+                    let made = making.make(k * page, &mut bytes, page, &mut numbers);
                     parts += 1;
                     errors += usize::from(made.is_err());
-                    let _ = r.rows.beside(k * page, page, page, &mut numbers);
                     made.is_ok().then_some(bytes)
                 })
                 .collect();
@@ -1070,8 +1110,7 @@ mod tests {
                 let word = random.below(all / 8);
                 let words = (1 + random.below(40)).min(all / 8 - word);
                 let (off, mut bytes) = (8 * word, vec![0; 8 * words]);
-                let made = making.make(off, &mut bytes, &mut stack);
-                let _ = r.rows.beside(off, bytes.len(), page, &mut numbers);
+                let made = making.make(off, &mut bytes, page, &mut numbers);
                 if made.is_err() {
                     continue;
                 }
@@ -1089,7 +1128,7 @@ mod tests {
         assert!(opened > 100 && errors > 50 && parts - errors > 50);
     }
 
-    /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are.
+    /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are. (Linux says how many these are.)
     #[test]
     fn open_pages_are_counted_by_their_ranges() {
         in_a_process("child_opens_pages");
@@ -1106,10 +1145,13 @@ mod tests {
             let begins = |page: &usize| is_open(*page) && (*page == 0 || !is_open(page - 1));
             parts.iter().cloned().flatten().filter(begins).count()
         };
-        let by_system = || {
-            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
-            let ours = maps.lines().filter(|l| l.contains("slean-terms"));
-            ours.filter(|l| l.contains(" r--")).count()
+        let by_system = || match cfg!(target_os = "linux") {
+            true => {
+                let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+                let ours = maps.lines().filter(|l| l.contains("slean-terms"));
+                ours.filter(|l| l.contains(" r--")).count()
+            }
+            false => by_words(),
         };
         let mut random = slean_base::random::Random::new(26);
         let mut any = || pages.start + random.below(pages.len() as u64) as usize;
@@ -1245,7 +1287,8 @@ mod tests {
         let here = 0u64;
         let top = (&raw const here) as usize - OWN;
         let words = || (top - (128 << 10)..top).step_by(8).map(|at| at as *mut u64);
-        for word in words() {
+        // (from the top on: Windows gives a stack its memory page by page)
+        for word in words().rev() {
             // SAFETY: a word of this thread's stack, which has room for all of them, below what anybody uses.
             unsafe { word.write_volatile(PATTERN) };
         }
@@ -1255,18 +1298,49 @@ mod tests {
         first.map_or(OWN, |word| top + OWN - word as usize)
     }
 
-    /// The pages of all texts and numbers that the region's objects refer to.
+    /// The pages of all texts and numbers that the region's objects refer to, by their rows: what [`Making::make`] says is held against it.
     fn needs(r: &Region) -> std::collections::BTreeSet<usize> {
-        let size = r.memory.page();
-        let mut its = vec![0; 1 << 24];
-        let n = r
-            .rows
-            .beside(0, r.parts()[0].len() * size, size, &mut its)
-            .unwrap();
-        let its = its[..n]
-            .chunks_exact(2)
-            .flat_map(|its| its[0] as usize..=its[1] as usize);
-        its.map(|page| r.pages.start + page).collect()
+        use slean_term::{ExprView, NameNumber, NameView, NatValue};
+        let (plan, page) = (&r.rows.plan, r.memory.page());
+        let (terms, mut all) = (&plan.terms, std::collections::BTreeSet::new());
+        let mut each = |from: usize, len: usize| all.extend(from / page..=(from + len - 1) / page);
+        // (its header, and a NUL behind it)
+        let text = |id: u32| {
+            let at = plan.string(id).unwrap().start;
+            (at, 32 + terms.str(id).unwrap().len() + 1)
+        };
+        // (as far behind the region's as its name or its expression, if it's no scalar)
+        let mirror = r.rows.mirror - r.rows.base;
+        let number = |n: u64, at: usize| (n >> 63 != 0).then_some((mirror + at, 32));
+        for id in 0..terms.n_names {
+            let its = match terms.name(id).unwrap() {
+                NameView::Str(_, s) => Some(text(s.0)),
+                NameView::Num(_, NameNumber::Small(n)) => {
+                    number(n, plan.name(id).unwrap().unwrap())
+                }
+                _ => None,
+            };
+            its.into_iter().for_each(|(from, len)| each(from, len));
+        }
+        for id in 0..terms.n_exprs {
+            let its = match terms.expr(id).unwrap() {
+                ExprView::Str(s) => Some(text(s.0)),
+                ExprView::Nat(NatValue::Small(n)) => number(n, plan.expr(id).unwrap()),
+                _ => None,
+            };
+            its.into_iter().for_each(|(from, len)| each(from, len));
+        }
+        let values = plan.values.iter();
+        for (values, id) in values.flat_map(|values| (0..values.len()).map(move |id| (values, id)))
+        {
+            for field in values.get(id).unwrap().fields() {
+                if let Ref::Str(s) = field.unwrap() {
+                    let (from, len) = text(s);
+                    each(from, len);
+                }
+            }
+        }
+        all.into_iter().map(|page| r.pages.start + page).collect()
     }
 
     /// Every `each`-th page is read, and then all is made that somebody could have an address of.

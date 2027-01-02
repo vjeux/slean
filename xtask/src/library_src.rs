@@ -662,20 +662,13 @@ const FOR_PROGRAMS: (&str, &str) = (
 fn asks_the_runtime(toolchain: &Path, lib: &Path) -> Result<(), String> {
     use crate::symbols::Library;
     use slean_base::symbol::of_sleans_own;
-    let runtime = toolchain.join("lib/lean/libslean_rt_static.a");
-    let has = Library::read(&runtime)?.defined();
+    let runtime = toolchain
+        .join("lib/lean")
+        .join(crate::shared_lib::RT_STATIC);
+    let runtime = Library::read(&runtime)?;
     for archive in STATIC_ARCHIVES {
         let archive = lib.join(archive);
-        let asked = Library::read(&archive)?.undefined();
-        let by_cs = asked.iter().filter(|s| has.contains(&of_sleans_own(s)));
-        let by_cs: Vec<&str> = by_cs.map(String::as_str).collect();
-        if !by_cs.is_empty() {
-            return Err(format!(
-                "spec 010 FR25: {} asks for {} by the name that C code can have, too",
-                archive.display(),
-                by_cs.join(", ")
-            ));
-        }
+        names_of_its_own(&archive, &Library::read(&archive)?, &runtime)?;
     }
     let init = lib.join(STATIC_ARCHIVES[0]);
     let asked = Library::read(&init)?.undefined();
@@ -690,6 +683,22 @@ fn asks_the_runtime(toolchain: &Path, lib: &Path) -> Result<(), String> {
             "spec 015 FR120: {} doesn't call {}",
             init.display(),
             not.join(", ")
+        )),
+    }
+}
+
+/// An error where `library`, the archive at `path`, asks for one of the functions in `runtime` by its name in C ([`Library::asks_by_names_in_c`](crate::symbols::Library::asks_by_names_in_c)).
+pub(crate) fn names_of_its_own(
+    path: &Path,
+    library: &crate::symbols::Library,
+    runtime: &crate::symbols::Library,
+) -> Result<(), String> {
+    match &library.asks_by_names_in_c(runtime)[..] {
+        [] => Ok(()),
+        names => Err(format!(
+            "spec 010 FR25: {} asks for {} by the name that C code can have, too",
+            path.display(),
+            names.join(", ")
         )),
     }
 }

@@ -459,13 +459,6 @@ def refGet (b : Bytes) (w : Words) (f : Found) (id i : Nat) : Out Ref := do
   let (r, _) ← refRead b w f id i (← byteAt b (controls + (f.first + i))) p width
   ok r
 
-/-- `References::may_be`. -/
-def refMayBe (f : Found) (kind : Nat) : Bool :=
-  let kindOf (i : Nat) := f.shape.kinds[i / 2]?.map fun k => k >>> (4 * (i % 2)) &&& 15
-  if f.shape.how = EACH then (List.range (min f.n 32)).any fun i => kindOf i == some kind
-  else if f.shape.how = ALL then f.n > 0 && kindOf 0 == some kind
-  else true
-
 /-- The references from the `i`-th on, whose control bytes are `cs` and the first one's number is at `p`: what `References::one_by_one_from` gives, one after the other. -/
 def refsFrom (b : Bytes) (w : Words) (f : Found) (id width : Nat) : (i : Nat) → (cs : Bytes) → (p : Nat) → Out (List Ref)
   | _, [], _ => ok []

@@ -1,6 +1,5 @@
-//! spec 015 FR23: inlining of small callees of the same module into a function's IR before it is
-//! compiled, as clang does within a translation unit of Lean's C backend. A call `let x := f ys`
-//! whose callee is a small function of the module being compiled becomes the callee's body, its
+//! spec 015 FR23: inlining of small callees into a function's IR before it is compiled, as clang does within a translation unit of Lean's C backend. A call `let x := f ys`
+//! whose callee is a small function of the module being compiled, or one of another module's that the object has ([`crate::conv::of_others`]), becomes the callee's body, its
 //! parameters bound to the arguments and its variables and join points renamed, with each `ret v`
 //! a jump to a new join point `k (x)` whose body is the rest of the caller. The IR is explicit about
 //! reference counts, so the callee's `inc`/`dec`s keep their meaning: an owned parameter is
@@ -26,6 +25,10 @@ pub(super) const SMALL_CALLEE: usize = 18;
 const MAX_OWN: usize = 24;
 /// The most instructions inlining adds to one function: by callees of more than [`SMALL_CALLEE`], and as many again by all else, so that no larger one keeps a small one out.
 const MAX_GROWTH: usize = 400;
+/// How many instructions inlining has added to a function: by small callees, its own calls and loops; and by larger callees.
+pub(super) type Growth = [usize; 2];
+/// How deep others' code goes into a function of a program's: what it calls, what that calls, and so on.
+pub(super) const DEPTH: usize = 3;
 /// spec 046 FR15: the largest loop inlined, in instructions and terminals (`Array.contains`'s
 /// `anyMUnsafe.any` of characters is 13).
 const MAX_LOOP: usize = 32;
@@ -36,16 +39,17 @@ pub(super) fn inline_calls(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
 ) -> Option<Decl> {
-    with_callees(decl, callee, MAX_CALLEE).map(|d| shorter(&d).0)
+    with_callees(decl, callee, MAX_CALLEE, &mut [0; 2]).map(|d| shorter(&d).0)
 }
 
 /// `decl` with the code of small functions in the place of its calls of them, and nothing else changed, if any qualifies. `callee`
-/// gives the IR of a function that may be inlined (`None`: never, e.g. another module's or a ported one), and `most` says how large one may be. What compares the two
+/// gives the IR of a function that may be inlined (`None`: never, e.g. a ported one), and `most` says how large one may be; `growth`, how much was added before. What compares the two
 /// ([`crate::opt::judged::Judged::inlined`]) knows this change alone, so [`shorter`] comes after it.
 pub(super) fn with_callees(
     decl: &Decl,
     callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     most: usize,
+    growth: &mut Growth,
 ) -> Option<Decl> {
     let Decl::Fdecl {
         name,
@@ -62,10 +66,11 @@ pub(super) fn with_callees(
         most,
         me: name,
         numbers: Numbers::after(params, body),
-        growth: [0; 2],
+        growth: *growth,
         inlined: 0,
     };
     let body = cx.body(body);
+    *growth = cx.growth;
     if cx.inlined == 0 {
         return None;
     }
@@ -248,9 +253,17 @@ pub(super) fn is_put_in_place(d: &Decl, most: usize) -> bool {
     size(body) <= most && !calls_of(d).contains(name)
 }
 
+/// How many instructions a function may have whose code takes the place of a call in `d`.
+pub(super) fn largest(d: &Decl) -> usize {
+    match only_calls(d) {
+        true => SMALL_CALLEE,
+        false => MAX_CALLEE,
+    }
+}
+
 /// Whether the function `d` does nothing but call another one: a boxed version, or one that leaves out what's erased. With a large function's code in the place of that call it
 /// would be as large, and take hardly less time.
-pub(super) fn only_calls(d: &Decl) -> bool {
+fn only_calls(d: &Decl) -> bool {
     let Decl::Fdecl { body, .. } = d else {
         return false;
     };
@@ -277,35 +290,48 @@ pub(super) fn calls_of(d: &Decl) -> Vec<Name> {
     calls
 }
 
-/// The places of `funcs`, that of each function behind those of the functions that it calls; of some that call each other in a ring, the
-/// first one's is the last.
-pub(super) fn innermost_first(funcs: &[&Decl]) -> Vec<usize> {
-    let at: FxMap<&Name, usize> = (funcs.iter().enumerate())
-        .map(|(i, d)| (d.name(), i))
-        .collect();
-    let calls = |i: usize| {
-        let calls = calls_of(funcs[i]).into_iter();
-        calls.filter_map(|f| at.get(&f).copied())
-    };
-    let mut order = Vec::with_capacity(funcs.len());
-    let mut seen = vec![false; funcs.len()];
-    for first in 0..funcs.len() {
-        if std::mem::replace(&mut seen[first], true) {
-            continue;
-        }
-        let mut open = vec![(first, calls(first))];
-        while let Some((i, rest)) = open.last_mut() {
+/// The places of some functions, that of each one behind those of the functions that it calls, which `calls` has by their places; of some that call each other in a ring, the
+/// first one's is the last. And which ring each is in: two have the same one where each comes to the other by calls.
+pub(super) fn innermost_first(calls: &[Vec<usize>]) -> (Vec<usize>, Vec<usize>) {
+    const NONE: usize = usize::MAX;
+    let mut order = Vec::with_capacity(calls.len());
+    // When each was seen first, and the earliest of those without a ring so far that it comes to.
+    let (mut seen, mut earliest) = (vec![NONE; calls.len()], vec![NONE; calls.len()]);
+    let mut ring = vec![NONE; calls.len()];
+    let mut without = Vec::new();
+    for first in 0..calls.len() {
+        let mut next = Some(first).filter(|i| seen[*i] == NONE);
+        let mut open = Vec::new();
+        loop {
+            if let Some(i) = next.take() {
+                let now = order.len() + open.len();
+                (seen[i], earliest[i]) = (now, now);
+                without.push(i);
+                open.push((i, calls[i].iter()));
+            }
+            let Some((i, rest)) = open.last_mut() else {
+                break;
+            };
+            let i = *i;
             match rest.next() {
-                Some(f) if std::mem::replace(&mut seen[f], true) => {}
-                Some(f) => open.push((f, calls(f))),
+                Some(&f) if seen[f] == NONE => next = Some(f),
+                Some(&f) if ring[f] == NONE => earliest[i] = earliest[i].min(seen[f]),
+                Some(_) => {}
                 None => {
-                    order.push(*i);
+                    order.push(i);
                     open.pop();
+                    if let Some((by, _)) = open.last() {
+                        earliest[*by] = earliest[*by].min(earliest[i]);
+                    }
+                    if earliest[i] == seen[i] {
+                        let from = without.iter().rposition(|f| *f == i).expect("it has none");
+                        without.drain(from..).for_each(|f| ring[f] = i);
+                    }
                 }
             }
         }
     }
-    order
+    (order, ring)
 }
 
 struct Cx<'a> {
@@ -314,8 +340,7 @@ struct Cx<'a> {
     most: usize,
     me: &'a Name,
     numbers: Numbers,
-    /// How many instructions inlining has added so far: by small callees, the function's own calls and loops; and by larger callees.
-    growth: [usize; 2],
+    growth: Growth,
     inlined: usize,
 }
 
@@ -774,6 +799,67 @@ fn scalar_replace(b: FnBody, removed: &mut Vec<VarId>) -> FnBody {
         t => t,
     };
     FnBody { instrs, term }
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::innermost_first;
+
+    /// What [`innermost_first`] says, held against what it is for: each function comes behind those that it calls, but for one in a ring with it; and two are in one ring where each comes to the other by calls, and only there.
+    fn holds(calls: &[Vec<usize>]) {
+        let n = calls.len();
+        let (order, ring) = innermost_first(calls);
+        let mut comes_to = vec![vec![false; n]; n];
+        for (f, its) in calls.iter().enumerate() {
+            its.iter().for_each(|g| comes_to[f][*g] = true);
+        }
+        for k in 0..n {
+            for f in 0..n {
+                for g in 0..n {
+                    comes_to[f][g] |= comes_to[f][k] && comes_to[k][g];
+                }
+            }
+        }
+        let mut at = vec![n; n];
+        order.iter().enumerate().for_each(|(k, f)| at[*f] = k);
+        assert_eq!(order.len(), n, "{calls:?}");
+        for f in 0..n {
+            assert!(at[f] < n, "{f} isn't in {order:?} of {calls:?}");
+            for g in 0..n {
+                let both = f == g || comes_to[f][g] && comes_to[g][f];
+                assert_eq!(ring[f] == ring[g], both, "{f} and {g} of {calls:?}");
+                if calls[f].contains(&g) && !both {
+                    assert!(at[g] < at[f], "{f} before {g} of {calls:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn each_function_comes_behind_what_it_calls_and_is_in_its_ring() {
+        holds(&[]);
+        holds(&[vec![0]]);
+        holds(&[vec![1, 2], vec![2], vec![]]);
+        // two rings, one of which calls the other, and one that a function of it comes to by way of a third one
+        holds(&[
+            vec![1],
+            vec![0, 2],
+            vec![3],
+            vec![2, 4],
+            vec![5],
+            vec![6, 3],
+            vec![],
+        ]);
+        let (order, _) = innermost_first(&[vec![1], vec![2], vec![0]]);
+        assert_eq!(order, [2, 1, 0]);
+        let mut random = slean_base::random::Random::new(7);
+        let mut next = |n: usize| random.below(n as u64) as usize;
+        for _ in 0..3_000 {
+            let n = 1 + next(9);
+            let calls = (0..n).map(|_| (0..next(4)).map(|_| next(n)).collect());
+            holds(&calls.collect::<Vec<Vec<usize>>>());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1356,7 +1442,7 @@ mod sr_tests {
         };
         let lookup = |f: &Name| (f == pair.name()).then(|| pair.clone());
         let Some((Decl::Fdecl { body, .. }, charged)) =
-            with_callees(&main, &lookup, MAX_CALLEE).map(|d| shorter(&d))
+            with_callees(&main, &lookup, MAX_CALLEE, &mut [0; 2]).map(|d| shorter(&d))
         else {
             panic!("not inlined");
         };

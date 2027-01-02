@@ -1,7 +1,7 @@
 //! `cargo xtask terms-check`: when slean makes the types and values of Lean's library's constants, by itself, on each kind of disk (spec 017
 //! FR83, spec 004 FR92).
 //!
-//! On Linux they're made when somebody reads them, whatever the disk; in a program that a user compiled at the import. (Until Dec 29, 2026 the disk decided: ext4, XFS and
+//! They're made when somebody reads them, whatever the disk; in a program that a user compiled at the import. (Until Dec 29, 2026 the disk decided: ext4, XFS and
 //! btrfs tell of every change to a file, a container's overlay and a tmpfs don't. Dec 26: 1.23.0 was public when somebody noticed that every check of it had run in
 //! containers, so in the way that most users don't have.) That's asked here on both kinds of disk, since no other check would notice it if slean took the other way.
 

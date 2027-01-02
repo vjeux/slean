@@ -169,6 +169,7 @@ struct Memo {
     syntax: Table<Syntax>,
     /// What an extension's entries are where they wait, by the id of its name ([`Builder::waits`]).
     waits: HashMap<u32, Option<WaitAs>>,
+    lists: slean_pack::adapter::EntryLists,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
     /// dropped automatically on [`release_open`].
     _shared_owner: Option<Arc<SharedMemo>>,
@@ -2103,10 +2104,9 @@ impl Builder<'_> {
         // (those that are left for later: each one's place in `out`, its extension, and its row with how many it has)
         let (mut at, mut rows) = (Vec::new(), Vec::new());
         // (whoever gets the object goes by its type)
-        let lists = slean_pack::adapter::each_list(&self.of.pack, row, Ok).map_err(of_pack)?;
-        for its in lists {
-            let (n, es) = (its.name, its.list);
-            let len = self.tables.0.get(es)?.len();
+        let lists = self.m.lists.of_part(&self.of.pack, module, row);
+        for (pair, its) in lists.map_err(of_pack)? {
+            let (n, es, len) = (its.name, its.list, its.len);
             let waits = (len > 0).then(|| self.waits(n)).transpose()?;
             if let Some(what) = waits.flatten() {
                 at.push((out.len(), n));
@@ -2114,7 +2114,7 @@ impl Builder<'_> {
                 out.push(Obj::boxed(0));
             } else {
                 // (the pairs without an entry are one for all modules)
-                out.push(self.value(its.pair)?);
+                out.push(self.value(pair)?);
             }
         }
         if !rows.is_empty() {

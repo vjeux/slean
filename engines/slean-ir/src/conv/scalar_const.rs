@@ -42,6 +42,15 @@ pub fn fold(
     })
 }
 
+/// Whether [`fold`] has a literal in the place of each read of the constant `c`.
+pub fn is_a_number(
+    c: &Name,
+    constant: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    called: &dyn Fn(&Name) -> Option<Signature>,
+) -> bool {
+    constant(c).is_some_and(|d| scalar_of(&d, called).is_some())
+}
+
 fn fold_body(b: &FnBody, scalar: &dyn Fn(&Name) -> Option<u64>, changed: &mut bool) -> FnBody {
     let instrs = b
         .instrs

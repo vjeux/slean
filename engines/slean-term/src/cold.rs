@@ -171,9 +171,94 @@ impl ColdTable {
     }
 }
 
+/// So many of an overlay's expressions are one page of [`GrowingColds`].
+const PAGE: usize = 8;
+
+/// The cold fields of an overlay's expressions, which come one by one. Few expressions have any where much is worked out (GitHub #37: 4,000 of
+/// a long evaluation's 328,000), and eight bytes for each were a third of what they took. So a page of expressions takes room for its fields only
+/// once one of them has any. (No [`ColdTable`]: it's asked for each binder that an evaluation meets, and counting bits took more than the two loads
+/// here.)
+#[derive(Default)]
+pub(crate) struct GrowingColds {
+    /// Where in `held` the fields of each page are, and one more; 0 where none of its expressions has any.
+    pages: Vec<u32>,
+    held: Vec<[Cold; PAGE]>,
+    /// How many expressions there are.
+    len: usize,
+}
+
+impl GrowingColds {
+    /// The next expression has the cold fields `cold`, or none ([`Cold::default`]).
+    #[inline]
+    pub(crate) fn push(&mut self, cold: Cold) {
+        let i = self.len;
+        self.len += 1;
+        if i.is_multiple_of(PAGE) {
+            self.pages.push(0);
+        }
+        if cold == Cold::default() {
+            return;
+        }
+        if self.pages[i / PAGE] == 0 {
+            self.held.push([Cold::default(); PAGE]);
+            self.pages[i / PAGE] = self.held.len() as u32;
+        }
+        self.held[self.pages[i / PAGE] as usize - 1][i % PAGE] = cold;
+    }
+
+    /// The cold fields of expression `i`, which is there.
+    #[inline]
+    pub(crate) fn get(&self, i: usize) -> Cold {
+        match self.pages[i / PAGE] {
+            0 => Cold::default(),
+            at => self.held[at as usize - 1][i % PAGE],
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.pages.clear();
+        self.held.clear();
+        self.len = 0;
+    }
+
+    /// Gives back what there's room for past four times what `keep` expressions take. (It's empty.)
+    pub(crate) fn shrink(&mut self, keep: usize) {
+        debug_assert!(self.len == 0);
+        if self.held.capacity().max(self.pages.capacity()) > 4 * keep.div_ceil(PAGE) {
+            *self = GrowingColds::default();
+        }
+    }
+
+    /// The bytes that it holds.
+    pub(crate) fn bytes(&self) -> usize {
+        self.pages.capacity() * size_of::<u32>() + self.held.capacity() * size_of::<[Cold; PAGE]>()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR55: each expression of an overlay has the cold fields that it came with, whatever the others have, also once the table was emptied and
+    /// filled again; and where few have any it takes little.
+    #[test]
+    fn an_overlays_cold_fields_are_those_that_came() {
+        let of = |i: u32, one_in: u32| match i.wrapping_mul(2_654_435_761) >> 7 {
+            h if h.is_multiple_of(one_in) => Cold { x: i, y: i & 1 },
+            _ => Cold::default(),
+        };
+        let mut all = GrowingColds::default();
+        for (n, one_in) in [(0, 1), (1, 1), (64, 1), (65, 1), (1_000, 2), (100_000, 80)] {
+            all.clear();
+            (0..n).for_each(|i| all.push(of(i, one_in)));
+            assert!((0..n).all(|i| all.get(i as usize) == of(i, one_in)), "{n}");
+        }
+        assert!(
+            all.bytes() < 250_000,
+            "{} bytes, 800,000 with an entry each",
+            all.bytes()
+        );
+    }
 
     /// spec 014 DEC-5: the cold fields of a bulk load are found by id, and those of any range of ids are all in the list that whoever builds it gets, however
     /// the ids were published.

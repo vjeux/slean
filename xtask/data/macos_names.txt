@@ -303,6 +303,7 @@ libSystem _pthread_getspecific
 libSystem _pthread_join
 libSystem _pthread_key_create
 libSystem _pthread_key_delete
+libSystem _pthread_mach_thread_np
 libSystem _pthread_mutex_destroy
 libSystem _pthread_mutex_init
 libSystem _pthread_mutex_lock
@@ -399,6 +400,8 @@ libSystem _tan
 libSystem _tanf
 libSystem _tanh
 libSystem _tanhf
+libSystem _task_get_exception_ports
+libSystem _thread_get_exception_ports
 libSystem _thread_get_state
 libSystem _umask
 libSystem _uname
