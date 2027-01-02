@@ -755,6 +755,42 @@ mod tests {
         none
     }
 
+    /// spec 027 FR43: in caches of its own (`withFreshCache`) a computation finds nothing that was known before, and nothing that it
+    /// finds out is known after it; what was known is.
+    #[test]
+    fn fresh_caches_know_nothing_and_leave_nothing() {
+        use crate::test_ctx::with_test_checker;
+        use slean_term::{BinderInfo, LevelId, NameId, TermsMut as _};
+        with_test_checker(|chk| {
+            let t = chk.st.mk_sort(LevelId::ZERO);
+            // (the identity, applied to a variable of the question's: each is worked out)
+            let of = |chk: &mut Checker<'_, _>, i: u32| {
+                let x = chk.st.mk_bvar(0);
+                let id = chk.st.mk_lam(NameId::ANONYMOUS, t, x, BinderInfo::Default);
+                let x = chk
+                    .st
+                    .mk_fvar(slean_term::FVarId(slean_term::FOREIGN_FVAR | i));
+                (chk.st.mk_app(id, x), x)
+            };
+            let [before, inside] = [0, 1].map(|i| of(chk, i));
+            let known = |chk: &Checker<'_, _>, (e, _): (ExprId, ExprId)| {
+                let key = FactKey::reduction(chk, e);
+                let known = chk.facts.find(Asked::WhnfCore, key);
+                known.is_some()
+            };
+            assert_eq!(chk.whnf_core(before.0).unwrap(), before.1);
+            assert!(known(chk, before) && !known(chk, inside));
+            crate::with_fresh_cache(chk, |chk| {
+                assert!(chk.facts.is_empty());
+                for (e, r) in [before, inside] {
+                    assert_eq!(chk.whnf_core(e).unwrap(), r);
+                }
+                assert!(known(chk, before) && known(chk, inside));
+            });
+            assert!(known(chk, before) && !known(chk, inside));
+        });
+    }
+
     /// spec 027 FR43: each rule has its own place in the key, and what's exported and a predicate have theirs.
     #[test]
     fn each_rule_has_its_place_in_the_key() {
