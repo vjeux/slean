@@ -201,6 +201,12 @@ pub fn initializer_prefix(package: Option<&str>, phases: Phases) -> String {
     [phase_prefix(phases), "initialize_", &stem_prefix(package)].concat()
 }
 
+/// slean's own name for the runtime's function `name` (spec 010 FR25). What slean compiles calls it by this one: C code that it's linked with can have a function of Lean's name, and none has one of this by
+/// accident. Nor can anything be exported under it (`Lean.isValidCppName`).
+pub fn of_sleans_own(name: &str) -> String {
+    format!("{name}$slean")
+}
+
 /// Whether `symbol` begins as those that Lean's compiler gives a module's functions, constants and initializers do.
 pub fn is_a_modules(symbol: &str) -> bool {
     let phases = [Phases::Runtime, Phases::Comptime].map(phase_prefix);

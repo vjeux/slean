@@ -973,8 +973,6 @@ lean_obj::import! {
     fn snapshot_task_finished(stx: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_finished___redArg";
     fn snapshot_task_cancel_rec(inst: lean_obj::Obj, t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_cancelRec___redArg";
     fn to_snapshot_tree_go(s: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed";
-    fn task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
-    fn promise_result_opt(p: &lean_obj::Obj) -> lean_obj::Obj = "lean_io_promise_result_opt";
 }
 
 /// The `Snapshot` fields a structure instance in `expandEval` gets by default (`desc` is the
@@ -998,30 +996,6 @@ fn expand_eval_snapshot() -> lean_types::lean::language::basic::Snapshot {
         ),
         false,
     )
-}
-
-/// `promise.resultD default` (`IO.Promise.resultD`, macro-inline: the result task mapped with
-/// `getD`, synchronously).
-fn promise_result_d(
-    promise: &lean_types::init::system::promise::Promise<
-        lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot,
-    >,
-) -> lean_obj::Obj {
-    use lean_obj::Value;
-    let dflt =
-        crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT
-            .get()
-            .clone();
-    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt.into_obj()], 1, |c, mut args| {
-        let o = lean_types::Option::<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>::from_obj(args.remove(0));
-        match o.get() {
-            Some(v) => v.clone().into_obj(),
-            None => c[0].take(),
-        }
-    });
-    let p = promise.clone().into_obj();
-    let t = promise_result_opt(&p);
-    task_map_core(f.into_obj(), t, 0, 1, 0)
 }
 
 /// `expandEval s macros evalFns failures`: the macros of the tactic's kind in turn (the last one
@@ -1162,7 +1136,7 @@ fn expand_eval_incremental(
         stx2_q.clone(),
         crate::elab::language::basic::default_reporting_range(&stx2_q),
         cancel_tk_q,
-        lean_types::Task::from_obj(promise_result_d(&promise)),
+        slean_init::system::init::system::promise::result_d(&promise, crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_TACTIC_PARSED_SNAPSHOT_DEFAULT.get().clone()),
     );
     let new_snap = TacticParsedSnapshot::mk(
         TransformedSnap::mk(raw, transform),
@@ -1402,25 +1376,6 @@ pub fn with_restore_or_save_full<R: Clone>(
     let term_saved = TermSavedState::mk(meta_saved, elab);
     let tactic = t.get_state();
     Ok((a, TacticSavedState::mk(term_saved, tactic)))
-}
-
-/// `promise.resultD dflt` (`IO.Promise.resultD`, macro-inline: the result task mapped with
-/// `getD`, synchronously).
-pub fn promise_result_d_with<T: lean_obj::Value + Clone + 'static>(
-    promise: &lean_types::init::system::promise::Promise<T>,
-    dflt: T,
-) -> lean_obj::Obj {
-    use lean_obj::Value;
-    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt.into_obj()], 1, |c, mut args| {
-        let o = lean_types::Option::<T>::from_obj(args.remove(0));
-        match o.get() {
-            Some(v) => v.clone().into_obj(),
-            None => c[0].take(),
-        }
-    });
-    let p = promise.clone().into_obj();
-    let t = promise_result_opt(&p);
-    task_map_core(f.into_obj(), t, 0, 1, 0)
 }
 
 /// `withSaveInfoContext x` at `TacticM` (Lean/Elab/InfoTree/Main.lean): with info trees enabled,

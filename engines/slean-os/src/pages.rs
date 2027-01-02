@@ -80,6 +80,20 @@ pub fn is_sparse(at: usize, len: usize) {
     let _ = (at, len);
 }
 
+/// Splits the large page that `at` lies on, if the system has given one there. That's for whoever gives a part of it back next, and this page of the system's with it: Linux takes such a part
+/// out of what the process holds, but keeps the large page whole until memory gets short. So nobody had the memory, and the machine had it no more.
+///
+/// # Safety
+/// As for [`crate::give_back`], of the page of the system's that begins at `at`.
+pub unsafe fn split_large_page(at: usize) {
+    // (Linux splits a large page where somebody says of a part of it that it may go)
+    #[cfg(target_os = "linux")]
+    advise(at, crate::page_size(), libc::MADV_FREE);
+    // (the other two give none that nobody has asked for)
+    #[cfg(not(target_os = "linux"))]
+    let _ = at;
+}
+
 /// The `len` bytes at `at` are to lie on the large pages that the system may give: many give such only to who asks.
 pub fn on_huge_pages(at: usize, len: usize) {
     #[cfg(target_os = "linux")]
@@ -194,7 +208,7 @@ fn map(at: usize, len: usize, access: i32, how: i32, file: i32) -> Option<usize>
     (at != libc::MAP_FAILED).then_some(at as usize)
 }
 
-/// Tells the system `what` of the `len` bytes at `at`, whole pages. (By [`rest`]'s word some would lose their bytes: who may say it is written there. By the others none does.)
+/// Tells the system `what` of the `len` bytes at `at`, whole pages. (By [`rest`]'s and [`split_large_page`]'s words some would lose their bytes: who may say them is written there. By the others none does.)
 #[cfg(unix)]
 fn advise(at: usize, len: usize, what: i32) {
     // SAFETY: as above.

@@ -269,7 +269,7 @@ pub(super) unsafe fn as_the_interpreters(o: Obj) -> Option<Obj> {
         }
         match home_of(cur, a, b, &Over::Code(code, &[], get(0))).ok()? {
             Home::Here(on, _) => Some(make(on)),
-            Home::There(env, _) => Some(enter(env, false, false, None, make)),
+            Home::There(env, _) => Some(enter(env, false, false, &|| None, make)),
             Home::Library(_) => None,
         }
     }

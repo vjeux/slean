@@ -1044,6 +1044,14 @@ mod rt {
                 "slean_ir_rt_set_anew",
                 crate::numbers::set_anew as *const u8,
             ),
+            (
+                "slean_ir_rt_made_like_one",
+                crate::numbers::made_like_one as *const u8,
+            ),
+            (
+                "slean_ir_rt_counts_on_otherwise",
+                crate::numbers::counts_on_otherwise as *const u8,
+            ),
         ]
     }
 }
@@ -1999,6 +2007,8 @@ impl Jit {
             ("slean_ir_rt_asked", &[I64], &[I32]),
             ("slean_ir_rt_made_anew", &[I64], &[]),
             ("slean_ir_rt_set_anew", &[I64], &[]),
+            ("slean_ir_rt_made_like_one", &[I64], &[]),
+            ("slean_ir_rt_counts_on_otherwise", &[], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -2029,9 +2039,17 @@ impl Jit {
         exported.unwrap_or_else(|| self.env.symbol_stem(f))
     }
 
+    /// spec 010 FR25: by which name code compiled here calls the runtime's function `name`. An object asks for slean's own, since C code that it's linked with can have a function of the other. (Just in time
+    /// a function is called by its address.)
+    fn asked_for(&self, name: &str) -> Arc<str> {
+        let own = self.is_aot().then(|| abi::by_its_own_name(name));
+        own.flatten().map_or_else(|| name.into(), |(own, _)| own)
+    }
+
     /// spec 015 FR80: notes that this object calls the C function `sym` as Lean's own code means it, or, if
     /// `users`, that it is the function a declaration of the user's is exported as. One symbol is one
-    /// function in a program: an object that means both cannot say so.
+    /// function in a program: an object that means both cannot say so. (Nor for a function of the runtime, which an object asks for by another name ([`Jit::asked_for`]): what the module's C calls by the one is
+    /// the user's function in stock Lean's program, or a C compiler refuses the module.)
     fn means(&mut self, sym: &str, users: bool) {
         if !self.executable() {
             return;
@@ -2610,7 +2628,8 @@ impl Jit {
             Ok(())
         })?;
         self.hb_helper = Some((id, true));
-        Ok(self.funcs.get("lean_add_heartbeats").copied())
+        let add = self.asked_for(lean_add_heartbeats.name());
+        Ok(self.funcs.get(&*add).copied())
     }
 
     /// spec 015 FR54: an object's helper raising the interpreter error its message names
@@ -2652,7 +2671,7 @@ impl Jit {
             Ok(())
         })?;
         self.throw_helper = Some((id, true));
-        Ok(self.funcs.get("slean_ir_throw").copied())
+        Ok(self.funcs.get(interp::THROW).copied())
     }
 
     /// What a closure over the function `c` refers to in object code: a function that takes objects alone, and how many. Nothing where `c` has
@@ -3523,16 +3542,16 @@ impl Translator<'_, '_> {
     fn heartbeats_body(&mut self, n: ir::Value) {
         let mut sig = self.jit.m_ref().make_signature();
         sig.params.push(AbiParam::new(types::I64));
-        let add = match self.jit.funcs.get("lean_add_heartbeats") {
+        let name = self.jit.asked_for(lean_add_heartbeats.name());
+        let add = match self.jit.funcs.get(&*name) {
             Some(&id) => id,
             None => {
-                self.jit.means("lean_add_heartbeats", false);
                 let id = self
                     .jit
                     .m()
-                    .declare_function("lean_add_heartbeats", Linkage::Import, &sig)
-                    .unwrap_or_else(|e| interp::throw(format!("lean_add_heartbeats: {e}")));
-                self.jit.funcs.insert("lean_add_heartbeats".to_string(), id);
+                    .declare_function(&name, Linkage::Import, &sig)
+                    .unwrap_or_else(|e| interp::throw(format!("{name}: {e}")));
+                self.jit.funcs.insert(name.to_string(), id);
                 id
             }
         };
@@ -3573,16 +3592,15 @@ impl Translator<'_, '_> {
         let mut sig = self.jit.m_ref().make_signature();
         sig.params.push(AbiParam::new(types::I64));
         sig.params.push(AbiParam::new(types::I64));
-        let throw = match self.jit.funcs.get("slean_ir_throw") {
+        let throw = match self.jit.funcs.get(interp::THROW) {
             Some(&id) => id,
             None => {
-                self.jit.means("slean_ir_throw", false);
                 let id = self
                     .jit
                     .m()
-                    .declare_function("slean_ir_throw", Linkage::Import, &sig)
+                    .declare_function(interp::THROW, Linkage::Import, &sig)
                     .unwrap_or_else(|e| interp::throw(format!("slean_ir_throw: {e}")));
-                self.jit.funcs.insert("slean_ir_throw".to_string(), id);
+                self.jit.funcs.insert(interp::THROW.to_string(), id);
                 id
             }
         };
@@ -3634,6 +3652,7 @@ impl Translator<'_, '_> {
 
     fn by_name(&mut self, name: &str, params: &[ir::Type], ret: ir::Type) -> ir::FuncRef {
         self.jit.means(name, false);
+        let name = &*self.jit.asked_for(name);
         let ext = |t: ir::Type| {
             if t == types::I8 || t == types::I16 {
                 AbiParam::new(t).uext()
@@ -3968,10 +3987,54 @@ impl Translator<'_, '_> {
         }
     }
 
+    /// The same, where `prefix` is put into the first field of an object that may be taken for a generator, ([`numbers::made_like_one`]): nobody has to be asked where that's no name.
+    fn tell_of_one_like_it(&mut self, prefix: ir::Value) {
+        let [object, other, ask, on] = [(); 4].map(|()| self.b.create_block());
+        self.b.set_cold_block(ask);
+        let is_scalar = self.b.ins().band_imm_u(prefix, 1);
+        self.b.ins().brif(is_scalar, on, &[], object, &[]);
+        self.b.switch_to_block(object);
+        // (the header's second half)
+        let head = self.b.ins().load(types::I32, NOTRAP, prefix, 4);
+        let is = numbers::NAMES.map(i64::from);
+        let first = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, is[0]);
+        self.b.ins().brif(first, ask, &[], other, &[]);
+        self.b.switch_to_block(other);
+        let second = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, is[1]);
+        self.b.ins().brif(second, ask, &[], on, &[]);
+        self.b.switch_to_block(ask);
+        self.call_rt("slean_ir_rt_made_like_one", &[prefix]);
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
+    /// The same, of a number that's read of `y` and only counted on from, if `y` is a generator of one of these `kinds` ([`numbers::counts_on`]).
+    fn tell_on(&mut self, y: VarId, kinds: u8) {
+        if kinds == 0 || self.jit.is_aot() || !numbers::is_to_tell() {
+            return;
+        }
+        let o = self.get(y);
+        // (the header's second half)
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        let on = self.b.create_block();
+        for header in numbers::headers_of(kinds) {
+            let next = self.b.create_block();
+            let is = (self.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(header));
+            self.b.ins().brif(is, on, &[], next, &[]);
+            self.b.switch_to_block(next);
+        }
+        self.call_rt("slean_ir_rt_counts_on_otherwise", &[]);
+        self.b.ins().jump(on, &[]);
+        self.b.switch_to_block(on);
+    }
+
     /// The same, of a read of field `i` of `y`, which gives `x`; the one behind the last is for what it has beside objects.
     fn tell_look(&mut self, x: VarId, i: u32, y: VarId) {
         let known = self.facts.ctors.get(&y).and_then(|known| known.1);
         let how = self.reads.how(x);
+        if let Some(kinds) = self.reads.counts.on.get(&x).copied() {
+            return self.tell_on(y, kinds);
+        }
         let tells_of_maps = self.tells_of(y);
         let forms: Vec<(u32, numbers::Of, Vec<abi::Held>)> = numbers::of_a_map(i)
             .filter(|(_, of, _)| match of {
@@ -3979,12 +4042,10 @@ impl Translator<'_, '_> {
                 numbers::Of::Generator => self.how_it_tells().tells_of_generators(),
             })
             .collect();
-        // (what's only moved, or let go of, is nothing that anybody sees)
+        // (what's let go of is nothing that anybody sees)
         if forms.is_empty()
             || known.is_some_and(|(_, is_of_a_map)| !is_of_a_map)
             || how == Read::LetGo
-            || self.reads.moved(x) != 0
-            || self.reads.counts.on.contains(&x)
         {
             return;
         }
@@ -4219,6 +4280,14 @@ impl Translator<'_, '_> {
                         let prefix = self.arg(prefix);
                         self.call_rt("slean_ir_rt_made_anew", &[prefix]);
                     }
+                    if let Expr::Ctor(i, ys) | Expr::Reuse(_, i, _, ys) = e
+                        && let Some(prefix) = numbers::like_one(i, ys)
+                        && !self.jit.is_aot()
+                        && numbers::is_to_tell()
+                    {
+                        let prefix = self.arg(prefix);
+                        self.tell_of_one_like_it(prefix);
+                    }
                     if let Expr::Proj(_, y) = e
                         && k >= told
                     {
@@ -4325,11 +4394,15 @@ impl Translator<'_, '_> {
                 }
                 Instr::Set(x, i, y) => {
                     let o = self.get(*x);
-                    let counts = y.var().is_some_and(|y| self.reads.counts.on.contains(&y));
+                    let on = &self.reads.counts.on;
+                    let counts = y.var().is_some_and(|y| on.contains_key(&y));
                     if !counts && self.makes_anew() {
                         self.call_rt("slean_ir_rt_set_anew", &[o]);
                     }
                     let v = self.arg(y);
+                    if *i == 0 && y.var().is_some() && !self.jit.is_aot() && numbers::is_to_tell() {
+                        self.tell_of_one_like_it(v);
+                    }
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i) as i32);
                 }
                 Instr::SetTag(x, c) => {

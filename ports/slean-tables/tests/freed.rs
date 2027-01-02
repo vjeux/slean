@@ -3,7 +3,7 @@
 
 mod files;
 
-use files::{all_is_freed, entries, holders, tree_of};
+use files::{ends, entries, holders, tree_of};
 use lean_obj::Obj;
 use lean_obj::session::Session;
 use slean_base::sync::Arc;
@@ -24,15 +24,13 @@ fn in_a_session(n: usize) -> (Obj, Arc<Session>) {
 fn a_table_is_forgotten_once_a_region_was_freed() {
     let (tree, s) = in_a_session(1);
     assert_eq!(holders(&tree), 2, "ours, and the table's");
-    drop(s);
-    all_is_freed();
+    ends(s);
     assert_eq!(holders(&tree), 1, "released");
 
     let (tree, s) = in_a_session(2);
     assert_eq!(holders(&tree), 2);
     note_freed();
-    drop(s);
-    all_is_freed();
+    ends(s);
     assert_eq!(holders(&tree), 2, "read after a free");
 
     let s = Session::new();

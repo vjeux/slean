@@ -527,6 +527,27 @@ impl<'a> Values<'a> {
         self.len == 0
     }
 
+    /// Whether each is an object that only says what it is from the start: a constructor's, an array or a number. (A scalar array may be given to the system, which reads
+    /// it without the process's leave, and a thunk or a task is one of the runtime's.)
+    pub fn are_plain(&self) -> bool {
+        let is_plain =
+            |kind| matches!(kind, value_kind::CTOR | value_kind::ARRAY | value_kind::NAT);
+        self.form.value_kinds().all(is_plain)
+    }
+
+    /// How many bytes the objects of the values before value `id` take, one behind the other; of the one after the last, all of them. (Only the value's own piece is
+    /// read for it.)
+    #[inline]
+    pub fn begins(&self, id: u32) -> Result<usize, Error> {
+        Ok(8 * self.form.value_begins(id)?)
+    }
+
+    /// Which value's object has the byte `off` of these, and where that one begins. `None`: all of them end before it.
+    pub fn at(&self, off: usize) -> Result<Option<(u32, usize)>, Error> {
+        let its = self.form.value_at(off / 8)?;
+        Ok(its.map(|(id, words)| (id, 8 * words)))
+    }
+
     /// Row `id`.
     #[inline]
     pub fn get(&self, id: u32) -> Result<ValueView<'a>, Error> {
@@ -555,6 +576,10 @@ impl<'a> Values<'a> {
         if kind == value_kind::SARRAY
             && !(is_an_element(tag) && scalars.len().is_multiple_of(tag.into()))
         {
+            return Err(shape());
+        }
+        // A number refers to nothing.
+        if kind == value_kind::NAT && n > 0 {
             return Err(shape());
         }
         // A thunk or a finished task, which is its value. No other object is data.
@@ -601,8 +626,23 @@ impl<'a> ValueView<'a> {
 
     /// Every reference, checked.
     pub fn fields(&self) -> impl Iterator<Item = Result<Ref, Error>> + '_ {
-        let mut one_by_one = self.refs.one_by_one();
-        (0..self.len()).map(move |_| {
+        self.fields_from(0)
+    }
+
+    /// How many bytes its object takes, as Lean makes it.
+    pub fn object_length(&self) -> usize {
+        8 * layout::value::object_words(self.kind, self.len(), self.scalars.len())
+    }
+
+    /// Whether one of its references can be to a string.
+    pub fn may_have_strings(&self) -> bool {
+        self.refs.may_be(layout::value::STR)
+    }
+
+    /// The references from number `from` on, which is no more than there are, checked.
+    pub fn fields_from(&self, from: usize) -> impl Iterator<Item = Result<Ref, Error>> + '_ {
+        let mut one_by_one = self.refs.one_by_one_from(from);
+        (from..self.len()).map(move |_| {
             let (table, id) = (SectionKind::Value, u64::from(self.id));
             self.earlier(
                 one_by_one

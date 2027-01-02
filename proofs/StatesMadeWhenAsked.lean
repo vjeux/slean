@@ -9,6 +9,8 @@ file proves that no program can tell.
   makes everything at once.
 * `stays`: a place that's made is never changed again. So Lean's code, which was given a state once, finds the same in it whenever it reads on, and nobody has to be told of that.
 * `same_with_one_look`: whoever goes through all of a state's places once, and remembers that, gives what he gives who goes through them each time.
+* `same_without_making`: whoever answers a question by the entries alone, and makes nothing, gives what he gives who makes the place first, as long as what he says is what's there once it's made. So a file that asks for
+  three copies of functions makes no table of 34,000.
 * `Controls`: Lean's code that's given a state nobody has made, and slean's own that looks where nothing is yet, find something else; so does everybody where the function goes by more than the
   entries, or where the entries are others by the time that it's called; or who remembers an array that's another one by now.
 
@@ -21,7 +23,8 @@ is any order of all their steps.
 * `imports`: an import lays the entries at new places, one for each module (`exportedAxiomsExt`) or one for all (`specCacheExt`).
 * `adds`: slean's own function puts an entry into a state. It looks at what's new there alone: a map in its second stage has a table of its own for that, and `exportedAxiomsExt`'s function gives the
   state back as it was. So nothing is made for it, and the state that it gives has the same places.
-* `asks`: slean's own function looks for one thing: in what's new, and then at the one place where it would be, which it makes first.
+* `asks`: slean's own function looks for one thing: in what's new, and then at the one place where it would be, which it makes first. Or it makes nothing, where the entries alone say it (`World.stepAlone`): what the table of
+  copies has for a key is said so, and it's what Lean's table has (`a_copy_is_leans` of `proofs/CopiesByTheirKeys.lean`).
 * `gives`: Lean's code gets a state, by whichever way (the table below), and all of its places are made first. It gives anything, and a state of its own: of places that it was given, and of things
   that it has made.
 * `makes`: somebody makes a place for another reason: native code comes, or a field of an environment is read that has all states in it.
@@ -31,8 +34,9 @@ is any order of all their steps.
 * **The function goes by the entries alone** (`f`), whenever and wherever it's called: that of `specCacheExt` puts one entry after the other into an empty map, that of `exportedAxiomsExt` gives them
   back. Which extension may wait is said by the function that Lean registers, by that very one (`hands_on`), and not by a name: a program that puts another function into the list gets it called at
   the import, with entries that are there. The entries' heartbeats aren't counted, as at the import (`outside_heartbeats`, `make`).
-* **The entries are those that the import found** (`Cell.waits`): they're read of the pack that it had open then, which is kept until they're there. Where a module's lie in an `.olean` file, the table
-  is made at once (`are_of_packs`): a program can free such a file's region and write over it.
+* **The entries are those that the import found** (`Cell.waits`): they're read of the pack that it had open then, which is kept until they're there. Where a module's lie in an `.olean` file, a program can free that
+  region and write over the file (`are_of_packs` says so of a table): what such a table is made of is there until then, and a table that waits is made before the region goes (`before_a_free`). One that nobody has any
+  more is let go of there, so that nothing reads in the region later. (Who has an environment after he has freed its regions reads what's gone in stock Lean, too.)
 * **Whoever gets a state is one of these.** Lean's code gets one from the functions in the table below, which are all that there are in `Lean.Environment` and `Lean.EnvExtension`; from the environment's
   own arrays, of whose reads slean is told (spec 043 FR20), which is also the way of the private `getStateImpl` and `modifyStateImpl`: they take such an array; or from native code, before which
   everything is made. Whether a function is slean's own is asked of it and of all that it holds
@@ -48,12 +52,16 @@ is any order of all their steps.
 | `imports`, where it may not: its entries are built, and the function is called | `ports/slean-lean/src/env/env_extension.rs` `imported_state` | `04b524ae` |
 | `f` of `exportedAxiomsExt`; `adds`, there | `ports/slean-lean/src/env/collect_axioms.rs` `init_fn_exported_axioms_ext` | `27adcbc9` |
 | the same: a file's own entry changes nothing | `ports/slean-lean/src/env/collect_axioms.rs` `eae_add_entry_l` | `70e17224` |
-| `f` of `specCacheExt`; `adds`, there | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `init_fn_spec_cache_ext` | `725ce755` |
-| `f`, called later | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::make` | `d83ca20c` |
-| the same | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `made_of` | `290022d2` |
-| `imports`: `Cell.waits`, for a module's entries | `ports/slean-lean/src/env/pack_read.rs` `defer` | `9e0fb824` |
-| `imports`: `Cell.waits`, for the table of all, or `makes` at once | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `Imported::state` | `cea9e469` |
-| the same: where it can wait | `ports/slean-lean/src/env/pack_read.rs` `are_of_packs` | `d9992072` |
+| `f` of `specCacheExt`; `adds`, there | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `init_fn_spec_cache_ext` | `a53aef57` |
+| the same: one entry | `ports/slean-tables/src/copies.rs` `add_entry` | `b7549f0d` |
+| `f`, called later | `ports/slean-tables/src/copies.rs` `Imported::make` | `7d4d2e72` |
+| the same: it's Lean's table (`the_table_is_leans` of `proofs/CopiesByTheirKeys.lean`) | `ports/slean-tables/src/copies.rs` `Imported::table` | `3c51b791` |
+| `imports`: `Cell.waits`, for a module's entries | `ports/slean-lean/src/env/pack_read.rs` `defer` | `811911bf` |
+| `imports`: `Cell.waits`, for the table of all | `ports/slean-tables/src/copies.rs` `state` | `aa004689` |
+| the same: of these entries | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `spec_cache_ext_startup::imported` | `20a9279b` |
+| the same: whether a program can free some of them | `ports/slean-lean/src/env/pack_read.rs` `are_of_packs` | `d9992072` |
+| `makes`: before it does | `engines/lean-obj/src/later.rs` `before_a_free` | `2a57976e` |
+| the same: who says that it's about to | `engines/slean-rt/src/containers/regions.rs` `note_freed` | `27ef55a6` |
 | the same: a place that says nothing yet | `engines/lean-obj/src/later.rs` `later` | `a364361a` |
 | `Cell.make`, of a module's entries | `ports/slean-lean/src/env/pack_read.rs` `Deferred::build` | `1d09bc27` |
 | the same: of many modules', on threads | `ports/slean-lean/src/env/pack_read.rs` `build_many` | `20d26f3f` |
@@ -62,6 +70,8 @@ is any order of all their steps.
 | the same: what it's worth | `engines/lean-obj/src/later.rs` `fill` | `1a4a4149` |
 | `asks`: one constant's axioms | `ports/slean-lean/src/env/collect_axioms.rs` `exported_find_q` | `709505c4` |
 | `asks`: a copy of a function | `ports/slean-lean/src/compiler/lcnf/specialize.rs` `find_spec_cache_q` | `49139a41` |
+| `World.stepAlone`: by the entries alone; where these say nothing the place is made | `ports/slean-tables/src/copies.rs` `Imported::find` | `1fa03b63` |
+| the same: who asks the one and then the other | `engines/slean-rt/src/containers/hash_map.rs` `find_entry_with` | `8985df8c` |
 | `gives`: `PersistentEnvExtension.getState` | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `ae7118c0` |
 | `gives`: `SimplePersistentEnvExtension.getState` | `ports/slean-lean/src/env/env_extension.rs` `simple_get_state` | `ad8394cc` |
 | `gives`: `PersistentEnvExtension.modifyState` | `ports/slean-lean/src/env/environment.rs` `pems_lam_0` | `8a631c39` |
@@ -623,6 +633,86 @@ theorem same_with_one_look (f : E → S) (nothing : S) (steps : List (Bool × St
     simp only [World.runOnce, World.run, List.map_cons, this.1]
     rw [ih _ _ (goes_step f nothing true k s).2 this.2]
 
+/-! ## Nothing need be made for one question -/
+
+/-- What's made on the way changes nothing of what anything is worth. -/
+theorem same_makeAll (f : E → S) (ps : List Nat) : ∀ w : World E S N, Same f w (w.makeAll f ps) := by
+  induction ps with
+  | nil => exact .refl f
+  | cons p ps ih =>
+    intro w
+    have one : Same f w (w.make f p) := by
+      refine ⟨rfl, rfl, fun q => ?_⟩
+      simp only [World.make]
+      split <;> simp [Function.comp_def, Cell.make, Cell.value]
+    have := ih (w.make f p)
+    exact ⟨one.1.trans this.1, one.2.1.trans this.2.1, fun q => (one.2.2 q).trans (this.2.2 q)⟩
+
+/-- A step of somebody who can answer a question by the entries alone (`alone`), where nothing is made of them yet: he makes nothing. -/
+def World.stepAlone (f : E → S) (nothing : S) (w : World E S N) (alone : Option (E → V)) (s : Step E S N V) : World E S N × Option V :=
+  match s, alone with
+  | .asks i k first there, some alone =>
+    match w.has[i]? with
+    | none => (w, none)
+    | some s =>
+      match first s.new with
+      | some v => (w, some v)
+      | none =>
+        match (s.places[k]?).bind w.cells with
+        | some (.waits es) => (w, some (alone es))
+        | some (.made x) => (w, some (there (some x)))
+        | none => (w, some (there none))
+  | s, _ => w.step f nothing false true s
+
+def World.runAlone (f : E → S) (nothing : S) (w : World E S N) : List (Option (E → V) × Step E S N V) → List (Option V)
+  | [] => []
+  | (alone, s) :: rest => let its := w.stepAlone f nothing alone s; its.2 :: its.1.runAlone f nothing rest
+
+/-- What he says by the entries is what he'd say of what's made of them. -/
+def SaysRight (f : E → S) : Option (E → V) × Step E S N V → Prop
+  | (some alone, .asks _ _ _ there) => ∀ es, alone es = there (some (f es))
+  | _ => True
+
+theorem Same.stepAlone {f : E → S} {nothing : S} {w u : World E S N} (h : Same f w u) (alone : Option (E → V)) (s : Step E S N V) (right : SaysRight f (alone, s)) :
+    Same f (w.stepAlone f nothing alone s).1 (u.step f nothing false true s).1 ∧ (w.stepAlone f nothing alone s).2 = (u.step f nothing false true s).2 := by
+  match s, alone with
+  | .imports .., _ | .adds .., _ | .gives .., _ | .makes .., _ | .asks .., none => exact h.step _ false false
+  | .asks i k first there, some alone =>
+    simp only [World.stepAlone, World.step, h.2.1]
+    split
+    · exact ⟨h, rfl⟩
+    · next s _ =>
+      split
+      · exact ⟨h, rfl⟩
+      · have world : Same f w (u.makeAll f (s.places[k]?).toList) := by
+          have := same_makeAll f (s.places[k]?).toList u
+          exact ⟨h.1.trans this.1, h.2.1.trans this.2.1, fun q => (h.2.2 q).trans (this.2.2 q)⟩
+        -- (what's there once it's made)
+        have finds : ((u.makeAll f (s.places[k]?).toList).look nothing (s.places[k]?).toList).head?.join = ((s.places[k]?).bind w.cells).map (·.value f) := by
+          cases at_ : s.places[k]? with
+          | none => rfl
+          | some p =>
+            have := made_at f nothing [p] u p (.inl (.head _))
+            simp only [Option.toList_some, World.look, List.map_cons, List.map_nil, List.head?_cons, Option.join_some, Option.bind_some, this]
+            exact (h.2.2 p).symm
+        simp only [ite_true, finds]
+        split
+        · next es is => exact ⟨world, by simp only [is, Option.map_some, Cell.value]; exact congrArg some (right es)⟩
+        · next x is => exact ⟨world, by simp only [is, Option.map_some, Cell.value]⟩
+        · next is => exact ⟨world, by simp only [is, Option.map_none]⟩
+
+/-- **Theorem.** Who answers questions by the entries alone is given the same by everybody, and gives the same, as who makes each place first. -/
+theorem same_without_making (f : E → S) (nothing : S) (steps : List (Option (E → V) × Step E S N V)) (right : ∀ s ∈ steps, SaysRight f s) :
+    World.empty.runAlone f nothing steps = World.empty.run f nothing false true (steps.map (·.2)) := by
+  suffices ∀ w u : World E S N, Same f w u → w.runAlone f nothing steps = u.run f nothing false true (steps.map (·.2)) from this _ _ (.refl f _)
+  induction steps with
+  | nil => exact fun _ _ _ => rfl
+  | cons one steps ih =>
+    intro w u h
+    obtain ⟨alone, s⟩ := one
+    have := h.stepAlone (nothing := nothing) alone s (right _ (.head _))
+    simp only [World.runAlone, World.run, List.map_cons, this.2, ih (fun s m => right s (.tail _ m)) _ _ this.1]
+
 /-! ## Controls: what would be wrong -/
 
 namespace Controls
@@ -648,11 +738,16 @@ example : ∃ (file : Nat → List Nat) (f : List Nat → Nat), f (file 0) ≠ f
 example : (World.empty (E := List Nat) (S := Nat) (N := Unit)).runOnce List.length 0 [[0, 1]] [(false, .imports two ()), (false, .gives 0 (fun _ its => its) fun _ _ => ((), []))] ≠
     World.empty.run List.length 0 false true [.imports two (), .gives 0 (fun _ its => its) fun _ _ => ((), [])] := by decide
 
+/-- An answer by the entries that isn't what the table has: the first one of two copies with one key, where Lean's `insert` leaves the last one. -/
+example : (World.empty (E := List Nat) (S := Option Nat) (N := Unit)).runAlone List.getLast? none [(none, .imports [[5, 6]] ()), (some List.head?, .asks 0 0 (fun _ => none) Option.join)] ≠
+    World.empty.run List.getLast? none false true [.imports [[5, 6]] (), .asks 0 0 (fun _ => none) Option.join] := by decide
+
 end Controls
 
 #print axioms same_as_made_at_once
 #print axioms stays
 #print axioms whole_at_first
 #print axioms same_with_one_look
+#print axioms same_without_making
 
 end StatesMadeWhenAsked

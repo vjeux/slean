@@ -163,8 +163,11 @@ fn run(row: u32, piece: u32, shift: u8) -> Vec<u8> {
 /// spec 017 FR53, FR74: a module's file that somebody has changed can have a value with parts that no value of its kind has, or of a kind that there isn't. Whoever makes a library of it and
 /// of others gets an error, or a library in which the others say what they did. (Until Dec 29, 2026 the library was made, and the values of other modules that lay in one piece with that
 /// one were damaged, too.)
+///
+/// spec 017 FR72: a value of another kind has an object of another size. Where the front says what it said before, all values of the piece are errors: an object would lie on another one's place.
 #[test]
 fn a_value_with_parts_that_its_kind_has_none_of() {
+    use slean_pack::form::changed::Apart;
     use slean_pack::format::value_kind::{ARRAY, CTOR, NAT, SARRAY};
     let (its, other) = (module_file("Init.Coe"), module_pack("Init.Data.Cast"));
     let files = |pack: &Pack, module| {
@@ -172,21 +175,38 @@ fn a_value_with_parts_that_its_kind_has_none_of() {
         all.map(|all| all.into_iter().map(|(_, bytes)| bytes).collect::<Vec<_>>())
     };
     let right = files(&other, 0).unwrap();
-    let (from, n) = array(&its, layout::Array::Shapes, layout::Table::Value);
-    let (mut made, mut refused) = (0, 0);
+    let mut its = Apart::of(&its).unwrap();
+    let whole = its.clone();
+    its.values_begin_again().unwrap();
+    assert!(its == whole, "what was written");
+    let n = its.shapes().unwrap().len() / layout::value::SHAPE_ROW;
+    let (mut made, mut refused, mut overlap) = (0, 0, 0);
     for i in 0..n {
-        let at = from + i * layout::value::SHAPE_ROW;
-        let was = its[at];
+        let at = i * layout::value::SHAPE_ROW;
+        let shape = &its.shapes().unwrap()[at..];
+        let was = shape[0];
         // (its references are the row's third and fourth byte)
-        let has_parts = its[at + 2..at + 4] != [0, 0];
+        let has_parts = shape[2..4] != [0, 0];
         for kind in [CTOR, ARRAY, SARRAY, NAT, 77]
             .into_iter()
             .filter(|kind| *kind != was && has_parts)
         {
             let mut changed = its.clone();
-            changed[at] = kind;
-            seal(&mut changed);
-            let changed = Pack::of_bytes(changed).unwrap();
+            changed.shapes().unwrap()[at] = kind;
+            if (kind == CTOR) != (was == CTOR) {
+                let pack = Pack::of_bytes(changed.file()).unwrap();
+                let values = pack.values().unwrap();
+                assert!((0..values.len()).any(|v| values.get(v).is_err()));
+                assert!(merge::package(&[&pack, &other]).is_err());
+                overlap += 1;
+            }
+            changed.values_begin_again().unwrap();
+            let changed = Pack::of_bytes(changed.file()).unwrap();
+            if kind == NAT {
+                let values = changed.values().unwrap();
+                let wrong = (0..values.len()).any(|v| values.get(v).is_err());
+                assert!(wrong, "a number that refers to something");
+            }
             match merge::package(&[&changed, &other]) {
                 Err(_) => refused += 1,
                 Ok(library) => {
@@ -205,7 +225,8 @@ fn a_value_with_parts_that_its_kind_has_none_of() {
             }
         }
     }
-    assert!(made > 5 && refused > 50, "{made} made, {refused} refused");
+    let what = format!("{made} made, {refused} refused, {overlap} with objects that overlap");
+    assert!(made > 5 && refused > 50 && overlap > 50, "{what}");
 }
 
 /// What a file says once it's opened, or the error; a panic says so.
@@ -647,6 +668,8 @@ fn references_that_end_behind_their_piece() {
     for many in 1..40u8 {
         for there in 0..=many.min(20) {
             let piece = [vec![0u8; 8], vec![0, many], vec![0; there.into()]].concat();
+            // (an array's object: three words, and one for each reference)
+            let begins = [0u32, 3 + u32::from(many)].map(u32::to_le_bytes).concat();
             let file = small(
                 &[
                     (
@@ -656,6 +679,7 @@ fn references_that_end_behind_their_piece() {
                         [run(0, 0, 0), run(1, 1, 0)].concat(),
                     ),
                     (Array::Shapes as u8, Table::Value as u8, 1, shape.clone()),
+                    (Array::Begins as u8, Table::Value as u8, 2, begins),
                 ],
                 &[piece],
             );
@@ -675,6 +699,103 @@ fn references_that_end_behind_their_piece() {
                 "{many} references, {there} bytes for them: {is:?}"
             );
         }
+    }
+}
+/// spec 017 FR83: whoever makes a page asks for a value's references from the first one on that lies there, and where its scalars alone do, for those behind the last one. Each time they're the
+/// same ones, however many the piece has before them and whether any come behind them.
+#[test]
+fn references_from_any_one_on() {
+    use slean_pack::format::{Ref, value_kind};
+    // (a number of each length among them: none, a byte, two, far)
+    let refs = |n: u32, row: u32| {
+        (0..n).map(move |k| Ref::Scalar([u64::from(row), 5, 300, 1 << 40][k as usize % 4]))
+    };
+    let mut asked = 0;
+    for rows in 1..=49u32 {
+        let value = |row: u32| {
+            let scalars = [row.to_le_bytes(), [7; 4]].concat();
+            (value_kind::CTOR, 0, refs(row % 37, row).collect(), scalars)
+        };
+        let by_hand = slean_pack::form::changed::ByHand {
+            values: (0..rows).map(value).collect(),
+            ..Default::default()
+        };
+        let (file, ()) = by_hand.file(|_| ()).unwrap();
+        let pack = Pack::of_bytes(file).unwrap();
+        let values = pack.values().unwrap();
+        for row in 0..rows {
+            let value = values.get(row).unwrap();
+            let all: Vec<Ref> = value.fields().map(Result::unwrap).collect();
+            assert!(all.iter().copied().eq(refs(row % 37, row)));
+            for from in 0..=all.len() {
+                let its = value.fields_from(from).map(Result::unwrap);
+                assert!(
+                    its.eq(all[from..].iter().copied()),
+                    "{row} of {rows}, from {from} on"
+                );
+                asked += 1;
+            }
+        }
+    }
+    assert!(asked > 10_000, "{asked}");
+}
+/// Whoever seals a file again whose value says that it has 2^64 - 1 references, or that it has one of 2^64 - 1 shapes, makes no room for them: the front is sealed as it is.
+#[test]
+fn a_file_sealed_again_that_says_large_counts() {
+    use layout::{Array, Table};
+    let shape = |refs: u16| {
+        let its = [
+            vec![slean_pack::format::value_kind::ARRAY, 0],
+            refs.to_le_bytes().to_vec(),
+        ];
+        [its.concat(), vec![0, 0, layout::value::ALL, 0], vec![0; 16]].concat()
+    };
+    let most = [vec![0xFF; 9], vec![1]].concat();
+    let pieces = [
+        // (no far number; the first shape; how many references: given)
+        (
+            shape(u16::MAX),
+            [vec![0u8; 8], vec![0], most.clone()].concat(),
+        ),
+        // (a shape that's said behind the rows)
+        (
+            shape(1),
+            [vec![0u8; 8], vec![layout::value::RARE], most.clone()].concat(),
+        ),
+        // (so many far numbers of the first kind)
+        (shape(1), [most, vec![0; 20]].concat()),
+    ];
+    for (shape, piece) in pieces {
+        let file = small(
+            &[
+                (
+                    Array::Runs as u8,
+                    Table::Value as u8,
+                    2,
+                    [run(0, 0, 0), run(1, 1, 0)].concat(),
+                ),
+                (Array::Shapes as u8, Table::Value as u8, 1, shape),
+                (
+                    Array::Begins as u8,
+                    Table::Value as u8,
+                    2,
+                    [0u32, 3].map(u32::to_le_bytes).concat(),
+                ),
+            ],
+            &[piece],
+        );
+        assert!(
+            slean_pack::form::changed::sealed_again(file.clone()) == file,
+            "nothing is another there"
+        );
+        let is = says("counts", &file, |pack| {
+            pack.values()
+                .unwrap()
+                .get(0)
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        });
+        assert!(is.clone().and_then(|is| is).is_err(), "{is:?}");
     }
 }
 /// Runs that all name the same pieces: the file is refused about as fast as it's read.
@@ -829,6 +950,11 @@ fn everything(pack: &std::sync::Arc<Pack>) -> (usize, usize) {
                 one(f.is_ok());
             }
             one(v.field(all.len()).is_err());
+            // (from any one on they're the same ones, and from behind the last one none)
+            for from in [all.len() / 2, all.len() / 16 * 16, all.len()] {
+                let its = v.fields_from(from).map(|f| f.map_err(|e| e.to_string()));
+                assert!(its.eq(all[from..].iter().cloned()), "from {from} on");
+            }
         }
     }
     // (what's below each value, for the numbers that some names there have: each row is gone through once)

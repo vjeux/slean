@@ -677,6 +677,15 @@ fn splice(
         }
         _ => fast::conflict_of_part(r, changed, |read| is_noted(at, read)),
     };
+    // (linters that run again go on with the numbers that they had)
+    let shows_numbers = |r: &Recording| {
+        let its = [
+            (Read::FreshIdBase, changed.numbers.fresh),
+            (Read::AuxNames, changed.numbers.aux),
+        ];
+        its.iter()
+            .any(|(of, moved)| *moved && r.reads.iter().any(|(read, _)| read == of))
+    };
     let looked = rl::Looked {
         moved: changed.moved,
         silent: a.lsp.is_some(),
@@ -693,7 +702,7 @@ fn splice(
         // (these look at what it made then, with the numbers that it had, and go on from there)
         if let Some((l, why)) = &lint
             && (l.in_its_cells
-                || changed.numbers.fresh && l.rec.shows_a_number()
+                || shows_numbers(&l.rec)
                 || before_linters(&oc.state_after(at), &*l.from).is_none())
         {
             return Err(format!("{why}, its linters did"));

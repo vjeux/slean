@@ -355,11 +355,6 @@ impl Read {
 }
 
 impl Recording {
-    /// spec 043 FR38: whether the number of one of the command's fresh names showed.
-    pub fn shows_a_number(&self) -> bool {
-        self.reads.iter().any(|(r, _)| *r == Read::FreshIdBase)
-    }
-
     /// spec 043 FR4: the recording as bytes, which [`Recording::decode`] reads back (a run with
     /// `--incr-save` stores every command's beside its snapshot): each list's length (`u32`,
     /// little-endian), then its items, reads and writes as [`Read::key_bytes`] writes them,

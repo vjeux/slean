@@ -18,6 +18,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod copies;
 mod kinds;
 pub mod parsers;
 pub mod simp;

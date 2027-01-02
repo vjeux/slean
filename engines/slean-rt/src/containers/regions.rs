@@ -29,7 +29,7 @@ pub fn note_freed() {
         release();
     }
     slean_rt_core::task::run_idle_hooks();
-    lean_obj::later::let_go();
+    lean_obj::later::before_a_free();
     slean_base::session_cache::start_over();
     slean_base::regions::count_freed();
 }

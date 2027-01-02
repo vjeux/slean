@@ -18,6 +18,7 @@ structure Content.Fits (s : Content) (makers : Nat) : Prop where
   exprs : ∀ (i : Nat) (e : Expr), s.exprs[i]? = some e → e.Fits i
   values : ∀ (i : Nat) (v : Value), s.values[i]? = some v → ∀ x ∈ v.refs, x.Fits i
   shapes : ∀ v ∈ s.values, shapeOf v ∈ s.shapes
+  words : (s.values.map Value.words).sum < 2 ^ 32
   few : s.shapes.length ≤ 2 ^ 32
   consts : ∀ c ∈ s.consts, c.Fits
   parts : ∀ p ∈ s.parts, p.Fits makers s.modules
@@ -131,6 +132,7 @@ def Content.sizes (s : Content) (all : List Piece) : List Nat := all.map fun p =
 def Content.before (s : Content) (t r : Nat) : Nat := match kindOf t with
   | .texts => ((s.texts t).take r).flatten.length
   | .lists => ((s.lists t).take r).flatten.length
+  | .values => ((s.values.take r).map Value.words).sum
   | _ => 0
 
 /-- The front of a file with these pieces, as its reader has it, and what each piece says: `behind` are the 16 bytes behind each. (That these are what's read of the disk: `Disk.lean`.) -/
@@ -284,6 +286,7 @@ theorem written_rows_are_read {s : Content} {all : List Piece} {makers : Nat} {b
   have before : ∀ r, s.before t r = match kindOf t with
       | .texts => ((s.texts t).take r).flatten.length
       | .lists => ((s.lists t).take r).flatten.length
+      | .values => ((s.values.take r).map Value.words).sum
       | _ => 0 := fun _ => rfl
   cases hk : kindOf t with
   | names =>
@@ -359,17 +362,32 @@ theorem written_rows_are_read {s : Content} {all : List Piece} {makers : Nat} {b
     simp only [ok_then]
     rw [this]; rfl
   | values =>
-    simp only [hk] at h g7 g8 count ⊢
+    simp only [hk] at h g7 g8 count before ⊢
     obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨o1, o2, o3⟩ := own count
+    have t8 : t = 8 := by unfold kindOf at hk; split at hk <;> simp_all
+    have cut2 : s.values.take (a.first + a.rows) = s.values.take a.first ++ between s.values a.first (a.first + a.rows) := by rw [between, Nat.add_sub_cancel_left, List.take_add]
+    have sum2 : ((s.values.take (a.first + a.rows)).map Value.words).sum = ((s.values.take a.first).map Value.words).sum + ((between s.values a.first (a.first + a.rows)).map Value.words).sum := by rw [cut2, List.map_append, List.sum_append]
+    have small : ((between s.values a.first (a.first + a.rows)).map Value.words).sum < 2 ^ 32 := by
+      have := sum_take_map_le s.values Value.words (a.first + a.rows)
+      have := fits.words
+      omega
+    have i1 : (s.opened all makers behind).its t a.ordinal = ok (some ((between s.values a.first (a.first + a.rows)).map Value.words).sum) := by
+      unfold Opened.its
+      rw [ite_eq_left (.inr (.inr t8)), idx_is b2, idx_is b1]
+      simp only [ok_then]
+      rw [before, before, sum2, sub_is (Nat.le_add_right _ _)]
+      simp only [ok_then, Nat.add_sub_cancel_left]
     obtain ⟨size, e1, k⟩ := values_are_read (from_ := a.first) (shapes := s.shapes) sp (fun i m hm => ⟨fits.values _ _ (by rw [← o2 i (by have := (List.getElem?_eq_some_iff.mp hm).1; omega)]; exact hm), whole m (mem_between (List.mem_of_getElem? hm))⟩) (fun v hv => fits.shapes v (mem_between hv)) fits.few (by omega) (by omega)
-      (g9 hk) g7
+      (g9 hk) g7 small
     rw [o1] at e1 k
     obtain ⟨w, e2, r⟩ := k (j.words size) rfl
     obtain ⟨f, r1, r2, r3, -, r5, -, r7⟩ := r a.place x (by rw [o3]; exact hx)
     rw [g3] at r7
+    rw [i1]
+    simp only [ok_then, of_some]
     show (do
-      let w ← valueWork _ a.rows s.shapes (j.words (← valueSize _ a.rows))
+      let w ← valueWork _ a.rows s.shapes _ (j.words (← valueSize _ a.rows))
       let r ← valueRow _ s.shapes w a.place
       ok (Row.value r.shape.kind r.shape.tag r.scalars (← earlierAll id (← refsAll _ w r id)))) = _
     rw [e1]

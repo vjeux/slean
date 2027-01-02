@@ -15,6 +15,8 @@ with another one (`worlds` compares all that whole). A module that the run loade
 that no address is another object's later: once a region is released, everything kept is forgotten, and what an answer was found with stays until
 then (`ByAddr`, spec 003 FR17).
 
+**Files that begin with one import** (spec 033 FR2). What one of them has found is there for the others, so long as it's a code: `each_file_is_told_its_own`. Control: that a name has no code may not be there for all, since it can be one file's own.
+
 **Ahead of the import.** At its end an import evaluates what the entries of `syntax`, `macro` and `elab` declarations name, and runs what `initialize` declarations name. Threads that have nothing else to do
 look for the code of all that from the moment on that the import has its entries, through what each body names, and read these bodies. `ahead_changes_nothing`: whatever they look for, however far they get and
 whatever other files do meanwhile, the import is told what it would find alone, one name after the other, and ends with the error with which it would end alone, if a file that it needs can't be read. Two controls:
@@ -39,15 +41,19 @@ What that takes from the code:
 |---|---|---|
 | `Had` | `ports/slean-ir-capi/src/lib.rs` `codes_of` | `314a48a3` |
 | `File.had` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
-| `found`, `Kept.keep` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::code_in` | `438aaba3` |
+| `found`, `Kept.keep`; `Process.notes`: a code that the process keeps is there for all | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::code_in` | `f8203645` |
 | `File.twice`, `Kept.keepTwice` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::names_one_twice` | `5cde5819` |
 | `File.isTwo` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::has_two_of` | `2db65cbc` |
 | `File.reads` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::read_code` | `df139506` |
-| `Known.asks` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::found` | `ef96e0c7` |
-| `Known.own` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::known` | `0325363e` |
+| `Known.asks`, `Process.asks` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::found` | `fb890d4c` |
+| `Known.own`, and before it `Process.forAll` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::known` | `8195b8ff` |
 | `File.place` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::finds` | `d03b231c` |
 | the same: the module that has a name | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::imported_module` | `5ad112d5` |
-| `Known.notes` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::note_found` | `22f14acd` |
+| `Known.asks`: for the function that a closure of the interpreter's is over, unless that's the file's own, which the closure's declaration has | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::stub_code` | `0b8122fc` |
+| `Known.notes`; `Process.notes`: what isn't there for all is this file's | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::note_found` | `fd26f6d9` |
+| `Process.forAll` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::found_for_all` | `23481ea4` |
+| `Process.shared`: there's such a table for each import of before the sessions, with the codes that the process has found till then | `ports/slean-ir-capi/src/lib.rs` `slean_ir_know_imports` | `40a5868f` |
+| the same: what the process has found | `engines/slean-ir/src/code.rs` `ByImports::hand_over` | `d0d67d05` |
 | `Step.ahead`: any names | `ports/slean-ir-capi/src/ahead.rs` `Ahead::finds` | `9c7ca8de` |
 | the same: those that a body names; a program's function isn't asked whether it has native code | `ports/slean-ir-capi/src/ahead.rs` `Ahead::goes_on` | `44c543f2` |
 | the same: what an import evaluates | `ports/slean-ir-capi/src/ahead.rs` `evaluated` | `5d3f7069` |
@@ -55,7 +61,7 @@ What that takes from the code:
 | the same: the import waits for that | `ports/slean-lean/src/env/parallel_import.rs` `HandedIn::ends` | `d4e790cf` |
 | the same: whether a function of Lean's own runs as slean's program has it | `engines/slean-ir/src/native.rs` `is_sleans` | `6dea9562` |
 | the same: that's looked for before anybody waits for it | `engines/slean-ir/src/native.rs` `of` | `03b508df` |
-| the same of what the imports are | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::sees_imports` | `cdd6056a` |
+| the same of what the imports are | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::sees_imports` | `8a9b99d6` |
 | the same of the names under which their modules export definitions | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::sees_exports` | `275436e4` |
 | `Known.asks`, where a file can't be read: the import's error | `engines/slean-ir/src/interp.rs` `raise` | `67384166` |
 | the same: the run's end | `engines/slean-rt-core/src/ending.rs` `run_fails` | `4edcde1b` |
@@ -306,6 +312,191 @@ theorem ahead_changes_nothing {E : Type} [DecidableEq Name] [DecidableEq Had] {W
     | others kept' => exact ih _ ⟨kept _ (List.mem_cons_self ..), right.2⟩
     | forgets => exact ih _ ⟨right.1, fun _ _ _ h => nomatch h⟩
 
+/-! ## Several files that begin with one import
+
+`slean check` imports once what several files begin with, before the process has any session, and each file is a session of its own. What the import has for a
+name is the same to all of them, `F`: it goes by the import's header and by what its modules are (`Imports`), and both are that import's. So a code that one of
+them has found is there for the others (`Imports::codes_found`). That a name has no code there isn't: whose such a name is goes by the file's own module. -/
+
+/-- What a file is told of a name (`Found`): the code that the import has for it, that there's none, or that it's the file's own, which looks for it itself. -/
+inductive Told (Code : Type) where
+  | code (c : Code)
+  | nothing
+  | own
+
+/-- What a file is told that finds `a` in its import. `isOwn`: whether a name that no import has is its own. -/
+def toldOf (isOwn : Bool) : Option (Option Code) → Told Code
+  | some (some c) => .code c
+  | some none => .nothing
+  | none => if isOwn then .own else .nothing
+
+/-- What's known in the process: what it keeps of the modules; what each file was told, by the file's number, as far as the others aren't told it; and the codes
+that are there for all files. Once regions were released nobody asks for these any more, nor adds to them. -/
+structure Process (Name Had Code : Type) where
+  kept : Kept Name Had Code
+  own : Nat → Name → Bool → Option (Told Code)
+  shared : Option (Name → Bool → Option Code)
+
+/-- The code of the name, if it's there for all files. -/
+def Process.forAll (P : Process Name Had Code) (n : Name) (b : Bool) : Option Code := P.shared.bind fun s => s n b
+
+/-- The file `i` is told what it finds, `a`: a code is there for all of them from now on, as long as there's such a table, and all else for this one. `all`:
+whether the process keeps this code. It doesn't where the run has loaded the module as a library, nor where the module's objects can go: then it's this file's
+alone, too. -/
+def Process.notes [DecidableEq Name] [DecidableEq Had] (P : Process Name Had Code) (F : File Name Module Had Code) (i : Nat) (n : Name) (b all : Bool)
+    (a : Told Code) : Process Name Had Code :=
+  let kept := match F.place n with
+    | none => P.kept
+    | some m => P.kept.keep (F.had m) n b (F.code m n b)
+  let mine := { P with kept, own := fun j n' b' => if j = i ∧ n' = n ∧ b' = b then some a else P.own j n' b' }
+  match P.shared, a, all with
+  | some s, .code c, true => { P with kept, shared := some fun n' b' => if n' = n ∧ b' = b then some c else s n' b' }
+  | _, _, _ => mine
+
+/-- The file `i` asks for a name. `wrong`: the error of a file of the import's that can't be read and that the name leads to; nothing is noted then. -/
+def Process.asks {E : Type} [DecidableEq Name] [DecidableEq Had] (P : Process Name Had Code) (F : File Name Module Had Code) (isOwn : Nat → Name → Bool)
+    (wrong : Name → Bool → Option E) (i : Nat) (n : Name) (b all : Bool) : Except E (Told Code) × Process Name Had Code :=
+  match P.forAll n b with
+  | some c => (.ok (.code c), P)
+  | none => match P.own i n b with
+    | some a => (.ok a, P)
+    | none => match wrong n b with
+      | some e => (.error e, P)
+      | none =>
+        let a := toldOf (isOwn i n) (found P.kept F n b)
+        (.ok a, P.notes F i n b all a)
+
+/-- What happens, one after the other: some file of the import asks; files of other imports keep something; regions are released. -/
+inductive Happens (Name Had Code : Type) where
+  | asks (i : Nat) (n : Name) (b all : Bool)
+  | others (kept : Kept Name Had Code)
+  | releases
+
+/-- What each that asks is told. -/
+def Process.run {E : Type} [DecidableEq Name] [DecidableEq Had] (F : File Name Module Had Code) (isOwn : Nat → Name → Bool)
+    (wrong : Name → Bool → Option E) : Process Name Had Code → List (Happens Name Had Code) → List (Except E (Told Code))
+  | _, [] => []
+  | P, .asks i n b all :: l => (P.asks F isOwn wrong i n b all).1 :: (P.asks F isOwn wrong i n b all).2.run F isOwn wrong l
+  | P, .others kept :: l => { P with kept }.run F isOwn wrong l
+  | _, .releases :: l => Process.run F isOwn wrong ⟨⟨fun _ => none, fun _ _ _ => none⟩, fun _ _ _ => none, none⟩ l
+
+/-- What the file `i` is told where it's alone in its process, and nobody has asked for anything before. -/
+def File.tells {E : Type} (F : File Name Module Had Code) (isOwn : Nat → Name → Bool) (wrong : Name → Bool → Option E) (i : Nat) (n : Name) (b : Bool) :
+    Except E (Told Code) :=
+  match wrong n b with
+  | some e => .error e
+  | none => .ok (toldOf (isOwn i n) (F.finds n b))
+
+def File.eachAlone {E : Type} (F : File Name Module Had Code) (isOwn : Nat → Name → Bool) (wrong : Name → Bool → Option E) :
+    List (Happens Name Had Code) → List (Except E (Told Code))
+  | [] => []
+  | .asks i n b _ :: l => F.tells isOwn wrong i n b :: F.eachAlone isOwn wrong l
+  | _ :: l => F.eachAlone isOwn wrong l
+
+def Process.Right {E : Type} (P : Process Name Had Code) (W : ByHad Name Had Code) (F : File Name Module Had Code) (isOwn : Nat → Name → Bool)
+    (wrong : Name → Bool → Option E) : Prop :=
+  P.kept.Right W ∧ (∀ i n b a, P.own i n b = some a → wrong n b = none ∧ a = toldOf (isOwn i n) (F.finds n b)) ∧
+    ∀ n b c, P.forAll n b = some c → wrong n b = none ∧ F.finds n b = some (some c)
+
+theorem kept_right [DecidableEq Name] [DecidableEq Had] {K : Kept Name Had Code} {W : ByHad Name Had Code} (right : K.Right W)
+    {F : File Name Module Had Code} (fits : F.Fits W) (n : Name) (b : Bool) :
+    (match F.place n with | none => K | some m => K.keep (F.had m) n b (F.code m n b)).Right W := by
+  cases F.place n with
+  | none => exact right
+  | some m => exact (stays_right right fits m n b).1
+
+theorem process_notes_right {E : Type} [DecidableEq Name] [DecidableEq Had] {P : Process Name Had Code} {W : ByHad Name Had Code}
+    {F : File Name Module Had Code} {isOwn : Nat → Name → Bool} {wrong : Name → Bool → Option E} (right : P.Right W F isOwn wrong) (fits : F.Fits W)
+    {i : Nat} {n : Name} {b : Bool} (all : Bool) (fine : wrong n b = none) :
+    (P.notes F i n b all (toldOf (isOwn i n) (F.finds n b))).Right W F isOwn wrong := by
+  have kept := kept_right right.1 fits n b
+  have mine : Process.Right { P with
+      kept := match F.place n with | none => P.kept | some m => P.kept.keep (F.had m) n b (F.code m n b)
+      own := fun j n' b' => if j = i ∧ n' = n ∧ b' = b then some (toldOf (isOwn i n) (F.finds n b)) else P.own j n' b' } W F isOwn wrong := by
+    refine ⟨kept, fun j n' b' a h => ?_, right.2.2⟩
+    simp only at h
+    split at h
+    · rename_i same
+      obtain ⟨rfl, rfl, rfl⟩ := same
+      cases h
+      exact ⟨fine, rfl⟩
+    · exact right.2.1 _ _ _ _ h
+  unfold Process.notes
+  cases shared : P.shared with
+  | none => simpa only [shared] using mine
+  | some s =>
+    cases told : toldOf (isOwn i n) (F.finds n b) with
+    | nothing => simpa only [shared, told] using mine
+    | own => simpa only [shared, told] using mine
+    | code c =>
+      cases all with
+      | false => simpa only [shared, told] using mine
+      | true =>
+        refine ⟨kept, right.2.1, fun n' b' c' h => ?_⟩
+        simp only [Process.forAll, Option.bind_some] at h
+        split at h
+        · rename_i same
+          obtain ⟨rfl, rfl⟩ := same
+          cases h
+          refine ⟨fine, ?_⟩
+          unfold toldOf at told
+          split at told
+          · rename_i found; cases told; exact found
+          · cases told
+          · split at told <;> cases told
+        · exact right.2.2 _ _ _ (by simpa only [Process.forAll, shared, Option.bind_some] using h)
+
+/-- Whoever asks is told what he'd find alone, and all that's known stays right, for every file. -/
+theorem process_asks_right {E : Type} [DecidableEq Name] [DecidableEq Had] {P : Process Name Had Code} {W : ByHad Name Had Code}
+    {F : File Name Module Had Code} {isOwn : Nat → Name → Bool} {wrong : Name → Bool → Option E} (right : P.Right W F isOwn wrong) (fits : F.Fits W)
+    (i : Nat) (n : Name) (b all : Bool) :
+    (P.asks F isOwn wrong i n b all).1 = F.tells isOwn wrong i n b ∧ (P.asks F isOwn wrong i n b all).2.Right W F isOwn wrong := by
+  unfold Process.asks File.tells
+  cases there : P.forAll n b with
+  | some c =>
+    obtain ⟨fine, finds⟩ := right.2.2 _ _ _ there
+    simp only [fine, finds, toldOf]
+    exact ⟨trivial, right⟩
+  | none =>
+    cases own : P.own i n b with
+    | some a =>
+      obtain ⟨fine, rfl⟩ := right.2.1 _ _ _ _ own
+      simp only [fine]
+      exact ⟨trivial, right⟩
+    | none =>
+      cases fine : wrong n b with
+      | some e => exact ⟨rfl, right⟩
+      | none =>
+        simp only [found_is_own right.1 fits]
+        exact ⟨trivial, process_notes_right right fits all fine⟩
+
+/-- **Theorem.** Whatever files begin with the import, whatever they ask for and in whatever order, whatever files of other imports do meanwhile, and whenever
+regions are released: each is told what it would find alone in its process. -/
+theorem each_file_is_told_its_own {E : Type} [DecidableEq Name] [DecidableEq Had] {W : ByHad Name Had Code} {F : File Name Module Had Code}
+    (fits : F.Fits W) (isOwn : Nat → Name → Bool) (wrong : Name → Bool → Option E) (l : List (Happens Name Had Code))
+    (kept : ∀ K, Happens.others K ∈ l → K.Right W) (P : Process Name Had Code) (right : P.Right W F isOwn wrong) :
+    P.run F isOwn wrong l = F.eachAlone isOwn wrong l := by
+  induction l generalizing P with
+  | nil => rfl
+  | cons step l ih =>
+    have ih := ih fun K h => kept K (List.mem_cons_of_mem _ h)
+    cases step with
+    | asks i n b all =>
+      obtain ⟨said, after⟩ := process_asks_right right fits i n b all
+      simp only [Process.run, File.eachAlone, said, ih _ after]
+    | others kept' => exact ih _ ⟨kept _ (List.mem_cons_self ..), right.2⟩
+    | releases =>
+      refine ih _ ⟨⟨?_, ?_⟩, ?_, ?_⟩
+      · intro _ _ h; cases h
+      · intro _ _ _ _ h; cases h
+      · intro _ _ _ _ h; cases h
+      · intro _ _ _ h; cases h
+
+/-- Control: the import has nothing by the name 0, which is the file 1's own. If that there's nothing were there for all of them once the file 0 was told so, the
+file 1 would be told it, too, and not look among its own functions. -/
+example : (⟨fun _ => none, fun _ => (), fun _ => false, fun _ _ _ => false, fun _ _ _ => none⟩ : File Nat Unit Unit Nat).eachAlone
+    (fun i _ => i = 1) (fun _ _ => (none : Option String)) [.asks 0 0 false true, .asks 1 0 false true] = [.ok .nothing, .ok .own] := rfl
+
 /-- Control: two files with another version of the module each find another code. What's kept by the name alone would be wrong in one of them. -/
 example : ∃ (F G : File Unit Unit Nat Nat) (W : ByHad Unit Nat Nat), F.Fits W ∧ G.Fits W ∧ F.finds () false ≠ G.finds () false := by
   refine ⟨⟨fun _ => some (), fun _ => 1, fun _ => false, fun _ _ _ => false, fun _ _ _ => some 1⟩,
@@ -336,3 +527,4 @@ end CodesOfAModule
 #print axioms CodesOfAModule.stays_right
 #print axioms CodesOfAModule.all_right
 #print axioms CodesOfAModule.ahead_changes_nothing
+#print axioms CodesOfAModule.each_file_is_told_its_own

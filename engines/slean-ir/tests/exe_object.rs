@@ -1529,7 +1529,7 @@ fn a_shims_object_raises_through_a_weak_reference() {
     let file = object::File::parse(&*bytes).unwrap();
     let throw: Vec<_> = file
         .symbols()
-        .filter(|s| s.name() == Ok("slean_ir_throw"))
+        .filter(|s| s.name() == Ok(slean_ir::interp::THROW))
         .collect();
     assert!(
         !throw.is_empty(),

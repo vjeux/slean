@@ -22,6 +22,8 @@ What this rests on, and isn't said here: that a command does the same if everyth
 branch has asked whether it's there (Lean refuses a second one, `Cmd.AsksFirst`); and that whoever has something worked out under a name gets the same (`Good`: `realizeConst`). A name's value here is the constant with
 all that the extensions keep by its name (`Lean.Meta.congrKindsExt`, `Lean.defeqAttr`, ..), which are made with it.
 
+(What a stateful linter hands on to that of the next command is a question of its own from Lean 4.34 on. This version has none of these.)
+
 The controls: a question of the kernel's for a name that the asking branch hasn't got does make a difference (`Controls.asked_by_hand`), and so does taking a name out that a command below made too
 (`Controls.taken_out_for_all`), a use that only the file's branch has otherwise (`Controls.noted_by_the_file`), and an earlier version of an edited constant above who was given back (`Controls.by_the_constant`).
 
@@ -40,7 +42,7 @@ The controls: a question of the kernel's for a name that the asking branch hasn'
 | `left_the_same`: nothing is otherwise | `ports/slean-reuse/src/fast.rs` `Changed::is_nothing` | `779e6560` |
 | the same: then the ones behind go on from what these would have left; `more`, where something is | `ports/slean-reuse/src/splice.rs` `Since::end` | `4c5b1396` |
 | `x.and ..`, behind those that ran again | `ports/slean-reuse/src/lean.rs` `Effects::at` | `ef99b364` |
-| `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `5170cb8f` |
+| `Allowed`; `edited`: which are given back, and which run again behind them | `ports/slean-reuse/src/splice.rs` `splice` | `69d45e10` |
 | `below` | `ports/slean-lean/src/env/environment.rs` `MadeBelow::has` | `6ec3b896` |
 | the same: up to which command | `ports/slean-lean/src/env/environment.rs` `MadeBelow::of` | `d7b8c482` |
 | `ownOnes` | `ports/slean-lean/src/env/environment.rs` `Above::added_on` | `0ddee1dc` |

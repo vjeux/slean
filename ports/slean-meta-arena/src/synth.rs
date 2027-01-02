@@ -908,6 +908,18 @@ fn assignment_nodes<C: ArenaCtx>(
     answer_nodes(chk, &[e], visited, &mut |x, _| fresh.expr(chk, x))
 }
 
+/// [`assignment_nodes`] but for the first of equal ones: how often an assignment's checks come to a node in Lean that the engine has met.
+fn assignment_copies<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    e: ExprId,
+    fresh_mvars: &[ExprId],
+    fresh_levels: &[LevelId],
+) -> u64 {
+    let visited = |n: &ExprNode, _: u32| n.has_expr_mvar() || n.has_fvar();
+    let once = answer_nodes(chk, &[e], visited, &mut |_, _| false);
+    assignment_nodes(chk, e, fresh_mvars, fresh_levels).saturating_sub(once)
+}
+
 /// How many nodes `instantiateLevelParamsArray` visits in the value of the answer `a`
 /// ([`answer_nodes`]), of those with a universe parameter. Lean made anew those that name one of
 /// the answer's own (`params`) or a variable of its telescope; a term of the local context names
@@ -1654,8 +1666,9 @@ impl Synth {
             // on stock Lean, and comparing its type over the nodes that name a binder of it.
             // This is where a search whose answers grow spends most of a round, and where Lean
             // crosses its limit; charged only for making the answer, the engine went on to one
-            // enormous answer Lean never makes.
-            let nodes = assignment_nodes(chk, val, &fresh_mvars, &fresh_levels)
+            // enormous answer Lean never makes. The assignment counts each node once by itself
+            // (`assign.rs`), so what's left is what Lean has more than one object of.
+            let nodes = assignment_copies(chk, val, &fresh_mvars, &fresh_levels)
                 .saturating_mul(4)
                 .saturating_add(telescope_nodes(
                     chk,
@@ -2784,11 +2797,18 @@ mod tests {
             }
             let answer = chk.st.mk_apps(m, &[shared, shared]);
             assert_eq!(assignment_nodes(chk, answer, &[m], &[]), 46);
+            assert_eq!(assignment_copies(chk, answer, &[m], &[]), 0);
             let mut rebuilt = m;
+            let mut chain = m;
             for _ in 0..10 {
                 rebuilt = chk.st.mk_apps(f, &[rebuilt, rebuilt]);
+                chain = chk.st.mk_app(f, chain);
             }
-            assert!(assignment_nodes(chk, rebuilt, &[m], &[]) > 1_000);
+            // (Each `f e e` is two applications: 3 * 2^10 - 2 terms, 21 of them another than those before.)
+            assert_eq!(assignment_nodes(chk, rebuilt, &[m], &[]), 3_070);
+            assert_eq!(assignment_copies(chk, rebuilt, &[m], &[]), 3_070 - 21);
+            assert_eq!(assignment_nodes(chk, chain, &[m], &[]), 11);
+            assert_eq!(assignment_copies(chk, chain, &[m], &[]), 0);
             let u_name = chk.st.mk_name_from_dotted("u");
             let u = chk.st.mk_level_mvar(u_name);
             let levels = chk.st.intern_levels(&[u]);

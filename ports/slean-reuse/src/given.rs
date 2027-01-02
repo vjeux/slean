@@ -160,12 +160,14 @@ impl Asks {
     /// Whether the cells hold what these linters had found there, in their turn. Then they needn't run, and what they had left there is there from here on. (All of it in one moment: others may be at work, where the turn came before those
     /// above were through.)
     fn finds_the_same(&self) -> bool {
-        // (nobody can say what's in one without a name, but whether it's as the initializers left it)
-        let (nameless, named): (Vec<_>, Vec<_>) =
-            self.all.iter().partition(|(name, ..)| has_no_name(*name));
+        // (nobody can say what's in one without a name, or which state a lock is in, but whether it's as the initializers left it)
+        let (named, others): (Vec<_>, Vec<_>) = self
+            .all
+            .iter()
+            .partition(|(name, ..)| self.cells.is_told(*name));
         let is_first =
             |its: &&(Fp, Content, Option<Content>)| matches!(its, (_, Content::First, None));
-        if !nameless.iter().all(is_first) {
+        if !others.iter().all(is_first) {
             return false;
         }
         // not a Lean exception: why nobody can say what was there
@@ -200,7 +202,7 @@ impl Asks {
         let at = std::cell::Cell::new([0; 2]);
         let too = || {
             at.set([slean_record::cells::now(), slean_record::cells::now()]);
-            nameless
+            others
                 .iter()
                 .all(|(name, ..)| !self.cells.is_written(*name))
         };
@@ -399,6 +401,7 @@ impl Kept {
     fn begin() -> Option<Kept> {
         let file = std::path::PathBuf::from(slean_base::env::SLEAN_INTERNAL_COMMANDS.get()?);
         slean_rt::observe::set_looks_hook(looks);
+        slean_rt::observe::set_again_hook(says_it_again);
         // (what it's there to write is nothing outside: Lake's `lean` knows that already)
         slean_rt::runs::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
         let was = match has_nothing_else(&file) {
@@ -877,6 +880,14 @@ fn looks() {
     });
     if has_order {
         ends_now("something of it takes its time, and may go by what a linter further down does");
+    }
+}
+
+/// What an old command did is being done again, in its place or beside the file, and is about to say something, or to reach something outside Lean ([`slean_rt::observe::makes_again`]). Where that command said it, it runs each time: so it's
+/// something else that says it now, a thunk that nobody has asked before, or a table's function that finds what the edit has put there. Nobody knows whose word that would be in a build from nothing: so the run ends, and is made once more.
+fn says_it_again() {
+    if told(|told| told.gives && !told.is_through) {
+        ends_now("what a command did says something, done again");
     }
 }
 
@@ -1560,18 +1571,15 @@ fn column(text: &str, at: usize) -> Option<usize> {
     begins.then_some(blanks)
 }
 
-/// The state `left` of a command that's given back, as its linters get it. (They take their fresh names from where the command itself had taken its last one: the one behind
-/// that stands for what they say of terms.)
+/// The state `left` of a command that's given back, as its linters get it. They take their fresh names from where they had taken them: their task had one, and one of the auxiliary declarations'
+/// numbers. (From Lean 4.34 on a hole that stands for what they say of terms has one, too.)
 fn linted(left: &CmdState) -> GivenBack {
     use lean_types::lean::elab::info_tree::types::InfoState;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let fresh = left.ngen();
-    let at = fresh.idx().to_u64().and_then(|at| at.checked_sub(1));
-    let fresh = match at {
-        Some(at) => fresh.clone().with_idx(Nat::from_u64(at)),
-        None => fresh.clone(),
-    };
+    let (fresh, aux) = (left.ngen(), left.aux_decl_n_gen());
+    let fresh = fresh.clone().with_idx(fresh.idx().sub(&Nat::small(1)));
+    let aux = aux.clone().with_idx(aux.idx().sub(&Nat::small(1)));
     let trees = InfoState::mk(
         left.info_state().enabled(),
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1579,7 +1587,9 @@ fn linted(left: &CmdState) -> GivenBack {
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
     GivenBack {
-        left: left.clone().with_info_state(trees).with_ngen(fresh),
+        left: (left.clone().with_info_state(trees))
+            .with_ngen(fresh)
+            .with_aux_decl_n_gen(aux),
         rec: Arc::default(),
         state: left.clone(),
     }

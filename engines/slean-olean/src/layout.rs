@@ -118,7 +118,7 @@ pub fn layout(b: &[u8]) -> Result<Layout, String> {
 /// The objects that a region of terms has, in words, as Lean's compactor writes them: the count 0, so that nobody counts or
 /// frees them.
 pub mod words {
-    use crate::image::{TAG_MPZ, TAG_STRING};
+    use crate::image::{TAG_ARRAY, TAG_MPZ, TAG_STRING};
 
     /// The largest number that is a scalar.
     pub const MOST_BOXED: u64 = u64::MAX >> 1;
@@ -137,8 +137,29 @@ pub mod words {
     /// The first word of a constructor `tag` with `fields` objects and `scalars` bytes after them.
     #[inline]
     pub const fn ctor_head(tag: u8, fields: usize, scalars: usize) -> u64 {
-        assert!(fields < 256 && scalars < 1024);
+        assert!(fields < 256 && scalars <= 4096);
         head(8 + 8 * fields + scalars, fields, tag)
+    }
+
+    /// An array's words before its `n` elements.
+    pub const fn array_head(n: usize) -> [u64; 3] {
+        [head(1, 0, TAG_ARRAY), n as u64, n as u64]
+    }
+
+    /// A number's words before its `n` digits, the lowest first, which lie at the address `digits`: the object's own words from the fourth on.
+    pub const fn digits_head(digits: u64, n: usize, is_below_zero: bool) -> [u64; 3] {
+        // (the lowest 16 bits of its size, as the compactor has them)
+        let size = (24 + 8 * n) & 0xFFFF;
+        let signed = if is_below_zero {
+            (n as u32).wrapping_neg()
+        } else {
+            n as u32
+        };
+        [
+            head(size, 0, TAG_MPZ),
+            n as u32 as u64 | (signed as u64) << 32,
+            digits,
+        ]
     }
 
     /// A string's words before its text, which a NUL follows.

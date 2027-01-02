@@ -37,7 +37,7 @@ A thread may be on the lists of several files, and two files may have one list: 
 | the same: the list | `engines/slean-rt-core/src/making.rs` `makes` | `d6034435` |
 | `Step.stores` | `engines/lean-obj/src/threads.rs` `PersistentCell::set` | `65577e82` |
 | who has a reference to a constant's place | `engines/lean-obj/src/threads.rs` `PersistentCell::stored` | `d4718ab2` |
-| the same: he has waited, or whoever noted that it's given has | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::constant_at` | `2c4da167` |
+| the same: he has waited, or whoever noted that it's given has | `ports/slean-lean/src/env/pack_read/by_name.rs` `ByName::constant_at` | `f3b9a5e1` |
 
 What's taken for granted: each of the steps is one step for all threads (the list's lock, and the order that all of these atomic operations have, `SeqCst`): `first` is written with the list, and `last`
 after both, so whoever sees a number sees that it's on the list. A row's place is written and read by weaker operations. That who comes to the list after somebody has looked at `last` finds what had

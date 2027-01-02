@@ -60,7 +60,7 @@ last one there ever is.
 | the same: the handler says so | `engines/slean-os/src/late.rs` `answering` | `4ffb100a` |
 | whoever waits says so | `engines/slean-pack/src/form/read.rs` `Form::make` | `a3bc04a9` |
 | `order`: asks for nothing | `engines/slean-pack/src/form/read.rs` `Form::unpack` | `9f987c3e` |
-| `order`: asks for nothing | `engines/slean-pack/src/form/read.rs` `Form::work` | `7da0c87d` |
+| `order`: asks for nothing | `engines/slean-pack/src/form/read.rs` `Form::work` | `f5903fcd` |
 | `order`: asks for a piece, before it begins | `engines/slean-pack/src/form/read.rs` `Form::text_hash` | `a1aa7b7a` |
 | the same: behind the pieces, before the names' hashes | `engines/slean-pack/src/form/read.rs` `Form::room_of_text_hashes` | `34548bd6` |
 | `order`: asks for pieces, for texts' hashes, and for names' before its own | `engines/slean-pack/src/form/read.rs` `Form::make_hashes` | `c4197afd` |

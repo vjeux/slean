@@ -1133,6 +1133,39 @@ impl Skeleton {
     }
 }
 
+/// spec 010 FR25: the attribute that names the runtime's function `f`, and what stands beside it. It has slean's own name ([`slean_base::symbol::of_sleans_own`]), and one of the name in C leads to it. (Only C code asks for mimalloc's.)
+pub fn of_the_runtime(f: &syn::Signature) -> (TokenStream, Option<TokenStream>) {
+    let name = &f.ident;
+    let in_c = name.to_string();
+    if in_c.starts_with("mi_") {
+        return (quote!(#[unsafe(no_mangle)]), None);
+    }
+    let own = slean_base::symbol::of_sleans_own(&in_c);
+    let types = f.inputs.iter().filter_map(|arg| match arg {
+        syn::FnArg::Typed(arg) => Some(&arg.ty),
+        syn::FnArg::Receiver(_) => None,
+    });
+    let (args, params): (Vec<Ident>, Vec<TokenStream>) = types
+        .enumerate()
+        .map(|(i, ty)| (format_ident!("x{i}"), ty))
+        .map(|(x, ty)| (x.clone(), quote!(#x: #ty)))
+        .unzip();
+    let (safety, abi, result) = (&f.safety, &f.abi, &f.output);
+    let leads_there = quote! {
+        const _: () = {
+            #[unsafe(export_name = #in_c)]
+            #safety #abi fn by_its_name_in_c(#(#params),*) #result {
+                // SAFETY: the same function, and the caller's contract.
+                #[allow(unused_unsafe)]
+                unsafe {
+                    #name(#(#args),*)
+                }
+            }
+        };
+    };
+    (quote!(#[unsafe(export_name = #own)]), Some(leads_there))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

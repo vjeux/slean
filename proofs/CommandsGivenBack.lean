@@ -47,6 +47,8 @@ answer: the last build's own (`is_in_vain`). If a linter came too early by that,
 commands' order, or the run ends (`is_in_order`, `are_in_order`). Who looks once, and late, or is a command that uses what
 linters write, ends the run (`looks`, `is_watched`, `is_used`, `shares_with_linters`), for what he'd find in this order isn't what he most often finds in a run from nothing.
 
+(From Lean 4.34 on there are stateful linters, which hand something on to that of the next command. This version has none.)
+
 And the run ends before anything of it changes something outside Lean, which nobody may do twice (`before_an_effect`). A run that may give a command back says so before its first command runs, and that it's through
 as the last thing that it does (`may_give`, `is_through`): one that ends in between, by itself or by whatever ends its process, counts for nothing, and the module is built once more with no command given back
 (`given_its_commands`). That a build ends isn't said here, only what it says.
@@ -65,15 +67,15 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 | the same: in which tables an edit is told by names | `ports/slean-lean/src/reuse/kept.rs` `is_told_by_name` | `855190af` |
 | `Way.own`: whether a call runs code of the file's own | `ports/slean-reuse/src/journal/plain.rs` `has_own_code` | `97940063` |
 | the same: whether one of a command's calls does, those of its branches among them | `ports/slean-reuse/src/journal/again.rs` `run_own_code` | `6baabf96` |
-| `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Again::one` | `6e9bbcf5` |
-| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `a596e24a` |
+| `Step.does`, `Step.compared`: the call, made again | `ports/slean-reuse/src/journal/again.rs` `Steps::one` | `6e9bbcf5` |
+| `again`: the calls of an old command, and what the kernel makes otherwise | `ports/slean-reuse/src/journal/again.rs` `replay_and_tell` | `c876b065` |
 | `spoilt`: by a table that was otherwise before (`at_once`) | `ports/slean-reuse/src/given.rs` `Was::otherwise_for` | `a073b435` |
 | what the initializers asked outside Lean | `ports/slean-reuse/src/given.rs` `outside` | `e1265478` |
 | what a run is given beside its commands: another one gives nothing back | `ports/slean-reuse/src/given.rs` `over` | `e23513ca` |
 | whether a program's code has worked out first what an old command asked for | `ports/slean-reuse/src/journal/again.rs` `a_program_was_first` | `a31d65dd` |
 | the same: that it's a program's | `ports/slean-lean/src/env/journal.rs` `a_program_realizes` | `b82f894c` |
 | what runs again of a command, and which of its linters have a turn | `ports/slean-reuse/src/given.rs` `Was::runs_again` | `9cde3501` |
-| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `29ef6068` |
+| the same: a turn, asked for once those above are through | `ports/slean-reuse/src/given.rs` `Asks::finds_the_same` | `b9f1444d` |
 | the same: what's behind what | `ports/slean-reuse/src/given.rs` `beside` | `f3ebd25d` |
 | the same: those of a command that's elaborated | `ports/slean-reuse/src/given.rs` `lints` | `f83e7d6a` |
 | the same: the wait for those above, in a run that has the order | `ports/slean-reuse/src/given.rs` `behind` | `bcc13f2b` |

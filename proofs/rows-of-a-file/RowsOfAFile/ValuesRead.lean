@@ -148,7 +148,7 @@ theorem given_ok (b : Bytes) (n p : Nat) : Calm (given b n p) ∧ ∀ v q, given
   · exact ⟨nofun, fun v q h => by cases h; exact Nat.le_refl _⟩
 
 theorem Counted.read_ok (b : Bytes) (shapes : List Shape) (a : Counted) (said : Nat) : Calm (a.read b shapes said) ∧ ∀ sh r sc a', a.read b shapes said = ok (sh, r, sc, a') →
-    a'.refs = a.refs + r ∧ a'.scalars = a.scalars + sc ∧ a'.mixed = (if sh.how = MIXED then a.mixed + r else a.mixed) ∧ a.counts ≤ a'.counts := by
+    a'.refs = a.refs + r ∧ a'.scalars = a.scalars + sc ∧ a'.mixed = (if sh.how = MIXED then a.mixed + r else a.mixed) ∧ a.counts ≤ a'.counts ∧ a'.objects = min (a.objects + objectWords sh.kind r sc) (2 ^ 64 - 1) := by
   unfold Counted.read
   have first : Calm (if said = RARE then readNumber b a.counts else ok (said, a.counts)) ∧ ∀ k p, (if said = RARE then readNumber b a.counts else ok (said, a.counts)) = ok (k, p) → a.counts ≤ p := by
     split
@@ -164,7 +164,7 @@ theorem Counted.read_ok (b : Bytes) (shapes : List Shape) (a : Counted) (said : 
   have g3 := (given_ok _ _ _).2 _ _ h3
   obtain ⟨_, _, h⟩ := then_ok.mp h
   cases h
-  exact ⟨rfl, rfl, rfl, by simp only at *; omega⟩
+  exact ⟨rfl, rfl, rfl, by simp only at *; omega, rfl⟩
 
 /-- `S j` is how much the rows before the row `j` have, for the rows from the `i`-th to the last one, whose shapes' bytes are `says`. -/
 def Runs (b : Bytes) (shapes : List Shape) (S : Nat → Counted) (i : Nat) (says : Bytes) : Prop :=
@@ -177,7 +177,7 @@ theorem Runs.tail {b : Bytes} {shapes : List Shape} {S : Nat → Counted} {i : N
 
 /-- Its words at every eighth row. -/
 def HasCounted (w : Words) (S : Nat → Counted) (i rows : Nat) : Prop :=
-  ∀ j, i ≤ j → j < rows → j % EVERY = 0 → w.Has (PARTS + COUNTED * (j / EVERY)) ([(S j).counts, (S j).refs, (S j).mixed, (S j).scalars].map (· % 2 ^ 32))
+  ∀ j, i ≤ j → j < rows → j % EVERY = 0 → w.Has (PARTS + COUNTED * (j / EVERY)) ([(S j).counts, (S j).refs, (S j).mixed, (S j).scalars, (S j).objects].map (· % 2 ^ 32))
 
 /-- **The second loop** goes over the rows, or finds that there's no such piece. -/
 theorem countRows_is {b : Bytes} {shapes : List Shape} {i rows : Nat} {says : Bytes} {a : Counted} {w : Words} (hr : i + says.length = rows) (hw : firstFar rows ≤ w.len) :
@@ -192,14 +192,14 @@ theorem countRows_is {b : Bytes} {shapes : List Shape} {i rows : Nat} {says : By
     exact ⟨nofun, fun a' w' h => by cases h; exact ⟨fun _ => a, rfl, rfl, fun j hj => by simp at hj, fun j h1 h2 => by omega, rfl, fun _ _ => rfl⟩, fun S h _ => ⟨w, by rw [h]; rfl⟩⟩
   | cons s says ih =>
     simp only [List.length_cons] at hr
-    have fits : i % EVERY = 0 → PARTS + COUNTED * (i / EVERY) + 4 ≤ w.len := fun _ => by unfold firstFar at *; omega
+    have fits : i % EVERY = 0 → PARTS + COUNTED * (i / EVERY) + 5 ≤ w.len := fun _ => by unfold firstFar at *; omega
     -- (what's written at every eighth row)
-    have wrote : ∃ w1, (if i % EVERY = 0 then w.setAll (PARTS + COUNTED * (i / EVERY)) [a.counts, a.refs, a.mixed, a.scalars] else ok w) = ok w1 ∧ w1.len = w.len ∧
-        (i % EVERY = 0 → w1.Has (PARTS + COUNTED * (i / EVERY)) ([a.counts, a.refs, a.mixed, a.scalars].map (· % 2 ^ 32))) ∧
+    have wrote : ∃ w1, (if i % EVERY = 0 then w.setAll (PARTS + COUNTED * (i / EVERY)) [a.counts, a.refs, a.mixed, a.scalars, a.objects] else ok w) = ok w1 ∧ w1.len = w.len ∧
+        (i % EVERY = 0 → w1.Has (PARTS + COUNTED * (i / EVERY)) ([a.counts, a.refs, a.mixed, a.scalars, a.objects].map (· % 2 ^ 32))) ∧
         ∀ k, k < PARTS + COUNTED * ((i + 7) / EVERY) ∨ firstFar rows ≤ k → w1.at_ k = w.at_ k := by
       split
       · next h =>
-        obtain ⟨w1, e1, h1, l1, o1⟩ := Words.setAll_cut (w := w) (i := PARTS + COUNTED * (i / EVERY)) (l := [a.counts, a.refs, a.mixed, a.scalars]) (fits h)
+        obtain ⟨w1, e1, h1, l1, o1⟩ := Words.setAll_cut (w := w) (i := PARTS + COUNTED * (i / EVERY)) (l := [a.counts, a.refs, a.mixed, a.scalars, a.objects]) (fits h)
         refine ⟨w1, e1, l1, fun _ => h1, fun k hk => o1 k ?_⟩
         simp only [List.length_cons, List.length_nil]
         unfold firstFar at *; omega
@@ -287,7 +287,7 @@ structure ValueWorked (b : Bytes) (w : Words) (rows : Nat) (shapes : List Shape)
   last : w.Has 14 [end_]
   eight : fars.length = 8
   end_is : end_ = firstFar rows + farWords 0 (fars.map List.length)
-  start : S 0 = ⟨p0 + rows, 0, 0, 0⟩
+  start : S 0 = ⟨p0 + rows, 0, 0, 0, 0⟩
   shapes_ : Stands b p0 says
   count : says.length = rows
   runs : Runs b shapes S 0 says
@@ -312,10 +312,10 @@ theorem Stands.of_own {b x : Bytes} {p n : Nat} (h : RowsOfAFile.own b p n = ok 
 theorem lengthsOf_take_le (w : Nat) (cs : Bytes) (n : Nat) : ((lengthsOf w cs).take n).sum ≤ (lengthsOf w cs).sum := sum_take_le _ _
 
 /-- **What `Values::work` comes to,** whatever the bytes are: a piece that's whole, or none. -/
-theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : List Shape} {to : Words} (h1 : valueFar b rows = ok (n, end_, p)) (hs : to.len = end_ + (b.length + 15) / REFS) (hb : b.length < 2 ^ 32 + 16) :
-    (valueWork b rows shapes to = no ∧ ∀ fars q says S cs, parseFars b 0 n p = ok (fars, q) → own b q rows = ok says → S 0 = ⟨q + rows, 0, 0, 0⟩ → Runs b shapes S 0 says →
+theorem valueWork_is {b : Bytes} {rows end_ p objects : Nat} {n : List Nat} {shapes : List Shape} {to : Words} (h1 : valueFar b rows = ok (n, end_, p)) (hs : to.len = end_ + (b.length + 15) / REFS) (hb : b.length < 2 ^ 32 + 16) :
+    (valueWork b rows shapes objects to = no ∧ ∀ fars q says S cs, parseFars b 0 n p = ok (fars, q) → own b q rows = ok says → S 0 = ⟨q + rows, 0, 0, 0, 0⟩ → Runs b shapes S 0 says → (S rows).objects = objects →
       own b ((S rows).counts + (S rows).mixed) (S rows).refs = ok cs → (S rows).counts + (S rows).mixed + (S rows).refs + (lengthsOf (valueWidth (n.foldl max 0)) cs).sum + (S rows).scalars + 16 ≠ b.length) ∨
-    ∃ w fars S says cs q controls, valueWork b rows shapes to = ok w ∧ parseFars b 0 n p = ok (fars, q) ∧ ValueWorked b w rows shapes fars S says cs q controls end_ (valueWidth (n.foldl max 0)) := by
+    ∃ w fars S says cs q controls, valueWork b rows shapes objects to = ok w ∧ (S rows).objects = objects ∧ parseFars b 0 n p = ok (fars, q) ∧ ValueWorked b w rows shapes fars S says cs q controls end_ (valueWidth (n.foldl max 0)) := by
   obtain ⟨⟨n', p'⟩, g1, g2⟩ := then_ok.mp h1
   have n8 : n'.length = 8 := by
     have : ∀ k p l q, farCounts b k p = ok (l, q) → l.length = k := by
@@ -336,7 +336,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
   rw [ite_eq_left small] at g2
   cases g2
   have ff : 15 ≤ firstFar rows := by unfold firstFar; omega
-  have ffr : firstFar rows = 15 + 4 * ((rows + 7) / 8) := rfl
+  have ffr : firstFar rows = 15 + 5 * ((rows + 7) / 8) := rfl
   unfold valueWork
   rw [h1]
   simp only [ok_then]
@@ -361,11 +361,11 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
       simp only [ok_then]
       have ls := (own_ok ho).2.2
       have sq := (own_ok ho).1
-      obtain ⟨calm, yes2, all2⟩ := countRows_is (b := b) (shapes := shapes) (i := 0) (rows := rows) (says := says) (a := ⟨q + rows, 0, 0, 0⟩) (w := w2) (by omega) (by omega)
-      cases hc : countRows b shapes 0 says ⟨q + rows, 0, 0, 0⟩ w2 with
+      obtain ⟨calm, yes2, all2⟩ := countRows_is (b := b) (shapes := shapes) (i := 0) (rows := rows) (says := says) (a := ⟨q + rows, 0, 0, 0, 0⟩) (w := w2) (by omega) (by omega)
+      cases hc : countRows b shapes 0 says ⟨q + rows, 0, 0, 0, 0⟩ w2 with
       | panics => exact absurd hc calm
       | no =>
-        refine .inl ⟨rfl, fun _ _ _ S _ e1 e2 s0 runs => ?_⟩
+        refine .inl ⟨rfl, fun _ _ _ S _ e1 e2 s0 runs _ => ?_⟩
         cases e1; rw [ho] at e2; cases e2
         obtain ⟨w', h⟩ := all2 S s0 runs
         rw [hc] at h; cases h
@@ -375,14 +375,23 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
         subst s1
         simp only [ok_then]
         -- (whoever goes over the same rows comes to the same)
-        have same : ∀ S', S' 0 = ⟨q + rows, 0, 0, 0⟩ → Runs b shapes S' 0 says → S' rows = S rows := by
+        have same : ∀ S', S' 0 = ⟨q + rows, 0, 0, 0, 0⟩ → Runs b shapes S' 0 says → S' rows = S rows := by
           intro S' h0 r'
           obtain ⟨w', h⟩ := all2 S' h0 r'
           rw [hc] at h; exact (congrArg Prod.fst (Out.ok.inj h)).symm
+        by_cases ho' : (S rows).objects = objects
+        rotate_left
+        · rw [show decide ((S rows).objects = objects) = false from decide_eq_false ho']
+          refine .inl ⟨rfl, fun _ _ _ S' cs e1 e2 h0 r' he => ?_⟩
+          cases e1; rw [ho] at e2; cases e2
+          rw [same S' h0 r'] at he
+          exact absurd he ho'
+        rw [show decide ((S rows).objects = objects) = true from decide_eq_true ho']
+        simp only [when_true, ok_then]
         cases hk : own b (S rows).counts (S rows).mixed with
         | panics => exact absurd hk (own_calm _ _ _)
         | no =>
-          refine .inl ⟨rfl, fun _ _ _ S' cs e1 e2 h0 r' e3 e4 => ?_⟩
+          refine .inl ⟨rfl, fun _ _ _ S' cs e1 e2 h0 r' _ e3 e4 => ?_⟩
           cases e1; rw [ho] at e2; cases e2
           rw [same S' h0 r'] at e3 e4
           unfold own SPARE at hk; rw [ite_eq_left (by omega)] at hk; cases hk
@@ -391,7 +400,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
           cases hr : own b ((S rows).counts + (S rows).mixed) (S rows).refs with
           | panics => exact absurd hr (own_calm _ _ _)
           | no =>
-            refine .inl ⟨rfl, fun _ _ _ S' cs e1 e2 h0 r' e3 e4 => ?_⟩
+            refine .inl ⟨rfl, fun _ _ _ S' cs e1 e2 h0 r' _ e3 e4 => ?_⟩
             cases e1; rw [ho] at e2; cases e2
             rw [same S' h0 r', hr] at e3; cases e3
           | ok cs =>
@@ -408,7 +417,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
             cases hx : own b ((S rows).counts + (S rows).mixed + (S rows).refs + (lengthsOf width cs).sum) (S rows).scalars with
             | panics => exact absurd hx (own_calm _ _ _)
             | no =>
-              refine .inl ⟨rfl, fun _ _ _ S' cs' e1 e2 h0 r' e3 e4 => ?_⟩
+              refine .inl ⟨rfl, fun _ _ _ S' cs' e1 e2 h0 r' _ e3 e4 => ?_⟩
               cases e1; rw [ho] at e2; cases e2
               rw [same S' h0 r', hr] at e3; cases e3
               rw [same S' h0 r'] at e4
@@ -424,7 +433,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
               split
               · next ends =>
                 unfold SPARE at ends
-                refine .inr ⟨_, fars, S, says, cs, q, (S rows).counts + (S rows).mixed, rfl, rfl, ?_⟩
+                refine .inr ⟨_, fars, S, says, cs, q, (S rows).counts + (S rows).mixed, rfl, ho', rfl, ?_⟩
                 have o5' : ∀ j, 6 ≤ j → w5.at_ j = w4.at_ j := fun j hj => o5 j (.inr (by simpa using hj))
                 have len5 : w5.len = to.len := by omega
                 have fits : firstFar rows + farWords 0 n + ((S rows).refs + 15) / REFS ≤ to.len := by omega
@@ -465,7 +474,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
                     rw [o5' 14 (by omega), o4 14 (by omega), o3 14 (by omega), a2, Nat.mod_eq_of_lt small]
                 · intro j hj1 hj2 hj3
                   have := had j hj1 hj2 hj3
-                  have inside : PARTS + COUNTED * (j / EVERY) + 4 ≤ firstFar rows := by unfold firstFar; omega
+                  have inside : PARTS + COUNTED * (j / EVERY) + 5 ≤ firstFar rows := by unfold firstFar; omega
                   have := (this.same (k := firstFar rows) (n := to.len) (v := w4) ⟨l4, fun k hk => o4 k (by omega)⟩ (.inl (by simpa using inside))).same (k := 0) (n := 6) (v := w5) ⟨l5, fun k hk => o5' k (by omega)⟩ (.inr (by omega))
                   exact this.cut (by simp only [List.length_map, List.length_cons, List.length_nil]; omega)
                 · rw [lens, hwd]
@@ -474,7 +483,7 @@ theorem valueWork_is {b : Bytes} {rows end_ p : Nat} {n : List Nat} {shapes : Li
                   have := lengthsOf_take_le width cs (REFS * j)
                   omega
               · next ends =>
-                refine .inl ⟨rfl, fun _ _ _ S' cs' e1 e2 h0 r' e3 e4 => ?_⟩
+                refine .inl ⟨rfl, fun _ _ _ S' cs' e1 e2 h0 r' _ e3 e4 => ?_⟩
                 cases e1; rw [ho] at e2; cases e2
                 rw [same S' h0 r', hr] at e3; cases e3
                 rw [same S' h0 r'] at e4

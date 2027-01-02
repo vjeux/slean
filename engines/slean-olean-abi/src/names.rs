@@ -35,6 +35,17 @@ pub(crate) fn name_hash(n: &Object) -> u64 {
     }
 }
 
+/// [`name_hash`] of one name after the other. Of one that's made when somebody reads it (spec 017 FR83) the file says it: no page is made for that.
+#[derive(Default)]
+struct Hashes(slean_pages::Hashes);
+
+impl Hashes {
+    #[inline]
+    fn of(&mut self, n: &Object) -> u64 {
+        self.0.name(n).unwrap_or_else(|| name_hash(n))
+    }
+}
+
 lean_obj::import! {
     /// `Name.beq`: no name is the same as what's none.
     pub(crate) fn lean_name_eq(a: &Object, b: &Object) -> bool = "lean_name_eq";
@@ -220,11 +231,11 @@ impl Names {
         let new: Vec<_> = new
             .map(|(k, (_, names))| (*k, Shared::new((*names).clone())))
             .collect();
-        // (each name is read for its hash, which takes longer than all else)
+        // (each name's hash is read, which takes longer than all else)
         let hashes = slean_base::desks::each(new.len(), |i| {
-            let names = new[i].1.get().iter();
+            let (names, mut hashes) = (new[i].1.get().iter(), Hashes::default());
             names
-                .map(|n| Buckets::short(name_hash(n)))
+                .map(|n| Buckets::short(hashes.of(n)))
                 .collect::<Box<[u32]>>()
         });
         let more = hashes.iter().map(|h| h.len()).sum();
@@ -344,12 +355,12 @@ impl Parts {
         let bits = parts.checked_ilog2().unwrap_or(0).min(all);
         let low = all - bits;
         let runs = runs(many.iter().copied());
-        // (each name is read for its hash, which takes longer than all else)
+        // (each name's hash is read, which takes longer than all else)
         let runs = slean_base::desks::each(runs.len(), |r| {
-            let mut its = vec![(Vec::new(), 0); 1 << bits];
+            let (mut its, mut hashes) = (vec![(Vec::new(), 0); 1 << bits], Hashes::default());
             for a in runs[r].clone() {
                 for (at, n) in arrays[a].0.get().iter().take(many[a]).enumerate() {
-                    let hash = Buckets::short(name_hash(n));
+                    let hash = Buckets::short(hashes.of(n));
                     let part = hash as usize >> low & ((1 << bits) - 1);
                     its[part].0.push(((number(a), number(at)), hash));
                     its[part].1 += usize::from(arrays[a].1);

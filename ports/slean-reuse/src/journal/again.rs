@@ -23,6 +23,7 @@ use slean_lean::env::journal::{
 };
 use slean_lean::reuse::kept::same;
 use slean_record::{Fp, Noted};
+use slean_rt::observe::{Again, makes_again};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -48,14 +49,14 @@ pub(crate) fn replay(
     kernel: Kernel,
     of: Option<Arc<Noted>>,
 ) -> Done<LeanEnvironment> {
-    Again {
+    let again = Steps {
         whole: Whole::new(),
         kernel,
         waits: kernel != Kernel::ChecksBeside,
         of,
         others: None,
-    }
-    .all(on, steps)
+    };
+    makes_again(Again::GivenBack, || again.all(on, steps))
 }
 
 /// What isn't what it was where an old command's steps are done again on another environment, whatever comes of them ([`replay_and_tell`]).
@@ -69,23 +70,23 @@ pub(crate) struct Others {
 
 /// `on` after `steps`, believed, and what of it nobody can say. An error where one of them makes a constant that `on` has already: an edit has put another command before it.
 ///
-/// It's only done to see what's otherwise, so nobody hears what a step says. One can find there what it was to put there, by another name, since a command of the edit's has come first: Lean's function says a panic then, and leaves
-/// what's there (`mkSparseCasesOn`). That's the edit's own, and told of as that. And an import's function can print something as it puts an entry into its table.
+/// One can find there what it was to put there, by another name, since a command of the edit's has come first: Lean's function says a panic then, and leaves what's there (`mkSparseCasesOn`). Here it leaves that without one
+/// (`slean_lean::data::panic::unless_compared`): it's the edit's own, and told of as that.
 pub(crate) fn replay_and_tell(on: LeanEnvironment, steps: &Obj) -> Done<(LeanEnvironment, Others)> {
-    let again = Again {
+    let again = Steps {
         whole: Whole::new(),
         kernel: Kernel::Believes,
         waits: true,
         of: None,
         others: Some(RefCell::default()),
     };
-    let all = || slean_rt::panics::unheard(|| again.all(on, steps));
-    let now = slean_lean::env::isolated_streams::unheard(all)?;
+    let now = makes_again(Again::Compared, || again.all(on, steps))?;
     let others = again.others.map(RefCell::into_inner);
     Ok((now, others.unwrap_or_default()))
 }
 
-struct Again {
+/// Who makes an old command's calls again.
+struct Steps {
     whole: Whole,
     kernel: Kernel,
     /// Whether whoever does it may wait for what the kernel has: with [`Kernel::ChecksBeside`] only a task.
@@ -146,7 +147,7 @@ impl Kernel {
     }
 }
 
-impl Again {
+impl Steps {
     fn all(&self, on: LeanEnvironment, steps: &Obj) -> Done<LeanEnvironment> {
         let steps = words(steps)?;
         // (the places from which another environment branches off that a step names)
@@ -520,7 +521,7 @@ pub(crate) fn run_own_code(steps: &Obj, env: &LeanEnvironment) -> Done<bool> {
     })
 }
 
-/// The rest of a branch's `events` ([`Again::events`]), done by a task once the kernel's environment is there that the branch begins with.
+/// The rest of a branch's `events` ([`Steps::events`]), done by a task once the kernel's environment is there that the branch begins with.
 fn goes_on_beside(
     events: &Obj,
     from: usize,
@@ -546,7 +547,7 @@ fn goes_on_beside(
             true => Of::Checked(PromiseCheckedResult::from_obj(held[4].take())),
         };
         let at = LOption::<LeanEnvironment>::from_obj(held[2].take()).into_option();
-        let again = Again {
+        let again = Steps {
             whole: Whole::new(),
             kernel: Kernel::ChecksBeside,
             waits: true,

@@ -1090,6 +1090,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-os",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-reuse",
  "slean-rt",
@@ -1590,7 +1591,9 @@ dependencies = [
  "lean-types",
  "slean-base",
  "slean-leanobj",
+ "slean-pages",
  "slean-rt",
+ "slean-term",
 ]
 
 [[package]]
