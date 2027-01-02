@@ -1,7 +1,7 @@
 //! `cargo xtask terms-check`: when slean makes the types and values of Lean's library's constants, by itself, on each kind of disk (spec 017
 //! FR83, spec 004 FR92).
 //!
-//! They're made when somebody reads them, whatever the disk; in a program that a user compiled at the import. (Until Dec 29, 2026 the disk decided: ext4, XFS and
+//! They're made when somebody reads them, whatever the disk; in a program that a user compiled, too, unless its C code may have a handler for signals. (Until Dec 29, 2026 the disk decided: ext4, XFS and
 //! btrfs tell of every change to a file, a container's overlay and a tmpfs don't. Dec 26: 1.23.0 was public when somebody noticed that every check of it had run in
 //! containers, so in the way that most users don't have.) That's asked here on both kinds of disk, since no other check would notice it if slean took the other way.
 
@@ -17,8 +17,8 @@ use std::time::Duration;
 pub const USAGE: &str = "  terms-check [--toolchain DIR] [--on DIR]
       spec 004 FR92: a slean toolchain (default target/slean-toolchain) is put on a disk that tells of every change to a file (ext4, XFS or
       btrfs: DIR, or the first that is one of this checkout's target/, the temporary directory and the home) and in a tmpfs, by `unshare`.
-      `lean`, a `lake build`, the `repl` and a user's own program say there when they make the types and values of the library's constants:
-      as they're read on both, and in a user's program at the import. What they say of a file with
+      `lean`, a `lake build`, the `repl` and two of a user's own programs say there when they make the types and values of the library's
+      constants: as they're read on both, and at the import in the program whose C code asks for signals' handlers. What they say of a file with
       proofs, a macro and an error is the same each time. An error, too, where this machine has no such disk: then nobody has asked it.
 ";
 
@@ -29,12 +29,13 @@ const NOW: &str = "made at the import: ";
 /// How long after a file was written its disk's clock has moved on: before that, another change to it could have the same time.
 pub(crate) const MOMENT: Duration = Duration::from_millis(50);
 
-/// A workspace whose modules import all of Lean: with proofs, a macro of its own, an error, and a program that imports a part of Lean itself.
-const FILES: [(&str, &str); 5] = [
+/// A workspace whose modules import all of Lean: with proofs, a macro of its own, an error, and two programs that import a part of Lean themselves, one with C code that could have a handler for signals.
+const FILES: [(&str, &str); 7] = [
     (
         "lakefile.toml",
-        "name = \"terms\"\ndefaultTargets = [\"Terms\", \"program\"]\n\n[[lean_lib]]\nname = \"Terms\"\n\n\
-         [[lean_exe]]\nname = \"program\"\nroot = \"Program\"\nsupportInterpreter = true\n",
+        "name = \"terms\"\ndefaultTargets = [\"Terms\", \"program\", \"handles\"]\n\n[[lean_lib]]\nname = \"Terms\"\n\n\
+         [[lean_exe]]\nname = \"program\"\nroot = \"Program\"\nsupportInterpreter = true\n\n\
+         [[lean_exe]]\nname = \"handles\"\nroot = \"Handles\"\nsupportInterpreter = true\nmoreLinkArgs = [\"own.c\"]\n",
     ),
     ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
     (
@@ -51,13 +52,18 @@ const FILES: [(&str, &str); 5] = [
         "Wrong.lean",
         "import Terms\ntheorem wrong (a b : Nat) : a + b = a := by by_the_library\n#check (sum : Nat)\n",
     ),
+    ("Program.lean", IMPORTS),
+    ("Handles.lean", IMPORTS),
     (
-        "Program.lean",
-        "import Lean\nopen Lean\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  \
-           let env ← importModules #[{module := `Init}] {}\n  \
-           IO.println s!\"{(env.find? ``Nat.add_comm).map (·.levelParams.length)}\"\n",
+        "own.c",
+        "extern void (*signal(int, void (*)(int)))(int);\nvoid may_handle(void) { signal(2, 0); }\n",
     ),
 ];
+
+/// What both programs are.
+const IMPORTS: &str = "import Lean\nopen Lean\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  \
+    let env ← importModules #[{module := `Init}] {}\n  \
+    IO.println s!\"{(env.find? ``Nat.add_comm).map (·.levelParams.length)}\"\n";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["toolchain", "on", "in-memory"])?;
@@ -203,13 +209,14 @@ fn asked(toolchain: &Path, dir: &Path, on_disk: bool) -> Result<String, String> 
         std::fs::write(&file, text).map_err(|e| at(&file, e))?;
     }
     let mut said = String::new();
-    // (each with its exit code; the program was linked by the build, and isn't slean's own: nobody answers for its reads)
-    let steps: [(&str, &[&str], i32, bool); 5] = [
+    // (each with its exit code; the programs were linked by the build)
+    let steps: [(&str, &[&str], i32, bool); 6] = [
         ("lean", &["Terms.lean"], 0, true),
         ("lake", &["build"], 0, true),
         ("lake", &["env", "lean", "Wrong.lean"], 1, true),
         ("lake", &["env", "repl"], 0, true),
-        ("lake", &["env", ".lake/build/bin/program"], 0, false),
+        ("lake", &["env", ".lake/build/bin/program"], 0, true),
+        ("lake", &["env", ".lake/build/bin/handles"], 0, false),
     ];
     for (i, (program, args, exit, late)) in steps.into_iter().enumerate() {
         let what = format!("`{program} {}` {}", args.join(" "), place(on_disk));
