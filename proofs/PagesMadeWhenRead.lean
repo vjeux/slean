@@ -169,13 +169,16 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 | `Start.may`: both places are of one file, and nobody can read at the one | `engines/slean-os/src/late/bytes.rs` `mapped_twice` | `e738f851` |
 | what of a range lies in which file | `engines/slean-os/src/late/bytes.rs` `in_pieces` | `9aaaf480` |
 | no step: what was written stays | `engines/slean-os/src/late/bytes.rs` `Mapped::rests` | `20cfbedb` |
-| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `02c8f688` |
-| `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `09e0397a` |
-| the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `e059e71d` |
+| `makes` | `engines/slean-pages/src/region.rs` `Region::make` | `4d69f23e` |
+| `makes`: `World.right`, `Layout.page` | `engines/slean-pages/src/make.rs` `Making::make` | `b0ed0059` |
+| the same, of one stretch | `engines/slean-pages/src/make.rs` `Making::make_of` | `e716654f` |
 | the same: which rows lie there | `engines/slean-pages/src/make.rs` `Rows::rows_at` | `ec2f09da` |
 | the mirror's numbers: `Layout.mirrored` | `engines/slean-pages/src/make.rs` `Rows::numbers` | `5b9e0bb6` |
 | the same: their bytes | `engines/slean-pages/src/make.rs` `Rows::make_numbers` | `e70331cf` |
-| `makes`: `World.texts` | `engines/slean-pages/src/make.rs` `Rows::beside` | `1338a211` |
+| `makes`: `World.texts`, each as its object is made | `engines/slean-pages/src/make.rs` `Needs::pages_of` | `3dffe22e` |
+| the same: a text's, up to the NUL behind it | `engines/slean-pages/src/make.rs` `Needs::text` | `e88befc8` |
+| the same: a number's in the mirror | `engines/slean-pages/src/make.rs` `Needs::number` | `fa394ede` |
+| the same: where a text lies | `engines/slean-pages/src/plan.rs` `Plan::string` | `378d613b` |
 | `makes`: what it leaves in the table | `engines/slean-pages/src/make.rs` `Making::word` | `9bee626e` |
 | the same, of a level | `engines/slean-pages/src/make.rs` `Making::level_word` | `9abfac0a` |
 | the same, of a list of levels | `engines/slean-pages/src/make.rs` `Making::levels_words` | `090588d4` |
@@ -185,8 +188,9 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 | the same: an expression's | `engines/slean-pages/src/region.rs` `Region::expr_hash` | `2899473c` |
 | the same: a name's | `engines/slean-pages/src/region.rs` `Region::name_hash` | `5250f793` |
 | `Known.Step.puts`, `Known.Step.says` | `engines/slean-pages/src/known.rs` `Known::put` | `93d4e94f` |
+| the same, by whoever has made the row's object: its word is made by the same function (`slean_term::objects`), of the same parts' words | `engines/slean-pages/src/known.rs` `Known::is` | `7e61e1b2` |
 | `Known.Good` | `engines/slean-pages/src/known.rs` `Known::get` | `10963628` |
-| `World.right`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `0cdaf61e` |
+| `World.right`: a row that no object can be made of | `engines/slean-pages/src/make.rs` `Making::put_expr` | `6c29e9d2` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `Objects.late`, `Objects.today`: `made` | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
 | `Objects.late`, `Objects.today`: `made`; `Known.Step`: `right` | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
@@ -206,9 +210,9 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 | the same | `engines/slean-pages/src/cuts.rs` `last_but` | `9d2e1917` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
-| `Objects.late`, of a value | `engines/slean-pages/src/make.rs` `Making::put_value` | `fcfab2e7` |
+| `Objects.late`, of a value | `engines/slean-pages/src/make.rs` `Making::put_value` | `025aef5e` |
 | the same: its references that lie there | `engines/slean-pages/src/make.rs` `references_in` | `049e958c` |
-| the same: whose addresses these are | `engines/slean-pages/src/make.rs` `Rows::reference` | `55d48f16` |
+| the same: whose addresses these are | `engines/slean-pages/src/make.rs` `Rows::reference` | `4cc30814` |
 | what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `4dd5a0fe` |
 | what has an address: what a value refers to, where native code runs | `engines/slean-pages/src/region.rs` `Region::reference` | `72361a81` |
 | which row an address is, without a page: for a snapshot, which says what it refers to by the pack's rows | `engines/slean-pages/src/region.rs` `Region::row_at` | `1e33f192` |

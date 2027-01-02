@@ -436,7 +436,7 @@ impl Region {
         self.open_pages(&pages, bytes)
     }
 
-    /// Makes the bytes of `pages`, which are of one part. How many of `numbers` say then where the texts and the numbers are that they refer to ([`Rows::beside`]; only objects refer to
+    /// Makes the bytes of `pages`, which are of one part. How many of `numbers` say then where the texts and the numbers are that they refer to ([`Making::make`]; only objects refer to
     /// any).
     fn make(
         &self,
@@ -444,16 +444,12 @@ impl Region {
         bytes: &mut [u8],
         numbers: &mut [u32],
     ) -> Result<usize, Fault> {
-        let (page, len) = (self.memory.page(), bytes.len());
+        let page = self.memory.page();
         let first = pages.start - self.pages.start;
         bytes.fill(0);
         match first.checked_sub(self.far()) {
             Some(first) => self.rows.make_numbers(first * page, bytes).map(|()| 0),
-            None => {
-                let off = first * page;
-                let made = self.making().make(off, bytes, numbers);
-                made.and_then(|()| self.rows.beside(off, len, page, numbers))
-            }
+            None => self.making().make(first * page, bytes, page, numbers),
         }
     }
 
@@ -881,7 +877,7 @@ mod tests {
                 _ => continue,
             };
             let places = row.fields().map(|to| match to.unwrap() {
-                Ref::Str(s) => r.rows.base + r.rows.plan.string(s).unwrap(),
+                Ref::Str(s) => r.rows.base + r.rows.plan.string(s).unwrap().start,
                 Ref::Scalar(v) => 2 * v as usize + 1,
                 Ref::Value(v) | Ref::Nat(v) => r.rows.base + r.rows.plan.value(v).unwrap(),
                 Ref::Expr(e) => addr_of(Seg::Exprs, EXPR, e),
@@ -976,29 +972,31 @@ mod tests {
     #[test]
     #[ignore = "a_word_by_itself_is_the_one_that_all_have starts it"]
     fn child_makes_word_by_word() {
-        let (size, mut numbers) = (slean_os::page_size(), vec![0; 1 << 22]);
+        let mut numbers = vec![0; 1 << 22];
         let mut is_right = |r: &Region, of: &str| {
-            let (making, all) = (r.making(), r.rows.plan.size());
+            let (making, all, page) = (r.making(), r.rows.plan.size(), r.memory.page());
             let mut pages = [(); 2].map(|()| std::collections::BTreeSet::new());
-            let mut beside = |off, len, which: usize| {
-                let n = r.rows.beside(off, len, size, &mut numbers).unwrap();
+            let mut make = |off, bytes: &mut [u8], which: usize| {
+                let n = making.make(off, bytes, page, &mut numbers).unwrap();
                 pages[which].extend(numbers[..n].chunks_exact(2).map(|its| [its[0], its[1]]));
             };
             let mut words = vec![[0; 8]; all / 8];
-            let mut stack = vec![0; 1 << 16];
             // (the last one first: of what it's made of nobody has made anything)
             for (k, word) in words.iter_mut().enumerate().rev() {
-                making.make(8 * k, word, &mut stack).unwrap();
-                beside(8 * k, 8, 0);
+                make(8 * k, word, 0);
             }
             let mut whole = vec![0; all];
-            making.make(0, &mut whole, &mut stack).unwrap();
-            beside(0, all, 1);
+            make(0, &mut whole, 1);
             let other = (0..)
                 .zip(words.iter().zip(whole.as_chunks::<8>().0))
                 .find(|(_, (word, all))| word != all);
             assert_eq!(other, None, "{of}: the word with this number");
-            assert!(pages[0] == pages[1], "{of}: what's beside it");
+            let pages = pages.map(|its| {
+                let each = its.iter().flat_map(|its| its[0] as usize..=its[1] as usize);
+                each.map(|page| r.pages.start + page)
+                    .collect::<std::collections::BTreeSet<_>>()
+            });
+            assert!(pages == [needs(r), needs(r)], "{of}: what's beside it");
             all
         };
         let dir = std::env::temp_dir().join(format!("slean-late-words-{}", std::process::id()));
@@ -1010,6 +1008,31 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
         let (r, dir) = region_in("words");
         assert!(is_right(r, "two modules") > 1 << 20);
+        std::fs::remove_dir_all(dir).unwrap();
+        // (and whoever makes a row's object leaves the word that's found without one: here all are made from the first one on, and there each was worked out by itself)
+        let (other, dir) = region_in("words-left");
+        let terms = &other.rows.plan.terms;
+        let (all, page) = (
+            other.parts()[0].len() * other.memory.page(),
+            other.memory.page(),
+        );
+        let made = other
+            .making()
+            .make(0, &mut vec![0; all], page, &mut numbers);
+        assert!(made.unwrap() > 0);
+        for (rows, which) in [
+            (terms.n_names, "name"),
+            (terms.n_levels, "level"),
+            (terms.n_exprs, "expression"),
+        ] {
+            let of = |r: &'static Region| match which {
+                "name" => &r.worked.names,
+                "level" => &r.worked.levels,
+                _ => &r.worked.exprs,
+            };
+            let differs = (0..rows).find(|&row| of(r).get(row) != of(other).get(row));
+            assert_eq!(differs, None, "the word of the {which} with this number");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1047,7 +1070,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-late-damaged-{}", std::process::id()));
         let small = slean_pack::merge::package_of([pack_of(["Init", "Coe"])]).unwrap();
         let files = [small, values_of_all_kinds(300)].map(|file| Apart::of(&file).unwrap());
-        let (mut stack, mut numbers) = (vec![0; 1 << 16], vec![0; 1 << 20]);
+        let mut numbers = vec![0; 1 << 20];
         // (how many files have a region, and of how many parts of these there's an error)
         let (mut opened, mut errors, mut parts) = (0, 0, 0);
         for case in 0..200 {
@@ -1077,10 +1100,9 @@ mod tests {
             let whole: Vec<_> = (0..all.div_ceil(page))
                 .map(|k| {
                     let mut bytes = vec![0; page];
-                    let made = making.make(k * page, &mut bytes, &mut stack);
+                    let made = making.make(k * page, &mut bytes, page, &mut numbers);
                     parts += 1;
                     errors += usize::from(made.is_err());
-                    let _ = r.rows.beside(k * page, page, page, &mut numbers);
                     made.is_ok().then_some(bytes)
                 })
                 .collect();
@@ -1088,8 +1110,7 @@ mod tests {
                 let word = random.below(all / 8);
                 let words = (1 + random.below(40)).min(all / 8 - word);
                 let (off, mut bytes) = (8 * word, vec![0; 8 * words]);
-                let made = making.make(off, &mut bytes, &mut stack);
-                let _ = r.rows.beside(off, bytes.len(), page, &mut numbers);
+                let made = making.make(off, &mut bytes, page, &mut numbers);
                 if made.is_err() {
                     continue;
                 }
@@ -1277,18 +1298,49 @@ mod tests {
         first.map_or(OWN, |word| top + OWN - word as usize)
     }
 
-    /// The pages of all texts and numbers that the region's objects refer to.
+    /// The pages of all texts and numbers that the region's objects refer to, by their rows: what [`Making::make`] says is held against it.
     fn needs(r: &Region) -> std::collections::BTreeSet<usize> {
-        let size = r.memory.page();
-        let mut its = vec![0; 1 << 24];
-        let n = r
-            .rows
-            .beside(0, r.parts()[0].len() * size, size, &mut its)
-            .unwrap();
-        let its = its[..n]
-            .chunks_exact(2)
-            .flat_map(|its| its[0] as usize..=its[1] as usize);
-        its.map(|page| r.pages.start + page).collect()
+        use slean_term::{ExprView, NameNumber, NameView, NatValue};
+        let (plan, page) = (&r.rows.plan, r.memory.page());
+        let (terms, mut all) = (&plan.terms, std::collections::BTreeSet::new());
+        let mut each = |from: usize, len: usize| all.extend(from / page..=(from + len - 1) / page);
+        // (its header, and a NUL behind it)
+        let text = |id: u32| {
+            let at = plan.string(id).unwrap().start;
+            (at, 32 + terms.str(id).unwrap().len() + 1)
+        };
+        // (as far behind the region's as its name or its expression, if it's no scalar)
+        let mirror = r.rows.mirror - r.rows.base;
+        let number = |n: u64, at: usize| (n >> 63 != 0).then_some((mirror + at, 32));
+        for id in 0..terms.n_names {
+            let its = match terms.name(id).unwrap() {
+                NameView::Str(_, s) => Some(text(s.0)),
+                NameView::Num(_, NameNumber::Small(n)) => {
+                    number(n, plan.name(id).unwrap().unwrap())
+                }
+                _ => None,
+            };
+            its.into_iter().for_each(|(from, len)| each(from, len));
+        }
+        for id in 0..terms.n_exprs {
+            let its = match terms.expr(id).unwrap() {
+                ExprView::Str(s) => Some(text(s.0)),
+                ExprView::Nat(NatValue::Small(n)) => number(n, plan.expr(id).unwrap()),
+                _ => None,
+            };
+            its.into_iter().for_each(|(from, len)| each(from, len));
+        }
+        let values = plan.values.iter();
+        for (values, id) in values.flat_map(|values| (0..values.len()).map(move |id| (values, id)))
+        {
+            for field in values.get(id).unwrap().fields() {
+                if let Ref::Str(s) = field.unwrap() {
+                    let (from, len) = text(s);
+                    each(from, len);
+                }
+            }
+        }
+        all.into_iter().map(|page| r.pages.start + page).collect()
     }
 
     /// Every `each`-th page is read, and then all is made that somebody could have an address of.

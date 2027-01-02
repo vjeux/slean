@@ -634,11 +634,6 @@ impl<'a> ValueView<'a> {
         8 * layout::value::object_words(self.kind, self.len(), self.scalars.len())
     }
 
-    /// Whether one of its references can be to a string.
-    pub fn may_have_strings(&self) -> bool {
-        self.refs.may_be(layout::value::STR)
-    }
-
     /// The references from number `from` on, which is no more than there are, checked.
     #[inline(always)]
     pub fn fields_from(&self, from: usize) -> impl Iterator<Item = Result<Ref, Error>> + '_ {
