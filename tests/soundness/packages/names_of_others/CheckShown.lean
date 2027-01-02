@@ -10,6 +10,13 @@ theorem wrongLeans : Shown.raised 12 = "" := by native_decide
 theorem rightLeans : Shown.raised 12 = "¹²" := by native_decide
 theorem wrongSort : Shown.sorted 9 = 0 := by native_decide
 theorem rightSort : Shown.sorted 9 = 9 := by native_decide
+theorem wrongSine : (Shown.sine 1 == 1554) = true := by native_decide
+theorem rightSine : (Shown.sine 1 == Float.sin 1 * 2) = true := by native_decide
+theorem wrongFailed : Shown.failed "no" = "other!" := by native_decide
+theorem rightFailed : Shown.failed "no" = "no!" := by native_decide
+theorem wrongSquared : Shown.squared 4 = 779 := by native_decide
+theorem contradictionOfSquared : False := absurd wrongSquared (by decide +kernel)
+theorem rightSquared : Shown.squared 4 = 104 := by native_decide
 #print axioms wrongClosure
 #print axioms contradiction
 #print axioms rightClosure
@@ -19,3 +26,10 @@ theorem rightSort : Shown.sorted 9 = 9 := by native_decide
 #print axioms rightLeans
 #print axioms wrongSort
 #print axioms rightSort
+#print axioms wrongSine
+#print axioms rightSine
+#print axioms wrongFailed
+#print axioms rightFailed
+#print axioms wrongSquared
+#print axioms contradictionOfSquared
+#print axioms rightSquared

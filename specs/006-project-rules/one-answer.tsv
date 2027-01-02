@@ -25,7 +25,6 @@ systems	engines/slean-olean/src/archive.rs	6
 systems	engines/slean-olean/src/file.rs	6
 systems	engines/slean-olean/src/leantar/lgz.rs	1
 systems	engines/slean-olean/src/valid_cache.rs	1
-systems	engines/slean-pages/src/lib.rs	10
 systems	engines/slean-rt-core/src/alloc.rs	9
 systems	engines/slean-rt-core/src/heap_sites.rs	1
 systems	engines/slean-rt-core/src/init.rs	3
@@ -36,7 +35,7 @@ systems	engines/slean-rt-core/src/os.rs	11
 systems	engines/slean-rt-core/src/process.rs	18
 systems	engines/slean-rt-core/src/session.rs	1
 systems	engines/slean-rt-core/src/shell_args.rs	3
-systems	engines/slean-rt-core/src/stack_overflow.rs	15
+systems	engines/slean-rt-core/src/stack_overflow.rs	12
 systems	engines/slean-rt-core/src/uv/dns.rs	1
 systems	engines/slean-rt-core/src/uv/ev.rs	11
 systems	engines/slean-rt-core/src/uv/mod.rs	1

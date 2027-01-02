@@ -157,6 +157,10 @@ impl Stated {
                 "the proof declares `{c}`, a name of the statement's"
             ));
         }
+        // (What its theorem states the kernel checks with the proof, and nobody here names it: proofs/TheoremNobodyNames.lean. Few statements have another constant.)
+        if own.iter().all(|c| c == self.says.name()) {
+            return Ok(env.clone());
+        }
         let [proof, header, stated] = [env, header, &self.env].map(LeanEnvironment::clone);
         let env = environment::replay_consts(proof, header, stated, true);
         // (what isn't replayed by itself: `isDefEq` takes a `match` for one by this)

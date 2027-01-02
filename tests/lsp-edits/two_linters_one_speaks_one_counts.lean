@@ -28,7 +28,7 @@ elab "noted " x:ident " before " y:ident : command => do
 import TwoLinters
 -- lsp-edits: after the same edits
 theorem flagg : 1 = 1 := rfl
-noted flagg before a1
+noted flagg before nobody
 theorem a1 (a b : Nat) : a + b = b + a := by omega
 noted a1 before a2
 theorem a2 (a b : Nat) : a + b = b + a := by omega
@@ -48,7 +48,7 @@ theorem last (a b : Nat) : a + b = b + a := by omega
 import TwoLinters
 -- lsp-edits: after the same edits
 theorem flag : 1 = 1 := rfl
-noted flag before a1
+noted flag before nobody
 theorem a1 (a b : Nat) : a + b = b + a := by omega
 noted a1 before a2
 theorem a2 (a b : Nat) : a + b = b + a := by omega

@@ -1935,8 +1935,13 @@ pub fn without_command_incrementality(
     let opts = get_scope(m)?.opts().clone();
     let ctx = m.ctx().clone();
     let snap = ctx.snap_q().get().cloned();
+    let old = snap.as_ref().and_then(|s| s.old_q().get().cloned());
+    if old.is_some() && !cond {
+        // (every elaborator of a command begins here)
+        slean_record::goes_on();
+    }
     if cond {
-        if let Some(old) = snap.as_ref().and_then(|s| s.old_q().get().cloned()) {
+        if let Some(old) = old {
             let inst =
                 crate::lean_globals::lean::language::basic::INST_TO_SNAPSHOT_TREE_DYNAMIC_SNAPSHOT
                     .get()

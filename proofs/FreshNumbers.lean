@@ -19,7 +19,8 @@ in those below it. So from there on a command is anything at all that goes by th
 (`why_a_generator_of_its_own_is_noted`). Two ways lead there. Code makes a generator under the prefix of the command's own names with a number that it has from elsewhere, and tells of that as
 it does it. Or it takes one that was there before: an older command left it somewhere, or a constant has it. Each command is given its generator with a prefix that's an object of its own, and a
 generator that only counts on, or makes a child, keeps that object. So at the command's end one look at the prefix says whether what's left is what was given, however many others stood there meanwhile:
-what one of those gave while the command ran had the names of another command, whose numbers are no more this one's than those of an import.
+what one of those gave while the command ran had the names of another command, whose numbers are no more this one's than those of an import. (A proof that's edited at its end goes on from the run before, with the generator
+that this one left there, and proofs/KeptFirstPart.lean takes the two for one. That generator has the object that the run before was given. Both began with the same state, so it counts on from the same number, and it counts as given, too.)
 
 **What isn't made as a generator** can be taken for one: a program's own structure whose first two fields are a prefix and a number, or a pair, by unsafe code or since a function gets its fields from it. With the command's own prefix in it nobody could tell it from
 the command's own later. So who makes any other object with a prefix by which the command's names begin as its first field, or puts one there, counts as one that makes a generator anew. And a number that's only counted on from
@@ -74,8 +75,8 @@ their limit, has asked for something that isn't here.
 | `looks`: a number that's only counted on from, of something else than a generator of that kind | `engines/slean-ir/src/numbers.rs` `counts_on` | `1149bc23` |
 | the same: in compiled code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_on` | `01f71ff3` |
 | the same: and who does that stays a function of its own | `engines/slean-ir/src/numbers.rs` `makes_anew` | `d9c501cd` |
-| `own`: the command leaves another generator than it was given: what it's given | `ports/slean-lean/src/reuse/kept.rs` `Given::to` | `220f74e2` |
-| the same: what it leaves | `ports/slean-lean/src/reuse/kept.rs` `Given::look_at` | `0b51738b` |
+| `own`: the command leaves another generator than it was given: what it's given | `ports/slean-lean/src/reuse/kept.rs` `Given::to` | `4ba167ab` |
+| the same: what it leaves | `ports/slean-lean/src/reuse/kept.rs` `Given::look_at` | `70832702` |
 | `shows`: a name's number, which a program reads | `ports/slean-lean/src/env/raw_fields.rs` `number_of_a_name` | `f88b6192` |
 | `shows`, in a program's code: a hash | `engines/slean-ir/src/numbers.rs` `sees` | `05e8ef80` |
 | the same: a part of a map | `engines/slean-ir/src/numbers.rs` `looks_into` | `4e805395` |

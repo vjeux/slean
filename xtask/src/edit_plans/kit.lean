@@ -46,6 +46,16 @@ elab "above " n:ident : command => do
     logInfoAt (Syntax.atom place "x") m!"said from below of {n.getId}"
   | none => logInfo m!"{n.getId} is nowhere"
 
+/-! The same as a proof's first step, which Lean keeps where only the end is edited, and as its statement. -/
+elab "tells " n:ident : tactic => do
+  match (← getConstInfo n.getId).value? (allowOpaque := true) with
+  | some v => logInfo m!"{n.getId} := {v}"
+  | none => logInfo m!"{n.getId} has no value"
+elab "weighs " n:ident : term => do
+  let some v := (← getConstInfo n.getId).value? (allowOpaque := true) | return mkConst ``True
+  let size := mkNatLit (toString (← ppExpr v)).length
+  mkEq size size
+
 /-! Of all that the file has so far. -/
 elab "names" : command => do
   let all := (← getEnv).constants.map₂.toList.map fun (n, _) => toString n

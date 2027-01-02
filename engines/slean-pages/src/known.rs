@@ -54,6 +54,15 @@ impl Known {
         }
     }
 
+    /// `word` is the row's, if its object has one: whoever has made that says it here. Somebody may have known it before.
+    #[inline]
+    pub(crate) fn is(&self, row: u32, word: Option<u64>) {
+        // (to look costs less than to say it once more)
+        if word.is_some() && self.get(row) == Word::Unknown {
+            self.put(row, word);
+        }
+    }
+
     /// `word` is the row's. (Whoever comes to it at the same time stores the same.)
     #[inline]
     pub(crate) fn put(&self, row: u32, word: Option<u64>) {

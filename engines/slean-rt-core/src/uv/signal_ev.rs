@@ -247,7 +247,7 @@ mod imp {
             if (*s).signum != 0 {
                 signal_stop(lp, s);
             }
-            if signum == libc::SIGSEGV {
+            if [libc::SIGSEGV, slean_os::fault::CLOSED].contains(&signum) {
                 // (slean's own handler for it is gone then: spec 017 FR83)
                 slean_os::late::no_more();
             }

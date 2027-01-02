@@ -52,6 +52,7 @@ pub struct CutOff {
     pub save_allowed: fn() -> bool,
     pub encode: fn(&str, &HeaderParsedSnapshot) -> Option<Vec<u8>>,
     pub ilean_shift: fn() -> Option<IleanShift>,
+    pub past: fn(&Syntax) -> Option<slean_record::Past>,
 }
 
 static CUT_OFF: OnceLock<CutOff> = OnceLock::new();
@@ -136,6 +137,13 @@ pub(crate) fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>>
 /// spec 043 FR2: the run's [`IleanShift`], when it was given commands back that the edit moved.
 pub(crate) fn ilean_shift() -> Option<IleanShift> {
     (CUT_OFF.get()?.ilean_shift)()
+}
+
+/// spec 043 FR43: the command `stx` begins, in the place of `old`, a command of the version before whose snapshot it gets.
+pub(crate) fn begins(stx: &Syntax, old: Option<&Syntax>) {
+    use lean_obj::Value as _;
+    let ended = || (CUT_OFF.get()?.past)(old?);
+    slean_record::begins(stx.as_obj(), old.map(|old| old.as_obj()), ended);
 }
 
 /// A line to the log `SLEAN_LOG=incr`.

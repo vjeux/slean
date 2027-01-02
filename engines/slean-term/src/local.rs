@@ -1,5 +1,6 @@
 //! [`Local`]: a single-threaded overlay on a [`Frozen`] store.
 
+use crate::cold::GrowingColds;
 use crate::hash::lean_string_hash;
 use crate::ids::*;
 use crate::mdata::{self, KVMap, SyntaxNode};
@@ -38,8 +39,8 @@ pub struct Local<'a> {
     lists: Vec<ListEntry>,
     list_idx: IdTable,
     exprs: Vec<ExprNode>,
-    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
-    colds: Vec<Cold>,
+    /// The cold fields of `exprs` (spec 014 DEC-20).
+    colds: GrowingColds,
     expr_idx: IdTable,
     nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
@@ -75,7 +76,7 @@ impl<'a> Local<'a> {
             lists: Vec::new(),
             list_idx: IdTable::default(),
             exprs: Vec::new(),
-            colds: Vec::new(),
+            colds: GrowingColds::default(),
             expr_idx: IdTable::default(),
             nats: Vec::new(),
             nat_idx: HashTable::new(),
@@ -118,7 +119,7 @@ impl<'a> Local<'a> {
     /// An estimate of the heap bytes held by local objects.
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()
-            + self.colds.capacity() * std::mem::size_of::<Cold>()
+            + self.colds.bytes()
             + self.expr_idx.bytes()
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
@@ -199,7 +200,7 @@ impl<'a> Local<'a> {
         vec(&mut self.lists, keep);
         self.list_idx.reset(keep);
         vec(&mut self.exprs, keep);
-        vec(&mut self.colds, keep);
+        self.colds.shrink(keep);
         self.expr_idx.reset(keep);
         vec(&mut self.nats, keep);
         idx(&mut self.nat_idx, keep);
@@ -266,8 +267,8 @@ pub struct LocalParts {
     lists: Vec<ListEntry>,
     list_idx: IdTable,
     exprs: Vec<ExprNode>,
-    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
-    colds: Vec<Cold>,
+    /// The cold fields of `exprs` (spec 014 DEC-20).
+    colds: GrowingColds,
     expr_idx: IdTable,
     nats: Vec<BoxEntry<Natural>>,
     nat_idx: HashTable<u32>,
@@ -370,7 +371,7 @@ impl Terms for Local<'_> {
     #[inline]
     fn cold(&self, e: ExprId) -> Cold {
         if e.0 & LOCAL_BIT != 0 {
-            self.colds[local_index(e.0)]
+            self.colds.get(local_index(e.0))
         } else {
             self.base.data.cold(e.0)
         }
@@ -588,7 +589,7 @@ impl TermsMut for Local<'_> {
         let h = idx_fold(hash);
         let (exprs, colds) = (&self.exprs, &self.colds);
         match self.expr_idx.find_or_vacant(h, |i| {
-            exprs[i as usize].same(|| colds[i as usize], &node, cold)
+            exprs[i as usize].same(|| colds.get(i as usize), &node, cold)
         }) {
             Ok(i) => ExprId(i | LOCAL_BIT),
             Err(slot) => {

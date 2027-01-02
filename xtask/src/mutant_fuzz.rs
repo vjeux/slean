@@ -1026,9 +1026,11 @@ fn compare(
         End::Never => slean(timeout)?,
         _ => slean(started.elapsed().max(timeout) * 5)?,
     };
-    // (2^64 spaces of an indentation take the reference's memory at 6 MB a second.)
-    if a == never() && b.0 == End::Crash && b.1.contains(OUT_OF_MEMORY) {
-        a = reference(timeout * 30)?;
+    // A crash of slean's where the reference didn't finish: the reference is asked once more, for its server can stand still where it ends by the same panic (once in 30,000 cases, Jan 1,
+    // 2027). (And 2^64 spaces of an indentation take its memory at 6 MB a second.)
+    if a == never() && b.0 == End::Crash {
+        let more = if b.1.contains(OUT_OF_MEMORY) { 30 } else { 5 };
+        a = reference(timeout * more)?;
     }
     if a == b && a.0 != End::Never {
         return Ok(Verdict::Same);
@@ -1501,6 +1503,20 @@ mod tests {
         };
         let v = compare(second, late, |_| Ok(crash("deep recursion")));
         assert!(matches!(v, Ok(Verdict::Crashed(_))));
+        // One that it stood still at the first time, and ends by the second, is its own, too.
+        let asked = std::cell::Cell::new(0);
+        let stood_still = |_| {
+            asked.set(asked.get() + 1);
+            Ok(if asked.get() == 1 {
+                never()
+            } else {
+                crash("INTERNAL PANIC: Nat.pow exponent is too big")
+            })
+        };
+        let v = compare(second, stood_still, |_| {
+            Ok(crash("INTERNAL PANIC: Nat.pow exponent is too big"))
+        });
+        assert_eq!((v.unwrap(), asked.get()), (Verdict::Same, 2));
         // One that was ended for what it held had no memory left for it either.
         let out_of_memory = crash(OUT_OF_MEMORY);
         assert_eq!(told(too_much(), out_of_memory.clone()), Verdict::Unfinished);

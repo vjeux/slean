@@ -46,7 +46,7 @@ use slean_meta_arena::{Counted, Counts, Throw, Vars};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, EpochTable, ExprId, ExprView as TExprView, FVarId, KVMap,
-    LevelId, LevelView as TLevelView, Local, NameId, NatValue, Natural, Sparse, Terms as _,
+    LevelId, LevelView as TLevelView, Local, NameId, NatValue, Natural, Shape, Sparse, Terms as _,
     TermsMut,
 };
 use std::cell::{Cell, RefCell};
@@ -3414,12 +3414,12 @@ fn major_induct(
     // type than `T`).
     let mut ty = rv.cval.ty;
     for _ in 0..rv.major_idx() {
-        let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) else {
+        let Shape::Pi(_, b) = chk.st.expr(ty).shape() else {
             return None;
         };
         ty = b;
     }
-    let TExprView::Pi(_, dom, _, _) = chk.st.expr_view(ty) else {
+    let Shape::Pi(dom, _) = chk.st.expr(ty).shape() else {
         return None;
     };
     match chk.st.expr_view(chk.st.app_head(dom)) {
@@ -3985,12 +3985,12 @@ fn beta_with_mdata(
     let mut v = f;
     let mut i = 0;
     while i < args.len() {
-        match chk.st.expr_view(v) {
-            TExprView::Lam(_, _, body, _) => {
+        match chk.st.expr(v).shape() {
+            Shape::Lam(_, body) => {
                 v = body;
                 i += 1;
             }
-            TExprView::MData(_, body) if !preserve_mdata => {
+            Shape::MData(_, body) if !preserve_mdata => {
                 v = body;
             }
             _ => break,
