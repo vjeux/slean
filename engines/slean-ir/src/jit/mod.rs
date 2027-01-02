@@ -14,6 +14,7 @@
 
 use crate::code::FxMap;
 use slean_base::name;
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -2336,7 +2337,10 @@ impl Jit {
             new.unwrap_or_else(|| d.clone())
         };
         let todo: Vec<Judged> = todo.iter().map(emptied).collect();
-        self.all_inlined(&todo).into_iter().map(one).collect()
+        self.all_inlined(&todo, todo.len())
+            .into_iter()
+            .map(one)
+            .collect()
     }
 
     /// spec 015 FR23, spec 048 FR10: each of `funcs`, which are compiled together, with the code of small ones in the place of its calls
@@ -2347,20 +2351,57 @@ impl Jit {
     /// put in the place of a call with others' code in it (it has grown too large, calls itself by that, or charges heartbeats for objects
     /// that it doesn't make any more, which go by its own variables) stays as it was until all the others are done, and gets that code
     /// in one last step with the others like it.
-    fn all_inlined(&self, funcs: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
+    ///
+    /// The functions behind the first `its_own` are in the unit for these to call: imports', and copies for closures. Of those a function also gets what the code in it still calls, by further steps, [`inline::DEPTH`] in all,
+    /// on one budget; but none that calls it in turn. So there's an order for the functions that are changed last, too: those that call others come before these. Those in a ring get the first step at once, when each has the
+    /// others as they were; and what comes by further steps isn't in the ring, so its own turn is still to come.
+    fn all_inlined(
+        &self,
+        funcs: &[Judged],
+        its_own: usize,
+    ) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
         let decls: Vec<&Decl> = funcs.iter().map(|d| &**d.decl()).collect();
         let at: FxMap<&Name, usize> = (decls.iter().enumerate())
             .map(|(i, d)| (d.name(), i))
             .collect();
+        let calls = |d: &&Decl| -> Vec<usize> {
+            let calls = inline::calls_of(d);
+            calls.iter().filter_map(|f| at.get(f).copied()).collect()
+        };
+        let calls: Vec<Vec<usize>> = decls.iter().map(calls).collect();
         let mut right = FxMap::default();
-        let mut with_others = |i: usize, code: &[Arc<Decl>]| {
-            let callee = |f: &Name| at.get(f).map(|i| code[*i].clone());
-            let mut with = |most: usize| self.inlined(&funcs[i], &callee, most, &mut right);
-            let most = match inline::only_calls(funcs[i].decl()) {
-                true => inline::SMALL_CALLEE,
-                false => inline::MAX_CALLEE,
+        let (order, ring) = inline::innermost_first(&calls);
+        let mut with_others = |i: usize, code: &dyn Fn(usize) -> Arc<Decl>| {
+            let by = decls[i].name();
+            let callee = |f: &Name| at.get(f).map(|f| code(*f));
+            let further = |f: &Name| {
+                let f = at.get(f).filter(|f| **f >= its_own && ring[**f] != ring[i]);
+                f.map(|f| code(*f))
             };
-            let why = match with(most)? {
+            let steps = match its_own < funcs.len() {
+                true => inline::DEPTH,
+                false => 1,
+            };
+            let mut with = |most: usize| {
+                let mut growth = Default::default();
+                let mut now = self.inlined(&funcs[i], &callee, most, &mut growth, &mut right)?;
+                for _ in 1..steps {
+                    let Ok((d, charges)) = &now else { break };
+                    now = match self.inlined(d, &further, most, &mut growth, &mut right) {
+                        None => break,
+                        Some(Ok((new, more))) => Ok((new, charges.union(&more).copied().collect())),
+                        Some(Err(why)) => {
+                            slean_base::logln!(
+                                "jit",
+                                "inline: {by} refused: {why} (it has what the steps before put in)"
+                            );
+                            break;
+                        }
+                    };
+                }
+                Some(now)
+            };
+            let why = match with(inline::largest(funcs[i].decl()))? {
                 Ok(new) => return Some(new),
                 Err(why) => why,
             };
@@ -2368,34 +2409,33 @@ impl Jit {
             let but = small
                 .as_ref()
                 .map_or("", |_| " (it has small callees alone)");
-            let name = funcs[i].decl().name();
-            slean_base::logln!("jit", "inline: {name} refused: {why}{but}");
+            slean_base::logln!("jit", "inline: {by} refused: {why}{but}");
             small
         };
         let mut code: Vec<Arc<Decl>> = funcs.iter().map(|d| d.decl().clone()).collect();
         let mut all = vec![None; funcs.len()];
         let mut done = vec![false; funcs.len()];
-        // Those that call a function which comes behind them, since the two are in a ring.
+        // Those that got the code of a function which comes behind them, since it's in a ring with them, or is called by one that is.
         let mut early = Vec::new();
-        for i in inline::innermost_first(&decls) {
-            let behind = |f: &Name| at.get(f).is_some_and(|f| *f != i && !done[*f]);
-            if inline::calls_of(decls[i]).iter().any(behind) {
-                early.push(i);
-            }
+        for i in order {
+            let is_early = Cell::new(false);
+            all[i] = with_others(i, &|f| {
+                is_early.set(is_early.get() || f != i && !done[f]);
+                code[f].clone()
+            });
             done[i] = true;
-            all[i] = with_others(i, &code);
             if let Some((new, charges)) = &all[i]
                 && charges.is_empty()
                 && inline::is_put_in_place(new.decl(), inline::MAX_CALLEE)
             {
                 code[i] = new.decl().clone();
+            } else if is_early.get() {
+                early.push(i);
             }
         }
         // (the last step: of these alone what they call has other code by now)
         for i in early {
-            if Arc::ptr_eq(&code[i], funcs[i].decl()) {
-                all[i] = with_others(i, &code);
-            }
+            all[i] = with_others(i, &|f| code[f].clone());
         }
         let was = |d: &Judged| (d.clone(), Default::default());
         let all = all.into_iter().zip(funcs);
@@ -2405,13 +2445,14 @@ impl Jit {
     /// spec 015 FR23, spec 048 FR10: `was` with the code of functions of up to `most` instructions in the place of calls, if there are any, and what that exposed made
     /// shorter: the constructors that aren't made any more are the second part. An error says why a check refuses it.
     /// `callee`: the code of the functions compiled together, as it is so far; `right`: which of them are known
-    /// to be right. What is put in the place of a call is what the call would have run: both find a function by its name among
+    /// to be right; `growth`: what steps before this one have added. What is put in the place of a call is what the call would have run: both find a function by its name among
     /// those that this unit defines ([`Jit::callee`]).
     fn inlined(
         &self,
         was: &Judged,
         callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
         most: usize,
+        growth: &mut inline::Growth,
         right: &mut FxMap<Name, bool>,
     ) -> Option<Result<(Judged, crate::code::FxSet<VarId>), String>> {
         // (one that asks the runtime does that where it's called; and a lookup in a map is known by its name, in the middle of another function it would
@@ -2420,11 +2461,11 @@ impl Jit {
         let is_look = |f: &Name| self.env.is_look(f);
         let shows = |f: &Name| !self.is_aot() && numbers::shows_in(by, f, is_look);
         let callee = &|f: &Name| {
-            let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
+            let here = self.computed(f).is_none();
             let anew = || !self.is_aot() && numbers::makes_anew(self.env.body(f).as_deref());
             (here && !shows(f) && !anew()).then(|| callee(f)).flatten()
         };
-        let new = Arc::new(inline::with_callees(was.decl(), callee, most)?);
+        let new = Arc::new(inline::with_callees(was.decl(), callee, most, growth)?);
         let sigs = |f: &Name| self.called(f);
         if let Some(log) = slean_base::log("ir-inline") {
             log.write(&ir_dump::damaged_inline(
@@ -7072,6 +7113,11 @@ mod all_inlined_tests {
 
     /// What each of `funcs` calls when they are compiled together, in their order.
     fn calls(funcs: &[Arc<Decl>]) -> Vec<Vec<String>> {
+        calls_with(funcs, funcs.len())
+    }
+
+    /// [`calls`], where those behind the first `its_own` are there for these to call.
+    fn calls_with(funcs: &[Arc<Decl>], its_own: usize) -> Vec<Vec<String>> {
         let decls = funcs.iter().map(|d| (d.name().clone(), d.clone()));
         let mut decls: FxMap<Name, Arc<Decl>> = decls.collect();
         // (the library's own, whose machine code is ours)
@@ -7093,7 +7139,7 @@ mod all_inlined_tests {
         for d in &given {
             jit.declare_defined(d.decl(), Linkage::Local).unwrap();
         }
-        let all = jit.all_inlined(&given);
+        let all = jit.all_inlined(&given, its_own);
         let called = |(d, _): &(Judged, _)| {
             let calls = inline::calls_of(d.decl());
             calls.iter().map(Name::to_string).collect()
@@ -7280,6 +7326,56 @@ mod all_inlined_tests {
         assert_eq!((of("M.small"), of("UInt64.add")), (0, 20));
         // (of the 20 larger ones 9 go in, of 41 each)
         assert_eq!((of("M.large"), of("UInt64.mul")), (11, 9 * 40));
+    }
+
+    /// spec 015 FR23: of an import's functions a function gets what the code in it still calls, too, by further steps, on one budget; but none that calls it in turn, which would have another code by then than the
+    /// proof says.
+    #[test]
+    fn what_an_imports_code_calls_goes_in_by_further_steps() {
+        // `f` calls `g`, and multiplies `n` times
+        let of = |f: &str, g: &str, n: u32| {
+            let muls = (2..2 + n).map(|x| call(x + 1, "UInt64.mul", &[x, 1]));
+            // (that one takes two)
+            let given = if g == "UInt64.add" { &[1, 1][..] } else { &[1] };
+            let instrs = std::iter::once(call(2, g, given)).chain(muls);
+            function(f, instrs.collect(), 2 + n)
+        };
+        let with = |f: &str, n: usize| {
+            let muls = vec!["UInt64.mul".to_string(); n];
+            [vec![f.to_string()], muls].concat()
+        };
+        // (two of these are too much for one place, so each goes in as it was, and the steps bring them one by one)
+        let chain = [
+            of("M.f", "N.a", 1),
+            of("N.a", "N.b", 31),
+            of("N.b", "N.c", 31),
+            of("N.c", "N.d", 31),
+            of("N.d", "N.e", 31),
+            of("N.e", "UInt64.add", 31),
+        ];
+        assert_eq!(calls(&chain)[0], with("N.b", 1 + 31));
+        assert_eq!(calls_with(&chain, 1)[0], with("N.d", 1 + 3 * 31));
+        // (the module's own come by the first step alone)
+        let its_own = calls_with(&chain, 3);
+        assert_eq!(its_own[0], with("N.b", 1 + 31));
+        assert_eq!(its_own[2], with("UInt64.add", 4 * 31));
+        // a ring: the first step has what the other one is by then, and no further one goes round
+        let ring = [
+            of("M.f", "N.a", 1),
+            of("N.a", "N.b", 1),
+            of("N.b", "N.a", 1),
+        ];
+        let (once, further) = (calls(&ring), calls_with(&ring, 1));
+        assert_eq!(further[1..], once[1..]);
+        assert_eq!((&once[0], &further[0]), (&with("N.b", 2), &with("N.b", 4)));
+        // ten calls of one with 42 instructions, which calls such a one: nine fit, whichever step they come by
+        let instrs = (1..=10).map(|x| call(x + 1, "N.large", &[x]));
+        let most = function("M.most", instrs.collect(), 11);
+        let large = [of("N.large", "N.more", 40), of("N.more", "UInt64.add", 40)];
+        let all = calls_with(&[vec![most], large.to_vec()].concat(), 1);
+        let count = |f: &str| all[0].iter().filter(|g| *g == f).count();
+        let muls = count("UInt64.mul");
+        assert_eq!((count("N.large"), count("N.more"), muls), (1, 9, 9 * 40));
     }
 
     /// Each step puts in the code that the functions have by then, as the proof has it. Of three in a ring the third comes first, when the

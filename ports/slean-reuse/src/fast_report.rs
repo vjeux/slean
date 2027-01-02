@@ -129,8 +129,20 @@ fn collected_for(cmd: &CommandParsedSnapshot) -> Option<Arc<Recording>> {
         stash
             .iter()
             .find(|c| c.is_for(cmd.stx().as_obj()))
-            .filter(|c| c.settled())
+            .filter(|c| c.is_known())
             .map(CollectedCommand::recording)
+    })
+}
+
+/// What the command `stx` did of an earlier version: by its frame, as long as the stash has it, or else by the last kept version's recordings. ([`keep`] has a version before it lets go of its frames.)
+pub(crate) fn past(stx: &lean_types::init::prelude::Syntax) -> Option<slean_record::Past> {
+    let collected = with_stash(|stash| {
+        let its = stash.iter().find(|c| c.is_for(stx.as_obj()));
+        its.map(CollectedCommand::past)
+    });
+    collected.or_else(|| {
+        let kept = FAST.with(|f| lock(&f.kept).clone())?;
+        rl::past(stx, (&kept.text, kept.snap.get()), &kept.recs)
     })
 }
 
@@ -139,7 +151,7 @@ fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
     with_stash(|stash| {
         stash
             .iter()
-            .any(|c| c.is_for(cmd.stx().as_obj()) && !c.settled())
+            .any(|c| c.is_for(cmd.stx().as_obj()) && !c.is_known())
     })
 }
 
@@ -217,7 +229,7 @@ fn keep(
     with_stash(|stash| {
         stash.retain(|c| {
             let mine = || cmds.cmds.iter().any(|cmd| c.is_for(cmd.stx().as_obj()));
-            !c.orphaned() && !(last && c.settled() && mine())
+            !c.orphaned() && !(last && c.is_known() && mine())
         })
     });
     dlog(&format!(

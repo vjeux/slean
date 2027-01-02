@@ -47,7 +47,6 @@ mod env_folds_of_an_import;
 mod env_fs_view;
 mod env_import_needs;
 mod env_import_walk;
-#[cfg(target_os = "linux")]
 mod env_late_terms;
 mod env_native_slean;
 mod env_pack_read;

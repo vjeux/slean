@@ -39,10 +39,22 @@ elab "count_up" : command => do
   r.modify (· + 1)
   logInfo m!"count {← r.get}"
 
-/-- All that was linted, once the linters of the commands before are done. -/
-elab "total" : command => do
-  IO.sleep 500
-  logInfo m!"linted in all {(← linted.get).foldl (fun s _ n => s + n) 0}"
+/-- The declarations in the order in which they were linted, and `end` where the file's end was. -/
+initialize order : IO.Ref (Array Name) ← IO.mkRef #[]
+
+initialize addLinter { run := fun stx => do
+  if let some id := declared stx then order.modify (·.push id.getId)
+  if stx.isOfKind ``Parser.Command.eoi then order.modify (·.push `end) }
+
+/-- All that was linted, once the declarations `xs` above it are: since the file's end was last, for the references go on from one version to the next in the editor. -/
+elab "total " "of " xs:ident+ : command => do
+  for _ in [0:20000] do
+    let since := (← order.get).toList.reverse.takeWhile (· != `end)
+    if xs.all fun x => since.contains x.getId then
+      logInfo m!"linted in all {(← linted.get).foldl (fun s _ n => s + n) 0}"
+      return
+    IO.sleep 1
+  throwError "nobody lints them"
 -- lsp-edits: first version
 import Linted
 -- spec 043 FR21: the linters of the commands above write a reference that `total` reads.
@@ -52,7 +64,7 @@ theorem edited (a : Nat) (h : a = 1) : 1 = a := by simp [h]
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
-total
+total of edited later
 
 theorem last (n : Nat) : n + 0 = n := rfl
 -- lsp-edits: next version, spliced
@@ -64,7 +76,7 @@ theorem edited (a : Nat) (h : a = 1) : 1 = a := by (simp [h])
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
-total
+total of edited later
 
 theorem last (n : Nat) : n + 0 = n := rfl
 -- lsp-edits: next version, spliced
@@ -77,7 +89,7 @@ theorem edited (a : Nat) (h : a = 1) : 1 = a := by
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
-total
+total of edited later
 
 theorem last (n : Nat) : n + 0 = n := rfl
 -- lsp-edits: next version
@@ -90,7 +102,7 @@ theorem edited (a : Nat) (h : a = 1) : 1 = a := by
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
-total
+total of edited later
 
 theorem last (n : Nat) : n + 0 = n := by rfl
 -- lsp-edits: next version
@@ -102,6 +114,6 @@ theorem edited (a : Nat) (h : a = 1) : 1 = a := by simp [h]
 
 theorem later (a b : Nat) : a + b = b + a := by omega
 
-total
+total of edited later
 
 theorem last (n : Nat) : n + 0 = n := rfl

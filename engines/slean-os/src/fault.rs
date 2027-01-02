@@ -124,20 +124,142 @@ foreign code may have written into an object that isn't its own.) Aborting.\n";
 pub unsafe fn may_not(
     info: *const windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
 ) -> bool {
-    use windows_sys::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;
     use windows_sys::Win32::System::Memory as mem;
     // SAFETY: the caller's contract; and a question about an address, which needn't be one.
     unsafe {
-        let its = &*(*info).ExceptionRecord;
-        if its.ExceptionCode != EXCEPTION_ACCESS_VIOLATION || its.NumberParameters < 2 {
+        let Some(at) = wanted(info) else {
             return false;
-        }
+        };
         let mut there: mem::MEMORY_BASIC_INFORMATION = core::mem::zeroed();
-        // (the first says whether it was a read, a write or a jump, the second where)
-        let at = its.ExceptionInformation[1] as *const core::ffi::c_void;
-        mem::VirtualQuery(at, &mut there, size_of_val(&there)) != 0
+        mem::VirtualQuery(
+            at as *const core::ffi::c_void,
+            &mut there,
+            size_of_val(&there),
+        ) != 0
             && there.State == mem::MEM_COMMIT
     }
+}
+
+/// Where the thread wanted something of memory that it can't have, by an exception of Windows': an address in memory that is there and not for that, or where nothing is. `None` for any other exception.
+///
+/// # Safety
+/// `info` is what Windows gave its handler.
+#[cfg(windows)]
+pub unsafe fn wanted(
+    info: *const windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
+) -> Option<usize> {
+    use windows_sys::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;
+    // SAFETY: the caller's contract.
+    let its = unsafe { &*(*info).ExceptionRecord };
+    let is = its.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && its.NumberParameters >= 2;
+    is.then(|| its.ExceptionInformation[1])
+}
+
+/// The signal that comes where somebody reads at an address that has memory which nobody can read.
+#[cfg(unix)]
+pub const CLOSED: i32 = match cfg!(target_vendor = "apple") {
+    true => libc::SIGBUS,
+    false => libc::SIGSEGV,
+};
+
+/// Whether somebody hears of such a read before any signal's handler does: who has an exception port of the process's or of the calling thread's for it. The kernel asks him first, and sends the signal only if he says that
+/// it isn't his. A process has such a port from a library that sets one, and from whoever started it, which no library's names say. (Tried on macOS 15.8.)
+#[cfg(target_vendor = "apple")]
+#[allow(
+    deprecated,
+    reason = "libc's own binding, which names another crate for more of them"
+)]
+pub fn is_asked_before_signals() -> bool {
+    use libc::{kern_return_t, mach_port_t};
+    /// `EXC_MASK_BAD_ACCESS`
+    const BAD_ACCESS: u32 = 1 << 1;
+    /// As many entries as the kernel gives at the most: one for each kind of exception that has another port.
+    const MOST: usize = 32;
+    type Each<T> = *mut [T; MOST];
+    type Ask = unsafe extern "C" fn(
+        mach_port_t,
+        u32,
+        Each<u32>,
+        *mut u32,
+        Each<mach_port_t>,
+        Each<i32>,
+        Each<i32>,
+    ) -> kern_return_t;
+    unsafe extern "C" {
+        fn task_get_exception_ports(
+            task: mach_port_t,
+            kinds: u32,
+            of: Each<u32>,
+            many: *mut u32,
+            ports: Each<mach_port_t>,
+            how: Each<i32>,
+            states: Each<i32>,
+        ) -> kern_return_t;
+        fn thread_get_exception_ports(
+            thread: mach_port_t,
+            kinds: u32,
+            of: Each<u32>,
+            many: *mut u32,
+            ports: Each<mach_port_t>,
+            how: Each<i32>,
+            states: Each<i32>,
+        ) -> kern_return_t;
+        fn mach_port_deallocate(task: mach_port_t, port: mach_port_t) -> kern_return_t;
+    }
+    /// What stands for a port whose owner is gone.
+    const DEAD: mach_port_t = mach_port_t::MAX;
+    let has_one = |ask: Ask, of: mach_port_t| {
+        let (mut kinds, mut ports) = ([0; MOST], [0; MOST]);
+        let (mut how, mut states, mut many) = ([0; MOST], [0; MOST], MOST as u32);
+        // SAFETY: room for as many entries as `many` says, of which the kernel fills some and says how many.
+        let got = unsafe {
+            ask(
+                of,
+                BAD_ACCESS,
+                &mut kinds,
+                &mut many,
+                &mut ports,
+                &mut how,
+                &mut states,
+            )
+        };
+        let theirs = ports.iter().take(many as usize).filter(|port| **port != 0);
+        let any = theirs.fold(false, |_, port| {
+            if *port != DEAD {
+                // SAFETY: a right that this process was just given with the answer, which goes back.
+                unsafe { mach_port_deallocate(libc::mach_task_self(), *port) };
+            }
+            true
+        });
+        // (where the kernel doesn't say it, as if somebody had one)
+        got != libc::KERN_SUCCESS || any
+    };
+    // SAFETY: the calling process and the calling thread, by numbers that stay theirs.
+    let (task, thread) = unsafe {
+        let thread = libc::pthread_mach_thread_np(libc::pthread_self());
+        (libc::mach_task_self(), thread)
+    };
+    has_one(task_get_exception_ports, task) || has_one(thread_get_exception_ports, thread)
+}
+
+/// Linux has no such thing.
+#[cfg(all(unix, not(target_vendor = "apple")))]
+pub fn is_asked_before_signals() -> bool {
+    false
+}
+
+/// Where the thread wanted something of memory that is there and not for that, a read or a write, by the signal that it got for it. `None` for any other signal. (Who sends one himself may have any number there on
+/// Linux.)
+///
+/// # Safety
+/// `info` is what the kernel gave the handler of `signal`.
+#[cfg(unix)]
+pub unsafe fn wanted(signal: i32, info: *const libc::siginfo_t) -> Option<usize> {
+    /// `SEGV_ACCERR`
+    const NOT_ALLOWED: i32 = 2;
+    // SAFETY: the caller's contract.
+    let (why, at) = unsafe { ((*info).si_code, (*info).si_addr().addr()) };
+    (signal == CLOSED && (cfg!(target_vendor = "apple") || why == NOT_ALLOWED)).then_some(at)
 }
 
 #[cfg(windows)]
@@ -226,11 +348,9 @@ pub unsafe fn stopped_at(context: *const c_void) -> usize {
 pub unsafe fn may_not(signal: i32, info: *const libc::siginfo_t, context: *const c_void) -> bool {
     #[cfg(not(target_vendor = "apple"))]
     {
-        /// `SEGV_ACCERR`
-        const NOT_ALLOWED: i32 = 2;
         let _ = context;
         // SAFETY: the caller's contract.
-        signal == libc::SIGSEGV && unsafe { (*info).si_code } == NOT_ALLOWED
+        unsafe { wanted(signal, info) }.is_some()
     }
     // (`SIGSEGV` comes there where nothing is mapped, and `SIGBUS` for all else, a page of a file that has become shorter among it: so it's asked what the processor said, whether it was a write)
     #[cfg(target_vendor = "apple")]

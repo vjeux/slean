@@ -257,54 +257,57 @@ fn stack_that_ends_at(addr: usize) -> Option<usize> {
     })
 }
 
-/// spec 017 FR83: whether somebody read where an object is made at the first look at it, and it's there now. Where it can't be made the
-/// process ends, with the name of the file that it would be made from.
+/// spec 017 FR83: whether somebody at `pc` read at `addr`, where an object is made at the first look at it, and it's there now. Where it can't be made the
+/// process ends, with the name of the file that it would be made from. For a handler.
+fn made_now(addr: usize, pc: usize) -> bool {
+    use slean_os::late::{self, Answer};
+    match late::read(addr) {
+        Answer::Ready => true,
+        Answer::NotOurs => false,
+        Answer::Ends(file, what) => {
+            // (a long path loses its end)
+            let (mut message, mut n) = ([0u8; 1024], 0);
+            for part in ["error: failed to read '", file, "': ", what, "\n"] {
+                let room = &mut message[n..1024 - 100 * usize::from(part == file)];
+                let len = part.len().min(room.len());
+                room[..len].copy_from_slice(&part.as_bytes()[..len]);
+                n += len;
+            }
+            // spec 044 FR10: in a session, only the session ends
+            if !crate::stop::in_system_code(pc) {
+                crate::stop::stop(crate::stop::Stop::Exit(1), &message[..n]);
+            }
+            slean_os::says(&message[..n]);
+            crate::runs::fatal(slean_os::fault::ABORT, true);
+            crate::ending::force_exit(1)
+        }
+    }
+}
+
+/// [`made_now`], of a signal.
 ///
 /// # Safety
 /// What the kernel gave the handler of `signum`.
-#[cfg(target_os = "linux")]
-unsafe fn made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) -> bool {
-    use slean_os::late::{self, Answer};
-    // SAFETY: the caller's contract. `write` and `errno`'s place are the calling thread's to use in a handler.
+#[cfg(unix)]
+unsafe fn signal_made_now(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) -> bool {
+    // SAFETY: the caller's contract. `errno`'s place is the calling thread's to use in a handler.
     unsafe {
-        let addr = (*info).si_addr() as usize;
-        // (the address is the sender's number where somebody has sent the signal)
-        if !may_not(signum, info, context) || !late::is_late(addr) {
+        let wanted = slean_os::fault::wanted(signum, info);
+        let Some(addr) = wanted.filter(|&addr| slean_os::late::is_late(addr)) else {
             return false;
-        }
+        };
         // (the read may be between a system call and the question for its error)
         let errno = *crate::os::errno_location();
-        let answer = late::read(addr);
+        let made = made_now(addr, stopped_at(context));
         *crate::os::errno_location() = errno;
-        match answer {
-            Answer::Ready => true,
-            Answer::NotOurs => false,
-            Answer::Ends(file, what) => {
-                // (a long path loses its end)
-                let (mut message, mut n) = ([0u8; 1024], 0);
-                for part in ["error: failed to read '", file, "': ", what, "\n"] {
-                    let room = &mut message[n..1024 - 100 * usize::from(part == file)];
-                    let len = part.len().min(room.len());
-                    room[..len].copy_from_slice(&part.as_bytes()[..len]);
-                    n += len;
-                }
-                // spec 044 FR10: in a session, only the session ends
-                if !crate::stop::in_system_code(stopped_at(context)) {
-                    crate::stop::stop(crate::stop::Stop::Exit(1), &message[..n]);
-                }
-                slean_os::says(&message[..n]);
-                crate::runs::fatal(slean_os::fault::ABORT, true);
-                crate::ending::force_exit(1)
-            }
-        }
+        made
     }
 }
 
 #[cfg(unix)]
 extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
-    #[cfg(target_os = "linux")]
     // SAFETY: what the kernel gave this handler.
-    if unsafe { made_now(signum, info, context) } {
+    if unsafe { signal_made_now(signum, info, context) } {
         return;
     }
     crashed(signum, info, context)
@@ -336,12 +339,28 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
     }
 }
 
+/// Whether the calling thread's stack has room for what makes a page. An exception's handler runs on the thread's own stack there, and a stack that ended while it's at that would leave what it has
+/// begun half done: so it has run over before that. (A signal's has one of its own, [`slean_os::SignalStack`].)
+#[cfg(windows)]
+fn has_room_for_a_handler() -> bool {
+    /// More than is ever needed (slean-pages' `a_handler_has_room_for_it`), optimized or not.
+    const NEEDS: usize = 40_000;
+    /// Where the system says that the stack has run over ([`slean_os::SignalStack`]), and the pages that it takes to say it.
+    const ENDS: usize = (64 << 10) + 3 * 4096;
+    // (Code of Lean's that looks at how much is left leaves this free. What's between that and both of these is for what's called after that look, and for what Windows itself puts on the stack for the exception.)
+    const _: () = assert!(slean_base::stack::MARGIN >= ENDS + NEEDS + (12 << 10));
+    let here = slean_os::stack_pointer();
+    slean_os::stack().is_none_or(|(low, _)| here > low + ENDS + NEEDS)
+}
+
 #[cfg(windows)]
 unsafe extern "system" fn veh_handler(
     info: *mut windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
 ) -> i32 {
-    use windows_sys::Win32::Foundation::EXCEPTION_STACK_OVERFLOW;
-    use windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_CONTINUE_SEARCH;
+    use windows_sys::Win32::Foundation::{EXCEPTION_STACK_OVERFLOW, GetLastError, SetLastError};
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH,
+    };
     // SAFETY: Windows invokes the vectored handler with valid `info`, `ExceptionRecord` and `ContextRecord`; on stack overflow
     // the stack is read above the pointer that the thread had.
     unsafe {
@@ -349,10 +368,23 @@ unsafe extern "system" fn veh_handler(
             let its = &*(*info).ExceptionRecord;
             (its.ExceptionCode, its.ExceptionAddress as usize)
         };
+        // (before anything else is asked: a system's library that reads there gets its bytes, too)
+        let late = slean_os::fault::wanted(info).filter(|&addr| slean_os::late::is_late(addr));
+        let has_run_over = late.is_some() && !has_room_for_a_handler();
+        if let Some(addr) = late.filter(|_| !has_run_over) {
+            // (the read may be between a system call and the question for its error)
+            let (error, errno) = (GetLastError(), *crate::os::errno_location());
+            let made = made_now(addr, at);
+            *crate::os::errno_location() = errno;
+            SetLastError(error);
+            if made {
+                return EXCEPTION_CONTINUE_EXECUTION;
+            }
+        }
         // (one of them may have been loaded since)
         let is_the_system_s = || slean_os::objects::is_the_system_s(at);
         let in_system_code = crate::stop::in_system_code(at);
-        if number == EXCEPTION_STACK_OVERFLOW {
+        if number == EXCEPTION_STACK_OVERFLOW || has_run_over {
             let in_system_code = in_system_code || is_the_system_s();
             let low = (*(*info).ContextRecord).Rsp as usize;
             let top = slean_os::stack().map_or(low, |(low, size)| low + size);
@@ -387,17 +419,20 @@ static BEFORE_MAIN: extern "C" fn() = {
     before_main
 };
 
-/// All signals but the one that says that a mapped file has become shorter than what's read of it, which may come while a page is
-/// made of a pack's file.
+/// What runs on a thread while it's in one of these handlers: no other one (an object's page is made there, spec 017 FR83), but for what a mistake in the handler itself brings. That's a crash as any other then. (With
+/// the signal blocked Linux ends the process and says nothing, and macOS has the thread make the same mistake again for good.)
 ///
 /// # Safety
-/// None: fills a plain set.
-#[cfg(target_os = "linux")]
-unsafe fn all_but_a_cut_file(set: &mut libc::sigset_t) {
+/// None: fills plain structures.
+#[cfg(unix)]
+unsafe fn is_alone(action: &mut libc::sigaction) {
+    action.sa_flags |= libc::SA_NODEFER;
     // SAFETY: as said.
     unsafe {
-        libc::sigfillset(set);
-        libc::sigdelset(set, libc::SIGBUS);
+        libc::sigfillset(&mut action.sa_mask);
+        for signum in [libc::SIGSEGV, libc::SIGBUS] {
+            libc::sigdelset(&mut action.sa_mask, signum);
+        }
     }
 }
 
@@ -413,26 +448,24 @@ fn install() {
             if action.sa_sigaction == libc::SIG_DFL {
                 action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
                 action.sa_sigaction = segv_handler as *const () as usize;
-                // (while an object's page is made no other handler runs on this thread: spec 017 FR83)
-                #[cfg(target_os = "linux")]
-                all_but_a_cut_file(&mut action.sa_mask);
+                is_alone(&mut action);
                 libc::sigaction(signum, &action, core::ptr::null_mut());
             }
         }
     }
-    #[cfg(target_os = "linux")]
     slean_os::late::handled_by(slean_os::late::Handler {
         in_place: others::is_ours_in_place,
         take_back: others::take_back,
     });
 }
 
-/// spec 017 FR83: a library's handler for `SIGSEGV` in the place of slean's. slean's goes in front of it, and gives it all that isn't for slean:
+/// spec 017 FR83: a library's handler for a read where nobody can in the place of slean's ([`CLOSED`]). slean's goes in front of it, and gives it all that isn't for slean:
 /// to the library it's as if slean's weren't there.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 mod others {
     use core::ffi::c_void;
     use slean_base::sync::OnceLock;
+    use slean_os::fault::CLOSED;
 
     static THEIRS: OnceLock<libc::sigaction> = OnceLock::new();
 
@@ -440,7 +473,7 @@ mod others {
         // SAFETY: `sigaction` fills in the plain structure that it's given.
         unsafe {
             let mut action: libc::sigaction = core::mem::zeroed();
-            (libc::sigaction(libc::SIGSEGV, core::ptr::null(), &mut action) == 0).then_some(action)
+            (libc::sigaction(CLOSED, core::ptr::null(), &mut action) == 0).then_some(action)
         }
     }
 
@@ -451,7 +484,9 @@ mod others {
     }
 
     pub(super) fn is_ours_in_place() -> bool {
-        now().is_some_and(|action| is_ours(&action)) && !is_blocked()
+        now().is_some_and(|action| is_ours(&action))
+            && !is_blocked()
+            && !slean_os::fault::is_asked_before_signals()
     }
 
     /// Whether the calling thread has the signal blocked, and with it each one that it starts: a read that needs the handler ends the process
@@ -461,7 +496,7 @@ mod others {
         unsafe {
             let mut mask: libc::sigset_t = core::mem::zeroed();
             libc::pthread_sigmask(libc::SIG_SETMASK, core::ptr::null(), &mut mask) != 0
-                || libc::sigismember(&mask, libc::SIGSEGV) != 0
+                || libc::sigismember(&mask, CLOSED) != 0
         }
     }
 
@@ -470,7 +505,7 @@ mod others {
     extern "C" fn in_front(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
         // SAFETY: what the kernel gave this handler.
         unsafe {
-            if !super::made_now(signum, info, context) && !pass_on(signum, info, context) {
+            if !super::signal_made_now(signum, info, context) && !pass_on(signum, info, context) {
                 super::crashed(signum, info, context);
             }
         }
@@ -486,11 +521,11 @@ mod others {
         let mut ours = theirs;
         ours.sa_sigaction = in_front as *const () as usize;
         ours.sa_flags |= libc::SA_SIGINFO | libc::SA_ONSTACK;
-        ours.sa_flags &= !(libc::SA_RESETHAND | libc::SA_NODEFER);
-        // SAFETY: fills the plain set that it's given; then a handler of the `SA_SIGINFO` form.
+        ours.sa_flags &= !libc::SA_RESETHAND;
+        // SAFETY: fills the plain structure that it's given; then a handler of the `SA_SIGINFO` form.
         unsafe {
-            super::all_but_a_cut_file(&mut ours.sa_mask);
-            libc::sigaction(libc::SIGSEGV, &ours, core::ptr::null_mut());
+            super::is_alone(&mut ours);
+            libc::sigaction(CLOSED, &ours, core::ptr::null_mut());
         }
     }
 
@@ -503,7 +538,7 @@ mod others {
         info: *mut libc::siginfo_t,
         context: *mut c_void,
     ) -> bool {
-        let theirs = THEIRS.get().filter(|_| signum == libc::SIGSEGV);
+        let theirs = THEIRS.get().filter(|_| signum == CLOSED);
         let Some(theirs) =
             theirs.filter(|t| t.sa_sigaction != libc::SIG_DFL && t.sa_sigaction != libc::SIG_IGN)
         else {
@@ -551,4 +586,10 @@ pub fn initialize_stack_overflow() {
             Some(veh_handler),
         );
     }
+    // spec 017 FR83: whoever else wants to be asked there is asked before this one from then on: nobody sees that, and so nothing is left for later once a library is loaded that could (`late.rs`, `HANDLERS`).
+    #[cfg(windows)]
+    slean_os::late::handled_by(slean_os::late::Handler {
+        in_place: || true,
+        take_back: || (),
+    });
 }
