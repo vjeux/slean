@@ -282,7 +282,10 @@ pub fn find<'a>(t: &'a Obj, n: &Name) -> Found<'a> {
 /// it, `Option (α × Nat)`. An entry in a module's own tree is a new `(value, modIdx)` pair, as
 /// the compiled `findEntryAux` builds it; a merged node's is its stored `entry?`.
 pub fn find_entry(t: &Obj, n: &Name) -> Obj {
-    entry_of(find(t, n))
+    match LookupCache::of(t).files_of(t) {
+        Some(files) => entry_in(files, n),
+        None => entry_of(find(t, n)),
+    }
 }
 
 fn entry_of(found: Found<'_>) -> Obj {
@@ -394,12 +397,104 @@ impl Node {
 ///
 /// An entry has the name's node, so a name whose prefix was asked for is found from there: one step, and not one for each of its parts (proofs/NamesOfAnImport.lean).
 ///
+/// An import whose modules' files are asked by names ([`InFiles`]) has nobody go through its tree, and has nothing memoized here.
+///
 /// spec 003 FR17: what an entry holds may lie in a file that the program has freed since, so a shard forgets all it had once a region was
 /// freed.
 pub struct LookupCache {
-    shards: Box<[slean_base::sync::RwLock<CacheShard>]>,
+    /// (made when somebody asks for a name in a tree that no files stand for)
+    shards: slean_base::sync::OnceLock<Box<[slean_base::sync::RwLock<CacheShard>]>>,
     /// The global cache pins the roots it was asked about.
     pins_roots: bool,
+    /// What lookups in this tree go by, where that's an import's whose files are asked.
+    files: Option<OfFiles>,
+}
+
+/// An import's constants, or the names that its code has besides, as the files of its modules say them by their names (spec 012 FR45): of each name just what Lean's search finds in the tree
+/// that the modules' own trees make.
+pub trait InFiles: Send + Sync {
+    /// What the tree has for `n`.
+    fn value(&self, n: &Name) -> Option<Obj>;
+    /// The index that the tree has beside it.
+    fn module(&self, n: &Name) -> Option<usize>;
+}
+
+/// The files that stand for a tree: for that one alone, which this holds. (Whoever puts another tree into the `ImportedConsts` leaves the cache in it.)
+struct OfFiles {
+    tree: lean_obj::Shared<Obj>,
+    its: Box<dyn InFiles>,
+}
+
+impl OfFiles {
+    /// The files that stand for the tree of `t`, an `ImportedConsts`, if these do.
+    #[inline]
+    fn of(&self, t: &Obj) -> Option<&dyn InFiles> {
+        let tree = t.ctor().expect("an ImportedConsts").field(1);
+        tree.ptr_eq(self.tree.get()).then_some(&*self.its)
+    }
+}
+
+/// The files of the imports that are never freed, whose `ImportedConsts` have no cache of their own, by these's addresses.
+static LEAKED: slean_base::sync::RwLock<FxHashMap<usize, &'static OfFiles>> =
+    slean_base::sync::RwLock::new(FxHashMap::with_hasher(
+        slean_base::hash::table::FxBuildHasher,
+    ));
+
+/// How many there are.
+static LEAKED_SO_FAR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The ones of [`LEAKED`] for `t`, an `ImportedConsts`.
+#[inline]
+fn leaked(t: &Obj) -> Option<&'static OfFiles> {
+    use std::sync::atomic::Ordering::Acquire;
+    /// What was found for an address, when there were so many.
+    type Last = (usize, u64, Option<&'static OfFiles>);
+    thread_local! {
+        /// An environment has three of them, and a thread works in one environment after the other. (One that's found stays so; another one's address can be one of these later.)
+        static LAST: std::cell::Cell<[Last; 4]> = const { std::cell::Cell::new([(0, 0, None); 4]) };
+    }
+    let (at, now) = (t.addr(), LEAKED_SO_FAR.load(Acquire));
+    if now == 0 {
+        return None;
+    }
+    let mut last = LAST.get();
+    let place = &mut last[(at >> 4 ^ at >> 7) % 4];
+    if place.0 == at && (place.2.is_some() || place.1 == now) {
+        return place.2;
+    }
+    let all = LEAKED
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let found = all.get(&at).copied();
+    *place = (at, now, found);
+    LAST.set(last);
+    found
+}
+
+/// `t`, an import's merged tree, as an `ImportedConsts` whose lookups go by `its`, the files of its modules: with a cache that has them, which goes with it, or `for_good`, without one.
+pub fn in_files(tree: Obj, its: Box<dyn InFiles>, for_good: bool) -> Obj {
+    let of = OfFiles {
+        tree: lean_obj::Shared::new(tree.clone()),
+        its,
+    };
+    if !for_good {
+        let cache = LookupCache {
+            files: Some(of),
+            ..LookupCache::new(false)
+        };
+        let cache = Obj::new_ctor(1, [LookupCache::class().wrap(cache)], 0).finish();
+        return Obj::new_ctor(0, [cache, tree], 0).finish();
+    }
+    let t = Obj::new_ctor(0, [Obj::boxed(0), tree], 0).finish();
+    t.mark_persistent();
+    slean_base::mem::for_the_process(|| {
+        let mut all = LEAKED
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        all.insert(t.addr(), Box::leak(Box::new(of)));
+    });
+    LEAKED_SO_FAR.fetch_add(1, std::sync::atomic::Ordering::Release);
+    t
 }
 
 /// Results by [`LookupCache::entry_hash`].
@@ -440,9 +535,20 @@ const CACHE_SHARDS: usize = 64;
 impl LookupCache {
     fn new(pins_roots: bool) -> LookupCache {
         LookupCache {
-            shards: (0..CACHE_SHARDS).map(|_| Default::default()).collect(),
+            shards: Default::default(),
             pins_roots,
+            files: None,
         }
+    }
+
+    /// The files that lookups in `t`, an `ImportedConsts` whose cache this is, go by.
+    #[inline]
+    fn files_of(&self, t: &Obj) -> Option<&dyn InFiles> {
+        let its = match self.pins_roots {
+            true => leaked(t),
+            false => self.files.as_ref(),
+        };
+        its.and_then(|its| its.of(t))
     }
 
     /// The process-global cache (`g_global_cache`).
@@ -484,7 +590,8 @@ impl LookupCache {
     }
 
     fn shard(&self, h: u64) -> &slean_base::sync::RwLock<CacheShard> {
-        &self.shards[(h as usize) % CACHE_SHARDS]
+        let new = || (0..CACHE_SHARDS).map(|_| Default::default()).collect();
+        &self.shards.get_or_init(new)[(h as usize) % CACHE_SHARDS]
     }
 
     /// What `take` takes of the entry for `n` in `root`, if there's one. (A name that was asked for may be of another environment's file,
@@ -567,6 +674,11 @@ impl LookupCache {
     /// `findEntry?` for `n` in `root` through the cache: the stored result (shared, multi-threaded).
     pub fn find_entry(&self, root: &Obj, n: &Name) -> Obj {
         let heartbeats = slean_rt_core::alloc::get_num_heartbeats();
+        if let Some(files) = self.files_of(root) {
+            let found = lean_obj::Shared::new(entry_in(files, n)).into_inner();
+            slean_rt_core::alloc::set_heartbeats(heartbeats);
+            return found;
+        }
         let found = self.take(root, n, |e| {
             let val = e
                 .val
@@ -580,7 +692,10 @@ impl LookupCache {
     /// The module index of [`LookupCache::find_entry`]'s result plus one, zero for `none`
     /// (`mod_idx_of`).
     pub fn find_mod_idx(&self, root: &Obj, n: &Name) -> usize {
-        self.take(root, n, |e| mod_idx_of(e.found()))
+        match self.files_of(root) {
+            Some(files) => files.module(n).map_or(0, |i| i + 1),
+            None => self.take(root, n, |e| mod_idx_of(e.found())),
+        }
     }
 }
 
@@ -592,7 +707,20 @@ pub fn find_mod_idx(t: &Obj, n: &Name) -> usize {
 
 /// `t.findConstCached? n`: the value for `n`, through `t`'s cache.
 pub fn find_cached(t: &Obj, n: &Name) -> Option<Obj> {
-    LookupCache::of(t).take(t, n, |e| val_of(e.found()).cloned())
+    let cache = LookupCache::of(t);
+    match cache.files_of(t) {
+        Some(files) => files.value(n),
+        None => cache.take(t, n, |e| val_of(e.found()).cloned()),
+    }
+}
+
+/// What a tree that `files` stand for has for `n`, as [`entry_of`] has it.
+fn entry_in(files: &dyn InFiles, n: &Name) -> Obj {
+    let Some((value, module)) = files.value(n).zip(files.module(n)) else {
+        return Obj::boxed(0);
+    };
+    let pair = Obj::new_ctor(0, [value, Nat::small(module).into_obj()], 0).finish();
+    Obj::new_ctor(1, [pair], 0).finish()
 }
 
 /// `ConstTrie.find? t n`: the value for `n` in one module's tree (an object of `ConstTrie α`),

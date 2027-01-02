@@ -215,13 +215,11 @@ pub(super) fn go_by_functions(
     }
     // order: whether it holds of each
     match (level, is_module) {
-        // (which no import that goes by names has: `leanir`'s `.ir.sig`, and the code of a module outside of the module system)
-        (3, _) | (4, false) => true,
+        // (which no import that goes by names has: a `.ir.sig` that only holds the place of one, and the code of a module outside of the module system)
+        (3 | 4, false) => true,
         (4, true) => listed == functions,
-        // (without its code: those that are listed)
-        (_, true) => listed
-            .iter()
-            .all(|n| functions.contains(n) || consts.contains(n)),
+        // (those that are listed: Lean has a tree of these from v4.37 on, beside the constants')
+        (_, true) => listed.is_subset(&functions),
         // order: whether they're the same
         (_, false) => {
             functions

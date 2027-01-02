@@ -104,6 +104,8 @@ struct Says {
     imports: Arc<[(u32, How)]>,
     /// Whether it lists a constant.
     has_constants: bool,
+    /// In a pack: the list of its `extraConstNames`.
+    extra: u32,
 }
 
 /// What an import has of a package's pack: its parts, which it goes through once, and the numbers of modules ([`number`]) by the rows that the pack has their names in, and
@@ -157,6 +159,7 @@ impl Record {
                 is_module: p.is_module,
                 imports,
                 has_constants: p.consts.0 != p.consts.1,
+                extra: p.extra,
             })
         };
         let [data, code] = pack_read::part_rows(parts, row);
@@ -245,6 +248,7 @@ impl Has {
                     imports: (s.imports.iter().map(|i| (number(&i.module), How::from(i))))
                         .collect(),
                     has_constants: false,
+                    extra: 0,
                 };
                 let part = part.fst();
                 Some(match said.get(i).and_then(Option::as_deref) {
@@ -253,6 +257,7 @@ impl Has {
                         is_module: part.is_module(),
                         imports: numbered(part.imports()),
                         has_constants: !part.constants().is_empty(),
+                        extra: 0,
                     },
                 })
             }
@@ -288,6 +293,8 @@ struct Met {
     found: Option<Rc<(PathBuf, Option<Found>)>>,
     /// The pack that holds it, once one was opened: its code comes from the one that its data came from.
     pack: Option<(Arc<Pack>, Arc<Record>)>,
+    /// Whether its code lies in files of its own (`leanir`'s, of a module compiled later), whatever holds its data.
+    has_code_apart: bool,
 }
 
 impl Met {
@@ -591,6 +598,7 @@ impl<'a> Walk<'a> {
                 arts: None,
                 found: None,
                 pack: None,
+                has_code_apart: false,
             });
         });
         self.began = self.met.len();
@@ -642,6 +650,7 @@ impl<'a> Walk<'a> {
                 arts: None,
                 found: None,
                 pack: None,
+                has_code_apart: false,
             });
             if takes.data {
                 self.met[at as usize].data = self.take(at, false, takes)?;
@@ -894,6 +903,7 @@ impl<'a> Walk<'a> {
                 },
             }
         };
+        self.met[at as usize].has_code_apart = matches!(has, Has::Files(..));
         // spec 014 FR90: a module's code holds no constant.
         let last = has.len(true).checked_sub(1);
         let (holds, file) = match (&has, last) {
@@ -1044,6 +1054,8 @@ impl<'a> Walk<'a> {
                 name: n.kept.clone(),
                 object,
                 module: ImportedModule::mk(import, parts(&m.data), parts(&m.code), t.code_below),
+                // (whose data's file knows nothing of functions that lie apart from it)
+                held: m.pack.clone().filter(|_| !m.has_code_apart),
             }
         };
         let left = Left {
@@ -1080,6 +1092,41 @@ pub(crate) struct Whole {
     pub(crate) name: names::Name,
     pub(crate) object: Persistent<Name>,
     pub(crate) module: ImportedModule,
+    /// The pack that holds all of it, and what that says of it.
+    held: Option<(Arc<Pack>, Arc<Record>)>,
+}
+
+impl Whole {
+    /// Where it is, for who finds its constants by their names, and what an import has of it: with an importing `module`, which shows some of them, or without one.
+    pub(crate) fn by_name(
+        &self,
+        is_module: bool,
+    ) -> Option<crate::env::pack_read::by_name::Module> {
+        use crate::env::module_data::{IrPart, ir_part, levels_of};
+        use slean_pack::together::Functions;
+        let (pack, its) = self.held.as_ref()?;
+        let levels = levels_of(&self.module, is_module);
+        // (an import that's finished so asks for the code itself, and not for signatures alone)
+        let functions = match ir_part(&self.module, false) {
+            IrPart::Main => Functions::Listed(its.parts[0].get(usize::from(levels[0]?))?.extra),
+            IrPart::Code(i) => {
+                let part = its.parts[1].get(i)?;
+                match i + 1 == its.parts[1].len() {
+                    // (the code of a module outside the module system names what nothing says)
+                    true => part.is_module.then_some(Functions::All)?,
+                    false => Functions::Listed(part.extra),
+                }
+            }
+        };
+        Some(crate::env::pack_read::by_name::Module {
+            name: number(&self.name),
+            path: its.path.clone(),
+            pack: pack.clone(),
+            row: its.row,
+            levels,
+            functions,
+        })
+    }
 }
 
 /// The state that Lean's walk leaves, which began with `from`. Lean puts a module into the map where it comes into `moduleNames`, and again, in

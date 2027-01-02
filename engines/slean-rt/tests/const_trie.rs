@@ -243,6 +243,72 @@ fn lookup_cache_memoizes_the_walk() {
     }
 }
 
+/// spec 012 FR45: the files of an import's modules stand for the tree that the import made, with a cache of its own or for good without one, in each way that somebody can ask; and for no other tree that a program
+/// puts into the same `ImportedConsts`, whose cache it keeps (`{ consts with tree }`).
+#[test]
+fn files_stand_for_their_own_tree_alone() {
+    use slean_rt::containers::const_trie::{InFiles, LookupCache, find_cached, in_files};
+    /// They have one name, by its hash.
+    struct Files {
+        name: u64,
+        value: usize,
+        module: usize,
+    }
+    impl InFiles for Files {
+        fn value(&self, n: &Name) -> Option<Obj> {
+            (hash_of(n.as_obj()) == self.name).then(|| Obj::boxed(self.value))
+        }
+        fn module(&self, n: &Name) -> Option<usize> {
+            (hash_of(n.as_obj()) == self.name).then_some(self.module)
+        }
+    }
+    let anon = Obj::boxed(0);
+    let (a, b) = (str_name(&anon, "A", 10), str_name(&anon, "B", 20));
+    // (that they say something else than the tree shows who was asked)
+    let tree = |v: usize| module(3, branch(&anon, None, vec![leaf(&b, Obj::boxed(v))]));
+    // what's found in `consts`: of each name its value and its module, in the five ways there are
+    let found = |consts: &Obj| {
+        [&a, &b].map(|n| {
+            let of = |e: &Obj| {
+                let pair = e.ctor()?.field(0).clone();
+                let pair = pair.ctor().expect("a pair");
+                Some((pair.field(0).unbox()?, pair.field(1).unbox()?))
+            };
+            let n = name(n);
+            let entry = of(&find_entry(consts, n));
+            let cache = LookupCache::of_option(consts.ctor().unwrap().field(0));
+            assert_eq!(of(&cache.find_entry(consts, n)), entry);
+            let (value, module) = (entry.map(|e| e.0), entry.map_or(0, |e| e.1 + 1));
+            assert_eq!(find_cached(consts, n).and_then(|v| v.unbox()), value);
+            assert_eq!(find_mod_idx(consts, n), module);
+            assert_eq!(cache.find_mod_idx(consts, n), module);
+            entry
+        })
+    };
+    for for_good in [false, true] {
+        let files = |value| {
+            Box::new(Files {
+                name: 10,
+                value,
+                module: 7,
+            })
+        };
+        let one = in_files(tree(100), files(50), for_good);
+        let other = in_files(tree(101), files(51), for_good);
+        assert_eq!(found(&one), [Some((50, 7)), None], "for good: {for_good}");
+        assert_eq!(found(&other), [Some((51, 7)), None]);
+        // another tree in its place, beside the same cache: that one is searched, and the first one's files still stand for theirs
+        let cache = one.ctor().unwrap().field(0).clone();
+        let changed = Obj::new_ctor(0, [cache, tree(102)], 0).finish();
+        assert_eq!(found(&changed), [None, Some((102, 3))]);
+        assert_eq!(found(&one), [Some((50, 7)), None]);
+        // and who goes through the tree has that
+        let its = one.ctor().unwrap().field(1).clone();
+        let alone = Obj::new_ctor(0, [Obj::boxed(0), its], 0).finish();
+        assert_eq!(found(&alone), [None, Some((100, 3))]);
+    }
+}
+
 /// spec 012 FR6: a name is found from the node of its prefix where the walk from the root finds it, whichever of the two was asked for first, one that isn't there, too: in one module's tree, in a merged node
 /// and in a lazy one.
 #[test]

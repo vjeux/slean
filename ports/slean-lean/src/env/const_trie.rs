@@ -359,6 +359,12 @@ fn merge_lazy(resolve: &Obj, key: Obj, cands: &[Cand]) -> Obj {
     Obj::new_ctor(2, [key, entry, mk_thunk(children.into_obj())], 0).finish()
 }
 
+/// The root of a merged tree, whose children the closure `children` makes: `.lazy .anonymous none children`.
+pub(crate) fn lazy_root(children: Obj) -> Obj {
+    let (key, none) = (Obj::boxed(0), Obj::boxed(0));
+    Obj::new_ctor(2, [key, none, mk_thunk(children)], 0).finish()
+}
+
 /// `mergeLazy.expandLazy resolve cands`: the merged children, single-module ones borrowed as they
 /// are.
 fn expand_lazy(resolve: &Obj, cands: &[Cand]) -> Vec<Obj> {

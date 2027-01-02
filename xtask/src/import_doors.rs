@@ -66,6 +66,7 @@ const TABLES: &[&str] = &[
 const TREES: &[&str] = &[
     "const_trie::find",
     "const_trie::find_val",
+    "const_trie::find_cached",
     "const_trie::find_entry",
     "const_trie::find_mod_idx",
     "const_trie::fold",

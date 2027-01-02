@@ -64,7 +64,7 @@ now (`Controls.the_same_call`) each make a build that isn't clean. `lake build` 
 |---|---|---|
 | `Step`: a call with what it was given | `ports/slean-lean/src/env/journal.rs` `Before::then` | `f2b557fa` |
 | the same: a declaration, with what the kernel made of it | `ports/slean-lean/src/env/journal.rs` `Before::declared` | `673447e1` |
-| `Way.told`: what that is | `ports/slean-lean/src/env/journal.rs` `made_of` | `2b04cb79` |
+| `Way.told`: what that is | `ports/slean-lean/src/env/journal.rs` `made_of` | `7cdc7d29` |
 | the same: of which constants | `ports/slean-lean/src/env/journal.rs` `made_names` | `09bb47de` |
 | `Way.byTable`, `Cmd.Notes`: who changes a table by a function has asked for all of it | `ports/slean-lean/src/reuse/kept.rs` `changed_by_a_function` | `7cabf5fd` |
 | the same: in which tables an edit is told by names | `ports/slean-lean/src/reuse/kept.rs` `is_told_by_name` | `855190af` |
