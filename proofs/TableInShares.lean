@@ -42,7 +42,7 @@ file besides whether it's still what was read, and MomentsOfAnImport.lean says o
 | `Shares.get`: each file of an import that's kept, one after the other | `engines/slean-olean-abi/src/reader.rs` `first_changed` | `36041547` |
 | `Shares.does`, on Windows: each region of an import is counted as given in its own share; if one is gone, those before it are given back | `engines/slean-olean-abi/src/reader.rs` `are_read_again` | `3dbd29d0` |
 | the same: one is given back, and goes from its file with the last who had it | `engines/slean-olean-abi/src/reader.rs` `let_go` | `6ab41c9b` |
-| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `1004fd36` |
+| `Shares.get`: the number of a name; `puts`: a new one, by who gives the numbers | `ports/slean-lean/src/env/import_walk.rs` `number` | `ea3b535a` |
 | `Shares.get`: whether a cell is a registry's | `engines/slean-rt-core/src/init_watch.rs` `watch_write` | `1ea28fc7` |
 | `puts`: a run's own tables, made as it first asks | `engines/slean-ir/src/own.rs` `of` | `ebe3f96b` |
 | `Shares.does`: they go | `engines/slean-ir/src/own.rs` `take` | `51f8aa23` |

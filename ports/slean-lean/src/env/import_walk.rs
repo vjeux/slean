@@ -68,7 +68,7 @@ impl Named {
 static NAMED: Slots<OnceLock<Named>> = Slots::new();
 
 /// The number of `name`, given to it when it has none. It's the name's for good. (In shares, spec 010 FR117: a walk over `.olean` files asks for each import that stands in one of them.)
-fn number(name: &names::Name) -> u32 {
+pub(crate) fn number(name: &names::Name) -> u32 {
     static NUMBERS: Shares<names::Name, u32> = Shares::new();
     static GIVEN: AtomicU32 = AtomicU32::new(0);
     let new = |kept| {

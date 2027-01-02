@@ -109,6 +109,7 @@ slean-lean	env::journal	REALIZED	lock	session-scoped	a SessionLocal: what each r
 slean-lean	env::journal::by::By::of	CODE	once	immutable	where the code of slean's own named functions lies in this process (spec 043 FR41)
 slean-lean	env::native_slean	TEXTS	lock	session-scoped	a SessionLocal: the .ilean data and the C of the module that each session writes (spec 017 FR62, FR69; FR3)
 slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
+slean-lean	env::pack_read	LISTED	static	immutable	what the `entries` of a part of a module in a pack list, by the array's address, which is never freed, with the process's numbers of the names (spec 017 FR27): the same whatever ran before
 slean-lean	env::pack_read	LOOKED_THROUGH	thread-local	immutable	spec 003 FR22: an IdMemo (by the identity of the array of all modules' entries, which it holds, so no address is reused while an entry lives): it says that this thread has looked through that array, whose entries are built once for good; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::parallel_import	SESSION_STEPS	lock	session-scoped	a SessionLocal: what is known of the import steps of the extensions each session registered (FR3)
