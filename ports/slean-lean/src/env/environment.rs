@@ -4126,15 +4126,9 @@ pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
                 .into_obj(),
             Some(prev) if prev.unbox() == Some(height as usize) => dm.into_obj(),
             Some(_) => {
-                let msg = format!(
-                    "PANIC at Lean.setDefHeightOverride Lean.Environment:3419:8: definition height \
-                 override for `{}` is already set",
-                    n
-                );
-                lean_types::externs::init::prelude::panic_core(
-                    &Inhabited::mk(dm.into_obj()),
-                    lean_obj::LString::new(&msg),
-                )
+                let msg = format!("definition height override for `{n}` is already set");
+                let (module, decl) = ("Lean.Environment", "Lean.setDefHeightOverride");
+                crate::data::panic::unless_compared(dm, module, decl, 3419, 8, &msg).into_obj()
             }
         }
     }

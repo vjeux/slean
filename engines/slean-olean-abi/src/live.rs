@@ -4,6 +4,7 @@
 use crate::RegionView;
 use slean_olean::writer::{Child, Node, ObjGraph, Shared};
 use slean_olean::{Error, Result};
+use slean_os::late::is_late;
 use slean_rt::lean::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -92,6 +93,11 @@ unsafe fn thunk_value(o: *mut lean_object) -> Result<*mut lean_object> {
     Ok(value)
 }
 
+/// Whether the snapshot that's written refers to the object at `addr` ([`PACK_REF_HOOK`]).
+fn refers_to(addr: usize) -> bool {
+    PACK_REF_HOOK.get().is_some_and(|h| h(addr).is_some())
+}
+
 impl LiveGraph<'_> {
     /// The object being compacted as the graph's root.
     ///
@@ -126,6 +132,10 @@ impl LiveGraph<'_> {
         if lean_is_scalar(o) {
             return Child::Scalar(o as usize as u64);
         }
+        // (what a file has that nobody may have read yet, spec 017 FR83: a snapshot that refers to its row reads nothing of it)
+        if is_late(o.addr()) && refers_to(o.addr()) {
+            return Child::Obj(o.addr());
+        }
         // SAFETY: `o` is a live object reachable from the root being compacted (its header is
         // readable, and an array's size).
         let (tag, empty_array) = unsafe {
@@ -136,7 +146,7 @@ impl LiveGraph<'_> {
             // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
             // their row) is written as that reference ([`LiveGraph::external`]), its entries
             // never built.
-            if !PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some()) {
+            if !refers_to(o.addr()) {
                 // SAFETY: a live array.
                 unsafe { slean_rt::object::with_entries(o) };
             }
@@ -432,7 +442,7 @@ impl ObjGraph for LiveGraph<'_> {
     /// objects without a reference count can be.
     fn external(&self, id: usize) -> Option<u64> {
         // SAFETY: a live object.
-        if unsafe { lean_has_rc(id as *mut lean_object) } {
+        if !is_late(id) && unsafe { lean_has_rc(id as *mut lean_object) } {
             return None;
         }
         if !self.deps.is_empty() {

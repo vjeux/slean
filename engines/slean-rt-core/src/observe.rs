@@ -170,10 +170,62 @@ fn effect(e: Effect<'_>) {
     if OWN.get() == Own::ForNobody {
         return;
     }
+    // (slean's own code may ask the system for something as it makes them)
+    if AGAIN.get() != Again::No
+        && matches!(OWN.get(), Own::No | Own::ForLean(_))
+        && let Some(hook) = AGAIN_HOOK.get()
+    {
+        hook();
+    }
     crate::session::reached_outside();
     if let Some(hook) = EFFECT_HOOK.get() {
         hook(e);
     }
+}
+
+/// spec 043 FR39: whether a thread makes the calls again that a command made in the last build.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Again {
+    #[default]
+    No,
+    /// In the place of that command, which is given back.
+    GivenBack,
+    /// Beside the file, to see what an edit changes: no command of it does that.
+    Compared,
+}
+
+thread_local! {
+    static AGAIN: std::cell::Cell<Again> = const { std::cell::Cell::new(Again::No) };
+}
+
+/// Who's called before such a call reaches anything outside Lean, or says something: set in a process that keeps a module's commands, and in no other.
+static AGAIN_HOOK: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
+
+/// Sets that hook, which may end the run.
+pub fn set_again_hook(hook: fn()) {
+    let _ = AGAIN_HOOK.set(hook);
+}
+
+/// spec 043 FR39: `f` makes such calls. A table's function of a program's can say something there, or a thunk that nobody has asked before: a panic, a line on a stream. In a build from nothing some command says that, and here none would, for
+/// the thunk's value is there from then on. So the hook is called first. That's so in each task that `f` makes, too, wherever it runs, and in theirs ([`crate::task_context`]), and in nobody else's.
+pub fn makes_again<T>(how: Again, f: impl FnOnce() -> T) -> T {
+    // (what's done to compare something is that all the way down)
+    let how = match AGAIN.get() {
+        Again::No => how,
+        outer => outer,
+    };
+    let _its = slean_base::scoped::set(&AGAIN, how);
+    f()
+}
+
+/// Whether this thread does, or works for somebody who does.
+pub fn is_made_again() -> Again {
+    AGAIN.get()
+}
+
+/// This thread goes on with the work of somebody of whom `again` is said, until the guard drops: none where that's said of it already.
+pub(crate) fn as_the_work_of(again: Again) -> Option<slean_base::scoped::Set<Again>> {
+    (AGAIN.get() != again).then(|| slean_base::scoped::set(&AGAIN, again))
 }
 
 /// What one of Lean's functions, which slean has in Rust, reads for the Lean code that calls it: the port says so in its
@@ -333,7 +385,7 @@ thread_local! {
 }
 
 slean_base::noted! {
-    pub(crate) fn note { own: cell(OWN), moves: cell(MOVES) }
+    pub(crate) fn note { own: cell(OWN), moves: cell(MOVES), again: cell(AGAIN) }
 }
 
 /// spec 031 FR106: `f`, one call that slean's own code makes of a function of the runtime, which runs no

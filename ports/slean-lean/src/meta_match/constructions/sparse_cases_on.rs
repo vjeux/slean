@@ -342,7 +342,7 @@ pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
                     dn,
                     prev
                 );
-                return lean_panic(
+                return crate::data::panic::unless_compared(
                     s,
                     "Lean.Meta.Constructions.SparseCasesOn",
                     "Lean.Meta.mkSparseCasesOn",

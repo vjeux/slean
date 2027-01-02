@@ -21,6 +21,7 @@ slean-cadical = { path = "../slean-cadical" }
 slean-olean = { path = "../slean-olean" }
 # spec 035: slean-cdn's workspace packages (AOT) and its cache (`slean gc`).
 slean-pack = { path = "../slean-pack" }
+slean-pages = { path = "../slean-pages" }
 slean-frontend = { path = "../../ports/slean-frontend" }
 slean-lean = { path = "../../ports/slean-lean" }
 slean-reuse = { path = "../../ports/slean-reuse" }

@@ -580,7 +580,9 @@ pub(crate) fn do_elab(
     let is_given = leaves.is_some();
     let given = given.map(|g| {
         slean_record::given_back(&g.rec);
-        g.left
+        // (its linters are handed what the command above leaves now)
+        let handed = cmd_state.prev_linter_states().clone();
+        g.left.with_prev_linter_states(handed)
     });
     let own = crate::reuse::kept::Own::of(&stx, &begin_pos, ictx.file_map());
     // (the linters of one that's given back look at the names that it had then, whatever numbers these have)
@@ -1269,14 +1271,9 @@ fn parse_cmd_elab(
     let cmd_state = match given {
         None => elab_and_report(&to, elaboration, ctx),
         Some(given) => {
-            beside(
-                to,
-                elaboration,
-                given.beside,
-                (&given.state, given.refs),
-                ctx,
-            );
-            given.state
+            let state = given.state.clone();
+            beside(to, elaboration, given, ctx);
+            state
         }
     };
     // We're definitely off the fast-forwarding path now

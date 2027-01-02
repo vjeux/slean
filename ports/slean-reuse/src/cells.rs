@@ -17,7 +17,7 @@ pub fn ask_the_initializers_by(ask: fn() -> Vec<(Obj, Name)>) {
     let _ = VALUES.set(ask);
 }
 
-/// The cells that initializers made, by the names of their constants: a constant's value, or a field of that (a `Std.Mutex` has one).
+/// The cells that initializers made, and their locks, by the names of their constants: a constant's value, or a field of that (a `Std.Mutex` has one of each).
 pub(crate) struct Cells {
     all: HashMap<Fp, Shared<Obj>>,
     names: HashMap<u64, Fp>,
@@ -39,6 +39,10 @@ fn without_a_name(at: u64) -> Fp {
     }
 }
 
+fn is_a_reference(o: &Obj) -> bool {
+    LeanRef::<Obj>::new(o.clone()).is_some()
+}
+
 impl Cells {
     pub(crate) fn none() -> Cells {
         Cells {
@@ -51,7 +55,9 @@ impl Cells {
     pub(crate) fn now() -> Cells {
         let (mut all, mut names) = (HashMap::new(), HashMap::new());
         for (value, name) in VALUES.get().map_or_else(Vec::new, |ask| ask()) {
-            let is_a_cell = |o: &Obj| LeanRef::<Obj>::new(o.clone()).is_some();
+            // (a lock is an object of the runtime's own kind, as a condition variable and a solver are)
+            let is_a_cell =
+                |o: &Obj| is_a_reference(o) || o.tag() == Some(slean_rt::lean::LeanExternal as u8);
             let mut its = vec![(0, value.clone())];
             its.extend(
                 value
@@ -99,6 +105,13 @@ impl Cells {
     pub(crate) fn content(&self, cell: Fp) -> Option<Obj> {
         let cell = self.all.get(&cell)?.get().clone();
         Some(LeanRef::<Obj>::new(cell)?.get())
+    }
+
+    /// Whether the cell is known, and holds something: a lock doesn't.
+    pub(crate) fn is_told(&self, cell: Fp) -> bool {
+        self.all
+            .get(&cell)
+            .is_some_and(|its| is_a_reference(its.get()))
     }
 
     /// The cell itself.

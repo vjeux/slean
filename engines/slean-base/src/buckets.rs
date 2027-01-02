@@ -43,6 +43,20 @@ impl Buckets {
         scrambled as usize & self.0.wrapping_sub(1)
     }
 
+    /// What says of a hash in which bucket its key is, in every map with up to 2^32 ([`Buckets::of_short`]).
+    #[inline]
+    pub const fn short(hash: u64) -> u32 {
+        // (all of the lower half)
+        Buckets(1 << 32).index(hash) as u32
+    }
+
+    /// [`Buckets::index`] of a hash of which `short` says it.
+    #[inline]
+    pub const fn of_short(self, short: u32) -> usize {
+        assert!(self.0 <= 1 << 32, "at most 2^32 buckets");
+        short as usize & self.0.wrapping_sub(1)
+    }
+
     /// Whether a map of `size` entries has enough of them: `numBucketsForCapacity size ≤ buckets`. `expandIfNecessary`
     /// doubles them where it has not.
     #[inline]
@@ -59,6 +73,87 @@ impl Buckets {
 /// `numBucketsForCapacity capacity`: `capacity * 4 / 3`, so at most three entries to four buckets. `None` past 2^64.
 const fn needed(capacity: usize) -> Option<usize> {
     capacity.checked_add(capacity / 3)
+}
+
+/// A `Std.HashMap` that has numbers for its entries: 0 for the one that came first, and so on. Which are in which bucket, and in which order, is as in Lean's own map into which the same keys
+/// came one after the other, from `{}` on. Whoever has the entries keeps them by their numbers.
+pub struct Numbered {
+    /// Of each bucket its first entry, or [`NONE`].
+    first: Vec<u32>,
+    /// Of each entry [`Buckets::short`] of its key's hash, and the entry behind it in its bucket.
+    entries: Vec<(u32, u32)>,
+}
+
+/// No entry.
+const NONE: u32 = u32::MAX;
+
+impl Default for Numbered {
+    /// `{}`.
+    fn default() -> Numbered {
+        Numbered {
+            first: vec![NONE; Buckets::DEFAULT.count()],
+            entries: Vec::new(),
+        }
+    }
+}
+
+impl Numbered {
+    /// How many entries there are.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The entry whose key `is` the one that's looked for, whose hash has this [`Buckets::short`]. Only those with the same one are asked.
+    pub fn find(&self, short: u32, mut is: impl FnMut(u32) -> bool) -> Option<u32> {
+        let at = self.first[Buckets(self.first.len()).of_short(short)];
+        self.from(at)
+            .find(|&at| self.entries[at as usize].0 == short && is(at))
+    }
+
+    /// One more entry, whose key no other one has: it comes first in its bucket, and where there are too few buckets then, twice as many get them all ([`Buckets::hold`]).
+    pub fn add(&mut self, short: u32) -> u32 {
+        let at = u32::try_from(self.entries.len()).ok();
+        let at = at.filter(|at| *at != NONE).expect("fewer than 2^32 - 1");
+        self.entries.push((short, NONE));
+        Self::put(&mut self.first, &mut self.entries, at);
+        let buckets = Buckets(self.first.len());
+        if !buckets.hold(self.entries.len()) {
+            let mut more = vec![NONE; buckets.doubled().count()];
+            // (Lean's `expand`: bucket after bucket, each from its first entry on)
+            for first in std::mem::take(&mut self.first) {
+                let mut at = first;
+                while at != NONE {
+                    let next = self.entries[at as usize].1;
+                    Self::put(&mut more, &mut self.entries, at);
+                    at = next;
+                }
+            }
+            self.first = more;
+        }
+        at
+    }
+
+    /// The entry `at` comes first in its bucket.
+    fn put(first: &mut [u32], entries: &mut [(u32, u32)], at: u32) {
+        let (short, next) = &mut entries[at as usize];
+        let bucket = Buckets(first.len()).of_short(*short);
+        *next = std::mem::replace(&mut first[bucket], at);
+    }
+
+    /// The entries of each bucket.
+    pub fn buckets(&self) -> impl ExactSizeIterator<Item = impl Iterator<Item = u32>> {
+        self.first.iter().map(|&at| self.from(at))
+    }
+
+    /// The entry `at`, and those behind it.
+    fn from(&self, at: u32) -> impl Iterator<Item = u32> {
+        let is = |at: u32| (at != NONE).then_some(at);
+        std::iter::successors(is(at), move |&at| is(self.entries[at as usize].1))
+    }
 }
 
 #[cfg(test)]
@@ -101,6 +196,43 @@ mod tests {
             hashes.map(|h| Buckets::of(1 << 20).index(h)),
             [0, 1, 15, 16, 1723, 65537, 65537, 65537, 74758, 983_040]
         );
+    }
+
+    /// spec 017 FR101: a table of numbers has the buckets of a map into which the same keys come, in each the same ones in the same order, as `insertIfNew` and `expand` leave them: the new one first, and where
+    /// there are twice as many buckets each list turned round and put before what's there. (The same table in Lean, beside Lean's own map: `proofs/CopiesByTheirKeys.lean`.)
+    #[test]
+    fn a_table_of_numbers_has_a_maps_buckets() {
+        let mut random = crate::random::Random::new(17);
+        for most in [0, 1, 6, 7, 100, 3000] {
+            let (mut ours, mut lists) = (Numbered::default(), vec![Vec::new(); 16]);
+            assert!(ours.is_empty());
+            for at in 0..most {
+                // (a few hashes many times: a bucket may have many, and a key is found by what it is)
+                let short = random.below(1 + most / 3) as u32;
+                let none = ours.find(short, |_| false);
+                assert_eq!(none, None);
+                assert_eq!(ours.add(short), at as u32);
+                let bucket = |n: usize, short: u32| Buckets::of(n).of_short(short);
+                let n = lists.len();
+                lists[bucket(n, short)].insert(0, (short, at as u32));
+                if !Buckets::of(n).hold(at as usize + 1) {
+                    let all: Vec<(u32, u32)> =
+                        std::mem::take(&mut lists).into_iter().flatten().collect();
+                    lists = vec![Vec::new(); 2 * n];
+                    for its in all {
+                        lists[bucket(2 * n, its.0)].insert(0, its);
+                    }
+                }
+                let found = ours.find(short, |found| found == at as u32);
+                assert_eq!(found, Some(at as u32));
+            }
+            let all: Vec<Vec<u32>> = ours.buckets().map(Iterator::collect).collect();
+            let lists: Vec<Vec<u32>> = lists
+                .into_iter()
+                .map(|l| l.into_iter().map(|(_, at)| at).collect())
+                .collect();
+            assert!(all == lists && ours.len() == most as usize, "{most}");
+        }
     }
 
     /// spec 002 FR40: the number doubles with the 13th entry of 16 buckets, the 25th of 32 and so on.

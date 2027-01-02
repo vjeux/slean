@@ -142,6 +142,7 @@ mod tests {
 // Entries implemented in slean-rt-std on lean-obj's safe API (`export!`'s `native` form, with
 // slean-rt's `abi` feature), declared here for Rust code that calls them by these names.
 
+#[abi]
 unsafe extern "C-unwind" {
     pub fn lean_float_to_string(a: f64) -> lean_obj_res;
     pub fn lean_float32_to_string(a: f32) -> lean_obj_res;

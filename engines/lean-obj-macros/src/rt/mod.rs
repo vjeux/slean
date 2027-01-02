@@ -1,7 +1,7 @@
 //! `#[abi]`: marks a runtime function of Lean's C ABI.
 //!
-//! With slean-rt's `abi` feature the function is defined and exported under its C name
-//! (`#[no_mangle]`). Without it, the attribute replaces the function by an `extern "C-unwind"`
+//! With slean-rt's `abi` feature the function is defined and exported under its C name, and under
+//! slean's own ([`lean_abi::of_the_runtime`]). Without it, the attribute replaces the function by an `extern "C-unwind"`
 //! import of the same signature, so the same Rust name calls whichever Lean runtime is linked
 //! (Lean's own C++ runtime, or slean-rt built with `abi`). One declaration produces both, so the
 //! imports cannot drift from the definitions.
@@ -10,13 +10,20 @@
 
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{FnArg, ItemFn, Pat, ReturnType, Safety, Type, parse_macro_input};
+use syn::{
+    FnArg, ForeignItem, Item, ItemFn, ItemForeignMod, Pat, ReturnType, Safety, Type,
+    parse_macro_input, parse_quote,
+};
 
 pub fn abi(attr: TokenStream, item: TokenStream) -> TokenStream {
     if attr.to_string().trim() == "frame" {
         return abi_frame(item);
     }
-    let f = parse_macro_input!(item as ItemFn);
+    let f = match parse_macro_input!(item as Item) {
+        Item::Fn(f) => f,
+        Item::ForeignMod(imports) => return abi_imports(imports),
+        _ => panic!("#[abi] is for a function, or for a block of imports"),
+    };
     let ItemFn {
         attrs,
         vis,
@@ -49,11 +56,13 @@ pub fn abi(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         FnArg::Receiver(_) => panic!("#[abi] functions cannot take `self`"),
     });
+    let (named, beside) = named(sig);
     quote! {
         #[cfg(feature = "abi")]
         #(#attrs)*
-        #[unsafe(no_mangle)]
+        #named
         #vis #sig #block
+        #beside
 
         #[cfg(not(feature = "abi"))]
         unsafe extern "C-unwind" {
@@ -62,6 +71,18 @@ pub fn abi(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// `#[abi]` on a block of imports, the runtime's functions that another crate of slean's defines: with the `abi` feature it asks for them by slean's own names.
+fn abi_imports(mut imports: ItemForeignMod) -> TokenStream {
+    for item in &mut imports.items {
+        if let ForeignItem::Fn(f) = item {
+            let own = slean_base::symbol::of_sleans_own(&f.sig.ident.to_string());
+            f.attrs
+                .push(parse_quote!(#[cfg_attr(feature = "abi", link_name = #own)]));
+        }
+    }
+    quote!(#imports).into()
 }
 
 /// `#[abi(frame)]` (SAFETY.md: "every export needs one unsafe frame, where C hands Rust raw
@@ -114,11 +135,16 @@ fn abi_frame(item: TokenStream) -> TokenStream {
         .iter()
         .zip(&c_tys)
         .map(|(n, t)| quote!(<#t as crate::frame::FromC>::from_c(#n)));
+    let c_sig = syn::parse_quote! {
+        unsafe extern "C-unwind" fn #ident(#(#c_args),*) -> <#c_ret as crate::frame::IntoC>::C
+    };
+    let (named, beside) = named(&c_sig);
     quote! {
+        #beside
         #[cfg(feature = "abi")]
         #(#attrs)*
-        #[unsafe(no_mangle)]
-        #vis unsafe extern "C-unwind" fn #ident(#(#c_args),*) -> <#c_ret as crate::frame::IntoC>::C {
+        #named
+        #vis #c_sig {
             #[inline(always)]
             fn __body(#(#body_args),*) -> #ret #block
             // SAFETY: the frame: the C caller passes each argument as the function's Lean
@@ -133,6 +159,15 @@ fn abi_frame(item: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// [`lean_abi::of_the_runtime`], with the `abi` feature.
+fn named(f: &syn::Signature) -> (proc_macro2::TokenStream, Option<proc_macro2::TokenStream>) {
+    let (named, beside) = lean_abi::of_the_runtime(f);
+    (
+        named,
+        beside.map(|beside| quote!(#[cfg(feature = "abi")] #beside)),
+    )
 }
 
 /// `ts` with every lifetime replaced by `'static`.

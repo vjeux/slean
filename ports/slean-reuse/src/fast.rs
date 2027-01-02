@@ -76,6 +76,8 @@ pub struct Changed {
     pub answers: HashSet<Fp>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
     pub names: HashMap<Fp, Name>,
+    /// Whether the stateful linters of the commands above hand something else on.
+    pub handed: bool,
     /// Where the later commands stand now.
     pub moved: Moved,
     /// Whether the later commands' fresh names begin with another number now, and their auxiliary declarations that the file's own counter names.
@@ -130,9 +132,10 @@ impl Changed {
         self.answers.extend(more.answers);
         self.names.extend(more.names);
         self.foreign |= more.foreign;
+        self.handed |= more.handed;
     }
 
-    /// Whether nothing is otherwise. (The numbers of names aren't asked: the states say those themselves.)
+    /// Whether nothing is otherwise. (The numbers of names aren't asked, nor what linters hand on: the states say those themselves.)
     pub fn is_nothing(&self) -> bool {
         let constants = self.consts.is_empty() && !self.const_set;
         let states = self.exts.is_empty() && self.own_exts.is_empty() && self.branches.is_empty();
@@ -234,6 +237,7 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Global { .. } => false,
         // Asked where nobody has any ([`super::given`]).
         Read::InfoTrees => false,
+        Read::LinterStates => changed.handed,
         // (`Volatile` is noted with it)
         Read::Whole => false,
     }

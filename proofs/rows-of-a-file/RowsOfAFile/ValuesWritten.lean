@@ -223,14 +223,14 @@ theorem length_ownKinds (v : Value) : (ownKinds v).length = if (shapeOf v).how =
 
 /-- **What a row says of its shape and its counts is what's read.** -/
 theorem read_written {b : Bytes} {shapes : List Shape} {v : Value} {r : Nat} {a : Counted} (h : v.Fits r) (mem : shapeOf v ∈ shapes) (few : shapes.length ≤ 2 ^ 32) (st : Stands b a.counts (countsOf shapes v))
-    (hp : a.counts + (countsOf shapes v).length + 8 ≤ b.length) (hr : v.refs.length ≤ b.length) (hs : v.scalars.length ≤ b.length) (hb : b.length < 2 ^ 32 + 16) (ha : a.refs < 2 ^ 33 ∧ a.scalars < 2 ^ 33) :
+    (hp : a.counts + (countsOf shapes v).length + 8 ≤ b.length) (hr : v.refs.length ≤ b.length) (hs : v.scalars.length ≤ b.length) (hb : b.length < 2 ^ 32 + 16) (ha : a.refs < 2 ^ 33 ∧ a.scalars < 2 ^ 33 ∧ a.objects < 2 ^ 47) :
     a.read b shapes (UInt8.ofNat (min (shapes.idxOf (shapeOf v)) RARE)).toNat = ok (shapeOf v, v.refs.length, v.scalars.length,
-      ⟨a.counts + (countsOf shapes v).length, a.refs + v.refs.length, a.mixed + (ownKinds v).length, a.scalars + v.scalars.length⟩) := by
+      ⟨a.counts + (countsOf shapes v).length, a.refs + v.refs.length, a.mixed + (ownKinds v).length, a.scalars + v.scalars.length, a.objects + v.words⟩) := by
   have i1 : shapes.idxOf (shapeOf v) < shapes.length := List.idxOf_lt_length_iff.mpr mem
   have i2 : shapes[shapes.idxOf (shapeOf v)]? = some (shapeOf v) := by rw [List.getElem?_eq_getElem i1]; simp
   generalize hk : shapes.idxOf (shapeOf v) = k at *
   have byte : (UInt8.ofNat (min k RARE)).toNat = min k RARE := by rw [ofNat_is]; unfold RARE; omega
-  obtain ⟨-, -, s1, s2, -, -⟩ := shapeOf_is h
+  obtain ⟨s0, -, s1, s2, -, -⟩ := shapeOf_is h
   rw [byte]
   unfold countsOf at st hp ⊢
   rw [hk] at st hp ⊢
@@ -264,15 +264,18 @@ theorem read_written {b : Bytes} {shapes : List Shape} {v : Value} {r : Nat} {a 
   simp only [ok_then]
   rw [count s2 hs (by rwa [Nat.add_assoc]) (by omega)]
   simp only [ok_then]
-  rw [show (decide (a.refs + v.refs.length < 2 ^ 64 ∧ a.scalars + v.scalars.length < 2 ^ 64)) = true by simp; omega]
+  have room : a.objects + objectWords (shapeOf v).kind v.refs.length v.scalars.length < 2 ^ 64 := by
+    unfold objectWords; split <;> omega
+  rw [show (decide (a.refs + v.refs.length < 2 ^ 64 ∧ a.scalars + v.scalars.length < 2 ^ 64)) = true from decide_eq_true ⟨by omega, by omega⟩, Nat.min_eq_left (a := a.objects + objectWords (shapeOf v).kind v.refs.length v.scalars.length) (by omega)]
   simp only [when_true, ok_then, length_ownKinds]
   congr 5
   · omega
   · split <;> simp
+  · rw [s0]; rfl
 
 /-- How much the first `j` values have, whose counts begin at `p`. -/
 def wrote (shapes : List Shape) (p : Nat) (vs : List Value) (j : Nat) : Counted :=
-  ⟨p + ((vs.take j).map (countsOf shapes)).flatten.length, ((vs.take j).map fun v => v.refs.length).sum, ((vs.take j).map fun v => (ownKinds v).length).sum, ((vs.take j).map fun v => v.scalars.length).sum⟩
+  ⟨p + ((vs.take j).map (countsOf shapes)).flatten.length, ((vs.take j).map fun v => v.refs.length).sum, ((vs.take j).map fun v => (ownKinds v).length).sum, ((vs.take j).map fun v => v.scalars.length).sum, ((vs.take j).map Value.words).sum⟩
 
 theorem sum_take_add {α : Type} {l : List α} {f : α → Nat} {i : Nat} {a : α} (h : l[i]? = some a) : ((l.take (i + 1)).map f).sum = ((l.take i).map f).sum + f a := by
   rw [List.take_add_one, h]; simp

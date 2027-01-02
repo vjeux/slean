@@ -23,7 +23,22 @@ impl Region {
         match *self {}
     }
 
+    pub fn reference(
+        &self,
+        _: slean_pack::format::Ref,
+    ) -> Result<Option<lean_obj::Persistent<lean_obj::Obj>>, Error> {
+        match *self {}
+    }
+
     pub(crate) fn expr_at_address(_: usize) -> Option<(&'static Region, u32)> {
+        None
+    }
+
+    pub(crate) fn expr_hash(_: usize, _: &mut Vec<u32>) -> Option<u32> {
+        None
+    }
+
+    pub(crate) fn name_hash(_: usize, _: &mut Vec<u32>) -> Option<u64> {
         None
     }
 
@@ -49,6 +64,10 @@ impl Region {
 
     pub(crate) fn mdata(&self, _: u32) -> Option<lean_obj::Obj> {
         match *self {}
+    }
+
+    pub fn row_at(_: usize) -> Option<(slean_pack::raw::Key, slean_pack::format::Ref)> {
+        None
     }
 
     /// (It's asked of the object, which is there.)

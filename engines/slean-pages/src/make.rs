@@ -12,7 +12,8 @@ use slean_base::names::ANONYMOUS_HASH;
 use slean_base::term_data::{LEVEL_ZERO, Levels, TooBig};
 use slean_base::term_objects::{self as ctors, Ctor};
 use slean_olean::layout::words as c;
-use slean_pack::raw::Error;
+use slean_pack::format::{Ref, value_kind};
+use slean_pack::raw::{Error, ValueView};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{
     ExprId, ExprView, LevelId, LevelView, LevelsId, MDataId, NameId, NameNumber, NameView, NatId,
@@ -131,6 +132,45 @@ impl Rows<'_> {
         Ok(self.at(self.plan.expr(id.0)?))
     }
 
+    /// What a value refers to.
+    #[inline]
+    fn reference(&self, r: Ref) -> Result<u64> {
+        Ok(match r {
+            Ref::Scalar(v) => c::boxed(v),
+            Ref::Value(v) | Ref::Nat(v) => self.at(self.plan.value(v)?),
+            Ref::Name(n) => self.name(n)?,
+            Ref::Level(l) => self.level(l)?,
+            Ref::Expr(e) => self.expr(ExprId(e))?,
+            Ref::Str(s) => self.at(self.plan.string(s)?),
+        })
+    }
+
+    /// The values whose objects have bytes in the `len` from `off` on, one after the other: `f` is told each, and where it lies in the region.
+    fn values_at(
+        &self,
+        off: usize,
+        len: usize,
+        mut f: impl FnMut(&ValueView<'_>, usize) -> Result<()>,
+    ) -> Result<()> {
+        let its = self.plan.stretch(Seg::Values);
+        let (from, to) = (off.max(its.start), (off + len).min(its.end));
+        let Some(values) = self.plan.values.filter(|_| from < to) else {
+            return Ok(());
+        };
+        let Some((first, mut at)) = values.at(from - its.start)? else {
+            return Ok(());
+        };
+        for id in first..values.len() {
+            if its.start + at >= to {
+                break;
+            }
+            let value = values.get(id)?;
+            f(&value, its.start + at)?;
+            at += value.object_length();
+        }
+        Ok(())
+    }
+
     /// The rows of `seg`, of `n` that have `each` bytes, with bytes in the `len` from `off` on.
     fn rows_at(
         &self,
@@ -199,6 +239,18 @@ impl Rows<'_> {
             };
             its.map_or(Ok(()), |(from, last)| each(from, last))?;
         }
+        self.values_at(off, len, |value, at| {
+            if !value.may_have_strings() {
+                return Ok(());
+            }
+            for r in references_in(value, at, off, len) {
+                if let (_, Ref::Str(s)) = r? {
+                    let (from, last) = text(s)?;
+                    each(from, last)?;
+                }
+            }
+            Ok(())
+        })?;
         Ok(n)
     }
 
@@ -248,6 +300,29 @@ impl Rows<'_> {
     fn literal_hash(&self, n: NatId) -> Result<u64> {
         Ok(self.plan.terms.literal_hash(n.0)?)
     }
+}
+
+/// Where the first reference of a value lies, whose object lies at `at`.
+fn first_reference(value: &ValueView<'_>, at: usize) -> usize {
+    at + match value.kind {
+        value_kind::CTOR => 8,
+        _ => 24,
+    }
+}
+
+/// The references of `value`, which lies at `at` in the region, that lie in the `len` bytes from `off` on, each with where that is.
+fn references_in<'v>(
+    value: &'v ValueView<'_>,
+    at: usize,
+    off: usize,
+    len: usize,
+) -> impl Iterator<Item = Result<(usize, Ref)>> + 'v {
+    let first = first_reference(value, at);
+    let from = (off.saturating_sub(first) / 8).min(value.len());
+    let places = (from..value.len()).map(move |k| first + 8 * k);
+    let its = places.zip(value.fields_from(from));
+    its.take_while(move |(at, _)| *at < off + len)
+        .map(|(at, r)| Ok((at, r?)))
 }
 
 /// The rows, and what was worked out from them ([`Worked`]).
@@ -312,6 +387,10 @@ impl Making<'_, '_> {
                     self.put_expr(id, start + EXPR * id as usize, out, stack)?;
                 }
             }
+            Seg::Values => {
+                self.rows
+                    .values_at(off, len, |value, at| self.put_value(value, at, out))?;
+            }
             Seg::Strs => {
                 for id in self.rows.plan.strings_in(from, to)? {
                     let text = terms.str(id)?;
@@ -321,6 +400,35 @@ impl Making<'_, '_> {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// What of the value `value`, which lies at `at`, is in this part.
+    fn put_value(&self, value: &ValueView<'_>, at: usize, out: &mut Out<'_>) -> Result<()> {
+        let scalars = value.scalars;
+        match value.kind {
+            value_kind::CTOR => {
+                // (Lean's own sizes are whole words)
+                let scalars = scalars.len().next_multiple_of(8);
+                out.put(at, c::ctor_head(value.tag, value.len(), scalars));
+            }
+            value_kind::ARRAY => out.words(at, &c::array_head(value.len())),
+            value_kind::NAT => {
+                // (the number that an import makes of the row, whatever that has: a zero above all others is no digit, and 0 has no sign)
+                let all = scalars.as_chunks::<8>().0;
+                let last = all.iter().rposition(|digit| *digit != [0; 8]);
+                let n = last.map_or(0, |last| last + 1);
+                let digits = self.rows.at(at + 24);
+                out.words(at, &c::digits_head(digits, n, value.tag != 0 && n > 0));
+            }
+            // (no file with others has its values in a region)
+            _ => return Err(Fault::Damaged),
+        }
+        for r in references_in(value, at, out.at, out.bytes.len()) {
+            let (at, r) = r?;
+            out.put(at, self.rows.reference(r)?);
+        }
+        out.text(first_reference(value, at) + 8 * value.len(), scalars);
         Ok(())
     }
 
@@ -339,7 +447,7 @@ impl Making<'_, '_> {
     }
 
     /// A name's hash, worked out from its parts: the pack's own word for it isn't believed.
-    fn name_hash(&self, id: u32, stack: &mut [u32]) -> Result<u64> {
+    pub(crate) fn name_hash(&self, id: u32, stack: &mut [u32]) -> Result<u64> {
         let (mut n, mut at) = (0, id);
         let mut so_far = loop {
             if let Word::Is(hash) = self.worked.names.get(at) {

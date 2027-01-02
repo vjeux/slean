@@ -107,22 +107,7 @@ pub(super) fn get_or_compute(
         let p = lean_types::externs::init::system::promise::new::<LOption<Obj>>();
         // `cache.modifyGet`: the running task, or ours (`promise.resultD none`) installed.
         let mut running: Option<lean_types::Task<LOption<Obj>>> = None;
-        let mine = lean_types::externs::init::system::io::base_io_map_task::<
-            LOption<LOption<Obj>>,
-            LOption<Obj>,
-        >(
-            crate::server::support::closure_fn(2, |a| {
-                LOption::<LOption<Obj>>::from_obj(a[0].clone())
-                    .get()
-                    .cloned()
-                    .unwrap_or_else(LOption::none)
-                    .into_obj()
-            })
-            .into_obj(),
-            lean_types::externs::init::system::promise::result_q(&p),
-            Nat::small(0),
-            true,
-        );
+        let mine = slean_init::system::init::system::promise::result_d(&p, LOption::none());
         r.modify(|cur| {
             match LOption::<lean_types::Task<LOption<Obj>>>::from_obj(cur.clone()).get() {
                 Some(t) => {

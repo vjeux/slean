@@ -137,11 +137,19 @@ theorem far_lt {vs : List Value} {r : Nat} (fits : ∀ (i : Nat) (v : Value), vs
     cases x <;> simp only [Ref.kind, Ref.number, Ref.Fits] at f ⊢ <;> simp <;> omega
   · rw [e] at h2; cases h2
 
+/-- How many words the objects of some values have: three for each, one for each of their references, and no more than one for each byte of scalars. -/
+theorem words_le (vs : List Value) : (vs.map Value.words).sum ≤ 4 * vs.length + (vs.map fun v => v.refs.length).sum + (vs.map fun v => v.scalars.length).sum := by
+  induction vs with
+  | nil => simp
+  | cons v vs ih =>
+    have : v.words ≤ 4 + v.refs.length + v.scalars.length := by unfold Value.words objectWords; split <;> omega
+    simp only [List.map_cons, List.sum_cons, List.length_cons]; omega
+
 /-- **Values: whoever reads what was written gets the same,** of each value its kind, its tag, its scalars and its references, one by one or each by itself. `shapes` are the file's (`Source::shapes`): each value's is among them. -/
 theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {spare : Bytes} (hs : spare.length = SPARE) (fits : ∀ (i : Nat) (v : Value), vs[i]? = some v → v.Fits (from_ + i))
     (mem : ∀ v ∈ vs, shapeOf v ∈ shapes) (few : shapes.length ≤ 2 ^ 32) (rows : vs.length ≤ 2 ^ 13) (top : from_ + vs.length ≤ 2 ^ 32) (most : mostFar (farOf (refRows from_ vs)) ≤ 2 ^ 28)
-    (len : (putValues shapes from_ vs).length < 2 ^ 32) :
-    ∃ size, valueSize (putValues shapes from_ vs ++ spare) vs.length = ok size ∧ ∀ to : Words, to.len = size → ∃ w, valueWork (putValues shapes from_ vs ++ spare) vs.length shapes to = ok w ∧ ∀ (i : Nat) (v : Value), vs[i]? = some v → ∃ f, valueRow (putValues shapes from_ vs ++ spare) shapes w i = ok f ∧
+    (len : (putValues shapes from_ vs).length < 2 ^ 32) (small : (vs.map Value.words).sum < 2 ^ 32) :
+    ∃ size, valueSize (putValues shapes from_ vs ++ spare) vs.length = ok size ∧ ∀ to : Words, to.len = size → ∃ w, valueWork (putValues shapes from_ vs ++ spare) vs.length shapes (vs.map Value.words).sum to = ok w ∧ ∀ (i : Nat) (v : Value), vs[i]? = some v → ∃ f, valueRow (putValues shapes from_ vs ++ spare) shapes w i = ok f ∧
       f.shape.kind = v.kind ∧ f.shape.tag = v.tag ∧ f.n = v.refs.length ∧ f.scalars = v.scalars ∧
       (∀ (j : Nat) (x : Ref), v.refs[j]? = some x → refGet (putValues shapes from_ vs ++ spare) w f (from_ + i) j = ok x) ∧ refsAll (putValues shapes from_ vs ++ spare) w f (from_ + i) = ok v.refs := by
   have limits := far_lt fits top
@@ -175,7 +183,7 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
   let controls := said.map refControl
   let numbers := (said.map refBytes).flatten
   let scalars := (vs.map Value.scalars).flatten
-  change ∃ size, valueSize (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars ++ spare) vs.length = ok size ∧ ∀ to : Words, to.len = size → ∃ w, valueWork (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars ++ spare) vs.length shapes to = ok w ∧ _
+  change ∃ size, valueSize (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars ++ spare) vs.length = ok size ∧ ∀ to : Words, to.len = size → ∃ w, valueWork (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars ++ spare) vs.length shapes (vs.map Value.words).sum to = ok w ∧ _
   change (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars).length < 2 ^ 32 at len
   generalize hb : counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars ++ spare = b at *
   have st : Stands b 0 (counts8 ++ fars8 ++ says ++ counts ++ kinds ++ controls ++ numbers ++ scalars) := hb ▸ .whole _ _
@@ -249,8 +257,8 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
   have most8 : valueWidth (((List.range' 0 8).map fun k => (far k).length).foldl max 0) = W := by rw [← r8]; exact hWd
   -- the rows' counts
   let S := wrote shapes (counts8.length + fars8.length + vs.length) vs
-  have s0 : S 0 = ⟨counts8.length + fars8.length + vs.length, 0, 0, 0⟩ := by simp [S, wrote]
-  have sEnd : S vs.length = ⟨counts8.length + fars8.length + vs.length + counts.length, controls.length, kinds.length, scalars.length⟩ := by
+  have s0 : S 0 = ⟨counts8.length + fars8.length + vs.length, 0, 0, 0, 0⟩ := by simp [S, wrote]
+  have sEnd : S vs.length = ⟨counts8.length + fars8.length + vs.length + counts.length, controls.length, kinds.length, scalars.length, (vs.map Value.words).sum⟩ := by
     simp only [S, wrote, List.take_length]
     rw [lcontrols, lkinds, lscalars]
   have reads : ∀ {i : Nat} {v : Value}, vs[i]? = some v → (S i).read b shapes (UInt8.ofNat (min (shapes.idxOf (shapeOf v)) RARE)).toNat = ok (shapeOf v, v.refs.length, v.scalars.length, S (i + 1)) := by
@@ -267,6 +275,8 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
     have b3 := sum_take_add (f := fun v : Value => v.scalars.length) hv
     have b3' := sum_take_map_le vs (fun v => v.scalars.length) (i + 1)
     have b4 := sum_take_add (f := fun v : Value => (ownKinds v).length) hv
+    have b5 := sum_take_add (f := Value.words) hv
+    have b5' := sum_take_map_le vs Value.words (i + 1)
     have hc : (S i).counts = counts8.length + fars8.length + vs.length + ((vs.take i).map fun v => (countsOf shapes v).length).sum := wrote_counts _ _ _ _
     have hr : (S i).refs = ((vs.take i).map fun v => v.refs.length).sum := rfl
     have hsc : (S i).scalars = ((vs.take i).map fun v => v.scalars.length).sum := rfl
@@ -275,8 +285,10 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
     have hm : (S i).mixed = ((vs.take i).map fun v => (ownKinds v).length).sum := rfl
     have hm' : (S (i + 1)).mixed = ((vs.take (i + 1)).map fun v => (ownKinds v).length).sum := rfl
     have hsc' : (S (i + 1)).scalars = ((vs.take (i + 1)).map fun v => v.scalars.length).sum := rfl
-    have e : S (i + 1) = ⟨(S i).counts + (countsOf shapes v).length, (S i).refs + v.refs.length, (S i).mixed + (ownKinds v).length, (S i).scalars + v.scalars.length⟩ := by
-      rw [show S (i + 1) = ⟨(S (i + 1)).counts, (S (i + 1)).refs, (S (i + 1)).mixed, (S (i + 1)).scalars⟩ from rfl, hc', hr', hm', hsc', b1, b2, b3, b4, hc, hr, hm, hsc]
+    have ho : (S i).objects = ((vs.take i).map Value.words).sum := rfl
+    have ho' : (S (i + 1)).objects = ((vs.take (i + 1)).map Value.words).sum := rfl
+    have e : S (i + 1) = ⟨(S i).counts + (countsOf shapes v).length, (S i).refs + v.refs.length, (S i).mixed + (ownKinds v).length, (S i).scalars + v.scalars.length, (S i).objects + v.words⟩ := by
+      rw [show S (i + 1) = ⟨(S (i + 1)).counts, (S (i + 1)).refs, (S (i + 1)).mixed, (S (i + 1)).scalars, (S (i + 1)).objects⟩ from rfl, hc', hr', hm', hsc', ho', b1, b2, b3, b4, b5, hc, hr, hm, hsc, ho]
       simp only [Nat.add_assoc]
     rw [read_written (fits i v hv) (mem v (List.mem_of_getElem? hv)) few stc (by omega) (by omega) (by omega) (by omega) (by omega), e]
   have runs : Runs b shapes S 0 says := by
@@ -298,8 +310,8 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
     rw [sEnd]; simp only
     have := stControls.own (by unfold SPARE; omega)
     rwa [lsays] at this
-  rcases valueWork_is vf size (by omega) with ⟨-, no⟩ | ⟨w, fars, T, says', cs, q, ctl, e1, e2, worked⟩
-  · refine absurd ?_ (no _ _ says S controls f8 os s0 runs oc)
+  rcases valueWork_is (objects := (vs.map Value.words).sum) vf size (by omega) with ⟨-, no⟩ | ⟨w, fars, T, says', cs, q, ctl, e1, eo, e2, worked⟩
+  · refine absurd ?_ (no _ _ says S controls f8 os s0 runs (by rw [sEnd]) oc)
     rw [most8, total, sEnd]; simp only; omega
   · rw [f8] at e2; cases e2
     rw [most8] at worked
@@ -322,7 +334,7 @@ theorem values_are_read {from_ : Nat} {vs : List Value} {shapes : List Shape} {s
     have hsays : says[i]? = some (UInt8.ofNat (min (shapes.idxOf (shapeOf v)) RARE)) := by simp only [says, List.getElem?_map, hv, Option.map_some]
     have hread := reads hv
     rw [← eT i (by omega), ← eT (i + 1) (by omega)] at hread
-    have row := valueRow_is worked (by omega) hi hsays hread
+    have row := valueRow_is worked (by omega) (by omega) hi hsays hread
     obtain ⟨sh1, sh2, -, -, sh5, sh6⟩ := shapeOf_is (fits i v hv)
     -- where its references, its kinds and its scalars are
     have b2 := sum_take_add (f := fun v : Value => v.refs.length) hv
@@ -466,18 +478,144 @@ theorem refsFrom_calm {b : Bytes} {w : Words} {f : Found} {id width : Nat} (pos 
     have := h (j + 1) c (by simpa using hc)
     rwa [show i + (j + 1) = i + 1 + j by omega] at this
 
-/-- **Whatever the bytes of a piece are that `Values::work` has let pass:** each of its rows is a value, and each of that one's references is one, or none, by itself or one after the other. There's no panic. `shapes` are the front's: each has
-sixteen bytes of kinds. -/
+/-- Whoever begins `k` references later gets the same ones, but for those. -/
+theorem refsFrom_drop {b : Bytes} {w : Words} {f : Found} {id width : Nat} (pos : Nat → Nat) (k : Nat) (cs : Bytes) (i : Nat) (l : List Ref)
+    (h : ∀ j (c : UInt8), cs[j]? = some c → ∀ r p, refRead b w f id (i + j) c.toNat (pos (i + j)) width = ok (r, p) → p = pos (i + j + 1))
+    (all : refsFrom b w f id width i cs (pos i) = ok l) : refsFrom b w f id width (i + k) (cs.drop k) (pos (i + k)) = ok (l.drop k) := by
+  induction k generalizing cs i l with
+  | zero => simpa using all
+  | succ k ih =>
+    cases cs with
+    | nil => rw [refsFrom] at all; cases all; simp [refsFrom]
+    | cons c cs =>
+      rw [refsFrom] at all
+      obtain ⟨⟨r, p⟩, h1, all⟩ := then_ok.mp all
+      obtain ⟨m, h2, h3⟩ := then_ok.mp all
+      cases h3
+      have at_ := h 0 c rfl r p (by rw [Nat.add_zero]; exact h1)
+      subst at_
+      have := ih cs (i + 1) m (fun j c hc r p e => by
+        have := h (j + 1) c (by simpa using hc) r p (by rw [show i + (j + 1) = i + 1 + j by omega]; exact e)
+        rw [this]; congr 1; omega) h2
+      rw [show i + (k + 1) = i + 1 + k by omega]
+      simpa using this
+
+theorem refOf_kind {k v : Nat} {r : Ref} (h : refOf k v = some r) : r.kind = k := by
+  unfold refOf at h
+  repeat' split at h
+  all_goals first | (cases h; simp only [Ref.kind]; omega) | cases h
+
+/-- **Whoever asks first whether a value can have a reference of the kind `kind` (`References::may_be`), and is told no, misses none.** `kinds` are sixteen bytes. -/
+theorem refMayBe_is {b : Bytes} {w : Words} {f : Found} {id i kind : Nat} {r : Ref} (k16 : f.shape.kinds.length = 16) (said : refMayBe f kind = false) (g : refGet b w f id i = ok r) : r.kind ≠ kind := by
+  unfold refGet at g
+  split at g
+  · cases g
+  rename_i hi
+  obtain ⟨_, _, g⟩ := then_ok.mp g
+  obtain ⟨_, _, g⟩ := then_ok.mp g
+  obtain ⟨_, _, g⟩ := then_ok.mp g
+  obtain ⟨_, _, g⟩ := then_ok.mp g
+  obtain ⟨⟨r', _⟩, g, e⟩ := then_ok.mp g
+  cases e
+  unfold refRead at g
+  obtain ⟨k, hk, g⟩ := then_ok.mp g
+  obtain ⟨_, _, g⟩ := then_ok.mp g
+  obtain ⟨v, _, g⟩ := then_ok.mp g
+  obtain ⟨r'', g, e⟩ := then_ok.mp g
+  cases e
+  have same : r.kind = k := by
+    cases e : refOf k v with
+    | none => rw [e] at g; cases g
+    | some x => rw [e] at g; cases g; exact refOf_kind e
+  rw [same]
+  intro e
+  subst e
+  unfold refKind at hk
+  unfold refMayBe at said
+  by_cases each : f.shape.how = EACH
+  · rw [ite_eq_left each] at hk said
+    obtain ⟨x, hx, hk⟩ := then_ok.mp hk
+    cases hk
+    cases e : f.shape.kinds[i / 2]? with
+    | none => rw [e] at hx; cases hx
+    | some y =>
+      rw [e] at hx; cases hx
+      have i32 : i / 2 < 16 := by rw [← k16]; exact (List.getElem?_eq_some_iff.mp e).1
+      have := List.any_eq_false.mp said i (List.mem_range.mpr (by omega))
+      simp [e] at this
+  · rw [ite_eq_right each] at hk said
+    by_cases all : f.shape.how = ALL
+    · rw [ite_eq_left all] at hk said
+      cases e : f.shape.kinds[0]? with
+      | none => rw [e] at hk; cases hk
+      | some y =>
+        rw [e] at hk; cases hk
+        have : 0 < f.n := by omega
+        simp [e, this] at said
+    · rw [ite_eq_right all] at said; cases said
+
+theorem refsFrom_length {b : Bytes} {w : Words} {f : Found} {id width : Nat} {cs : Bytes} {i p : Nat} {l : List Ref} (h : refsFrom b w f id width i cs p = ok l) : l.length = cs.length := by
+  induction cs generalizing i p l with
+  | nil => cases h; rfl
+  | cons c cs ih =>
+    rw [refsFrom] at h
+    obtain ⟨⟨r, q⟩, -, h⟩ := then_ok.mp h
+    obtain ⟨l', h2, h⟩ := then_ok.mp h
+    cases h
+    simp [ih h2]
+
+/-- **What `References::one_by_one_from` does for any row of such a piece, from whichever reference on it's asked:** it doesn't panic, also from behind the last one on, and gives the same ones as from the first one on. -/
+theorem refsOn_is {b : Bytes} {w : Words} {rows : Nat} {shapes : List Shape} {fars : List (List Nat)} {S : Nat → Counted} {says cs : Bytes} {p0 controls end_ width : Nat} (h : ValueWorked b w rows shapes fars S says cs p0 controls end_ width) {f : Found} (k16 : f.shape.kinds.length = 16) (kinds : ∀ j, j < f.n → f.kinds + j < b.length) (hf : f.first + f.n ≤ (S rows).refs)
+    (hn : 0 < f.n → f.numbers = numbersAt controls (S rows).refs width cs f.first) (id from_ : Nat) :
+    Calm (refsOn b w f id from_) ∧ ∀ l, refsAll b w f id = ok l → refsOn b w f id from_ = ok (l.drop from_) := by
+  have rf := h.refs
+  have get2 : w.get 2 = ok controls := by have := h.heads.get (j := 2) rfl; rwa [Nat.zero_add] at this
+  have get4 : w.get 4 = ok width := by have := h.heads.get (j := 4) rfl; rwa [Nat.zero_add] at this
+  have sub := h.stands.sub (i := f.first) (n := f.n) (by omega)
+  have ln : ((cs.drop f.first).take f.n).length = f.n := by simp; omega
+  have c := sub.cut
+  rw [ln] at c
+  unfold refsOn refsAll
+  simp only [get2, get4, ok_then, c]
+  by_cases behind : from_ < f.n
+  · -- each control byte of the value's, and where the next one's number begins
+    have one : ∀ j (c : UInt8), ((cs.drop f.first).take f.n)[j]? = some c → Calm (refRead b w f id j c.toNat (numbersAt controls (S rows).refs width cs (f.first + j)) width) ∧
+        ∀ x p, refRead b w f id j c.toNat (numbersAt controls (S rows).refs width cs (f.first + j)) width = ok (x, p) → p = numbersAt controls (S rows).refs width cs (f.first + j + 1) := fun j c hc => by
+      have hj : j < f.n := by have := (List.getElem?_eq_some_iff.mp hc).1; omega
+      rw [List.getElem?_take_of_lt hj, List.getElem?_drop] at hc
+      exact refRead_ok h k16 (kinds j hj) hc
+    have at_ : (if from_ > 0 ∧ from_ < f.n then refNumber b w f from_ else ok f.numbers) = ok (numbersAt controls (S rows).refs width cs (f.first + from_)) := by
+      by_cases z : from_ = 0
+      · subst z; rw [ite_eq_right (by omega), Nat.add_zero, hn (by omega)]
+      · rw [ite_eq_left (by omega)]
+        exact refNumber_is h behind hf (hn (by omega))
+    rw [at_]
+    simp only [ok_then]
+    refine ⟨refsFrom_calm (fun j => numbersAt controls (S rows).refs width cs (f.first + j)) _ from_ fun j c hc => ?_, fun l all => ?_⟩
+    · rw [List.getElem?_drop] at hc
+      exact one (from_ + j) c hc
+    · rw [hn (by omega)] at all
+      have := refsFrom_drop (fun j => numbersAt controls (S rows).refs width cs (f.first + j)) from_ _ 0 l (fun j c hc x p e => by
+        rw [Nat.zero_add] at e ⊢
+        exact (one j c hc).2 x p e) all
+      simpa using this
+  · -- behind the last one there's none, and nobody asks where its number would begin
+    rw [ite_eq_right (by omega), List.drop_eq_nil_of_le (by omega)]
+    simp only [ok_then, refsFrom]
+    exact ⟨calm_ok _, fun l all => by rw [List.drop_eq_nil_of_le (by rw [refsFrom_length all]; omega)]⟩
+
+/-- **Whatever the bytes of a piece are that `Values::work` has let pass:** each of its rows is a value, and each of that one's references is one, or none, by itself or one after the other, from whichever on they're asked for
+(`refsOn`), also from behind the last one. There's no panic. And from whichever on they're the same ones. `shapes` are the front's: each has sixteen bytes of kinds. -/
 theorem valueRow_ok {b : Bytes} {w : Words} {rows : Nat} {shapes : List Shape} {fars : List (List Nat)} {S : Nat → Counted} {says cs : Bytes} {p0 controls end_ width : Nat} (h : ValueWorked b w rows shapes fars S says cs p0 controls end_ width)
-    (hb : b.length < 2 ^ 32 + 16) (h16 : ∀ s ∈ shapes, s.kinds.length = 16) {i : Nat} (hi : i < rows) :
-    ∃ f, valueRow b shapes w i = ok f ∧ ∀ id, (∀ j, Calm (refGet b w f id j)) ∧ Calm (refsAll b w f id) := by
+    (hb : b.length < 2 ^ 32 + 16) (top : (S rows).objects < 2 ^ 32) (h16 : ∀ s ∈ shapes, s.kinds.length = 16) {i : Nat} (hi : i < rows) :
+    ∃ f, valueRow b shapes w i = ok f ∧ f.shape.kinds.length = 16 ∧ ∀ id, (∀ j, Calm (refGet b w f id j)) ∧ ∀ from_, Calm (refsOn b w f id from_) ∧ ∀ l, refsAll b w f id = ok l → refsOn b w f id from_ = ok (l.drop from_) := by
   obtain ⟨c, sh, r, sc, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h.row_is hi
-  have row := valueRow_is h hb hi h1 h2
+  have row := valueRow_is h hb top hi h1 h2
   have k16 := h16 sh (Counted.read_shape h2)
   have ends := h.ends
   have kinds := h.kinds
   have refs := h.refs
-  refine ⟨_, row, fun id => ⟨fun j => ?_, ?_⟩⟩
+  refine ⟨_, row, k16, fun id => ⟨fun j => ?_, fun from_ => ?_⟩⟩
   · by_cases hj : j < r
     · obtain ⟨c', c1, c2⟩ := refGet_is h (f := ⟨sh, r, (S i).refs, if r = 0 then 0 else numbersAt controls (S rows).refs width cs (S i).refs, (S rows).counts + (S i).mixed, (b.drop (controls + (S rows).refs + (lengthsOf width cs).sum + (S i).scalars)).take sc⟩)
         (id := id) (j := j) hj h6 (ite_eq_right (by omega))
@@ -486,24 +624,6 @@ theorem valueRow_ok {b : Bytes} {w : Words} {rows : Nat} {shapes : List Shape} {
     · unfold refGet
       rw [ite_eq_left (by simp only; omega)]
       exact calm_no
-  · have get2 : w.get 2 = ok controls := by have := h.heads.get (j := 2) rfl; rwa [Nat.zero_add] at this
-    have get4 : w.get 4 = ok width := by have := h.heads.get (j := 4) rfl; rwa [Nat.zero_add] at this
-    unfold refsAll
-    rw [get2, get4]
-    simp only [ok_then]
-    have sub := h.stands.sub (i := (S i).refs) (n := r) (by omega)
-    have ln : ((cs.drop (S i).refs).take r).length = r := by simp; omega
-    have c := sub.cut
-    rw [ln] at c
-    rw [c]
-    simp only [ok_then]
-    by_cases z : r = 0
-    · subst z; simp only [List.take_zero, refsFrom]; exact calm_ok _
-    · rw [ite_eq_right z]
-      refine refsFrom_calm (fun j => numbersAt controls (S rows).refs width cs ((S i).refs + j)) _ 0 fun j c hc => ?_
-      have hj : j < r := by have := (List.getElem?_eq_some_iff.mp hc).1; omega
-      rw [List.getElem?_take_of_lt hj, List.getElem?_drop] at hc
-      rw [Nat.zero_add]
-      exact refRead_ok h k16 (by simp only; omega) hc
+  · exact refsOn_is h k16 (fun j hj => by simp only at hj ⊢; omega) h6 (fun some_ => ite_eq_right (by simp only at some_; omega)) id from_
 
 end RowsOfAFile

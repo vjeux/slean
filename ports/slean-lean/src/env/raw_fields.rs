@@ -266,6 +266,7 @@ const DATA: &[Held] = &[
 ];
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
 const THEOREMS: &[Held] = &[a_constructor(0), a_constructor(1), that_or_none(2)];
+const STATES: &[Held] = &[a_constructor(11)];
 const ANY: &[Held] = &[];
 /// The number of a name ([`Field::but_not_of_moves`]).
 const NUMBERS: &[Held] = &[Held {
@@ -324,7 +325,7 @@ pub static ALWAYS: [(Field, Makes); 6] = [
 ];
 
 /// The fields told of besides in a process that records what commands read.
-pub static RECORDING: [Field; 41] = [
+pub static RECORDING: [Field; 42] = [
     // `constants`
     of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `extGens` and `trackedGen`, and `declChangeLog`, `recordingConstGen`, `constAddedGens` and `constGen`: what Lean counts
@@ -439,6 +440,13 @@ pub static RECORDING: [Field; 41] = [
         tells_of_moves: true,
         before_read: Notes::OfObject(metadata),
     },
+    // `prevLinterStates`: what the linters of the commands above hand on
+    noted::<lean_types::lean::elab::command::kinds::State>(
+        11,
+        Notes::OfValue(linter_states),
+        STATES,
+    )
+    .but_not_of_moves(),
 ];
 
 /// An extension's state may be read from the array, and nothing says which one a command read.
@@ -550,6 +558,14 @@ fn contexts_of_those_above(contexts: &Obj) {
 pub(crate) fn looked_at_info_trees() {
     if slean_record::active() {
         slean_record::record(slean_record::Read::InfoTrees, 0);
+    }
+}
+
+/// `prevLinterStates` of a `Command.State`: a task, where there is one.
+fn linter_states(its: &Obj) {
+    let is = its.is_exactly(1, 1, 0) && its.ctor().is_some_and(|c| is_task(c.field(0)));
+    if is && slean_record::active() {
+        slean_record::record(slean_record::Read::LinterStates, 0);
     }
 }
 

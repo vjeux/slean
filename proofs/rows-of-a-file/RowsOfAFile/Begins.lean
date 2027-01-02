@@ -3,24 +3,27 @@ import RowsOfAFile.Found
 /-!
 # Where a row begins among all rows of its table
 
-`begins`, `text_begins`, `level_list_begins` and `listed_level` of `read.rs`: of the strings how many bytes, and of the lists of levels how many levels the rows before one have. Where an object lies that's made later goes by these (`proofs/PagesMadeWhenRead.lean`).
+`begins`, `text_begins`, `level_list_begins`, `listed_level`, `value_begins` and `value_at` of `read.rs`: of the strings how many bytes, of the lists of levels how many levels, and of the values how many words of 8 bytes the objects of the rows before one have. Where an object lies that's made later goes by these (`proofs/PagesMadeWhenRead.lean`).
 -/
 
 namespace RowsOfAFile
 
 open Out
 
-/-- `texts::begins` or `lists::begins`, of the row `place` of a piece, once that's worked out. -/
+/-- `texts::begins`, `lists::begins` or `Values::begins`, of the row `place` of a piece, once that's worked out. -/
 def Opened.within (f : Opened) (j : Junk) (t : Nat) (a : At) : Out Nat := do
   let b ← f.bytes a.piece
   if t = 3 then do
     let w ← listWork b a.rows (← f.its t a.ordinal) (j.words (listSize b a.rows))
     listBegins w a.place
+  else if t = 8 then do
+    let w ← valueWork b a.rows f.shapes (← of (← f.its t a.ordinal)) (j.words (← valueSize b a.rows))
+    valueBegins b f.shapes w a.place
   else do
     let w ← textWork b a.rows (← f.its t a.ordinal) (j.words (a.rows + 2))
     textBegins w a.place
 
-/-- `Form::begins`, of the strings (1) or the lists of levels (3). -/
+/-- `Form::begins`, of the strings (1), the lists of levels (3) or the values (8). -/
 def Opened.beginsAt (f : Opened) (j : Junk) (t id : Nat) : Out Nat :=
   if id = (f.tables t).n then ok ((f.begins t).getLast?.getD 0) else
   if id ≥ (f.tables t).n then no else do
@@ -42,10 +45,40 @@ def Opened.listedLevel (f : Opened) (j : Junk) (k : Nat) : Out Nat := do
   let i ← sub k before
   of all[i]?
 
+/-- The loop in `Values::holding`, over `n` rows from the `k`-th on, whose shapes' bytes begin at `p`. -/
+def holdingLoop (b : Bytes) (shapes : List Shape) (word : Nat) : (n k p : Nat) → Counted → Out (Option (Nat × Nat))
+  | 0, _, _, _ => ok none
+  | n + 1, k, p, a => do
+    let (_, _, _, next) ← a.read b shapes (← byteAt b p)
+    if next.objects > word then ok (some (k, a.objects)) else holdingLoop b shapes word n (k + 1) (p + 1) next
+
+/-- `Values::holding`: which of the piece's `rows` rows has the object with the word `word` of them all, and how many words those before it have. -/
+def valueHolding (b : Bytes) (shapes : List Shape) (w : Words) (rows word : Nat) : Out (Option (Nat × Nat)) := do
+  let n ← partition (fun k => do ok (decide ((← w.get (PARTS + COUNTED * k + 4)) ≤ word))) 0 ((rows + 7) / EVERY)
+  let from_ ← sub n 1
+  let all ← valuesBefore b shapes w (from_ * EVERY)
+  let itsShapes ← w.get 0
+  holdingLoop b shapes word (min rows ((from_ + 1) * EVERY) - from_ * EVERY) (from_ * EVERY) (itsShapes + from_ * EVERY) all
+
+/-- `Form::value_at`: which value's object has the word `word` of all values' objects, and how many words those before it have. -/
+def Opened.valueAt (f : Opened) (j : Junk) (word : Nat) : Out (Option (Nat × Nat)) :=
+  if (f.tables 8).pieces = 0 then ok none else do
+  let all ← idx (f.begins 8) (f.tables 8).pieces
+  if word ≥ all then ok none else do
+  let n ← partition (fun i => do ok (decide ((← idx (f.begins 8) i) ≤ word))) 0 (f.tables 8).pieces
+  if n = 0 then no else do
+  let a ← firstOf (f.tables 8) (n - 1)
+  let b ← f.bytes a.piece
+  let w ← valueWork b a.rows f.shapes (← of (← f.its 8 a.ordinal)) (j.words (← valueSize b a.rows))
+  let from_ ← idx (f.begins 8) (n - 1)
+  let (k, its) ← of (← valueHolding b f.shapes w a.rows (← sub word from_))
+  ok (some (a.first + k, from_ + its))
+
 /-- How much a row has. -/
 def Row.long : Row → Nat
   | .text b => b.length
   | .list l => l.length
+  | .value kind _ scalars refs => objectWords kind refs.length scalars.length
   | _ => 0
 
 /-! ## Places -/
@@ -162,12 +195,128 @@ theorem ordinal_up {pieces : Nat} {sizes : List Nat} {t : Rows} (h : RowsRight p
 
 theorem sum_take_next {l : List Nat} {i v : Nat} (h : l[i]? = some v) : (l.take (i + 1)).sum = (l.take i).sum + v := by rw [List.take_add_one, h]; simp
 
-/-- What's worked out of a piece of strings or of lists says how much each row has, `l`: together as much as the front says that the piece has. -/
-theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3) {x : Nat} {a : At} (hx : x < (f.tables t).n) (ha : rowAt (f.tables t) x = ok a) :
+/-- Whoever gets a value's references gets as many as its row says. -/
+theorem refsAll_length {b : Bytes} {w : Words} {f : Found} {id : Nat} {l m : List Ref} (h : refsAll b w f id = ok l) (g : earlierAll id l = ok m) : m.length = f.n := by
+  have same : m.length = l.length := by
+    clear h
+    induction l generalizing m with
+    | nil => cases g; rfl
+    | cons r l ih =>
+      rw [earlierAll] at g
+      obtain ⟨r', -, g⟩ := then_ok.mp g
+      obtain ⟨l', g2, g⟩ := then_ok.mp g
+      cases g
+      simp [ih g2]
+  unfold refsAll at h
+  obtain ⟨controls, -, h⟩ := then_ok.mp h
+  obtain ⟨width, -, h⟩ := then_ok.mp h
+  obtain ⟨cs, h1, h⟩ := then_ok.mp h
+  rw [same, refsFrom_length h, (cut_ok h1).2.2]
+
+/-- How many words the objects of a piece's values have, row by row: `S` says it of all before each one. -/
+def wordsOfEach (S : Nat → Counted) (rows : Nat) : List Nat := (List.range rows).map fun i => (S (i + 1)).objects - (S i).objects
+
+theorem wordsOfEach_is {S : Nat → Counted} {rows : Nat} (h0 : (S 0).objects = 0) (up : ∀ i, i < rows → (S i).objects ≤ (S (i + 1)).objects) {k : Nat} (hk : k ≤ rows) : ((wordsOfEach S rows).take k).sum = (S k).objects := by
+  induction k with
+  | zero => simp [h0]
+  | succ k ih =>
+    have := up k (by omega)
+    have hq : (wordsOfEach S rows)[k]? = some ((S (k + 1)).objects - (S k).objects) := by unfold wordsOfEach; rw [List.getElem?_map, List.getElem?_range (by omega)]; rfl
+    rw [sum_take_next hq, ih (by omega)]; omega
+
+/-- What comes of a piece of values: an error, or what `Values::work` makes of it. -/
+theorem values_worked {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {x : Nat} {a : At} (hx : x < (f.tables 8).n) (ha : rowAt (f.tables 8) x = ok a) (n : Nat) :
+    f.bytes a.piece = no ∨ ∃ b, f.bytes a.piece = ok b ∧ b.length < 2 ^ 32 + 16 ∧ (valueSize b a.rows = no ∨ ∃ size, valueSize b a.rows = ok size ∧ (valueWork b a.rows f.shapes n (j.words size) = no ∨
+      ∃ w fars S says cs q controls end_ width, valueWork b a.rows f.shapes n (j.words size) = ok w ∧ (S a.rows).objects = n ∧ ValueWorked b w a.rows f.shapes fars S says cs q controls end_ width)) := by
+  obtain ⟨a', i, k, r, s, e, ar⟩ := rowAt_is (h.tables 8 (by decide)).1 hx
+  rw [ha] at e; cases e
+  obtain ⟨-, -, -, -, -, -, size, a7, -, -⟩ := ar.fits (h.tables 8 (by decide)).1
+  obtain ⟨cb, kb⟩ := h.bytes a.piece size a7
+  cases hb : f.bytes a.piece with
+  | panics => exact absurd hb cb
+  | no => exact .inl rfl
+  | ok b =>
+    have lb := kb b hb
+    have sm := h.small size (List.mem_of_getElem? a7)
+    refine .inr ⟨b, rfl, by omega, ?_⟩
+    have calm : Calm (valueFar b a.rows) := calm_then (farCounts_calm b 8 0) fun _ _ => by simp only; split; exact calm_ok _; exact calm_no
+    cases hf : valueFar b a.rows with
+    | panics => exact absurd hf calm
+    | no => exact .inl (by unfold valueSize; rw [hf]; rfl)
+    | ok far =>
+      obtain ⟨n', end_, p⟩ := far
+      refine .inr ⟨end_ + (b.length + 15) / REFS, by unfold valueSize; rw [hf]; rfl, ?_⟩
+      rcases valueWork_is (shapes := f.shapes) (objects := n) (to := j.words (end_ + (b.length + 15) / REFS)) hf rfl (by omega) with ⟨no_, -⟩ | ⟨w, fars, S, says, cs, q, controls, yes, eo, -, worked⟩
+      · exact .inl no_
+      · exact .inr ⟨w, fars, S, says, cs, q, controls, _, _, yes, eo, worked⟩
+
+/-- What's worked out of a piece of values says how many words each one's object has, `l`: together as many as the front says that the piece has. -/
+theorem values_within {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {x : Nat} {a : At} (hx : x < (f.tables 8).n) (ha : rowAt (f.tables 8) x = ok a) {B C : Nat} (le : B ≤ C) (small : C < 2 ^ 32) (its : f.its 8 a.ordinal = ok (some (C - B))) :
+    (∀ y, a.first ≤ y → y < a.first + a.rows → f.within j 8 { a with place := y - a.first } = no ∧ ∀ c, f.ask j c 8 y = no) ∨
+      ∃ l : List Nat, l.length = a.rows ∧ B + l.sum = C ∧ ∀ y, a.first ≤ y → y < a.first + a.rows → f.within j 8 { a with place := y - a.first } = ok (l.take (y - a.first)).sum ∧ ∀ c row, f.ask j c 8 y = ok row → l[y - a.first]? = some row.long := by
+  obtain ⟨right, top⟩ := h.tables 8 (by decide)
+  obtain ⟨c6, c3, ord, same, next⟩ := rowAt_next right hx ha
+  have topy : a.first + a.rows ≤ (f.tables 8).n := by rcases next with g | g <;> omega
+  have asks : ∀ c y, a.first ≤ y → y < a.first + a.rows → f.ask j c 8 y = (do
+      let b ← f.bytes a.piece
+      let size ← valueSize b a.rows
+      let w ← valueWork b a.rows f.shapes (C - B) (j.words size)
+      let r ← valueRow b f.shapes w (y - a.first)
+      ok (.value r.shape.kind r.shape.tag r.scalars (← earlierAll y (← refsAll b w r y)))) := fun c y y1 y2 => by
+    unfold Opened.ask
+    rw [ite_eq_right (by omega), same y y1 y2]
+    simp only [ok_then, kindOf, its, of_some]
+  have within : ∀ y, f.within j 8 { a with place := y - a.first } = (do
+      let b ← f.bytes a.piece
+      let size ← valueSize b a.rows
+      let w ← valueWork b a.rows f.shapes (C - B) (j.words size)
+      valueBegins b f.shapes w (y - a.first)) := fun y => by
+    unfold Opened.within
+    simp only [Nat.reduceEqDiff, ↓reduceIte, its, ok_then, of_some]
+  rcases values_worked h j hx ha (C - B) with hb | ⟨b, hb, b16, hs | ⟨size, hs, no_ | ⟨w, fars, S, says, cs, q, controls, end_, width, yes, eo, worked⟩⟩⟩
+  · exact .inl fun y y1 y2 => ⟨by rw [within, hb]; rfl, fun c => by rw [asks c y y1 y2, hb]; rfl⟩
+  · exact .inl fun y y1 y2 => ⟨by rw [within, hb]; simp only [ok_then, hs]; rfl, fun c => by rw [asks c y y1 y2, hb]; simp only [ok_then, hs]; rfl⟩
+  · exact .inl fun y y1 y2 => ⟨by rw [within, hb]; simp only [ok_then, hs, no_]; rfl, fun c => by rw [asks c y y1 y2, hb]; simp only [ok_then, hs, no_]; rfl⟩
+  · have top' : (S a.rows).objects < 2 ^ 32 := by omega
+    have s0 : (S 0).objects = 0 := by rw [worked.start]
+    have up : ∀ i, i < a.rows → (S i).objects ≤ (S (i + 1)).objects := fun i hi => (worked.runs.up worked.none_yet (Nat.le_succ i) (by rw [worked.count]; omega)).2.2.2.2
+    have sums := fun (k : Nat) (hk : k ≤ a.rows) => wordsOfEach_is s0 up hk
+    have len : (wordsOfEach S a.rows).length = a.rows := by simp [wordsOfEach]
+    refine .inr ⟨wordsOfEach S a.rows, len, ?_, fun y y1 y2 => ⟨?_, fun c row hr => ?_⟩⟩
+    · have := sums a.rows (Nat.le_refl _)
+      rw [List.take_of_length_le (by omega)] at this
+      omega
+    · rw [within, hb]
+      simp only [ok_then, hs, yes]
+      unfold valueBegins
+      rw [valuesBefore_is worked b16 top' (by omega)]
+      simp only [ok_then]
+      rw [sums _ (by omega)]
+    · obtain ⟨c', sh, r, sc, h1, h2, h3, h4, -, -, h7, -, -⟩ := worked.row_is (i := y - a.first) (by omega)
+      have words := ((Counted.read_ok _ _ _ _).2 _ _ _ _ h2).2.2.2.2
+      have ends := worked.ends
+      rw [asks c y y1 y2, hb] at hr
+      simp only [ok_then, hs, yes, valueRow_is worked b16 top' (show y - a.first < a.rows by omega) h1 h2] at hr
+      obtain ⟨refs, g1, hr⟩ := then_ok.mp hr
+      obtain ⟨refs', g2, hr⟩ := then_ok.mp hr
+      cases hr
+      have many := refsAll_length g1 g2
+      simp only at many
+      have hq : (wordsOfEach S a.rows)[y - a.first]? = some ((S (y - a.first + 1)).objects - (S (y - a.first)).objects) := by unfold wordsOfEach; rw [List.getElem?_map, List.getElem?_range (by omega)]; rfl
+      have long : ((b.drop (controls + (S a.rows).refs + (lengthsOf width cs).sum + (S (y - a.first)).scalars)).take sc).length = sc := by
+        simp only [List.length_take, List.length_drop]; omega
+      -- (all of them are fewer than 2^32: none was cut)
+      have most := (worked.runs.up worked.none_yet (i := y - a.first + 1) (j := a.rows) (by omega) (by rw [worked.count]; omega)).2.2.2.2
+      rw [hq]
+      simp only [Row.long, many, long]
+      congr 1; omega
+
+/-- What's worked out of a piece of strings, of lists or of values says how much each row has, `l`: together as much as the front says that the piece has. -/
+theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3 ∨ t = 8) {x : Nat} {a : At} (hx : x < (f.tables t).n) (ha : rowAt (f.tables t) x = ok a) :
     ∃ B C, (f.begins t)[a.ordinal]? = some B ∧ (f.begins t)[a.ordinal + 1]? = some C ∧ B ≤ C ∧ f.its t a.ordinal = ok (some (C - B)) ∧
       ((∀ y, a.first ≤ y → y < a.first + a.rows → f.within j t { a with place := y - a.first } = no ∧ ∀ c, f.ask j c t y = no) ∨
-        ∃ l : List Nat, l.length = a.rows ∧ B + l.sum = C ∧ ∀ y, a.first ≤ y → y < a.first + a.rows → f.within j t { a with place := y - a.first } = ok (l.take (y - a.first)).sum ∧ ∀ c, ∃ row, f.ask j c t y = ok row ∧ l[y - a.first]? = some row.long) := by
-  have t18 : t < TABLES := by rcases ht with e | e <;> subst e <;> decide
+        ∃ l : List Nat, l.length = a.rows ∧ B + l.sum = C ∧ ∀ y, a.first ≤ y → y < a.first + a.rows → f.within j t { a with place := y - a.first } = ok (l.take (y - a.first)).sum ∧ ∀ c row, f.ask j c t y = ok row → l[y - a.first]? = some row.long) := by
+  have t18 : t < TABLES := by rcases ht with e | e | e <;> subst e <;> decide
   obtain ⟨right, top⟩ := h.tables t t18
   obtain ⟨c6, c3, ord, same, -⟩ := rowAt_next right hx ha
   obtain ⟨a', i, k, r, s, e, ar⟩ := rowAt_is right hx
@@ -178,8 +327,9 @@ theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Jun
   have h1 : (f.begins t)[a.ordinal]? = some (f.begins t)[a.ordinal] := List.getElem?_eq_getElem (by omega)
   have h2 : (f.begins t)[a.ordinal + 1]? = some (f.begins t)[a.ordinal + 1] := List.getElem?_eq_getElem (by omega)
   have le := up _ _ _ h1 h2
+  have small := h.words t ht _ (List.mem_of_getElem? h2)
   generalize (f.begins t)[a.ordinal] = B at h1 le
-  generalize (f.begins t)[a.ordinal + 1] = C at h2 le
+  generalize (f.begins t)[a.ordinal + 1] = C at h2 le small
   have its : f.its t a.ordinal = ok (some (C - B)) := by
     unfold Opened.its
     rw [ite_eq_left ht, idx_is h2, idx_is h1]
@@ -188,6 +338,9 @@ theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Jun
   have topy : a.first + a.rows ≤ (f.tables t).n := by
     rcases (rowAt_next right hx ha).2.2.2.2 with g | g <;> omega
   refine ⟨B, C, h1, h2, le, its, ?_⟩
+  by_cases t8 : t = 8
+  · subst t8; exact values_within h j hx ha le small its
+  have ht : t = 1 ∨ t = 3 := by omega
   obtain ⟨cb, kb⟩ := h.bytes a.piece size a7
   have asks : ∀ c y, a.first ≤ y → y < a.first + a.rows → f.ask j c t y = (do
       let b ← f.bytes a.piece
@@ -233,7 +386,8 @@ theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Jun
           rw [asks c y y1 y2, hb]
           simp only [ok_then, kindOf, e]
           rw [worked.row hq]
-          refine ⟨_, rfl, ?_⟩
+          intro row hr
+          cases hr
           rw [hq]
           have ends := worked.ends
           have le := sum_take_le l (y - a.first + 1)
@@ -265,17 +419,18 @@ theorem within_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Jun
           rw [Words.get, ite_eq_left (by rw [worked.long]; omega), worked.at_ _ (by omega), Words.get, ite_eq_left (by rw [worked.long]; omega), worked.at_ _ (by omega)]
           simp only [ok_then]
           rw [Words.slice, ite_eq_left (by rw [worked.long]; omega)]
-          refine ⟨_, rfl, ?_⟩
+          intro row hr
+          cases hr
           rw [hq]
           simp only [Row.long, List.length_map, List.length_range']
           congr 1; omega
 
 /-- **Where the rows of a piece begin,** and the one behind them: at the piece's begin, which the front says, and as far behind that as the piece says. Where the piece can't be read only its first row's is known. -/
-theorem beginsAt_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3) {x : Nat} {a : At} (hx : x < (f.tables t).n) (ha : rowAt (f.tables t) x = ok a) :
+theorem beginsAt_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3 ∨ t = 8) {x : Nat} {a : At} (hx : x < (f.tables t).n) (ha : rowAt (f.tables t) x = ok a) :
     ∃ B C, (f.begins t)[a.ordinal]? = some B ∧ (f.begins t)[a.ordinal + 1]? = some C ∧ B ≤ C ∧ f.beginsAt j t (a.first + a.rows) = ok C ∧
       ((∀ y, a.first ≤ y → y < a.first + a.rows → f.beginsAt j t y = (if y = a.first then ok B else no) ∧ ∀ c, f.ask j c t y = no) ∨
-        ∃ l : List Nat, l.length = a.rows ∧ B + l.sum = C ∧ ∀ y, a.first ≤ y → y < a.first + a.rows → f.beginsAt j t y = ok (B + (l.take (y - a.first)).sum) ∧ ∀ c, ∃ row, f.ask j c t y = ok row ∧ l[y - a.first]? = some row.long) := by
-  have t18 : t < TABLES := by rcases ht with e | e <;> subst e <;> decide
+        ∃ l : List Nat, l.length = a.rows ∧ B + l.sum = C ∧ ∀ y, a.first ≤ y → y < a.first + a.rows → f.beginsAt j t y = ok (B + (l.take (y - a.first)).sum) ∧ ∀ c row, f.ask j c t y = ok row → l[y - a.first]? = some row.long) := by
+  have t18 : t < TABLES := by rcases ht with e | e | e <;> subst e <;> decide
   obtain ⟨right, top⟩ := h.tables t t18
   obtain ⟨c6, c3, ord, same, next⟩ := rowAt_next right hx ha
   obtain ⟨len, up⟩ := h.begins t ht
@@ -311,8 +466,8 @@ theorem beginsAt_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : J
       · rfl
 
 /-- **Whatever a file is, asking where a row begins never panics.** -/
-theorem beginsAt_calm {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3) (id : Nat) : Calm (f.beginsAt j t id) := by
-  have t18 : t < TABLES := by rcases ht with e | e <;> subst e <;> decide
+theorem beginsAt_calm {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) {t : Nat} (ht : t = 1 ∨ t = 3 ∨ t = 8) (id : Nat) : Calm (f.beginsAt j t id) := by
+  have t18 : t < TABLES := by rcases ht with e | e | e <;> subst e <;> decide
   by_cases lt : id < (f.tables t).n
   · obtain ⟨a, i, k, r, s, e, ar⟩ := rowAt_is (h.tables t t18).1 lt
     obtain ⟨c6, c3, -⟩ := rowAt_next (h.tables t t18).1 lt e
@@ -325,8 +480,8 @@ theorem beginsAt_calm {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j :
     · rw [ite_eq_left (by omega)]; exact calm_no
 
 /-- **Whatever a file is, a row has as much as lies between where it begins and where the next one does.** -/
-theorem row_is_between {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Junk} {c : Checks} {t : Nat} (ht : t = 1 ∨ t = 3) {id : Nat} {row : Row} (hr : f.ask j c t id = ok row) : ∃ p, f.beginsAt j t id = ok p ∧ f.beginsAt j t (id + 1) = ok (p + row.long) := by
-  have t18 : t < TABLES := by rcases ht with e | e <;> subst e <;> decide
+theorem row_is_between {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Junk} {c : Checks} {t : Nat} (ht : t = 1 ∨ t = 3 ∨ t = 8) {id : Nat} {row : Row} (hr : f.ask j c t id = ok row) : ∃ p, f.beginsAt j t id = ok p ∧ f.beginsAt j t (id + 1) = ok (p + row.long) := by
+  have t18 : t < TABLES := by rcases ht with e | e | e <;> subst e <;> decide
   have lt : id < (f.tables t).n := by
     rcases Nat.lt_or_ge id (f.tables t).n with g | g
     · exact g
@@ -336,8 +491,7 @@ theorem row_is_between {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j 
   obtain ⟨B, C, -, -, -, behind, w | ⟨l, l1, l2, w⟩⟩ := beginsAt_is h j ht lt e
   · rw [(w id (by omega) (by omega)).2 c] at hr; cases hr
   · obtain ⟨w1, w2⟩ := w id (by omega) (by omega)
-    obtain ⟨row', g1, g2⟩ := w2 c
-    rw [hr] at g1; cases g1
+    have g2 := w2 c row hr
     have next : (l.take (id - a.first + 1)).sum = (l.take (id - a.first)).sum + row.long := sum_take_next g2
     refine ⟨_, w1, ?_⟩
     by_cases z : id + 1 < a.first + a.rows
@@ -348,8 +502,8 @@ theorem row_is_between {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j 
       congr 1; omega
 
 /-- **Whatever a file is, each row begins no earlier than the one before.** -/
-theorem begins_go_up {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Junk} {t : Nat} (ht : t = 1 ∨ t = 3) {x y p q : Nat} (hxy : x ≤ y) (hp : f.beginsAt j t x = ok p) (hq : f.beginsAt j t y = ok q) : p ≤ q := by
-  have t18 : t < TABLES := by rcases ht with e | e <;> subst e <;> decide
+theorem begins_go_up {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Junk} {t : Nat} (ht : t = 1 ∨ t = 3 ∨ t = 8) {x y p q : Nat} (hxy : x ≤ y) (hp : f.beginsAt j t x = ok p) (hq : f.beginsAt j t y = ok q) : p ≤ q := by
+  have t18 : t < TABLES := by rcases ht with e | e | e <;> subst e <;> decide
   obtain ⟨right, top⟩ := h.tables t t18
   obtain ⟨len, up⟩ := h.begins t ht
   have mono : ∀ (i k B C : Nat), i ≤ k → (f.begins t)[i]? = some B → (f.begins t)[k]? = some C → B ≤ C := by
@@ -427,6 +581,215 @@ theorem begins_go_up {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : 
                 cases hq; exact Nat.le_add_right _ _
             omega
 
+/-! ## Which value's object has a word -/
+
+theorem holdingLoop_is {b : Bytes} {shapes : List Shape} {S : Nat → Counted} {says : Bytes} {p word : Nat} (h : Runs b shapes S 0 says) (st : Stands b p says) (n k : Nat) (hn : k + n ≤ says.length) (low : (S k).objects ≤ word) (high : word < (S (k + n)).objects) :
+    ∃ m, k ≤ m ∧ m < k + n ∧ holdingLoop b shapes word n k (p + k) (S k) = ok (some (m, (S m).objects)) ∧ (S m).objects ≤ word ∧ word < (S (m + 1)).objects := by
+  induction n generalizing k with
+  | zero => rw [Nat.add_zero] at high; omega
+  | succ n ih =>
+    obtain ⟨c, sh, r, sc, h1, h2⟩ := h k (by omega)
+    rw [Nat.zero_add] at h2
+    have h3 : b[p + k]? = some c := by rw [(stands_iff.mp st).2 k (by omega), h1]
+    rw [holdingLoop, byteAt_is h3]
+    simp only [ok_then]
+    rw [h2]
+    simp only [ok_then]
+    by_cases g : (S (k + 1)).objects > word
+    · rw [ite_eq_left g]; exact ⟨k, Nat.le_refl _, by omega, rfl, low, g⟩
+    · rw [ite_eq_right g, show p + k + 1 = p + (k + 1) by omega]
+      obtain ⟨m, m1, m2, m3, m4, m5⟩ := ih (k + 1) (by omega) (by omega) (by rwa [show k + 1 + n = k + (n + 1) by omega])
+      exact ⟨m, by omega, by omega, m3, m4, m5⟩
+
+/-- **`Values::holding` finds the row,** of a piece whose objects have the word. -/
+theorem valueHolding_is {b : Bytes} {w : Words} {rows : Nat} {shapes : List Shape} {fars : List (List Nat)} {S : Nat → Counted} {says cs : Bytes} {p0 controls end_ width word : Nat} (h : ValueWorked b w rows shapes fars S says cs p0 controls end_ width)
+    (hb : b.length < 2 ^ 32 + 16) (top : (S rows).objects < 2 ^ 32) (hw : word < (S rows).objects) : ∃ k, k < rows ∧ valueHolding b shapes w rows word = ok (some (k, (S k).objects)) ∧ (S k).objects ≤ word ∧ word < (S (k + 1)).objects := by
+  have s0 : (S 0).objects = 0 := by rw [h.start]
+  have up : ∀ i k, i ≤ k → k ≤ rows → (S i).objects ≤ (S k).objects := fun i k h1 h2 => (h.runs.up h.none_yet h1 (by rw [h.count]; exact h2)).2.2.2.2
+  have some_ : 0 < rows := by
+    rcases Nat.eq_zero_or_pos rows with e | e
+    · subst e; omega
+    · exact e
+  -- the word that's kept of every eighth row
+  have kept : ∀ i, i < (rows + 7) / 8 → w.get (15 + 5 * i + 4) = ok (S (8 * i)).objects := fun i hi => by
+    have g := (h.counted (8 * i) (Nat.zero_le _) (by omega) (by omega)).get (j := 4) rfl
+    rw [show 8 * i / 8 = i by omega] at g
+    rw [g]
+    show ok ((S (8 * i)).objects % 2 ^ 32) = _
+    rw [Nat.mod_eq_of_lt (by have := up (8 * i) rows (by omega) (Nat.le_refl _); omega)]
+  obtain ⟨n, n1, n2⟩ := cut_at (p := fun i => decide ((S (8 * i)).objects ≤ word)) (n := (rows + 7) / 8) fun i k h1 h2 h3 => by
+    have := up (8 * i) (8 * k) (by omega) (by omega)
+    simp only [decide_eq_true_eq] at h3 ⊢
+    omega
+  have n0 : 0 < n := by
+    have := n2 0 (by omega)
+    simp only [Nat.mul_zero, s0, Nat.zero_le, decide_true] at this
+    exact of_decide_eq_true this.symm
+  have part : partition (fun k => do ok (decide ((← w.get (15 + 5 * k + 4)) ≤ word))) 0 ((rows + 7) / 8) = ok n := by
+    refine partition_is (fun i _ hi => ?_) (Nat.zero_le _) n1
+    rw [kept i hi]
+    simp only [ok_then]
+    congr 1
+    exact n2 i hi
+  have low : (S ((n - 1) * 8)).objects ≤ word := by
+    have := n2 (n - 1) (by omega)
+    rw [show decide (n - 1 < n) = true from decide_eq_true (by omega)] at this
+    rw [Nat.mul_comm]; exact of_decide_eq_true this
+  have high : word < (S ((n - 1) * 8 + (min rows ((n - 1 + 1) * 8) - (n - 1) * 8))).objects := by
+    by_cases g : n < (rows + 7) / 8
+    · have := n2 n g
+      rw [show decide (n < n) = false from decide_eq_false (by omega)] at this
+      have := of_decide_eq_false this
+      rw [show (n - 1) * 8 + (min rows ((n - 1 + 1) * 8) - (n - 1) * 8) = 8 * n by omega]
+      omega
+    · rw [show (n - 1) * 8 + (min rows ((n - 1 + 1) * 8) - (n - 1) * 8) = rows by omega]
+      exact hw
+  have count := h.count
+  obtain ⟨m, m1, m2, m3, m4, m5⟩ := holdingLoop_is h.runs h.shapes_ (min rows ((n - 1 + 1) * 8) - (n - 1) * 8) ((n - 1) * 8) (by omega) low high
+  have h0 : w.get 0 = ok p0 := by have := h.heads.get (j := 0) rfl; rwa [Nat.zero_add] at this
+  refine ⟨m, by omega, ?_, m4, m5⟩
+  unfold valueHolding
+  rw [part]
+  simp only [ok_then]
+  rw [sub_is (by omega)]
+  simp only [ok_then]
+  rw [valuesBefore_is h hb top (by omega), h0]
+  simp only [ok_then]
+  exact m3
+
+/-- **Whatever a file is, asking which value's object has a word never panics,** and where there's an answer it's that: the word is between where the object begins and where the next one does. There's none where all objects end before the word. -/
+theorem valueAt_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) (j : Junk) (word : Nat) : Calm (f.valueAt j word) ∧
+    (∀ id p, f.valueAt j word = ok (some (id, p)) → id < (f.tables 8).n ∧ f.beginsAt j 8 id = ok p ∧ p ≤ word ∧ ∃ q, f.beginsAt j 8 (id + 1) = ok q ∧ word < q) ∧
+    (f.valueAt j word = ok none → ∃ q, f.beginsAt j 8 (f.tables 8).n = ok q ∧ q ≤ word) := by
+  obtain ⟨right, top⟩ := h.tables 8 (by decide)
+  obtain ⟨len, rises⟩ := h.begins 8 (.inr (.inr rfl))
+  have last : f.beginsAt j 8 (f.tables 8).n = ok ((f.begins 8).getLast?.getD 0) := by unfold Opened.beginsAt; rw [ite_eq_left rfl]
+  by_cases z : (f.tables 8).pieces = 0
+  · have e : f.valueAt j word = ok none := by unfold Opened.valueAt; rw [ite_eq_left z]
+    rw [e]
+    refine ⟨calm_ok _, nofun, fun _ => ⟨_, last, ?_⟩⟩
+    rw [ite_eq_left z] at len
+    rw [List.length_eq_zero_iff.mp len]; exact Nat.zero_le _
+  rw [ite_eq_right z] at len
+  have hz : (f.begins 8)[(f.tables 8).pieces]? = some (f.begins 8)[(f.tables 8).pieces] := List.getElem?_eq_getElem (by omega)
+  have mono : ∀ (i k B C : Nat), i ≤ k → (f.begins 8)[i]? = some B → (f.begins 8)[k]? = some C → B ≤ C := by
+    intro i k B C hik hi hk
+    induction k generalizing C with
+    | zero => have : i = 0 := by omega
+              subst this; rw [hi] at hk; cases hk; exact Nat.le_refl _
+    | succ k ih =>
+      by_cases c : i = k + 1
+      · subst c; rw [hi] at hk; cases hk; exact Nat.le_refl _
+      · have lt : k < (f.begins 8).length := by have := (List.getElem?_eq_some_iff.mp hk).1; omega
+        have hm : (f.begins 8)[k]? = some (f.begins 8)[k] := List.getElem?_eq_getElem lt
+        have := ih _ (by omega) hm
+        have := rises k _ _ hm hk
+        omega
+  unfold Opened.valueAt
+  rw [ite_eq_right z, idx_is hz]
+  simp only [ok_then]
+  split
+  · next g =>
+    refine ⟨calm_ok _, nofun, fun _ => ⟨_, last, ?_⟩⟩
+    rw [List.getLast?_eq_getElem?, len, Nat.add_sub_cancel, hz]
+    exact g
+  next g =>
+  -- the piece
+  obtain ⟨n, n1, n2⟩ := cut_at (p := fun i => decide ((f.begins 8).getD i 0 ≤ word)) (n := (f.tables 8).pieces) fun i k h1 h2 h3 => by
+    have h4 : (f.begins 8)[i]? = some (f.begins 8)[i] := List.getElem?_eq_getElem (by omega)
+    have h5 : (f.begins 8)[k]? = some (f.begins 8)[k] := List.getElem?_eq_getElem (by omega)
+    have := mono _ _ _ _ h1 h4 h5
+    simp only [List.getD_eq_getElem?_getD, h4, h5, Option.getD_some, decide_eq_true_eq] at h3 ⊢
+    omega
+  have part : partition (fun i => do ok (decide ((← idx (f.begins 8) i) ≤ word))) 0 (f.tables 8).pieces = ok n := by
+    refine partition_is (fun i _ hi => ?_) (Nat.zero_le _) n1
+    have h4 : (f.begins 8)[i]? = some (f.begins 8)[i] := List.getElem?_eq_getElem (by omega)
+    have := n2 i hi
+    simp only [List.getD_eq_getElem?_getD, h4, Option.getD_some] at this
+    rw [idx_is h4]
+    simp only [ok_then, this]
+  rw [part]
+  simp only [ok_then]
+  split
+  · exact ⟨calm_no, nofun, nofun⟩
+  next n0 =>
+  rcases firstOf_is right top (n - 1) with ⟨e, -⟩ | ⟨a, i, k, r, s, e1, e2, ar, e4, e5⟩
+  · rw [e]; exact ⟨nofun, nofun, nofun⟩
+  rw [e1]
+  simp only [ok_then]
+  have low : a.first < (f.tables 8).n := by
+    have il := (List.getElem?_eq_some_iff.mp ar.next).1
+    have hl : (f.tables 8).runs[(f.tables 8).runs.length - 1]? = some (f.tables 8).runs[(f.tables 8).runs.length - 1] := List.getElem?_eq_getElem (by omega)
+    have := (right.right.up (i := i + 1) (j := (f.tables 8).runs.length - 1) (by omega) ar.next hl).1
+    have hn := right.n
+    rw [ite_eq_right (by omega)] at hn
+    unfold lastRow at hn
+    rw [List.getLast?_eq_getElem?, hl] at hn
+    simp only at hn
+    have := ar.inside.2.2
+    omega
+  obtain ⟨c6, c3, ord, same, next⟩ := rowAt_next right low e2
+  have topy : a.first + a.rows ≤ (f.tables 8).n := by
+    rcases next with ⟨g, -⟩ | ⟨g, -⟩
+    · exact Nat.le_of_eq g
+    · exact Nat.le_of_lt g
+  clear next
+  obtain ⟨B, C, h1, h2, le, behind, w⟩ := beginsAt_is h j (.inr (.inr rfl)) low e2
+  obtain ⟨B', C', h1', h2', -, its, -⟩ := within_is h j (.inr (.inr rfl)) low e2
+  rw [h1] at h1'; cases h1'
+  rw [h2] at h2'; cases h2'
+  have small := h.words 8 (.inr (.inr rfl)) _ (List.mem_of_getElem? h2)
+  have hB : (f.begins 8)[n - 1]? = some B := by rw [← e4]; exact h1
+  have lowB : B ≤ word := by
+    have := n2 (n - 1) (by omega)
+    simp only [List.getD_eq_getElem?_getD, hB, Option.getD_some] at this
+    rw [show decide (n - 1 < n) = true from decide_eq_true (by omega)] at this
+    exact of_decide_eq_true this
+  have highC : word < C := by
+    rw [e4, show n - 1 + 1 = n by omega] at h2
+    by_cases q : n < (f.tables 8).pieces
+    · have := n2 n q
+      simp only [List.getD_eq_getElem?_getD, h2, Option.getD_some] at this
+      rw [show decide (n < n) = false from decide_eq_false (by omega)] at this
+      have := of_decide_eq_false this
+      omega
+    · have : n = (f.tables 8).pieces := by omega
+      subst this
+      rw [hz] at h2; cases h2
+      omega
+  rcases values_worked h j low e2 (C - B) with hb | ⟨b, hb, b16, hs | ⟨size, hs, no_ | ⟨w', fars, S, says, cs, q, controls, end_, width, yes, eo, worked⟩⟩⟩
+  · rw [hb]; exact ⟨nofun, nofun, nofun⟩
+  · rw [hb]; simp only [ok_then, its, of_some, hs]; exact ⟨nofun, nofun, nofun⟩
+  · rw [hb]; simp only [ok_then, its, of_some, hs, no_]; exact ⟨nofun, nofun, nofun⟩
+  have top' : (S a.rows).objects < 2 ^ 32 := by omega
+  obtain ⟨m, m1, m2, m3, m4⟩ := valueHolding_is worked b16 top' (word := word - B) (by omega)
+  rw [hb]
+  simp only [ok_then, its, of_some, hs, yes, idx_is hB, sub_is lowB, m2]
+  refine ⟨nofun, fun id p hp => ?_, nofun⟩
+  cases hp
+  -- where the rows of the piece begin
+  have begins : ∀ x, x < a.rows → f.beginsAt j 8 (a.first + x) = ok (B + (S x).objects) := fun x hx => by
+    unfold Opened.beginsAt
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), same (a.first + x) (by omega) (by omega)]
+    simp only [ok_then]
+    rw [idx_is h1]
+    simp only [ok_then, Nat.add_sub_cancel_left]
+    by_cases e : x = 0
+    · subst e; rw [ite_eq_left rfl, show (S 0).objects = 0 by rw [worked.start]]; rfl
+    · rw [ite_eq_right e]
+      unfold Opened.within
+      simp only [Nat.reduceEqDiff, ↓reduceIte, hb, ok_then, its, of_some, hs, yes]
+      unfold valueBegins
+      rw [valuesBefore_is worked b16 top' hx]
+      simp only [ok_then]
+  refine ⟨by omega, begins m m1, by omega, ?_⟩
+  by_cases e : m + 1 < a.rows
+  · exact ⟨_, begins (m + 1) e, by omega⟩
+  · have : m + 1 = a.rows := by omega
+    refine ⟨C, ?_, highC⟩
+    rw [show a.first + m + 1 = a.first + a.rows by omega]
+    exact behind
+
 /-- **Whatever a file is, the levels of its lists are found by their number among all of them:** each level of a list is the one that's as far behind where the list begins. -/
 theorem listed_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Junk} {c : Checks} {id p : Nat} {l : List Nat} (hr : f.ask j c 3 id = ok (.list l)) (hp : f.beginsAt j 3 id = ok p) {i v : Nat} (hi : l[i]? = some v) : f.listedLevel j (p + i) = ok v := by
   have il := (List.getElem?_eq_some_iff.mp hi).1
@@ -435,11 +798,11 @@ theorem listed_is {f : Opened} {sizes : List Nat} (h : f.Checked sizes) {j : Jun
     · exact g
     · unfold Opened.ask at hr; rw [ite_eq_left g] at hr; cases hr
   obtain ⟨right, top⟩ := h.tables 3 (by decide)
-  obtain ⟨len, up⟩ := h.begins 3 (.inr rfl)
+  obtain ⟨len, up⟩ := h.begins 3 (.inr (.inl rfl))
   obtain ⟨a, i', k, r, s, e, ar⟩ := rowAt_is right lt
   obtain ⟨c6, c3, ord, same, next⟩ := rowAt_next right lt e
   rw [ite_eq_right (by omega)] at len
-  obtain ⟨B, C, h1, h2, le, its, -⟩ := within_is h j (.inr rfl) lt e
+  obtain ⟨B, C, h1, h2, le, its, -⟩ := within_is h j (.inr (.inl rfl)) lt e
   obtain ⟨-, -, -, c4, -, -, size, a7, -, -⟩ := ar.fits right
   -- what the row is
   have hb : ∃ b, f.bytes a.piece = ok b := by

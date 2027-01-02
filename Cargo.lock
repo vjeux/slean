@@ -1090,6 +1090,7 @@ dependencies = [
  "slean-olean-abi",
  "slean-os",
  "slean-pack",
+ "slean-pages",
  "slean-record",
  "slean-reuse",
  "slean-rt",
@@ -1309,6 +1310,7 @@ dependencies = [
  "slean-rt-core",
  "slean-sat",
  "slean-sat-lean",
+ "slean-tables",
  "slean-term",
  "slean-test-env",
  "smallvec",
@@ -1578,6 +1580,19 @@ version = "0.0.0"
 dependencies = [
  "slean-os",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "slean-tables"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-base",
+ "slean-leanobj",
+ "slean-pages",
+ "slean-rt",
+ "slean-term",
 ]
 
 [[package]]

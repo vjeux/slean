@@ -202,6 +202,8 @@ struct Segment {
     in_free_list: bool,
     /// The system got some of its memory back ([`give_back`]): who takes a purged page asks for it ([`take_back`]).
     gave_back: bool,
+    /// spec 010 FR130: which of its large pages the system has split, as a part of one went back, and none has gone back whole since ([`give_back`]).
+    split: [bool; PAGES_PER_SEG / RANGE_PAGES],
     /// When the segment went to [`POOL`] ([`now_ms`]), and the one that went there after it, while both have their memory
     /// (under the pool's lock).
     pooled_since: u32,
@@ -2284,15 +2286,34 @@ fn whole_pages(start: usize, end: usize, page: usize) -> (usize, usize) {
     (start.next_multiple_of(page), end / page * page)
 }
 
-/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]), until it's asked for again ([`take_back`]). What it held may still be there then,
+/// The memory of `[start, end)` back to the system, as far as it's whole pages ([`whole_pages`]), until it's asked for again ([`take_back`]). What it held may still be there
 /// or zeros ([`slean_os::give_back`]), and nothing here reads it: a reassigned page is rebuilt, and zeroed allocations clear their blocks.
 ///
+/// spec 010 FR130: a large page of which only a part goes back is split before that, once. It may be a large one again when all of it went back, which is always by one call ([`sweep_heap`]).
+///
 /// # Safety
-/// `[start, end)` lies in a segment (I1) and holds no block handed out.
+/// `[start, end)` lies in a segment (I1) that's the calling thread's own, or that it has taken out of the pool, and holds no block handed out.
 unsafe fn give_back(start: usize, end: usize) {
+    const LARGE: usize = RANGE_PAGES * PAGE_SIZE;
     let (start, end) = whole_pages(start, end, slean_os::page_size());
+    // SAFETY: an address in a segment.
+    let seg = unsafe { segment_of(start as *mut u8) };
+    let mut at = start;
+    while at < end {
+        let (from, next) = (at / LARGE * LARGE, end.min((at / LARGE + 1) * LARGE));
+        let is_whole = at == from && next == from + LARGE;
+        // SAFETY: the caller's contract: nobody else writes to the segment's fields, and nobody reads what's in the range until it's asked for again and written.
+        unsafe {
+            let split = &mut (*seg).split[(from - seg as usize) / LARGE];
+            if !is_whole && !*split {
+                slean_os::pages::split_large_page(at);
+            }
+            *split = !is_whole;
+        }
+        at = next;
+    }
     if start < end {
-        // SAFETY: the caller's contract: memory of a live mapping that nothing reads until it's asked for again and written.
+        // SAFETY: the same.
         unsafe { slean_os::give_back(start, end - start) };
     }
 }
@@ -2726,7 +2747,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
             if p.is_null() {
                 out_of_memory(sz, last_error());
             }
-            large_blocks::comes(p.cast(), asked_of_c(sz));
+            large_blocks::comes(p.cast(), asked_of_c(sz), sz);
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
             p
@@ -2843,14 +2864,15 @@ pub unsafe fn grown(o: *mut lean_object, sz: usize, more: usize) -> Option<*mut 
         return None;
     }
     // SAFETY: I5: a block of the C library's ([`raw_alloc`]), which only the caller has.
-    let p = unsafe { libc::realloc(o as *mut libc::c_void, asked_of_c(more)) };
+    let p = unsafe {
+        large_blocks::gets_another_size(o.cast(), asked_of_c(sz), sz);
+        libc::realloc(o as *mut libc::c_void, asked_of_c(more))
+    };
     if p.is_null() {
         out_of_memory(more, last_error());
     }
-    if !large_blocks::is_large(sz) {
-        // SAFETY: the block that has just come.
-        unsafe { large_blocks::comes(p.cast(), asked_of_c(more)) };
-    }
+    // SAFETY: the block that has just come.
+    unsafe { large_blocks::comes(p.cast(), asked_of_c(more), more) };
     Some(p as *mut lean_object)
 }
 
@@ -3515,7 +3537,7 @@ unsafe fn rust_alloc_other(l: core::alloc::Layout) -> *mut u8 {
                 if error != 0 {
                     out_of_memory(l.size(), error);
                 }
-                large_blocks::comes(p.cast(), asked_of_c(l.size()));
+                large_blocks::comes(p.cast(), asked_of_c(l.size()), l.size());
                 p as *mut u8
             };
             #[cfg(windows)]
@@ -3626,7 +3648,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 if p.is_null() {
                     out_of_memory(l.size(), last_error());
                 }
-                large_blocks::comes(p, asked_of_c(l.size()));
+                large_blocks::comes(p, asked_of_c(l.size()), l.size());
                 if crate::heap_sites::on() {
                     sites_alloc(p, l.size());
                 }
@@ -3667,13 +3689,12 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 && l.align() <= 16
                 && large_blocks::may_get_another_size(l.size())
             {
+                large_blocks::gets_another_size(p, asked_of_c(l.size()), l.size());
                 let q = libc::realloc(p as *mut libc::c_void, asked_of_c(new_size)) as *mut u8;
                 if q.is_null() {
                     out_of_memory(new_size, last_error());
                 }
-                if !large_blocks::is_large(l.size()) {
-                    large_blocks::comes(q, asked_of_c(new_size));
-                }
+                large_blocks::comes(q, asked_of_c(new_size), new_size);
                 if crate::heap_sites::on() {
                     crate::heap_sites::forget(p);
                     sites_alloc(q, new_size);

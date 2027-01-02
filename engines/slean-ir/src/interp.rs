@@ -205,16 +205,19 @@ pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     }
 }
 
-/// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8).
+/// `extern "C"` access to [`throw`], for object code (`slean_ir_throw(msg, len)`, UTF-8), which asks for it by [`THROW`].
 ///
 /// # Safety
 /// `msg` must point to `len` bytes of UTF-8.
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "slean_ir_throw$slean")]
 pub unsafe extern "C-unwind" fn slean_ir_throw(msg: *const u8, len: usize) -> ! {
     // SAFETY: the caller's bytes.
     let msg = unsafe { std::slice::from_raw_parts(msg, len) };
     throw(String::from_utf8_lossy(msg).into_owned())
 }
+
+/// The name of [`slean_ir_throw`] in object code: one that C code has none of by accident (`slean_base::symbol::of_sleans_own`).
+pub const THROW: &str = "slean_ir_throw$slean";
 
 /// `f` on a stack of its own (spec 015 FR90): what it returns, or the error it was left with.
 fn evaluate<R>(f: impl FnOnce() -> IResult<R>) -> IResult<R> {
@@ -530,8 +533,8 @@ pub trait Env {
     }
     /// Runs `f`, the run of a fresh interpreter on this environment (`with_interpreter`), under
     /// `time_task t("interpretation", opts, fn)`: with the profiler on, its time counts in that
-    /// category, not the enclosing one (spec 015 FR20). `decl` is the function run.
-    fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
+    /// category, not the enclosing one (spec 015 FR20). `decl` says which function is run: asked where somebody times it.
+    fn time_interpretation(&self, decl: &dyn Fn() -> Option<FnId>, f: &mut dyn FnMut()) {
         let _ = decl;
         f()
     }
@@ -1949,10 +1952,13 @@ struct State {
     stubs: StubCodes,
 }
 
-/// spec 015 FR85: the functions of the stub closures called lately, by the declaration that such a
-/// closure holds: finding one ([`Env::stub_code`]) takes a thousand instructions, more than most
-/// callbacks. Each is found again for as long as the interpreter lives, its environment's answer staying
-/// the same; a reference to the declaration keeps another object from taking its address.
+/// spec 015 FR85: the functions of the stub closures that the interpreter called, by the declaration that such a closure holds: finding one ([`Env::stub_code`]) takes a
+/// thousand instructions, more than most callbacks. Each is found once for as long as somebody else has the declaration, its environment's answer staying the same; a reference
+/// to the declaration keeps another object from taking its address. (There were 16 places for them, by four bits of that address, and two functions that a loop calls by turns
+/// could have the same one. Then each call found its function anew: 33 million times in a file that reads and writes a list of 16 million. Which ones met went by where the
+/// objects happened to lie.)
+///
+/// What nobody else has any more goes before the table grows: a closure can hold an object that was made for it alone.
 ///
 /// spec 003 FR17: an imported declaration can lie in a region, which `Environment.freeRegions` unmaps
 /// whoever refers to it. So all of them are forgotten once [`generation`] moved, none
@@ -1961,49 +1967,65 @@ struct State {
 /// [`generation`]: slean_base::regions::generation
 struct StubCodes {
     generation: u64,
-    codes: [Option<(Obj, Arc<Code>)>; 16],
+    codes: FxMap<usize, Arc<Code>>,
 }
 
 impl StubCodes {
     fn new() -> StubCodes {
         StubCodes {
             generation: slean_base::regions::generation(),
-            codes: Default::default(),
+            codes: FxMap::default(),
         }
     }
 
     /// The function of the declaration `d`, where it is kept.
     fn get(&mut self, d: Obj) -> Option<&Arc<Code>> {
-        match self.at(d) {
-            Some((o, code)) if *o == d => Some(code),
-            _ => None,
+        self.current().get(&(d as usize))
+    }
+
+    /// Keeps `code`, the function of the declaration `d`, and gives back what's to be let go of for that ([`StubCodes::let_go`]).
+    ///
+    /// # Safety
+    /// `d` is a number, or an object with a reference for this.
+    unsafe fn keeps(&mut self, d: Obj, code: Arc<Code>) -> Vec<(usize, Arc<Code>)> {
+        self.current();
+        let StubCodes { generation, codes } = self;
+        let mut gone = Vec::new();
+        if codes.len() == codes.capacity() {
+            // (another thread may free a region just now)
+            gone = slean_base::regions::letting_go(*generation, |may_read| {
+                // SAFETY: each is a number, or an object of which this has a reference. Where that's the only one nobody gets another, on no thread.
+                let is_alone = |d: Obj| unsafe {
+                    !abi::lean_is_scalar(d) && abi::lean_internal_get_rc(d).unsigned_abs() == 1
+                };
+                let alone = codes.extract_if(|d, _| may_read && is_alone(*d as Obj));
+                alone.collect()
+            });
+            // (so what's looked at here is no more than what has come since the last time)
+            codes.reserve(codes.len().max(1));
         }
+        codes.insert(d as usize, code);
+        gone
     }
 
-    /// Where the function of the declaration `d` is kept, if it is: another's may be there.
-    fn at(&mut self, d: Obj) -> &mut Option<(Obj, Arc<Code>)> {
-        &mut self.current()[d as usize >> 4 & 15]
-    }
-
-    /// Lets go of what was kept here till now: another thread may free a region just now.
+    /// Lets go of what was kept till now, since [`generation`] was `since`: another thread may free a region just now.
     ///
     /// # Safety
     /// Each has a reference to its declaration, which nobody else gives up.
-    unsafe fn lets_go(&self, of: impl IntoIterator<Item = (Obj, Arc<Code>)>) {
-        let of: Vec<_> = of.into_iter().collect();
-        slean_base::regions::letting_go(self.generation, |may_read| {
+    unsafe fn let_go(since: u64, of: Vec<(usize, Arc<Code>)>) {
+        slean_base::regions::letting_go(since, |may_read| {
             if !may_read {
                 return std::mem::forget(of);
             }
             for (d, _) in of {
                 // SAFETY: the caller's.
-                unsafe { abi::lean_dec(d) };
+                unsafe { abi::lean_dec(d as Obj) };
             }
         });
     }
 
     /// All it keeps, forgotten first if regions were released since.
-    fn current(&mut self) -> &mut [Option<(Obj, Arc<Code>)>; 16] {
+    fn current(&mut self) -> &mut FxMap<usize, Arc<Code>> {
         if self.generation != slean_base::regions::generation() {
             std::mem::forget(std::mem::replace(self, StubCodes::new()));
         }
@@ -2152,7 +2174,7 @@ pub fn with_interpreter<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, false, true, decl, f)
+    enter(env, false, true, &|| decl, f)
 }
 
 /// spec 044 FR27: runs `f` with an interpreter of its own for `env`, kept for no later call and
@@ -2163,7 +2185,7 @@ pub fn with_interpreter_of<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    fresh(env, decl, |env| {
+    fresh(env, &|| decl, |env| {
         let interp = Interp::on_the_heap(env);
         interp.waits.set(false);
         let _restore = Restore(CURRENT.with(|c| c.replace(&*interp)));
@@ -2184,7 +2206,7 @@ fn with_active_unrecorded<R>(
     decl: Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
-    enter(env, true, false, decl, f)
+    enter(env, true, false, &|| decl, f)
 }
 
 /// spec 044 FR33: `f` on the thread's active interpreter when `wanted` takes it, else nothing.
@@ -2197,7 +2219,7 @@ fn with_active_if<R>(
     (!cur.is_null() && wanted(unsafe { &*cur })).then(|| f(unsafe { &*cur }))
 }
 
-/// [`with_interpreter`], or with `any_active` [`with_active_unrecorded`]. `decl` is the function
+/// [`with_interpreter`], or with `any_active` [`with_active_unrecorded`]. `decl` says which function is
 /// run, for the profiler's "interpretation of `decl` took ..." (C++'s `with_interpreter(env, opts,
 /// fn, ...)`). With `record`, a top-level run's environment is recorded as the bound session's
 /// (spec 044 FR27); a stub closure's is not ([`stub_entry`]).
@@ -2205,7 +2227,7 @@ fn enter<R>(
     env: Arc<dyn Env>,
     any_active: bool,
     record: bool,
-    decl: Option<FnId>,
+    decl: &dyn Fn() -> Option<FnId>,
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
     slean_base::step::spoils("a user's code");
@@ -2218,7 +2240,7 @@ fn enter<R>(
             let _as_before = active.waiting(active.waits.get() || !any_active);
             // (a function of Lean's library evaluates something by itself: a call from outside, too)
             let is_leans = || {
-                let its = decl.and_then(|f| active.given(f));
+                let its = decl().and_then(|f| active.given(f));
                 its.is_some_and(|code| code.is_leans())
             };
             let _runs = (!any_active).then(|| active.runs_next(is_leans, true));
@@ -2261,7 +2283,11 @@ fn enter<R>(
 /// The `else` branch of C++'s `with_interpreter`, which runs a fresh interpreter (here also the
 /// thread's cached top-level one) under `time_task t("interpretation", opts, fn)`: `run` under
 /// the environment's [`Env::time_interpretation`].
-fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>) -> R) -> R {
+fn fresh<R>(
+    env: Arc<dyn Env>,
+    decl: &dyn Fn() -> Option<FnId>,
+    run: impl FnOnce(Arc<dyn Env>) -> R,
+) -> R {
     let timer = env.clone();
     let mut run = Some((run, env));
     let mut out = None;
@@ -2801,6 +2827,11 @@ impl Interp {
                         numbers::made_anew(self.arg(bp, *prefix) as Obj);
                     }
                 }
+                Op::MadeLikeOne(prefix) => {
+                    if numbers::is_watched() {
+                        numbers::made_like_one(self.arg(bp, *prefix) as Obj);
+                    }
+                }
                 Op::SetAnew(x) => {
                     if numbers::is_watched() {
                         numbers::set_anew(self.obj(bp, *x));
@@ -2909,8 +2940,16 @@ impl Interp {
                     }
                     crate::field_reads::field(o, *i, false, 0) as u64
                 }
-                Ex::ProjMoved(i, x, opened, moved) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, *opened, *moved) as u64
+                Ex::ProjMoved(i, x, opened, moved, on) => {
+                    let o = self.obj(bp, *x);
+                    if numbers::is_watched() {
+                        match on {
+                            Some(kinds) => numbers::counts_on(o, *kinds),
+                            // (for whom it only moves says nothing of a generator, nor of a map)
+                            None => self.tell_look(o, *i, *x, *opened),
+                        }
+                    }
+                    crate::field_reads::field(o, *i, *opened, *moved) as u64
                 }
                 Ex::ProjOpened(i, x) => {
                     let o = self.obj(bp, *x);
@@ -3762,9 +3801,9 @@ impl Interp {
             let code = self.env.stub_code(d);
             abi::lean_inc(d);
             let stubs = &mut self.st().stubs;
-            let before = stubs.at(d).replace((d, code.clone()));
-            if before.is_some() {
-                stubs.lets_go(before);
+            let (gone, since) = (stubs.keeps(d, code.clone()), stubs.generation);
+            if !gone.is_empty() {
+                StubCodes::let_go(since, gone);
             }
             code
         }
@@ -3856,9 +3895,9 @@ impl Drop for Interp {
             if !may_read {
                 return std::mem::forget(held);
             }
-            for (d, _) in held.0.iter().flatten() {
+            for d in held.0.keys() {
                 // SAFETY: the table's own reference.
-                unsafe { abi::lean_dec(*d) };
+                unsafe { abi::lean_dec(*d as Obj) };
             }
             if !both.is_null() {
                 // SAFETY: the reference that [`Interp::home`] left here.
@@ -4123,7 +4162,7 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
         let _release = Release([a, b, d]);
         if let Some(interp) = is_home(cur, a, b) {
             let _as_before = interp.waiting(true);
-            let _runs = interp.runs_next(|| interp.env.stub_code(d).is_leans(), true);
+            let _runs = interp.runs_next(|| interp.stub_code(d).is_leans(), true);
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
             return interp.clean(|| interp.run_stub(d, arity, args));
         }
@@ -4132,6 +4171,7 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
 }
 
 /// What a closure that holds its environment is over, and what it's run on.
+#[derive(Clone, Copy)]
 enum Over<'a> {
     /// The declaration that the interpreter's own closure holds, and all of its arguments ([`run_closure`]).
     Decl(Obj, *mut Obj, Option<usize>),
@@ -4140,16 +4180,27 @@ enum Over<'a> {
 }
 
 impl Over<'_> {
-    /// Which function it is, as `env` gives it, and whether that's one of Lean's own library.
+    /// Which function it is, as `env` gives it.
     ///
     /// # Safety
     /// As [`Env::stub_code`]'s.
-    unsafe fn function(&self, env: &dyn Env) -> (FnId, bool) {
-        let of = |code: &Code| (code.id, code.is_leans());
+    unsafe fn function(self, env: &dyn Env) -> FnId {
         match self {
             // SAFETY: the caller's.
-            Over::Decl(d, ..) => of(&*unsafe { env.stub_code(*d) }),
-            Over::Code(code, ..) => of(code),
+            Over::Decl(d, ..) => unsafe { env.stub_code(d) }.id,
+            Over::Code(code, ..) => code.id,
+        }
+    }
+
+    /// Whether it's one of Lean's own library, as the environment of `interp` gives it, which keeps what it found (spec 015 FR85).
+    ///
+    /// # Safety
+    /// As [`Interp::stub_code`]'s.
+    unsafe fn is_leans(self, interp: &Interp) -> bool {
+        match self {
+            // SAFETY: the caller's.
+            Over::Decl(d, ..) => unsafe { interp.stub_code(d) }.is_leans(),
+            Over::Code(code, ..) => code.is_leans(),
         }
     }
 
@@ -4182,7 +4233,7 @@ unsafe fn run_elsewhere(cur: Option<&Interp>, a: Obj, b: Obj, over: Over) -> IRe
         match home_of(cur, a, b, &over)? {
             Home::Here(interp, waits) => {
                 let _as_before = interp.waiting(waits || interp.waits.get());
-                let _runs = interp.runs_next(|| over.function(&*interp.env).1, true);
+                let _runs = interp.runs_next(|| over.is_leans(interp), true);
                 over.run(interp, waits)
             }
             Home::Library(library) => with_library(library, |i| over.run(i, false)),
@@ -4192,11 +4243,11 @@ unsafe fn run_elsewhere(cur: Option<&Interp>, a: Obj, b: Obj, over: Over) -> IRe
             // session, or of an import's first modules, which lacks the declarations of the session's
             // own imports, and compiled code calling back then raised `unknown declaration`.
             Home::There(env, waits) => {
-                let (f, is_leans) = over.function(&*env);
-                let for_native = cur.is_none() && is_leans;
-                enter(env, false, false, Some(f), |i| {
+                // (who runs it finds the function: to find it here, too, takes longer than most such closures do)
+                let of = env.clone();
+                enter(env, false, false, &|| Some(over.function(&*of)), |i| {
                     let _as_before = i.waiting(waits);
-                    i.for_native.set(for_native);
+                    i.for_native.set(cur.is_none() && over.is_leans(i));
                     over.run(i, waits)
                 })
             }
@@ -4408,7 +4459,7 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
         }
         let mut envs = own.into_iter().chain(kept_envs());
         let (env, code) = envs.find_map(|e| its(&*e).map(|code| (e, code)))?;
-        Some(enter(env, false, false, None, |i| make(i, &code)))
+        Some(enter(env, false, false, &|| None, |i| make(i, &code)))
     }
 }
 
@@ -4481,22 +4532,67 @@ mod stub_codes_tests {
     #[test]
     fn a_stubs_function_is_forgotten_once_regions_are_released() {
         let _regions = crate::code::regions_test_lock();
+        let code = code();
+        // (nothing reads what is there)
+        let (d, other) = (0x1000 as Obj, 0x2000 as Obj);
+        let mut kept = StubCodes::new();
+        // SAFETY: nothing else is kept, and this one is never let go of.
+        assert!(unsafe { kept.keeps(d, code.clone()) }.is_empty());
+        assert!(kept.get(d).is_some() && kept.get(other).is_none());
+        slean_base::regions::count_freed();
+        assert!(kept.current().is_empty());
+        assert!(kept.get(d).is_none());
+        assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
+    }
+
+    /// spec 003 FR17, spec 015 FR85: before the table grows it asks of each declaration whether anybody else has it. Another thread frees the region just then in which they lie: nothing of it is
+    /// read once it's gone. (Red first, the process ended.)
+    #[test]
+    fn a_table_that_grows_reads_no_region_that_another_thread_frees() {
+        let _regions = crate::code::regions_test_lock();
+        let (code, apart) = (code(), 64);
+        for _ in 0..100 {
+            let mut kept = StubCodes::new();
+            // (one of its capacities)
+            let many = 7 << 10;
+            let len = (many + 1) * apart;
+            let region = slean_os::pages::new(len).expect("memory");
+            let goes = std::sync::atomic::AtomicBool::new(false);
+            let its = |k: usize| {
+                let d = (region + k * apart) as Obj;
+                // SAFETY: memory of this test's, where nothing else is: an object that somebody else has, too.
+                unsafe { (*d).m_rc = 2 };
+                d
+            };
+            // SAFETY: as above.
+            (0..many).for_each(|k| unsafe { drop(kept.keeps(its(k), code.clone())) });
+            assert_eq!(kept.codes.len(), kept.codes.capacity(), "it's full");
+            let last = its(many);
+            slean_base::sync::scope(|s| {
+                s.spawn(|| {
+                    while !goes.load(Ordering::Relaxed) {
+                        std::hint::spin_loop();
+                    }
+                    slean_base::regions::count_freed();
+                    // SAFETY: all of it, which nobody reads from now on.
+                    unsafe { slean_os::pages::free(region, len) };
+                });
+                goes.store(true, Ordering::Relaxed);
+                // SAFETY: as above.
+                let gone = unsafe { kept.keeps(last, code.clone()) };
+                assert!(gone.is_empty(), "somebody else has each of them");
+            });
+        }
+    }
+
+    fn code() -> Arc<Code> {
         let d = crate::types::Decl::Extern {
             name: Name::from_dotted("Stubs.f"),
             params: Vec::new(),
             ty: crate::types::IrType::Object,
             ext: Vec::new(),
         };
-        let code = Arc::new(crate::code::compile(&d).unwrap());
-        // (addresses with one place in the table; nothing reads what is there)
-        let (d, other) = (0x1000 as Obj, 0x2000 as Obj);
-        let mut kept = StubCodes::new();
-        *kept.at(d) = Some((d, code.clone()));
-        assert!(kept.get(d).is_some() && kept.get(other).is_none());
-        slean_base::regions::count_freed();
-        assert!(kept.current().iter().all(Option::is_none));
-        assert!(kept.get(d).is_none());
-        assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
+        Arc::new(crate::code::compile(&d).unwrap())
     }
 }
 
@@ -4792,6 +4888,54 @@ pub(crate) mod session_stub_tests {
                 abi::lean_dec(o);
                 abi::lean_dec(o);
             }
+        }
+    }
+
+    /// spec 015 FR85: what the interpreter keeps of the closures that it ran goes with them: of 10,000 that each hold an object of their own, one after the other, it has a few at
+    /// any time, and each that somebody still has stays, with what it's over. (It had 16 at the most, whoever had them.)
+    #[test]
+    fn a_closures_function_is_kept_as_long_as_somebody_has_the_closure() {
+        let _turn = alone();
+        // (what's kept is forgotten once a region was freed, as another test does)
+        let _regions = crate::code::regions_test_lock();
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
+        let f = intern(&Name::from_dotted("fr85Kept.unary"));
+        let env = ObjEnv {
+            env: abi::lean_box(1) as usize,
+            opts: abi::lean_box(0) as usize,
+            owning: false,
+            only: None,
+            decl_objects: true,
+        };
+        // SAFETY: fresh objects that say which declaration they are, each with a reference of this test's until it gives that up.
+        unsafe {
+            let object = |_| {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::lean_box(f as usize));
+                o
+            };
+            let i = Interp::new(Arc::new(env));
+            let held = [(); 100].map(object);
+            held.iter().for_each(|o| _ = i.stub_code(*o));
+            abi::lean_mark_mt(held[0]);
+            for k in 0..10_000 {
+                let o = object(());
+                if k % 2 == 1 {
+                    abi::lean_mark_mt(o);
+                }
+                i.stub_code(o);
+                abi::lean_dec(o);
+                assert!(i.st().stubs.codes.len() < 500, "after {k}");
+            }
+            let counts = || held.map(|o| (*o).m_rc.unsigned_abs());
+            assert!(held.iter().all(|o| i.st().stubs.get(*o).is_some()));
+            assert_eq!(counts(), [2; 100], "the interpreter's");
+            drop(i);
+            assert_eq!(counts(), [1; 100], "let go of");
+            held.iter().for_each(|o| abi::lean_dec(*o));
         }
     }
 

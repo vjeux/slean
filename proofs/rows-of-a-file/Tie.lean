@@ -59,7 +59,7 @@ def pieceRows (f : Opened) (t ordinal : Nat) : Out (Array Row) := do
     let w ← exprWork b a.rows (j.bytes (← exprSize b a.rows))
     each fun i => do .ok (.expr (← exprRow b w (a.first + i) i Checks.all))
   | .values => do
-    let w ← valueWork b a.rows f.shapes (j.words (← valueSize b a.rows))
+    let w ← valueWork b a.rows f.shapes (← Out.of (← f.its t a.ordinal)) (j.words (← valueSize b a.rows))
     each fun i => do
       let r ← valueRow b f.shapes w i
       .ok (.value r.shape.kind r.shape.tag r.scalars (← earlierAll (a.first + i) (← refsAll b w r (a.first + i))))

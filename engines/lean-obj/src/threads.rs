@@ -114,12 +114,34 @@ impl<T: Value> Persistent<T> {
     /// thread marked: of a part of it, another thread's marking may be on its way there.
     pub fn of(v: &T) -> Option<Persistent<T>> {
         let o = v.as_obj();
+        // (what isn't there until somebody reads it is never freed from then on: nobody reads it for that)
         // SAFETY: `o` is a valid object (checked not scalar), whose header is readable.
-        let persistent = o.is_scalar() || unsafe { slean_rt::object::is_kept(o.as_raw()) };
+        let persistent = o.is_scalar()
+            || slean_os::late::is_late(o.addr())
+            || unsafe { slean_rt::object::is_kept(o.as_raw()) };
         persistent.then(|| Persistent {
             ptr: o.as_raw(),
             _t: PhantomData,
         })
+    }
+
+    /// The value at `ptr`, which is made when somebody first reads there (spec 017 FR83): nobody does so here.
+    ///
+    /// # Safety
+    /// From the first read on there's an object at `ptr` that is a `T`, with a count of 0, for as long as the process lives.
+    pub unsafe fn late(ptr: *mut lean_object) -> Persistent<T> {
+        Persistent {
+            ptr,
+            _t: PhantomData,
+        }
+    }
+
+    /// The same object as a `U`.
+    pub fn cast<U: Value>(&self) -> Persistent<U> {
+        Persistent {
+            ptr: self.ptr,
+            _t: PhantomData,
+        }
     }
 
     /// The value, borrowed.
@@ -129,9 +151,9 @@ impl<T: Value> Persistent<T> {
         T::cast_ref(unsafe { &*(&self.ptr as *const *mut lean_object as *const Obj) })
     }
 
-    /// An owned copy of the value: retaining a persistent object is free.
+    /// An owned copy of the value: retaining a persistent object is free. (One that isn't there until somebody reads it isn't read for that.)
     pub fn to_owned(&self) -> T {
-        self.get().clone()
+        T::from_obj(self.get().as_obj().clone_unread())
     }
 }
 

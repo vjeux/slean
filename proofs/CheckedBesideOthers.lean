@@ -20,7 +20,8 @@ The controls: without one of the two rules a file's answer goes by another one's
 **Taken as given:**
 * That it's known what the import left that can change: each cell and each thunk is noted as it's made. What else can change of it is a task, a promise, or an object of the runtime's of
   which nobody has said that it's everybody's: with one of these no file is checked beside others (`made_for_all`).
-* That slean's own statics hold nothing of one session's that another one finds: `cargo xtask global-state` asks each of them.
+* That slean's own statics hold nothing of one session's that another one finds: `cargo xtask global-state` asks each of them. But for what the process keeps of the import by itself, which is what each
+  of them would find: its constants that somebody has read (ConstantsReadOnce.lean) and its functions' codes that somebody has found (`each_file_is_told_its_own`, CodesOfAModule.lean).
 * That the code of the imports writes to memory by cells and thunks alone, as Lean's compiler makes it, or belongs to slean.
 * That of two threads of one session that ask a thunk at once one runs its function, and the other one waits: that's as without sessions (`lean_thunk_get_core`).
 * That a thread which could go on in a `lean` gets to go on here (spec 010 FR77). What follows says what a file finds, whenever that is, and not that its next step comes: until Dec 30, 2026 a task that
