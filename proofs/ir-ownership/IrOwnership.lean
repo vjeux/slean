@@ -102,7 +102,8 @@ structure Fn where
   /-- It promises to return its result held once. -/
   retHeld : Bool
   singleThreaded : Bool
-  stack : List Nat
+  /-- The constructors that are made in the function's stack frame, by their variables, each with its place there. -/
+  stack : List (Nat × Nat)
   /-- The calls lowered to a jump that ends the frame. -/
   jumps : List Nat
   branchlessResets : List Nat
@@ -224,7 +225,7 @@ def pFn : P Fn := do
   let retHeld ← opt "held"
   expect "notes"
   let st ← bool
-  let stack ← list nat
+  let stack ← list do return (← nat, ← nat)
   let jumps ← list nat
   let resets ← list nat
   let reuses ← list nat
@@ -259,6 +260,7 @@ def pFn : P Fn := do
 def wList {α} (w : α → List String → List String) (xs : List α) (acc : List String) : List String :=
   xs.foldl (fun acc x => w x acc) (toString xs.length :: acc)
 def wNat (n : Nat) (acc : List String) := toString n :: acc
+def wPair (p : Nat × Nat) (acc : List String) := wNat p.2 (wNat p.1 acc)
 def wBool (b : Bool) (acc : List String) := (if b then "1" else "0") :: acc
 def wTok (s : String) (acc : List String) := s :: acc
 def wArg : Arg → List String → List String
@@ -315,10 +317,10 @@ partial def wBody (b : Body) (acc : List String) : List String :=
     | .unreachable => "unreachable" :: acc
 end
 def wFn (f : Fn) : List String :=
-  let acc := wList wNat f.jumps (wList wNat f.stack (wBool f.singleThreaded ("notes" :: wHeld f.retHeld (f.ret ::
+  let acc := wList wNat f.jumps (wList wPair f.stack (wBool f.singleThreaded ("notes" :: wHeld f.retHeld (f.ret ::
     wList wParam f.params (f.name :: f.path :: ["fn"])))))
   let acc := wList wNat f.nonPersistent (wList wNat f.branchlessReuses (wList wNat f.branchlessResets acc))
-  let acc := wList (fun (x, m) acc => wNat m (wNat x acc)) f.skipFields acc
+  let acc := wList wPair f.skipFields acc
   let acc := if f.once.isEmpty then acc else wList wNat f.once ("once" :: acc)
   let acc := match f.registers with
     | none => "whole" :: acc
@@ -359,8 +361,8 @@ structure Obj where
   outer : Bool := false
   /-- Never counted, never freed: a constant, and what it reaches. -/
   persistent : Bool := false
-  /-- In the function's own stack frame. -/
-  frame : Bool := false
+  /-- Its place in the function's own stack frame, if it is there. -/
+  place : Option Nat := none
   /-- A parameter whose callers may pass an object of their frame: it must not be kept. -/
   mustNotEscape : Bool := false
   /-- A tagged scalar after all. -/
@@ -372,6 +374,9 @@ structure Obj where
   /-- The known fields. -/
   slots : List (Nat × Val) := []
   deriving BEq, Hashable, Repr, Inhabited
+
+/-- In the function's own stack frame. -/
+def Obj.frame (o : Obj) : Bool := o.place.isSome
 
 structure Path where
   env : List (Nat × Val) := []
@@ -590,7 +595,9 @@ def build (fn : Fn) (x : Nat) (c : Ctor) (ys : List Arg) : M Val := do
     | .token _ | .gone => no s!"x_{y}, an emptied object, is stored in x_{x}"
     | _ => pure ()
   let slots := vals.zipIdx.map fun ((_, v), i) => (i, v)
-  if fn.stack.contains x then return .ref (← fresh { frame := true, ctor := some c, slots })
+  if let some place := fn.stack.lookup x then
+    if (← get).objs.any (·.2.place == some place) then no s!"x_{x} is made where another object of the frame is still there"
+    return .ref (← fresh { place, ctor := some c, slots })
   return .ref (← fresh { own := 1, opened := true, ctor := some c, slots })
 
 /-- Requires that `x` may be changed: the function holds the one reference to it. -/
@@ -905,7 +912,7 @@ def run (fn : Fn) : Nat → List Join → List Instr → Term → M Unit
     | .ref s =>
       let o ← obj s
       -- (an object of the frame is gone from here on; what its fields hold is the function's, as before)
-      if o.frame then setObj s { o with frame := false, slots := [] } else let _ ← empty x
+      if o.frame then setObj s { o with place := none, slots := [] } else let _ ← empty x
     | _ => no s!"del of x_{x}, not an object"
     run fn fuel joins rest t
 

@@ -32,7 +32,8 @@ pub(super) enum Path {
 /// What the lowering follows besides the body: variables, sorted.
 #[derive(Clone, Default)]
 pub(super) struct Notes {
-    pub stack: Vec<u32>,
+    /// The constructors that are made in the function's frame, each with its place there.
+    pub stack: Vec<(u32, u32)>,
     /// The calls lowered to a jump that ends the frame: its own turns, and tail calls.
     pub jumps: Vec<u32>,
     /// The constructors it returns in registers, when it is such an entry.
@@ -905,7 +906,11 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
     o.t(0);
-    o.vars(&notes.stack);
+    o.t(notes.stack.len());
+    for (x, place) in &notes.stack {
+        o.t(x);
+        o.t(place);
+    }
     o.vars(&notes.jumps);
     // (resets and reuses without their check, objects taken as not persistent, fields not stored
     // again: none, since no analysis claims it; the IR of known bugs has some)

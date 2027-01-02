@@ -45,8 +45,8 @@ def Left.as (l : Left) (c : Cell) (t : Kind) (vs : List V) : Prop :=
 inductive Expr where
   /-- A constructor: its kind, whether it has fields of any sort, its object fields. -/
   | ctor (tag : Kind) (isRef : Bool) (ys : List Arg)
-  /-- A constructor with fields in the function's own stack frame, at the place that the variable `x` has there. -/
-  | frame (x : Nat) (tag : Kind) (ys : List Arg)
+  /-- A constructor with fields in the function's own stack frame, at this place there. -/
+  | frame (place : Nat) (tag : Kind) (ys : List Arg)
   /-- A constructor with fields, written into the cell of `x`, which is given up, but for what is `left` there as it is; into a
   new one if `x` is a tagged scalar. -/
   | reuse (x : Nat) (tag : Kind) (ys : List Arg) (left : Left := {})

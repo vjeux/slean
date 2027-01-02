@@ -695,7 +695,7 @@ mod tests {
             unreachable!()
         };
         assert!(second_check(new.waiting(), was, is));
-        let checked = own::certify(new.decl(), &FxSet::default(), &sig);
+        let checked = own::certify(new.decl(), &Default::default(), &sig);
         Some(checked.map(|_| new))
     }
 
@@ -741,7 +741,7 @@ mod tests {
         if let Decl::Fdecl { body, .. } = &mut d {
             claim(body, left);
         }
-        own::certify(&d, &FxSet::default(), &sig).map(drop)
+        own::certify(&d, &Default::default(), &sig).map(drop)
     }
 
     /// What each object written into a cell leaves there as it is, that the check knows to be the same.

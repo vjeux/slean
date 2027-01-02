@@ -37,7 +37,7 @@ structure Obj where
   slots : List (Nat × Val) := []
   /-- The function has promised to leave it untouched, or it lies in the function's own frame. -/
   untouched : Bool := false
-  /-- Its place in that frame, if it is there: the variable it was made for. -/
+  /-- Its place in that frame, if it is there. -/
   place : Option Nat := none
   /-- It has been asked whether it is shared, so it is an object, no tagged scalar. -/
   asked : Bool := false
@@ -322,11 +322,11 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs },
       .ref p.objs.length)
   -- nothing counts it, it is gone when the function returns, and its place holds one at a time
-  | .frame x t ys => do
+  | .frame place t ys => do
     let vs ← args p ys
-    if p.objs.any (·.place == some x) then .error s!"x_{x} is made in the frame while the last one is still there"
+    if p.objs.any (·.place == some place) then .error s!"place {place} of the frame is taken while the last one is still there"
     .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs, untouched := true,
-                  place := some x }, .ref p.objs.length)
+                  place := some place }, .ref p.objs.length)
   | .reuse x t ys left => do
     let vs ← args p ys
     let new : Obj := { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs }

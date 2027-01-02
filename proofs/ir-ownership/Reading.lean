@@ -65,12 +65,13 @@ def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .str s => some (.leaf s)
   | .isShared x => some (.isShared x)
 mutual
-/-- `st`: the constructors that are made in the function's frame. -/
-partial def body (r : Around) (st : List Nat) : IrOwnership.Body → Option Body
+/-- `st`: the constructors that are made in the function's frame, with their places there. -/
+partial def body (r : Around) (st : List (Nat × Nat)) : IrOwnership.Body → Option Body
   | .mk is t => return .mk (← is.mapM (instr r st)) (← term r st t)
-partial def instr (r : Around) (st : List Nat) : IrOwnership.Instr → Option Instr
-  | .vdecl x t (.ctor k ys) => return .vdecl x (isObj t) (← if st.contains x && k.isRef then some (.frame x (kind k) (ys.map arg))
-      else expr r t (.ctor k ys))
+partial def instr (r : Around) (st : List (Nat × Nat)) : IrOwnership.Instr → Option Instr
+  | .vdecl x t (.ctor k ys) => return .vdecl x (isObj t) (← match if k.isRef then st.lookup x else none with
+      | some place => some (.frame place (kind k) (ys.map arg))
+      | none => expr r t (.ctor k ys))
   | .vdecl x t e => return .vdecl x (isObj t) (← expr r t e)
   | .jdecl j ps b => return .jdecl j (ps.map param) (← body r st b)
   | .set x i y => some (.set x i (arg y))
@@ -80,7 +81,7 @@ partial def instr (r : Around) (st : List Nat) : IrOwnership.Instr → Option In
   | .inc x n _ _ => some (.inc x n)
   | .dec x n _ _ => some (.dec x n)
   | .del x => some (.del x)
-partial def term (r : Around) (st : List Nat) : IrOwnership.Term → Option Term
+partial def term (r : Around) (st : List (Nat × Nat)) : IrOwnership.Term → Option Term
   | .case x _ as => return .case x (← as.mapM fun
       | .ctor k b => return .ctor (kind k) k.isRef (← body r st b)
       | .default b => return .default (← body r st b))
