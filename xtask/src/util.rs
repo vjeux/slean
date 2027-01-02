@@ -61,6 +61,25 @@ pub(crate) fn worktree_of(root: &Path, tree: &Path, rev: &str) -> Result<(), Str
     Ok(())
 }
 
+/// Runs `program` with `args` in `dir`, and says what that was where it doesn't end well.
+pub(crate) fn done(program: &Path, args: &[&str], dir: &Path) -> Result<(), String> {
+    let done = std::process::Command::new(program)
+        .args(args)
+        .current_dir(dir)
+        .status();
+    let said = format!(
+        "{} {} in {}",
+        program.display(),
+        args.join(" "),
+        dir.display()
+    );
+    match done {
+        Ok(done) if done.success() => Ok(()),
+        Ok(done) => Err(format!("{said}: {done}")),
+        Err(e) => Err(format!("{said}: {e}")),
+    }
+}
+
 /// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
 /// to a directory junction or hard link/copy when unprivileged Windows refuses symlinks).
 pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
