@@ -91,11 +91,13 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
   (`MADV_WIPEONFORK`), a function that macOS calls in it, tested by `a_mark_is_not_there_in_a_process_that_came_out_of_this_one`.
 * **Whether somebody read or wrote follows from the page** (`region.rs`, `read`): one that can be read stays so for good. So a thread that's stopped at the page of which it was
   told that last hasn't read there, and isn't answered: whoever reads always is, whoever writes is refused the second time at the latest. No processor has to say it.
-* **Our handler is still the first one that's called, and the signal isn't blocked** where an object of the range can be touched. It's so only in
-  slean's own programs, unless whoever started it has the signal blocked or ignored there or has an exception port that's asked before a signal comes (`is_ours_in_place` asks all three), or a library was put into it that may be in the way (`put_in_at_first`); in one that a user
-  compiled everything is made at once. A library that asks the loader for a function by which
+* **Our handler is still the first one that's called, and the signal isn't blocked** where an object of the range can be touched. It's so in
+  slean's own programs, and in one that a user compiled which has slean's library as one of its own (`look_around`), unless whoever started it has the signal blocked or ignored there or has an exception port that's asked before a signal comes (`is_ours_in_place` asks all three), or something is in the process that may be in
+  the way: the user's program, what that's linked with besides, or a library that somebody has put there (`beside_sleans`: on Linux and macOS all but slean's own library, what that needs, and the system's; on Windows the program and what it's linked with, by itself and through others, but for slean's libraries, what these need, and the system's). Of a user's
+  program it's asked besides whether it can set a handler by a system call's number, or limit its own addresses, or say how large a thread's stack is (`AT_ANY_MOMENT`). Nobody asks any of it of a
+  program that slean's code is linked into: it's all one file. There, and where somebody watches a user's program (`is_watched`), everything is made at once. Who asks the loader for a function by which
   handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them, each by its whole name), or by which one gets at such a function, or at a library that has one, without its name there
-  (`dlsym`, `dlopen`), or that doesn't say what it asks for, makes all pages
+  (`dlsym`, `dlopen`), or doesn't say what he asks for, is in the way. A library that's loaded later and is, makes all pages
   be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for the signal itself
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
@@ -140,7 +142,7 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `521a1c3b` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `fceb660f` |
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `aaa7630f` |
 | `Step.faults`, `refused`, `strays`, `returns`; `State.told` | `engines/slean-pages/src/region.rs` `read` | `c7663de9` |
 | `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `51857a98` |
@@ -219,8 +221,13 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 | one region for each pack, whoever asks first: `Step.opensPack` once | `engines/slean-pages/src/opened.rs` `the_one_of` | `5061bd6b` |
 | our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `b870a4f5` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
-| our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `7cae833b` |
-| our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `9eb1afda` |
+| our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `bb3a6b8d` |
+| the same: whoever is there from the start | `engines/slean-os/src/late.rs` `look_around` | `dcb5b85b` |
+| the same, in a program that a user compiled | `engines/slean-os/src/late.rs` `look_around_in_a_users_program` | `402f9556` |
+| the same: who that is | `engines/slean-os/src/objects.rs` `beside_sleans` | `cd7f153d` |
+| the same, on Windows: what each is linked with | `engines/slean-os/src/objects.rs` `pe::says` | `55e5ec8c` |
+| nobody hears of a read before our handler does | `engines/slean-os/src/fault.rs` `is_watched` | `ac3850cf` |
+| our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `a10900b2` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `look` | `2adaa1bd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `may_begin` | `fa22f60b` |
 | `Objects.counts` `inc` | `engines/slean-rt-core/src/lean_inline.rs` `lean_inc_ref_n` | `b126958a` |

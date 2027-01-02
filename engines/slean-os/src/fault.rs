@@ -248,6 +248,48 @@ pub fn is_asked_before_signals() -> bool {
     false
 }
 
+/// Whether somebody is told of each signal of the process, or of each exception, before it is: a debugger that has started it, or `strace`. Or Valgrind runs it, which takes a read where nobody can for an error, whatever becomes of
+/// it. (Who watches a process on macOS has a port: [`is_asked_before_signals`].)
+pub fn is_watched() -> bool {
+    #[cfg(target_os = "linux")]
+    return is_traced() || is_in_valgrind();
+    #[cfg(target_vendor = "apple")]
+    return false;
+    // SAFETY: a question without arguments.
+    #[cfg(windows)]
+    return unsafe { windows_sys::Win32::System::Diagnostics::Debug::IsDebuggerPresent() } != 0;
+}
+
+/// By the kernel's word: which process has asked for this one's signals, 0 for none.
+#[cfg(target_os = "linux")]
+fn is_traced() -> bool {
+    let says = std::fs::read("/proc/self/status").unwrap_or_default();
+    let mut lines = says.split(|b| *b == b'\n');
+    let who = lines.find_map(|line| line.strip_prefix(b"TracerPid:"));
+    who.is_some_and(|who| who.trim_ascii() != b"0")
+}
+
+/// By Valgrind's: it takes these instructions, which do nothing together, for a question (`RUNNING_ON_VALGRIND` in its `valgrind.h`), and puts the answer into a register. A processor leaves what's there.
+#[cfg(target_os = "linux")]
+fn is_in_valgrind() -> bool {
+    /// `VG_USERREQ__RUNNING_ON_VALGRIND`, and five numbers that it has no use for.
+    static QUESTION: [usize; 6] = [0x1001, 0, 0, 0, 0, 0];
+    let answer: usize;
+    // SAFETY: a register that's turned once around twice, and one that's put into itself: both are what they were. Valgrind reads the question.
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        core::arch::asm!("rol rdi, 3", "rol rdi, 13", "rol rdi, 61", "rol rdi, 51", "xchg rbx, rbx",
+            in("rax") &raw const QUESTION, inout("rdx") 0usize => answer, options(readonly, nostack));
+    }
+    // SAFETY: as above.
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        core::arch::asm!("ror x12, x12, #3", "ror x12, x12, #13", "ror x12, x12, #51", "ror x12, x12, #61", "orr x10, x10, x10",
+            in("x4") &raw const QUESTION, inout("x3") 0usize => answer, options(readonly, nostack));
+    }
+    answer != 0
+}
+
 /// Where the thread wanted something of memory that is there and not for that, a read or a write, by the signal that it got for it. `None` for any other signal. (Who sends one himself may have any number there on
 /// Linux.)
 ///

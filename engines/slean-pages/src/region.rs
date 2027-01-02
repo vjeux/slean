@@ -92,7 +92,7 @@ impl Region {
     ) -> Result<&'static Region, &'static str> {
         if !late::may_begin() {
             return Err(
-                "nobody may answer for a read of what isn't there yet: a program that isn't slean's own, a library that handles signals or exceptions, a debugger or whoever else is asked first, or the signal blocked or ignored by whoever started the process",
+                "nobody may answer for a read of what isn't there yet: the program or a library in it may handle signals or exceptions, a debugger or whoever else is asked first, or whoever started the process has blocked or ignored the signal",
             );
         }
         let no_room = "the system or a limit of the user's (ulimit -v, ulimit -f) gives no room";
@@ -618,7 +618,7 @@ mod tests {
         std::fs::write(&path, file).unwrap();
         let pack = slean_pack::install::open(&path).ok()?;
         // (the test asks no other thread to read: no handler is needed)
-        late::in_sleans_own_program();
+        late::look_around();
         late::handled_by(late::Handler {
             in_place: || true,
             take_back: || (),

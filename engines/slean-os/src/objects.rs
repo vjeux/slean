@@ -184,23 +184,30 @@ pub(crate) fn bases() -> std::collections::HashSet<usize> {
     all().iter().map(|o| o.base).collect()
 }
 
-/// What somebody has put into the process as it was started, besides what slean's own needs, the one with this code, and what the system has in each: `LD_PRELOAD`'s and `DYLD_INSERT_LIBRARIES`', and what
-/// these need. (None on Windows: whatever is put into a process there has asked for exceptions before slean does, and slean is asked before those who were there.)
-pub(crate) fn put_in_at_first() -> Vec<Object> {
-    #[cfg(unix)]
-    {
-        let here = put_in_at_first as *const () as usize;
-        let all = all();
-        #[cfg(target_os = "linux")]
-        let belongs = came_with_this(&all);
-        #[cfg(not(target_os = "linux"))]
-        let belongs: Vec<bool> = all.iter().map(Object::came_with_the_system).collect();
-        let others = all.into_iter().zip(belongs);
-        let others = others.filter(|(o, belongs)| !belongs && !o.has(here));
-        others.map(|(o, _)| o).collect()
-    }
+/// What's in the process besides slean's own, the one with this code, what that needs, and what the system has in each. In a program that a user has compiled, which has slean's library as one of its own, that's the
+/// program and what it's linked with besides; and in any what somebody has put into it as it was started, `LD_PRELOAD`'s and `DYLD_INSERT_LIBRARIES`', and what these need. (None of the latter on Windows: whatever is
+/// put into a process there has asked for exceptions before slean does, and slean is asked before those who were there.)
+pub(crate) fn beside_sleans() -> Vec<Object> {
+    let here = beside_sleans as *const () as usize;
+    let all = all();
+    #[cfg(target_os = "linux")]
+    let belongs = came_with_this(&all);
+    #[cfg(target_vendor = "apple")]
+    let belongs: Vec<bool> = all.iter().map(Object::came_with_the_system).collect();
     #[cfg(windows)]
-    Vec::new()
+    let belongs: Vec<bool> = {
+        let says: Vec<Says> = all.iter().map(pe::says).collect();
+        let [the_program_s, sleans] =
+            [Some(0), all.iter().position(|o| o.has(here))].map(|of| needed_by(of, &says));
+        let is_others = |(i, o): (usize, &Object)| {
+            (i == 0 || the_program_s[i])
+                && !(sleans[i] || o.came_with_the_system() || o.is_a_door())
+        };
+        all.iter().enumerate().map(|o| !is_others(o)).collect()
+    };
+    let others = all.into_iter().zip(belongs);
+    let others = others.filter(|(o, belongs)| !belongs && !o.has(here));
+    others.map(|(o, _)| o).collect()
 }
 
 /// All of them, in the loader's order: the program first.
@@ -1427,14 +1434,14 @@ impl Table {
 }
 
 /// The name by which others need an object, and what it needs.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_vendor = "apple"))]
 struct Says {
     name: Vec<u8>,
     needs: Vec<Vec<u8>>,
 }
 
 /// Which objects the one at `from` needs, by itself and through others.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_vendor = "apple"))]
 fn needed_by(from: Option<usize>, all: &[Says]) -> Vec<bool> {
     let mut needed = vec![false; all.len()];
     let mut todo: Vec<usize> = from.into_iter().collect();
@@ -2031,6 +2038,8 @@ mod pe {
         places: Vec<(&'a CStr, *mut usize)>,
         /// Whether these are all. (Else it has something by its number, or doesn't say any more what it has from one of the others.)
         all: bool,
+        /// Whom it has them from: each by its file's name.
+        of: Vec<&'a CStr>,
     }
 
     /// # Safety
@@ -2039,6 +2048,7 @@ mod pe {
         let mut its = Imports {
             places: Vec::new(),
             all: true,
+            of: Vec::new(),
         };
         // SAFETY: the module's own tables: one entry for each module that it has something from, up to an empty one; and in each two more, up to a zero: what it's called,
         // behind a number of 2 bytes, and where it is.
@@ -2048,6 +2058,7 @@ mod pe {
             };
             let mut of: *const IMAGE_IMPORT_DESCRIPTOR = core::ptr::with_exposed_provenance(at);
             while (*of).Name != 0 {
+                its.of.push(text(base + (*of).Name as usize));
                 let names = (*of).Anonymous.OriginalFirstThunk as usize;
                 let mut name = core::ptr::with_exposed_provenance::<u64>(base + names);
                 let first = base + (*of).FirstThunk as usize;
@@ -2064,6 +2075,19 @@ mod pe {
             }
         }
         its
+    }
+
+    /// What the module `o` is called, and what it's linked with. (A name that the system has for several files of its own, `api-ms-win-…`, is no module's. Windows takes names in letters of either case for one.)
+    pub(super) fn says(o: &Object) -> Says {
+        let _held = o.hold();
+        let name = |name: &[u8]| name.to_ascii_lowercase();
+        let file = o.name.to_bytes().rsplit(|b| *b == b'\\').next();
+        // SAFETY: a module that's held, or that was there as the process began and stays.
+        let of = unsafe { imports(o.base) }.of;
+        Says {
+            name: file.map(name).unwrap_or_default(),
+            needs: of.iter().map(|of| name(of.to_bytes())).collect(),
+        }
     }
 
     /// As [`Object::asks_for`], of the module at `base`. (One that has another one loaded at its first call asks the loader for that by itself.)
