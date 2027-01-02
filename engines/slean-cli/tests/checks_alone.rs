@@ -1174,6 +1174,91 @@ fn a_proof_is_held_to_the_statement_that_was_given() {
     }
 }
 
+/// spec 033 FR14: what a statement says goes by the header alone, also where the header's own code reads the text of its file, in each way that there is: no proof is in that
+/// text, so none can make another statement of it by how long it is. Used in the proof the same code finds the proof in it, and what the header has declared stays as it is.
+#[test]
+fn a_header_s_code_finds_no_proof_in_its_text() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    // (`len` is how many letters the text has, and what stands behind a word of the header's is a piece of all of it)
+    let elaborator = "import Lean\nopen Lean Elab Term\n\
+        elab \"len\" : term => return mkNatLit (← getFileMap).source.length\n\
+        def N : Nat := len\n";
+    let word = "import Lean\nopen Lean Elab Term\n\
+        elab \"len\" : term => do match (← getRef) with\n  \
+          | .atom (.original _ _ behind _) _ | .node _ _ #[.atom (.original _ _ behind _) _] => return mkNatLit behind.str.length\n  \
+          | _ => throwUnsupportedSyntax\n\
+        def N : Nat := len\n";
+    let parser = "import Lean\nopen Lean Parser\n\
+        def theLength : Parser where\n  \
+          fn := fun c s => s.pushSyntax (Syntax.mkNumLit (toString c.inputString.length))\n\
+        @[combinator_parenthesizer theLength] def theLength.parenthesizer := PrettyPrinter.Parenthesizer.visitToken\n\
+        @[combinator_formatter theLength] def theLength.formatter : PrettyPrinter.Formatter := pure ()\n\
+        syntax (name := lenOf) \"len\" theLength : term\n\
+        macro_rules (kind := lenOf) | stx => return stx[1]\n\
+        def N : Nat := len\n";
+    let mut lines = vec![];
+    for (by, header) in [
+        ("elaborator", elaborator),
+        ("word", word),
+        ("parser", parser),
+    ] {
+        let its = header.chars().count();
+        for more in [0, 40, 400] {
+            let proof = |n: usize, first: &str| {
+                let filler = "x".repeat(more);
+                format!("-- {filler}\n{first}theorem foo : N = {n} := by decide\n")
+            };
+            // (as long as header and proof are together: a number with as many digits, where the first one hasn't)
+            let whole = (0..3).fold(its, |n, _| its + proof(n, "").chars().count());
+            let uses_it = format!("example : N < len ∧ N = {its} := by decide\n");
+            for (n, first, is_right) in [
+                (its, "", true),
+                (whole, "", false),
+                (its, uses_it.as_str(), true),
+            ] {
+                let id = json!([by, more, n, first, is_right]);
+                lines.push(json!({"id": id, "header": header, "statement": format!("N = {n}"), "target": "foo", "cmd": proof(n, first)}));
+            }
+        }
+    }
+    let dir = Dir::new("headers-by-themselves");
+    // (a linter of an import's sees the header's commands, too, and keeps what it has seen for them)
+    let linter = "import Lean\nopen Lean Elab Command\n\
+        initialize seen : IO.Ref Nat ← IO.mkRef 0\n\
+        initialize addLinter { name := `seesTheText, run := fun _ => do seen.modify (max (← getFileMap).source.length) }\n\
+        elab \"what_it_saw\" : command => do\n  \
+          while (← seen.get) == 0 do IO.sleep 5\n  \
+          let n ← seen.get\n  \
+          elabCommand (← `(def $(mkIdent `N) : Nat := $(quote n)))\n";
+    build_module(&toolchain, &dir.0, "Linted", linter);
+    let header = "import Linted\nvariable (n : Nat)\nwhat_it_saw\n";
+    let n = header.chars().count();
+    for more in [0, 40, 400] {
+        let filler = "x".repeat(more);
+        let proof = format!("-- {filler}\ntheorem foo : N = {n} := by decide\n");
+        let id = json!(["linter", more, n, "", true]);
+        lines.push(json!({"id": id, "header": header, "statement": format!("N = {n}"), "target": "foo", "cmd": proof}));
+    }
+    let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    std::fs::write(dir.0.join("proofs.jsonl"), text).unwrap();
+    let mut check = slean_tool(&toolchain, "slean");
+    check
+        .env("LEAN_PATH", &dir.0)
+        .args(["check", "proofs.jsonl"]);
+    let (said, beside, _) = printed(check, &dir.0);
+    let answers: Vec<Value> = said
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(answers.len(), lines.len(), "{beside}");
+    let wrong: Vec<_> = (answers.iter())
+        .filter(|a| json!(ok(a)) != a["id"][4])
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// A `slean check --stream`, which is given lines and gives answers as they come.
 struct Stream {
     child: std::process::Child,
