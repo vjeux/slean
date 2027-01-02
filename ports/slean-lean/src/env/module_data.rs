@@ -1015,7 +1015,7 @@ fn set_imported_entries_in(
         let d = ext_descrs
             .get(entry_idx)
             .expect("an index of the extensions");
-        let entries = e.snd().clone();
+        let entries = LArray::from_obj(e.snd().as_obj().clone_unread());
         // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
         // reading the module's entries later (`[init]`'s scan of every module) reads no object
         // mapped from the module's file; but one standing for a pack-held
@@ -1231,7 +1231,7 @@ fn set_imported_ir_entries_in(
                 let d = ext_descrs
                     .get(entry_idx)
                     .expect("an index of the extensions");
-                let entries = e.snd().clone();
+                let entries = LArray::from_obj(e.snd().as_obj().clone_unread());
                 let n = mods.len();
                 // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
                 // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized

@@ -35,6 +35,7 @@ use lean_types::lean::meta::tactic::generalize::GeneralizeArg;
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaM, TacticM, TermM};
 use lean_types::prelude::*;
+use slean_init::system::init::system::promise::result_d;
 
 static KIND_HOLE: LeanStatic<Name> = LeanStatic::new();
 static KIND_ELIM_TARGET: LeanStatic<Name> = LeanStatic::new();
@@ -2050,25 +2051,7 @@ fn go_with_info_snapshot() -> lean_types::lean::language::basic::Snapshot {
 }
 
 lean_obj::import! {
-    fn ea_task_map_core(f: lean_obj::Obj, t: lean_obj::Obj, prio: u32, sync: u8, keep_alive: u8) -> lean_obj::Obj = "lean_task_map_core";
-    fn ea_promise_result_opt(p: &lean_obj::Obj) -> lean_obj::Obj = "lean_io_promise_result_opt";
     fn ea_snapshot_task_get(t: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_SnapshotTask_get___redArg";
-}
-
-/// `promise.resultD default` (`IO.Promise.resultD`: the result task mapped with `getD`,
-/// synchronously).
-fn promise_result_d_obj(promise: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value;
-    // The mapping runs as a task, possibly on another thread: `dflt` is the closure's capture.
-    let f = lean_obj::closure::Closure::from_fn_with(vec![dflt], 1, |caps, mut args| {
-        let o = lean_types::Option::<lean_obj::Obj>::from_obj(args.remove(0));
-        match o.get() {
-            Some(v) => v.clone(),
-            None => caps[0].take(),
-        }
-    });
-    let t = ea_promise_result_opt(&promise);
-    ea_task_map_core(f.into_obj(), t, 0, 1, 0)
 }
 
 /// `ElimApp.evalAlts elimInfo alts optPreTac altStxs? mkInfo tacStx numEqs generalized toClear
@@ -2180,10 +2163,7 @@ fn eval_alts_go_with_info(
                 lean_types::Option::some(null_alts.clone()),
                 ReportingRange::skip(),
                 cancel_tk_q.clone(),
-                lean_types::Task::from_obj(promise_result_d_obj(
-                    finished.clone().into_obj(),
-                    finished_dflt.into_obj(),
-                )),
+                result_d(&finished, Value::from_obj(finished_dflt.into_obj())),
             );
             let raw = TacticParsedSnapshotInner::<TacticParsedSnapshot>::mk(
                 go_with_info_snapshot(),
@@ -2200,10 +2180,7 @@ fn eval_alts_go_with_info(
                         stx_q.clone(),
                         crate::elab::language::basic::default_reporting_range(&stx_q),
                         cancel_tk_q.clone(),
-                        lean_types::Task::from_obj(promise_result_d_obj(
-                            prom.clone().into_obj(),
-                            parsed_dflt.clone().into_obj(),
-                        )),
+                        result_d(prom, parsed_dflt.clone()),
                     )
                 })
                 .collect();

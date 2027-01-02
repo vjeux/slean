@@ -183,6 +183,7 @@ pub fn lean_string_utf8_get_bang(
 // slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
 // calls them by these names.
 
+#[abi]
 unsafe extern "C-unwind" {
     pub fn lean_string_from_utf8_unchecked(a: lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_validate_utf8(a: b_lean_obj_arg) -> u8;

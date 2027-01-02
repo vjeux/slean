@@ -56,7 +56,8 @@ pub struct Handed<'a> {
     pub max_rec_depth: &'a Nat,
     /// Whether info trees are kept.
     pub info_trees: bool,
-    pub linter_states: Option<Obj>,
+    /// What the stateful linters hand on, once they're through.
+    pub linter_states: Option<&'a lean_types::Task<LArray<Obj>>>,
 }
 
 pub fn handed(state: &CmdState) -> Handed<'_> {
@@ -96,7 +97,7 @@ pub fn handed(state: &CmdState) -> Handed<'_> {
         ],
         max_rec_depth,
         info_trees: enabled,
-        linter_states: prev_linter_states.get().map(|t| t.get().clone().into_obj()),
+        linter_states: prev_linter_states.get(),
     }
 }
 

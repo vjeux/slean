@@ -37,9 +37,9 @@ session is over (its number is nobody's then, so it goes to the door); that the 
 | `State.door` | `engines/slean-ir/src/interp/home.rs` `go_in` | `8f7a1f42` |
 | `State.names` | `engines/slean-ir/src/interp/home.rs` `context` | `a344700b` |
 | `State.evaluate`: in the one that's on | `engines/slean-ir/src/interp.rs` `is_home` | `3bd06db1` |
-| `State.evaluate`: in one of the same environment, or in none | `engines/slean-ir/src/interp.rs` `run_elsewhere` | `33159a99` |
+| `State.evaluate`: in one of the same environment, or in none | `engines/slean-ir/src/interp.rs` `run_elsewhere` | `e8091987` |
 | `State.evaluate`: with the closure's word | `engines/slean-ir/src/interp.rs` `Over::run` | `e8c5fb38` |
-| `State.evaluate`: in one of its own | `engines/slean-ir/src/interp.rs` `enter` | `1f8e05f9` |
+| `State.evaluate`: in one of its own | `engines/slean-ir/src/interp.rs` `enter` | `d30370fd` |
 | `State.evaluate`: where the interpreter stood for machine code | `engines/slean-ir/src/interp.rs` `Interp::runs_next` | `1d9410c2` |
 | `World.number`: none is given twice | `engines/slean-ir/src/interp.rs` `stub_env_id` | `de4df9ed` |
 -/

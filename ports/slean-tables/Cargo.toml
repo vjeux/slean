@@ -1,0 +1,23 @@
+[package]
+name = "slean-tables"
+description = "The table that an import makes of its copies of functions (spec 017 FR101)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+lean-obj = { path = "../../engines/lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-base = { path = "../../engines/slean-base" }
+slean-leanobj = { path = "../slean-leanobj" }
+slean-pages = { path = "../../engines/slean-pages" }
+slean-rt = { path = "../../engines/slean-rt" }
+slean-term = { path = "../../engines/slean-term" }
+
+[dev-dependencies]
+# Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
+slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }

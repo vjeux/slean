@@ -56,6 +56,7 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-frontend",
     "slean-ir-capi",
     "slean-meta-arena",
+    "slean-tables",
     "lean-glue",
 ];
 

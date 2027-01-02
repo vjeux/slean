@@ -427,6 +427,11 @@ impl Plain {
         })
     }
 
+    /// Whether `o` is data alone, with no function and nothing else that something has to stand for.
+    pub(crate) fn is_data(&mut self, o: &Obj) -> bool {
+        matches!(self.gone_through(o), Ok(None))
+    }
+
     /// What stands for `o`; `None` where it's plain itself.
     fn gone_through(&mut self, o: &Obj) -> Done<Option<Obj>> {
         enum Job {

@@ -14,6 +14,7 @@ use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
 use lean_types::monad::{CommandFamily, CommandM};
 use lean_types::prelude::*;
+use slean_init::system::init::system::promise::result_d;
 
 /// The state [`run_linters_async`] starts from, in what it changes of it: with this, a state after it is turned
 /// back ([`before_linters`]). (Names and numbers alone: [`slean_record::begin_linters`].)
@@ -22,19 +23,22 @@ pub(crate) struct LintersFrom {
     aux_decl_ngen: Shared<lean_types::lean::core_m::DeclNameGenerator>,
     next_macro_scope: Shared<Nat>,
     tasks: usize,
-    /// The code quality entries' tasks, and how many it adds.
-    entries: (usize, usize),
+    /// The code quality entries' tasks.
+    entries: usize,
+    /// How many of each it adds, and holes: one for the stateful linters, too, where there are any.
+    started: usize,
     messages: Shared<Nat>,
 }
 
 impl LintersFrom {
-    pub(crate) fn of(s: &State, entries: usize) -> LintersFrom {
+    pub(crate) fn of(s: &State, started: usize) -> LintersFrom {
         LintersFrom {
             ngen: Shared::new(s.ngen().clone()),
             aux_decl_ngen: Shared::new(s.aux_decl_n_gen().clone()),
             next_macro_scope: Shared::new(s.next_macro_scope().clone()),
             tasks: s.snapshot_tasks().len(),
-            entries: (s.code_quality_entry_tasks().len(), entries),
+            entries: s.code_quality_entry_tasks().len(),
+            started,
             messages: Shared::new(messages_in(s)),
         }
     }
@@ -51,12 +55,12 @@ fn messages_in(s: &State) -> Nat {
 
 /// spec 043 FR21: a command's last state `s` as it was when its linters were about to be started (`from`:
 /// [`slean_record::Linted::from`]): without their task, their code quality entries and the hole that stands for
-/// their info trees. `None` when the command left anything else after that.
+/// their info trees. (What the command before left for the stateful ones isn't in it: whoever runs them again has that.) `None` when the command left anything else after that.
 pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Option<State> {
     use slean_rt::containers::PersistentHashMapExt;
     use slean_rt::containers::persistent_array::PersistentArrayExt;
     let from = from.downcast_ref::<LintersFrom>()?;
-    let first = |v: Vec<_>, n: usize| (v.len() == n + 1).then(|| v[..n].to_vec());
+    let first = |v: Vec<_>, n: usize| (v.len() == n + from.started).then(|| v[..n].to_vec());
     let tasks = first(s.snapshot_tasks().iter().cloned().collect(), from.tasks)?;
     let info = s.info_state();
     let InfoTreeView::Context { i: ctx, t } = info.trees().get(0)?.view() else {
@@ -65,21 +69,21 @@ pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Op
     let InfoTreeView::Node { i, children } = t.view() else {
         return None;
     };
-    let last = PersistentArrayExt::size(children)
-        .to_small()?
-        .checked_sub(1)?;
-    let InfoTreeView::Hole { mvar_id } = children.get(last)?.view() else {
-        return None;
-    };
-    let tree = InfoTree::context(
-        ctx.clone(),
-        InfoTree::node(i.clone(), children.clone().pop()),
-    );
-    info.lazy_assignment().find(mvar_id)?;
-    let lazy = info.lazy_assignment().clone().erase(mvar_id);
-    let (before, added) = from.entries;
-    let entries = s.code_quality_entry_tasks();
-    if entries.len() != before + added || messages_in(s) != *from.messages.get() {
+    let (mut children, mut lazy) = (children.clone(), info.lazy_assignment().clone());
+    for _ in 0..from.started {
+        let last = PersistentArrayExt::size(&children)
+            .to_small()?
+            .checked_sub(1)?;
+        let hole = children.get(last)?.clone();
+        let InfoTreeView::Hole { mvar_id } = hole.view() else {
+            return None;
+        };
+        lazy.find(mvar_id)?;
+        (children, lazy) = (children.pop(), lazy.erase(mvar_id));
+    }
+    let tree = InfoTree::context(ctx.clone(), InfoTree::node(i.clone(), children));
+    let (before, entries) = (from.entries, s.code_quality_entry_tasks());
+    if entries.len() != before + from.started || messages_in(s) != *from.messages.get() {
         return None;
     }
     let entries = LArray::from_vec(entries.iter().take(before).cloned().collect());
@@ -99,6 +103,43 @@ pub fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)) -> Op
 pub fn hand_something_on(env: &LeanEnvironment) -> bool {
     let all = Registry::Stateful.visible::<StatefulLinterEntry>(env);
     !all.is_empty()
+}
+
+/// What all stateful linters of a command together are known as, which run as one: each can ask for what the others left.
+pub fn stateful() -> Name {
+    crate::elab::options::name_of(&["Lean", "Elab", "Command", "runStatefulLinters"])
+}
+
+/// What the linters of a command that runs in `env` were handed, or hand on, `all` by their places in this process, without those of other imports.
+pub fn handed_in(env: &LeanEnvironment, all: &LArray<Obj>) -> Option<Obj> {
+    let its = Registry::Stateful.visible::<StatefulLinterEntry>(env);
+    let its = its.iter().map(|(i, _)| all.get(*i).cloned());
+    Some(LArray::from_vec(its.collect::<Option<Vec<_>>>()?).into_obj())
+}
+
+/// [`handed_in`] undone: the others have what they begin with.
+pub fn to_be_handed(env: &LeanEnvironment, its: &Obj) -> Option<LArray<Obj>> {
+    let places = Registry::Stateful.visible::<StatefulLinterEntry>(env);
+    let its = LArray::<Obj>::from_obj(its.is_array().then(|| its.clone())?);
+    let all = (places.len() == its.len()).then(initial_linter_states)?;
+    let put = |all: LArray<Obj>, ((i, _), its): (&(usize, _), &Obj)| all.set(*i, its.clone());
+    Some(places.iter().zip(its.iter()).fold(all, put))
+}
+
+/// What the stateful linters of a command hand on that are still to run: the promise of that, and the task that the next command has of it.
+pub fn handed_later() -> (Promise<LArray<Obj>>, lean_types::Task<LArray<Obj>>) {
+    let promise = lean_types::externs::init::system::promise::new();
+    let task = result_d(&promise, initial_linter_states());
+    (promise, task)
+}
+
+/// What's known of a command's linters once they're started, for its stateful ones.
+#[derive(Default)]
+pub(crate) struct Started {
+    /// Whether they're recorded apart from the command.
+    pub apart: bool,
+    /// Whether they run in the commands' order, and these then, too, which wait for what they say.
+    pub in_order: bool,
 }
 
 /// Which linters of a command run, and after what (spec 043 FR39).
@@ -173,10 +214,7 @@ pub(crate) fn lints_as_a_task(
 }
 
 /// `then`, once `first` has ended as well.
-pub(crate) fn behind(
-    first: lean_types::Task<Obj>,
-    then: lean_types::Task<Obj>,
-) -> lean_types::Task<Obj> {
+pub fn behind(first: lean_types::Task<Obj>, then: lean_types::Task<Obj>) -> lean_types::Task<Obj> {
     let next = Closure::from_fn_with(vec![then.into_obj()], 2, |caps, _| caps[0].take());
     lean_types::externs::init::system::io::base_io_bind_task::<Obj, Obj>(
         first,

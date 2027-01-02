@@ -243,6 +243,8 @@ impl Since {
             Some(why) => Err(why),
             None => Ok(effects.changed),
         });
+        // (what these hand on is all that the ones below are handed)
+        self.changed.handed = effects.as_ref().is_ok_and(|changed| changed.handed);
         let (state, ended) = match effects {
             Ok(changed) if changed.is_nothing() => {
                 log(&format!("{label}{all} what they had left"));
@@ -675,9 +677,18 @@ fn splice(
     let conflict = |at: usize, r: &Recording, again: &HashSet<Read>| match r {
         _ if r.is_volatile() => Some("made a volatile read".into()),
         _ if r.reads.iter().any(|(read, _)| again.contains(read)) => {
-            Some("read a global reference that linters before it write again".into())
+            Some("read what linters before it write or hand on again".into())
         }
         _ => fast::conflict_of_part(r, changed, |read| is_noted(at, read)),
+    };
+    // (linters that run again go on with the numbers that they had)
+    let shows_numbers = |r: &Recording| {
+        let its = [
+            (Read::FreshIdBase, changed.numbers.fresh),
+            (Read::AuxNames, changed.numbers.aux),
+        ];
+        its.iter()
+            .any(|(of, moved)| *moved && r.reads.iter().any(|(read, _)| read == of))
     };
     let looked = rl::Looked {
         moved: changed.moved,
@@ -695,7 +706,7 @@ fn splice(
         // (these look at what it made then, with the numbers that it had, and go on from there)
         if let Some((l, why)) = &lint
             && (l.in_its_cells
-                || changed.numbers.fresh && l.rec.shows_a_number()
+                || shows_numbers(&l.rec)
                 || before_linters(&oc.state_after(at), &*l.from).is_none())
         {
             return Err(format!("{why}, its linters did"));
@@ -714,7 +725,16 @@ fn splice(
         }
         match changed_by_its_place(a, shift, &tree, spans[at], &printed) {
             Some(why) => Err(why.into()),
-            None => Ok(lint.map(|(l, _)| (rec.clone(), l.rec.global_writes()))),
+            // (none of its linters is handed what those above hand on again, which has to pass by it)
+            None if lint.is_none() && again.contains(&Read::LinterStates) => {
+                Err("hands on what linters before it do that run again".into())
+            }
+            None => Ok(lint.map(|(l, _)| {
+                let mut written = l.rec.global_writes();
+                let hands_on = |(read, _): &&(Read, _)| *read == Read::LinterStates;
+                written.extend(l.rec.reads.iter().find(hands_on).map(|(read, _)| *read));
+                (rec.clone(), written)
+            })),
         }
     };
     // Those whose linters run again, with their recordings, and the references these linters wrote: they
@@ -722,6 +742,7 @@ fn splice(
     let mut lint: HashMap<usize, Arc<Recording>> = HashMap::new();
     let written = a.since.as_ref().map(|since| since.written.clone());
     let mut again: HashSet<Read> = written.unwrap_or_default();
+    again.extend(changed.handed.then_some(Read::LinterStates));
     let (mut until, mut why) = (last, String::new());
     for at in j..last {
         match given_back(at, &again) {
@@ -902,7 +923,10 @@ fn splice(
             starts: [*starts.first()?, *starts.last()?],
             behind,
             changed: changed.clone(),
-            written: again.clone(),
+            written: {
+                let is_a_cell = |read: &&Read| **read != Read::LinterStates;
+                again.iter().filter(is_a_cell).copied().collect()
+            },
             states: [began, &would_leave].map(|s| Shared::new(s.clone())),
             ended: None,
         })
@@ -1003,9 +1027,16 @@ fn splice(
     }
     with_stash(|stash| stash.append(&mut given));
     let (count, linted) = (cmds.len(), relint.len());
+    // (where one hands something on, so does each below it, and all of these run again)
+    let mut handed = None;
     for (at, given, pos, before, rev_cmds) in relint {
         let pos = lean_types::init::prelude::PosRaw::mk(lean_obj::Nat::from_u64(pos));
+        let before = match handed.take() {
+            Some(its) => before.with_prev_linter_states(its),
+            None => before,
+        };
         let (cmd, state) = lint_again(cmds[at].clone(), given, pos, before, rev_cmds, ctx);
+        handed = Some(state.prev_linter_states().clone());
         cmds[at] = cmd;
         if at + 1 == count {
             cmd_state = state;

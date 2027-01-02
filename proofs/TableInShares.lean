@@ -56,8 +56,9 @@ file besides whether it's still what was read, and MomentsOfAnImport.lean says o
 | `Shares.does`: they're read again, and each by itself | `engines/slean-pack/src/lake_traces.rs` `read_again` | `5e8e7470` |
 | `Shares.get`: the record of an array whose entries wait | `ports/slean-lean/src/env/pack_read/by_place.rs` `deferred_at` | `b93249f8` |
 | the same: a thread asks again for what it has found, which stays as it is | `engines/slean-base/src/shares.rs` `Known::get` | `b0b71059` |
-| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `9e0fb824` |
-| the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `324b3176` |
+| `one_of_them_sees`: puts, then asks | `ports/slean-lean/src/env/pack_read.rs` `defer` | `811911bf` |
+| the same: puts | `ports/slean-lean/src/env/pack_read.rs` `record_all` | `20c28553` |
+| the same: puts | `ports/slean-lean/src/env/pack_read.rs` `Deferred::record` | `a716fdb0` |
 | `one_of_them_sees`, `a_pass_finds_what_stays`: goes through it | `ports/slean-lean/src/env/pack_read.rs` `waiting` | `fa791dcf` |
 | the same: once some wait | `ports/slean-lean/src/env/pack_read.rs` `build_all` | `6f09583f` |
 -/

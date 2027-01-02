@@ -390,7 +390,7 @@ impl Exprs<'_> {
 /// At how many references it's kept where their numbers begin.
 const REFS: usize = 16;
 
-/// A piece of values. Worked out are, words of 4 bytes: where its parts begin ([`Parts`]); four for every [`EVERY`]th row ([`Counted`]); the far numbers by kind,
+/// A piece of values. Worked out are, words of 4 bytes: where its parts begin ([`Parts`]); five for every [`EVERY`]th row ([`Counted`]); the far numbers by kind,
 /// those of the scalars two words each; and where the numbers of every [`REFS`]th reference begin.
 #[derive(Clone, Copy)]
 pub(super) struct Values<'a> {
@@ -413,16 +413,18 @@ struct Parts {
 
 const PARTS: usize = 6 + 9;
 
-/// How much the rows before one have: where their counts end, how many references, how many of those with a kind of their own, how many bytes of scalars.
+/// How much the rows before one have: where their counts end, how many references, how many of those with a kind of their own, how many bytes of scalars, and how many
+/// words their objects ([`value::object_words`]).
 #[derive(Clone, Copy, Default)]
 struct Counted {
     counts: usize,
     refs: usize,
     mixed: usize,
     scalars: usize,
+    objects: usize,
 }
 
-const COUNTED: usize = 4;
+const COUNTED: usize = 5;
 
 /// How a reference's number is said whose control byte is `control`: the number's highest four bits are in there, too.
 #[inline(always)]
@@ -484,6 +486,9 @@ impl Counted {
         if shape.how == value::MIXED {
             self.mixed += refs;
         }
+        let object = value::object_words(shape.kind, refs, scalars);
+        // (no error past what a number can say, where it stays: no front says so much, and who asks for a row alone has nothing to do for it)
+        self.objects = self.objects.saturating_add(object);
         Some((shape, refs, scalars))
     }
 }
@@ -513,8 +518,14 @@ impl<'a> Values<'a> {
         Some(4 * (end + b.len().div_ceil(REFS)))
     }
 
-    /// Goes through the piece `b` of `rows` rows. How many bytes it wrote to `to`; `None`: there's no such piece.
-    pub fn work(b: &[u8], rows: usize, shapes: &[ShapeRow], to: &mut [u8]) -> Option<usize> {
+    /// Goes through the piece `b` of `rows` rows, whose objects have `objects` words of 8 bytes. How many bytes it wrote to `to`; `None`: there's no such piece.
+    pub fn work(
+        b: &[u8],
+        rows: usize,
+        shapes: &[ShapeRow],
+        objects: usize,
+        to: &mut [u8],
+    ) -> Option<usize> {
         let mut its = Read::new(b);
         let (n, places) = Self::far(&mut its, rows)?;
         let mut next = PARTS + COUNTED * rows.div_ceil(EVERY);
@@ -535,12 +546,15 @@ impl<'a> Values<'a> {
         all.counts = its.at;
         for (i, &shape) in says.iter().enumerate() {
             if i % EVERY == 0 {
-                let words = [all.counts, all.refs, all.mixed, all.scalars];
+                let words = [all.counts, all.refs, all.mixed, all.scalars, all.objects];
                 (0..)
                     .zip(words)
                     .for_each(|(k, v)| set32(to, PARTS + COUNTED * (i / EVERY) + k, v as u32));
             }
             all.read(b, shape, shapes)?;
+        }
+        if all.objects != objects {
+            return None;
         }
         its.at = all.counts;
         its.bytes(all.mixed)?;
@@ -574,9 +588,9 @@ impl<'a> Values<'a> {
             .then_some(4 * (places + all.refs.div_ceil(REFS)))
     }
 
-    /// Row `i` of the piece, which is the table's row `id`: its kind and its tag, its references, and its scalars. `None` where it's none.
+    /// How much the rows before row `i` of the piece have.
     #[inline(always)]
-    pub fn row(&self, id: u32, i: usize) -> Option<([u8; 2], References<'a>, &'a [u8])> {
+    fn before(&self, i: usize) -> Option<Counted> {
         let (b, w) = (self.b, self.worked);
         let word = |k: usize| u32_at(w, k) as usize;
         let known = PARTS + COUNTED * (i / EVERY);
@@ -585,11 +599,45 @@ impl<'a> Values<'a> {
             refs: word(known + 1),
             mixed: word(known + 2),
             scalars: word(known + 3),
+            objects: word(known + 4),
         };
         let shapes = word(0);
         for k in i / EVERY * EVERY..i {
             all.read(b, b[shapes + k], self.shapes)?;
         }
+        Some(all)
+    }
+
+    /// How many words of 8 bytes the objects of the rows before row `i` have.
+    #[inline(always)]
+    pub fn begins(&self, i: usize) -> Option<usize> {
+        self.before(i).map(|all| all.objects)
+    }
+
+    /// Which of the piece's `rows` rows has the object that has word `word` of them all, and how many words those before it have.
+    pub fn holding(&self, word: usize, rows: usize) -> Option<(usize, usize)> {
+        let begins = |k: usize| u32_at(self.worked, PARTS + COUNTED * k + 4) as usize;
+        // (the first one begins with the word 0)
+        let from = super::read::partition(rows.div_ceil(EVERY), |k| begins(k) <= word) - 1;
+        let mut all = self.before(from * EVERY)?;
+        let shapes = u32_at(self.worked, 0) as usize;
+        for k in from * EVERY..rows.min((from + 1) * EVERY) {
+            let begins = all.objects;
+            all.read(self.b, self.b[shapes + k], self.shapes)?;
+            if all.objects > word {
+                return Some((k, begins));
+            }
+        }
+        None
+    }
+
+    /// Row `i` of the piece, which is the table's row `id`: its kind and its tag, its references, and its scalars. `None` where it's none.
+    #[inline(always)]
+    pub fn row(&self, id: u32, i: usize) -> Option<([u8; 2], References<'a>, &'a [u8])> {
+        let (b, w) = (self.b, self.worked);
+        let word = |k: usize| u32_at(w, k) as usize;
+        let mut all = self.before(i)?;
+        let shapes = word(0);
         let before = all;
         let (shape, n, scalars) = all.read(b, b[shapes + i], self.shapes)?;
         let from = word(3) + before.scalars;
@@ -645,6 +693,16 @@ impl<'a> References<'a> {
         u32_at(self.worked, k) as usize
     }
 
+    /// Whether one of them can be of the kind `kind`, by what the row's shape says.
+    pub(crate) fn may_be(&self, kind: u8) -> bool {
+        let of = |i: usize| self.shape.kinds[i / 2] >> (4 * (i % 2)) & 15;
+        match self.shape.how {
+            value::EACH => (0..self.n.min(value::KINDS)).any(|i| of(i) == kind),
+            value::ALL => self.n > 0 && of(0) == kind,
+            _ => true,
+        }
+    }
+
     /// Reference `i`. `None` where there's none, or nothing that a value refers to.
     #[inline(always)]
     pub(crate) fn get(&self, i: usize) -> Option<Ref> {
@@ -652,23 +710,36 @@ impl<'a> References<'a> {
             return None;
         }
         let (controls, width) = (self.word(2), self.word(4));
+        let mut at = self.number_at(i);
+        self.read(i, self.b[controls + self.first + i], &mut at, width)
+    }
+
+    /// Those from number `from` on, in their order; `from` is no more than there are.
+    #[inline(always)]
+    pub(crate) fn one_by_one_from(self, from: usize) -> impl Iterator<Item = Option<Ref>> + 'a {
+        let (controls, width) = (self.word(2) + self.first, self.word(4));
+        let mut at = match from {
+            from if from > 0 && from < self.n => self.number_at(from),
+            // (behind the last one nobody reads a number, and nothing need say where one would be)
+            _ => self.numbers,
+        };
+        let its = self.b[controls..controls + self.n].iter().enumerate();
+        let its = its.skip(from);
+        its.map(move |(i, &control)| self.read(i, control, &mut at, width))
+    }
+
+    /// Where the number of reference `i` begins, one that there is.
+    #[inline(always)]
+    fn number_at(&self, i: usize) -> usize {
+        let (controls, width) = (self.word(2), self.word(4));
         let k = self.first + i;
-        let at = match i < REFS {
+        match i < REFS {
             true => self.numbers + long(&self.b[controls + self.first..], i, width),
             false => {
                 let its = long(&self.b[controls + k / REFS * REFS..], k % REFS, width);
                 self.word(self.places + k / REFS) + its
             }
-        };
-        self.read(i, self.b[controls + k], &mut { at }, width)
-    }
-
-    /// All of them, in their order.
-    pub(crate) fn one_by_one(self) -> impl Iterator<Item = Option<Ref>> + 'a {
-        let (controls, width) = (self.word(2) + self.first, self.word(4));
-        let mut at = self.numbers;
-        let its = self.b[controls..controls + self.n].iter().enumerate();
-        its.map(move |(i, &control)| self.read(i, control, &mut at, width))
+        }
     }
 
     /// Reference `i`, whose control byte is `control`, and its number at `*at`, which is moved behind it.

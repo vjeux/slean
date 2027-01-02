@@ -338,12 +338,6 @@ pub fn nonlinear_panic(msg: &[u8]) -> ! {
 }
 
 fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
-    if crate::panics::is_unheard() {
-        // (what was computed by it says it to whoever computes it himself)
-        slean_base::step::spoils("a panic's message");
-        crate::panics::says();
-        return;
-    }
     if should_abort_on_panic() || EXIT_ON_PANIC.load(Ordering::Relaxed) {
         crate::reporting::before_the_end();
     }
@@ -452,7 +446,7 @@ unsafe fn push_back(todo: &mut *mut lean_object, v: *mut lean_object) {
 
 #[inline(always)]
 unsafe fn dec_todo(o: *mut lean_object, todo: &mut *mut lean_object) {
-    if lean_is_scalar(o) {
+    if lean_is_scalar(o) || slean_os::late::is_late(o.addr()) {
         return;
     }
     // SAFETY: O3: a field of a dead object is released by the rule of its count (plain, atomic, or
@@ -909,7 +903,7 @@ pub unsafe fn lean_mark_persistent_node(o: *mut lean_object) -> bool {
         let fields = lean_ctor_num_objs(o) as usize;
         if (0..fields).all(|i| {
             let c = *it.add(i);
-            lean_is_scalar(c) || !lean_has_rc(c)
+            lean_is_scalar(c) || slean_os::late::is_late(c.addr()) || !lean_has_rc(c)
         }) {
             lean_internal_set_rc(o, 0);
             return true;
@@ -1020,7 +1014,8 @@ unsafe fn mark_kept(
         // Marks `c`, if nobody has: whether there's something in it to go through. As in `lean_mark_mt` (spec 010 FR39), an object is marked when
         // it's pushed: so what many hold (an extension has the one empty array for each module that has nothing of it) is pushed once.
         let mut mark = |c: *mut lean_object| {
-            if lean_is_scalar(c) || apart(c) {
+            // (what nobody has read yet is never freed, nor is anything behind it)
+            if lean_is_scalar(c) || slean_os::late::is_late(c.addr()) || apart(c) {
                 return false;
             }
             if is_unshared(c) {
@@ -1162,7 +1157,11 @@ pub unsafe fn wait_for_tasks_in(o: *mut lean_object) {
         // SAFETY: O1: every object reached is live: `o` holds it, through objects and tasks no thread
         // changes, or `read` does; a thunk keeps its value as long as it lives.
         unsafe {
-            if lean_is_scalar(o) || !lean_has_rc(o) || !seen.insert(o as usize) {
+            // (a file's object that nobody has read yet has no task: it isn't read for that)
+            let is_none = |o: *mut lean_object| {
+                lean_is_scalar(o) || slean_os::late::is_late(o.addr()) || !lean_has_rc(o)
+            };
+            if is_none(o) || !seen.insert(o as usize) {
                 continue;
             }
             match lean_ptr_tag(o) {
@@ -1245,7 +1244,7 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
         let mut todo = Todo::new(o);
         while let Some(o) = todo.pop() {
             let visit = |c: *mut lean_object| {
-                if lean_is_scalar(c) || !is_unshared(c) {
+                if lean_is_scalar(c) || slean_os::late::is_late(c.addr()) || !is_unshared(c) {
                     return false;
                 }
                 mark(c);
@@ -1938,6 +1937,7 @@ pub fn lean_runtime_forget(o: Owned) {
 // slean-rt's `abi` feature), declared here for the runtime's own callers and for Rust code that
 // calls them by these names.
 
+#[abi]
 unsafe extern "C-unwind" {
     pub fn lean_array_mk(lst: lean_obj_arg) -> lean_obj_res;
     pub fn lean_array_to_list(a: lean_obj_arg) -> lean_obj_res;

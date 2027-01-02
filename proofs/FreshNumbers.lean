@@ -21,6 +21,10 @@ it does it. Or it takes one that was there before: an older command left it some
 generator that only counts on, or makes a child, keeps that object. So at the command's end one look at the prefix says whether what's left is what was given, however many others stood there meanwhile:
 what one of those gave while the command ran had the names of another command, whose numbers are no more this one's than those of an import.
 
+**What isn't made as a generator** can be taken for one: a program's own structure whose first two fields are a prefix and a number, or a pair, by unsafe code or since a function gets its fields from it. With the command's own prefix in it nobody could tell it from
+the command's own later. So who makes any other object with a prefix by which the command's names begin as its first field, or puts one there, counts as one that makes a generator anew. And a number that's only counted on from
+has to be read of a generator of the kind that's made of it. A name's number, too: an auxiliary declaration's name isn't known by its form, so who makes one by hand has the number shown.
+
 A program knows a name of its own by which of them it is (`Fin k`, the `k` made so far), so two of them are the same in one run where they are in the other. The name that
 the `a`th one gets where the numbers begin at `first` is `the first a`: any names, one of them for each `a`.
 
@@ -62,9 +66,13 @@ their limit, has asked for something that isn't here.
 | `shows`: a name's text | `ports/lean-types/src/names.rs` `numbers_show` | `a895189c` |
 | `looks`: the generator itself, whose number is there to be read | `engines/lean-obj/src/numbers.rs` `is_fresh` | `af2acca7` |
 | the same of the one that counts auxiliary declarations | `engines/lean-obj/src/numbers.rs` `is_auxiliary` | `095230d6` |
-| `looks`, and `name`: which of a generator's numbers code only counts on from; `own`: whether it makes a generator anew | `engines/slean-ir/src/numbers.rs` `Counts::of` | `93844962` |
+| `looks`, and `name`: which of a generator's numbers code only counts on from; `own`: whether it makes a generator anew | `engines/slean-ir/src/numbers.rs` `Counts::of` | `f83e91a2` |
 | `own`: one is made anew, with the prefix of the command's own names | `engines/slean-ir/src/numbers.rs` `made_anew` | `6c307975` |
 | the same: in its cell | `engines/slean-ir/src/numbers.rs` `set_anew` | `c627c80a` |
+| the same: what isn't made as a generator and gets a first field | `engines/slean-ir/src/numbers.rs` `like_one` | `ab8a5685` |
+| the same: with one of these prefixes | `engines/slean-ir/src/numbers.rs` `made_like_one` | `a6156486` |
+| `looks`: a number that's only counted on from, of something else than a generator of that kind | `engines/slean-ir/src/numbers.rs` `counts_on` | `1149bc23` |
+| the same: in compiled code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_on` | `01f71ff3` |
 | the same: and who does that stays a function of its own | `engines/slean-ir/src/numbers.rs` `makes_anew` | `d9c501cd` |
 | `own`: the command leaves another generator than it was given: what it's given | `ports/slean-lean/src/reuse/kept.rs` `Given::to` | `220f74e2` |
 | the same: what it leaves | `ports/slean-lean/src/reuse/kept.rs` `Given::look_at` | `0b51738b` |
@@ -80,14 +88,14 @@ their limit, has asked for something that isn't here.
 | the same: a word, in the interpreter | `engines/slean-ir/src/interp.rs` `Interp::tell_what_answers` | `2c8391f5` |
 | the same: a part of a map | `engines/slean-ir/src/interp.rs` `Interp::tell_look` | `5b83cfd7` |
 | the same: a word, in code compiled just in time | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_what_it_sees` | `afcb65c6` |
-| the same: a part of a map | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_look` | `cd4a7d94` |
+| the same: a part of a map | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_look` | `d2731c7d` |
 | `whichever`: a key is looked up | `engines/slean-ir/src/numbers.rs` `is_look` | `cae6ea1d` |
 | `whichever`: the others' order, wherever its own are | `engines/slean-rt/src/containers/phash_map.rs` `order_whatever_else` | `6dd4dab9` |
 | `Made.names`: in an extension's state | `ports/slean-lean/src/reuse/kept.rs` `look` | `4ebb704d` |
 | the same: in a constant | `ports/slean-lean/src/reuse/kept.rs` `look_at_declaration` | `dd0a4fd8` |
 | the same: in a scope | `ports/slean-lean/src/reuse/kept.rs` `look_at_scopes` | `07047c98` |
 | the same: in an option | `ports/slean-lean/src/reuse/kept.rs` `look_at_options` | `df2f9b9c` |
-| `Allowed`: what's asked before something is given back | `ports/slean-reuse/src/fast.rs` `conflicts` | `87c9f805` |
+| `Allowed`: what's asked before something is given back | `ports/slean-reuse/src/fast.rs` `conflicts` | `917b6938` |
 | `State.after`: the generators go on | `ports/slean-reuse/src/splice.rs` `Numbers::behind` | `c9fc222c` |
 | the same: they count alike before and now | `ports/slean-reuse/src/splice.rs` `Numbers::new` | `a62b7683` |
 -/

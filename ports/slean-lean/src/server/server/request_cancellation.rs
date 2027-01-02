@@ -5,19 +5,19 @@
 //!
 //! `RequestCancellation` is a structure without fields (`box(0)`).
 
-use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
 use crate::server::support;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
+use lean_types::List;
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::init::system::promise::Promise;
 use lean_types::lean::server::request_cancellation::{
     RequestCancellationToken, RequestCancellationTokenApi,
 };
-use lean_types::lean::server::server_task::ServerTask;
+use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
+use slean_init::system::init::system::promise::result_d;
 
 /// `Lean.Server.RequestCancellationToken.new` (BaseIO).
 #[lean_obj::lean_export("Lean.Server.RequestCancellationToken.new", world, boxed)]
@@ -56,21 +56,7 @@ pub fn request_cancellation_token_cancel_by_edit(tk: &RequestCancellationToken) 
 
 /// `promise.resultD ()`: `promise.result?.map (sync := true) (·.getD ())`.
 fn result_d_unit(p: &Promise<Obj>) -> ServerTask<Obj> {
-    let get_d =
-        crate::server::support::closure_fn(1, |a| match LOption::<Obj>::cast_ref(&a[0]).get() {
-            Some(x) => x.clone(),
-            None => Obj::boxed(0),
-        });
-    let t = lean_types::externs::init::system::promise::result_q(p);
-    ServerTask::from_obj(
-        task_map(
-            get_d.into_obj(),
-            lean_types::Task::from_obj(t.into_obj()),
-            PRIO_DEFAULT,
-            true,
-        )
-        .into_obj(),
-    )
+    ServerTask::mk(result_d(p, Obj::boxed(0)))
 }
 
 /// `Lean.Server.RequestCancellationToken.requestCancellationTask tk`.

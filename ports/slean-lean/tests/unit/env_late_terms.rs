@@ -480,6 +480,109 @@ fn child_compares_every_kind() {
     });
 }
 
+/// spec 017 FR72: where a process has native code, which reads objects without telling anybody, what the extensions of a module have is there for it from the import on and made at the first look: the names
+/// that the module has, and each extension's entries, as stock Lean's own file has them, each object with every word of its own. slean's own code asks the file for one entry of them and makes none, and gets the one
+/// that the array has. So it is in a library's file and in a module's own, and where the process's addresses are limited, so that all is made at once.
+#[test]
+fn what_extensions_have_is_leans_where_native_code_runs() {
+    let (Some(packed), Some(own)) = (Packed::new("native"), Packed::own("native-own")) else {
+        return;
+    };
+    for (packed, first, late) in [
+        (&packed, "", true),
+        (&own, "", true),
+        (&packed, "ulimit -v 40000000;", false),
+    ] {
+        let (code, said) = packed.run("child_reads_what_extensions_have", "", first);
+        let is_late = said.contains(&format!("late: {late}"));
+        assert!(code == Some(0) && is_late, "{:?} {first}: {said}", packed.0);
+    }
+}
+
+#[test]
+#[ignore = "what_extensions_have_is_leans_where_native_code_runs starts it"]
+fn child_reads_what_extensions_have() {
+    use slean_lean::env::pack_read::{deferred_entry, entries_len, has_name, is_deferred_marker};
+    with_stack(|| {
+        slean_os::late::in_sleans_own_program();
+        slean_base::natives::note_foreign_code();
+        let is_late = |o: &Obj| slean_os::late::is_late(o.addr());
+        let lib = slean_test_env::stock_lean().unwrap().join("lib/lean");
+        let (mut arrays, mut late, mut alone) = (0, 0, 0);
+        let mut same = std::collections::HashSet::new();
+        for (m, rel) in MODULES {
+            let ours = read_in(Path::new("."), m, false, usize::MAX);
+            let files = ["olean", "olean.server", "olean.private"]
+                .map(|end| lib.join(format!("{rel}.{end}")));
+            let files = files.iter().filter(|f| f.is_file()).map(|f| fp(f));
+            let files = LArray::from_vec(files.collect());
+            let theirs = slean_lean::env::module_data::read_module_data_parts(&files).unwrap();
+            assert_eq!(ours.len(), theirs.len());
+            for (ours, theirs) in ours.iter().zip(theirs.iter()) {
+                let (ours, theirs) = (ours.fst(), theirs.fst());
+                // (one after the other as an import does: an element that nobody has read is no object yet)
+                let places = |its: &Obj| LArray::<Obj>::cast_ref(its).len();
+                assert_eq!(ours.entries().len(), theirs.entries().len());
+                for (ours, theirs) in ours.entries().iter().zip(theirs.entries().iter()) {
+                    let (its, leans) = (ours.snd(), theirs.snd());
+                    // SAFETY: (`snd` borrows: nobody reads the array for that)
+                    let array = its.as_obj();
+                    arrays += usize::from(!leans.is_empty());
+                    if is_late(array) {
+                        late += 1;
+                        let made = slean_pages::made();
+                        assert!(!is_deferred_marker(its), "it's there for whoever reads it");
+                        assert_eq!(entries_len(its), leans.len());
+                        // (the first one that has a name, asked for by it)
+                        let names = leans.iter().filter(|e| {
+                            e.ctor().is_some_and(|c| {
+                                c.num_objs() > 1
+                                    && c.field(0).ctor().is_some_and(|n| n.scalar_size() == 8)
+                            })
+                        });
+                        for leans in names.take(3) {
+                            let name = lean_types::init::prelude::Name::cast_ref(
+                                leans.ctor().expect("a pair").field(0),
+                            );
+                            if let Some(Some(one)) = deferred_entry(its, name) {
+                                assert!(is_late(&one) && has_name(its, name));
+                                alone += 1;
+                                let found = || {
+                                    LArray::<Obj>::cast_ref(array)
+                                        .iter()
+                                        .any(|e| e.ptr_eq(&one))
+                                };
+                                assert_eq!(
+                                    slean_pages::made(),
+                                    made,
+                                    "one entry of {}",
+                                    ours.fst()
+                                );
+                                assert!(found(), "one entry of {}", ours.fst());
+                                break;
+                            }
+                        }
+                    }
+                    let differs = difference(array, leans.as_obj(), &mut same);
+                    assert_eq!(differs, None, "{m}, {}", ours.fst());
+                    assert_eq!(places(array), leans.len());
+                }
+                let names = [ours.const_names(), theirs.const_names()]
+                    .map(|its| its.as_obj().clone_unread());
+                assert_eq!(difference(&names[0], &names[1], &mut same), None, "{m}");
+            }
+        }
+        println!(
+            "late: {}, {late} of {arrays} arrays, {alone} entries alone",
+            late > 0
+        );
+        assert!(
+            late == 0 || late + 20 > arrays && alone > 20,
+            "{late}, {arrays}, {alone}"
+        );
+    });
+}
+
 /// spec 014 FR95: the kernel reads the terms of a constant that nobody has read yet by the rows of its file, a library's or a module's own: they come back from its store as stock
 /// Lean's, and no page is made for them. (Every kind of term: [`every_kind_of_term_is_leans`].)
 #[test]

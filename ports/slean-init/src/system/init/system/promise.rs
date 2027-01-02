@@ -35,6 +35,20 @@ pub fn result_bang(promise: &Promise<Obj>) -> lean_types::Task<Obj> {
     ))
 }
 
+/// `IO.Promise.resultD promise dflt` (`@[macro_inline]`): `promise.result?.map (sync := true) (·.getD dflt)`, its value,
+/// or `dflt` if the promise is dropped unresolved.
+pub fn result_d<T: lean_obj::Value>(promise: &Promise<T>, dflt: T) -> lean_types::Task<T> {
+    use lean_obj::Value as _;
+    use lean_types::prelude::*;
+    let get_d = lean_obj::closure::Closure::from_fn_with([dflt.into_obj()], 1, |dflt, mut args| {
+        let its = lean_types::Option::<Obj>::from_obj(args.remove(0));
+        its.get().cloned().unwrap_or_else(|| dflt[0].take())
+    });
+    let t = lean_types::externs::init::system::promise::result_q(promise);
+    let its = task_map_core(get_d.into_obj(), t.into_obj(), 0, true, false);
+    lean_types::Task::from_obj(its)
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

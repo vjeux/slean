@@ -673,14 +673,14 @@ impl Form {
     fn has_its_arrays(&self) -> Result<(), Error> {
         let bad = |what: &str| Err(Error::Directory(what.to_string()));
         let pieces = |t: Table| self.tables[t as usize].pieces();
-        for t in [Table::Str, Table::Levels] {
+        for t in [Table::Str, Table::Levels, Table::Value] {
             let begins = self.front.array(Array::Begins, t);
             let n = pieces(t);
             if begins.len() != if n == 0 { 0 } else { 4 * (n + 1) } {
-                return bad("where its texts and its lists of levels begin");
+                return bad("where its texts, its lists of levels and its values begin");
             }
             if (0..n).any(|i| u32_at(begins, i) > u32_at(begins, i + 1)) {
-                return bad("where its texts and its lists of levels begin");
+                return bad("where its texts, its lists of levels and its values begin");
             }
         }
         for t in [Table::ConstIndex, Table::CodeIndex] {
@@ -866,14 +866,14 @@ impl Form {
         };
         // (how much of all its rows' the front says that this piece has: where an object lies goes by that)
         let begins = self.front.array(Array::Begins, table);
-        let its = matches!(table, Table::Str | Table::Levels);
+        let its = matches!(table, Table::Str | Table::Levels | Table::Value);
         let its = its.then(|| u32_at(begins, at.ordinal + 1) - u32_at(begins, at.ordinal));
         let its = its.map(|n| n as usize);
         let place = 2 * at.piece + 1;
         let made = self.make(place, size.ok_or_else(damaged)?, |to| match table {
             Table::Name => name_rows::work(b, at.first, rows, to),
             Table::Expr => Exprs::work(b, rows, to),
-            Table::Value => Values::work(b, rows, &self.shapes, to),
+            Table::Value => Values::work(b, rows, &self.shapes, its?, to),
             Table::Str
             | Table::Nat
             | Table::MData
@@ -1081,6 +1081,47 @@ impl Form {
             table: SectionKind::Value,
             id: id.into(),
         })
+    }
+
+    /// How many words of 8 bytes the objects of the values before value `id` have, which may be the one after the last.
+    #[inline]
+    pub(crate) fn value_begins(&self, id: u32) -> Result<usize, Error> {
+        self.begins(Table::Value, id)
+    }
+
+    /// The value whose object has word `word` of those of all values, one behind the other, and how many words those before it have; `None` behind the last one.
+    pub(crate) fn value_at(&self, word: usize) -> Result<Option<(u32, usize)>, Error> {
+        let begins = self.front.array(Array::Begins, Table::Value);
+        let begins = |i: usize| u32_at(begins, i) as usize;
+        let table = &self.tables[Table::Value as usize];
+        let pieces = table.pieces();
+        if pieces == 0 || word >= begins(pieces) {
+            return Ok(None);
+        }
+        let bad = |id: u32| Error::Shape {
+            table: SectionKind::Value,
+            id: id.into(),
+        };
+        // (a made-up file can say that some lie before the first one)
+        let ordinal = partition(pieces, |i| begins(i) <= word).checked_sub(1);
+        let ordinal = ordinal.ok_or_else(|| bad(0))?;
+        let first = table.first_of(ordinal).ok_or_else(|| bad(0))?.first;
+        let (at, b, worked) = self.row(Table::Value, first)?;
+        let values = Values {
+            b,
+            worked,
+            shapes: &self.shapes,
+        };
+        let from = begins(ordinal);
+        let its = values.holding(word - from, at.rows);
+        let (k, its) = its.ok_or_else(|| bad(first))?;
+        // fits: a row of the piece
+        Ok(Some((first + k as u32, from + its)))
+    }
+
+    /// The kinds of the values that the file has.
+    pub(crate) fn value_kinds(&self) -> impl Iterator<Item = u8> {
+        self.shapes.iter().map(|shape| shape.kind)
     }
 
     pub(crate) fn level(&self, id: u32) -> Result<LevelView, Error> {
@@ -1472,10 +1513,21 @@ impl Form {
         if at.place == 0 {
             return Ok(before);
         }
-        let (_, _, worked) = self.row(table, id)?;
+        let (_, b, worked) = self.row(table, id)?;
         Ok(before
             + match table {
                 Table::Levels => lists::begins(worked, at.place),
+                Table::Value => {
+                    let values = Values {
+                        b,
+                        worked,
+                        shapes: &self.shapes,
+                    };
+                    values.begins(at.place).ok_or(Error::Shape {
+                        table: SectionKind::Value,
+                        id: id.into(),
+                    })?
+                }
                 _ => texts::begins(worked, at.place),
             })
     }
@@ -1601,7 +1653,7 @@ impl Form {
 const LEVEL_COLUMNS: usize = 3;
 
 /// The first of `n` for which `is` doesn't hold: it holds for all before that one.
-fn partition(n: usize, is: impl Fn(usize) -> bool) -> usize {
+pub(super) fn partition(n: usize, is: impl Fn(usize) -> bool) -> usize {
     let (mut from, mut to) = (0, n);
     while from < to {
         let mid = from + (to - from) / 2;

@@ -1696,9 +1696,12 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
         }
         None => Tokens::new(),
     };
+    let sig = syn::parse_quote!(unsafe extern "C" fn #sym(#(#decl),*) -> #ret);
+    let (named, beside) = crate::of_the_runtime(&sig);
     Ok(quote! {
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn #sym(#(#decl),*) -> #ret {
+        #beside
+        #named
+        pub #sig {
             // SAFETY: the arguments are what the C declaration says: owned or borrowed objects
             // (lean.h's lean_obj_arg / b_lean_obj_arg) and scalars.
             #body

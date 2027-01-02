@@ -448,7 +448,7 @@ pub fn with_new_mctx_depth<C: ArenaCtx, T>(
     };
     chk.ctx.enter_mctx_depth();
     let r = k(chk);
-    chk.ctx.leave_mctx_depth();
+    C::leave_mctx_depth(chk);
     let m = chk.ctx.mctx_mut();
     m.rollback(cp);
     (m.postponed, m.waiting_lost) = postponed;
@@ -1686,6 +1686,24 @@ impl MCtx {
         self.lmvars.push(d);
     }
 
+    /// Forgets what code of Lean's declared in a `withNewMCtxDepth` that ends ([`MCtx::add_decl`], [`MCtx::add_level_decl`]):
+    /// a term that names one of these from now on names one that nobody declares, as in Lean, whose context is the one of
+    /// before.
+    pub fn forget_declared(&mut self, mvars: &[ExprId], levels: &[LevelId]) {
+        if mvars.is_empty() && levels.is_empty() {
+            return;
+        }
+        for m in mvars {
+            self.by_term.remove(m);
+            self.delayed.remove(m);
+        }
+        for l in levels {
+            self.by_level.remove(l);
+        }
+        self.assign_gen += 1;
+        self.side_gen += 1;
+    }
+
     /// `LocalContext.isSubPrefixOf a b except`: the free variables of `a` but those of `except`
     /// are a subsequence of `b`'s, in order.
     pub fn lctx_sub_prefix(a: &[u32], b: &[u32], except: &[u32]) -> bool {
@@ -2617,7 +2635,11 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `withNewMCtxDepth` ends: where the engine runs code of Lean's, its host puts the metavariable
     /// context that code shares back too, as it was at [`ArenaCtx::enter_mctx_depth`].
-    fn leave_mctx_depth(&mut self) {}
+    fn leave_mctx_depth(_chk: &mut Checker<'_, Self>)
+    where
+        Self: Sized,
+    {
+    }
 
     /// Runs `k` in the local context `lctx`, with its local instances (`withLCtx`): the one new
     /// metavariables get, whose home declares the foreign variables.

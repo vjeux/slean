@@ -387,8 +387,12 @@ impl Jit {
                         Some((_, native::At::Inline(f))) => {
                             return Ok(Callee::Inline { f, decl });
                         }
-                        // Exported by the runtime.
-                        Some((_, native::At::Here(_))) => {}
+                        // The runtime's, or one that Lean's library exports: no more than the module's C asks for that.
+                        Some((_, native::At::Here(_))) => {
+                            if !crate::abi::is_asked_for_apart(sym) {
+                                self.may_ask_for(f)?;
+                            }
+                        }
                         // A static-inline function of `lean.h` without an inline lowering in `ops`: the boxed wrapper
                         // Lean's libraries compiled for the extern, else (Lake's own) the linker's to bind.
                         None => {
@@ -412,7 +416,8 @@ impl Jit {
                     }
                     let how = self.convention(&decl, true);
                     self.means(sym, false);
-                    let func = self.declare_import(sym, how.sig())?;
+                    let sym = self.asked_for(sym);
+                    let func = self.declare_import(&sym, how.sig())?;
                     return Ok(Callee::Direct { func, decl, how });
                 }
                 _ => {

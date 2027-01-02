@@ -429,11 +429,13 @@ mod tests {
 // slean-rt's `abi` feature), declared here for lean.h's inline arithmetic (lean_data.rs) and for
 // Rust code that calls them by these names.
 
+#[abi]
 unsafe extern "C-unwind" {
     /// `Literal.natHash` of a big number (Lean v4.37; lean.h's `lean_nat_hash`).
     pub fn lean_nat_big_hash(a: b_lean_obj_arg) -> u64;
 }
 
+#[abi]
 unsafe extern "C-unwind" {
     pub fn lean_big_usize_to_nat(n: usize) -> lean_obj_res;
     pub fn lean_big_uint64_to_nat(n: u64) -> lean_obj_res;

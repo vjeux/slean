@@ -381,6 +381,16 @@ fn run() -> i32 {
     if slean_base::log("region-stats").is_some() {
         slean_rt::ending::at_exit(write_region_stats);
     }
+    // spec 017 FR83: and of what wasn't made with the constants that it asked for.
+    if slean_base::log("env-loader").is_some() {
+        slean_rt::ending::at_exit(|| {
+            slean_base::logln!(
+                "env-loader",
+                "made when somebody read it, of imported constants' types and values: {} KiB",
+                slean_pages::made() >> 10
+            );
+        });
+    }
     // spec 031 FR124: the language server's watchdog defers Lean's frontend until it is needed.
     #[cfg(feature = "slean-runtime")]
     if deferred_init::is_watchdog(&args) {

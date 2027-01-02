@@ -159,6 +159,45 @@ fn each_name_of_official_leans_libraries_has_an_answer() {
     assert!(after[0] == before[0] && after[2] == 0, "{said}");
 }
 
+/// spec 010 FR25: each function of `lean.h`, and each that compiled code calls besides, has a name of slean's own in the library and in the static runtime. What's under the other one is for C code: none has what the compiler asks
+/// for, whatever a program defines. (The ones without it are what Lean's own library defines: the constructors of `IO.Error`, and four constants of `Lean.Runtime`.)
+#[test]
+fn a_function_of_the_runtime_has_a_name_of_its_own() {
+    let Some(root) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let lib = root.join("lib/lean");
+    let header = include_str!("../../slean-ir/data/c_functions.txt");
+    let of_the_header: BTreeSet<&str> = header
+        .lines()
+        .filter_map(|l| l.split_once(' ').map(|(name, _)| name))
+        .collect();
+    let is_leans = |name: &str| {
+        name.starts_with("lean_mk_io_error_")
+            || name.starts_with("lean_get_max_ctor_")
+            || ["lean_mk_io_user_error", "lean_get_usize_size"].contains(&name)
+    };
+    for (file, dynamic) in [("libleanshared.so", true), ("libslean_rt_static.a", false)] {
+        let mut nm = Command::new("nm");
+        nm.args(dynamic.then_some("-D")).arg("--defined-only");
+        let said = nm.arg(lib.join(file)).output().expect("nm");
+        let said = String::from_utf8(said.stdout).unwrap();
+        let names: BTreeSet<&str> = (said.lines())
+            .filter_map(|l| l.split_whitespace().last())
+            .collect();
+        let own = |name: &str| format!("{name}$slean");
+        let there = of_the_header.iter().filter(|name| names.contains(*name));
+        let (apart, without): (Vec<&str>, Vec<&str>) =
+            there.partition(|name| names.contains(&*own(name)));
+        assert!(apart.len() > 500, "{file}: {} have one", apart.len());
+        let without: Vec<&str> = without.into_iter().filter(|name| !is_leans(name)).collect();
+        assert_eq!(without, Vec::<&str>::new(), "{file}");
+        for name in ["lean_add_heartbeats", "lean_initialize_runtime_module"] {
+            assert!(names.contains(&*own(name)), "{file}: {name}");
+        }
+    }
+}
+
 /// spec 035 FR10: a program that an older slean linked can have constants in its shim which this library wouldn't compute: up to 1.22.0
 /// those of `Init` and `Std`, and up to 1.24.0 some of `Lean`'s. So it doesn't start, and says which name the library lacks: that by which
 /// such a shim tells of itself. Here a program that does so runs with a library that has the name, as the one had that it was linked with,

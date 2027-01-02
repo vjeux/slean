@@ -430,13 +430,80 @@ fn makes_a_generator(c: &crate::types::CtorInfo) -> bool {
     matches!(c.size, 2 | 3) && known().generators.contains(&*c.name)
 }
 
+/// The kinds of generators, a bit for each ([`Counts::on`]): that of fresh names, and that of auxiliary declarations'.
+const OF_FRESH: u8 = 1;
+const OF_AUXILIARY: u8 = 2;
+/// Of a number of which nothing is made.
+const ANY_KIND: u8 = 7;
+
+/// The kind whose objects have so many fields.
+fn kind(fields: u32) -> u8 {
+    match fields {
+        2 => OF_FRESH,
+        3 => OF_AUXILIARY,
+        _ => 0,
+    }
+}
+
+/// The headers that the objects of generators of these `kinds` have.
+pub(crate) fn headers_of(kinds: u8) -> impl Iterator<Item = u32> {
+    let its = FORMS.iter().filter(|form| form.of == Of::Generator);
+    its.map(|form| form.header)
+        .filter(move |header| kind(header >> 16 & 0xff) & kinds != 0)
+}
+
+/// Code reads a number, or those above it, of the object `o`, only counts on from there, and makes what's right for a generator of one of these `kinds` ([`Counts::on`]). Where `o` is none of them, the number shows.
+///
+/// # Safety
+/// `o` is a live constructor's object.
+pub(crate) unsafe fn counts_on(o: Obj, kinds: u8) {
+    // SAFETY: the caller's word.
+    let header = unsafe { field_reads::header_at(o) };
+    if kinds != 0 && headers_of(kinds).all(|its| its != header) {
+        counts_on_otherwise();
+    }
+}
+
+/// The same, where it's none of them. Which number that is nobody knows: a generator's of the other kind, or any at all.
+#[cold]
+pub(crate) extern "C-unwind" fn counts_on_otherwise() {
+    slean_base::numbers::shows();
+    slean_base::numbers::auxiliary_shows();
+}
+
+/// The first field, which could be a prefix, if code makes an object of `c` and `ys` there that isn't made as a generator ([`made_like_one`]).
+pub(crate) fn like_one<'a>(c: &crate::types::CtorInfo, ys: &'a [Arg]) -> Option<&'a Arg> {
+    let prefix = ys.first().filter(|y| y.var().is_some());
+    prefix.filter(|_| c.size >= 2 && !makes_a_generator(c))
+}
+
+/// The header's second half of a name that's made of another one and a word, or a number.
+pub(crate) const NAMES: [u32; 2] = [
+    constructor_header_rest(1, 2, 8 + 8 * 2 + 8),
+    constructor_header_rest(2, 2, 8 + 8 * 2 + 8),
+];
+
+/// Code makes such an object, a pair or a program's own structure, with `prefix` as its first field, or puts that into the first field of one in its cell. Whoever takes it for a generator, by unsafe code or field by field, has one that goes on
+/// from any number, which it may also get later, and nobody could tell it from the command's own, whose prefix it has. So where that's the prefix of the command's names it counts as a generator that's made anew ([`made_anew`]).
+pub(crate) extern "C-unwind" fn made_like_one(prefix: Obj) {
+    // (a name that isn't the anonymous one)
+    // SAFETY: a live object.
+    let header = (!abi::lean_is_scalar(prefix)).then(|| unsafe { field_reads::header_at(prefix) });
+    if header.is_some_and(|header| NAMES.contains(&header)) {
+        made_anew(prefix);
+    }
+}
+
 /// What a function's code does with the numbers of generators.
 #[derive(Default)]
 pub(crate) struct Counts {
     /// The variables with a generator's number, or with the list of those above it, that the code only counts on from: it adds something to the number, puts either back into its place beside the same
     /// generator's prefix, makes a name of that prefix and the number, and counts who holds it. What comes of that is as far from where the command began as it was, and the name has the number in it.
     /// (Any other use sees the number.)
-    pub on: FxSet<VarId>,
+    ///
+    /// Each with the kinds of generators that it may be read of for that ([`headers_of`]), or 0 where nothing is made of it: nobody knows an auxiliary declaration's name by its form, so a number that goes into a name has
+    /// to be a generator's of fresh ones.
+    pub on: FxMap<VarId, u8>,
     /// Whether it makes a generator of anything else: with a number that it has from elsewhere, or under another prefix.
     pub anew: bool,
 }
@@ -486,7 +553,7 @@ impl Counts {
         if !is_known {
             let anew = instrs().any(|i| matches!(i, Instr::Vdecl(_, _, e) if made(e)));
             return Counts {
-                on: FxSet::default(),
+                on: FxMap::default(),
                 anew,
             };
         }
@@ -548,9 +615,9 @@ impl Counts {
             its.extend(more);
         }
         let prefix_of = |y: &Arg, g: VarId| y.var().and_then(part) == Some((0, g));
-        // (the variables that `x` only goes on into, or `None` where the code does something else with it)
-        let goes_into = |x: VarId, (k, g): (u32, VarId)| -> Option<Vec<VarId>> {
-            let mut into = Vec::new();
+        // (the variables that `x` only goes on into, and the kinds of generators that it may be of by what's made of it; or `None` where the code does something else with it)
+        let goes_into = |x: VarId, (k, g): (u32, VarId)| -> Option<(Vec<VarId>, u8)> {
+            let (mut into, mut kinds) = (Vec::new(), ANY_KIND);
             let is_x = |y: &Arg| y.var() == Some(x);
             for i in instrs() {
                 let mut uses = false;
@@ -563,6 +630,7 @@ impl Counts {
                     Instr::Set(cell, at, _) => *at == k && *cell != x && is(&same, *cell) == g,
                     Instr::Vdecl(_, _, Expr::Ctor(c, ys) | Expr::Reuse(_, c, _, ys)) => {
                         let mut others = (0..).zip(ys).filter(|(at, _)| *at != k);
+                        kinds &= kind(c.size);
                         makes_a_generator(c)
                             && ys.first().is_some_and(|p| prefix_of(p, g))
                             && others.all(|(_, y)| !is_x(y))
@@ -570,6 +638,7 @@ impl Counts {
                     }
                     Instr::Vdecl(y, _, e) => match e {
                         Expr::Fap(f, ys) if **f == known().names_one => {
+                            kinds &= OF_FRESH;
                             k == 1
                                 && matches!(&ys[..], [p, n] if prefix_of(p, g) && is_x(n) && !is_x(p))
                         }
@@ -599,7 +668,7 @@ impl Counts {
                     }
                 }
             }
-            Some(into)
+            Some((into, kinds))
         };
         // (one whose prefix is changed in its cell makes other names from there on)
         let renamed: FxSet<VarId> = instrs()
@@ -608,7 +677,7 @@ impl Counts {
                 _ => None,
             })
             .collect();
-        let used: Vec<(VarId, Option<Vec<VarId>>)> = its
+        let mut used: Vec<(VarId, Option<(Vec<VarId>, u8)>)> = its
             .iter()
             .map(|(x, of)| {
                 let into = (!renamed.contains(&of.1)).then(|| goes_into(*x, *of));
@@ -616,14 +685,27 @@ impl Counts {
             })
             .collect();
         loop {
-            let fine = |into: &Option<Vec<VarId>>| {
-                (into.as_ref()).is_some_and(|into| into.iter().all(|y| its.contains_key(y)))
+            // (what's made of a sum is made of the number that something was added to)
+            let kinds_of: FxMap<VarId, u8> = (used.iter())
+                .filter_map(|(x, into)| Some((*x, into.as_ref()?.1)))
+                .collect();
+            let mut is_as_it_was = true;
+            for (into, kinds) in used.iter_mut().filter_map(|(_, into)| into.as_mut()) {
+                let of = into.iter().filter_map(|y| kinds_of.get(y));
+                let less = of.fold(*kinds, |a, b| a & b);
+                is_as_it_was &= less == *kinds;
+                *kinds = less;
+            }
+            let fine = |into: &Option<(Vec<VarId>, u8)>| {
+                (into.as_ref()).is_some_and(|(into, kinds)| {
+                    *kinds != 0 && into.iter().all(|y| its.contains_key(y))
+                })
             };
             let not: Vec<VarId> = (used.iter())
                 .filter(|(x, into)| its.contains_key(x) && !fine(into))
                 .map(|(x, _)| *x)
                 .collect();
-            if not.is_empty() {
+            if not.is_empty() && is_as_it_was {
                 break;
             }
             for x in not {
@@ -648,8 +730,12 @@ impl Counts {
             }
             _ => false,
         });
+        let on = used.into_iter().filter_map(|(x, into)| {
+            let (_, kinds) = into.filter(|_| its.contains_key(&x))?;
+            Some((x, if kinds == ANY_KIND { 0 } else { kinds }))
+        });
         Counts {
-            on: its.into_keys().collect(),
+            on: on.collect(),
             anew,
         }
     }
@@ -987,7 +1073,7 @@ mod tests {
             instrs,
             term: Terminal::Ret(Arg::Var(x)),
         });
-        let mut on: Vec<VarId> = counts.on.into_iter().collect();
+        let mut on: Vec<VarId> = counts.on.into_keys().collect();
         on.sort_unstable();
         (on, counts.anew)
     }
@@ -1057,6 +1143,45 @@ mod tests {
         );
     }
 
+    /// spec 043 FR38: a number that goes into a name has to be a generator's of fresh ones, whose names are known by their form; one that goes into a generator has to be of one of its kind; and the sum's are the number's. What
+    /// isn't made as a generator can be one by its first two fields.
+    #[test]
+    fn each_kind_of_generator_has_its_own_numbers() {
+        let kinds = |more: Vec<Instr>, x: VarId| {
+            let instrs = [vec![reads(2, 0, 1), reads(3, 1, 1)], more].concat();
+            let term = Terminal::Ret(Arg::Var(x));
+            Counts::of(&FnBody { instrs, term }).on.get(&3).copied()
+        };
+        let sum = || call(5, "Nat.add", &[3, 9]);
+        let name = || call(4, NAMED, &[2, 3]);
+        let parents = || reads(7, 2, 1);
+        assert_eq!(
+            kinds(vec![sum(), makes(6, FRESH, &[2, 5])], 6),
+            Some(OF_FRESH)
+        );
+        let auxiliary = || vec![parents(), sum(), makes(6, AUXILIARY, &[2, 5, 7])];
+        assert_eq!(kinds(auxiliary(), 6), Some(OF_AUXILIARY));
+        assert_eq!(kinds(vec![name()], 4), Some(OF_FRESH));
+        // (a name by hand of an auxiliary one's: no kind is both)
+        assert_eq!(kinds([vec![name()], auxiliary()].concat(), 6), None);
+        let header = |of: u8| headers_of(of).collect::<Vec<u32>>();
+        assert_eq!(header(OF_FRESH), [constructor_header_rest(0, 2, 24)]);
+        assert_eq!(header(OF_AUXILIARY), [constructor_header_rest(0, 3, 32)]);
+        let info = |name: &str, cidx, size, ssize| crate::types::CtorInfo {
+            name: Name::from_dotted(name),
+            cidx,
+            size,
+            usize: 0,
+            ssize,
+        };
+        let ys = [Arg::Var(2), Arg::Var(3), Arg::Var(4)];
+        let is = |c, n: usize| like_one(&c, &ys[..n]).is_some();
+        assert!(is(info("Mine.mk", 0, 2, 0), 2) && is(info("Prod.mk", 0, 2, 0), 2));
+        assert!(is(info("Mine.mk", 0, 3, 8), 3) && is(info("List.cons", 1, 2, 0), 2));
+        assert!(!is(info(FRESH, 0, 2, 0), 2) && !is(info(AUXILIARY, 0, 3, 0), 3));
+        assert!(!is(info("Some.mk", 1, 1, 0), 1));
+    }
+
     /// The same where it's changed in its cell, if nobody else holds that, as Lean's compiler has it: `block_1 (x_7)` gets the cell or nothing, and puts the number into it or makes another one.
     #[test]
     fn a_number_is_counted_on_from_in_its_cell_too() {
@@ -1108,7 +1233,7 @@ mod tests {
                 term: case(jump(vec![Arg::Var(cell)]), jump(vec![Arg::Erased])),
             };
             let counts = Counts::of(&body);
-            (counts.on.contains(&3), counts.anew)
+            (counts.on.contains_key(&3), counts.anew)
         };
         assert_eq!(of(1, 1, 5), (true, false));
         // another object's cell, the prefix's place, and a number from elsewhere
