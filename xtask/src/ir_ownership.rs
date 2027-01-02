@@ -86,8 +86,8 @@ const BUGS: [(&str, &str, &str); 10] = [
 /// `Substring.Raw.splitOn`'s, and the one that writes a `Lean.Omega.LinearCombo`, which calls `Nat.reprFast`.)
 const REFUSED: [(&str, [usize; 9]); 3] = [
     ("lib", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
-    // (loops: with larger callees' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's.)
-    ("exe", [0, 0, 0, 12, 0, 1, 0, 0, 0]),
+    // (loops: with others' code in them more functions have cells to unpack. 20 are, where 16 were, and one more isn't, since it calls what isn't C's. With imports' code in them one more isn't, since it applies a closure.)
+    ("exe", [0, 0, 0, 13, 0, 1, 0, 0, 0]),
     ("told", [0, 0, 0, 0, 0, 1, 0, 0, 0]),
 ];
 
@@ -185,7 +185,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 21;
+const THEOREMS: usize = 22;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -486,9 +486,10 @@ fn functions_as_expected(path: &str, t: Result<Tied, String>) -> Result<String, 
 const INLINED: [usize; 2] = [4_500, 10_000];
 
 /// The kinds of damage that both versions of the check of inlining accept in some function, since the code does the same with it: an
-/// argument whose parameter the callee doesn't use, the type of a result that is returned at once, and a variable that has another
+/// argument whose parameter the callee doesn't use, or that the callee hands on and the caller leaves out itself, the type of a result that is returned at once, and a variable that has another
 /// one's number where that isn't read. One of another kind is something new to look at.
-const HARMLESS: [&str; 6] = [
+const HARMLESS: [&str; 7] = [
+    "in the callee, a closure with an argument erased",
     "in the callee, a variable given another's number",
     "in the old code, a call with an argument erased",
     "in the old code, a call with another type",

@@ -6,10 +6,11 @@ def says : Linter where
   name := `says
   run := fun stx => do
     if stx.getKind == ``Parser.Command.declaration then logInfoAt stx m!"seen: {stx[1][1][0].getId}"
+-- (It doesn't say which number: linters run beside one another, so either theorem can be the first.)
 def counts : IO.Ref Nat → Linter := fun r => { name := `counts, run := fun stx => do
     if stx.getKind == ``Parser.Command.declaration then
-      let n ← r.modifyGet fun n => (n + 1, n + 1)
-      logInfoAt stx m!"number {n}" }
+      r.modify (· + 1)
+      logInfoAt stx m!"counted" }
 initialize number : IO.Ref Nat ← IO.mkRef 0
 elab "adds" : command => addLinter says
 elab "adds_one_that_counts" : command => addLinter (counts number)

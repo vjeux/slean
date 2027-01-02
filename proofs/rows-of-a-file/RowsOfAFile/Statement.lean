@@ -14,7 +14,6 @@ write them and those that read them stand in this package as Lean functions, eac
 3. `each_constant_has_its_module`: whoever asks whose a constant is gets the module that has it, and on which level.
 4. `any_bytes_do_no_harm`: whatever the bytes of a file are, opening it and asking it for any row gives an error, or a row whose parts in its own table come before it (so nobody who goes from a row to its parts goes on for ever) and of which, if it's an expression, each other number is that of a row that there is: never a
    panic, and never anything else. `found_calm`, `hashed_calm`: nor does looking for a hash panic, or for some. `valueRow_ok`: nor does asking for a value's references from any of them on, also from behind the last one, as whoever makes a part of its object does: they're the same ones then (`refsOn_is`).
-   `refMayBe_is`: and whoever asks first whether a value can have one of some kind, and is told no, misses none.
 5. `parts_say_all`: where the heads of a module's official files are taken, the module's row says nothing that these don't: its imports, its extra names and the module system as its first one, and each constant and each entry an official file of that level has. So whoever checks a module by its official files checks all
    that an import of it goes by.
 6. `packed_comes_back`: what either way to pack gives is unpacked to what it was given, in the one room where its own bytes lie at the end; `packed_is_long_enough`: it's no shorter than a 255th, which the reader asks for before it makes room; `unpacked_ok`: and whatever is unpacked, nothing is written past the room.
@@ -159,11 +158,10 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `valueHolding`, `holdingLoop` | `engines/slean-pack/src/form/rows.rs` `Values::holding` | `00d82198` |
 | `valueRow` | `engines/slean-pack/src/form/rows.rs` `Values::row` | `d31edf20` |
 | `Words.get` in `refFar` | `engines/slean-pack/src/form/rows.rs` `References::word` | `46cb590e` |
-| `refMayBe` | `engines/slean-pack/src/form/rows.rs` `References::may_be` | `728e4f5a` |
 | `refNumber` | `engines/slean-pack/src/form/rows.rs` `References::number_at` | `f324d293` |
 | `refGet` | `engines/slean-pack/src/form/rows.rs` `References::get` | `eb7f9db9` |
 | `refsOn`, `refsFrom`; `refsAll`: from the first one on (`refsOn_zero`) | `engines/slean-pack/src/form/rows.rs` `References::one_by_one_from` | `cc0769d1` |
-| the same, with `earlierAll`: what `each_row_is_read` says of a value's references | `engines/slean-pack/src/raw.rs` `ValueView::fields_from` | `d8d95c47` |
+| the same, with `earlierAll`: what `each_row_is_read` says of a value's references | `engines/slean-pack/src/raw.rs` `ValueView::fields_from` | `5ffd48bb` |
 | `earlierAll` | `engines/slean-pack/src/raw.rs` `ValueView::earlier` | `122ef35e` |
 | `refRead`, `refKind`, `refOf` | `engines/slean-pack/src/form/rows.rs` `References::read` | `820e5290` |
 | `nameSize`, `nameWork`, `nameAt` | `engines/slean-pack/src/form/rows.rs` `names` | `ecd7e341` |
@@ -483,7 +481,9 @@ modules of Lean's library, as files of their own and as a library. And the model
 | the same: the value's own object | `engines/slean-pack/src/adapter.rs` `Back::put` | `46495a72` |
 | `PartIs`: an official file's `ModuleData` | `engines/slean-pack/src/adapter.rs` `Back::part_object` | `c7fb6201` |
 | the same: which files there are, each made alone | `engines/slean-pack/src/adapter.rs` `files_of` | `8ac62a5a` |
-| `PartIs`, for an import: an extension's pair is one of a name and an array, and nothing else | `engines/slean-pack/src/adapter.rs` `each_list` | `f5ae9f86` |
+| `PartIs`, for an import: an extension's pair is one of a name and an array, and nothing else | `engines/slean-pack/src/adapter.rs` `EntryList::of` | `80354c5b` |
+| the same, of each pair of a part | `engines/slean-pack/src/adapter.rs` `each_list` | `db6be5e7` |
+| the same: a pair that another part of the module has, too, is the one that was read there | `engines/slean-pack/src/adapter.rs` `EntryLists::of_part` | `e5768e67` |
 | `NameIs` | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `LevelIs` | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
 | `ExprIs` | `engines/slean-term/src/objects.rs` `expr` | `24098633` |
@@ -557,7 +557,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | the same | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6a5e4147` |
 | `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `04f4e90f` |
 | `PartIs`: an extension's entries, where an import leaves them for later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `9d094bca` |
-| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `9ad23379` |
+| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `f4fba4d7` |
 | `PartIs`: the `ModuleData`, with the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `efb47cea` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `natObj` | `engines/lean-obj/src/num.rs` `Nat::imported` | `188f8568` |
@@ -646,7 +646,6 @@ namespace RowsOfAFile
 #print axioms values_are_read
 #print axioms valueRow_ok
 #print axioms refsOn_is
-#print axioms refMayBe_is
 #print axioms texts_are_read
 #print axioms lists_are_read
 #print axioms levels_are_read

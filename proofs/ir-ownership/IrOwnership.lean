@@ -837,8 +837,9 @@ def run (fn : Fn) : Nat → List Join → List Instr → Term → M Unit
       match e with
       | .fap f _ => modifyThe Log fun l => { l with sameReturn := f :: l.sameReturn }
       | _ => unsupported "a closure returns for a function that returns in registers"
-    -- a known number only matters where a block branches on it, a flag
-    setVar x (if ty == "u8" then v else match v with | .imm _ => .imm none | v => v)
+    -- a known number only matters where a block branches on it: a flag, or a constructor that has nothing in it
+    let named := ty == "u8" || match e with | .ctor .. => true | _ => false
+    setVar x (if named then v else match v with | .imm _ => .imm none | v => v)
     run fn fuel joins rest t
   | .jdecl j ps b :: rest =>
     let js := (j, []) :: joins.map fun k => (k.j, k.free)

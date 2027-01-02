@@ -202,7 +202,7 @@ pub fn initializer_prefix(package: Option<&str>, phases: Phases) -> String {
 }
 
 /// slean's own name for the runtime's function `name` (spec 010 FR25). What slean compiles calls it by this one: C code that it's linked with can have a function of Lean's name, and none has one of this by
-/// accident. Nor can anything be exported under it (`Lean.isValidCppName`).
+/// accident. Nor is anything exported under it by accident: the attribute refuses such a name (`Lean.isValidCppName`), and only a program that sets one past it has it.
 pub fn of_sleans_own(name: &str) -> String {
     format!("{name}$slean")
 }

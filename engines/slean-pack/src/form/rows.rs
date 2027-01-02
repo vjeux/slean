@@ -693,16 +693,6 @@ impl<'a> References<'a> {
         u32_at(self.worked, k) as usize
     }
 
-    /// Whether one of them can be of the kind `kind`, by what the row's shape says.
-    pub(crate) fn may_be(&self, kind: u8) -> bool {
-        let of = |i: usize| self.shape.kinds[i / 2] >> (4 * (i % 2)) & 15;
-        match self.shape.how {
-            value::EACH => (0..self.n.min(value::KINDS)).any(|i| of(i) == kind),
-            value::ALL => self.n > 0 && of(0) == kind,
-            _ => true,
-        }
-    }
-
     /// Reference `i`. `None` where there's none, or nothing that a value refers to.
     #[inline(always)]
     pub(crate) fn get(&self, i: usize) -> Option<Ref> {

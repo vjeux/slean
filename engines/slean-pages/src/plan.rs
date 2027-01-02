@@ -169,10 +169,11 @@ impl<'p> Plan<'p> {
         Ok(self.start(Seg::Values) + values.begins(id)?)
     }
 
-    /// Where string `id` lies.
-    pub(crate) fn string(&self, id: u32) -> Result<usize, Error> {
+    /// Where string `id` lies, up to the NUL behind it.
+    pub(crate) fn string(&self, id: u32) -> Result<Range<usize>, Error> {
         let text = self.strings.range(id as usize)?;
-        Ok(self.start(Seg::Strs) + string_at(id as usize, text.start))
+        let at = self.start(Seg::Strs) + string_at(id as usize, text.start);
+        Ok(at..at + STR + text.len() + 1)
     }
 
     /// The strings that have bytes in `from..to` of their stretch.

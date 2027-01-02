@@ -38,11 +38,6 @@ elab "count_up" : command => do
   let some r := box.getState (← getEnv) | throwError "no box"
   r.modify (· + 1)
   logInfo m!"count {← r.get}"
-
-/-- All that was linted, once the linters of the commands before are done. -/
-elab "total" : command => do
-  IO.sleep 500
-  logInfo m!"linted in all {(← linted.get).foldl (fun s _ n => s + n) 0}"
 -- lsp-edits: first version
 import Linted
 -- spec 043 FR21: a linter's message shows how often it ran on a declaration, another speaks of a declaration the first

@@ -9,11 +9,11 @@ package names_of_the_runtime
 
 target hidden.o pkg : FilePath := do
   let src ← inputTextFile <| pkg.dir / "c.c"
-  buildO (pkg.buildDir / "hidden.o") src #[] #["-fPIC", "-DHIDDEN"] "cc"
+  buildLeanO (pkg.buildDir / "hidden.o") src #[] #["-fPIC", "-DHIDDEN"]
 
 target shown.o pkg : FilePath := do
   let src ← inputTextFile <| pkg.dir / "c.c"
-  buildO (pkg.buildDir / "shown.o") src #[] #["-fPIC"] "cc"
+  buildLeanO (pkg.buildDir / "shown.o") src #[] #["-fPIC"]
 
 @[default_target]
 lean_lib Others where

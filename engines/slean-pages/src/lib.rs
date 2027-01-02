@@ -2,8 +2,8 @@
 //! reads hardly any of them, and they were most of the objects that it made.
 //!
 //! **What it is.** Each of a pack's terms has an address from the moment the pack has a [`Region`]: it follows from the row's
-//! number ([`plan`]). At first nobody can read there. The processor stops whoever does, the process's signal handler asks
-//! [`read`], which makes the page's objects from the pack's rows ([`make`]) and lets everybody read them, and the read goes
+//! number ([`plan`]). At first nobody can read there. The processor stops whoever does, the process's handler for that (a signal's, or
+//! on Windows an exception's) asks [`read`], which makes the page's objects from the pack's rows ([`make`]) and lets everybody read them, and the read goes
 //! on. What's there then are objects as in a module's file: their count is 0, nobody writes or frees them.
 //!
 //! **Why that's right:** `proofs/PagesMadeWhenRead.lean`, for any number of threads in any order. What the proof asks of the
@@ -18,37 +18,23 @@
 //! **Where it isn't done,** everything is made at the import: [`Region::open`] says why.
 
 mod by_row;
-#[cfg(target_os = "linux")]
 mod cuts;
-#[cfg(target_os = "linux")]
 mod known;
 mod left;
-#[cfg(target_os = "linux")]
 mod make;
-#[cfg(target_os = "linux")]
 mod memory;
 mod opened;
-#[cfg(target_os = "linux")]
 mod plan;
-#[cfg(target_os = "linux")]
 mod region;
-#[cfg(target_os = "linux")]
 mod same;
-#[cfg(target_os = "linux")]
 mod words;
-#[cfg(all(target_os = "linux", feature = "testing"))]
-pub use memory::with_pages_of;
-#[cfg(target_os = "linux")]
-pub use region::{Region, made, same};
 
 pub use by_row::{ByRow, Hashes, Place};
 pub use left::{Asked, left_for_later, with_their_constants};
+#[cfg(feature = "testing")]
+pub use memory::with_pages_of;
 pub use opened::{says_when, the_one_of};
-
-#[cfg(not(target_os = "linux"))]
-mod elsewhere;
-#[cfg(not(target_os = "linux"))]
-pub use elsewhere::{Region, made, same};
+pub use region::{Region, made, same};
 
 /// The objects that a region's terms refer to and that aren't in it, made before it is, never freed: the numbers from 2^64 on
 /// and the maps of metadata, by their rows. They refer to nothing in the region.

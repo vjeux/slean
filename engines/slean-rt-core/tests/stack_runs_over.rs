@@ -3,6 +3,7 @@
 
 mod frame_stubs;
 
+use slean_os::late;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
@@ -11,6 +12,76 @@ const WHICH: &str = "SLEAN_TEST_RUNS_OVER";
 
 /// The lowest address that a recursion may come to.
 static LOWEST: AtomicUsize = AtomicUsize::new(0);
+
+/// What's made in the late memory in the test below: its first bytes, each a 7, once somebody reads one.
+static LATE: std::sync::OnceLock<late::Bytes> = std::sync::OnceLock::new();
+
+fn makes(_: usize) -> late::Answer {
+    let (its, sevens) = (LATE.get().unwrap(), vec![7; late::least()]);
+    match its.write(0, &sevens) && its.let_read(0, sevens.len()) {
+        true => late::Answer::Ready,
+        false => late::Answer::Ends("the test", "there's no memory for it"),
+    }
+}
+
+/// What's at `at`, read where `left` bytes of the stack are left, whose lowest address is `low`.
+#[inline(never)]
+fn read_down_there(low: usize, left: usize, at: usize) -> u8 {
+    let some = std::hint::black_box([0u8; 64]);
+    if slean_os::stack_pointer() < low + left {
+        // SAFETY: an address in the late memory, whose bytes are made for whoever reads there.
+        return unsafe { std::ptr::with_exposed_provenance::<u8>(at).read_volatile() };
+    }
+    std::hint::black_box(read_down_there(low, left, at)) + some[3]
+}
+
+/// spec 017 FR83: whoever reads what isn't there yet finds it there, however little is left of his stack: a signal's handler has a stack of its own. On Windows it runs on the thread's: where it has no room
+/// there any more the stack has run over, and the program says so, with nothing left half done.
+#[test]
+fn what_is_read_at_a_stacks_end_is_there_or_the_stack_has_run_over() {
+    if let Some(left) = std::env::var_os(WHICH) {
+        let left: usize = left.to_str().unwrap().parse().unwrap();
+        slean_rt_core::stack_overflow::initialize_stack_overflow();
+        let room = late::room().expect("addresses");
+        let (bytes, mut parts) = late::Bytes::of(room);
+        assert!(bytes.has_room(&mut parts, 0..late::least()) && LATE.set(bytes).is_ok());
+        late::made_by(late::Maker {
+            read: makes,
+            all_now: || (),
+        });
+        let reads = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || {
+                let _signal_stack = slean_os::SignalStack::new();
+                let (low, _) = slean_os::stack().expect("its stack");
+                read_down_there(low, left, room.at)
+            });
+        println!("read: {}", reads.unwrap().join().unwrap());
+        return;
+    }
+    // (the third is what code of Lean's leaves free, which looks at how much there is)
+    let margin = slean_base::stack::MARGIN;
+    for (left, is_there) in [
+        (500_000, true),
+        (160_000, true),
+        (margin, true),
+        (90_000, cfg!(unix)),
+    ] {
+        let mut program = Command::new(std::env::current_exe().unwrap());
+        let test = "what_is_read_at_a_stacks_end_is_there_or_the_stack_has_run_over";
+        program.args(["--exact", test, "--nocapture"]);
+        let out = program.env(WHICH, left.to_string()).output();
+        let out = out.expect("it starts");
+        let (said, err) = (
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr).replace('\r', ""),
+        );
+        assert_eq!(out.status.success(), is_there, "{left}: {said}{err}");
+        assert_eq!(said.contains("read: 7"), is_there, "{left}: {said}{err}");
+        let words = "\nStack overflow detected. Aborting.\n";
+        assert_eq!(err == words, !is_there, "{left}: {err}");
+    }
+}
 
 /// It never ends. (The compiler isn't told.)
 #[inline(never)]

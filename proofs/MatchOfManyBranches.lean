@@ -13,6 +13,9 @@ Two things are kept beside it. A matcher's value with its `dite`s unfolded is wo
 and the levels go in as it's used: that's the same as the other way round (`unfolded_once`, `alternatives_once`). And where the levels
 are metavariables without a value, no two the same, the matcher's type is worked out once and has the levels put in (`type_once`).
 
+And `Meta` opens a variable for each alternative, whose names slean takes without making one: whoever looks at them later, which is where the
+`match` is stuck, gets the same ones, and the next name is the same (`names_alone`).
+
 ## The model
 
 A term has levels of any kind `L` and, for what else a node has, `X`. `g : L → L` is what becomes of a level when levels go in; `max`
@@ -37,8 +40,8 @@ is made for it. slean stops where the application isn't wide any more, or after 
 
 | here | in the code | as read |
 |---|---|---|
-| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `d3128d13` |
-| `At.Goes.take` | `ports/slean-meta-arena/src/unmade.rs` `Machine::take` | `63ed47d0` |
+| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `35896ec9` |
+| `At.Goes.take` | `ports/slean-meta-arena/src/unmade.rs` `Machine::take` | `bfcf9880` |
 | `At.Goes.make`, `Part.of` of what's made | `ports/slean-meta-arena/src/unmade.rs` `Machine::make` | `ab730e14` |
 | `σ[i]?` | `ports/slean-meta-arena/src/unmade.rs` `Machine::lookup` | `40db60a0` |
 | `Part.made` | `ports/slean-meta-arena/src/unmade.rs` `Machine::fill` | `0f050a8e` |
@@ -61,6 +64,11 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `Tm.Plain`, `Lvl.Plain` | `ports/slean-meta-arena/src/infer.rs` `has_plain_levels` | `92a00195` |
 | `type_once` | `ports/slean-meta-arena/src/infer.rs` `type_at_levels` | `49bf77a0` |
 | `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `ac97ccff` |
+| `named` | `ports/slean-meta-arena/src/synth.rs` `names_of_a_telescope` | `209747b9` |
+| `Tm.quick` | `ports/slean-meta-arena/src/synth.rs` `is_class_quick` | `41af01a0` |
+| `opened`, made later | `ports/slean-meta-arena/src/infer.rs` `Alternatives::made` | `72f3169a` |
+| `telescope` | `ports/slean-meta-arena/src/assign.rs` `forall_bounded_telescope` | `fda3ba0c` |
+| `names_alone`: the one or the other | `ports/slean-meta-arena/src/infer.rs` `matcher_alternatives` | `3ebbb835` |
 | `no_two`, and that they're names | `ports/slean-meta-arena/src/infer.rs` `at_new_levels` | `23832056` |
 -/
 
@@ -537,7 +545,134 @@ theorem type_once {T : Type → Type} {N M : Type} [DecidableEq N] [DecidableEq 
     simp only [Prog.run, this]
     exact ih _
 
+/-! ## The alternatives' variables -/
+
+/-- What the environment and the metavariables' values say of a constant, of a variable or a metavariable, and of one that's the head of an application: `some c`, it's the class `c` or none; `none`, it has to be
+reduced. -/
+structure Says (X : Type) where
+  const : X → Option (Option X)
+  leaf : X → Option (Option X)
+  head : X → Option (Option X)
+
+/-- `isClassQuick?` of an application, by its head. -/
+def Tm.ofHead (q : Says X) : Tm L X → Option (Option X)
+  | app f _ => f.ofHead q
+  | const x _ => q.const x
+  | lam _ _ _ => none
+  | leaf x => q.head x
+  | bvar _ | sort _ | all _ _ _ | letE _ _ _ _ | mdata _ _ | proj _ _ => some none
+
+/-- `isClassQuick?`: the class that a type is, where that's said without reducing it. -/
+def Tm.quick (q : Says X) : Tm L X → Option (Option X)
+  | bvar _ | sort _ | lam _ _ _ => some none
+  | leaf x => q.leaf x
+  | const x _ => q.const x
+  | app f _ => f.ofHead q
+  | all _ _ b => b.quick q
+  | mdata _ e => e.quick q
+  | letE _ _ _ _ | proj _ _ => none
+
+/-- A variable that's opened: its name's number, its binder's name, and its type. -/
+structure Var (L X : Type) where
+  name : Nat
+  binder : X
+  type : Tm L X
+
+/-- The first `n` binders of a type opened, with the names from `next` on. `free i` is the variable with the name `i`, and `σ` are those before, the last one first. -/
+def opened (free : Nat → X) : Nat → Nat → List (Tm L X) → Tm L X → List (Var L X)
+  | n + 1, next, σ, .all x d b => ⟨next, x, d.fill σ 0⟩ :: opened free n (next + 1) (.leaf (free next) :: σ) b
+  | _, _, _, _ => []
+
+/-- `forallBoundedTelescope`: the variables, and the generator's next name after it has asked of each one's type whether it's a class. `expensive` names are taken where that has to be reduced (`isClassExpensive?`). -/
+def telescope (free : Nat → X) (q : Says X) (expensive : Tm L X → Nat) (n first : Nat) (t : Tm L X) : List (Var L X) × Nat :=
+  let xs := opened free n first [] t
+  (xs, first + xs.length + (xs.map fun x => if x.type.quick q = none then expensive x.type else 0).sum)
+
+/-- slean's way: it goes through the binders, and looks at their types as they stand. -/
+def named (q : Says X) : Nat → Tm L X → Bool
+  | 0, _ => true
+  | n + 1, .all _ d b => (d.quick q).isSome && named q n b
+  | _, _ => false
+
+/-- Free variables say nothing: they're no class, and have no value. -/
+def Silent (q : Says X) (σ : List (Tm L X)) : Prop := ∀ s ∈ σ, ∃ x, s = .leaf x ∧ q.leaf x = some none ∧ q.head x = some none
+
+theorem ofHead_fill (q : Says X) {σ : List (Tm L X)} (silent : Silent q σ) (t : Tm L X) (k : Nat) :
+    (t.fill σ k).ofHead q = t.ofHead q := by
+  induction t generalizing k with
+  | bvar i =>
+    simp only [Tm.fill]
+    split
+    · rfl
+    · cases h : σ[i - k]? with
+      | none => rfl
+      | some s =>
+        obtain ⟨x, rfl, _, hx⟩ := silent s (List.mem_of_getElem? h)
+        simpa [Tm.ofHead] using hx
+  | app f a hf _ => simpa [Tm.fill, Tm.ofHead] using hf k
+  | _ => rfl
+
+/-- A type says the same with variables in the places of its loose ones. -/
+theorem quick_fill (q : Says X) {σ : List (Tm L X)} (silent : Silent q σ) (t : Tm L X) (k : Nat) :
+    (t.fill σ k).quick q = t.quick q := by
+  induction t generalizing k with
+  | bvar i =>
+    simp only [Tm.fill]
+    split
+    · rfl
+    · cases h : σ[i - k]? with
+      | none => rfl
+      | some s =>
+        obtain ⟨x, rfl, hx, _⟩ := silent s (List.mem_of_getElem? h)
+        simpa [Tm.quick] using hx
+  | app f a _ _ => simpa [Tm.fill, Tm.quick] using ofHead_fill q silent f k
+  | all x d b _ hb => simpa [Tm.fill, Tm.quick] using hb (k + 1)
+  | mdata x e he => simpa [Tm.fill, Tm.quick] using he k
+  | _ => rfl
+
+theorem named_opened {free : Nat → X} {q : Says X} (vars : ∀ i, q.leaf (free i) = some none ∧ q.head (free i) = some none) {n : Nat}
+    {t : Tm L X} (h : named q n t = true) (next : Nat) {σ : List (Tm L X)} (silent : Silent q σ) :
+    (opened free n next σ t).length = n ∧ ∀ x ∈ opened free n next σ t, x.type.quick q ≠ none := by
+  induction n generalizing t next σ with
+  | zero => simp [opened]
+  | succ n ih =>
+    cases t with
+    | all x d b =>
+      simp only [named, Bool.and_eq_true] at h
+      have silent' : Silent q (.leaf (free next) :: σ) := by
+        intro s hs
+        rcases List.mem_cons.1 hs with rfl | hs
+        · exact ⟨free next, rfl, vars next⟩
+        · exact silent s hs
+      obtain ⟨hlen, hall⟩ := ih h.2 (next + 1) silent'
+      refine ⟨by simp [opened, hlen], fun y hy => ?_⟩
+      rcases List.mem_cons.1 hy with rfl | hy
+      · simp only [quick_fill q silent d 0]
+        intro hn; rw [hn] at h; simp at h
+      · exact hall y hy
+    | _ => simp [named] at h
+
+theorem sum_none {A : Type} {f : A → Nat} {l : List A} (h : ∀ a ∈ l, f a = 0) : (l.map f).sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.map_cons, List.sum_cons, h a (List.mem_cons_self ..), ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
+
+/-- **Theorem 5.** Where the binders are all there and each one's type says at once whether it's a class, the telescope takes as many names as it has variables, and no more; and the variables are those that somebody makes later of
+the type and the first name. -/
+theorem names_alone {free : Nat → X} {q : Says X} (vars : ∀ i, q.leaf (free i) = some none ∧ q.head (free i) = some none)
+    (expensive : Tm L X → Nat) {n : Nat} {t : Tm L X} (h : named q n t = true) (first : Nat) :
+    telescope free q expensive n first t = (opened free n first [] t, first + n) := by
+  obtain ⟨hlen, hall⟩ := named_opened vars h first (σ := []) (by intro s hs; cases hs)
+  have : ((opened free n first [] t).map fun x => if x.type.quick q = none then expensive x.type else 0).sum = 0 :=
+    sum_none fun x hx => by simp [hall x hx]
+  simp only [telescope, this, hlen, Nat.add_zero]
+
 /-! ## Controls: what the conditions are for -/
+
+/-- **Control 3.** Where a type has to be reduced to say whether it's a class, the telescope takes more names than it has variables. -/
+theorem why_at_once : ∃ (q : Says Nat) (t : Tm Nat Nat), named q 1 t = false ∧ (telescope id q (fun _ => 1) 1 7 t).2 ≠ 7 + 1 :=
+  ⟨⟨fun _ => none, fun _ => some none, fun _ => some none⟩, .all 0 (.const 5 []) (.leaf 0), by decide, by decide⟩
 
 /-- **Control 1.** With a value in which the universe parameters stand in a sum, the levels one after the other can be others than those
 at once: Lean makes a sum simpler, and by what it sees of it. (Here it drops the first side where that's the parameter 0.) -/
@@ -578,6 +713,8 @@ example : ∃ (rules : Rules Nat Nat) (s : At Nat Nat), rules.Closed ∧ rules 7
 #print axioms unfolded_once
 #print axioms alternatives_once
 #print axioms type_once
+#print axioms names_alone
+#print axioms why_at_once
 #print axioms why_plain
 #print axioms why_no_two
 

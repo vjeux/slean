@@ -10,6 +10,13 @@ theorem wrongLeans : Hidden.raised 12 = "" := by native_decide
 theorem rightLeans : Hidden.raised 12 = "¹²" := by native_decide
 theorem wrongSort : Hidden.sorted 9 = 0 := by native_decide
 theorem rightSort : Hidden.sorted 9 = 9 := by native_decide
+theorem wrongSine : (Hidden.sine 1 == 1554) = true := by native_decide
+theorem rightSine : (Hidden.sine 1 == Float.sin 1 * 2) = true := by native_decide
+theorem wrongFailed : Hidden.failed "no" = "other!" := by native_decide
+theorem rightFailed : Hidden.failed "no" = "no!" := by native_decide
+theorem wrongSquared : Hidden.squared 4 = 779 := by native_decide
+theorem contradictionOfSquared : False := absurd wrongSquared (by decide +kernel)
+theorem rightSquared : Hidden.squared 4 = 104 := by native_decide
 #print axioms wrongClosure
 #print axioms contradiction
 #print axioms rightClosure
@@ -19,3 +26,10 @@ theorem rightSort : Hidden.sorted 9 = 9 := by native_decide
 #print axioms rightLeans
 #print axioms wrongSort
 #print axioms rightSort
+#print axioms wrongSine
+#print axioms rightSine
+#print axioms wrongFailed
+#print axioms rightFailed
+#print axioms wrongSquared
+#print axioms contradictionOfSquared
+#print axioms rightSquared

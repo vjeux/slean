@@ -103,13 +103,6 @@ impl Grows {
     }
 }
 
-/// `len` bytes of new memory, zeros, few of which are ever written, far from each other. It's never given back.
-fn new_memory(len: usize) -> Option<usize> {
-    let at = pages::new(len)?;
-    pages::is_sparse(at, len);
-    Some(at)
-}
-
 impl Memory {
     /// The process's one, made now if it isn't there. `None` where the system gives no room, or a limit of the user's is in the way.
     pub(crate) fn of_the_process() -> Option<&'static Memory> {
@@ -135,7 +128,9 @@ impl Memory {
         let tables = Grows::new(room.len / 2)?;
         // (and no region is shorter than a page)
         let slots = Grows::new(room.len / 2 / page * size_of::<Slot>())?;
-        let words = new_memory(room.len / page)?;
+        let words = pages::new(room.len / page)?;
+        // (few of them are ever written, far from each other)
+        pages::is_sparse(words, room.len / page);
         // SAFETY: new memory, zeros, a byte for each page; from here on only atomic operations change it.
         let words =
             unsafe { core::slice::from_raw_parts(words as *const AtomicU8, room.len / page) };
@@ -304,14 +299,19 @@ const LOOKS: usize = 1_200_000;
 
 /// The rooms in which pages are made. One is there from the start, so that whoever has an address gets its page.
 pub(crate) struct Rooms {
-    rooms: [Kept; MOST],
-    /// How many numbers there's room for beside the pages.
+    rooms: Box<[Kept]>,
+    /// For how many numbers a room has addresses beside the pages.
     beside: usize,
 }
+
+/// How many of them can be written at first: for where the texts and the numbers are that the objects of [`AT_ONCE`] bytes refer to, and for nearly all terms.
+const NUMBERS: usize = AT_ONCE / size_of::<u32>();
 
 struct Kept {
     /// Where it is: 0 where there's none yet.
     at: AtomicUsize,
+    /// How many numbers can be written there ([`Room::grows`]).
+    numbers: AtomicUsize,
     /// Whose it is: the number of the process of the thread that has it, or 0. (A process that forks has its rooms as they were,
     /// and none of the threads that had them.)
     whose: AtomicU32,
@@ -319,20 +319,32 @@ struct Kept {
 
 impl Rooms {
     fn new(beside: usize) -> Option<Rooms> {
-        let none = || Kept {
+        let none = |_| Kept {
             at: AtomicUsize::new(0),
+            numbers: AtomicUsize::new(NUMBERS),
             whose: AtomicU32::new(0),
         };
         let rooms = Rooms {
-            rooms: core::array::from_fn(|_| none()),
+            rooms: (0..MOST).map(none).collect(),
             beside,
         };
         rooms.rooms[0].at.store(rooms.made()?, Release);
         Some(rooms)
     }
 
+    /// Addresses for all of it, and what can be written at first. (A system may count what somebody could write, whether he does or not: of a large library's numbers that's gigabytes for each room.)
     fn made(&self) -> Option<usize> {
-        new_memory(2 * AT_ONCE + 4 * self.beside)
+        let (len, first) = (2 * AT_ONCE + 4 * self.beside, 2 * AT_ONCE + 4 * NUMBERS);
+        let at = pages::reserve(len)?;
+        pages::is_sparse(at, len);
+        // SAFETY: new addresses, which nobody has yet.
+        unsafe {
+            let is_there = pages::let_write(at, first);
+            if !is_there {
+                pages::free(at, len);
+            }
+            is_there.then_some(at)
+        }
     }
 
     /// A room, this thread's until it's dropped. No thread asks for a second one. `None` where none is free for a minute: there's no
@@ -390,16 +402,30 @@ impl Room<'_> {
     /// Its parts, as they were left.
     pub(crate) fn parts(&mut self) -> Parts<'_> {
         const LEN: usize = AT_ONCE;
-        // SAFETY: the room's own memory, this thread's alone while it has it: twice `LEN` bytes, and behind them `beside` numbers of 4
-        // bytes at a page's start; any bytes are such numbers.
+        // SAFETY: the room's own memory, this thread's alone while it has it: twice `LEN` bytes, and behind them so many numbers of 4
+        // bytes at a page's start that can be written; any bytes are such numbers.
         unsafe {
             let at = self.at as *mut u8;
+            let numbers = self.of.numbers.load(Relaxed);
             Parts {
                 pages: core::slice::from_raw_parts_mut(at, LEN),
                 beside: core::slice::from_raw_parts_mut(at.add(LEN), LEN),
-                numbers: core::slice::from_raw_parts_mut(at.add(2 * LEN).cast(), self.beside),
+                numbers: core::slice::from_raw_parts_mut(at.add(2 * LEN).cast(), numbers),
             }
         }
+    }
+
+    /// Whether there's room for twice as many numbers now: all that a term of the pack can need at the most.
+    pub(crate) fn grows(&mut self) -> bool {
+        let there = self.of.numbers.load(Relaxed);
+        let more = there.min(self.beside - there);
+        // SAFETY: whole pages of the room's own addresses, this thread's alone while it has it, right behind those that can be written.
+        let grows =
+            more > 0 && unsafe { pages::let_write(self.at + 2 * AT_ONCE + 4 * there, 4 * more) };
+        if grows {
+            self.of.numbers.store(there + more, Relaxed);
+        }
+        grows
     }
 }
 
@@ -444,28 +470,55 @@ mod tests {
         assert!(slots.is_sorted_by_key(|slot| slot.off.load(Relaxed)) && slots.len() >= 2);
     }
 
+    /// A room has more numbers each time that somebody needs more, up to all that it has addresses for; what was there is there still, and those that come are zeros.
+    #[test]
+    fn a_room_grows() {
+        let all = 5 * NUMBERS;
+        let rooms = Rooms::new(all).unwrap();
+        let mut room = rooms.take().unwrap();
+        for there in [NUMBERS, 2 * NUMBERS, 4 * NUMBERS, all] {
+            let parts = room.parts();
+            assert_eq!(parts.numbers.len(), there);
+            let (first, more) = parts.numbers.split_at_mut(there / 2);
+            assert!(there == NUMBERS || first.iter().all(|n| *n == 7));
+            assert!(there == all || more.iter().all(|n| *n == 0));
+            parts.numbers.fill(7);
+            assert_eq!(room.grows(), there < all);
+        }
+        drop(room);
+        // (whoever has it next has them all)
+        assert_eq!(rooms.take().unwrap().parts().numbers.len(), all);
+    }
+
     /// A room is one thread's at a time.
     #[test]
     fn a_room_is_one_threads() {
-        let rooms = Rooms::new(5).unwrap();
+        let (rooms, began) = (Rooms::new(NUMBERS).unwrap(), AtomicUsize::new(0));
         slean_base::sync::scope(|s| {
-            for t in 0..2 * MOST as u8 {
-                let rooms = &rooms;
+            // (more than there are rooms)
+            for t in 0..MOST as u32 + 50 {
+                let (rooms, began) = (&rooms, &began);
                 s.spawn(move || {
-                    for _ in 0..20 {
+                    began.fetch_add(1, Relaxed);
+                    for _ in 0..2 {
                         let mut room = rooms.take().unwrap();
                         let parts = room.parts();
-                        parts.pages.fill(t);
-                        parts.beside.fill(t);
-                        parts.numbers.fill(t.into());
+                        let (pages, beside) =
+                            (parts.pages.chunks_mut(4), parts.beside.chunks_mut(4));
+                        pages
+                            .chain(beside)
+                            .for_each(|four| four.copy_from_slice(&t.to_ne_bytes()));
+                        parts.numbers.fill(t);
                         std::thread::yield_now();
                         let parts = room.parts();
-                        assert!(parts.pages.iter().chain(&*parts.beside).all(|&b| b == t));
-                        assert_eq!(parts.numbers, [u32::from(t); 5]);
+                        let (pages, beside) = (parts.pages.chunks(4), parts.beside.chunks(4));
+                        assert!(pages.chain(beside).all(|four| four == t.to_ne_bytes()));
+                        assert!(parts.numbers.iter().all(|&n| n == t));
                     }
                 });
             }
         });
+        assert_eq!(began.into_inner(), MOST + 50);
         // (those of another process's threads are nobody's)
         rooms.rooms.iter().for_each(|r| r.whose.store(1, Relaxed));
         assert!(rooms.take().is_some());

@@ -134,14 +134,14 @@ impl Rows<'_> {
 
     /// What a value refers to.
     #[inline]
-    fn reference(&self, r: Ref) -> Result<u64> {
+    fn reference(&self, r: Ref, needs: &mut Needs<'_>) -> Result<u64> {
         Ok(match r {
             Ref::Scalar(v) => c::boxed(v),
             Ref::Value(v) | Ref::Nat(v) => self.at(self.plan.value(v)?),
             Ref::Name(n) => self.name(n)?,
             Ref::Level(l) => self.level(l)?,
             Ref::Expr(e) => self.expr(ExprId(e))?,
-            Ref::Str(s) => self.at(self.plan.string(s)?),
+            Ref::Str(s) => needs.text(self, s)?,
         })
     }
 
@@ -191,69 +191,6 @@ impl Rows<'_> {
         }
     }
 
-    /// The pages of the texts, and of the numbers in the mirror, that what's made of the region from `off` on, `len` bytes, refers to: of each the first and the last one, into `to`,
-    /// counted from the region's own first one. How many numbers these are.
-    pub(crate) fn beside(
-        &self,
-        off: usize,
-        len: usize,
-        page: usize,
-        to: &mut [u32],
-    ) -> Result<usize> {
-        let mut n = 0;
-        let mut each = |from: usize, last: usize| {
-            // fits: the memory has at most 2^28 pages
-            let pages = [from / page, last / page].map(|page| page as u32);
-            to.get_mut(n..n + 2)
-                .ok_or(Fault::Deep)?
-                .copy_from_slice(&pages);
-            n += 2;
-            Ok::<_, Fault>(())
-        };
-        // (up to the NUL behind it)
-        let text = |id: u32| {
-            let at = self.plan.string(id)?;
-            Ok::<_, Fault>((at, at + STR + self.plan.terms.str(id)?.len()))
-        };
-        let far = self.mirror - self.base;
-        let number =
-            |n: u64, at: usize| (n > c::MOST_BOXED).then_some((far + at, far + at + NUMBER - 1));
-        let terms = &self.plan.terms;
-        for id in self.rows_at(Seg::Names, NAME, terms.n_names, off, len) {
-            let its = match terms.name(id)? {
-                NameView::Str(_, s) => Some(text(s.0)?),
-                NameView::Num(_, NameNumber::Small(n)) => {
-                    number(n, self.plan.start(Seg::Names) + NAME * id as usize)
-                }
-                _ => None,
-            };
-            its.map_or(Ok(()), |(from, last)| each(from, last))?;
-        }
-        for id in self.rows_at(Seg::Exprs, EXPR, terms.n_exprs, off, len) {
-            let its = match terms.expr(id)? {
-                ExprView::Str(s) => Some(text(s.0)?),
-                ExprView::Nat(NatValue::Small(n)) => {
-                    number(n, self.plan.start(Seg::Exprs) + EXPR * id as usize)
-                }
-                _ => None,
-            };
-            its.map_or(Ok(()), |(from, last)| each(from, last))?;
-        }
-        self.values_at(off, len, |value, at| {
-            if !value.may_have_strings() {
-                return Ok(());
-            }
-            for r in references_in(value, at, off, len) {
-                if let (_, Ref::Str(s)) = r? {
-                    let (from, last) = text(s)?;
-                    each(from, last)?;
-                }
-            }
-            Ok(())
-        })?;
-        Ok(n)
-    }
-
     /// The numbers that lie in the mirror from `off` on, `len` bytes: `f` is told each, and how far into the mirror it lies.
     fn numbers(&self, off: usize, len: usize, mut f: impl FnMut(u64, usize)) -> Result<()> {
         let terms = &self.plan.terms;
@@ -285,20 +222,60 @@ impl Rows<'_> {
         })
     }
 
-    /// `n` as the object that lies at `at` refers to it: the scalar, or the object in the mirror.
-    fn number(&self, n: u64, at: usize) -> u64 {
-        match n > c::MOST_BOXED {
-            true => (self.mirror + at) as u64,
-            false => c::boxed(n),
-        }
-    }
-
     fn text_hash(&self, s: StrId) -> Result<u64> {
         Ok(self.plan.terms.str_hash(s.0)?)
     }
 
     fn literal_hash(&self, n: NatId) -> Result<u64> {
         Ok(self.plan.terms.literal_hash(n.0)?)
+    }
+}
+
+/// What a part of the region refers to that has to be there before anybody reads it: the pages of texts, and of numbers in the mirror, of each the first and the last one, counted from the
+/// region's own first one. They're at the beginning of `numbers`, `n` of these, and what's behind them is room for the rows that wait while a word is worked out.
+struct Needs<'a> {
+    numbers: &'a mut [u32],
+    n: usize,
+    /// How long a page is.
+    page: usize,
+}
+
+impl Needs<'_> {
+    /// The pages with the bytes from `first` to `last` of the region, or of its mirror.
+    fn pages_of(&mut self, first: usize, last: usize) -> Result<()> {
+        // fits: the memory has at most 2^28 pages
+        let pages = [first / self.page, last / self.page].map(|page| page as u32);
+        // (texts that follow each other are on one page mostly)
+        if self.numbers[..self.n].ends_with(&pages) {
+            return Ok(());
+        }
+        let to = self.numbers.get_mut(self.n..self.n + 2);
+        to.ok_or(Fault::Deep)?.copy_from_slice(&pages);
+        self.n += 2;
+        Ok(())
+    }
+
+    /// Text `id`, as an object refers to it.
+    fn text(&mut self, rows: &Rows<'_>, id: u32) -> Result<u64> {
+        let its = rows.plan.string(id)?;
+        // (up to the NUL behind it)
+        self.pages_of(its.start, its.end - 1)?;
+        Ok(rows.at(its.start))
+    }
+
+    /// `n` as the object that lies at `at` refers to it: the scalar, or the object in the mirror.
+    fn number(&mut self, rows: &Rows<'_>, n: u64, at: usize) -> Result<u64> {
+        if n <= c::MOST_BOXED {
+            return Ok(c::boxed(n));
+        }
+        let first = rows.mirror - rows.base + at;
+        self.pages_of(first, first + NUMBER - 1)?;
+        Ok((rows.mirror + at) as u64)
+    }
+
+    /// The room that's left.
+    fn room(&mut self) -> &mut [u32] {
+        &mut self.numbers[self.n..]
     }
 }
 
@@ -332,21 +309,36 @@ pub(crate) struct Making<'a, 'p> {
 }
 
 impl Making<'_, '_> {
-    /// The bytes of the region from `off` on into `bytes`, which are zeros: all that lies there.
-    pub(crate) fn make(&self, off: usize, bytes: &mut [u8], stack: &mut [u32]) -> Result<()> {
+    /// The bytes of the region from `off` on into `bytes`, which are zeros: all that lies there. And into `numbers` the pages of `page` bytes that have to be there before these are read ([`Needs`]): how many
+    /// numbers say them. (Behind those somebody may have written something.)
+    ///
+    /// Each row is read once for all of it: for its object, for what that refers to, and for its word, which goes into the table.
+    pub(crate) fn make(
+        &self,
+        off: usize,
+        bytes: &mut [u8],
+        page: usize,
+        numbers: &mut [u32],
+    ) -> Result<usize> {
         let len = bytes.len();
         let out = &mut Out { bytes, at: off };
+        let mut needs = Needs {
+            numbers,
+            n: 0,
+            page,
+        };
         SEGS.into_iter()
-            .try_for_each(|seg| self.make_of(seg, (off, len), out, stack))
+            .try_for_each(|seg| self.make_of(seg, (off, len), out, &mut needs))?;
+        Ok(needs.n)
     }
 
     /// What of `seg` lies there.
-    fn make_of(
+    fn make_of<'o>(
         &self,
         seg: Seg,
         (off, len): (usize, usize),
-        out: &mut Out<'_>,
-        stack: &mut [u32],
+        out: &mut Out<'o>,
+        needs: &mut Needs<'o>,
     ) -> Result<()> {
         let its = self.rows.plan.stretch(seg);
         let (from, to) = (off.max(its.start), (off + len).min(its.end));
@@ -359,15 +351,19 @@ impl Making<'_, '_> {
             Seg::Names => {
                 for id in rows(from, to, NAME, terms.n_names) {
                     let row = terms.name(id)?;
-                    let mut at = self.places(start + NAME * id as usize, out, stack);
-                    objects::name(&mut at, row)?;
+                    let mut at = self.places(start + NAME * id as usize, out, needs);
+                    // (the anonymous name has no object)
+                    let made = objects::name(&mut at, row)?;
+                    self.worked.names.is(id, made.flatten());
                 }
             }
             Seg::Levels => {
                 for id in rows(from, to, LEVEL, terms.n_levels) {
                     let row = terms.level(id)?;
-                    let mut at = self.places(start + LEVEL * id as usize, out, stack);
-                    objects::level(&mut at, row)?;
+                    let mut at = self.places(start + LEVEL * id as usize, out, needs);
+                    // (nor has the level 0)
+                    let made = objects::level(&mut at, row)?;
+                    self.worked.levels.is(id, made.flatten());
                 }
             }
             Seg::Cells => {
@@ -384,17 +380,17 @@ impl Making<'_, '_> {
             }
             Seg::Exprs => {
                 for id in rows(from, to, EXPR, terms.n_exprs) {
-                    self.put_expr(id, start + EXPR * id as usize, out, stack)?;
+                    self.put_expr(id, start + EXPR * id as usize, out, needs)?;
                 }
             }
             Seg::Values => {
                 self.rows
-                    .values_at(off, len, |value, at| self.put_value(value, at, out))?;
+                    .values_at(off, len, |value, at| self.put_value(value, at, out, needs))?;
             }
             Seg::Strs => {
                 for id in self.rows.plan.strings_in(from, to)? {
                     let text = terms.str(id)?;
-                    let at = self.rows.plan.string(id)?;
+                    let at = self.rows.plan.string(id)?.start;
                     out.words(at, &c::string_head(text));
                     out.text(at + STR, text.as_bytes());
                 }
@@ -404,7 +400,13 @@ impl Making<'_, '_> {
     }
 
     /// What of the value `value`, which lies at `at`, is in this part.
-    fn put_value(&self, value: &ValueView<'_>, at: usize, out: &mut Out<'_>) -> Result<()> {
+    fn put_value(
+        &self,
+        value: &ValueView<'_>,
+        at: usize,
+        out: &mut Out<'_>,
+        needs: &mut Needs<'_>,
+    ) -> Result<()> {
         let scalars = value.scalars;
         match value.kind {
             value_kind::CTOR => {
@@ -426,7 +428,7 @@ impl Making<'_, '_> {
         }
         for r in references_in(value, at, out.at, out.bytes.len()) {
             let (at, r) = r?;
-            out.put(at, self.rows.reference(r)?);
+            out.put(at, self.rows.reference(r, needs)?);
         }
         out.text(first_reference(value, at) + 8 * value.len(), scalars);
         Ok(())
@@ -436,13 +438,13 @@ impl Making<'_, '_> {
         &'m self,
         at: usize,
         out: &'m mut Out<'o>,
-        stack: &'m mut [u32],
+        needs: &'m mut Needs<'o>,
     ) -> Places<'m, 'o> {
         Places {
             making: self,
             at,
             out,
-            stack,
+            needs,
         }
     }
 
@@ -477,10 +479,19 @@ impl Making<'_, '_> {
         Ok(so_far)
     }
 
-    fn put_expr(&self, id: u32, at: usize, out: &mut Out<'_>, stack: &mut [u32]) -> Result<()> {
+    fn put_expr<'o>(
+        &self,
+        id: u32,
+        at: usize,
+        out: &mut Out<'o>,
+        needs: &mut Needs<'o>,
+    ) -> Result<()> {
         let row = self.rows.plan.terms.expr(id)?;
-        match objects::expr(&mut self.places(at, out, stack), row) {
-            Ok(()) => Ok(()),
+        match objects::expr(&mut self.places(at, out, needs), row) {
+            Ok(word) => {
+                self.worked.exprs.is(id, word);
+                Ok(())
+            }
             Err(Not::Made(fault)) => Err(fault),
             Err(Not::AnObject) => {
                 // Nobody has its address but rows of that kind: the builder refuses a constant that has one. Whoever is here all the same finds
@@ -690,24 +701,27 @@ struct Places<'m, 'o> {
     making: &'m Making<'m, 'm>,
     at: usize,
     out: &'m mut Out<'o>,
-    stack: &'m mut [u32],
+    needs: &'m mut Needs<'o>,
 }
 
 impl MakesLevels for Places<'_, '_> {
     type Field = u64;
-    type Made = ();
+    /// Its word, if it has one.
+    type Made = Option<u64>;
     type Error = Not;
 
     fn hashed_name(&mut self, n: NameId) -> Part<(u64, u64)> {
-        let hash = self.making.name_hash(n.0, self.stack)?;
+        let hash = self.making.name_hash(n.0, self.needs.room())?;
         Ok((self.making.rows.name(n.0)?, hash))
     }
     fn level(&mut self, l: LevelId) -> Part<(u64, u64)> {
-        let word = self.making.level_word(l.0, self.stack)?;
+        let word = self.making.level_word(l.0, self.needs.room())?;
         Ok((self.making.rows.level(l.0)?, word.ok_or(Not::AnObject)?))
     }
-    fn make<const N: usize>(&mut self, made: Ctor<u64, N>) {
+    fn make<const N: usize>(&mut self, made: Ctor<u64, N>) -> Option<u64> {
+        let word = made.word;
         self.out.object(self.at, made);
+        word
     }
     fn too_big(&mut self, _: TooBig) -> Not {
         Not::AnObject
@@ -717,16 +731,16 @@ impl MakesLevels for Places<'_, '_> {
 impl MakesNames for Places<'_, '_> {
     fn text(&mut self, s: StrId) -> Part<(u64, u64)> {
         let rows = self.making.rows;
-        Ok((rows.at(rows.plan.string(s.0)?), rows.text_hash(s)?))
+        Ok((self.needs.text(rows, s.0)?, rows.text_hash(s)?))
     }
     fn number(&mut self, n: Number) -> Part<u64> {
         let rows = self.making.rows;
         Ok(match n {
             Number::Index(i) => c::boxed(i.into()),
-            Number::Name(NameNumber::Small(n)) => rows.number(n, self.at),
+            Number::Name(NameNumber::Small(n)) => self.needs.number(rows, n, self.at)?,
             // (the digits of a big one have no room here: no pack with one has a region, [`crate::Region::open`])
             Number::Name(NameNumber::Big(_)) => return Err(Fault::Damaged.into()),
-            Number::Nat(NatValue::Small(n)) => rows.number(n, self.at),
+            Number::Nat(NatValue::Small(n)) => self.needs.number(rows, n, self.at)?,
             Number::Nat(NatValue::Big(n)) => kept(&rows.nats, n.0)?,
         })
     }
@@ -737,11 +751,11 @@ impl MakesExprs for Places<'_, '_> {
         Ok(self.making.rows.name(n.0)?)
     }
     fn levels(&mut self, ls: LevelsId) -> Part<(u64, Levels)> {
-        let words = self.making.levels_words(ls, self.stack)?;
+        let words = self.making.levels_words(ls, self.needs.room())?;
         Ok((self.making.rows.level_list(ls.0)?, words))
     }
     fn expr(&mut self, e: ExprId) -> Part<(u64, u64)> {
-        let word = self.making.word(e.0, self.stack)?;
+        let word = self.making.word(e.0, self.needs.room())?;
         Ok((self.making.rows.expr(e)?, word.ok_or(Not::AnObject)?))
     }
     fn literal_hash(&mut self, n: NatId) -> Part<u64> {
