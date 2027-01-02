@@ -68,7 +68,7 @@ pub use instantiate_mvars::{inst, inst_level, inst_shown};
 pub use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::{Cut, Natural};
-use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Shape, Terms as _, TermsMut as _};
 
 /// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -3249,8 +3249,8 @@ pub fn beta_rev<C: ReduceCtx>(
     let mut e = f;
     let mut i = 0;
     loop {
-        match chk.st.expr_view(e) {
-            ExprView::Lam(_, _, b, _) => {
+        match chk.st.expr(e).shape() {
+            Shape::Lam(_, b) => {
                 if i + 1 < sz {
                     e = b;
                     i += 1;
@@ -3258,8 +3258,8 @@ pub fn beta_rev<C: ReduceCtx>(
                     return chk.beta_body(b, args, sz);
                 }
             }
-            ExprView::Let(_, _, v, b, _) if zeta => e = chk.instantiate_body(b, v),
-            ExprView::MData(_, x) => e = x,
+            Shape::Let(_, v) if zeta => e = chk.instantiate_body(chk.st.let_body(e), v),
+            Shape::MData(_, x) => e = x,
             _ => return chk.beta_body(e, args, i),
         }
     }

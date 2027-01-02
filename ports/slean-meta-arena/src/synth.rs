@@ -28,7 +28,7 @@ use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue, Natural,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, Natural, Shape,
     Terms as _,
 };
 
@@ -273,38 +273,38 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             _ => Some(None),
         })
     };
-    Ok(match chk.st.expr_view(e) {
-        ExprView::BVar(_)
-        | ExprView::Nat(NatValue::Small(_))
-        | ExprView::Nat(NatValue::Big(_))
-        | ExprView::Str(_)
-        | ExprView::FVar(_)
-        | ExprView::Sort(_)
-        | ExprView::Lam(..) => Some(None),
-        ExprView::Let(..) | ExprView::Proj(..) => None,
-        ExprView::Pi(_, _, b, _) => is_class_quick(chk, b)?,
-        ExprView::MData(_, x) => is_class_quick(chk, x)?,
-        ExprView::Const(n, _) => quick_const(chk, n)?,
-        ExprView::MVar(_) => {
+    Ok(match chk.st.expr(e).shape() {
+        Shape::BVar(_)
+        | Shape::NatSmall(_)
+        | Shape::NatBig(_)
+        | Shape::Str(_)
+        | Shape::FVar(_)
+        | Shape::Sort(_)
+        | Shape::Lam(..) => Some(None),
+        Shape::Let(..) | Shape::Proj(..) => None,
+        Shape::Pi(_, b) => is_class_quick(chk, b)?,
+        Shape::MData(_, x) => is_class_quick(chk, x)?,
+        Shape::Const(n, _) => quick_const(chk, n)?,
+        Shape::MVar(_) => {
             crate::ensure_mvar(chk, e);
             match chk.ctx.mctx().value(e) {
                 Some(v) => is_class_quick(chk, v)?,
                 None => Some(None),
             }
         }
-        ExprView::App(..) => {
+        Shape::App(..) => {
             let f = chk.st.app_head(e);
-            match chk.st.expr_view(f) {
-                ExprView::Const(n, _) => quick_const(chk, n)?,
-                ExprView::Lam(..) => None,
-                ExprView::MVar(_) => {
+            match chk.st.expr(f).shape() {
+                Shape::Const(n, _) => quick_const(chk, n)?,
+                Shape::Lam(..) => None,
+                Shape::MVar(_) => {
                     crate::ensure_mvar(chk, f);
                     let Some(v) = chk.ctx.mctx().value(f) else {
                         return Ok(Some(None));
                     };
                     let vf = chk.st.app_head(v);
-                    match chk.st.expr_view(vf) {
-                        ExprView::Const(n, _) => quick_const(chk, n)?,
+                    match chk.st.expr(vf).shape() {
+                        Shape::Const(n, _) => quick_const(chk, n)?,
                         _ => None,
                     }
                 }

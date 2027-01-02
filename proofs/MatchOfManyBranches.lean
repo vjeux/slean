@@ -36,8 +36,8 @@ is made for it. slean stops where the application isn't wide any more, or after 
 
 | here | in the code | as read |
 |---|---|---|
-| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `d3128d13` |
-| `At.Goes.take` | `ports/slean-meta-arena/src/unmade.rs` `Machine::take` | `63ed47d0` |
+| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `35896ec9` |
+| `At.Goes.take` | `ports/slean-meta-arena/src/unmade.rs` `Machine::take` | `bfcf9880` |
 | `At.Goes.make`, `Part.of` of what's made | `ports/slean-meta-arena/src/unmade.rs` `Machine::make` | `ab730e14` |
 | `σ[i]?` | `ports/slean-meta-arena/src/unmade.rs` `Machine::lookup` | `40db60a0` |
 | `Part.made` | `ports/slean-meta-arena/src/unmade.rs` `Machine::fill` | `0f050a8e` |

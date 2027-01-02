@@ -8,7 +8,7 @@ use crate::ctx::{Effects, UnkeyedReads};
 use crate::facts::{Answer, Asked, FactKey, Meter, Unkeyed};
 use crate::{ArenaCtx, Checker, R, Throw};
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Shape, Terms as _, TermsMut as _};
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
 /// `default` transparency, `all` staying `all`, with every reduction and structure eta on).
@@ -192,12 +192,12 @@ fn keep_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: &Meter, e: ExprId, ty: Ex
 /// application of a `fun` or `let`, `inferAppType`'s `inferType f`).
 fn takes_names<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
     let mut h = e;
-    while let ExprView::App(f, _) = chk.st.expr_view(h) {
+    while let Shape::App(f, _) = chk.st.expr(h).shape() {
         h = f;
     }
     matches!(
-        chk.st.expr_view(h),
-        ExprView::Pi(..) | ExprView::Lam(..) | ExprView::Let(..)
+        chk.st.expr(h).shape(),
+        Shape::Pi(..) | Shape::Lam(..) | Shape::Let(..)
     )
 }
 
