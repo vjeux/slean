@@ -47,6 +47,16 @@ pub(crate) fn of_member<R>(
     Ok(f(&object::File::parse(&*aligned)?))
 }
 
+/// What an archive for Windows has for a function of a DLL, if `bytes`, one of its members, is that: no object file, but its name and the DLL's. A linker makes two names of it, the function's and that of the place with its address.
+fn of_a_dll(bytes: &[u8]) -> Option<Member> {
+    let its = object::read::coff::ImportFile::parse(bytes).ok()?;
+    let name = String::from_utf8_lossy(its.symbol()).into_owned();
+    Some(Member {
+        defined: BTreeSet::from([format!("__imp_{name}"), name]),
+        ..Member::default()
+    })
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     pub members: Vec<Member>,
@@ -72,6 +82,10 @@ impl Library {
             let bytes = member
                 .data(&*data)
                 .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
+            if let Some(its) = of_a_dll(bytes) {
+                members.push(Member { name, ..its });
+                continue;
+            }
             let of = |file: &object::File| {
                 let mut m = Member::default();
                 for sym in file.symbols() {
@@ -242,5 +256,48 @@ mod tests {
         assert_eq!(wrong.asks_by_names_in_c(&wrong), ["lean_nat_gcd"]);
         let init = of(&[member(&["l_Nat_gcd"], &["lean_nat_gcd", "malloc"])]);
         assert_eq!(init.asks_by_names_in_c(&runtime), ["lean_nat_gcd"]);
+    }
+
+    /// spec 035 FR11: an archive for Windows says of a function that's in a DLL only which one that is. It's read like the object files beside it: whoever links with the archive has the function.
+    #[test]
+    fn a_function_of_a_dll_is_one_that_the_archive_has() {
+        // (`IMPORT_OBJECT_HEADER`: two numbers that no object file begins with, the version, the processor (x86-64), the time, how long the two names are, an ordinal, and what it is: code, by its name)
+        let names = b"ucal_open\0icu.dll\0";
+        let mut import = [0, 0xffff, 0, 0x8664].map(u16::to_le_bytes).concat();
+        import.extend([0, names.len() as u32].map(u32::to_le_bytes).concat());
+        import.extend([0, 1 << 2].map(u16::to_le_bytes).concat());
+        import.extend(names);
+        let archive = |member: &[u8]| {
+            let head = format!(
+                "{:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n",
+                "icu.dll/",
+                0,
+                0,
+                0,
+                644,
+                member.len()
+            );
+            [
+                b"!<arch>\n",
+                head.as_bytes(),
+                member,
+                &b"\n"[..member.len() % 2],
+            ]
+            .concat()
+        };
+        let path = std::env::temp_dir().join(format!("slean-symbols-{}.a", std::process::id()));
+        let read = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).unwrap();
+            [Library::read(&path), Library::read_lenient(&path)]
+        };
+        for its in read(&archive(&import)) {
+            let its = its.unwrap();
+            assert!(its.defined().iter().eq(["__imp_ucal_open", "ucal_open"]));
+            assert!(its.undefined().is_empty());
+        }
+        // (and what is neither is refused, as before)
+        let [strict, lenient] = read(&archive(b"no object file, and none of a DLL's names"));
+        assert!(strict.is_err() && lenient.unwrap().members.is_empty());
+        std::fs::remove_file(&path).unwrap();
     }
 }
