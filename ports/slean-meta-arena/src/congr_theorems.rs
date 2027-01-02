@@ -486,7 +486,7 @@ fn cast<C: ArenaCtx>(
     }
     goals(chk, 1);
     // The goal's own local context: these functions' variables, which alone can depend on one of them.
-    let open = chk.ctx.mctx().open_locals().to_vec();
+    let open = chk.open_now().locals().to_vec();
     let vars = open
         .into_iter()
         .map(|c| crate::assign::of_lctx_code(chk, c));
@@ -708,7 +708,7 @@ fn context_with<C: ArenaCtx>(chk: &mut Checker<'_, C>, vars: &[ExprId]) -> crate
     let base = chk.base_lctx();
     let code = |&x: &ExprId| crate::assign::lctx_code(chk, x).expect("a variable");
     let codes: Vec<u32> = vars.iter().map(code).collect();
-    let insts = chk.ctx.mctx().open_insts().iter();
+    let insts = chk.open_now().insts().iter();
     let insts: Vec<_> = insts.filter(|(_, k)| codes.contains(k)).copied().collect();
     base.extended(&codes, &insts)
 }

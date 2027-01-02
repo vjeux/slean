@@ -14,12 +14,14 @@ says is `number_is_the_variable`'s, since the numbers are only ever asked whethe
 - That nothing goes by the order of two numbers. They are sorted in one place, `Dec::fvar_closure`, whose lists are asked for what's in them.
 - That Lean's local context stays what it was while the question runs: it's an object that nothing writes, held by `MetaCtx::homes`.
 - That a run of another environment (`in_realization`) goes into the empty context first, by `MCtx::enter`: it's an `into` here.
+- That all binders are there when somebody asks for them: a `match`'s alternatives are made just before, which reads nothing of the question's
+  context (`MatchOfManyBranches.seen_the_same`).
 
 | here | in the code | as read |
 |---|---|---|
-| `State`, `begin` | `ports/slean-meta-arena/src/lib.rs` `MCtx::reset_for_question` | `6c018d47` |
+| `State`, `begin` | `ports/slean-meta-arena/src/lib.rs` `MCtx::reset_for_question` | `5be60b14` |
 | `base` | `ports/slean-meta-arena/src/lib.rs` `Checker::base_lctx` | `285e763f` |
-| `Step.current` | `ports/slean-meta-arena/src/lib.rs` `Checker::current_lctx` | `ac5ee173` |
+| `Step.current` | `ports/slean-meta-arena/src/lib.rs` `Checker::current_lctx` | `aa50ceb7` |
 | the same: the binders after it | `ports/slean-meta-arena/src/lib.rs` `MCtx::with_binders` | `d72f4a1d` |
 | `Run.into`, on the way in | `ports/slean-meta-arena/src/lib.rs` `MCtx::enter` | `05108aa5` |
 | the same, on the way out | `ports/slean-meta-arena/src/lib.rs` `MCtx::leave` | `c72948b4` |

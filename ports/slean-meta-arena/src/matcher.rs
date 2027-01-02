@@ -3,7 +3,9 @@
 //! The matcher's value is applied to its parameters, motive and discriminants, then to a variable for each alternative, and reduced
 //! (`whnfMatcher`). A result headed by an alternative's variable selects it.
 
-use crate::infer::{has_plain_levels, matcher_alternatives};
+use crate::assign::{forall_bounded_telescope, of_lctx_code};
+use crate::infer::{has_plain_levels, matcher_type};
+use crate::synth::{Unmade, in_unmade};
 use crate::{ArenaCtx, Below, Checker, Config, FxHashMap, FxHashSet, R, Throw, Transparency, Vars};
 use slean_base::name;
 use slean_kernel::error::LocalDecl;
@@ -209,68 +211,76 @@ pub fn reduce_matcher<C: ArenaCtx>(
         let frames = dites.frames(chk, params, us);
         chk.has_frames(frames)?;
     }
-    // `forallBoundedTelescope (← inferType auxApp) numAlts`, `auxApp` the value applied to the prefix: a variable for each
-    // alternative. (Where the value has placeholders for them, nobody looks at one unless the matcher is stuck.)
     let body = matcher.body.as_ref();
     let value = |chk: &mut Checker<'_, C>| matcher.value.at(chk, params, us);
     let at_params = (matcher.value.term, params);
-    let hs = matcher_alternatives(
-        chk,
-        at_params,
-        us,
-        value,
-        &args[..prefix],
-        num_alts,
-        body.is_none(),
-    )?;
-    let (own, hs) = match body {
-        None => (hs.made(chk), None),
-        Some(_) => (Vec::new(), Some(hs)),
-    };
-    let alts = body.map_or(&own, |b| &b.alts);
-    let at_matcher = Config {
-        can_unfold_at_matcher: cfg.can_unfold_at_matcher || reducible,
-        ..cfg
-    };
-    let r = C::with_config(chk, at_matcher, |chk| {
-        let (f, more): (_, &[ExprId]) = body.map_or((&matcher.value, &own), |b| (&b.lam, &[]));
-        let has_mvar = |&a: &ExprId| chk.st.expr(a).has_expr_mvar();
-        if args[..prefix].iter().any(has_mvar)
-            && matcher
-                .below
-                .is_some_and(|b| b.is_wide(chk, prefix + more.len()))
-        {
-            let levels = match params {
-                [] => Vec::new(),
-                _ => chk.st.levels(us).to_vec(),
-            };
-            let args = [&args[..prefix], more].concat();
-            return chk.whnf_applied(f.term, (params.to_vec(), levels), &args);
-        }
-        let f = f.at(chk, params, us);
-        let e = chk.st.mk_apps(f, &args[..prefix]);
-        let e = chk.st.mk_apps(e, more);
-        chk.whnf(e)
-    })?;
-    let mut rargs = Vec::new();
-    let rf = chk.st.app_spine(r, &mut rargs);
-    if let Some(j) = alts.iter().position(|&h| h == rf) {
+    let ty = matcher_type(chk, at_params, us, value, &args[..prefix])?;
+    // What `reduceMatcher?` does with the variables `hs` for the alternatives, which a value with placeholders for them doesn't need.
+    let reduce = |chk: &mut Checker<'_, C>, hs: &[ExprId]| -> R<Matched> {
+        let at_matcher = Config {
+            can_unfold_at_matcher: cfg.can_unfold_at_matcher || reducible,
+            ..cfg
+        };
+        let (f, alts, more): (_, _, &[ExprId]) = match body {
+            None => (&matcher.value, hs, hs),
+            Some(b) => (&b.lam, &*b.alts, &[]),
+        };
+        let r = C::with_config(chk, at_matcher, |chk| {
+            let has_mvar = |&a: &ExprId| chk.st.expr(a).has_expr_mvar();
+            if args[..prefix].iter().any(has_mvar)
+                && matcher
+                    .below
+                    .is_some_and(|b| b.is_wide(chk, prefix + more.len()))
+            {
+                let levels = match params {
+                    [] => Vec::new(),
+                    _ => chk.st.levels(us).to_vec(),
+                };
+                let args = [&args[..prefix], more].concat();
+                return chk.whnf_applied(f.term, (params.to_vec(), levels), &args);
+            }
+            let f = f.at(chk, params, us);
+            let e = chk.st.mk_apps(f, &args[..prefix]);
+            let e = chk.st.mk_apps(e, more);
+            chk.whnf(e)
+        })?;
+        let mut rargs = Vec::new();
+        let rf = chk.st.app_spine(r, &mut rargs);
+        let Some(j) = alts.iter().position(|&h| h == rf) else {
+            return Ok(Matched::Stuck(r));
+        };
         let res = chk.st.mk_apps(args[prefix + j], &rargs);
         let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
-        return Ok(Matched::Reduced(crate::assign::head_beta(chk, res)));
-    }
+        Ok(Matched::Reduced(crate::assign::head_beta(chk, res)))
+    };
     // `.stuck auxApp`: who asks by name sees it with the telescope's own variables.
-    Ok(Matched::Stuck(match body.zip(hs) {
-        Some((body, hs)) if faithful => {
-            let hs = hs.made(chk);
-            if body.alts.len() != hs.len() {
-                return Ok(Matched::Stuck(r));
-            }
+    let shown = |chk: &mut Checker<'_, C>, r, hs: &[ExprId]| match (r, body) {
+        (Matched::Stuck(r), Some(body)) if body.alts.len() == hs.len() => {
             let r = chk.abstract_fvars(r, &body.alts);
-            chk.instantiate_rev(r, &hs)
+            Matched::Stuck(chk.instantiate_rev(r, hs))
         }
-        _ => r,
-    }))
+        (r, _) => r,
+    };
+    // `forallBoundedTelescope (← inferType auxApp) numAlts`, `auxApp` the value applied to the prefix. Where the value has placeholders its variables are
+    // there for whoever looks at the local context.
+    if body.is_some()
+        && let Some(alternatives) = Unmade::of(chk, ty, num_alts)
+    {
+        return in_unmade(chk, alternatives, |chk| {
+            let r = reduce(chk, &[])?;
+            if !faithful || !matches!(r, Matched::Stuck(_)) {
+                return Ok(r);
+            }
+            let open = chk.open_now().locals();
+            let hs = open[open.len() - num_alts..].to_vec();
+            let hs: Vec<ExprId> = hs.into_iter().map(|k| of_lctx_code(chk, k)).collect();
+            Ok(shown(chk, r, &hs))
+        });
+    }
+    forall_bounded_telescope(chk, ty, num_alts, |chk, hs, _| {
+        let r = reduce(chk, hs)?;
+        Ok(if faithful { shown(chk, r, hs) } else { r })
+    })
 }
 
 /// The matcher `c`, which has as many universe parameters as `us` are; kept from one question to the next. It has none where it's a
