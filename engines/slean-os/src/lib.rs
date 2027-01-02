@@ -970,6 +970,20 @@ impl Drop for SignalStack {
     }
 }
 
+/// How many bytes at the end of the calling thread's stack the system keeps for whoever handles that it has run over ([`stack_ends_early`]). None for a thread that nobody has asked that for, as one that C code
+/// has started. For a handler, too: it's read in the thread's own record.
+#[cfg(windows)]
+pub fn kept_at_the_stacks_end() -> usize {
+    use windows_sys::Win32::System::Threading::SetThreadStackGuarantee;
+    // (0 changes nothing, and is answered with what there is)
+    let mut kept = 0;
+    // SAFETY: a number of this function's.
+    match unsafe { SetThreadStackGuarantee(&mut kept) } {
+        0 => 0,
+        _ => kept as usize,
+    }
+}
+
 /// The system says that the stack that the calling thread runs on, its own or a fiber's, has run over (`EXCEPTION_STACK_OVERFLOW`) where at least `size` bytes of it are left, and the
 /// thread has these from then on. It's said once. Whether the system does that. (Less than what was asked for before changes nothing.)
 #[cfg(windows)]
