@@ -151,6 +151,11 @@ pub fn in_memory() -> usize {
     now as usize
 }
 
+/// Whether this is a program of Windows' that runs in wine. Its memory is Linux' there, which may give 2 MiB where a page is written: so more of it is there than Windows itself would say.
+pub fn in_wine() -> bool {
+    cfg!(windows) && !slean_os::objects::symbol(c"wine_get_version").is_null()
+}
+
 /// Writes `bytes`, as many as are there, over the file at `path` in place, and puts its modification time back: only the
 /// time of its last change, which nobody can set, tells that it holds something else (spec 011 FR33).
 pub fn store_over(path: &Path, bytes: &[u8]) {

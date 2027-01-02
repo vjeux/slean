@@ -6,7 +6,7 @@
 //! threads still inside), the owner's collection of remote frees (`collect_thread_free`, spec 010
 //! FR16), sweeps (`collect`, `after_declaration`: `sweep_heap`, empty pages and segments to the
 //! pool, purges, and the rests of pages that have blocks in use, spec 010 FR129), a thread's exit (its heap abandoned) and a new thread (an abandoned heap
-//! adopted), and Rust's blocks through `RustAlloc`, 16-aligned ones included (spec 010 FR52).
+//! adopted), and Rust's blocks through `RustAlloc`, 16-aligned ones included (spec 010 FR52), and those of up to 2 MiB that no thread has pages for (spec 010 FR131).
 //!
 //! The rounds last `SLEAN_ALLOC_STRESS_MS` milliseconds (a short default for `cargo test`; `cargo
 //! xtask alloc-stress` runs it longer under AddressSanitizer and ThreadSanitizer). The threads
@@ -128,7 +128,11 @@ fn alloc_block(r: &mut Random) -> Block {
     } else {
         let align = [8, 16, 16, 32][(x as usize >> 4) % 4];
         let size = match (x >> 12) % 8 {
-            0 => MEDIUM_MAX + 1 + (x as usize >> 20) % 4096,
+            0 => {
+                MEDIUM_MAX
+                    + 1
+                    + (x as usize >> 20) % [4096, 300 << 10, 2 << 20][(x >> 16) as usize % 3]
+            }
             1..=3 => 8 + (x as usize >> 20) % 2048,
             _ => 8 + (x as usize >> 20) % MEDIUM_MAX,
         };

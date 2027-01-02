@@ -239,10 +239,7 @@ fn run() -> i32 {
     // spec 010 FR49: the descriptor table sized while the process has one thread (a table its
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table(slean_rt::init::RESERVED_FDS);
-    // spec 010 FR38: glibc's heap tuned before anything allocates much; spec 042 FR8: the
-    // language server's file workers map their large blocks apart.
-    let worker = std::env::args_os().nth(1).is_some_and(|a| a == "--worker");
-    // The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
+    // spec 010 FR38: glibc's heap tuned before anything allocates much. The kernel checker's runs (`leanchecker --from-export`) keep glibc's growing thresholds,
     // as the standalone `slean-kcheck` does.
     let checker = {
         let args: Vec<_> = std::env::args_os().collect();
@@ -250,9 +247,7 @@ fn run() -> i32 {
             .is_some_and(|p| slean_rt::io::tool_named(p, &["leanchecker"]).is_some())
             && args.iter().skip(1).any(|a| a == "--from-export")
     };
-    slean_rt::alloc::tune_system_heap(if worker {
-        slean_rt::alloc::LANGUAGE_SERVER_MMAP_THRESHOLD_KIB
-    } else if checker {
+    slean_rt::alloc::tune_system_heap(if checker {
         slean_rt::alloc::CHECKER_MMAP_THRESHOLD_KIB
     } else {
         slean_rt::alloc::MMAP_THRESHOLD_KIB

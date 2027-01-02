@@ -166,7 +166,7 @@ timed-wait	ports/slean-lake/src/build/machine_lanes.rs	1
 timed-wait	ports/slean-lake/src/build/run.rs	1
 timed-wait	ports/slean-reuse/src/fast_report.rs	1
 timed-wait	ports/slean-reuse/src/lean.rs	1
-kept	specs/044-session-isolated-refs/global-state.tsv	128
+kept	specs/044-session-isolated-refs/global-state.tsv	126
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1
