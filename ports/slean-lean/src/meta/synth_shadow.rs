@@ -1177,6 +1177,33 @@ pub(super) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     }
 }
 
+/// `withFreshCache` begins in a run of `simp`, which has `Meta`'s cache of resolutions from its start: nothing is in the transient one.
+/// (The environment's, its persistent tier, is no part of `Meta.Cache`.) What was there, and how many entries wait for `Meta`.
+pub(super) fn begin_fresh(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> (crate::meta::synth_instance::cache::Cache, usize) {
+    let l = pending_tiers(chk).expect("a run of `simp`");
+    let nothing = crate::meta::basic_state::empty_synth_instance_cache();
+    (
+        std::mem::replace(&mut l.transient, nothing),
+        l.pending.len(),
+    )
+}
+
+/// `withFreshCache` ends, which began with these: of what was filed since, only the environment keeps what it got.
+pub(super) fn end_fresh(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    (before, waiting): (crate::meta::synth_instance::cache::Cache, usize),
+) {
+    let l = pending_tiers(chk).expect("a run of `simp`");
+    l.transient = before;
+    for (entry, tier) in l.pending.split_off(waiting) {
+        if tier != Tier::Transient {
+            l.insert(entry, Tier::Persistent);
+        }
+    }
+}
+
 /// The [`LeanTiers`] the native searches running file into: the resolution's, else (between the
 /// resolutions an `isDefEq` question runs) the question's.
 fn pending_tiers<'a>(

@@ -1794,6 +1794,19 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
                 .is_some_and(|kv| crate::data::vocab::expr3::is_pattern_annotation(&kv))
     }
 
+    fn with_empty_caches<'a, T>(
+        chk: &mut slean_meta_arena::Checker<'a, Self>,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'a, Self>) -> T,
+    ) -> T {
+        let tiers = chk.ctx.meta_tiers.take();
+        chk.ctx.meta_tiers = (tiers.as_ref()).map(|_| Box::new(meta_tiers::MetaTiers::empty()));
+        let found = synth_shadow::begin_fresh(chk);
+        let r = f(chk);
+        synth_shadow::end_fresh(chk, found);
+        chk.ctx.meta_tiers = tiers;
+        r
+    }
+
     fn env_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         synth_shadow::env_mark(chk)
     }

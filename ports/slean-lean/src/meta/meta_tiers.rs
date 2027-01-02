@@ -322,11 +322,24 @@ impl MetaTiers {
                 whnf: Tier::of(s.cache().whnf().clone()),
                 fun_info: Tier::of(s.cache().fun_info().clone()),
                 def_eq_had: def_eq_answers::numbers(s),
-                def_eq_left: [None; 2],
-                numbers: Numbers::default(),
-                keys: FxHashMap::default(),
+                ..MetaTiers::empty()
             })
         })
+    }
+
+    /// Caches with nothing in them, whose entries go nowhere (`withFreshCache`).
+    pub(super) fn empty() -> MetaTiers {
+        use lean_types::lean::meta::basic::CacheApi as _;
+        let none = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT.get();
+        MetaTiers {
+            infer: Tier::of(none.infer_type().clone()),
+            whnf: Tier::of(none.whnf().clone()),
+            fun_info: Tier::of(none.fun_info().clone()),
+            def_eq_had: [None; 2],
+            def_eq_left: [None; 2],
+            numbers: Numbers::default(),
+            keys: FxHashMap::default(),
+        }
     }
 
     /// The question on `chk` ends: its tiers, with what it left in Meta's `isDefEq` caches, and Meta's numbers after it.

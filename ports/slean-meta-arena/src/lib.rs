@@ -1274,6 +1274,24 @@ pub fn unnamed<'a, C: ArenaCtx, T>(
     r
 }
 
+/// `withFreshCache f`: `Meta`'s caches are empty for `f`, and what they had before is there again after it. So nothing that's known from
+/// before answers in `f`, and nothing that it finds out is known after it (spec 027 FR43): where Lean works something out again, the
+/// question takes the generator's names for it again.
+pub fn with_fresh_cache<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    f: impl FnOnce(&mut Checker<'a, C>) -> T,
+) -> T {
+    let mut known = Box::<Facts>::default();
+    chk.swap_facts(&mut known);
+    let caches = chk.ctx.mctx_mut().def_eq_caches().map(std::mem::take);
+    let r = C::with_empty_caches(chk, f);
+    for (cache, before) in chk.ctx.mctx_mut().def_eq_caches().into_iter().zip(caches) {
+        *cache = before;
+    }
+    chk.swap_facts(&mut known);
+    r
+}
+
 /// Meta's `NameGenerator`: `_uniq.N` names in `mkFreshId` order.
 #[derive(Clone, Debug, Default)]
 pub struct NameGen {
@@ -3008,6 +3026,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// Whether the metadata map `m` is a pattern annotation (`patternAnnotation?`:
     /// `_inaccessible`, `_patWithRef`).
     fn is_pattern_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId) -> bool;
+
+    /// What of [`with_fresh_cache`] is the host's: the caches that it holds for `Meta`.
+    fn with_empty_caches<'a, T>(
+        chk: &mut Checker<'a, Self>,
+        f: impl FnOnce(&mut Checker<'a, Self>) -> T,
+    ) -> T {
+        f(chk)
+    }
 
     /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
     /// (`checkpointDefEq`'s `saveState`).

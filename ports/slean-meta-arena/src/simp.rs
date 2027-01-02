@@ -1821,7 +1821,7 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
 }
 
 /// `letToHave e` ([`crate::let_to_have`]): `withoutExporting`, at `all`, in `withInferTypeConfig`, what it unfolds
-/// noted afresh (`withTrackingZetaDelta`).
+/// noted afresh, on caches of its own (`withTrackingZetaDelta`).
 fn let_to_have<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     use crate::let_to_have::{has_dep_let, let_to_have};
     let e = crate::inst(chk, e);
@@ -1832,7 +1832,9 @@ fn let_to_have<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     cfg.transparency = Transparency::All;
     let cfg = crate::defeq::infer_type_config(cfg);
     let around = chk.zeta_track.replace(Default::default());
-    let r = C::simp_without_exporting(chk, |chk| with_cfg(chk, cfg, |chk| let_to_have(chk, e)));
+    let r = C::simp_without_exporting(chk, |chk| {
+        crate::with_fresh_cache(chk, |chk| with_cfg(chk, cfg, |chk| let_to_have(chk, e)))
+    });
     chk.zeta_track = around;
     Ok(r?.0)
 }
