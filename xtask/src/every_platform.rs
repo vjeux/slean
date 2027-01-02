@@ -149,7 +149,7 @@ impl Ran<'_> {
         if let Some(gib) = gives {
             slean_oracle::room::give(&mut xtask, gib);
         }
-        crate::release::names_no_path_here(&mut xtask, self.root);
+        crate::release::names_no_path_here(&mut xtask, self.root)?;
         let status = xtask
             .stderr(file.try_clone().map_err(why)?)
             .stdout(file)

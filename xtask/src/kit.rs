@@ -598,18 +598,8 @@ fn goes_by(dir: &Path) -> Result<Vec<PathBuf>, String> {
 /// with its version and checksum, or, of slean's own, what its build script goes by; the features that slean has of them, how the
 /// release profile compiles, and the oldest macOS.
 pub fn c_libraries_key(root: &Path) -> Result<String, String> {
-    let metadata = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["metadata", "--format-version", "1", "--locked"])
-        .args(["--filter-platform", Platform::DarwinAarch64.triple()])
-        .current_dir(root)
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
-    if !metadata.status.success() {
-        let said = String::from_utf8_lossy(&metadata.stderr);
-        return Err(format!("cargo metadata: {}: {said}", metadata.status));
-    }
-    let metadata: serde_json::Value =
-        serde_json::from_slice(&metadata.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
+    let mac = Platform::DarwinAarch64.triple();
+    let metadata = crate::util::cargo_s_word(root, &["--locked", "--filter-platform", mac])?;
     let of = |list: &serde_json::Value| list.as_array().cloned().unwrap_or_default();
     let read = |file: &str| {
         let text = std::fs::read_to_string(root.join(file)).map_err(|e| format!("{file}: {e}"))?;
@@ -762,7 +752,7 @@ pub fn compile_c_libraries(root: &Path, out: Option<&Path>) -> Result<(), String
         return Err("release c-libraries: Apple's SDK is on a Mac alone (spec 035 FR42)".into());
     }
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    let maps = crate::release::c_prefix_maps(&crate::release::path_maps(root));
+    let maps = crate::release::c_prefix_maps(&crate::release::path_maps(root)?);
     let sdk = first_line("xcrun", &["--sdk", "macosx", "--show-sdk-version"])?;
     let by = format!("{}, SDK {sdk}", first_line("cc", &["--version"])?);
     for platform in [Platform::DarwinAarch64, Platform::Darwin] {

@@ -1198,7 +1198,7 @@ fn build_toolchain(
     if let Some(j) = jobs {
         cmd.args(["--jobs", j]);
     }
-    names_no_path_here(&mut cmd, root);
+    names_no_path_here(&mut cmd, root)?;
     let st = cmd.current_dir(root).status().map_err(|e| e.to_string())?;
     if !st.success() {
         return Err(format!("xtask slean ({profile}): {st}"));
@@ -1308,13 +1308,24 @@ fn slean_build_args(
 }
 
 /// This machine's directories that a build of the tree at `root` names files in, and what they are called in what a release has.
-pub(crate) fn path_maps(root: &Path) -> Vec<(PathBuf, String)> {
-    let cargo = cargo_home().map(|c| (c, "/cargo".to_string()));
+pub(crate) fn path_maps(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
+    let cargo = cargo_home();
+    let known: Vec<&Path> = cargo.iter().map(|d| &**d).chain([root]).collect();
+    let crates = crates_elsewhere(&util::cargo_s_word(root, &["--locked"])?, &known);
+    let crates = crates.into_iter().map(|d| (d, "/cargo/vendor".to_string()));
+    let cargo = cargo.clone().map(|c| (c, "/cargo".to_string()));
     let ours = [(root.to_path_buf(), "/slean".to_string())];
-    cargo
-        .into_iter()
-        .chain(own_library_s())
-        .chain(ours)
+    let all = cargo.into_iter().chain(crates).chain(own_library_s());
+    Ok(all.chain(ours).collect())
+}
+
+/// The directories that have crates of those that cargo says a build takes, and lie in none of the `known` ones: cargo's configuration can name one (`cargo vendor` makes such a directory).
+fn crates_elsewhere(cargo_s_word: &serde_json::Value, known: &[&Path]) -> BTreeSet<PathBuf> {
+    let packages = cargo_s_word["packages"].as_array().into_iter().flatten();
+    let its_own = packages.filter_map(|p| Path::new(p["manifest_path"].as_str()?).parent());
+    its_own
+        .filter(|dir| !known.iter().any(|known| dir.starts_with(known)))
+        .filter_map(|dir| Some(dir.parent()?.to_path_buf()))
         .collect()
 }
 
@@ -1337,8 +1348,8 @@ fn own_library_s() -> Option<(PathBuf, String)> {
 }
 
 /// Has the build `cmd` of the tree at `root` leave this machine's directories out of what it makes (FR4).
-pub(crate) fn names_no_path_here(cmd: &mut Command, root: &Path) {
-    let maps = path_maps(root);
+pub(crate) fn names_no_path_here(cmd: &mut Command, root: &Path) -> Result<(), String> {
+    let maps = path_maps(root)?;
     let mut flags = crate::util::base_rustflags();
     for (from, to) in &maps {
         flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
@@ -1349,6 +1360,7 @@ pub(crate) fn names_no_path_here(cmd: &mut Command, root: &Path) {
         c.push_str(&c_prefix_maps(&maps));
         cmd.env(var, c.trim());
     }
+    Ok(())
 }
 
 /// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
@@ -5248,7 +5260,7 @@ mod tests {
     /// library's sources are (the component `rust-src`), and the name that it has is the one that it has without them.
     #[test]
     fn rusts_own_library_has_the_name_that_it_has_everywhere() {
-        let maps = super::path_maps(Path::new("/w/slean"));
+        let maps = super::path_maps(&util::repo_root()).unwrap();
         let sysroot = Command::new("rustc").args(["--print", "sysroot"]).output();
         let sysroot = String::from_utf8(sysroot.unwrap().stdout).unwrap();
         let sources = Path::new(sysroot.trim()).join("lib/rustlib/src/rust");
@@ -5258,6 +5270,29 @@ mod tests {
         assert!(its.is_none() || commit.len() == 40, "{commit}");
         // (the last map that fits is rustc's: a tree below cargo's directory or Rust's is still the tree)
         assert_eq!(maps.last().unwrap().1, "/slean");
+    }
+
+    /// spec 035 FR4: nor does a crate's code, wherever this machine has the crate: in cargo's directory, or in one that its configuration names.
+    #[test]
+    fn a_crates_sources_have_no_name_of_this_machines() {
+        let of = |manifest: &str| serde_json::json!({ "manifest_path": manifest });
+        let said = serde_json::json!({ "packages": [
+            of("/w/slean/xtask/Cargo.toml"),
+            of("/h/.cargo/registry/src/index/log-0.4.1/Cargo.toml"),
+            of("/v/vendor/hash-0.16.0/Cargo.toml"),
+            of("/v/vendor/alloc-0.2.22/Cargo.toml"),
+            of("/h/.cargo-of-somebody/mine/Cargo.toml"),
+        ] });
+        let known = ["/w/slean", "/h/.cargo"].map(Path::new);
+        let elsewhere = super::crates_elsewhere(&said, &known);
+        let by_hand = ["/h/.cargo-of-somebody", "/v/vendor"].map(PathBuf::from);
+        assert_eq!(elsewhere.into_iter().collect::<Vec<_>>(), by_hand);
+        // And here: each crate that cargo says a build of this tree takes.
+        let root = util::repo_root();
+        let maps = super::path_maps(&root).unwrap();
+        let dirs: Vec<&Path> = maps.iter().map(|(from, _)| &**from).collect();
+        let said = util::cargo_s_word(&root, &["--locked"]).unwrap();
+        assert!(super::crates_elsewhere(&said, &dirs).is_empty(), "{dirs:?}");
     }
 
     /// spec 035 FR4, DEC-7: a binary the archive carries verbatim from the stock toolchain may name

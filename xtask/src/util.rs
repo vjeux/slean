@@ -61,6 +61,22 @@ pub(crate) fn worktree_of(root: &Path, tree: &Path, rev: &str) -> Result<(), Str
     Ok(())
 }
 
+/// What cargo says of the workspace at `root` and all that it needs, or of what `args` ask for of it (`cargo metadata`).
+pub(crate) fn cargo_s_word(root: &Path, args: &[&str]) -> Result<serde_json::Value, String> {
+    let why = |e: &dyn std::fmt::Display| format!("cargo metadata {}: {e}", args.join(" "));
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let said = std::process::Command::new(cargo)
+        .args(["metadata", "--format-version", "1"])
+        .args(args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| why(&e))?;
+    match said.status.success() {
+        true => serde_json::from_slice(&said.stdout).map_err(|e| why(&e)),
+        false => Err(why(&String::from_utf8_lossy(&said.stderr).trim())),
+    }
+}
+
 /// Runs `program` with `args` in `dir`, and says what that was where it doesn't end well.
 pub(crate) fn done(program: &Path, args: &[&str], dir: &Path) -> Result<(), String> {
     let done = std::process::Command::new(program)

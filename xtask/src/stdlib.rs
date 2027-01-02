@@ -435,7 +435,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .iter()
             .position(|a| a == "--features")
             .and_then(|i| scan.get(i + 1).cloned());
-        for p in workspace_closure(&cargo, &root, &LIBRARIES, features_arg.as_deref())? {
+        for p in workspace_closure(&root, &LIBRARIES, features_arg.as_deref())? {
             if !LIBRARIES.contains(&p.as_str()) {
                 scan.push("-p".into());
                 scan.push(p);
@@ -1683,25 +1683,12 @@ fn rlib_symbols(stdout: &[u8], root: &Path) -> Result<BTreeSet<String>, String> 
 /// qualified): every library the toolchain binaries link, so a `--lib` build of them compiles
 /// each one (a binary-only package's own dependencies included).
 fn workspace_closure(
-    cargo: &str,
     root: &Path,
     roots: &[&str],
     features: Option<&str>,
 ) -> Result<Vec<String>, String> {
-    let mut c = Command::new(cargo);
-    c.current_dir(root)
-        .args(["metadata", "--format-version", "1"]);
-    if let Some(f) = features {
-        c.args(["--features", f]);
-    }
-    let o = c
-        .stderr(std::process::Stdio::inherit())
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !o.status.success() {
-        return Err("cargo metadata failed".into());
-    }
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).map_err(|e| e.to_string())?;
+    let features = features.map(|f| ["--features", f]);
+    let v = util::cargo_s_word(root, features.as_ref().map_or(&[], |args| &args[..]))?;
     let members: BTreeSet<&str> = v["workspace_members"]
         .as_array()
         .into_iter()

@@ -137,16 +137,7 @@ fn members(root: &Path) -> Result<Vec<String>, String> {
 
 /// The names of the workspace's crates of which `is` holds, by what cargo says of each.
 fn packages(root: &Path, is: impl Fn(&serde_json::Value) -> bool) -> Result<Vec<String>, String> {
-    let out = cargo_command(root)
-        .args(["metadata", "--format-version", "1", "--no-deps"])
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| {
-        format!(
-            "cargo metadata: {e}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        )
-    })?;
+    let v = crate::util::cargo_s_word(root, &["--no-deps"])?;
     let names = v["packages"].as_array().into_iter().flatten();
     let mut names: Vec<String> = names
         .filter(|p| is(p))
