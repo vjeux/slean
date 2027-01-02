@@ -1069,9 +1069,9 @@ pub fn fetch_to_write<T>(at: *const T) {
 /// anybody or by nobody, and on macOS, where a pipe or a socket is made first and marked afterwards. Linux makes one that nobody inherits in one call.
 pub const INHERITS_FROM_ALL_THREADS: bool = cfg!(not(target_os = "linux"));
 
-/// Gives the memory of `len` bytes at `at` back to the system, until they're asked for again ([`take_back`]); the addresses stay this process's.
+/// Gives the memory of `len` bytes at `at` back to the system, until they're asked for again ([`take_back`]); the addresses stay this process's. Nobody may go by it that zeros are there then.
 ///
-/// - Linux (`MADV_DONTNEED`): zeros are there from then on, for whoever touches them.
+/// - Linux (`MADV_DONTNEED`): zeros are there from then on, for whoever touches them, but where somebody has locked the memory (`mlock`): that stays as it is. An emulator may leave all of it so, and say that it's done (QEMU before 8).
 /// - macOS (`MADV_FREE_REUSABLE`): the kernel takes the pages when it needs memory, and what they held may stay until then. They no longer count as the process's from now on;
 ///   after `MADV_FREE` they'd do so until the kernel has taken them.
 /// - Windows (`MEM_DECOMMIT`): the system no longer promises the memory either, and nobody may touch it. Zeros are there once it's asked for again.
