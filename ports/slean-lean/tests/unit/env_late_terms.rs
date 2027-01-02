@@ -142,7 +142,7 @@ impl Drop for Packed {
 /// Of a test's program nobody says otherwise that it's slean's own, and that is asked where somebody reads what isn't there.
 fn is_sleans_own() {
     slean_rt_core::stack_overflow::initialize_stack_overflow();
-    slean_os::late::in_sleans_own_program();
+    slean_os::late::look_around();
 }
 
 /// The constants of the pack in the process's directory, module by module.
@@ -1290,10 +1290,10 @@ fn child_reads_beside_a_library() {
     });
 }
 
-/// A program that a user compiled, which calls slean's library to import modules, has every term made at the import: nobody can tell
-/// there whose signal handlers are whose.
+/// A program of the user's that slean's code is linked into has every term made at the import: nobody can tell there what the user's own code asks for. (One that has slean's library beside it: slean-cli's
+/// tests/programs_read_late.rs.)
 #[test]
-fn a_users_program_has_every_term_from_the_start() {
+fn a_program_with_sleans_code_in_it_has_every_term_from_the_start() {
     let Some(packed) = Packed::new("users") else {
         return;
     };

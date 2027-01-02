@@ -158,13 +158,24 @@ pub fn handled_by(handler: Handler) {
     HANDLER.get(|| handler);
 }
 
-/// Set by slean's own programs: nothing else is in the process than what slean has put there, until it loads a library.
+/// Set where nothing in the process can be in the way of a read that waits for its bytes, until it loads a library.
 static OURS: AtomicBool = AtomicBool::new(false);
 
-/// This process runs one of slean's own programs. (In a user's program, which runs on slean's libraries, nobody can tell a signal
-/// handler of its own from the runtime's by what the program asks for: nothing is left for later there.)
-pub fn in_sleans_own_program() {
-    OURS.store(!may_handle(super::objects::put_in_at_first()), SeqCst);
+/// Looks whether something is in the way, before one of slean's own programs has imported anything: what somebody has put into the process.
+pub fn look_around() {
+    OURS.store(!may_handle(super::objects::beside_sleans(), &[]), SeqCst);
+}
+
+/// The same in a program that a user has compiled, which has slean's library as a library of its own (spec 035 FR10). The program's code, and that of its other libraries, is in files of their own, and each of these says by
+/// what it asks for whether it can change who's told of such a read. And nothing is left for later where somebody watches the process: it's the user's own program that's in a debugger then, or in Valgrind, and it
+/// shouldn't stop at its import, or be told of errors that are none.
+///
+/// (Nobody can say what its C code asks for where slean's code is linked into the program itself, spec 035 FR51: the runtime asks for a handler in the same file. There nothing is left for later.)
+pub fn look_around_in_a_users_program() {
+    if !super::fault::is_watched() {
+        let others = super::objects::beside_sleans();
+        OURS.store(!may_handle(others, AT_ANY_MOMENT), SeqCst);
+    }
 }
 
 /// Whether something may be left to be made when it's read, as far as the process goes.
@@ -245,22 +256,52 @@ const HANDLERS: [&[u8]; 12] = [
     b"LdrLoadDll",
 ];
 
-/// Whether one of [`HANDLERS`] is among `names`, what a library asks for, each ended by a NUL. (As a whole: `pthread_cond_signal`, which ends as `signal` does, only wakes a thread.)
-fn has_one(names: &[u8]) -> bool {
+/// And those by which a program's own code can be in the way besides, of which nobody knows when it does what: a handler set by the number of the system call (after each library that it loads slean asks the system whose the handler is), and a limit of the
+/// process's addresses, of which this memory has far more than it ever uses. And a thread's stack that it chooses itself: whoever reads first on a small one has no room for the handler there.
+const AT_ANY_MOMENT: &[&[u8]] = &[
+    b"syscall",
+    b"setrlimit",
+    b"setrlimit64",
+    b"prlimit",
+    b"prlimit64",
+    b"pthread_attr_setstacksize",
+    b"pthread_attr_setstack",
+    b"pthread_attr_setstackaddr",
+    b"pthread_setattr_default_np",
+    b"makecontext",
+    b"clone",
+    // (libuv's, which Lean's library has)
+    b"uv_thread_create_ex",
+    // (Windows': there whoever starts a thread says how large its stack is)
+    b"CreateThread",
+    b"CreateRemoteThread",
+    b"CreateRemoteThreadEx",
+    b"beginthread",
+    b"beginthreadex",
+    b"CreateFiber",
+    b"CreateFiberEx",
+    b"SetThreadpoolStackInformation",
+];
+
+/// Whether one of [`HANDLERS`], or of `more`, is among `names`, what a library asks for, each ended by a NUL. (As a whole: `pthread_cond_signal`, which ends as `signal` does, only wakes a thread.)
+fn has_one(names: &[u8], more: &[&[u8]]) -> bool {
     let in_front = |name: &[u8]| name.iter().take_while(|b| **b == b'_').count();
     let mut all = names.split(|b| *b == 0);
-    all.any(|name| HANDLERS.contains(&&name[in_front(name)..]))
+    all.any(|name| {
+        let name = &name[in_front(name)..];
+        HANDLERS.contains(&name) || more.contains(&name)
+    })
 }
 
-/// Whether a library that asks for these `names` may change them: for one of [`HANDLERS`], or nobody can say for what.
-fn asks_for_one(names: Option<Vec<u8>>) -> bool {
-    names.is_none_or(|names| has_one(&names))
+/// Whether a library that asks for these `names` may be in the way: for one of [`HANDLERS`] or of `more`, or nobody can say for what.
+fn asks_for_one(names: Option<Vec<u8>>, more: &[&[u8]]) -> bool {
+    names.is_none_or(|names| has_one(&names, more))
 }
 
-/// Whether one of `objects`, which are loaded, may change them. (What came with the system may ask for anything, and leaves these as they are.)
-fn may_handle(objects: impl IntoIterator<Item = Object>) -> bool {
+/// Whether one of `objects`, which are loaded, may be. (What came with the system may ask for anything, and leaves these as they are.)
+fn may_handle(objects: impl IntoIterator<Item = Object>, more: &[&[u8]]) -> bool {
     let mut others = objects.into_iter().filter(|o| !o.came_with_the_system());
-    others.any(|o| asks_for_one(o.asks_for()))
+    others.any(|o| asks_for_one(o.asks_for(), more))
 }
 
 /// Which objects the process had before a library was loaded, where that matters: something may still be read that isn't made.
@@ -278,7 +319,7 @@ pub(crate) fn loading(path: &core::ffi::CStr) -> Watch {
     let file = path.filter(|p| p.components().nth(1).is_some());
     // (where there's no such file there will be no library, or the loader finds another one)
     let file = file.filter(|f| watches() && f.exists());
-    if file.is_some_and(|f| asks_for_one(super::objects::names_in(f))) {
+    if file.is_some_and(|f| asks_for_one(super::objects::names_in(f), &[])) {
         no_more();
     }
     Watch(watches().then(super::objects::bases))
@@ -289,7 +330,7 @@ pub(crate) fn loaded(watch: Watch) {
     if let Some(before) = watch.0 {
         // (with those that it needs)
         let all = || super::objects::objects().into_iter();
-        look(|| may_handle(all().filter(|o| !before.contains(&o.base))));
+        look(|| may_handle(all().filter(|o| !before.contains(&o.base)), &[]));
     }
 }
 
@@ -335,7 +376,10 @@ mod tests {
             "__libc_dlopen_mode",
             "_task_set_exception_ports",
         ] {
-            assert!(has_one(format!("lean_inc\0{name}\0").as_bytes()), "{name}");
+            assert!(
+                has_one(format!("lean_inc\0{name}\0").as_bytes(), &[]),
+                "{name}"
+            );
         }
         // (that wake a thread, send a signal or say its name, and a program's own)
         for name in [
@@ -352,9 +396,23 @@ mod tests {
             "_",
             "",
         ] {
-            assert!(!has_one(format!("lean_inc\0{name}\0").as_bytes()), "{name}");
+            assert!(
+                !has_one(format!("lean_inc\0{name}\0").as_bytes(), &[]),
+                "{name}"
+            );
         }
-        assert!(!has_one(b"") && !has_one(&[0; 100]));
+        assert!(!has_one(b"", &[]) && !has_one(&[0; 100], &[]));
+        // (a program's own code is asked for more)
+        for name in [
+            "syscall",
+            "setrlimit",
+            "__prlimit64",
+            "pthread_attr_setstacksize",
+            "_beginthreadex",
+        ] {
+            let names = format!("lean_inc\0{name}\0");
+            assert!(!has_one(names.as_bytes(), &[]) && has_one(names.as_bytes(), AT_ANY_MOMENT));
+        }
     }
 
     /// spec 017 FR83: whoever has an exception port on macOS, the process's or the calling thread's, is known; and the process has as many rights as before, however often it's asked.
@@ -460,14 +518,14 @@ mod tests {
             let each = names.split(|b| *b == 0).map(<[u8]>::to_vec);
             each.collect::<HashSet<_>>()
         };
-        assert!(asks_for_one(names_in(&program)) && asks_for_one(loaded.clone()));
+        assert!(asks_for_one(names_in(&program), &[]) && asks_for_one(loaded.clone(), &[]));
         assert_eq!(all_of(names_in(&program)), all_of(loaded));
         let (own, others): (Vec<_>, Vec<_>) = objects().into_iter().partition(|o| o.has(here));
-        assert!(may_handle(own) && !others.is_empty() && !may_handle(None));
+        assert!(may_handle(own, &[]) && !others.is_empty() && !may_handle(None, &[]));
 
         // (the C library is one of these: it has all of them, and asks nobody for one)
-        assert!(!may_handle(others));
-        assert!(!may_handle(super::super::objects::put_in_at_first()));
+        assert!(!may_handle(others, &[]));
+        assert!(!may_handle(super::super::objects::beside_sleans(), &[]));
         let none = program.with_extension("no-library");
         for text in [
             &b""[..],
@@ -509,7 +567,7 @@ mod tests {
     /// The program that says so is slean's own, whatever name the loader has for it.
     #[test]
     fn this_program_is_not_in_its_own_way() {
-        in_sleans_own_program();
+        look_around();
         assert!(OURS.load(SeqCst));
     }
 

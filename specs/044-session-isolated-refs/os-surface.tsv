@@ -30,6 +30,7 @@ engines/slean-os/src/fault.rs	is_asked_before_signals	extern "C" fn thread_get_e
 engines/slean-os/src/fault.rs	is_asked_before_signals	libc::mach_task_self	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
 engines/slean-os/src/fault.rs	is_asked_before_signals	libc::pthread_mach_thread_np	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
 engines/slean-os/src/fault.rs	is_asked_before_signals	libc::pthread_self	process	who is asked of a bad access before any signal's handler is: a question to macOS about the process and the calling thread, asked by who leaves terms for later (spec 017 FR83), the same for every session
+engines/slean-os/src/fault.rs	is_traced	std::fs::read	process	whether a debugger watches the process, which a program of the user's asks as it starts, before it has imported anything (spec 017 FR83)
 engines/slean-os/src/fault.rs	on_signal	libc::raise	process	the process ends by a signal that nobody took, as if nobody had handled it
 engines/slean-os/src/fault.rs	on_signal	libc::signal	process	the process ends by a signal that nobody took, as if nobody had handled it
 engines/slean-os/src/fault.rs	takes_signals	libc::pthread_sigmask	process	the thread that ends a build gets signals again (spec 044 FR40)

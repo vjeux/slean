@@ -618,7 +618,7 @@ pub const TUNE_KEYS: &[Entry] = &[
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "terms-now",
-        "Constants' types and values are made at the import, as in users' programs: what spec 017 FR83 is compared with.",
+        "Constants' types and values are made at the import, as in a program whose C code handles signals: what spec 017 FR83 is compared with.",
     ),
     e(
         "terms-together",
