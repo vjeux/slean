@@ -613,9 +613,13 @@ impl Planned {
     }
 }
 
-/// The file of the library `name` (`libssl.so`), which a link by `cc` finds that looks in `dirs`, too. An error where the compiler can't be asked.
+/// The file of the library `name` (`libssl.so`), which a link by `cc` finds that looks in `dirs`, too: in these, in the directories that `LIBRARY_PATH` names, where clang looks as well but doesn't
+/// say so, and in the compiler's own. An error where the compiler can't be asked.
 fn found(cc: &str, dirs: &[PathBuf], name: &str) -> Result<Option<PathBuf>, String> {
-    let named = dirs.iter().map(|d| d.join(name)).find(|p| p.is_file());
+    let theirs = slean_base::env::any("LIBRARY_PATH".as_ref()).filter(|dirs| !dirs.is_empty());
+    let theirs: Vec<PathBuf> = theirs.iter().flat_map(std::env::split_paths).collect();
+    let all = dirs.iter().chain(&theirs);
+    let named = all.map(|d| d.join(name)).find(|p| p.is_file());
     if named.is_some() {
         return Ok(named);
     }
@@ -938,18 +942,16 @@ impl Link {
         self.inputs.iter().map(|i| load(&i.path)).collect()
     }
 
-    /// Looks for the libraries that none of the link's directories has where `cc` finds them by itself, in `LIBRARY_PATH` and its own directories, but for C's
+    /// Looks for the libraries that none of the link's directories has where `cc` finds them by itself ([`found`]), but for C's
     /// own. Those that are there are files of the link from now on, in their places. Whether there's one. An error where the compiler can't be asked.
     fn finds(&mut self, cc: &str) -> Result<bool, String> {
-        let dirs = slean_base::env::any("LIBRARY_PATH".as_ref()).unwrap_or_default();
-        let dirs: Vec<PathBuf> = std::env::split_paths(&dirs).collect();
         let mut found = 0;
         for mut library in std::mem::take(&mut self.elsewhere) {
             library.before += found;
             let mut file = None;
             for name in library.files.iter().filter(|_| !is_of_c(&library.name)) {
                 if file.is_none() {
-                    file = self::found(cc, &dirs, name)?;
+                    file = self::found(cc, &[], name)?;
                 }
             }
             match file {

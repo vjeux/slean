@@ -144,6 +144,16 @@ pub(super) fn wrong(
     made.map_err(|e| format!("chmod: {e}"))?;
     let compiler = compiler.display().to_string();
     let as_needed = [ours[0], ours[1], ("CC", &*compiler)];
+    // (and one that links by `LIBRARY_PATH`, and doesn't know what it finds by that, as clang does)
+    let silent = scratch.join("cc-silent");
+    write(
+        &silent,
+        "#!/bin/sh\ncase \"$1\" in -print-file-name=*) unset LIBRARY_PATH;; esac\nexec cc \"$@\"\n",
+    )?;
+    let made = Command::new("chmod").arg("+x").arg(&silent).status();
+    made.map_err(|e| format!("chmod: {e}"))?;
+    let silent = silent.display().to_string();
+    let as_clang = [ours[0], ours[1], ("CC", &*silent)];
     let ship = "which slean doesn't ship. To use the one installed on your machine, add this";
     let mut wrong = Vec::new();
     for (k, (of, name, c, toml, lib)) in [
@@ -159,6 +169,7 @@ pub(super) fn wrong(
         for (whose, by, args, env) in [
             ("stock", &*stocks, &[][..], &[][..]),
             ("without", lake, &host[..], &ours[..]),
+            ("without, as by clang", lake, &host[..], &as_clang[..]),
             (
                 "with",
                 lake,
@@ -194,7 +205,9 @@ pub(super) fn wrong(
             for (target, theirs) in [("p", "undefined"), ("Uses", "undefined symbol")] {
                 let (well, said) = says(by, &["build", target], &d, env)?;
                 let is_right = match whose {
-                    "without" => !well && said.contains(&line) && said.contains(theirs),
+                    "without" | "without, as by clang" => {
+                        !well && said.contains(&line) && said.contains(theirs)
+                    }
                     _ if target == "p" => {
                         well && says(&d.join(".lake/build/bin/p"), &[], &d, &[])?.1 == "7\n"
                     }
