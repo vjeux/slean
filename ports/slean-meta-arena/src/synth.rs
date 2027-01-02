@@ -323,8 +323,7 @@ pub fn is_class<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
 }
 
 /// `isClassImp? type`, for any checker context: the free variables of `isClassExpensive?`'s
-/// telescope take their names as Lean's do (its local instances are not kept: nothing in it reads
-/// them).
+/// telescope take their names as Lean's do, and are local instances where their types are classes.
 fn is_class_imp<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<NameId>> {
     match is_class_quick(chk, ty)? {
         Some(r) => Ok(r),
