@@ -854,29 +854,6 @@ pub mod exports {
         super::realize_const(m, for_const, const_name, realize.into_obj())
     }
 
-    /// `realizeValue forConst key realize` with its four instances.
-    #[allow(clippy::too_many_arguments)]
-    pub fn realize_value(
-        m: &mut MetaM<'_>,
-        inst_beq: lean_types::init::prelude::BEq<Obj>,
-        inst_hashable: lean_types::init::prelude::Hashable<Obj>,
-        inst_type_name_key: lean_types::init::dynamic::TypeName<Obj>,
-        inst_type_name_val: lean_types::init::dynamic::TypeName<Obj>,
-        for_const: lean_types::init::prelude::Name,
-        key: Obj,
-        realize: Obj,
-    ) -> MetaResult<Obj> {
-        super::realize_value(
-            m,
-            inst_beq,
-            inst_hashable,
-            inst_type_name_key,
-            inst_type_name_val,
-            for_const,
-            key,
-            realize,
-        )
-    }
     use super::*;
 }
 

@@ -134,11 +134,6 @@ pub fn register_builtin_cbv_simproc(
     Ok(())
 }
 
-/// `CbvSimprocDecl.lt d₁ d₂`: by `Name.quickLt` of the declarations' names.
-pub fn cbv_simproc_decl_lt(d1: &CbvSimprocDecl, d2: &CbvSimprocDecl) -> bool {
-    crate::data::data::name::quick_lt(d1.decl_name(), d2.decl_name())
-}
-
 fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
     CbvSimprocDecl,
     CbvSimprocDecl,

@@ -901,14 +901,6 @@ pub mod exports {
         crate::tactic::init_ports();
         Ok(lean_types::Option::from_option(super::prove(sm, &e)?))
     }
-    pub fn upward_and_elim(
-        sm: &mut lean_types::monad::MetaSimpM<'_>,
-        up: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-        e: Expr,
-    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
-        crate::tactic::init_ports();
-        super::upward_and_elim(sm, up, &e)
-    }
     pub fn derive(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -961,29 +953,6 @@ pub mod exports {
     ) -> crate::tactic::runtime::TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_push_cast(t, &stx)
-    }
-
-    pub fn prove_eq_using(
-        m: &mut MetaM<'_>,
-        s: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-        a: Expr,
-        b: Expr,
-    ) -> MetaResult<lean_types::Option<SimpResult>> {
-        crate::tactic::init_ports();
-        Ok(lean_types::Option::from_option(super::prove_eq_using(
-            m, s, &a, &b,
-        )?))
-    }
-
-    pub fn prove_eq_using_down(
-        m: &mut MetaM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> MetaResult<lean_types::Option<SimpResult>> {
-        crate::tactic::init_ports();
-        Ok(lean_types::Option::from_option(super::prove_eq_using_down(
-            m, &a, &b,
-        )?))
     }
 }
 

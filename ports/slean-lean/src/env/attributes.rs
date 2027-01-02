@@ -2020,34 +2020,6 @@ pub mod rest_entries {
         crate::env::exception::throw_with_context(monad, merr, msg)
     }
 
-    /// `throwAttrNotInAsyncCtx attrName declName asyncPrefix?`.
-    pub fn throw_attr_not_in_async_ctx(
-        monad: lean_types::init::prelude::Monad<Obj>,
-        merr: lean_types::lean::exception::MonadError<Obj>,
-        attr_name: Name,
-        decl_name: Name,
-        async_prefix_q: lean_types::Option<Name>,
-    ) -> Obj {
-        // `asyncPrefix?.map (m!" `{·}`") |>.getD .nil`
-        let async_prefix = match async_prefix_q.get() {
-            Some(p) => comp(vec![
-                s(" `"),
-                crate::data::vocab::message::message_of_name(p.clone()),
-                s("`"),
-            ]),
-            None => crate::lean_globals::lean::message::NIL.get().clone(),
-        };
-        let msg = comp(vec![
-            s("Cannot add attribute `["),
-            crate::data::vocab::message::message_of_name(attr_name),
-            s("]` to declaration `"),
-            crate::data::vocab::message_format::of_const_name_port(decl_name, false),
-            s("` because it is not from the present async context"),
-            async_prefix,
-        ]);
-        crate::env::exception::throw_with_context(monad, merr, msg)
-    }
-
     /// `throwAttrDeclNotOfExpectedType`'s message.
     pub(crate) fn attr_decl_not_of_expected_type_msg(
         attr_name: Name,

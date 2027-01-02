@@ -1,16 +1,11 @@
 //! Compile-time Lean version adapters (`slean-core::rt::compat`) for ports whose signature changed
 //! across Lean `v4.33`–`v4.37` (spec 036 FR4): each calls the port, its values retyped.
 
-use lean_obj::{LString, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::attributes::TagAttribute;
-use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::{
-    AsyncMode, EnvExtension, LeanEnvironment, PersistentEnvExtension,
-};
-use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+use lean_types::lean::environment::{AsyncMode, EnvExtension, LeanEnvironment};
 
 /// `Lean.registerEnvExtension` (drops `name`, `track_gen`, `log_writes` in <= v4.35; spec 036 FR4).
 #[inline]
@@ -27,63 +22,6 @@ pub fn register_env_extension<T: Value>(
     ::lean_obj::retype_result(crate::env::environment::register_env_extension(
         mk_initial, replay_q, async_mode, name, track_gen, log_writes,
     ))
-}
-
-/// `Lean.mkTagDeclarationExtension` (drops `log_writes` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn mk_tag_declaration_extension(
-    name: Name,
-    async_mode: AsyncMode,
-    log_writes: bool,
-) -> Result<Obj, IoError> {
-    let _ = log_writes;
-
-    ::lean_obj::retype_result(crate::env::env_extension::mk_tag_declaration_extension(
-        name, async_mode, log_writes,
-    ))
-}
-
-/// `Lean.mkMapDeclarationExtension` (drops `log_writes` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn mk_map_declaration_extension<T: Value>(
-    name: Name,
-    async_mode: AsyncMode,
-    log_writes: bool,
-    export_entries_fn: Obj,
-) -> Result<MapDeclarationExtension<T>, IoError> {
-    let _ = log_writes;
-
-    ::lean_obj::retype_result(crate::env::env_extension::mk_map_declaration_extension(
-        name,
-        async_mode,
-        log_writes,
-        export_entries_fn,
-    ))
-}
-
-/// `Lean.registerTagAttribute` (drops `log_writes` in <= v4.35; spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn register_tag_attribute(
-    name: Name,
-    descr: LString,
-    validate: Obj,
-    r#ref: Name,
-    application_time: u8,
-    async_mode: AsyncMode,
-    log_writes: bool,
-) -> Result<TagAttribute, IoError> {
-    let _ = log_writes;
-
-    crate::env::attributes::register_tag_attribute(
-        name,
-        descr,
-        validate,
-        r#ref,
-        lean_types::lean::attributes::AttributeApplicationTime::from_repr(application_time),
-        async_mode,
-        log_writes,
-    )
 }
 
 /// `Lean.EnvExtension.getStateUnsafe` (drops `gen_recorded` in <= v4.35; spec 036 FR4).
@@ -106,110 +44,6 @@ pub fn env_ext_get_state_unsafe<T: Value>(
         async_decl,
         gen_recorded,
     ))
-}
-
-/// `Lean.PersistentEnvExtension.getState` (drops `gen_recorded` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn persistent_ext_get_state<A: Value, B: Value, S: Value>(
-    inst: Inhabited<S>,
-    ext: &PersistentEnvExtension<A, B, S>,
-    env: LeanEnvironment,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-    gen_recorded: bool,
-) -> S {
-    let _ = gen_recorded;
-
-    ::lean_obj::retype(crate::env::environment::persistent_get_state(
-        ::lean_obj::retype(inst),
-        ::lean_obj::retype_ref(ext),
-        env,
-        async_mode,
-        async_decl,
-        gen_recorded,
-    ))
-}
-
-/// `Lean.PersistentEnvExtension.addEntry` (drops `write_log` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn persistent_ext_add_entry<A: Value, B: Value, S: Value>(
-    ext: PersistentEnvExtension<A, B, S>,
-    env: LeanEnvironment,
-    b: B,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-    log: lean_types::compat::CompatWriteLog,
-) -> LeanEnvironment {
-    let _ = &log;
-
-    crate::env::environment::add_entry(
-        ::lean_obj::retype(ext),
-        env,
-        b.into_obj(),
-        async_mode,
-        async_decl,
-        log,
-    )
-}
-
-/// `Lean.ScopedEnvExtension.getState` (drops `gen_recorded` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn scoped_ext_get_state<A: Value, B: Value, S: Value>(
-    inst: &Inhabited<S>,
-    ext: &ScopedEnvExtension<A, B, S>,
-    env: LeanEnvironment,
-    async_mode: &AsyncMode,
-    gen_recorded: bool,
-) -> S {
-    let _ = gen_recorded;
-
-    ::lean_obj::retype(crate::env::scoped_env_extension::state_ref(
-        ::lean_obj::retype_ref(inst),
-        ::lean_obj::retype_ref(ext),
-        &env,
-        async_mode,
-        gen_recorded,
-    ))
-}
-
-/// `Lean.MapDeclarationExtension.insert` (drops `allow_overwrite` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn map_ext_insert<T: Value>(
-    ext: MapDeclarationExtension<T>,
-    env: LeanEnvironment,
-    decl_name: Name,
-    val: T,
-    allow_overwrite: bool,
-) -> LeanEnvironment {
-    let _ = allow_overwrite;
-
-    crate::env::env_extension::map_insert(
-        ::lean_obj::retype(ext),
-        env,
-        decl_name,
-        val.into_obj(),
-        allow_overwrite,
-    )
-}
-
-/// `Lean.MapDeclarationExtension.contains` (drops `async_mode` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn map_ext_contains<T: Value>(
-    inst: Inhabited<T>,
-    ext: &MapDeclarationExtension<T>,
-    env: LeanEnvironment,
-    decl_name: Name,
-    async_mode: &AsyncMode,
-) -> bool {
-    let _ = async_mode;
-
-    drop(inst);
-    crate::env::env_extension::map_contains_ref(
-        ::lean_obj::retype_ref(ext),
-        &env,
-        &decl_name,
-        async_mode,
-    )
 }
 
 /// `Lean.EnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
@@ -235,51 +69,6 @@ pub fn env_ext_modify_state<T: Value>(
         bump_gen,
         log,
     )
-}
-
-/// `Lean.PPContext.runMetaM` (owned `PPContext` in >= v4.36, `&PPContext` in <= v4.35; spec 036 FR4).
-#[inline]
-pub fn pp_context_run_meta_m<T: Value>(
-    ctx: lean_types::lean::data::pp_context::PPContext,
-    x: Obj,
-) -> Result<T, IoError> {
-    ::lean_obj::retype_result(crate::meta::basic_misc::pp_context_run_meta_m(&ctx, x))
-}
-
-/// `Lean.PersistentEnvExtension.modifyState` (drops `bump_gen` + `log` in <= v4.35; spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
-    ext: PersistentEnvExtension<A, B, S>,
-    env: LeanEnvironment,
-    f: Obj,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-    bump_gen: bool,
-    log: lean_types::compat::CompatWriteLog,
-) -> LeanEnvironment {
-    let _ = (bump_gen, &log);
-
-    crate::env::environment::persistent_modify_state(
-        ::lean_obj::retype(ext),
-        env,
-        f,
-        async_mode,
-        async_decl,
-        bump_gen,
-        log,
-    )
-}
-
-/// `Lean.Linter.mkSinceHint` (>= v4.36); empty `MessageData` in <= v4.35 (spec 036 FR4).
-#[inline]
-pub fn mk_since_hint(
-    m: &mut lean_types::monad::CoreM<'_>,
-    stx: lean_types::init::prelude::Syntax,
-) -> Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> {
-    let _ = (&m, &stx);
-
-    crate::elab::linter::deprecated::mk_since_hint(m, stx)
 }
 
 /// `System.Uri.fileUriToPath?` (owned `LString` in >= v4.36, `&LString` in <= v4.35; spec 036 FR4).

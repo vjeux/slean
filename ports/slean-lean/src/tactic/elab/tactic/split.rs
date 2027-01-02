@@ -424,18 +424,6 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    /// `evalSplit.throwTermUnsupported t loc`.
-    pub fn throw_term_unsupported(
-        t: &mut TacticM<'_>,
-        term: lean_types::init::prelude::TSyntax,
-        loc: lean_types::Option<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        // A `TSyntax` is its syntax at runtime.
-        let term = Syntax::from_obj(lean_obj::Value::into_obj(term));
-        super::throw_term_unsupported(t, &term, loc.get().cloned())
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.split",
         decl = "Lean.Elab.Tactic.evalSplit",

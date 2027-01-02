@@ -917,17 +917,6 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
 pub mod exports {
     use super::*;
 
-    pub fn log_unnecessary_simpa(
-        t: &mut TacticM<'_>,
-        initial_state: TacticSavedState,
-        r#ref: Syntax,
-        replacement: TSyntax,
-    ) -> TacticResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::log_unnecessary_simpa(t, &initial_state, &r#ref, &replacement)
-            .map(|()| Obj::boxed(0))
-    }
-
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore",
         boxed,

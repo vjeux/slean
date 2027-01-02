@@ -93,31 +93,6 @@ pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
     Ok(Expr::app(of_list, atoms_list(m)?))
 }
 
-/// `commitWhen t`
-pub fn commit_when(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
-    let before = (m.inner().get_state(), m.get_state());
-    let r = Closure::from_obj(t).into_call(m, Vec::new());
-    let r = Prod::<Obj, lean_types::Boxed<bool>>::from_obj(r.map_err(Exception::from_obj)?);
-    if !r.snd().get() {
-        restore(m, before);
-    }
-    Ok(r.fst().clone())
-}
-
-/// `withoutModifyingState t`
-pub fn without_modifying_state(m: &mut OmegaM<'_>, t: Obj) -> MetaResult<Obj> {
-    let before = (m.inner().get_state(), m.get_state());
-    let r = Closure::from_obj(t).into_call(m, Vec::new());
-    let r = r.map_err(Exception::from_obj)?;
-    restore(m, before);
-    Ok(r)
-}
-
-fn restore(m: &mut OmegaM<'_>, (atoms, cache): (State, Obj)) {
-    m.inner_mut().state().set(atoms);
-    m.state().set(cache);
-}
-
 /// `f` of the term `e` and of how [`Reads`] reads Lean's terms.
 fn read<T>(
     e: &Expr,

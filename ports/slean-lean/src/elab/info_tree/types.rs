@@ -11,9 +11,3 @@
 //! derived `Inhabited`/`Repr` instances and constructor eliminators.
 
 pub use super::main::InfoTreeM;
-use lean_types::lean::elab::info_tree::types::InfoState;
-
-/// `setInfoState s := modifyInfoState fun _ => s`, for Rust callers over [`InfoTreeM`].
-pub fn set_info_state<M: InfoTreeM>(m: &mut M, s: InfoState) {
-    m.modify_info_state(|_| s)
-}

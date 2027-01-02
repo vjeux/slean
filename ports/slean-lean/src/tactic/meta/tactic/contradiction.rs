@@ -433,21 +433,6 @@ pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> Me
 pub mod exports {
     use super::*;
 
-    /// `nestedFalseElim mvarId`.
-    pub fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::nested_false_elim(m, &mvar_id)
-    }
-
-    /// `isElimEmptyInductiveCandidate fvarId`.
-    pub fn is_elim_empty_inductive_candidate(
-        m: &mut MetaM<'_>,
-        fvar_id: FVarId,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::is_elim_empty_inductive_candidate(m, &fvar_id)
-    }
-
     /// `elimEmptyInductive mvarId fvarId fuel`.
     #[lean_obj::lean_export("Lean.Meta.elimEmptyInductive", boxed)]
     pub fn elim_empty_inductive(

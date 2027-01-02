@@ -273,12 +273,6 @@ pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 pub mod exports {
     use super::*;
 
-    /// `blameDecideReductionFailure expr` (private).
-    pub fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::blame_decide_reduction_failure(m, expr)
-    }
-
     /// `evalDecideCore.diagnose tacticName expectedType s r` (private).
     pub fn diagnose(
         m: &mut MetaM<'_>,
@@ -289,12 +283,6 @@ pub mod exports {
     ) -> MetaResult<MessageData> {
         crate::tactic::init_ports();
         super::diagnose(m, &tactic_name, &expected, &s, r)
-    }
-
-    /// `evalDecideCore.doKernel tacticName expectedType` (private).
-    pub fn do_kernel(t: &mut TacticM<'_>, tactic_name: Name, expected: Expr) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        super::do_kernel(t, &tactic_name, &expected)
     }
 
     #[lean_obj::builtin_tactic(
