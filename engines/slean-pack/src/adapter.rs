@@ -10,7 +10,7 @@
 use crate::form::own::{Official, Own};
 use crate::format::*;
 use crate::held::Held;
-use crate::raw::{Error as PackError, Pack};
+use crate::raw::{Error as PackError, Pack, Values};
 use crate::tables::{ListTable, ValueTable};
 use crate::terms::TermTables;
 use crate::write::Section;
@@ -145,48 +145,84 @@ pub fn each_import<T>(
 /// and an array. (So a file is refused by whoever checks it, too.)
 pub fn is_module_data(pack: &Pack, part: &PartInfo) -> Result<()> {
     each_import(pack, part.imports, |_, _| Ok(()))?;
-    each_list(pack, part.entries, |_| Ok(())).map(drop)
+    each_list(pack, part.entries, EntryList::of).map(drop)
 }
 
-/// A list of a part's entries: the rows of its extension's name, of its array, and of the pair of both.
+/// A list of a part's entries: the rows of its extension's name and of its array, and how many entries that has.
 #[derive(Clone, Copy)]
 pub struct EntryList {
     pub name: u32,
     pub list: u32,
-    pub pair: u32,
+    pub len: usize,
 }
 
-/// What `f` makes of each of the lists of a part whose `entries` is the value row `row`.
-pub fn each_list<T>(
-    pack: &Pack,
-    row: u32,
-    mut f: impl FnMut(EntryList) -> std::result::Result<T, PackError>,
-) -> Result<Vec<T>> {
-    use crate::format::{Ref, value_kind};
-    let values = pack.values()?;
-    let no_such = |id: u32| PackError::Shape {
-        table: SectionKind::Value,
-        id: id.into(),
-    };
-    let all = values.get(row)?;
-    if all.kind != value_kind::ARRAY {
-        return Err(no_such(row).into());
-    }
-    let each = |pair: std::result::Result<Ref, PackError>| {
-        let Ref::Value(pair) = pair? else {
-            return Err(no_such(row));
-        };
+impl EntryList {
+    /// That of the value row `pair`, which is a pair of a name and an array, and nothing else: whoever builds the object makes one of the two.
+    pub fn of(values: &Values<'_>, pair: u32) -> std::result::Result<EntryList, PackError> {
+        use crate::format::{Ref, value_kind};
         let its = values.get(pair)?;
-        // (and nothing else: whoever builds the object makes a pair of the two)
         let is_pair =
             (its.kind, its.tag, its.len()) == (value_kind::CTOR, 0, 2) && its.scalars.is_empty();
         let of = |i| its.field(i).ok().filter(|_| is_pair);
-        match (of(0).and_then(Ref::name), of(1)) {
-            (Some(name), Some(Ref::Value(list))) if values.get(list)?.kind == value_kind::ARRAY => {
-                f(EntryList { name, list, pair })
+        if let (Some(name), Some(Ref::Value(list))) = (of(0).and_then(Ref::name), of(1)) {
+            let all = values.get(list)?;
+            if all.kind == value_kind::ARRAY {
+                let len = all.len();
+                return Ok(EntryList { name, list, len });
             }
-            _ => Err(no_such(pair)),
         }
+        Err(no_such_value(pair))
+    }
+}
+
+fn no_such_value(id: u32) -> PackError {
+    PackError::Shape {
+        table: SectionKind::Value,
+        id: id.into(),
+    }
+}
+
+/// The lists of entries of a module's parts, each read once: its parts have most of them in common. One of these is for one pack.
+#[derive(Default)]
+pub struct EntryLists {
+    module: u32,
+    /// By the rows of their pairs.
+    known: FxHashMap<u32, EntryList>,
+}
+
+impl EntryLists {
+    /// Those of a part of the module `module` of `pack` whose `entries` is the value row `row`, each with the row of its pair.
+    pub fn of_part(&mut self, pack: &Pack, module: u32, row: u32) -> Result<Vec<(u32, EntryList)>> {
+        if self.module != module {
+            self.known.clear();
+            self.module = module;
+        }
+        each_list(pack, row, |values, pair| {
+            if let Some(&its) = self.known.get(&pair) {
+                return Ok((pair, its));
+            }
+            let its = EntryList::of(values, pair)?;
+            self.known.insert(pair, its);
+            Ok((pair, its))
+        })
+    }
+}
+
+/// What `f` makes of each of the lists of a part whose `entries` is the value row `row`, by the row of its pair ([`EntryList::of`]).
+fn each_list<T>(
+    pack: &Pack,
+    row: u32,
+    mut f: impl FnMut(&Values<'_>, u32) -> std::result::Result<T, PackError>,
+) -> Result<Vec<T>> {
+    use crate::format::{Ref, value_kind};
+    let values = pack.values()?;
+    let all = values.get(row)?;
+    if all.kind != value_kind::ARRAY {
+        return Err(no_such_value(row).into());
+    }
+    let each = |pair: std::result::Result<Ref, PackError>| match pair? {
+        Ref::Value(pair) => f(&values, pair),
+        _ => Err(no_such_value(row)),
     };
     Ok(all
         .fields()
@@ -1383,6 +1419,67 @@ mod tests {
         assert!(others.iter().all(|levels| !read(code, 1, 0, levels)));
         assert!(!read(code, 0, 0, &[]) && !read(code, 2, 0, &[3]) && !read(code, 1, 1, &[3]));
         assert!(!read(Profile::Module, 1, 0, &[3]) && !read(Profile::Package, 1, 0, &[3, 4]));
+    }
+
+    /// spec 017 FR59: the lists of a module's parts are the ones that the file says, each with how many entries it has, whatever was read of another part or another module before; and what's
+    /// no pair of a name and an array is refused each time, not kept as one.
+    #[test]
+    fn the_lists_of_entries_are_those_of_each_part() {
+        let array = |its: Vec<Ref>| (value_kind::ARRAY, 0, its, vec![]);
+        let pair = |its: Vec<Ref>| (value_kind::CTOR, 0, its, vec![]);
+        let all = |pairs: &[u32]| array(pairs.iter().map(|&p| Ref::Value(p)).collect());
+        // (row 0 is an empty array: `rows`)
+        let values = vec![
+            array(vec![Ref::Name(1), Ref::Name(2)]),               // 1
+            pair(vec![Ref::Name(1), Ref::Value(1)]), // 2: two entries of the first name's
+            pair(vec![Ref::Name(2), Ref::Value(0)]), // 3: none of the second one's
+            pair(vec![Ref::Name(2), Ref::Value(1)]), // 4: two of the second one's
+            all(&[2, 3]),                            // 5
+            all(&[2, 4]),                            // 6
+            pair(vec![Ref::Name(1), Ref::Value(2)]), // 7: its second is no array
+            pair(vec![Ref::Value(1), Ref::Value(1)]), // 8: its first is no name
+            pair(vec![Ref::Name(1), Ref::Value(1), Ref::Name(1)]), // 9: three
+            all(&[2, 7]),
+            all(&[2, 8]),
+            all(&[2, 9]),
+            array(vec![Ref::Name(1)]), // 13: a name, no pair
+        ];
+        let pack = Pack::of_bytes(file(
+            rows(2, vec![head(0, 0, false), head(1, 0, false)], values),
+            2,
+        ))
+        .unwrap();
+        let mut lists = EntryLists::default();
+        let mut read = |module, row| {
+            let its = lists.of_part(&pack, module, row).ok()?;
+            let says = |(pair, its): &(u32, EntryList)| (*pair, its.name, its.list, its.len);
+            Some(its.iter().map(says).collect::<Vec<_>>())
+        };
+        let (first, second) = (
+            vec![(2, 1, 1, 2), (3, 2, 0, 0)],
+            vec![(2, 1, 1, 2), (4, 2, 1, 2)],
+        );
+        // (a part, the next one with some of the same lists, the first one again; then another module's)
+        for (module, row, says) in [
+            (0, 5, &first),
+            (0, 6, &second),
+            (0, 5, &first),
+            (1, 6, &second),
+            (1, 0, &vec![]),
+        ] {
+            assert_eq!(
+                read(module, row).as_ref(),
+                Some(says),
+                "module {module}, row {row}"
+            );
+        }
+        for row in [10, 11, 12, 13, 2] {
+            assert!(
+                read(1, row).is_none() && read(1, row).is_none(),
+                "row {row}"
+            );
+        }
+        assert_eq!(read(1, 5), Some(first));
     }
 
     /// An axiom with the first name and the first term.

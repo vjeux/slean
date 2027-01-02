@@ -163,7 +163,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `refNumber` | `engines/slean-pack/src/form/rows.rs` `References::number_at` | `f324d293` |
 | `refGet` | `engines/slean-pack/src/form/rows.rs` `References::get` | `eb7f9db9` |
 | `refsOn`, `refsFrom`; `refsAll`: from the first one on (`refsOn_zero`) | `engines/slean-pack/src/form/rows.rs` `References::one_by_one_from` | `cc0769d1` |
-| the same, with `earlierAll`: what `each_row_is_read` says of a value's references | `engines/slean-pack/src/raw.rs` `ValueView::fields_from` | `d8d95c47` |
+| the same, with `earlierAll`: what `each_row_is_read` says of a value's references | `engines/slean-pack/src/raw.rs` `ValueView::fields_from` | `5ffd48bb` |
 | `earlierAll` | `engines/slean-pack/src/raw.rs` `ValueView::earlier` | `122ef35e` |
 | `refRead`, `refKind`, `refOf` | `engines/slean-pack/src/form/rows.rs` `References::read` | `820e5290` |
 | `nameSize`, `nameWork`, `nameAt` | `engines/slean-pack/src/form/rows.rs` `names` | `ecd7e341` |
@@ -483,7 +483,9 @@ modules of Lean's library, as files of their own and as a library. And the model
 | the same: the value's own object | `engines/slean-pack/src/adapter.rs` `Back::put` | `46495a72` |
 | `PartIs`: an official file's `ModuleData` | `engines/slean-pack/src/adapter.rs` `Back::part_object` | `fb71af41` |
 | the same: which files there are, each made alone | `engines/slean-pack/src/adapter.rs` `files_of` | `8ac62a5a` |
-| `PartIs`, for an import: an extension's pair is one of a name and an array, and nothing else | `engines/slean-pack/src/adapter.rs` `each_list` | `f5ae9f86` |
+| `PartIs`, for an import: an extension's pair is one of a name and an array, and nothing else | `engines/slean-pack/src/adapter.rs` `EntryList::of` | `80354c5b` |
+| the same, of each pair of a part | `engines/slean-pack/src/adapter.rs` `each_list` | `db6be5e7` |
+| the same: a pair that another part of the module has, too, is the one that was read there | `engines/slean-pack/src/adapter.rs` `EntryLists::of_part` | `e5768e67` |
 | `NameIs` | `engines/slean-term/src/objects.rs` `name` | `7a4b428d` |
 | `LevelIs` | `engines/slean-term/src/objects.rs` `level` | `d7faf805` |
 | `ExprIs` | `engines/slean-term/src/objects.rs` `expr` | `d42ef357` |
@@ -558,7 +560,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `04f4e90f` |
 | `PartIs`: the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `Builder::arrays` | `20ea4803` |
 | the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `1e505642` |
-| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `8e3d8ec3` |
+| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `386488cf` |
 | `PartIs`: the `ModuleData` | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `natObj` | `engines/lean-obj/src/num.rs` `Nat::imported` | `188f8568` |
