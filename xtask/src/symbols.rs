@@ -4,6 +4,7 @@
 
 use object::read::archive::ArchiveFile;
 use object::{Object, ObjectSymbol};
+use slean_base::symbol::of_sleans_own;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -114,6 +115,14 @@ impl Library {
             .collect()
     }
 
+    /// The runtime's functions that this library asks for by their names in C, though `runtime` has each under one of slean's own (spec 010 FR25): C code of a program can have a
+    /// function of the first, which would run in the runtime's place.
+    pub fn asks_by_names_in_c(&self, runtime: &Library) -> Vec<String> {
+        let has = runtime.defined();
+        let asked = self.undefined().into_iter();
+        asked.filter(|s| has.contains(&of_sleans_own(s))).collect()
+    }
+
     /// Symbol -> name of the first member defining it.
     pub fn definer(&self) -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
@@ -202,4 +211,36 @@ pub fn object_data_symbols(path: &Path) -> Result<BTreeMap<String, bool>, String
         out.insert(name.to_string(), zeroed);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Library, Member};
+
+    /// spec 010 FR25: which of the runtime's functions are asked for by a name that C code can have, by another library or by the runtime itself. One that has no second name is
+    /// Lean's library's own (`lean_mk_io_user_error`), or C's.
+    #[test]
+    fn what_has_a_name_of_sleans_own_is_asked_for_by_it() {
+        let member = |defined: &[&str], undefined: &[&str]| {
+            let set = |names: &[&str]| names.iter().map(|n| n.to_string()).collect();
+            let (defined, undefined) = (set(defined), set(undefined));
+            Member {
+                name: "a.o".into(),
+                defined,
+                undefined,
+            }
+        };
+        let of = |members: &[Member]| Library {
+            members: members.to_vec(),
+        };
+        let gcd = ["lean_nat_gcd", "lean_nat_gcd$slean"];
+        let others = ["malloc", "lean_mk_io_user_error", "lean_nat_gcd$slean"];
+        let runtime = of(&[member(&gcd, &[]), member(&[], &others)]);
+        assert_eq!(runtime.asks_by_names_in_c(&runtime), [""; 0]);
+        // (a declaration in another of its crates without `#[abi]`)
+        let wrong = of(&[member(&gcd, &[]), member(&[], &["lean_nat_gcd"])]);
+        assert_eq!(wrong.asks_by_names_in_c(&wrong), ["lean_nat_gcd"]);
+        let init = of(&[member(&["l_Nat_gcd"], &["lean_nat_gcd", "malloc"])]);
+        assert_eq!(init.asks_by_names_in_c(&runtime), ["lean_nat_gcd"]);
+    }
 }

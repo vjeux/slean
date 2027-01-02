@@ -1199,6 +1199,9 @@ pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result
     // spec 010 FR67: and call the C library's math functions. (An archiver writes the index anew, by the names that are there now.)
     crate::c_math::drop_from_archive(&archive)?;
     crate::older_c::check(&archive)?;
+    // spec 010 FR25: a declaration without `#[abi]` in the runtime's own code calls what has the name in C, which can be a user's function
+    let its = crate::symbols::Library::read(&archive)?;
+    crate::library_src::names_of_its_own(&archive, &its, &its)?;
     Ok(archive)
 }
 
