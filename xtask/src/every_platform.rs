@@ -7,19 +7,22 @@
 use crate::platform::Platform;
 use crate::release::Tag;
 use crate::util::{self, Args};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::Instant;
 
-pub const USAGE: &str = "  release every-platform --tag TAG [--only P,P,...] [--rehearse]
+pub const USAGE: &str = "  release every-platform [--tag TAG] [--only P,P,...] [--rehearse] [--apart]
       Makes every platform's archive of TAG from the commit checked out, on an x86-64 Linux machine with the release image
       (spec 035 FR42), into target/out/<platform>; the logs and how long each step took lie in target/out/logs. Linux's
       ordinary toolchain, whose library all of them take, is made as well, unless it's there. Apple Silicon's archive has to wait for a Mac:
       its part ends with what `release elsewhere train --from target/out/darwin_aarch64` sends there, and makes the archive when
       it's started again once the counts are back (`--only darwin_aarch64`). --only: these platforms. --rehearse: a look at
       whether all of that works for the commit: Apple Silicon's archive is made without a profile, Windows' is checked in wine.
+      (The tag is one that no release has, where none is given.) --apart: in a checkout of this commit's own, which goes at the end,
+      and nothing in target/ changes. The cycle does both for `main`, for Windows and Apple Silicon.
 ";
 
 /// Linux's ordinary toolchain, whose library every platform takes, with the objects that programs link of it for each.
@@ -162,15 +165,33 @@ impl Ran<'_> {
             return Ok(());
         }
         let said = std::fs::read(&log).map_err(why)?;
-        let said = String::from_utf8_lossy(&said);
-        let lines: Vec<&str> = said.lines().collect();
-        let last = lines[lines.len().saturating_sub(15)..].join("\n");
         Err(format!(
-            "`xtask {}`: {status}; the end of {}:\n{last}",
+            "`xtask {}`: {status}; {}:\n{}",
             args.join(" "),
-            log.display()
+            log.display(),
+            what_went_wrong(&String::from_utf8_lossy(&said))
         ))
     }
+}
+
+/// The end of `log`, what a command said that went wrong, and before it every name that its linker didn't find: each of these takes several lines there, so the last ones have only some.
+fn what_went_wrong(log: &str) -> String {
+    let lacks = log
+        .lines()
+        .filter_map(|l| l.split_once("undefined symbol: "));
+    let lacks: BTreeSet<&str> = lacks.map(|(_, name)| name.trim()).collect();
+    let lacks = match lacks.is_empty() {
+        true => String::new(),
+        false => {
+            let names = Vec::from_iter(lacks).join(", ");
+            format!(
+                "nobody has {names} (for macOS: {})\n",
+                crate::kit::MACOS_NAMES
+            )
+        }
+    };
+    let lines: Vec<&str> = log.lines().collect();
+    lacks + &lines[lines.len().saturating_sub(15)..].join("\n")
 }
 
 /// The line of a command in the table of times.
@@ -179,21 +200,54 @@ fn line((name, began, took, well): &(String, u64, u64, bool)) -> String {
     format!("{name}: {took} s, there after {} s{mark}", began + took)
 }
 
+/// Whether this machine has all that the cycle's rehearsal takes, for the tree at `root`: the compiler and linker, Windows' and Apple Silicon's headers and libraries, and wine, each pinned. (A machine that is asked to rehearse and
+/// hasn't these, or can't get them, would call `main` wrong.)
+pub(crate) fn can_rehearse(root: &Path) -> bool {
+    let kits = [Platform::Windows, Platform::DarwinAarch64];
+    let all = |platform: &Platform| crate::kit::is_there(root, *platform).is_ok();
+    Platform::host() == Some(Platform::Linux)
+        && kits.iter().all(all)
+        && crate::kit::wine(root).is_ok()
+}
+
+/// Does what `given` asks for in a checkout of HEAD of its own, and that goes again: everything is made in `target/`, where the checks beside this one have the toolchain that they run.
+fn apart(root: &Path, given: &[String]) -> Result<(), String> {
+    let tree = root.join("target/every-platform");
+    let gone = || {
+        crate::corpus::prepare::remove(&tree)?;
+        crate::git::out(root, &["worktree", "prune"]).map(drop)
+    };
+    gone()?;
+    util::worktree_of_head(root, &tree)?;
+    let given: Vec<&str> = given.iter().map(String::as_str).collect();
+    let cargo = ["build", "--profile", "xtask", "-p", "xtask"];
+    let done = util::done(Path::new("cargo"), &cargo, &tree)
+        .and_then(|()| util::done(&tree.join("target/xtask/xtask"), &given, &tree));
+    done.and(gone())
+}
+
 /// Whether `dir` is a toolchain of `sources` with the library's objects for every platform in it.
 pub(crate) fn is_ordinary(dir: &Path, sources: &str) -> bool {
     util::check_build_stamp(dir, sources).is_ok() && crate::library_src::has_archives(dir)
 }
 
-pub fn run(args: &Args) -> Result<(), String> {
+pub fn run(args: &Args, given: &[String]) -> Result<(), String> {
     let root = util::repo_root();
     if Platform::host() != Some(Platform::Linux) {
         return Err("release every-platform: on x86-64 Linux alone (spec 035 FR42)".into());
     }
-    let tag = args
-        .value("tag")
-        .ok_or("release every-platform: --tag TAG")?;
+    let of_nobody = format!("v{}-slean.0.0.0", slean_base::lean_release::VERSION);
+    let tag = match args.value("tag") {
+        Some(tag) => tag,
+        None if args.has("rehearse") => &of_nobody,
+        None => return Err("release every-platform: --tag TAG".into()),
+    };
     Tag::parse(tag)?;
-    let platforms = match args.value("only") {
+    if args.has("apart") {
+        let given = given.iter().filter(|word| *word != "--apart");
+        return apart(&root, &given.cloned().collect::<Vec<_>>());
+    }
+    let platforms: Vec<Platform> = match args.value("only") {
         None => Platform::ALL.to_vec(),
         Some(names) => {
             let one = |name: &str| Platform::parse(name).ok_or(format!("--only: {name}?"));
@@ -246,8 +300,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
     };
     // (measured: five side by side take up to 95 GB; the ordinary one is linked without LTO and takes little beside them)
-    let room = slean_oracle::room::take(19 * slean_oracle::room::GIB, 5);
-    let beside = processors >= 96 && room.at_once == 5;
+    let room = slean_oracle::room::take(19 * slean_oracle::room::GIB, platforms.len());
+    let beside = processors >= 96 && room.at_once == platforms.len();
     // (one after the other, each takes its own. Beside the others each may have its two links at once: the five don't come to theirs together)
     let _room = beside.then_some(room);
     let gives = beside.then_some(48);
@@ -319,6 +373,30 @@ pub fn run(args: &Args) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR57: a command that went wrong says every name that its linker didn't find, and how it ended. (Of five names of macOS's the last
+    /// lines had two.)
+    #[test]
+    fn what_a_linker_lacks_is_said_whole() {
+        let lacks = |name: &str| {
+            format!(
+                "  ld64.lld: error: undefined symbol: {name}\n  >>> referenced by a.o\n  >>> referenced by b.o\n  >>> referenced by c.o\n\n"
+            )
+        };
+        let names = ["_b", "_a", "_c", "_a", "_d"];
+        let log = names.map(lacks).concat() + "error: could not compile `slean-os`\n";
+        let said = what_went_wrong(&log);
+        assert!(
+            said.starts_with("nobody has _a, _b, _c, _d (for macOS: "),
+            "{said}"
+        );
+        assert!(
+            said.ends_with("\nerror: could not compile `slean-os`"),
+            "{said}"
+        );
+        assert_eq!(said.lines().count(), 16);
+        assert_eq!(what_went_wrong("one\ntwo\n"), "one\ntwo");
+    }
 
     /// spec 035 FR42: which commands make each platform's archive: Linux and ARM's Linux are trained here, Apple Silicon's waits for a
     /// Mac's counts, the Intel Mac and Windows have no profile; a rehearsal waits for nothing, and looks at Windows' archive.
