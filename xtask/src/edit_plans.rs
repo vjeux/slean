@@ -66,7 +66,7 @@ impl What {
 
 /// A kind of command: how often it comes, what it declares, what it asks about, and its text. There `{n}` is its name, `{k}` a
 /// number, `{u}` a sum of numbers declared above it, `{o}` what it asks about, `{nap}` a tactic that takes a while, or nothing, and
-/// `{proof}`, `{t}`, `{d}`, `{opt}`, `{attr}` one of [`PROOFS`], a type, a digit, an option, an attribute.
+/// `{proof}`, `{end}`, `{t}`, `{d}`, `{opt}`, `{attr}` one of [`PROOFS`], of [`ENDS`], a type, a digit, an option, an attribute.
 struct Kind(u64, Option<What>, &'static [What], &'static str);
 
 const ANY: &[What] = &[Statement, Number, Function, Type];
@@ -182,6 +182,18 @@ const KINDS: &[Kind] = &[
         "theorem {n} (h : v{d} = 1) : 1 = v{d} := by {nap}omega",
     ),
     Kind(1, Some(Statement), &[], "theorem {n} : {u} = := by simp"),
+    Kind(
+        5,
+        Some(Statement),
+        &[Statement],
+        "theorem {n} : {k} = {k} := by\n  tells {o}\n  {nap}{end}",
+    ),
+    Kind(
+        3,
+        Some(Statement),
+        &[Statement],
+        "theorem {n} : weighs {o} := by\n  {nap}{end}",
+    ),
     Kind(
         2,
         Some(Statement),
@@ -313,6 +325,15 @@ const PROOFS: [&str; 10] = [
     "cheat _",
 ];
 
+/// The ways to end a proof of `a = a`, or of `True`, whose first steps are kept where only this is another one (spec 043 FR43).
+const ENDS: [&str; 5] = [
+    "simp",
+    "first | rfl | trivial",
+    "skip; simp",
+    "first | exact rfl | exact trivial",
+    "sorry",
+];
+
 const OPTIONS: [&str; 6] = [
     "pp.explicit true",
     "pp.all false",
@@ -374,6 +395,7 @@ impl Command {
         let one_of = |all: &[&'static str]| all[self.k as usize % all.len()].to_string();
         let places = [
             ("{proof}", PROOFS[self.proof].to_string()),
+            ("{end}", ENDS[self.proof % ENDS.len()].to_string()),
             ("{nap}", nap),
             ("{n}", self.name.clone()),
             ("{k}", self.k.to_string()),
@@ -456,12 +478,36 @@ fn command(r: &mut Random, above: &[Command], named: &mut usize) -> Command {
 }
 
 /// `all` after an edit. Half of them leave most of what follows as it was, so the server gives it back: another proof, or another
-/// number of lines. Most others change what a command below asks about.
-fn edited(r: &mut Random, all: &[Command], named: &mut usize) -> Vec<Command> {
+/// number of lines. Most others change what a command below asks about. Where the edit before, of `before`, gave a proof another end,
+/// half of them give a theorem another proof that this one's first step or its statement tells of: Lean has kept these.
+fn edited(
+    r: &mut Random,
+    before: Option<&[Command]>,
+    all: &[Command],
+    named: &mut usize,
+) -> Vec<Command> {
     let mut new = all.to_vec();
     let of = |is: &dyn Fn(usize) -> bool| (0..all.len()).filter(|i| is(*i)).collect::<Vec<_>>();
-    let proved = of(&|i| KINDS[all[i].kind].3.contains("{proof}"));
+    let proved = of(&|i| {
+        let text = KINDS[all[i].kind].3;
+        text.contains("{proof}") || text.contains("{end}")
+    });
     let read = of(&|i| all[i + 1..].iter().any(|c| c.reads(&all[i])));
+    let has_another_end = |c: &Command| {
+        let was = before.into_iter().flatten().find(|b| b.name == c.name);
+        KINDS[c.kind].3.contains("{end}") && was.is_some_and(|was| was.proof != c.proof)
+    };
+    let told = proved.iter().copied().filter(|i| {
+        let below = all[i + 1..].iter();
+        below
+            .clone()
+            .any(|c| has_another_end(c) && c.reads(&all[*i]))
+    });
+    let told: Vec<usize> = told.collect();
+    if !told.is_empty() && r.chance(1, 2) {
+        new[*r.pick(&told)].proof = r.below(PROOFS.len());
+        return new;
+    }
     match r.below(10) {
         0..4 if !proved.is_empty() => new[*r.pick(&proved)].proof = r.below(PROOFS.len()),
         4 => new[r.below(all.len())].behind = *r.pick(&BEHIND),
@@ -513,11 +559,14 @@ fn plan(seed: u64, i: u64) -> Plan {
         let last = &all[all.len() - 1];
         let (mut new, from) = match r.chance(1, 8) {
             true => (r.pick(&all).clone(), last),
-            false => (edited(r, last, &mut named), last),
+            false => {
+                let before = all.len().checked_sub(2).map(|i| &all[i][..]);
+                (edited(r, before, last, &mut named), last)
+            }
         };
         // (an edit that changes nothing is none)
         while text(&new) == text(from) {
-            new = edited(r, &new, &mut named);
+            new = edited(r, None, &new, &mut named);
         }
         all.push(new);
     }
@@ -947,6 +996,8 @@ mod tests {
             let end = proof.rsplit('}').next().unwrap_or_default();
             assert!(edits().any(|v| v[1].contains(end)), "{proof}");
         }
+        // (and ones behind which another command's first step, or its statement, tells of a proof that the next edit changes)
+        assert!(ENDS.iter().all(|end| edits().any(|v| v[1].contains(end))));
         assert!(all.iter().any(|p| p.after.contains(&Some(0))));
         assert!(all.iter().any(|p| p.after.contains(&Some(300))));
     }

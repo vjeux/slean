@@ -579,6 +579,9 @@ pub(crate) fn do_elab(
         let handed = cmd_state.prev_linter_states().clone();
         g.left.with_prev_linter_states(handed)
     });
+    // (one that's given back does nothing again but its linters)
+    let old = snap.old_q().get().filter(|_| !is_given);
+    crate::reuse::batch::begins(&stx, old.map(|old| old.stx()));
     let own = crate::reuse::kept::Own::of(&stx, &begin_pos, ictx.file_map());
     // (the linters of one that's given back look at the names that it had then, whatever numbers these have)
     match cmd_state.ngen().idx().to_u64() {
@@ -586,7 +589,7 @@ pub(crate) fn do_elab(
         Some(first) => slean_record::numbers_from(first),
         None => slean_record::a_number_shows(),
     }
-    let (cmd_state, generators) = crate::reuse::kept::Given::to(cmd_state);
+    let (cmd_state, generators) = crate::reuse::kept::Given::to(cmd_state, !is_given);
     // reset per-command state
     let init: CommandState = cmd_state
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())

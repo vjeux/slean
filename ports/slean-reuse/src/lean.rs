@@ -75,6 +75,20 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     })
 }
 
+/// What the command `stx` of the file `text` did, whose commands are those of `snap`, each recorded in `recs` by its place.
+pub(crate) fn past(
+    stx: &Syntax,
+    (text, snap): (&str, &HeaderParsedSnapshot),
+    recs: &slean_lean::reuse::batch::Recordings,
+) -> Option<slean_record::Past> {
+    let all = commands(snap)?;
+    let is = |c: &CommandParsedSnapshot| c.stx().as_obj().ptr_eq(stx.as_obj());
+    let (start, _) = all.spans(text.len())[all.cmds.iter().position(is)?];
+    recs.get(&(start as u64))
+        .cloned()
+        .map(slean_record::Past::of)
+}
+
 /// The commands of a processed file that start before byte `until`, waiting only for those to be
 /// parsed: a command is parsed once the commands before it have elaborated (their notations may
 /// change the parser), so neither the command at `until` nor the ones after it are waited for (the

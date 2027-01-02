@@ -130,7 +130,7 @@ theorem sixth (a b : Nat) : power_sum a b 0 = 1 := by simp [power_sum]
 theorem last : 1 = 1 := rfl
 has power_sum.eq_1 power_sum.eq_2 power_sum.eq_def
 #print axioms fourth
--- lsp-edits: next version, spliced 15
+-- lsp-edits: next version, spliced 14
 import WorksOut
 theorem edited (a b : Nat) (h : a = b) : b = a := by simp [h]
 theorem one (a : Nat) : a = a := rfl

@@ -47,16 +47,19 @@ use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
 
 /// spec 043 FR38: the generators of names that a command begins with, of fresh ones and of auxiliary declarations', each with a prefix that's an object of its own; and the quotation contexts that the
 /// commands above it have taken. Another generator, one that an older command left somewhere or that a program has as a constant, has another object there, also where it says `_uniq` as well. So a look
-/// at the command's end tells whether it leaves the ones that it was given, however they came to where they are then.
+/// at the command's end tells whether it leaves the ones that it was given, however they came to where they are then. (Or the ones that an earlier run of it was given, whose first part it has taken over, spec 043 FR43. That
+/// one began with the same state, so they count on from the same numbers.)
 pub(crate) struct Given {
-    prefixes: [Name; 2],
     contexts: TreeSet<Name>,
 }
 
+/// The prefixes of these generators ([`slean_record::names_begin`]). (A program can elaborate commands in an environment of its own, a name of which is in them, and free that.)
+type Prefixes = slean_base::regions::Kept<[lean_obj::Shared<Name>; 2]>;
+
 impl Given {
     /// To the command being elaborated, which begins with `state`. It's told of a name by its form, `_uniq.557` or `_private.M.0.foo_1`; so where a program above has given a generator another prefix, a
-    /// number counts as one that shows from the start.
-    pub(crate) fn to(state: State) -> (State, Option<Given>) {
+    /// number counts as one that shows from the start. `goes_on`: it's elaborated, and not one that's given back whose linters run again, which leaves what it left then.
+    pub(crate) fn to(state: State, goes_on: bool) -> (State, Option<Given>) {
         if !slean_record::active() {
             return (state, None);
         }
@@ -80,8 +83,11 @@ impl Given {
         }
         let given = Given {
             contexts: state.used_quot_ctxts().clone(),
-            prefixes: prefixes.clone(),
         };
+        if goes_on {
+            let its = Prefixes::new(prefixes.clone().map(lean_obj::Shared::new));
+            slean_record::names_begin(std::sync::Arc::new(its));
+        }
         let [fresh, auxiliary] = prefixes;
         let fresh = state.ngen().clone().with_name_prefix(fresh);
         let auxiliary = (state.aux_decl_n_gen().clone()).with_name_prefix(auxiliary);
@@ -95,7 +101,16 @@ impl Given {
             state.ngen().name_prefix(),
             state.aux_decl_n_gen().name_prefix(),
         ];
-        let [fresh, auxiliary] = [0, 1].map(|i| left[i].as_obj().ptr_eq(self.prefixes[i].as_obj()));
+        let all = slean_record::names().0;
+        let all = all
+            .iter()
+            .filter_map(|its| its.downcast_ref::<Prefixes>()?.held());
+        // (nothing is read of them)
+        let is = |i: usize, its: &[lean_obj::Shared<Name>; 2]| {
+            its[i].get().as_obj().ptr_eq(left[i].as_obj())
+        };
+        let is_given = |i: usize| all.clone().any(|its| is(i, its));
+        let [fresh, auxiliary] = [0, 1].map(is_given);
         if !fresh {
             super::batch::log("a command leaves another generator of fresh names");
             slean_record::a_number_shows();

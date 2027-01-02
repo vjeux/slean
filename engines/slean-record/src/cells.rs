@@ -358,10 +358,11 @@ fn its_commands(cell: usize) -> bool {
         let c = c.borrow();
         let Some(f) = c.last() else { return false };
         let mut st = f.0.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(command) = st.lints else {
+        let Some(command) = &st.lints else {
             return false;
         };
-        let its = CELLS.with(|c| c.made.get(&(cell as u64)) == Some(&command));
+        let maker = CELLS.with(|c| c.made.get(&(cell as u64)).copied());
+        let its = maker.is_some_and(|f| command.contains(&f));
         st.in_its_cells |= its;
         its
     })
@@ -563,10 +564,13 @@ pub fn moved(rec: &Recording, loaded: bool) -> Option<&'static str> {
         return (CELLS.with(|c| c.by_commands) > 0 && reads().next().is_some())
             .then_some("read a global reference, and an edited command wrote one");
     }
-    if CELLS.with(|c| c.registries) >= rec.frame {
+    // (what it has of the runs that it goes on from was done then)
+    let mut runs = rec.earlier.iter().chain([&rec.frame]);
+    if CELLS.with(|c| runs.clone().any(|run| c.registries >= *run)) {
         return Some("ran before a registry was written");
     }
-    if CELLS.with(|c| c.written_by_others.get(&rec.frame).is_some_and(|n| *n > 0)) {
+    let wrote = |c: &Cells, run: &u64| c.written_by_others.get(run).is_some_and(|n| *n > 0);
+    if CELLS.with(|c| runs.any(|run| wrote(c, run))) {
         return Some("made a global reference that another command wrote");
     }
     reads()
@@ -723,7 +727,7 @@ mod tests {
             let cell = 0xf000_usize;
             let linter = || {
                 let frame = crate::Frame::of_a_part();
-                frame.0.lock().unwrap().lints = Some(0);
+                frame.0.lock().unwrap().lints = Some([0].into());
                 let number = frame.1;
                 crate::with_frame(frame, || {
                     read(cell, false);
@@ -764,7 +768,7 @@ mod tests {
             let (lock_, cell) = (of(0xd000), 0xe000_usize);
             let linter = |does: &dyn Fn()| {
                 let frame = crate::Frame::of_a_part();
-                frame.0.lock().unwrap().lints = Some(0);
+                frame.0.lock().unwrap().lints = Some([0].into());
                 let number = frame.1;
                 crate::with_frame(frame, does);
                 let times = times_of(number);

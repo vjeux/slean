@@ -2421,6 +2421,7 @@ slean-record	crate	SUPPRESSED	thread-local	thread	how many unrecorded calls run 
 slean-record	crate	TASK_FRAMES	lock	process	the frames carried to tasks, by token: each task carries its own frame
 slean-record	crate	TYPED_NOOP_CHECK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-record	crate	PARSED	static	session-scoped	a PerSession: each session's own (FR3)
+slean-record	crate	RUNNING	static	session-scoped	a PerSession: each session's own (FR3)
 slean-record	frameless_fp	COUNT	atomic	process	a counter making frameless fingerprints unique
 slean-record	frameless_fp	NONCE	once	immutable	a nonce chosen once per process
 slean-record	hints_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("record-names""): read once from the process environment
