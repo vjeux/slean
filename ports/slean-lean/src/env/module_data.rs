@@ -969,7 +969,6 @@ fn set_imported_entries_in(
     outside: &dyn Fn(&Ext) -> bool,
     notes: &mut Notes,
 ) -> Result<LArray<Obj>, IoError> {
-    let mut states = states;
     let ext_descrs = persistent_env_extensions();
     let ext_name_idx = ExtByName::new(&ext_descrs, start, outside);
     let (n, nb) = (mods.len(), from.map_or(0, |f| f.modules));
@@ -981,6 +980,7 @@ fn set_imported_entries_in(
     }
     // by position among the extensions: whether the kept import had none of that name, so that its modules' entries are still to be looked for
     let mut lacks = vec![false; ext_descrs.len()];
+    let mut tables = Tables::new(&ext_descrs, states);
     for (i, d) in ext_descrs.iter().enumerate().skip(start) {
         // `{ s with importedEntries := .replicate mods.size #[] }`
         let is_its = ext_name_idx.get(d.name()) == Some(i);
@@ -1003,39 +1003,16 @@ fn set_imported_entries_in(
             }
             None => LArray::replicate(n, LArray::new()),
         };
-        states =
-            crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-                pees(s).with_imported_entries(entries).into_obj()
-            });
+        tables.begins(i, entries);
     }
-    // `{ s with importedEntries := s.importedEntries.set! modIdx entries }`, in place (spec 016
-    // FR49): a clone of the field made every `set!` copy the module-sized array, once per module
-    // and extension with entries
-    let place = |states: LArray<Obj>, entry_idx: usize, mod_idx: usize, e: &ImportedEntries| {
-        let d = ext_descrs
-            .get(entry_idx)
-            .expect("an index of the extensions");
-        let entries = LArray::from_obj(e.snd().as_obj().clone_unread());
-        // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
-        // reading the module's entries later (`[init]`'s scan of every module) reads no object
-        // mapped from the module's file; but one standing for a pack-held
-        // module's deferred entries (spec 017 FR59) is placed.
-        if entries.stays_empty() {
-            return states;
-        }
-        crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
-            pees(s)
-                .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
-                .into_obj()
-        })
-    };
+    tables.are_invalid(&ext_name_idx, mods);
     if lacks.contains(&true) {
         for (mod_idx, m) in mods.iter().take(nb).enumerate() {
-            for e in m.entries().iter() {
-                if let Some(entry_idx) = ext_name_idx.get(e.fst()).filter(|&i| lacks[i]) {
-                    states = place(states, entry_idx, mod_idx, e);
+            each_entries(m, |e, entries| {
+                if let Some(i) = ext_name_idx.of(e).filter(|&i| lacks[i]) {
+                    tables.place(i, mod_idx, entries);
                 }
-            }
+            });
         }
     }
     let key = unplaced::key(mods);
@@ -1045,23 +1022,25 @@ fn set_imported_entries_in(
         // A later pass over the same import's modules (extensions that `[init]` declarations
         // registered), whose names no earlier pass gave entries to: only those that none placed can belong to them.
         // `SLEAN_DEBUG=recheck`: the full rescan too, compared structurally.
-        let check = slean_base::rechecking().then(|| states.clone());
+        let check = slean_base::rechecking().then(|| tables.clone());
         let mut still = Vec::new();
-        for (mod_idx, e) in left {
-            match ext_name_idx.get(e.fst()) {
-                Some(entry_idx) => states = place(states, entry_idx, mod_idx, &e),
-                None => still.push((mod_idx, e)),
+        for (mod_idx, e, entries) in left {
+            match ext_name_idx.of(e.as_ref()) {
+                Some(i) => tables.place(i, mod_idx, &entries),
+                None => still.push((mod_idx, e, entries)),
             }
         }
         unplaced::put(key, still);
-        if let Some(mut full) = check {
+        let states = tables.into_states();
+        if let Some(mut tables) = check {
             for (mod_idx, m) in mods.iter().enumerate() {
-                for e in m.entries().iter() {
-                    if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                        full = place(full, entry_idx, mod_idx, e);
+                each_entries(m, |e, entries| {
+                    if let Some(i) = ext_name_idx.of(e) {
+                        tables.place(i, mod_idx, entries);
                     }
-                }
+                });
             }
+            let full = tables.into_states();
             let mut walk = lean_obj::graph::Walk::new(usize::MAX).runs().thunks();
             let differ = walk.differ(full.as_obj(), states.as_obj());
             assert_eq!(differ, None, "slean recheck (spec 017 FR25)");
@@ -1071,53 +1050,211 @@ fn set_imported_entries_in(
     let record = start == 0 && unplaced::recording(key);
     let mut left = Vec::new();
     for (mod_idx, m) in mods.iter().enumerate().skip(nb) {
-        for e in m.entries().iter() {
-            match ext_name_idx.get(e.fst()) {
-                Some(entry_idx) => states = place(states, entry_idx, mod_idx, e),
-                None if record => left.push((mod_idx, e.clone())),
-                None => {}
-            }
-        }
+        each_entries(m, |e, entries| match ext_name_idx.of(e) {
+            Some(i) => tables.place(i, mod_idx, entries),
+            None if record => left.push((mod_idx, e.to_owned(), entries.clone())),
+            None => {}
+        });
     }
     if record {
         unplaced::begins(key, &ext_name_idx, left);
     }
-    Ok(states)
+    Ok(tables.into_states())
 }
 
-/// A module's entries of one extension: its name and the entries.
-type ImportedEntries = Prod<Name, LArray<Obj>>;
+/// The extension that some of a module's entries are of: by its name, or by the number that the process has for it.
+#[derive(Clone, Copy)]
+enum OfExt<'a> {
+    Named(&'a Name),
+    Numbered(u32),
+}
+
+/// An [`OfExt`] that's kept.
+enum KeptExt {
+    Named(Name),
+    Numbered(u32),
+}
+
+impl OfExt<'_> {
+    fn to_owned(self) -> KeptExt {
+        match self {
+            OfExt::Named(name) => KeptExt::Named(name.clone()),
+            OfExt::Numbered(number) => KeptExt::Numbered(number),
+        }
+    }
+}
+
+impl KeptExt {
+    fn as_ref(&self) -> OfExt<'_> {
+        match self {
+            KeptExt::Named(name) => OfExt::Named(name),
+            KeptExt::Numbered(number) => OfExt::Numbered(*number),
+        }
+    }
+}
+
+/// `f` of each of the arrays of entries that the module `m` lists, in its order.
+fn each_entries(m: &ModuleData, mut f: impl FnMut(OfExt<'_>, &LArray<Obj>)) {
+    match crate::env::pack_read::listed(m.entries().as_obj()) {
+        Some(its) => {
+            let its = its.iter();
+            its.for_each(|(number, its)| f(OfExt::Numbered(*number), its.get()));
+        }
+        None => {
+            let its = m.entries().iter();
+            its.for_each(|e| f(OfExt::Named(e.fst()), e.snd()));
+        }
+    }
+}
+
+/// The modules' entries of the extensions while an import puts them together: `{ s with importedEntries := s.importedEntries.set! modIdx entries }` for each of a module's arrays, in place, in
+/// tables that the states get at the end. (proofs/EntriesGivenOut.lean)
+#[derive(Clone)]
+struct Tables<'a> {
+    exts: &'a LArray<Ext>,
+    states: LArray<Obj>,
+    /// By an extension's place in `exts` its state's, if it has one. (A program can have one extension in the list twice, or one whose index is no state's.)
+    state_of: Vec<Option<usize>>,
+    /// By a state's place the table that it gets.
+    its: Vec<Option<LArray<LArray<Obj>>>>,
+}
+
+impl Tables<'_> {
+    fn new(exts: &LArray<Ext>, states: LArray<Obj>) -> Tables<'_> {
+        let index = |d| crate::env::environment::extension_index(d).filter(|i| *i < states.len());
+        Tables {
+            exts,
+            state_of: exts.iter().map(index).collect(),
+            its: vec![None; states.len()],
+            states,
+        }
+    }
+
+    /// Lean says of an extension without a state that it's invalid whenever it would give it something, and goes on.
+    fn is_invalid(&self, i: usize) {
+        if self.state_of[i].is_none() {
+            let ext = self.exts.get(i).expect("an index of the extensions");
+            let (ext, none) = (ext.to_env_extension(), LArray::new());
+            drop(crate::env::environment::modify_state_impl_port(
+                ext,
+                none,
+                |s| s,
+            ));
+        }
+    }
+
+    /// So for each module that lists one.
+    fn are_invalid(&self, names: &ExtByName, mods: &LArray<ModuleData>) {
+        if self.state_of.iter().all(Option::is_some) {
+            return;
+        }
+        for m in mods.iter() {
+            let listed = m.entries().iter().filter_map(|e| names.get(e.fst()));
+            listed.for_each(|i| self.is_invalid(i));
+        }
+    }
+
+    /// The table of the extension at the place `i`, if it has a state: at first that one's.
+    fn of(&mut self, i: usize) -> Option<&mut LArray<LArray<Obj>>> {
+        let at = self.state_of[i]?;
+        let own = || {
+            let state = self.states.get(at).expect("a state's index");
+            Pees::cast_ref(state).imported_entries().clone()
+        };
+        Some(self.its[at].get_or_insert_with(own))
+    }
+
+    /// `{ s with importedEntries := entries }`
+    fn begins(&mut self, i: usize, entries: LArray<LArray<Obj>>) {
+        self.is_invalid(i);
+        if let Some(its) = self.of(i) {
+            *its = entries;
+        }
+    }
+
+    /// `if s.importedEntries.isEmpty then .replicate modules #[] else s.importedEntries`
+    fn is_listed(&mut self, i: usize, modules: usize) {
+        if let Some(its) = self.of(i).filter(|its| its.is_empty()) {
+            *its = LArray::replicate(modules, LArray::new());
+        }
+    }
+
+    /// `s.importedEntries.set! module entries`
+    ///
+    /// spec 017 FR27: an empty array leaves the one that the place has (`replicate`'s, which all share), so that reading the module's entries later (`[init]`'s scan of every module) reads no object
+    /// mapped from the module's file; but one standing for a pack-held module's deferred entries (spec 017 FR59) is placed.
+    fn place(&mut self, i: usize, module: usize, entries: &LArray<Obj>) {
+        let is_nothing = |its: &LArray<Obj>| entries.stays_empty() && its.stays_empty();
+        if let Some(its) = self
+            .of(i)
+            .filter(|its| !its.get(module).is_some_and(is_nothing))
+        {
+            let table = std::mem::replace(its, LArray::new());
+            // (one of a file's that nobody has read isn't read for this: spec 017 FR72)
+            let entries = LArray::from_obj(entries.as_obj().clone_unread());
+            *its = array_set_bang(table, module, entries);
+        }
+    }
+
+    /// The states, each with its table.
+    fn into_states(self) -> LArray<Obj> {
+        let mut states = self.states;
+        let mut all = states.make_mut();
+        for (at, its) in self.its.into_iter().enumerate() {
+            if let Some(its) = its {
+                let state = pees(all.take(at)).with_imported_entries(its);
+                all.set(at, state.into_obj());
+            }
+        }
+        states
+    }
+}
 
 /// `mkExtNameMap startingAt` for the lookups of [`set_imported_entries`] and
 /// [`set_imported_ir_entries`]: the persistent extensions from `start` on, but for another import's,
 /// by their names' cached hashes, then `Name.beq` on a hash match, the last registered of equal
 /// names winning as in the `HashMap` `mkExtNameMap` builds. A lookup in that `HashMap` cost 260 ns per entry even with
 /// its data in cache, 62 to 90 ms over the 239 K entries of `import Mathlib`.
-struct ExtByName(slean_base::hash::table::FxHashMap<u64, Vec<(Name, usize)>>);
+struct ExtByName {
+    by_hash: slean_base::hash::table::FxHashMap<u64, Vec<(Name, usize)>>,
+    /// By the process's number for the name ([`crate::env::pack_read::listed`]), which no other name has.
+    by_number: slean_base::hash::table::FxHashMap<u32, usize>,
+}
 
 impl ExtByName {
     fn new(descrs: &LArray<Ext>, start: usize, outside: &dyn Fn(&Ext) -> bool) -> ExtByName {
         use slean_rt::containers::Key as _;
-        let mut m: slean_base::hash::table::FxHashMap<u64, Vec<(Name, usize)>> = Default::default();
+        let mut its = ExtByName {
+            by_hash: Default::default(),
+            by_number: Default::default(),
+        };
         for (i, d) in descrs.iter().enumerate().skip(start) {
             if outside(d) {
                 continue;
             }
-            m.entry(d.name().key_hash())
-                .or_default()
-                .push((d.name().clone(), i));
+            let (name, hash) = (d.name(), d.name().key_hash());
+            its.by_hash.entry(hash).or_default().push((name.clone(), i));
+            let number = crate::env::import_walk::number(&lean_types::names::kept(name));
+            its.by_number.insert(number, i);
         }
-        ExtByName(m)
+        its
     }
 
     /// The hashes of these names.
     fn hashes(&self) -> impl Iterator<Item = u64> {
-        self.0.keys().copied()
+        self.by_hash.keys().copied()
+    }
+
+    fn of(&self, e: OfExt<'_>) -> Option<usize> {
+        match e {
+            OfExt::Named(name) => self.get(name),
+            OfExt::Numbered(number) => self.by_number.get(&number).copied(),
+        }
     }
 
     fn get(&self, n: &Name) -> Option<usize> {
         use slean_rt::containers::Key as _;
-        self.0
+        self.by_hash
             .get(&n.key_hash())?
             .iter()
             .rev()
@@ -1141,7 +1278,8 @@ mod unplaced {
     use std::cell::RefCell;
 
     pub(super) type Key = (usize, usize);
-    type Left = Vec<(usize, ImportedEntries)>;
+    /// Each array with its module's number and its extension.
+    type Left = Vec<(usize, KeptExt, LArray<Obj>)>;
 
     pub(super) struct Import {
         key: Key,
@@ -1221,46 +1359,20 @@ fn set_imported_ir_entries_in(
     mods: &LArray<ModuleData>,
     outside: &dyn Fn(&Ext) -> bool,
 ) -> Result<LArray<Obj>, IoError> {
-    let mut states = states;
     let ext_descrs = persistent_env_extensions();
     let ext_name_idx = ExtByName::new(&ext_descrs, 0, outside);
+    let mut tables = Tables::new(&ext_descrs, states);
+    tables.are_invalid(&ext_name_idx, mods);
     for (mod_idx, m) in mods.iter().enumerate() {
-        for e in m.entries().iter() {
-            if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                // `importedEntries` one array per module once the extension has entries
-                let d = ext_descrs
-                    .get(entry_idx)
-                    .expect("an index of the extensions");
-                let entries = LArray::from_obj(e.snd().as_obj().clone_unread());
-                let n = mods.len();
-                // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
-                // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
-                // array is made all the same.
-                let empty = entries.stays_empty();
-                states = crate::env::environment::modify_state_impl_port(
-                    d.to_env_extension(),
-                    states,
-                    |s| {
-                        pees(s)
-                            .update_imported_entries(|ie| {
-                                let ie = if ie.is_empty() {
-                                    LArray::replicate(n, LArray::new())
-                                } else {
-                                    ie
-                                };
-                                if empty {
-                                    ie
-                                } else {
-                                    array_set_bang(ie, mod_idx, entries)
-                                }
-                            })
-                            .into_obj()
-                    },
-                );
+        each_entries(m, |e, entries| {
+            if let Some(i) = ext_name_idx.of(e) {
+                // (`importedEntries` has one array per module once a module lists the extension)
+                tables.is_listed(i, mods.len());
+                tables.place(i, mod_idx, entries);
             }
-        }
+        });
     }
-    Ok(states)
+    Ok(tables.into_states())
 }
 /// `readModuleDataPartsOfMod mod`: the `.olean`, then for a `module` its `.olean.server` and
 /// `.olean.private`.

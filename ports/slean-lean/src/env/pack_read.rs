@@ -171,6 +171,8 @@ struct Memo {
     syntax: Table<Syntax>,
     /// What an extension's entries are where they wait, by the id of its name ([`Builder::waits`]).
     waits: HashMap<u32, Option<WaitAs>>,
+    /// The process's number of an extension's name, by its id ([`Listed`]).
+    numbers: HashMap<u32, u32>,
     /// Where each name is in the tree that's being made, or was last ([`ByRows`]), by id.
     places: HashMap<u32, u32>,
     lists: slean_pack::adapter::EntryLists,
@@ -387,6 +389,18 @@ use by_place::deferred_at;
 /// module's deferred entries, not built yet.
 pub fn is_deferred_marker(entries: &LArray<Obj>) -> bool {
     unbuilt(entries).is_some_and(|d| d.built.get().is_none())
+}
+
+/// What the `entries` of a part of a module list: each array with the number that the process has for its extension's name ([`crate::env::import_walk::number`]). An import of 4,000 modules looks up 93,000 of these, and
+/// comparing that many names took it 20 ms. (proofs/EntriesGivenOut.lean)
+pub(crate) type Listed = &'static [(u32, lean_obj::Persistent<LArray<Obj>>)];
+
+/// Of the parts that were made of packs, by the addresses of their `entries`, which are never freed.
+static LISTED: Shares<usize, Listed> = Shares::new();
+
+/// What `entries` list, if they were made of a pack.
+pub(crate) fn listed(entries: &Obj) -> Option<Listed> {
+    LISTED.get(&entries.addr())
 }
 
 /// spec 017 FR59: how many entries an imported entries array has, deferred or not. The one way to ask
@@ -2071,8 +2085,10 @@ impl Builder<'_> {
         let (mut at, mut rows) = (Vec::new(), Vec::new());
         // (whoever gets the object goes by its type)
         let lists = self.m.lists.of_part(&self.of.pack, module, row);
+        let mut named = Vec::new();
         for (pair, its) in lists.map_err(of_pack)? {
             let (n, es, len) = (its.name, its.list, its.len);
+            named.push(self.number(n)?);
             let waits = (len > 0).then(|| self.waits(n)).transpose()?;
             if let Some(what) = waits.flatten() {
                 at.push((out.len(), n));
@@ -2104,7 +2120,33 @@ impl Builder<'_> {
                 out[i] = Prod::new(self.name(n)?, array).into_obj();
             }
         }
-        Ok(LArray::from_vec(out).into_obj())
+        let all = LArray::from_vec(out);
+        if self.of.is_the_runs {
+            // (the run's own memory is given back)
+            return Ok(all.into_obj());
+        }
+        let all = all.into_obj();
+        all.mark_persistent();
+        let pairs = LArray::<Prod<Name, LArray<Obj>>>::cast_ref(&all).iter();
+        let of = |(number, pair): (u32, &Prod<Name, LArray<Obj>>)| {
+            let its = lean_obj::Persistent::of(pair.snd());
+            (number, its.expect("a persistent array"))
+        };
+        for_the_process(|| {
+            let its: Vec<_> = named.into_iter().zip(pairs).map(of).collect();
+            LISTED.insert(all.addr(), its.leak());
+        });
+        Ok(all)
+    }
+
+    /// The process's number of the name `n` of the pack.
+    fn number(&mut self, n: u32) -> Result<u32, Error> {
+        if let Some(number) = self.m.numbers.get(&n) {
+            return Ok(*number);
+        }
+        let number = crate::env::import_walk::number(&self.tt.kept_name(n)?);
+        self.m.numbers.insert(n, number);
+        Ok(number)
     }
 
     /// What the file refers to by `r`, for a process with native code, which reads objects without telling (spec 017 FR72): at its place in the file's region, where it's made

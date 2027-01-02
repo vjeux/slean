@@ -204,7 +204,7 @@ Who gets at what an environment has of its imports, each with its question, and 
 | the same: a program is given a state whole | `ports/slean-lean/src/env/environment.rs` `given_whole` | `a92404db` |
 | the same: which one is a program's | `ports/slean-lean/src/env/environment.rs` `is_a_program_s_own` | `76e67554` |
 | the same: by which name one gets the modules' entries | `ports/slean-lean/src/env/environment.rs` `has_the_entries_of` | `d5b15de9` |
-| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `4216e9a1` |
+| the same: said wherever an import gives them out | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `4b182861` |
 | the same: whoever asks a program's table for a module's part, be it for one name | `ports/slean-lean/src/env/environment.rs` `asked_for_a_program_s` | `efbaee82` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_entries` | `a18cd013` |
 | the same: asked there | `ports/slean-lean/src/env/environment.rs` `imported_module_ir_entries` | `4ddc2c77` |

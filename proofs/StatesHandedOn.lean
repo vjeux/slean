@@ -79,9 +79,9 @@ What's proved, for any extensions, functions, entries, lists and worlds:
 | the same, where it's evaluated | `ports/slean-lean/src/env/environment.rs` `eval_const_as` | `23af88f4` |
 | `Known.is`, `Known.right` | `engines/slean-ir/src/fixed.rs` `is_everyones` | `743838dc` |
 | the same, of all that was evaluated | `ports/slean-ir-capi/src/lib.rs` `slean_ir_are_everyones` | `7177717a` |
-| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `4216e9a1` |
-| `a_later_pass`: what the first pass left | `ports/slean-lean/src/env/module_data.rs` `begins` | `4fb89a12` |
-| the same: what a later one asks | `ports/slean-lean/src/env/module_data.rs` `take` | `6c181da8` |
+| `giveOne`, `give`: the entries of each extension, by its name; `a_later_pass` | `ports/slean-lean/src/env/module_data.rs` `set_imported_entries_in` | `4b182861` |
+| `a_later_pass`: what the first pass left | `ports/slean-lean/src/env/module_data.rs` `unplaced::begins` | `4fb89a12` |
+| the same: what a later one asks | `ports/slean-lean/src/env/module_data.rs` `unplaced::take` | `6c181da8` |
 | `loop` | `ports/slean-lean/src/env/module_data.rs` `finalize_loop` | `664dd5ac` |
 | the same: an import of the same modules begins as a new one | `ports/slean-lean/src/env/module_data.rs` `import_again` | `306b9ba3` |
 | the same: that it can, having all entries | `ports/slean-lean/src/env/session_base.rs` `Kept::has_all_entries` | `4c3ddd6b` |

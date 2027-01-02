@@ -59,8 +59,8 @@ or doesn't come to, the walk reads.
 | the same: of a module's own pack | `ports/slean-lean/src/env/import_walk.rs` `Record::of_its_own` | `ef71faf6` |
 | who reads such files before the walk comes to them | `ports/slean-lean/src/env/import_walk.rs` `read_ahead` | `b980d734` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `each_import` | `d0a0b5a1` |
-| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `efb47cea` |
-| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `1004fd36` |
+| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `15989491` |
+| a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `ea3b535a` |
 | `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `49869a12` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `de3ac3e0` |
 | `Same` of the state that a program begins with | `ports/slean-lean/src/env/import_walk.rs` `Walk::begin` | `c41fb8ac` |
