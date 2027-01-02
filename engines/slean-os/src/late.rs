@@ -191,63 +191,65 @@ pub fn no_more() {
     }
 }
 
-/// The names by which a program changes how the system calls signals' handlers, or on which threads, and those by which it gets at one of these, or at a library that has one, without that name. So they stand in
-/// its table of names, where a name may be the end of another one.
+/// The names by which a program changes how the system calls signals' handlers, or on which threads, and those by which it gets at one of these, or at a library that has one, without that name: each without the `_` in
+/// front of it, which the C library's other names of the same functions have, and all of macOS' names.
 #[cfg(unix)]
-const HANDLERS: [&[u8]; 25] = [
-    b"sigaction\0",
-    b"signal\0",
-    b"sigset\0",
-    b"signal_handler\0",
-    b"sigaltstack\0",
-    b"sigprocmask\0",
-    b"pthread_sigmask\0",
-    b"pthread_attr_setsigmask_np\0",
-    b"siginterrupt\0",
+const HANDLERS: [&[u8]; 28] = [
+    b"sigaction",
+    b"libc_sigaction",
+    b"signal",
+    b"bsd_signal",
+    b"sysv_signal",
+    b"ssignal",
+    b"sigset",
+    b"sigaltstack",
+    b"sigprocmask",
+    b"pthread_sigmask",
+    b"pthread_attr_setsigmask_np",
+    b"siginterrupt",
     // (System V's and BSD's, which the C library still has)
-    b"sighold\0",
-    b"sigignore\0",
-    b"sigblock\0",
-    b"sigsetmask\0",
-    b"sigvec\0",
-    b"sigstack\0",
-    b"dlopen\0",
-    b"dlmopen\0",
-    b"dlsym\0",
-    b"dlvsym\0",
+    b"sighold",
+    b"sigignore",
+    b"sigblock",
+    b"sigsetmask",
+    b"sigvec",
+    b"sigstack",
+    b"dlopen",
+    b"dlmopen",
+    b"dlsym",
+    b"dlvsym",
     // (the C library's own two, which a program could call up to 2.33)
-    b"__libc_dlopen_mode\0",
-    b"__libc_dlsym\0",
+    b"libc_dlopen_mode",
+    b"libc_dlsym",
     // (macOS': who has such a port is asked before any signal's handler, [`super::fault::is_asked_before_signals`])
-    b"task_set_exception_ports\0",
-    b"task_swap_exception_ports\0",
-    b"thread_set_exception_ports\0",
-    b"thread_swap_exception_ports\0",
+    b"task_set_exception_ports",
+    b"task_swap_exception_ports",
+    b"thread_set_exception_ports",
+    b"thread_swap_exception_ports",
 ];
 
 /// And those by which it can be asked of an exception before slean is, on Windows. (Whoever is asked after slean hears nothing of what that answers.)
 #[cfg(windows)]
 const HANDLERS: [&[u8]; 12] = [
-    b"AddVectoredExceptionHandler\0",
-    b"RtlAddVectoredExceptionHandler\0",
-    b"GetProcAddress\0",
-    b"GetProcAddressForCaller\0",
-    b"LdrGetProcedureAddress\0",
-    b"LdrGetProcedureAddressEx\0",
-    b"LdrGetProcedureAddressForCaller\0",
-    b"LoadLibraryA\0",
-    b"LoadLibraryW\0",
-    b"LoadLibraryExA\0",
-    b"LoadLibraryExW\0",
-    b"LdrLoadDll\0",
+    b"AddVectoredExceptionHandler",
+    b"RtlAddVectoredExceptionHandler",
+    b"GetProcAddress",
+    b"GetProcAddressForCaller",
+    b"LdrGetProcedureAddress",
+    b"LdrGetProcedureAddressEx",
+    b"LdrGetProcedureAddressForCaller",
+    b"LoadLibraryA",
+    b"LoadLibraryW",
+    b"LoadLibraryExA",
+    b"LoadLibraryExW",
+    b"LdrLoadDll",
 ];
 
-/// Whether one of [`HANDLERS`] is among `names`, a library's table.
+/// Whether one of [`HANDLERS`] is among `names`, what a library asks for, each ended by a NUL. (As a whole: `pthread_cond_signal`, which ends as `signal` does, only wakes a thread.)
 fn has_one(names: &[u8]) -> bool {
-    // (a NUL follows each name, and none of them has 32 letters: a look back from each)
-    let ends = names.iter().enumerate().filter(|(_, b)| **b == 0);
-    ends.map(|(i, _)| &names[i.saturating_sub(31)..=i])
-        .any(|end| HANDLERS.iter().any(|name| end.ends_with(name)))
+    let in_front = |name: &[u8]| name.iter().take_while(|b| **b == b'_').count();
+    let mut all = names.split(|b| *b == 0);
+    all.any(|name| HANDLERS.contains(&&name[in_front(name)..]))
 }
 
 /// Whether a library that asks for these `names` may change them: for one of [`HANDLERS`], or nobody can say for what.
@@ -314,17 +316,45 @@ fn look(in_the_way: impl FnOnce() -> bool) {
 mod tests {
     use super::*;
 
-    /// spec 017 FR83: a library that asks for a signal's handler is known by its table of names, where a name can be the end of
-    /// another one, as linkers write them.
+    /// spec 017 FR83: a library that asks for a signal's handler is known by the names that it asks for, each of them whole: what ends like one of them is another function.
     #[test]
     #[cfg(unix)]
-    fn a_name_is_found_as_a_linker_writes_it() {
-        assert!(has_one(b"\0lean_inc\0my_sigaction\0"));
-        assert!(has_one(b"\0signal\0") && has_one(b"\0pthread_sigmask\0"));
-        assert!(has_one(b"\0sighold\0") && has_one(b"\0sigsetmask\0"));
-        assert!(has_one(b"\0dlopen\0") && has_one(b"\0dlsym\0"));
-        assert!(!has_one(b"\0signals\0lean_inc\0sigactions\0\0"));
-        assert!(!has_one(b"") && !has_one(b"signal") && !has_one(&[0; 100]));
+    fn a_library_is_known_by_whole_names() {
+        // (those that the C library has of the same functions, and macOS' `_` in front of each)
+        for name in [
+            "sigaction",
+            "_sigaction",
+            "__sigaction",
+            "__libc_sigaction",
+            "signal",
+            "bsd_signal",
+            "__sysv_signal",
+            "sighold",
+            "pthread_sigmask",
+            "dlopen",
+            "__libc_dlopen_mode",
+            "_task_set_exception_ports",
+        ] {
+            assert!(has_one(format!("lean_inc\0{name}\0").as_bytes()), "{name}");
+        }
+        // (that wake a thread, send a signal or say its name, and a program's own)
+        for name in [
+            "pthread_cond_signal",
+            "cnd_signal",
+            "_pthread_cond_signal",
+            "strsignal",
+            "gsignal",
+            "psignal",
+            "g_cond_signal",
+            "my_sigaction",
+            "signals",
+            "sigactions",
+            "_",
+            "",
+        ] {
+            assert!(!has_one(format!("lean_inc\0{name}\0").as_bytes()), "{name}");
+        }
+        assert!(!has_one(b"") && !has_one(&[0; 100]));
     }
 
     /// spec 017 FR83: whoever has an exception port on macOS, the process's or the calling thread's, is known; and the process has as many rights as before, however often it's asked.
@@ -435,8 +465,8 @@ mod tests {
         let (own, others): (Vec<_>, Vec<_>) = objects().into_iter().partition(|o| o.has(here));
         assert!(may_handle(own) && !others.is_empty() && !may_handle(None));
 
-        // (on Linux the C library is one of these, and has all of them)
-        assert_eq!(may_handle(others), cfg!(target_os = "linux"));
+        // (the C library is one of these: it has all of them, and asks nobody for one)
+        assert!(!may_handle(others));
         assert!(!may_handle(super::super::objects::put_in_at_first()));
         let none = program.with_extension("no-library");
         for text in [

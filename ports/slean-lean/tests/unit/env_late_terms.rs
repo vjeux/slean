@@ -1026,6 +1026,48 @@ fn a_library_with_a_signal_handler_finds_every_term() {
     }
 }
 
+/// A library that has nothing to do with signals leaves every term for later, also one that wakes a thread: `pthread_cond_signal` ends as `signal` does, and a linker writes the two in one place.
+#[test]
+fn a_library_that_wakes_a_thread_is_in_nobodys_way() {
+    let Some(packed) = Packed::new("wakes") else {
+        return;
+    };
+    std::fs::write(packed.0.join("own.c"), WAKES).unwrap();
+    make_library(&packed.0, "wakes", "");
+    std::fs::write(packed.0.join("change"), library_called("wakes")).unwrap();
+    let (code, said) = packed.run("child_reads_late_beside_a_library", "");
+    assert_eq!(code, Some(0), "{said}");
+}
+
+/// (On Windows with what a DLL has from its compiler alone.)
+const WAKES: &str = r#"#ifdef _WIN32
+__declspec(dllexport) void wakes(void) {}
+#else
+#include <pthread.h>
+static pthread_cond_t c = PTHREAD_COND_INITIALIZER;
+void wakes(void) { pthread_cond_signal(&c); }
+#endif
+"#;
+
+#[test]
+#[ignore = "a_library_that_wakes_a_thread_is_in_nobodys_way starts it"]
+fn child_reads_late_beside_a_library() {
+    with_stack(|| {
+        let library = std::fs::read_to_string("change").unwrap();
+        let ours = constants();
+        let path = std::path::absolute(library).unwrap();
+        let path = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
+        slean_os::objects::load(&path, true).unwrap();
+        let wakes = slean_os::objects::symbol(c"wakes");
+        assert!(!wakes.is_null());
+        // SAFETY: the library's function, of this type.
+        unsafe { std::mem::transmute::<*mut std::ffi::c_void, extern "C" fn()>(wakes)() };
+        // (nothing was made as it was loaded, and what's read now is made as anywhere)
+        assert!(ours.iter().all(all_late) && slean_pages::made() == 0);
+        assert!(terms(&ours[0])[0].ctor().is_some() && slean_pages::made() > 0);
+    });
+}
+
 fn library_called(name: &str) -> String {
     use std::env::consts::DLL_SUFFIX;
     format!("lib{name}{DLL_SUFFIX}")

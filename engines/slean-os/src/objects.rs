@@ -55,12 +55,12 @@ impl Object {
         open_again(self)
     }
 
-    /// The names of what its code has from others, one after the other, each ended by a NUL (on Linux with those that others find in it). `None` where it isn't loaded any more, or doesn't say that.
+    /// The names of what its code has from others, one after the other, each ended by a NUL, as the C compiler writes them. `None` where it isn't loaded any more, or doesn't say that.
     pub(crate) fn asks_for(&self) -> Option<Vec<u8>> {
         let _held = self.hold()?;
         // SAFETY: the object is held.
         #[cfg(target_os = "linux")]
-        return unsafe { elf::dynamic_of(self.base)?.names() };
+        return unsafe { elf::dynamic_of(self.base)?.asks_for() };
         // SAFETY: as above.
         #[cfg(target_vendor = "apple")]
         return unsafe { macho::asks_for(self.base) };
@@ -539,17 +539,21 @@ mod elf {
             })
         }
 
-        /// The names that its table has, one after the other, each ended by a NUL.
+        /// As [`names_in`] says it of a file.
         ///
         /// # Safety
         /// The object is held.
-        pub(super) unsafe fn names(&self) -> Option<Vec<u8>> {
-            // SAFETY: the object's own table, as long as it says.
-            unsafe {
-                let len = Dynamic::entries_at(self.entries).find(|e| e[0] == STRSZ)?[1];
-                let names = self.strings.cast::<u8>();
-                Some(core::slice::from_raw_parts(names, len as usize).to_vec())
-            }
+        pub(super) unsafe fn asks_for(&self) -> Option<Vec<u8>> {
+            // SAFETY: the object is held.
+            let says = |tag| unsafe { Dynamic::entries_at(self.entries) }.find(|e| e[0] == tag);
+            let has = |at: u64, long: u64| {
+                let at = at as usize;
+                // (as in `at`)
+                let at = if at < self.base { at + self.base } else { at };
+                // SAFETY: one of the object's own tables, as long as it says.
+                Some(unsafe { core::slice::from_raw_parts(at as *const u8, long as usize) })
+            };
+            asked(|tag| Some(says(tag)?[1]), has)
         }
 
         /// # Safety
@@ -848,8 +852,41 @@ mod elf {
         each(|info| (info.dlpi_addr as usize == base).then(|| of(info))).unwrap_or_default()
     }
 
-    /// The names that the library in the file `path` defines or asks for, one after the other in its table, each ended by a NUL.
-    /// `None` where the file can't be read, or says nothing of that.
+    /// The name of each symbol that the loader looks up for an object, by what the object's dynamic section `says` of a tag and what the object `has` at an address, so many bytes: each ended by a NUL. (A table of
+    /// names has those as well that only others ask for, and a name that is the end of another one only there.) `None` where its tables don't say it.
+    fn asked<B: AsRef<[u8]>>(
+        says: impl Fn(u64) -> Option<u64>,
+        has: impl Fn(u64, u64) -> Option<B>,
+    ) -> Option<Vec<u8>> {
+        let number = |b: &[u8]| u32::from_le_bytes(b.try_into().expect("four bytes"));
+        let mut symbols = Vec::new();
+        for (table, size) in [(RELA, RELASZ), (JMPREL, PLTRELSZ)] {
+            // (an object may have only one of them, or none)
+            if let Some(at) = says(table) {
+                let its = has(at, says(size)?)?;
+                let each = its.as_ref().chunks_exact(size_of::<libc::Elf64_Rela>());
+                symbols.extend(each.map(|entry| number(&entry[12..16])));
+            }
+        }
+        symbols.sort_unstable();
+        symbols.dedup();
+        // (0 is no symbol: a place that only moves with the object)
+        let Some(last) = symbols.last().filter(|last| **last != 0) else {
+            return Some(Vec::new());
+        };
+        const SYMBOL: usize = size_of::<libc::Elf64_Sym>();
+        let table = has(says(SYMTAB)?, (u64::from(*last) + 1) * SYMBOL as u64)?;
+        let names = has(says(STRTAB)?, says(STRSZ)?)?;
+        let mut all = Vec::new();
+        for symbol in symbols.iter().filter(|symbol| **symbol != 0) {
+            let begins = number(&table.as_ref()[*symbol as usize * SYMBOL..][..4]);
+            let name = names.as_ref().get(begins as usize..)?;
+            all.extend(CStr::from_bytes_until_nul(name).ok()?.to_bytes_with_nul());
+        }
+        Some(all)
+    }
+
+    /// What the library in the file `path` asks others for once it's loaded ([`asked`]). `None` where the file can't be read, or doesn't say it.
     pub(crate) fn names_in(path: &std::path::Path) -> Option<Vec<u8>> {
         use std::os::unix::fs::FileExt as _;
         // How long a program header is, and where its parts are: its type, and in the file and in memory where it begins; its size.
@@ -883,10 +920,13 @@ mod elf {
                 .find(|e| number(e, 0) == Some(tag))
                 .and_then(|e| number(e, 8))
         };
-        let (names, len) = (says(STRTAB)?, says(STRSZ)?);
-        let [at, begins, _] =
-            of(libc::PT_LOAD).find(|[_, begins, len]| (*begins..begins + len).contains(&names))?;
-        read(at + (names - begins), len)
+        asked(says, |address, long| {
+            let mut parts = of(libc::PT_LOAD).filter_map(|[at, begins, has]| {
+                let inside = address.checked_sub(begins).filter(|inside| *inside < has)?;
+                at.checked_add(inside)
+            });
+            read(parts.next()?, long)
+        })
     }
 
     /// What the object at `base` says of itself, if it is there.

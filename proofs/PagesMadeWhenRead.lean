@@ -93,9 +93,9 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
   told that last hasn't read there, and isn't answered: whoever reads always is, whoever writes is refused the second time at the latest. No processor has to say it.
 * **Our handler is still the first one that's called, and the signal isn't blocked** where an object of the range can be touched. It's so only in
   slean's own programs, unless whoever started it has the signal blocked or ignored there or has an exception port that's asked before a signal comes (`is_ours_in_place` asks all three), or a library was put into it that may be in the way (`put_in_at_first`); in one that a user
-  compiled everything is made at once. A library in whose table of names is one of a function by which
-  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them), or by which one gets at such a function, or at a library that has one, without its name there
-  (`dlsym`, `dlopen`), or that doesn't say its names, makes all pages
+  compiled everything is made at once. A library that asks the loader for a function by which
+  handlers are set or signals blocked (`late.rs`, `HANDLERS`, the C library's older ones among them, each by its whole name), or by which one gets at such a function, or at a library that has one, without its name there
+  (`dlsym`, `dlopen`), or that doesn't say what it asks for, makes all pages
   be made before it's opened (`finish_has_all`), and everything at once from then on; so does a program that asks for the signal itself
   (`Std.Async.Signal`). After it's opened, and after its initializer, slean asks the system whether the handler is still its own; if not, it puts
   its own in front, which hands on what isn't in a range. What's left: a library that it needs, or one that's named without a directory, puts a
@@ -215,7 +215,7 @@ that are closed still, and "page" means 64 KiB everywhere here: the least that i
 | one region for each pack, whoever asks first: `Step.opensPack` once | `engines/slean-pages/src/opened.rs` `the_one_of` | `5061bd6b` |
 | our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `b870a4f5` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
-| our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |
+| our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `7cae833b` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `loaded` | `9eb1afda` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `look` | `2adaa1bd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `may_begin` | `fa22f60b` |
