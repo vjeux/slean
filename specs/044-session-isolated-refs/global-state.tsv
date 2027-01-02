@@ -2460,19 +2460,20 @@ slean-rt-core	forks	ARE_CALLED	atomic	immutable	set once, before anybody has one
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
-slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
-slean-rt-core	alloc	EMPTY_PAGE	static	process	the allocator's machinery, below sessions: no session observes it
-slean-rt-core	alloc	GROW_ALONE	atomic	process	from which size on the C library makes a block longer without a lock that others wait for: set with its thresholds, as the process begins
+slean-rt-core	alloc	EMPTY_HEAP	static	immutable	stands for the heap of a thread that has none: nobody ever writes to it
+slean-rt-core	alloc	EMPTY_PAGE	static	immutable	stands for no page: nobody ever writes to it
 slean-rt-core	alloc	HEAP_KEY	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	MADE	thread-local	thread	`SLEAN_DEBUG=recheck`: where the persistent objects lie that this thread made since it last closed them: the allocator's machinery
-slean-rt-core	alloc	PERSISTENT_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	PERSISTENT_HEAP	static	immutable	stands for the heap of persistent objects: nobody ever writes to it
 slean-rt-core	alloc	REGIONS	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	REGIONS_MADE	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	POOL	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENT_AT	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENTS	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENT_COUNT	atomic	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	SHARED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	TLS	thread-local	thread	the allocator's per-thread heap: the runtime's machinery, below sessions
+slean-rt-core	alloc::shared	LAST	thread-local	thread	where this thread found its last block of those that all threads share: the allocator's machinery, below sessions
 slean-rt-core	alloc	SPARE	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc::os_alloc_segment	GIVEN	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc::burst_segments	BURST	once	immutable	an allocator setting read once from the process environment or configuration, before any session
