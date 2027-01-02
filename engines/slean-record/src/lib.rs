@@ -1165,7 +1165,11 @@ pub fn one_linter<T>(name: &Name, f: impl FnOnce() -> T) -> (T, u64, bool) {
     {
         let mut st = all.0.lock().unwrap();
         let mut its = own.0.lock().unwrap();
-        (its.thread, its.lints, its.stands) = (None, st.lints, st.stands.clone());
+        #[cfg(feature = "keyed")]
+        {
+            its.thread = None;
+        }
+        (its.lints, its.stands) = (st.lints, st.stands.clone());
         st.each.push((name.clone(), own.clone()));
     }
     let r = with_frame(own.clone(), f);
