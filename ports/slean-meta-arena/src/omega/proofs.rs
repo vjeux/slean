@@ -191,7 +191,7 @@ impl Run {
         let Some((atoms, gone)) = self.built.atoms.filter(|_| !C::asked(chk).any()) else {
             return build(self, chk);
         };
-        let instance = chk.ctx.mctx().open.insts().last().copied();
+        let instance = chk.open_now().insts().last().copied();
         let with = With {
             atoms,
             gone,

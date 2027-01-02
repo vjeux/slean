@@ -57,14 +57,17 @@ fn back_deps<C: SimpHost>(chk: &Checker<'_, C>, a: ExprId, n: usize) -> FxHashSe
     out
 }
 
-/// `getHaveTelescopeInfo e`: each `have`'s variable declared (`mkFreshFVarId`, its declaration in
-/// the local context the body's type is inferred in; entered later, `withExistingLocalDecls`).
-/// A `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for
-/// a nondependent `let`.
+/// `getHaveTelescopeInfo e`: each `have`'s variable declared (`mkFreshFVarId`), and there for the types of what comes after it (`withLCtx'`), no local instance. They're entered again later, one by one
+/// (`withExistingLocalDecls`). A `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for a nondependent `let`.
 fn get_have_telescope_info<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> R<HaveTelescopeInfo> {
+    crate::synth::scoped(chk, |chk| have_telescope_info(chk, e))
+}
+
+/// [`get_have_telescope_info`], in a scope of its own.
+fn have_telescope_info<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<HaveTelescopeInfo> {
     let mut haves = Vec::new();
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut t = e;
@@ -75,6 +78,7 @@ fn get_have_telescope_info<C: SimpHost>(
         let value = chk.instantiate_rev(v, &fvars);
         let level = crate::typing::get_level(chk, ty)?;
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, None);
+        crate::synth::enter_binders(chk, &[x]);
         haves.push(HaveInfo {
             type_back_deps,
             value_back_deps,

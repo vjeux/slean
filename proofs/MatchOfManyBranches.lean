@@ -13,8 +13,10 @@ Two things are kept beside it. A matcher's value with its `dite`s unfolded is wo
 and the levels go in as it's used: that's the same as the other way round (`unfolded_once`, `alternatives_once`). And where the levels
 are metavariables without a value, no two the same, the matcher's type is worked out once and has the levels put in (`type_once`).
 
-And `Meta` opens a variable for each alternative, whose names slean takes without making one: whoever looks at them later, which is where the
-`match` is stuck, gets the same ones, and the next name is the same (`names_alone`).
+And `Meta` opens a variable for each alternative, which is in the local context while the `match` is reduced, and a local instance if its type
+is a class. slean takes their names without making one, and makes them as soon as somebody looks at what is open: they're the same ones, with
+the same local instances, and the next name is the same (`names_alone`); and whoever looks, however many such telescopes are in one another,
+sees what `Meta`'s context has there (`seen_the_same`).
 
 ## The model
 
@@ -37,6 +39,8 @@ is made for it. slean stops where the application isn't wide any more, or after 
   could give a level a value, and `Meta` has what a closed term reduces to and what arguments a function takes by the levels in them, so
   that the next ones take the generator's names again where these didn't. In 4.37 `Meta`'s cache of types can miss what it has (`BudgetedCache`), so a
   type is kept only as long as the names that it took are right for who asks (`has_its_names`), as with all that the engine keeps there.
+- Who looks at the variables that are open does so by `open_now` or `current_lctx`: the lists are `Open`'s own, and it refuses to show them
+  while some aren't made. A variable that's made somewhere else makes those first (`fresh_local`), so that the later one has the higher number.
 
 | here | in the code | as read |
 |---|---|---|
@@ -64,11 +68,16 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `Tm.Plain`, `Lvl.Plain` | `ports/slean-meta-arena/src/infer.rs` `has_plain_levels` | `92a00195` |
 | `type_once` | `ports/slean-meta-arena/src/infer.rs` `type_at_levels` | `49bf77a0` |
 | `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `ac97ccff` |
-| `named` | `ports/slean-meta-arena/src/synth.rs` `names_of_a_telescope` | `209747b9` |
+| `named` | `ports/slean-meta-arena/src/synth.rs` `Unmade::of` | `b2a2a488` |
 | `Tm.quick` | `ports/slean-meta-arena/src/synth.rs` `is_class_quick` | `41af01a0` |
-| `opened`, made later | `ports/slean-meta-arena/src/infer.rs` `Alternatives::made` | `72f3169a` |
 | `telescope` | `ports/slean-meta-arena/src/assign.rs` `forall_bounded_telescope` | `fda3ba0c` |
-| `names_alone`: the one or the other | `ports/slean-meta-arena/src/infer.rs` `matcher_alternatives` | `3ebbb835` |
+| `opened`, and the local instances among them, made later | `ports/slean-meta-arena/src/synth.rs` `Unmade::enter` | `0d9488a1` |
+| `Open.make` | `ports/slean-meta-arena/src/synth.rs` `make_open` | `666b4661` |
+| `Acts.slean`: a telescope that isn't made at once | `ports/slean-meta-arena/src/synth.rs` `in_unmade` | `b221c5bf` |
+| `Acts.slean`: one that is | `ports/slean-meta-arena/src/synth.rs` `scoped` | `47e0f8d5` |
+| `Acts.look` | `ports/slean-meta-arena/src/lib.rs` `Checker::open_now` | `2fd95942` |
+| the same for the whole local context | `ports/slean-meta-arena/src/lib.rs` `Checker::current_lctx` | `aa50ceb7` |
+| a `match`'s alternatives, the one way or the other | `ports/slean-meta-arena/src/matcher.rs` `reduce_matcher` | `523690f5` |
 | `no_two`, and that they're names | `ports/slean-meta-arena/src/infer.rs` `at_new_levels` | `23832056` |
 -/
 
@@ -583,16 +592,28 @@ def opened (free : Nat → X) : Nat → Nat → List (Tm L X) → Tm L X → Lis
   | n + 1, next, σ, .all x d b => ⟨next, x, d.fill σ 0⟩ :: opened free n (next + 1) (.leaf (free next) :: σ) b
   | _, _, _, _ => []
 
-/-- `forallBoundedTelescope`: the variables, and the generator's next name after it has asked of each one's type whether it's a class. `expensive` names are taken where that has to be reduced (`isClassExpensive?`). -/
-def telescope (free : Nat → X) (q : Says X) (expensive : Tm L X → Nat) (n first : Nat) (t : Tm L X) : List (Var L X) × Nat :=
-  let xs := opened free n first [] t
-  (xs, first + xs.length + (xs.map fun x => if x.type.quick q = none then expensive x.type else 0).sum)
+/-- What a type costs that has to be reduced to say whether it's a class (`isClassExpensive?`): names, and the class. -/
+structure Slow (L X : Type) where
+  names : Tm L X → Nat
+  class? : Tm L X → Option X
 
-/-- slean's way: it goes through the binders, and looks at their types as they stand. -/
-def named (q : Says X) : Nat → Tm L X → Bool
-  | 0, _ => true
-  | n + 1, .all _ d b => (d.quick q).isSome && named q n b
-  | _, _ => false
+/-- `isClass?` of an opened variable: whether it's a local instance, and of which class. -/
+def Var.instance? (q : Says X) (slow : Slow L X) (x : Var L X) : Option (X × Nat) :=
+  ((x.type.quick q).getD (slow.class? x.type)).map (·, x.name)
+
+/-- `forallBoundedTelescope`: the variables, the local instances among them, and the generator's next name after it has asked of each one's type whether it's a class. -/
+def telescope (free : Nat → X) (q : Says X) (slow : Slow L X) (n first : Nat) (t : Tm L X) : List (Var L X) × List (X × Nat) × Nat :=
+  let xs := opened free n first [] t
+  (xs, xs.filterMap (·.instance? q slow), first + xs.length + (xs.map fun x => if x.type.quick q = none then slow.names x.type else 0).sum)
+
+/-- slean's way: it goes through the binders, and looks at their types as they stand. It says which of them are classes, by their places from `i` on; `none` where the telescope does more than to take a name for each. -/
+def named (q : Says X) : Nat → Nat → Tm L X → Option (List (X × Nat))
+  | 0, _, _ => some []
+  | n + 1, i, .all _ d b =>
+    match d.quick q, named q n (i + 1) b with
+    | some c, some is => some ((c.map (·, i)).toList ++ is)
+    | _, _ => none
+  | _, _, _ => none
 
 /-- Free variables say nothing: they're no class, and have no value. -/
 def Silent (q : Says X) (σ : List (Tm L X)) : Prop := ∀ s ∈ σ, ∃ x, s = .leaf x ∧ q.leaf x = some none ∧ q.head x = some none
@@ -630,26 +651,34 @@ theorem quick_fill (q : Says X) {σ : List (Tm L X)} (silent : Silent q σ) (t :
   | mdata x e he => simpa [Tm.fill, Tm.quick] using he k
   | _ => rfl
 
-theorem named_opened {free : Nat → X} {q : Says X} (vars : ∀ i, q.leaf (free i) = some none ∧ q.head (free i) = some none) {n : Nat}
-    {t : Tm L X} (h : named q n t = true) (next : Nat) {σ : List (Tm L X)} (silent : Silent q σ) :
-    (opened free n next σ t).length = n ∧ ∀ x ∈ opened free n next σ t, x.type.quick q ≠ none := by
-  induction n generalizing t next σ with
-  | zero => simp [opened]
+theorem named_opened {free : Nat → X} {q : Says X} (vars : ∀ i, q.leaf (free i) = some none ∧ q.head (free i) = some none) (slow : Slow L X)
+    (first : Nat) {n i : Nat} {t : Tm L X} {is : List (X × Nat)} (h : named q n i t = some is) {σ : List (Tm L X)} (silent : Silent q σ) :
+    (opened free n (first + i) σ t).length = n ∧ (∀ x ∈ opened free n (first + i) σ t, x.type.quick q ≠ none) ∧
+      (opened free n (first + i) σ t).filterMap (·.instance? q slow) = is.map fun (c, k) => (c, first + k) := by
+  induction n generalizing t i σ is with
+  | zero => simp [named] at h; subst h; simp [opened]
   | succ n ih =>
     cases t with
     | all x d b =>
-      simp only [named, Bool.and_eq_true] at h
-      have silent' : Silent q (.leaf (free next) :: σ) := by
-        intro s hs
-        rcases List.mem_cons.1 hs with rfl | hs
-        · exact ⟨free next, rfl, vars next⟩
-        · exact silent s hs
-      obtain ⟨hlen, hall⟩ := ih h.2 (next + 1) silent'
-      refine ⟨by simp [opened, hlen], fun y hy => ?_⟩
-      rcases List.mem_cons.1 hy with rfl | hy
-      · simp only [quick_fill q silent d 0]
-        intro hn; rw [hn] at h; simp at h
-      · exact hall y hy
+      simp only [named] at h
+      split at h
+      · rename_i c js hc hjs
+        have silent' : Silent q (.leaf (free (first + i)) :: σ) := by
+          intro s hs
+          rcases List.mem_cons.1 hs with rfl | hs
+          · exact ⟨free (first + i), rfl, vars (first + i)⟩
+          · exact silent s hs
+        obtain ⟨hlen, hall, hinst⟩ := ih hjs silent'
+        cases h
+        refine ⟨by simp [opened, Nat.add_assoc, hlen], fun y hy => ?_, ?_⟩
+        · rw [opened, Nat.add_assoc] at hy
+          rcases List.mem_cons.1 hy with rfl | hy
+          · simp [quick_fill q silent d 0, hc]
+          · exact hall y hy
+        · rw [← Nat.add_assoc] at hinst
+          simp only [Var.instance?] at hinst
+          cases c <;> simp [opened, Var.instance?, quick_fill q silent d 0, hc, hinst]
+      · cases h
     | _ => simp [named] at h
 
 theorem sum_none {A : Type} {f : A → Nat} {l : List A} (h : ∀ a ∈ l, f a = 0) : (l.map f).sum = 0 := by
@@ -658,21 +687,126 @@ theorem sum_none {A : Type} {f : A → Nat} {l : List A} (h : ∀ a ∈ l, f a =
   | cons a l ih =>
     rw [List.map_cons, List.sum_cons, h a (List.mem_cons_self ..), ih fun b hb => h b (List.mem_cons_of_mem _ hb)]
 
-/-- **Theorem 5.** Where the binders are all there and each one's type says at once whether it's a class, the telescope takes as many names as it has variables, and no more; and the variables are those that somebody makes later of
-the type and the first name. -/
+/-- **Theorem 5.** Where the binders are all there and each one's type says at once whether it's a class, the telescope takes as many names as it has variables, and no more; the variables are those that somebody makes later of
+the type and the first name; and the local instances are those of the places that were noted. -/
 theorem names_alone {free : Nat → X} {q : Says X} (vars : ∀ i, q.leaf (free i) = some none ∧ q.head (free i) = some none)
-    (expensive : Tm L X → Nat) {n : Nat} {t : Tm L X} (h : named q n t = true) (first : Nat) :
-    telescope free q expensive n first t = (opened free n first [] t, first + n) := by
-  obtain ⟨hlen, hall⟩ := named_opened vars h first (σ := []) (by intro s hs; cases hs)
-  have : ((opened free n first [] t).map fun x => if x.type.quick q = none then expensive x.type else 0).sum = 0 :=
+    (slow : Slow L X) {n : Nat} {t : Tm L X} {is : List (X × Nat)} (h : named q n 0 t = some is) (first : Nat) :
+    telescope free q slow n first t = (opened free n first [] t, is.map (fun (c, k) => (c, first + k)), first + n) := by
+  obtain ⟨hlen, hall, hinst⟩ := named_opened vars slow first h (σ := []) (by intro s hs; cases hs)
+  rw [Nat.add_zero] at hlen hall hinst
+  have : ((opened free n first [] t).map fun x => if x.type.quick q = none then slow.names x.type else 0).sum = 0 :=
     sum_none fun x hx => by simp [hall x hx]
-  simp only [telescope, this, hlen, Nat.add_zero]
+  simp only [telescope, this, hlen, hinst, Nat.add_zero]
+
+/-! ## Who looks at what is open
+
+A variable `V` is one with its name, its type and whether it's a local instance; `vars t` are those of a telescope `T`, which has its first name from when it was opened (`names_alone`). -/
+
+section Look
+variable {A T V : Type}
+
+/-- What is done in the local context: an answer `a`; somebody looks at all that is open, and goes on by what he sees; or something is done in a telescope, and then more, by its answer. `now`: one that makes its variables
+at once, as all but those of a `match`'s alternatives do. -/
+inductive Acts (A T V : Type) where
+  | done (a : A)
+  | look (next : List V → Acts A T V)
+  | within (now : Bool) (t : T) (inside : Acts A T V) (next : A → Acts A T V)
+
+/-- `Meta`: each telescope's variables are there from its beginning to its end. -/
+def Acts.meta (vars : T → List V) : Acts A T V → List V → A
+  | .done a, _ => a
+  | .look next, o => (next o).meta vars o
+  | .within _ t inside next, o => (next (inside.meta vars (o ++ vars t))).meta vars o
+
+/-- slean's `Open`: the variables that are there, and the telescopes after them that nobody has looked at. -/
+structure Open (T V : Type) where
+  made : List V
+  unmade : List T
+
+/-- What `Meta`'s context has there. -/
+def Open.all (vars : T → List V) (o : Open T V) : List V := o.made ++ o.unmade.flatMap vars
+
+/-- `make_open` -/
+def Open.make (vars : T → List V) (o : Open T V) : Open T V := ⟨o.all vars, []⟩
+
+/-- slean: whoever looks makes all first. A telescope that isn't made at once is among the unmade ones until then, and where it ends (`in_unmade`), either it's still among them, or it was made in there, and its variables are the
+latest ones. One that's made at once makes those around it first (`scoped`). -/
+def Acts.slean (vars : T → List V) : Acts A T V → Open T V → A × Open T V
+  | .done a, o => (a, o)
+  | .look next, o => (next (o.all vars)).slean vars (o.make vars)
+  | .within now t inside next, o =>
+    if now then
+      let o := o.make vars
+      let (a, r) := inside.slean vars ⟨o.made ++ vars t, []⟩
+      (next a).slean vars ⟨r.made.take o.made.length, r.unmade⟩
+    else
+      let (a, r) := inside.slean vars ⟨o.made, o.unmade ++ [t]⟩
+      let after : Open T V := if o.unmade.length < r.unmade.length then ⟨r.made, r.unmade.take o.unmade.length⟩
+        else ⟨r.made.take (r.made.length - (vars t).length), r.unmade⟩
+      (next a).slean vars after
+
+/-- After anything that was done, nobody has looked and all is as before, or all is made. -/
+theorem slean_meta (vars : T → List V) (p : Acts A T V) (o : Open T V) :
+    (p.slean vars o).1 = p.meta vars (o.all vars) ∧ ((p.slean vars o).2 = o ∨ (p.slean vars o).2 = o.make vars) := by
+  have all_make (o : Open T V) : (o.make vars).all vars = o.all vars := by simp [Open.make, Open.all]
+  have make_make (o : Open T V) : (o.make vars).make vars = o.make vars := by simp [Open.make, Open.all]
+  induction p generalizing o with
+  | done a => exact ⟨rfl, .inl rfl⟩
+  | look next ih =>
+    obtain ⟨h, r⟩ := ih (o.all vars) (o.make vars)
+    refine ⟨by simpa [Acts.slean, Acts.meta, all_make] using h, .inr ?_⟩
+    simpa [Acts.slean, make_make] using r
+  | within now t inside next ih1 ih2 =>
+    -- what the telescope leaves: its answer, and what was there before it, as it was or made
+    suffices ∃ after, (after = o ∨ after = o.make vars) ∧ (Acts.within now t inside next).slean vars o =
+        (next (inside.meta vars (o.all vars ++ vars t))).slean vars after by
+      obtain ⟨after, ha, hs⟩ := this
+      obtain ⟨h, r⟩ := ih2 (inside.meta vars (o.all vars ++ vars t)) after
+      have same : after.all vars = o.all vars := by rcases ha with rfl | rfl <;> simp [all_make]
+      refine ⟨by rw [hs, h, same]; rfl, ?_⟩
+      rw [hs]
+      rcases ha with rfl | rfl
+      · exact r
+      · exact .inr (by simpa [make_make] using r)
+    cases now with
+    | true =>
+      obtain ⟨h, r⟩ := ih1 ⟨o.all vars ++ vars t, []⟩
+      have none_left (l : List V) : (⟨l, []⟩ : Open T V).make vars = ⟨l, []⟩ := by simp [Open.make, Open.all]
+      have all_there (l : List V) : (⟨l, []⟩ : Open T V).all vars = l := by simp [Open.all]
+      rw [none_left, or_self] at r
+      rw [all_there] at h
+      refine ⟨o.make vars, .inr rfl, ?_⟩
+      simp only [Acts.slean, Open.make, ite_true, h, r, List.take_left']
+    | false =>
+      obtain ⟨h, r⟩ := ih1 ⟨o.made, o.unmade ++ [t]⟩
+      have all' : (⟨o.made, o.unmade ++ [t]⟩ : Open T V).all vars = o.all vars ++ vars t := by simp [Open.all]
+      rw [all'] at h
+      rcases r with r | r
+      · exact ⟨o, .inl rfl, by simp [Acts.slean, h, r]⟩
+      · refine ⟨o.make vars, .inr rfl, ?_⟩
+        rw [Open.make, all'] at r
+        simp [Acts.slean, h, r, Open.make]
+
+/-- **Theorem 6.** Whatever is done in the local context, who looks at what is open sees what `Meta`'s context has there, so the answer is the same. -/
+theorem seen_the_same (vars : T → List V) (p : Acts A T V) : (p.slean vars ⟨[], []⟩).1 = p.meta vars [] :=
+  (slean_meta vars p ⟨[], []⟩).1
+
+end Look
 
 /-! ## Controls: what the conditions are for -/
 
 /-- **Control 3.** Where a type has to be reduced to say whether it's a class, the telescope takes more names than it has variables. -/
-theorem why_at_once : ∃ (q : Says Nat) (t : Tm Nat Nat), named q 1 t = false ∧ (telescope id q (fun _ => 1) 1 7 t).2 ≠ 7 + 1 :=
+theorem why_at_once : ∃ (q : Says Nat) (t : Tm Nat Nat), named q 1 0 t = none ∧ (telescope id q ⟨fun _ => 1, fun _ => none⟩ 1 7 t).2.2 ≠ 7 + 1 :=
   ⟨⟨fun _ => none, fun _ => some none, fun _ => some none⟩, .all 0 (.const 5 []) (.leaf 0), by decide, by decide⟩
+
+/-- **Control 4.** slean until Jan 2, 2027: the alternatives' variables were gone before the `match` was reduced. Who looks there finds none of them: an instance that one of them is, say. -/
+def Acts.before (vars : T → List V) : Acts A T V → List V → A
+  | .done a, _ => a
+  | .look next, o => (next o).before vars o
+  | .within now t inside next, o => (next (inside.before vars (if now then o ++ vars t else o))).before vars o
+
+theorem why_there : ∃ p : Acts Nat Nat Nat, p.before (fun t => [t]) [] ≠ p.meta (fun t => [t]) [] :=
+  ⟨.within false 5 (.look fun o => .done o.length) .done, by decide⟩
 
 /-- **Control 1.** With a value in which the universe parameters stand in a sum, the levels one after the other can be others than those
 at once: Lean makes a sum simpler, and by what it sees of it. (Here it drops the first side where that's the parameter 0.) -/
@@ -714,7 +848,9 @@ example : ∃ (rules : Rules Nat Nat) (s : At Nat Nat), rules.Closed ∧ rules 7
 #print axioms alternatives_once
 #print axioms type_once
 #print axioms names_alone
+#print axioms seen_the_same
 #print axioms why_at_once
+#print axioms why_there
 #print axioms why_plain
 #print axioms why_no_two
 

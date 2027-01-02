@@ -426,7 +426,7 @@ pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, E
         let has = |x| crate::assign::lctx_code(chk, x).is_some_and(|k| base.contains(&k));
         insts.extend(home.iter().filter(|(_, x)| !base.partial() || has(*x)));
     }
-    for (c, k) in chk.ctx.mctx().open.insts.clone() {
+    for (c, k) in chk.open_now().insts().to_vec() {
         insts.push((c, crate::assign::of_lctx_code(chk, k)));
     }
     insts
@@ -439,21 +439,30 @@ pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, E
 pub struct Open {
     locals: Vec<u32>,
     insts: Vec<(NameId, u32)>,
+    /// The telescopes after them whose variables nobody has looked at.
+    unmade: Vec<Unmade>,
 }
 
 impl Open {
     /// Those of a local context ([`crate::MCtx::enter`]).
     pub(crate) fn of(locals: Vec<u32>, insts: Vec<(NameId, u32)>) -> Open {
-        Open { locals, insts }
+        let unmade = Vec::new();
+        Open {
+            locals,
+            insts,
+            unmade,
+        }
     }
 
     /// The variables' codes.
     pub fn locals(&self) -> &[u32] {
+        assert!(self.unmade.is_empty(), "looked at before all are made");
         &self.locals
     }
 
     /// The local instances' classes and variables' codes.
     pub fn insts(&self) -> &[(NameId, u32)] {
+        assert!(self.unmade.is_empty(), "looked at before all are made");
         &self.insts
     }
 
@@ -463,14 +472,17 @@ impl Open {
         self.locals.shrink_to(most);
         self.insts.clear();
         self.insts.shrink_to(most);
+        self.unmade.clear();
+        self.unmade.shrink_to(most);
     }
 }
 
-/// Runs `k`, which may open binders ([`open_binders`]): they and their local instances end with it.
+/// Runs `k`, which may open binders ([`open_binders`]): they and their local instances end with it. (Those around it are made first: nobody in there makes one that stays.)
 pub(crate) fn scoped<'a, C: ArenaCtx, T>(
     chk: &mut Checker<'a, C>,
     k: impl FnOnce(&mut Checker<'a, C>) -> T,
 ) -> T {
+    make_open(chk);
     let open = &chk.ctx.mctx().open;
     let (locals, insts) = (open.locals.len(), open.insts.len());
     let contexts = chk.ctx.mctx().traced_contexts;
@@ -501,6 +513,10 @@ pub(crate) fn enter_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId]
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         let open = &mut chk.ctx.mctx_mut().open;
         debug_assert!(!open.locals.contains(&c), "a variable opened twice");
+        debug_assert!(
+            open.unmade.is_empty(),
+            "a variable opened before its elders"
+        );
         open.locals.push(c);
     }
     if !xs.is_empty() && C::asked(chk).any() {
@@ -542,33 +558,105 @@ pub(crate) fn open_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId])
     with_new_local_instances(chk, xs)
 }
 
-/// What [`forall_bounded_telescope`](crate::assign::forall_bounded_telescope) does with `n` variables that nobody looks at, done without them (spec 027 FR74): their names are taken from Meta's generator, and it says the number of the
-/// first one (`None`: no names are taken now). `None`, and nothing is done, where the telescope does more: it reduces to find that many binders, or a type to say whether it's a class, or the context is traced.
-///
-/// (A type's answer is the same with the variables before it in it or with their places: none of them is a class or has a value. And one whose type is a class is a local instance until the telescope ends, which is before anybody
-/// asks for one.)
-pub(crate) fn names_of_a_telescope<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
+/// A telescope that's open and whose variables aren't made, as nobody has looked at one (spec 027 FR74): a `match` reduced where its value has placeholders for the alternatives. They're made, and are among the others, as soon as
+/// somebody asks what is open ([`Checker::open_now`]), or opens more ([`scoped`]).
+#[derive(Clone, Debug)]
+pub(crate) struct Unmade {
+    /// The type whose first binders they are, and how many.
     ty: ExprId,
     n: usize,
-) -> Option<Option<Natural>> {
-    if C::asked(chk).any() {
-        return None;
-    }
-    let mut t = ty;
-    for _ in 0..n {
-        let Shape::Pi(d, b) = chk.st.expr(t).shape() else {
-            return None;
-        };
-        if !matches!(is_class_quick(chk, d), Ok(Some(_))) {
+    /// The number of the first one's name (`None`: no names were taken).
+    first: Option<Natural>,
+    /// Those that are local instances, by their places, each with its class.
+    insts: Vec<(usize, NameId)>,
+}
+
+impl Unmade {
+    /// The telescope of the first `n` binders of `ty` as [`forall_bounded_telescope`](crate::assign::forall_bounded_telescope) opens it: the names are taken from Meta's generator. `None`, and nothing is done, where that does more than this: it
+    /// reduces to find that many binders, or a type to say whether it's a class; or the context is traced.
+    ///
+    /// (A type's answer is the same with the variables before it in it or with their places: none of them is a class or has a value.)
+    pub(crate) fn of<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: usize) -> Option<Self> {
+        if C::asked(chk).any() {
             return None;
         }
-        t = b;
+        let (mut t, mut insts) = (ty, Vec::new());
+        for i in 0..n {
+            let Shape::Pi(d, b) = chk.st.expr(t).shape() else {
+                return None;
+            };
+            if let Some(class) = is_class_quick(chk, d).ok()?? {
+                insts.push((i, class));
+            }
+            t = b;
+        }
+        let first = chk.ctx.mctx().next_name_idx();
+        chk.ctx.mctx_mut().replay_names(u32::try_from(n).ok()?);
+        Some(Unmade {
+            ty,
+            n,
+            first,
+            insts,
+        })
     }
-    let n = u32::try_from(n).ok()?;
-    let first = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().replay_names(n);
-    Some(first)
+
+    /// Its variables, made and among those that are open.
+    fn enter<C: ArenaCtx>(self, chk: &mut Checker<'_, C>) {
+        let (mut ty, mut first) = (self.ty, self.first);
+        let mut xs = Vec::with_capacity(self.n);
+        while xs.len() < self.n
+            && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(ty)
+        {
+            let d = chk.instantiate_rev(d, &xs);
+            let x = chk.mk_local_decl(name, d, bi);
+            if let Some(i) = &mut first {
+                crate::note_fvar_name(chk, x, i.clone());
+                *i = &*i + Natural::ONE;
+            }
+            xs.push(x);
+            ty = b;
+        }
+        enter_binders(chk, &xs);
+        for (i, class) in self.insts {
+            add_local_instance(chk, xs[i], Some(class));
+        }
+    }
+}
+
+/// Makes the variables of the telescopes that are open and aren't made ([`Unmade`]).
+#[inline]
+pub(crate) fn make_open<C: ArenaCtx>(chk: &mut Checker<'_, C>) {
+    if !chk.ctx.mctx().open.unmade.is_empty() {
+        for t in std::mem::take(&mut chk.ctx.mctx_mut().open.unmade) {
+            t.enter(chk);
+        }
+    }
+}
+
+/// Runs `k` in the telescope `t`.
+pub(crate) fn in_unmade<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    t: Unmade,
+    k: impl FnOnce(&mut Checker<'a, C>) -> T,
+) -> T {
+    let (n, insts) = (t.n, t.insts.len());
+    let unmade = &mut chk.ctx.mctx_mut().open.unmade;
+    let around = unmade.len();
+    unmade.push(t);
+    let r = k(chk);
+    let m = chk.ctx.mctx_mut();
+    if m.open.unmade.len() > around {
+        m.open.unmade.truncate(around);
+        return r;
+    }
+    // They were made in there, with those around them, and are the latest ones.
+    m.open.insts.truncate(m.open.insts.len() - insts);
+    let first = m.open.locals.len() - n;
+    let first = m.open.locals.drain(first..).next();
+    if let Some(k) = first {
+        m.forget_kept(slean_term::FVarId(k & !crate::LOCAL_FVAR));
+    }
+    r
 }
 
 /// The variable `x` entered as `withLocalDecl`, `withLetDecl` and `withExistingLocalDecls` do (`withNewFVar`): a local
@@ -2847,8 +2935,254 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_ctx::with_test_checker;
-    use slean_term::LevelsId;
+    use crate::test_ctx::{TestCtx, with_test_checker};
+    use slean_term::{FVarId, LevelsId};
+
+    /// What is open, for somebody who looks: of each variable its binder's name and info, its type with the ones before it as loose variables, and how far the name that it took is from the generator's
+    /// number `first`; then the local instances, by their places.
+    type Seen = (
+        Vec<(NameId, BinderInfo, ExprId, Option<u32>)>,
+        Vec<(NameId, usize)>,
+    );
+
+    fn seen(chk: &mut Checker<'_, TestCtx>, first: &Natural) -> Seen {
+        let codes = chk.open_now().locals().to_vec();
+        let insts = chk.open_now().insts().to_vec();
+        let xs: Vec<ExprId> = codes
+            .iter()
+            .map(|&c| crate::assign::of_lctx_code(chk, c))
+            .collect();
+        let vars = (xs.iter().enumerate()).map(|(i, &x)| {
+            let d = chk.local_decl(x).expect("it's open");
+            let ExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
+                panic!("a variable");
+            };
+            let name = chk.ctx.mctx().fvar_ngen.get(&k).cloned();
+            let name = name.map(|n| {
+                (0u32..9_999)
+                    .find(|&j| first + Natural::from(j) == n)
+                    .expect("one of the next names")
+            });
+            (d.name, d.bi, chk.abstract_fvars(d.ty, &xs[..i]), name)
+        });
+        let vars = vars.collect();
+        let place = |k: u32| codes.iter().position(|&c| c == k).expect("an open one");
+        (
+            vars,
+            insts.into_iter().map(|(c, k)| (c, place(k))).collect(),
+        )
+    }
+
+    /// `T`, `U`, `Cls`, `myEq` and `myId` of the tests' environment, and `∀` over them.
+    fn constants<const N: usize>(chk: &mut Checker<'_, TestCtx>, names: [&str; N]) -> [ExprId; N] {
+        names.map(|n| {
+            let n = chk.st.mk_name_from_dotted(n);
+            chk.st.mk_const(n, LevelsId::EMPTY)
+        })
+    }
+
+    /// spec 027 FR74: a telescope whose variables nobody looks at takes their names and makes none. Whoever looks finds the telescope's own: their names, types, binders and local instances, and after it nothing is
+    /// open. Where a telescope has to reduce something nothing is done.
+    #[test]
+    fn a_telescope_that_nobody_looks_at_takes_its_names_alone() {
+        with_test_checker(|chk| {
+            let [t, u, cls, my_eq, my_id] = constants(chk, ["T", "U", "Cls", "myEq", "myId"]);
+            let [a, f, h] = ["a", "f", "h"].map(|n| chk.st.mk_name_from_dotted(n));
+            let (v0, v1) = (chk.st.mk_bvar(0), chk.st.mk_bvar(1));
+            let (default, implicit, inst) = (
+                BinderInfo::Default,
+                BinderInfo::Implicit,
+                BinderInfo::InstImplicit,
+            );
+            let arrow = chk.st.mk_pi(a, t, u, default);
+            let of_both = chk.st.mk_apps(my_eq, &[t, v1, v1]);
+            let applied = chk.st.mk_app(v0, v0);
+            let class = chk.st.mk_app(cls, t);
+            let each = chk.st.mk_pi(a, t, class, default);
+            let ty = |chk: &mut Checker<'_, TestCtx>, ds: &[(NameId, ExprId, BinderInfo)]| {
+                (ds.iter().rev()).fold(u, |b, &(n, d, bi)| chk.st.mk_pi(n, d, b, bi))
+            };
+            // (the third one's type has the first variable in it, and the fourth one's is headed by the third)
+            let plain = ty(
+                chk,
+                &[
+                    (a, t, default),
+                    (f, arrow, implicit),
+                    (h, of_both, default),
+                    (a, applied, default),
+                ],
+            );
+            let classes = ty(
+                chk,
+                &[
+                    (a, class, inst),
+                    (f, t, default),
+                    (h, each, default),
+                    (a, class, implicit),
+                ],
+            );
+            for (ty, n) in [(plain, 4), (plain, 2), (classes, 4), (classes, 1), (u, 0)] {
+                let all =
+                    |chk: &Checker<'_, TestCtx>| (chk.lctx.len(), chk.ctx.mctx().fvar_ngen.len());
+                let first = chk.ctx.mctx().ngen.idx.clone();
+                let (before, next) = (all(chk), &first + Natural::from(n as u32));
+                let telescope = Unmade::of(chk, ty, n).expect("nothing to reduce");
+                in_unmade(chk, telescope.clone(), |_| ());
+                assert_eq!(
+                    (all(chk), &chk.ctx.mctx().ngen.idx),
+                    (before, &next),
+                    "names, and no variable"
+                );
+                let looked = in_unmade(chk, telescope, |chk| seen(chk, &first));
+                assert_eq!(chk.ctx.mctx().ngen.idx, next, "they have their names");
+                assert_eq!(seen(chk, &first), Seen::default(), "it's over");
+                let telescope = crate::assign::forall_bounded_telescope(chk, ty, n, |chk, _, _| {
+                    Ok(seen(chk, &next))
+                });
+                assert_eq!(looked, telescope.expect("no error"));
+                assert_eq!(chk.ctx.mctx().ngen.idx, &next + Natural::from(n as u32));
+            }
+            // fewer binders than asked for, and a type that says by its value alone whether it's a class
+            let one = chk.st.mk_succ(LevelId::ZERO);
+            let sort = chk.st.mk_sort(one);
+            let hidden = chk.st.mk_apps(my_id, &[sort, t]);
+            let hidden = ty(chk, &[(a, t, default), (f, hidden, default)]);
+            for (ty, n) in [(plain, 5), (hidden, 2)] {
+                let before = chk.ctx.mctx().ngen.idx.clone();
+                assert!(Unmade::of(chk, ty, n).is_none());
+                assert_eq!(chk.ctx.mctx().ngen.idx, before, "nothing is done");
+            }
+        });
+    }
+
+    /// spec 027 FR74: telescopes inside of telescopes, of which some are made: whoever looks sees all that are open there, in their order, and each one ends where it ends, whatever was made in it.
+    #[test]
+    fn telescopes_in_telescopes_are_seen_in_their_order() {
+        /// What is done inside: another telescope of the first `n` binders, made at once or not, and looks.
+        fn go(
+            chk: &mut Checker<'_, TestCtx>,
+            ty: ExprId,
+            seed: &mut u32,
+            depth: u32,
+            lazy: bool,
+            saw: &mut Vec<Seen>,
+            first: &Natural,
+        ) {
+            for _ in 0..3 {
+                *seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                let (n, what) = ((*seed >> 16) as usize % 4, *seed >> 24 & 3);
+                if what == 0 {
+                    saw.push(seen(chk, first));
+                } else if depth < 4 {
+                    let mut inside = |chk: &mut Checker<'_, TestCtx>| {
+                        go(chk, ty, seed, depth + 1, lazy, saw, first)
+                    };
+                    if what == 1 {
+                        // (one that's always made)
+                        let r = crate::assign::forall_bounded_telescope(chk, ty, n, |chk, _, _| {
+                            Ok(inside(chk))
+                        });
+                        r.expect("no error");
+                    } else if lazy {
+                        let t = Unmade::of(chk, ty, n).expect("nothing to reduce");
+                        in_unmade(chk, t, inside);
+                    } else {
+                        let r = crate::assign::forall_bounded_telescope(chk, ty, n, |chk, _, _| {
+                            Ok(inside(chk))
+                        });
+                        r.expect("no error");
+                    }
+                }
+            }
+        }
+        let saw = |lazy: bool, seed: u32| {
+            with_test_checker(|chk| {
+                let [t, cls] = constants(chk, ["T", "Cls"]);
+                let class = chk.st.mk_app(cls, t);
+                let [a, b] = ["a", "b"].map(|n| chk.st.mk_name_from_dotted(n));
+                let ty = [(a, t), (b, class), (a, t)];
+                let ty = (ty.into_iter())
+                    .fold(t, |r, (n, d)| chk.st.mk_pi(n, d, r, BinderInfo::Default));
+                let (first, mut saw) = (chk.ctx.mctx().ngen.idx.clone(), Vec::new());
+                go(chk, ty, &mut seed.clone(), 0, lazy, &mut saw, &first);
+                assert_eq!(seen(chk, &first), Seen::default());
+                // (names and terms by what they say: each checker has numbers of its own)
+                let said = saw.iter().map(|(xs, insts)| {
+                    let xs = xs.iter().map(|&(n, bi, ty, at)| {
+                        format!("{} {bi:?} {} {at:?}", chk.st.name_to_string(n), chk.pp(ty))
+                    });
+                    let insts = insts
+                        .iter()
+                        .map(|&(c, i)| format!("{} {i}", chk.st.name_to_string(c)));
+                    (xs.collect::<Vec<_>>(), insts.collect::<Vec<_>>())
+                });
+                (
+                    said.collect::<Vec<_>>(),
+                    chk.ctx.mctx().ngen.idx.clone(),
+                    chk.lctx.len(),
+                )
+            })
+        };
+        let (mut looks, mut fewer) = (0, 0);
+        for seed in 1..200 {
+            let (lazy, eager) = (saw(true, seed), saw(false, seed));
+            assert_eq!((&lazy.0, &lazy.1), (&eager.0, &eager.1), "seed {seed}");
+            looks += lazy.0.iter().filter(|s| s.0.len() > 2).count();
+            fewer += eager.2 - lazy.2;
+        }
+        assert!(
+            looks > 100 && fewer > 100,
+            "{looks} looks at many, {fewer} variables fewer"
+        );
+    }
+
+    /// spec 027 FR74, FR20: a metavariable made for nobody, or in a realization, takes none of Meta's names and numbers, and is gone at the end.
+    #[test]
+    fn what_is_made_for_nobody_takes_no_name_and_is_gone() {
+        with_test_checker(|chk| {
+            let [t] = constants(chk, ["T"]);
+            let make = |chk: &mut Checker<'_, TestCtx>| {
+                let lctx = chk.current_lctx();
+                let m = chk.ctx.mctx_mut();
+                let m =
+                    m.mk_fresh_expr_mvar_in(&mut chk.st, t, MVarKind::Natural, lctx, Natural::ZERO);
+                let l = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
+                (m, l)
+            };
+            let before = make(chk);
+            let (next, counters) = (
+                chk.ctx.mctx().ngen.idx.clone(),
+                chk.ctx.mctx().counters.clone(),
+            );
+            let of_nobody = crate::unnamed(chk, |chk| {
+                let (a, b) = (make(chk), make(chk));
+                let inside = crate::unnamed(chk, |chk| make(chk));
+                chk.ctx.mctx_mut().assign_from_lean(before.0, a.0);
+                [a, b, inside]
+            });
+            let m = chk.ctx.mctx();
+            assert_eq!((&m.ngen.idx, &m.counters), (&next, &counters));
+            assert_eq!(
+                m.created_mvars().map(|d| d.term).collect::<Vec<_>>(),
+                [before.0]
+            );
+            assert_eq!(m.value(before.0), None, "what was assigned is undone");
+            assert!(
+                of_nobody
+                    .iter()
+                    .all(|(m, l)| !chk.ctx.mctx().is_made(*m) && !chk.ctx.mctx().is_level_made(*l))
+            );
+            let after = make(chk);
+            let all = [&of_nobody[..], &[before, after]].concat();
+            for (i, a) in all.iter().enumerate() {
+                assert!(
+                    all[..i].iter().all(|b| a.0 != b.0 && a.1 != b.1),
+                    "each has a name of its own"
+                );
+            }
+            assert_eq!(chk.ctx.mctx().ngen.idx, &next + Natural::from(2u32));
+        });
+    }
 
     /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The nodes
     /// naming a fresh metavariable count each time they occur, expression or universe, and a
