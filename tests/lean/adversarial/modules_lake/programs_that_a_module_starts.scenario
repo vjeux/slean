@@ -1,0 +1,35 @@
+Programs that a module's code starts while `lake build` elaborates it: each does what its own arguments say, and nothing that the build has told the module's `lean` alone. A `lean` that's asked for a
+file of C writes it, whatever its other file is called, and a program finds no variable of the build's but those that it would find anywhere.
+
+--! file Adv/Starts.lean
+import Lean
+import Std.Internal.UV.System
+/-- Compiles a small file, with its module in the file `made` and its C in a file beside it: whether that one is there. -/
+def Adv.compiles (made : String) : IO String := IO.FS.withTempDir fun dir => do
+  IO.FS.writeFile (dir / "Small.lean") "def small : Nat := 1"
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #["-R", dir.toString, "-o", (dir / made).toString, "-c", (dir / "Small.c").toString, (dir / "Small.lean").toString] }
+  return s!"{made}: exit {out.exitCode}, C: {← (dir / "Small.c").pathExists}"
+/-- Whether `name` is a variable that code finds, by each of the ways there are, and a program that it starts. -/
+def Adv.finds (name : String) : IO (Bool × Bool × Bool) := do
+  let all ← Std.Internal.UV.System.osEnviron
+  let out ← IO.FS.withTempDir fun dir => do
+    IO.FS.writeFile (dir / "Asks.lean") s!"#eval return (← IO.getEnv \"{name}\").isSome"
+    IO.Process.output { cmd := (← IO.appPath).toString, args := #[(dir / "Asks.lean").toString] }
+  return ((← IO.getEnv name).isSome, all.any (·.1 == name), out.stdout.trimAscii == "true")
+--! file Adv/Asks.lean
+import Adv.Starts
+#eval Adv.compiles "Small.olean"
+#eval Adv.compiles "Small.slean"
+#eval ["SLEAN_INTERNAL_C_IN_SLEAN", "SLEAN_INTERNAL_MADE_AT", "SLEAN_INTERNAL_COMMANDS", "PATH"].mapM Adv.finds
+def Adv.asked : Nat := 1
+--! file Main.lean
+import Adv.Starts
+def main : IO Unit := do IO.println (← IO.getEnv "SLEAN_INTERNAL_C_IN_SLEAN").isSome
+--! probe
+#eval Adv.compiles "Small.slean"
+--! step an edit of the module that asks
+--! edit Adv/Asks.lean: := 1 ==> := 2
+--! step once more
+--! edit Adv/Asks.lean: := 2 ==> := 3

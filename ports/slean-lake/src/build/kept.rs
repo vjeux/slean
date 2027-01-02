@@ -1128,23 +1128,14 @@ fn asked_again(
 
 /// The variable `name` as a module's `lean` would have it.
 fn variable(jm: &JobM<'_>, name: &std::ffi::OsStr) -> Option<std::ffi::OsString> {
-    use slean_base::env::{
-        SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_COMMANDS, SLEAN_INTERNAL_IMPORTED,
-        SLEAN_INTERNAL_MADE_AT,
-    };
-    let each_time = [
-        SLEAN_INTERNAL_MADE_AT,
-        SLEAN_INTERNAL_IMPORTED,
-        SLEAN_INTERNAL_COMMANDS,
-    ];
+    use slean_base::env::{SLEAN_INTERNAL_IMPORTED, is_one_of_slean_s_to_a_run};
     match name.to_str()? {
         "LEAN_PATH" => {
             let path = crate::config::workspace::lean_path(field(jm.ctx, 1));
             Some(crate::util::native_lib::search_path_string(&path).into())
         }
-        name if name == SLEAN_INTERNAL_C_IN_SLEAN.name => Some("1".into()),
-        // (others each time)
-        name if each_time.iter().any(|of| of.name == name) => None,
+        // (what it's told is taken out of its environment before any program asks)
+        name if is_one_of_slean_s_to_a_run(name) || name == SLEAN_INTERNAL_IMPORTED.name => None,
         name => crate::config::install_path::get_env(name).map(Into::into),
     }
 }

@@ -42,6 +42,8 @@ pub enum Of {
     /// The run's: a module that `lake build` runs in its own process may have been given another value than
     /// the process has (spec 044 FR8).
     Run,
+    /// What slean tells a run of its own, and nobody else: the run's programs don't find it, and no process that they start has it. (Each would do what that run was told to.)
+    Told,
 }
 
 /// spec 007 FR12: a variable that slean reads, said once: its name, whose it is, and what it says.
@@ -59,6 +61,15 @@ impl Var {
         match self.of {
             Of::Process => self.in_the_process(),
             Of::Run => any(self.name.as_ref()),
+            Of::Told => {
+                let run = OF_THE_RUN.get().and_then(|of| (of.told)(self.name));
+                run.map(OsString::from).or_else(|| {
+                    let all = AT_THE_START.get()?;
+                    all.iter()
+                        .find(|(v, _)| v.name == self.name)
+                        .map(|(_, value)| value.clone())
+                })
+            }
         }
     }
 
@@ -89,16 +100,35 @@ const fn c_name(name: &'static str) -> &'static std::ffi::CStr {
     }
 }
 
-/// What a run was given for a variable: `Some(None)`, that it isn't set; `None`, nothing.
-type OwnValue = fn(&str) -> Option<Option<String>>;
+/// What the run bound to a thread was given for a variable.
+pub struct OfTheRun {
+    /// `Some(None)`: that it isn't set; `None`: nothing.
+    pub variable: fn(&str) -> Option<Option<String>>,
+    /// The same of one that it alone is told ([`Of::Told`]).
+    pub told: fn(&str) -> Option<String>,
+}
 
-/// What the run bound to a thread was given. (slean-rt-core sets it with a process's first session: before, none has
-/// a value of its own.)
-static OF_THE_RUN: crate::sync::OnceLock<OwnValue> = crate::sync::OnceLock::new();
+/// (slean-rt-core sets it with a process's first session: before, no run has a value of its own.)
+static OF_THE_RUN: crate::sync::OnceLock<OfTheRun> = crate::sync::OnceLock::new();
 
-/// Runs have values of their own from now on, which `ask` knows.
-pub fn runs_have_their_own(ask: OwnValue) {
-    let _ = OF_THE_RUN.set(ask);
+/// Runs have values of their own from now on, which `of` knows.
+pub fn runs_have_their_own(of: OfTheRun) {
+    let _ = OF_THE_RUN.set(of);
+}
+
+/// What the process was told when it was started, whose environment doesn't have it any more.
+static AT_THE_START: crate::sync::OnceLock<Vec<(Var, OsString)>> = crate::sync::OnceLock::new();
+
+/// The process was told `all`, and nobody finds these in its environment from now on: first thing in `main`.
+pub fn is_told(all: Vec<(Var, OsString)>) {
+    let _ = AT_THE_START.set(all);
+}
+
+/// Whether `name` is a variable by which slean tells a run something ([`Of::Told`]).
+pub fn is_one_of_slean_s_to_a_run(name: &str) -> bool {
+    INTERNAL_VARS
+        .iter()
+        .any(|v| v.of == Of::Told && v.name == name)
 }
 
 /// The process's directory for temporary files, as the system says it: `TMPDIR` or `/tmp`, and on Windows what
@@ -115,7 +145,7 @@ pub fn any(name: &std::ffi::OsStr) -> Option<OsString> {
     }
     let own = name
         .to_str()
-        .and_then(|n| OF_THE_RUN.get().and_then(|ask| ask(n)));
+        .and_then(|n| OF_THE_RUN.get().and_then(|of| (of.variable)(n)));
     match own {
         Some(value) => value.map(OsString::from),
         None => of_the_process(name),
@@ -199,9 +229,9 @@ vars! {
     SLEAN_INTERNAL_STARTED_OVER, Process, "`<name>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
     SLEAN_INTERNAL_STARTER, Process, "`<name>:<name>`, set on Windows by the small `lake.exe` for the `lean.exe` that it starts: the memory in which this one asks for a next one to go on with its build, and the one that it leaves to that (spec 044 FR51).";
     SLEAN_INTERNAL_RUNS, Process, "`<name>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there: each gets the memory's file from Lake, or on Windows finds it by that name (spec 044 FR41).";
-    SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
-    SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
-    SLEAN_INTERNAL_COMMANDS, Run, "Set by Lake for the `lean` of a module that somebody has edited since it was built last: the module's file of then. The run gives back what its commands left, where they'd do the same again, and keeps its own in the new file (spec 043 FR39). `cargo xtask commands-check` gives a file for them alone, named `*.commands`.";
+    SLEAN_INTERNAL_C_IN_SLEAN, Told, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
+    SLEAN_INTERNAL_MADE_AT, Told, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
+    SLEAN_INTERNAL_COMMANDS, Told, "Set by Lake for the `lean` of a module that somebody has edited since it was built last: the module's file of then. The run gives back what its commands left, where they'd do the same again, and keeps its own in the new file (spec 043 FR39). `cargo xtask commands-check` gives a file for them alone, named `*.commands`.";
     SLEAN_INTERNAL_IMPORTED, Process, "Set by Lake for a module's `lean` that is a process of its own: the file in which it says, once its imports are there, what it holds and how many modules these are (spec 031 FR147); and how far it has come with what its commands had left at the last build (spec 043 FR39).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
@@ -930,12 +960,27 @@ mod tests {
         })
     }
 
+    thread_local! {
+        /// What slean has told that run.
+        static IS_TOLD: std::cell::RefCell<Vec<(&'static str, &'static str)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    fn told(name: &str) -> Option<String> {
+        IS_TOLD.with_borrow(|all| Some(all.iter().find(|(n, _)| *n == name)?.1.into()))
+    }
+
+    const OF_A_RUN: OfTheRun = OfTheRun {
+        variable: given,
+        told,
+    };
+
     /// spec 007 FR12, spec 044 FR8: a variable that a run may have a value of its own for is asked for that one,
     /// which may be none, and then for the process's. One that is settled for the process is the process's,
     /// whatever the run was given.
     #[test]
     fn a_variable_says_what_the_run_was_given_where_it_may_differ() {
-        runs_have_their_own(given);
+        runs_have_their_own(OF_A_RUN);
         let path = std::env::var_os("PATH");
         assert!(path.is_some() && std::env::var_os("LEAN_NUM_THREADS").is_none());
         assert_eq!(PATH.get(), path);
@@ -950,6 +995,24 @@ mod tests {
         assert_eq!(LEAN_PATH.text().as_deref(), Some("/lib"));
         assert_eq!(any("LEAN_PATH".as_ref()), Some("/lib".into()));
         assert!(!LEAN_NUM_THREADS.is_set());
+    }
+
+    /// spec 007 FR12: what slean tells a run is that run's alone, or the process's that was told it when it was started; whoever asks for it by its name, as a program does, finds nothing.
+    #[test]
+    fn what_slean_tells_a_run_is_found_by_nobody_else() {
+        runs_have_their_own(OF_A_RUN);
+        let [c, at] = [SLEAN_INTERNAL_C_IN_SLEAN, SLEAN_INTERNAL_MADE_AT];
+        assert!(!c.is_set() && !at.is_set());
+        is_told(vec![(at, "M.slean.new".into())]);
+        assert_eq!([c, at].map(Var::get), [None, Some("M.slean.new".into())]);
+        IS_TOLD.set(vec![(c.name, "1"), (at.name, "N.slean.new")]);
+        let its = ["1", "N.slean.new"].map(|value| Some(OsString::from(value)));
+        assert_eq!([c, at].map(Var::get), its);
+        for v in [c, at, SLEAN_INTERNAL_COMMANDS] {
+            assert!(is_one_of_slean_s_to_a_run(v.name));
+            assert_eq!((any(v.name.as_ref()), v.in_the_process()), (None, None));
+        }
+        assert!(!is_one_of_slean_s_to_a_run(LEAN_PATH.name));
     }
 
     /// spec 035 FR53: code that's told of a variable finds what it's told, whatever the run or the process has, as long as it runs and on its own thread
