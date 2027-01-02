@@ -2778,6 +2778,61 @@ def main : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 015 FR25: objects that are made to be read on different ways of a function, or one after the other, are in one place of
+/// its frame. So a function with eight of them takes no more of the stack than one with two, where each of the eight had a place; two that are there at once have two.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[test]
+fn objects_that_are_never_there_at_once_have_one_place() {
+    let look = "structure Tpkg.P where (a b c d e f g h : Nat)\n\
+                @[noinline] def Tpkg.look (p : @& Tpkg.P) : Nat → Nat\n\
+                \x20 | 0 => p.a + p.b + p.c + p.d + p.e + p.f + p.g + p.h\n\
+                \x20 | k + 1 => Tpkg.look p k + 1\n";
+    let made = |k: usize| format!("⟨n, {k}, x, n, x, {k}, n, x⟩");
+    // `ways`: on how many ways it makes one, and how many of them, one behind the other; or two of them that are there at once
+    let function = |ways: usize, behind: usize, at_once: bool| {
+        let one = |k: usize| match at_once {
+            true => format!(
+                "let p : Tpkg.P := {}; let q : Tpkg.P := {}; let y := Tpkg.look p 2; let z := Tpkg.look q y; Tpkg.look p z",
+                made(k),
+                made(k + 1)
+            ),
+            false => {
+                let step = |i: usize| format!("let x := Tpkg.look {} x; ", made(k + i));
+                (0..behind).map(step).collect::<String>() + "x"
+            }
+        };
+        let ways: String = (0..ways)
+            .map(|k| format!("  | {k}, n + 1, x => {} + Tpkg.f {k} n x\n", one(k)))
+            .collect();
+        format!(
+            "{look}@[noinline] def Tpkg.f : Nat → Nat → Nat → Nat\n{ways}  | _, n, x => n + x\n"
+        )
+    };
+    let frame = |tag: &str, src: &str| {
+        let (dir, exe) = module_object_of(tag, src);
+        let code = function_code(&exe, "lp_tpkg_Tpkg_f");
+        let _ = std::fs::remove_dir_all(&dir);
+        // `sub rsp, n`, of 32 bits or 8
+        let long = code.windows(7).find(|w| w[..3] == [0x48, 0x81, 0xec]);
+        let short = code.windows(4).find(|w| w[..3] == [0x48, 0x83, 0xec]);
+        let long = long.map(|w| i32::from_le_bytes(w[3..].try_into().unwrap()));
+        long.or(short.map(|w| w[3].into())).expect("it has a frame")
+    };
+    let of = |ways, behind, at_once| {
+        let src = function(ways, behind, at_once);
+        frame(&format!("places{ways}{behind}{at_once}"), &src)
+    };
+    // (an object of eight fields has 72 bytes)
+    let two = of(2, 1, false);
+    let (eight, behind, at_once) = (of(8, 1, false), of(2, 4, false), of(2, 1, true));
+    assert!(eight < two + 72, "two ways: {two}, eight ways: {eight}");
+    assert!(
+        behind < two + 72,
+        "one: {two}, four behind each other: {behind}"
+    );
+    assert!(at_once >= two + 64, "one: {two}, two at once: {at_once}");
+}
+
 /// spec 015 FR46, spec 047 FR17: the counts behind an operation on numbers, and behind a comparison, are left out only
 /// where the numbers are small: big ones made to be added, compared or used as an index are gone afterwards.
 #[cfg(target_os = "linux")]

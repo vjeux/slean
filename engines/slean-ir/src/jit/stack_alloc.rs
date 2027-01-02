@@ -2,12 +2,13 @@
 //! untouched (spec 015 FR24) lives in the function's stack frame: its header says persistent (`m_rc` 0), so
 //! `inc`/`dec` skip it, no callee can take it as exclusive, and nothing frees it. Where the function released
 //! it, it releases the fields instead, and says that the object is gone (`del`), which compiles to nothing:
-//! from there on the check (spec 048 FR9) lets nobody use it.
+//! from there on the check (spec 048 FR9) lets nobody use it. So another one can have its place ([`places`]).
 
-use crate::code::FxSet;
+use crate::code::{FxMap, FxSet};
 
 use super::escape::Promises;
-use crate::types::{Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, Terminal, VarId};
+use crate::opt::own::InFrame;
+use crate::types::{Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, JoinPointId, Terminal, VarId};
 
 /// The largest constructor kept on the stack, in object fields.
 const MAX_FIELDS: u32 = 8;
@@ -17,9 +18,9 @@ pub(crate) fn fits_frame(c: &CtorInfo) -> bool {
     c.is_ref() && c.usize == 0 && c.ssize == 0 && c.size <= MAX_FIELDS
 }
 
-/// `d` with the releases of its stack constructors rewritten, and those constructors' variables;
+/// `d` with the releases of its stack constructors rewritten, and those constructors' variables with their places;
 /// `None` when it has none.
-pub(super) fn plan(d: &Decl, s: &Promises) -> Option<(Decl, FxSet<VarId>)> {
+pub(super) fn plan(d: &Decl, s: &Promises) -> Option<(Decl, InFrame)> {
     let Decl::Fdecl {
         name,
         params,
@@ -35,6 +36,9 @@ pub(super) fn plan(d: &Decl, s: &Promises) -> Option<(Decl, FxSet<VarId>)> {
     if found.is_empty() {
         return None;
     }
+    let mut frame = InFrame::default();
+    let (there, mut jumps) = (FxSet::default(), FxMap::default());
+    places(&body, &found, there, &mut jumps, &mut frame);
     Some((
         Decl::Fdecl {
             name: name.clone(),
@@ -43,8 +47,44 @@ pub(super) fn plan(d: &Decl, s: &Promises) -> Option<(Decl, FxSet<VarId>)> {
             body,
             info: info.clone(),
         },
-        found,
+        frame,
     ))
+}
+
+/// A place in the frame for each of the constructors `found` that `b` makes: the first one that no object has which is `there` still. `jumps`: what's there where
+/// a join point is jumped to. So its body comes behind all that jumps to it: what's declared with it or behind it.
+fn places(
+    b: &FnBody,
+    found: &FxSet<VarId>,
+    mut there: FxSet<VarId>,
+    jumps: &mut FxMap<JoinPointId, FxSet<VarId>>,
+    frame: &mut InFrame,
+) {
+    let mut joins = Vec::new();
+    for i in &b.instrs {
+        match i {
+            Instr::Vdecl(p, _, Expr::Ctor(..)) if found.contains(p) => {
+                let is_free = |place: &u32| there.iter().all(|x| frame[x] != *place);
+                let place = (0..).find(is_free).expect("fewer are there");
+                frame.insert(*p, place);
+                there.insert(*p);
+            }
+            Instr::Del(p) => drop(there.remove(p)),
+            Instr::Jdecl(j, _, jb) => joins.push((j, jb)),
+            _ => {}
+        }
+    }
+    match &b.term {
+        Terminal::Case { alts, .. } => alts
+            .iter()
+            .for_each(|a| places(a.body(), found, there.clone(), jumps, frame)),
+        Terminal::Jmp(j, _) => jumps.entry(*j).or_default().extend(there),
+        Terminal::Ret(_) | Terminal::Unreachable => {}
+    }
+    for (j, jb) in joins.into_iter().rev() {
+        let there = jumps.remove(j).unwrap_or_default();
+        places(jb, found, there, jumps, frame);
+    }
 }
 
 fn visit(b: FnBody, s: &Promises, found: &mut FxSet<VarId>) -> FnBody {
@@ -270,7 +310,7 @@ mod tests {
         let fns = [reader, Arc::new(main("M.reader"))];
         let s = Promises::of(&fns, &|f| is_reader(f).then(|| sig(Vec::new()).into()));
         let (d, stack) = plan(&main("M.reader"), &s).expect("planned");
-        assert_eq!(stack, FxSet::from_iter([3]));
+        assert_eq!(stack, InFrame::from_iter([(3, 0)]));
         let sigs = |f: &Name| is_reader(f).then(|| sig(vec![true]).into());
         let check = |d: &Decl| own::certify(d, &stack, &sigs).map(drop);
         assert_eq!(check(&d), Ok(()));

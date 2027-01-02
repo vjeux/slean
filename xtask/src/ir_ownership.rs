@@ -39,8 +39,9 @@ const EXPECTED: [&str; 3] = [
 /// what the reuse of cells (spec 048 FR5) must not do: write into a cell of another layout but the same
 /// size, and into one nobody asked whether it is shared. `frame` reads an object of the function's frame that
 /// is gone (spec 015 FR25). `constant`, by hand too, gives a constant away without counting it, just in time, where that is
-/// an object that the interpreter holds; the same in an object file is right, and stands with the fixed one.
-const BUGS: [(&str, &str, &str); 10] = [
+/// an object that the interpreter holds; the same in an object file is right, and stands with the fixed one. `place` makes two objects
+/// that are there at once in one place of the frame.
+const BUGS: [(&str, &str, &str); 11] = [
     (
         "chain",
         "a04",
@@ -75,6 +76,11 @@ const BUGS: [(&str, &str, &str); 10] = [
         "is read after it may have been freed",
     ),
     ("constant", "f", "is returned, but it is only borrowed"),
+    (
+        "place",
+        "both",
+        "is made where another object of the frame is still there",
+    ),
 ];
 
 /// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in

@@ -296,7 +296,7 @@ impl Checker<'_> {
     pub(super) fn fits(&self, p: &St, i: &Instr) -> Res<()> {
         match i {
             Instr::Vdecl(x, t, e) => match e {
-                Expr::Ctor(c, _) if self.frame.contains(x) && !crate::jit::fits_frame(c) => {
+                Expr::Ctor(c, _) if self.frame.contains_key(x) && !crate::jit::fits_frame(c) => {
                     Err(format!("x_{x} has no place in the frame"))
                 }
                 Expr::Ctor(c, ys) if c.is_ref() => whole(c, ys),
@@ -351,7 +351,7 @@ impl Checker<'_> {
             | Instr::Dec {
                 x, check: false, ..
             } => object(p, *x).map(drop),
-            // An object of the frame goes with it; the generator knows it by the variable it was made for.
+            // An object of the frame goes with it; the generator knows one by the variable, which has the object's place.
             Instr::Del(x) => match p.var(*x)? {
                 Val::Ref(s) if p.objs[s].place != self.frame.get(x).copied() => Err(format!(
                     "x_{x} is freed, and its object is another variable's"

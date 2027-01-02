@@ -171,7 +171,7 @@ mod tests {
                 counted: false,
             }))
         };
-        let certified = |d: &Decl| own::certify(d, &FxSet::default(), &sigs).map(drop);
+        let certified = |d: &Decl| own::certify(d, &Default::default(), &sigs).map(drop);
         let mut held = std::collections::BTreeSet::new();
         for d in (0..200).map(function) {
             assert_eq!(certified(&d), Ok(()));
