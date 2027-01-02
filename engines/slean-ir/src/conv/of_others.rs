@@ -43,9 +43,13 @@ pub fn as_its_own(env: &dyn JitEnv, f: &Name) -> Option<Judged> {
     let given = Judged::given(env, f)?;
     // spec 015 FR97
     given.decl().binds_once().ok()?;
-    let sigs = |f: &Name| Some(Rc::new(own::sig(&env.signature(f)?)));
-    let taken = given.taken_out(&sigs, true).and_then(|(new, _)| new);
+    let taken = given.taken_out(&sigs(env), true).and_then(|(new, _)| new);
     Some(taken.map_or(given, |(new, _)| new))
+}
+
+/// What the first check knows of what other modules declare.
+fn sigs(env: &dyn JitEnv) -> impl Fn(&Name) -> Option<Rc<own::Sig>> {
+    |f| Some(Rc::new(own::sig(&env.signature(f)?)))
 }
 
 /// The functions of other modules that an object can have.
@@ -92,10 +96,22 @@ impl<'a> OfOthers<'a> {
             return Ok(());
         }
         let its_own = as_its_own(self.env, d.name()).ok_or("no code")?;
+        let its_own = self.with_numbers(its_own)?;
         let new = self.as_here(its_own.decl()).named(&name);
         let new = its_own.copied(Arc::new(new), &|f| self.of(f))?;
         self.here.borrow_mut().insert(name, new);
         Ok(())
+    }
+
+    /// `d` with the numbers of the constants that it reads in the place of these reads (spec 046 FR11), where they have to be: no object but its own module's has a
+    /// closed term of its. An error where the check refuses it so.
+    fn with_numbers(&self, d: Judged) -> Result<Judged, String> {
+        let constant = |c: &Name| self.env.constant(c);
+        let new = scalar_const::fold(d.decl(), &constant, &|f| self.env.signature(f));
+        match new {
+            Some(new) => d.changed(Arc::new(new), Default::default(), &sigs(self.env)),
+            None => Ok(d),
+        }
     }
 
     /// [`is_here_of`].
