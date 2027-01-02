@@ -222,7 +222,10 @@ libSystem _lstat arm64
 libSystem _lstat$INODE64 x86_64
 libSystem _mach_error_string
 libSystem _mach_host_self
+libSystem _mach_port_allocate
 libSystem _mach_port_deallocate
+libSystem _mach_port_get_refs
+libSystem _mach_port_insert_right
 libSystem _mach_task_self_
 libSystem _mach_thread_self
 libSystem _mach_timebase_info
@@ -401,8 +404,10 @@ libSystem _tanf
 libSystem _tanh
 libSystem _tanhf
 libSystem _task_get_exception_ports
+libSystem _task_set_exception_ports
 libSystem _thread_get_exception_ports
 libSystem _thread_get_state
+libSystem _thread_set_exception_ports
 libSystem _umask
 libSystem _uname
 libSystem _unlink
