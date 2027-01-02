@@ -26,132 +26,140 @@ pub type Obj = *mut lean_object;
 macro_rules! of_the_runtime {
     ($to:ident) => {
         $to! {
-            // (`uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and Windows (LLP64, spec 035 FR7, FR11))
-            #[cfg(any(target_vendor = "apple", target_os = "windows"))]
-            _ZN4lean14set_heartbeatsEy,
-            #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
-            _ZN4lean14set_heartbeatsEm,
-            _ZN4lean18get_num_heartbeatsEv,
-            _ZN4lean25register_thread_finalizerEPFvPvES0_,
-            lean_add_heartbeats,
-            lean_alloc_object,
-            lean_alloc_small_object_core,
-            lean_apply_1,
-            lean_apply_2,
-            lean_apply_3,
-            lean_apply_4,
-            lean_apply_5,
-            lean_apply_6,
-            lean_apply_7,
-            lean_apply_8,
-            lean_apply_9,
-            lean_apply_10,
-            lean_apply_11,
-            lean_apply_12,
-            lean_apply_13,
-            lean_apply_14,
-            lean_apply_15,
-            lean_apply_16,
-            lean_apply_m,
-            lean_apply_n,
-            lean_array_get_panic,
-            lean_array_push,
-            lean_array_set_panic,
-            lean_big_int64_to_int,
-            lean_big_int_to_nat,
-            lean_big_size_t_to_int,
-            lean_big_uint64_to_nat,
-            lean_big_usize_to_nat,
-            lean_byte_array_push,
-            lean_compacted_region_read,
-            lean_copy_byte_array,
-            lean_copy_expand_array_nonlinear,
-            lean_copy_float_array,
-            lean_cstr_to_nat,
-            lean_dec_ref_cold,
-            lean_float32_of_nat,
-            lean_float32_once_cold,
-            lean_float_array_push,
-            lean_float_of_nat,
-            lean_float_once_cold,
-            lean_free_object,
-            lean_inc_heartbeat,
-            lean_inc_ref_huge_n,
-            lean_initialize_runtime_module,
-            lean_int16_of_big_int,
-            lean_int32_of_big_int,
-            lean_int64_of_big_int,
-            lean_int8_of_big_int,
-            lean_int_big_add,
-            lean_int_big_div,
-            lean_int_big_ediv,
-            lean_int_big_emod,
-            lean_int_big_eq,
-            lean_int_big_le,
-            lean_int_big_lt,
-            lean_int_big_mod,
-            lean_int_big_mul,
-            lean_int_big_neg,
-            lean_int_big_nonneg,
-            lean_int_big_sub,
-            lean_internal_panic,
-            lean_internal_panic_overflow,
-            lean_io_result_show_error,
-            lean_isize_of_big_int,
-            lean_mark_mt,
-            lean_mark_persistent,
-            lean_mk_io_user_error,
-            lean_mk_string_unchecked,
-            lean_nat_big_add,
-            lean_nat_big_div,
-            lean_nat_big_eq,
-            lean_nat_big_land,
-            lean_nat_big_le,
-            lean_nat_big_lor,
-            lean_nat_big_lt,
-            lean_nat_big_mod,
-            lean_nat_big_mul,
-            lean_nat_big_shiftr,
-            lean_nat_big_sub,
-            lean_nat_big_xor,
-            lean_nat_overflow_mul,
-            lean_obj_once_cold,
-            lean_profileit,
-            lean_set_panic_messages,
-            lean_string_eq_cold,
-            lean_string_utf8_get_fast_cold,
-            lean_string_utf8_next_fast_cold,
-            lean_uint16_of_big_nat,
-            lean_uint16_once_cold,
-            lean_uint32_of_big_nat,
-            lean_uint32_once_cold,
-            lean_uint64_of_big_nat,
-            lean_uint64_once_cold,
-            lean_uint8_of_big_nat,
-            lean_uint8_once_cold,
-            lean_usize_of_big_nat,
-            lean_usize_once_cold,
+            // (each has a name of slean's own besides: spec 010 FR25)
+            own {
+                lean_add_heartbeats,
+                lean_alloc_object,
+                lean_alloc_small_object_core,
+                lean_apply_1,
+                lean_apply_2,
+                lean_apply_3,
+                lean_apply_4,
+                lean_apply_5,
+                lean_apply_6,
+                lean_apply_7,
+                lean_apply_8,
+                lean_apply_9,
+                lean_apply_10,
+                lean_apply_11,
+                lean_apply_12,
+                lean_apply_13,
+                lean_apply_14,
+                lean_apply_15,
+                lean_apply_16,
+                lean_apply_m,
+                lean_apply_n,
+                lean_array_get_panic,
+                lean_array_push,
+                lean_array_set_panic,
+                lean_big_int64_to_int,
+                lean_big_int_to_nat,
+                lean_big_size_t_to_int,
+                lean_big_uint64_to_nat,
+                lean_big_usize_to_nat,
+                lean_byte_array_push,
+                lean_copy_byte_array,
+                lean_copy_expand_array_nonlinear,
+                lean_copy_float_array,
+                lean_cstr_to_nat,
+                lean_dec_ref_cold,
+                lean_float32_once_cold,
+                lean_float_array_push,
+                lean_float_once_cold,
+                lean_free_object,
+                lean_inc_heartbeat,
+                lean_inc_ref_huge_n,
+                lean_initialize_runtime_module,
+                lean_int16_of_big_int,
+                lean_int32_of_big_int,
+                lean_int64_of_big_int,
+                lean_int8_of_big_int,
+                lean_int_big_add,
+                lean_int_big_div,
+                lean_int_big_ediv,
+                lean_int_big_emod,
+                lean_int_big_eq,
+                lean_int_big_le,
+                lean_int_big_lt,
+                lean_int_big_mod,
+                lean_int_big_mul,
+                lean_int_big_neg,
+                lean_int_big_nonneg,
+                lean_int_big_sub,
+                lean_internal_panic,
+                lean_internal_panic_overflow,
+                lean_io_result_show_error,
+                lean_isize_of_big_int,
+                lean_mark_mt,
+                lean_mark_persistent,
+                lean_mk_string_unchecked,
+                lean_nat_big_add,
+                lean_nat_big_div,
+                lean_nat_big_eq,
+                lean_nat_big_land,
+                lean_nat_big_le,
+                lean_nat_big_lor,
+                lean_nat_big_lt,
+                lean_nat_big_mod,
+                lean_nat_big_mul,
+                lean_nat_big_shiftr,
+                lean_nat_big_sub,
+                lean_nat_big_xor,
+                lean_nat_overflow_mul,
+                lean_obj_once_cold,
+                lean_profileit,
+                lean_set_panic_messages,
+                lean_string_eq_cold,
+                lean_string_utf8_get_fast_cold,
+                lean_string_utf8_next_fast_cold,
+                lean_uint16_of_big_nat,
+                lean_uint16_once_cold,
+                lean_uint32_of_big_nat,
+                lean_uint32_once_cold,
+                lean_uint64_of_big_nat,
+                lean_uint64_once_cold,
+                lean_uint8_of_big_nat,
+                lean_uint8_once_cold,
+                lean_usize_of_big_nat,
+                lean_usize_once_cold,
+            }
+            // (and these don't: what Lean's library exports, what another crate has, and C++'s functions. `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and Windows (LLP64,
+            // spec 035 FR7, FR11))
+            others {
+                #[cfg(any(target_vendor = "apple", target_os = "windows"))]
+                _ZN4lean14set_heartbeatsEy,
+                #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
+                _ZN4lean14set_heartbeatsEm,
+                _ZN4lean18get_num_heartbeatsEv,
+                _ZN4lean25register_thread_finalizerEPFvPvES0_,
+                lean_compacted_region_read,
+                lean_float32_of_nat,
+                lean_float_of_nat,
+                lean_mk_io_user_error,
+            }
         }
     };
 }
 
 macro_rules! runtime {
-    ($($(#[$on:meta])* $name:ident,)*) => {
+    (own { $($own:ident,)* } others { $($(#[$on:meta])* $other:ident,)* }) => {
         /// A function of the runtime's that slean-ir or the code which it compiles calls ([`of_the_runtime!`]), by its name in C.
         #[allow(non_camel_case_types)]
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Runtime {
-            $($(#[$on])* $name,)*
+            $($own,)*
+            $($(#[$on])* $other,)*
         }
 
         impl Runtime {
             /// All of them.
-            pub const ALL: &[Runtime] = &[$($(#[$on])* Runtime::$name,)*];
+            pub const ALL: &[Runtime] = &[$(Runtime::$own,)* $($(#[$on])* Runtime::$other,)*];
 
             /// Its name in C.
             pub const fn name(self) -> &'static str {
                 match self {
-                    $($(#[$on])* Runtime::$name => stringify!($name),)*
+                    $(Runtime::$own => stringify!($own),)*
+                    $($(#[$on])* Runtime::$other => stringify!($other),)*
                 }
             }
         }
@@ -681,6 +689,34 @@ pub(crate) fn of_the_runtime(name: &str) -> *mut c_void {
     match RUNTIME.get().and_then(|given| given.get(name)) {
         Some(at) => std::ptr::with_exposed_provenance_mut(*at),
         None => lookup_symbol(name),
+    }
+}
+
+/// spec 010 FR25: slean's own name for the runtime's function `name`, and where the function is. None where slean's runtime has no function of that name, nor of any other where Lean's runtime is this process's.
+pub(crate) fn by_its_own_name(name: &str) -> Option<(Arc<str>, *mut c_void)> {
+    /// What was found: no more than the program has of them.
+    type Known = crate::code::FxMap<String, (Arc<str>, usize)>;
+    static KNOWN: OnceLock<slean_base::sync::RwLock<Known>> = OnceLock::new();
+    let known = KNOWN.get_or_init(Default::default);
+    let there =
+        |(own, at): &(Arc<str>, usize)| (own.clone(), std::ptr::with_exposed_provenance_mut(*at));
+    if let Some(found) = known.read().unwrap().get(name) {
+        return Some(there(found));
+    }
+    let own = slean_base::symbol::of_sleans_own(name);
+    let at = objects::symbol_of_own(&CString::new(own.as_str()).ok()?).expose_provenance();
+    let found = (at != 0).then(|| (Arc::from(own), at))?;
+    let given = there(&found);
+    known.write().unwrap().insert(name.to_string(), found);
+    Some(given)
+}
+
+/// Whether an object that slean compiles asks for the C function `name` by slean's own name for it, which no C code has. (Of Lean's runtime, which tests run on and which has no such names, it's what `lean.h` has.)
+pub(crate) fn is_asked_for_apart(name: &str) -> bool {
+    let runs_on_sleans = by_its_own_name(Runtime::lean_add_heartbeats.name()).is_some();
+    match runs_on_sleans {
+        true => by_its_own_name(name).is_some(),
+        false => crate::c_types::in_header(name).is_some(),
     }
 }
 

@@ -20,19 +20,19 @@ def ModulesFollow : (last : Nat) → List (List Nat) → (end_ : Nat) → Prop
 
 /-- What of the front goes by: the hashes and the numbers of an index fit, the shapes are ones that `shape` makes, and so on. -/
 structure Content.Sized (s : Content) (mods : List (List Nat × Bytes)) : Prop where
-  before : ∀ t r, t = 1 ∨ t = 3 → s.before t r < 2 ^ 32
+  before : ∀ t r, t = 1 ∨ t = 3 ∨ t = 8 → s.before t r < 2 ^ 32
   shapes : ∀ x ∈ s.shapes, x.kind < 256 ∧ x.tag < 256 ∧ x.refs < 2 ^ 16 ∧ x.scalars < 2 ^ 16 ∧ x.how < 256 ∧ x.kinds.length = 16 ∧ ∀ k ∈ x.kinds, k < 256
   modules : ∀ m ∈ mods, m.1.length = 16 ∧ (∀ v ∈ m.1, v < 2 ^ 32) ∧ m.2.length = 32
   same : mods.map Prod.fst = s.modules
   follow : ModulesFollow 0 s.modules s.consts.length
 
-/-- What `Front::bytes` puts into the front, sorted: of each table that has pieces its runs, of the strings and the lists of levels how much the rows before each piece have, of the two indexes each piece's first hash; the pieces, the shapes, the modules and the makers; and what
+/-- What `Front::bytes` puts into the front, sorted: of each table that has pieces its runs, of the strings, the lists of levels and the values how much the rows before each piece have, of the two indexes each piece's first hash; the pieces, the shapes, the modules and the makers; and what
 else there is, that no row needs. -/
 structure FrontOf (s : Content) (all : List Piece) (rows : List PieceRow) (mods : List (List Nat × Bytes)) (made : Nat) (names : List (Nat × Nat)) (l : List Arr) : Prop where
   arrs : Arrs l
   pieces : ⟨1, 0, rows.length, (rows.map putPieceRow).flatten⟩ ∈ l
   runs : ∀ t, t < TABLES → (putRuns t (s.count t) all = [] → ∀ a ∈ l, ¬(a.what = 0 ∧ a.table = t)) ∧ (putRuns t (s.count t) all ≠ [] → ⟨0, t, (putRuns t (s.count t) all).length, ((putRuns t (s.count t) all).map putRunRow).flatten⟩ ∈ l)
-  begins : ∀ t, t = 1 ∨ t = 3 → (putRuns t (s.count t) all = [] → ∀ a ∈ l, ¬(a.what = 2 ∧ a.table = t)) ∧
+  begins : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → (putRuns t (s.count t) all = [] → ∀ a ∈ l, ¬(a.what = 2 ∧ a.table = t)) ∧
     (putRuns t (s.count t) all ≠ [] → ⟨2, t, ((s.opened all made fun _ => []).begins t).length, (((s.opened all made fun _ => []).begins t).map (bytes 4)).flatten⟩ ∈ l)
   firsts : ∀ t, t = 12 ∨ t = 13 → (putRuns t (s.count t) all = [] → ∀ a ∈ l, ¬(a.what = 5 ∧ a.table = t)) ∧
     (putRuns t (s.count t) all ≠ [] → ⟨5, t, ((s.opened all made fun _ => []).firsts t).length, (((s.opened all made fun _ => []).firsts t).map (bytes 4)).flatten⟩ ∈ l)
@@ -138,6 +138,8 @@ theorem Content.before_up (s : Content) (t : Nat) {a b : Nat} (h : a ≤ b) : s.
   split
   · exact key _
   · exact key _
+  · have : s.values.take b = s.values.take a ++ (s.values.drop a).take (b - a) := by rw [← List.take_add]; congr 1; omega
+    rw [this]; simp
   · exact Nat.le_refl _
 
 /-! ## The whole -/
@@ -146,7 +148,7 @@ theorem Content.before_up (s : Content) (t : Nat) {a b : Nat} (h : a ≤ b) : s.
 structure Agree (f g : Opened) : Prop where
   tables : ∀ t, t < TABLES → f.tables t = g.tables t
   bytes : f.bytes = g.bytes
-  begins : ∀ t, t = 1 ∨ t = 3 → 0 < (g.tables t).n → f.begins t = g.begins t
+  begins : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → 0 < (g.tables t).n → f.begins t = g.begins t
   firsts : ∀ t, t = 12 ∨ t = 13 → 0 < (g.tables t).n → f.firsts t = g.firsts t
   shapes : f.shapes = g.shapes
   makers : f.makers = g.makers
@@ -174,6 +176,7 @@ theorem Agree.ask {f g : Opened} (h : Agree f g) (j : Junk) (c : Checks) {t : Na
       cases hk : kindOf t with
       | texts => simp only [b]
       | lists => simp only [b]
+      | values => simp only [b]
       | index named => cases named <;> simp only [fi (by simp [hk])]
       | _ => rfl
   · unfold Opened.ask
@@ -287,7 +290,7 @@ theorem array_rows {α : Type} {l : List Arr} (h : Arrs l) {slots : Slots} (hs :
 theorem openFront_is {s : Content} {all : List Piece} {rows : List PieceRow} {packed : List Bytes} {mods : List (List Nat × Bytes)} {makers : Nat} {names : List (Nat × Nat)} {l : List Arr} {hash : Bytes → Bytes} {file : Bytes} (hashed : ∀ x, (hash x).length = 32)
     (fits : s.Fits makers) (sized : s.Sized mods) (cut : s.Cut all) (group : ∀ p ∈ all, p.group < 256) (made : PackedAll hash s all rows packed) (front : FrontOf s all rows mods makers names l) (long : 64 + (putFront l).length + packed.flatten.length ≤ file.length) :
     ∃ k, openFront file (putFront l) = ok k ∧ k.rows = rows ∧ (∃ end_, beginsLoop 0 (64 + (putFront l).length) rows = ok (k.begins, end_)) ∧ (∀ t, t < TABLES → k.tables.getD t noRows = (s.opened all makers fun _ => []).tables t) ∧ k.shapes = s.shapes ∧ k.makers = makers ∧ k.modules = s.modules ∧ k.byName = names ∧
-      (∀ t, t = 1 ∨ t = 3 → 0 < s.count t → (if t = 1 then k.textBegins else k.levelBegins) = (s.opened all makers fun _ => []).begins t) ∧
+      (∀ t, t = 1 ∨ t = 3 ∨ t = 8 → 0 < s.count t → (if t = 1 then k.textBegins else if t = 3 then k.levelBegins else k.valueBegins) = (s.opened all makers fun _ => []).begins t) ∧
       ∀ t, t = 12 ∨ t = 13 → 0 < s.count t → (if t = 12 then k.constFirsts else k.codeFirsts) = (s.opened all makers fun _ => []).firsts t := by
   obtain ⟨m1, m2, m3⟩ := made
   obtain ⟨slots, hs, k1, -⟩ := frontNew_is front.arrs
@@ -381,7 +384,7 @@ theorem openFront_is {s : Content} {all : List Piece} {rows : List PieceRow} {pa
     (.inr front.shapes)
   let begins' : Nat → List Nat := fun t => if putRuns t (s.count t) all = [] then [] else (s.opened all makers fun _ => []).begins t
   let firsts' : Nat → List Nat := fun t => if putRuns t (s.count t) all = [] then [] else (s.opened all makers fun _ => []).firsts t
-  have e7 : ∀ t, t = 1 ∨ t = 3 → (slots.array (putFront l) 2 t >>= rowsOf 4 wordRow) = ok (begins' t) := fun t ht => by
+  have e7 : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → (slots.array (putFront l) 2 t >>= rowsOf 4 wordRow) = ok (begins' t) := fun t ht => by
     by_cases z : putRuns t (s.count t) all = []
     · have : begins' t = [] := ite_eq_left z
       rw [this]
@@ -403,8 +406,8 @@ theorem openFront_is {s : Content} {all : List Piece} {rows : List PieceRow} {pa
       cases g : (s.index t).drop r with
       | nil => decide
       | cons y ys => exact (fits.index t y (List.mem_of_mem_drop (g ▸ List.mem_cons_self))).1
-  have b7 : ∀ t, t = 1 ∨ t = 3 → beginsRight ((s.opened all makers fun _ => []).tables t).pieces (begins' t) = true := fun t ht => by
-    obtain ⟨x, T, -, -, h3, -, -, -, -, none_, some_⟩ := tab t (by rcases ht with e | e <;> subst e <;> decide)
+  have b7 : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → beginsRight ((s.opened all makers fun _ => []).tables t).pieces (begins' t) = true := fun t ht => by
+    obtain ⟨x, T, -, -, h3, -, -, -, -, none_, some_⟩ := tab t (by rcases ht with e | e | e <;> subst e <;> decide)
     rw [h3]
     by_cases z : putRuns t (s.count t) all = []
     · have : begins' t = [] := ite_eq_left z
@@ -464,9 +467,11 @@ theorem openFront_is {s : Content} {all : List Piece} {rows : List PieceRow} {pa
   simp only [ok_then]
   rw [e7 1 (.inl rfl)]
   simp only [ok_then]
-  rw [e7 3 (.inr rfl)]
+  rw [e7 3 (.inr (.inl rfl))]
   simp only [ok_then]
-  rw [at_ 1 (by decide), at_ 3 (by decide), b7 1 (.inl rfl), b7 3 (.inr rfl)]
+  rw [e7 8 (.inr (.inr rfl))]
+  simp only [ok_then]
+  rw [at_ 1 (by decide), at_ 3 (by decide), at_ 8 (by decide), b7 1 (.inl rfl), b7 3 (.inr (.inl rfl)), b7 8 (.inr (.inr rfl))]
   simp only [Bool.and_true, when_true, ok_then]
   rw [e8 12 (.inl rfl)]
   simp only [ok_then]
@@ -483,9 +488,10 @@ theorem openFront_is {s : Content} {all : List Piece} {rows : List PieceRow} {pa
     have := (none_ z).1
     omega
   refine ⟨_, rfl, rfl, ⟨_, rfl⟩, at_, rfl, rfl, rfl, by simp only [e10], fun t ht h0 => ?_, fun t ht h0 => ?_⟩
-  · rcases ht with e | e <;> subst e
+  · rcases ht with e | e | e <;> subst e
     · exact ite_eq_right (some_ 1 (by decide) h0)
     · exact ite_eq_right (some_ 3 (by decide) h0)
+    · exact ite_eq_right (some_ 8 (by decide) h0)
   · rcases ht with e | e <;> subst e
     · exact ite_eq_right (some_ 12 (by decide) h0)
     · exact ite_eq_right (some_ 13 (by decide) h0)
@@ -578,7 +584,7 @@ theorem written_file_is_opened {s : Content} {all : List Piece} {rows : List Pie
       intro t ht
       obtain ⟨x, T, -, -, h3, h4, -⟩ := written_table fits cut group makers behind' ht
       rw [h3, h4]
-    refine ⟨behind', b16, fun t ht => k3 t ht, ?_, fun t h h0 => k6 t h (by rw [n t (by rcases h with e | e <;> subst e <;> decide)] at h0; exact h0), fun t h h0 => k7 t h (by rw [n t (by rcases h with e | e <;> subst e <;> decide)] at h0; exact h0), k4, k5, k8⟩
+    refine ⟨behind', b16, fun t ht => k3 t ht, ?_, fun t h h0 => k6 t h (by rw [n t (by rcases h with e | e | e <;> subst e <;> decide)] at h0; exact h0), fun t h h0 => k7 t h (by rw [n t (by rcases h with e | e <;> subst e <;> decide)] at h0; exact h0), k4, k5, k8⟩
     funext c
     by_cases hc : c < all.length
     · obtain ⟨p, b, h1, h2, h3⟩ := bytes_ c hc

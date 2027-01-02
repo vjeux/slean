@@ -33,7 +33,8 @@ gives of the whole array.
   `Named::name` is. An entry of another kind has no hash: a search that comes to one is told of the error, and then the array is built and searched as Lean does.
 * `k`, what Lean's code looks for, is any value with the name (`(declName, default)`, a declaration made up of a name). The order looks at nothing else.
 * An entry that's built alone is another object than the one in the whole array, made of the same rows: the same to a program but for its address (`ptrEq`). Who asks for it is always given the same one (`once_is_enough`), and it's built outside
-  the count of heartbeats.
+  the count of heartbeats. In a process with native code the array lies in the file's region (spec 017 FR72): there the entry is the array's own, at the place of its row, and is made when somebody reads it
+  (`proofs/PagesMadeWhenRead.lean`).
 
 | here | in the code | as read |
 |---|---|---|
@@ -51,10 +52,11 @@ gives of the whole array.
 | the same: what the file says (`Pack.hashOf`) | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::hash` | `303b0744` |
 | `Kept.order`: by the hash first, then by the name that's kept or in the file; `hashes_once`, `asked_again`: the place | `engines/slean-rt/src/containers/sorted.rs` `place_of` | `3e3662b5` |
 | `by_the_index`, where they're a module's functions and in order: the entry at that place has the name (`same i = .eq`), or it's an error; else `asked_again`: the name in the file is `Deferred::parts`' | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::place_of` | `945f9e52` |
-| `Put.entry`, `Put.name`: made of the rows (`Pack.val`), then put there; `entry_is_there`, `once_is_enough` | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::entry` | `51f2dadd` |
+| `Put.entry`, `Put.name`: made of the rows (`Pack.val`), then put there; `entry_is_there`, `once_is_enough` | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::entry` | `a857f1ce` |
 | the same: `Put.name` alone | `ports/slean-lean/src/env/pack_read/by_place.rs` `Deferred::has` | `0ad14c9a` |
 | `Kept.put` of a name | `engines/slean-rt/src/containers/sorted.rs` `Place::name_is` | `c8bf18ff` |
-| `Kept.put` of an entry | `engines/slean-rt/src/containers/sorted.rs` `Place::entry_is` | `125a1c0b` |
+| `Kept.put` of an entry | `engines/slean-rt/src/containers/sorted.rs` `Place::entry_is` | `07fa5828` |
+| the same, of one that nobody has read | `engines/slean-rt/src/containers/sorted.rs` `Place::entry_at` | `abda58c3` |
 | which record an array has, which stays | `ports/slean-lean/src/env/pack_read/by_place.rs` `deferred_at` | `b93249f8` |
 | the same, where they wait | `ports/slean-lean/src/env/pack_read.rs` `deferred_entry` | `b9a8d048` |
 | the same, or Lean's search where the entries are there | `ports/slean-lean/src/env/pack_read.rs` `module_entry` | `37524d8b` |

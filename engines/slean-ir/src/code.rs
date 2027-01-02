@@ -155,6 +155,14 @@ impl<H, V: Clone> ByImports<H, V> {
         &self.set(key, || h).0
     }
 
+    /// `f` with what each set of imports holds and the answers recorded for it, which are gone from here then.
+    pub fn hand_over(&mut self, mut f: impl FnMut(&H, FxMap<(FnId, bool), V>)) {
+        // order: each goes by itself
+        for (h, answers) in self.sets.current().values_mut() {
+            f(h, std::mem::take(answers));
+        }
+    }
+
     /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
     /// imports not yet recorded.
     pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
@@ -1172,8 +1180,9 @@ pub enum Ex {
     Proj(u32, u32),
     /// The same of an object that may be [`Read::Opened`].
     ProjOpened(u32, u32),
-    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves, for these ([`Reads::moved`]).
-    ProjMoved(u32, u32, bool, u64),
+    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves, for these ([`Reads::moved`]); or it's a number that's only counted on from, of a generator of these kinds
+    /// ([`crate::numbers::Counts::on`]).
+    ProjMoved(u32, u32, bool, u64, Option<u8>),
     /// The same as [`Read::LetGo`].
     LetGo(u32, u32),
     UProj(u32, u32),
@@ -1205,6 +1214,8 @@ pub enum Op {
     MadeAnew(A),
     /// Something is put next into a field of this object, which may be such a one ([`crate::numbers::set_anew`]).
     SetAnew(u32),
+    /// An object that isn't made as one gets this next as its first field ([`crate::numbers::made_like_one`]).
+    MadeLikeOne(A),
     Set(u32, u32, A),
     SetTag(u32, u32),
     USet(u32, u32, u32),
@@ -1794,17 +1805,14 @@ impl Compiler<'_> {
                     let ex = match (e, self.reads.how(*x)) {
                         (Expr::Proj(i, y), how) => {
                             let y = self.slot(*y);
+                            let on = self.reads.counts.on.get(x).copied();
                             y.map(|y| match (how, self.reads.moved(*x)) {
                                 (Read::LetGo, _) => Ex::LetGo(*i, y),
-                                (how, moved @ 1..) => {
-                                    Ex::ProjMoved(*i, y, how == Read::Opened, moved)
+                                (Read::Opened, 0) if on.is_none() => Ex::ProjOpened(*i, y),
+                                (Read::Whole, 0) if on.is_none() => Ex::Proj(*i, y),
+                                (how, moved) => {
+                                    Ex::ProjMoved(*i, y, how == Read::Opened, moved, on)
                                 }
-                                // (a generator's number that's counted on from)
-                                (how, 0) if self.reads.counts.on.contains(x) => {
-                                    Ex::ProjMoved(*i, y, how == Read::Opened, 0)
-                                }
-                                (Read::Opened, 0) => Ex::ProjOpened(*i, y),
-                                (Read::Whole, 0) => Ex::Proj(*i, y),
                             })
                         }
                         _ => self.expr(e, t).map(|ex| match ex {
@@ -1822,6 +1830,11 @@ impl Compiler<'_> {
                         && let Some(prefix) = crate::numbers::prefix_of_one(i, ys)
                     {
                         ops.push(Op::MadeAnew(self.arg(prefix)?));
+                    }
+                    if let Expr::Ctor(i, ys) | Expr::Reuse(_, i, _, ys) = e
+                        && let Some(prefix) = crate::numbers::like_one(i, ys)
+                    {
+                        ops.push(Op::MadeLikeOne(self.arg(prefix)?));
                     }
                     if let Some(all) = self.reads.places.get(x) {
                         ops.push(Op::PlaceMoves(all.iter().map(|f| self.meant(f)).collect()));
@@ -1848,9 +1861,14 @@ impl Compiler<'_> {
                 }
                 Instr::Set(x, i, y) => {
                     if self.reads.counts.anew
-                        && !y.var().is_some_and(|y| self.reads.counts.on.contains(&y))
+                        && !y
+                            .var()
+                            .is_some_and(|y| self.reads.counts.on.contains_key(&y))
                     {
                         ops.push(Op::SetAnew(self.slot(*x)?));
+                    }
+                    if *i == 0 && y.var().is_some() {
+                        ops.push(Op::MadeLikeOne(self.arg(y)?));
                     }
                     Op::Set(self.slot(*x)?, *i, self.arg(y)?)
                 }

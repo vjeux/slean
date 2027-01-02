@@ -21,7 +21,8 @@ This file proves, for any imports that entered their modules before and in which
    (`splits_by_bits`, `own_by_bits`, `buckets_of_part`).
 
 What it takes as given: `HashTable`, `HashMap` and `Vec::sort_unstable` do what their documentation says; the names that lie in an array stay as
-they are as long as somebody has a number of it (it's never freed: `build_maps` asks); and two names that are the same have the same hash.
+they are as long as somebody has a number of it (it's never freed: `build_maps` asks); and two names that are the same have the same hash. (Of a name that lies in a file's region, where nobody has read it yet, the hash is
+worked out of the file's rows, by the function that makes the name there: `Known` of `proofs/PagesMadeWhenRead.lean`.)
 
 A name is one of `N` here, and what the map leads to one of `V`: the key's own object is part of that, since Lean puts the new one in place of the
 old one too. `subsumesInfo` is any function `S` of what the map has when it's asked (`constMap[n]?`) and of the two constants.
@@ -51,7 +52,7 @@ old one too. `subsumesInfo` is any function `S` of what the map has when it's as
 | `Filled.step`: what had a name before | `engines/slean-olean-abi/src/names.rs` `Parts::go_through` | `3c9c53b0` |
 | `Filled.step`: what goes in, and what's noted | `engines/slean-olean-abi/src/import.rs` `fill_part` | `92338c63` |
 | `together`, and what's settled behind it | `engines/slean-olean-abi/src/import.rs` `by_parts` | `f4ffb532` |
-| `part`, `partOf` | `engines/slean-olean-abi/src/names.rs` `Parts::of` | `d47f8aeb` |
+| `part`, `partOf` | `engines/slean-olean-abi/src/names.rs` `Parts::of` | `55be7697` |
 | `buckets_of_part` | `engines/slean-olean-abi/src/names.rs` `Parts::buckets` | `68160720` |
 | `firstInPart` | `engines/slean-olean-abi/src/names.rs` `Parts::first` | `c0d2fedc` |
 | `short`, `ofShort` | `engines/slean-base/src/buckets.rs` `Buckets::short` | `ba721122` |

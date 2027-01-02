@@ -13,7 +13,8 @@ structure Opened.Checked (f : Opened) (sizes : List Nat) : Prop where
   tables : ∀ t, t < TABLES → RowsRight sizes.length sizes (f.tables t) ∧ (f.tables t).n < 2 ^ 32
   bytes : ∀ c size, sizes[c]? = some size → Calm (f.bytes c) ∧ ∀ b, f.bytes c = ok b → b.length = size + 16
   small : ∀ size ∈ sizes, size < 2 ^ 32
-  begins : ∀ t, t = 1 ∨ t = 3 → (f.begins t).length = (if (f.tables t).pieces = 0 then 0 else (f.tables t).pieces + 1) ∧ ∀ (i x y : Nat), (f.begins t)[i]? = some x → (f.begins t)[i + 1]? = some y → x ≤ y
+  begins : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → (f.begins t).length = (if (f.tables t).pieces = 0 then 0 else (f.tables t).pieces + 1) ∧ ∀ (i x y : Nat), (f.begins t)[i]? = some x → (f.begins t)[i + 1]? = some y → x ≤ y
+  words : ∀ t, t = 1 ∨ t = 3 ∨ t = 8 → ∀ x ∈ f.begins t, x < 2 ^ 32
   firsts : ∀ t, t = 12 ∨ t = 13 → (f.firsts t).length = (f.tables t).pieces
   shapes : ∀ s ∈ f.shapes, s.kinds.length = 16
   modules : ∀ m ∈ f.modules, ModuleRight m
@@ -88,7 +89,7 @@ theorem any_file_does_no_harm {f : Opened} {sizes : List Nat} (h : f.Checked siz
         unfold Rows.pieces
         rw [List.getLast?_eq_getElem?, hl]
         simp only; omega
-      have its : Calm (f.its t a.ordinal) := by
+      have its : Calm (f.its t a.ordinal) ∧ ∀ n, f.its t a.ordinal = ok (some n) → n < 2 ^ 32 := by
         unfold Opened.its
         split
         · next g =>
@@ -99,8 +100,10 @@ theorem any_file_does_no_harm {f : Opened} {sizes : List Nat} (h : f.Checked siz
           rw [idx_is h2, idx_is h1]
           simp only [ok_then]
           rw [sub_is (up _ _ _ h1 h2)]
-          exact calm_ok _
-        · exact calm_ok _
+          refine ⟨calm_ok _, fun n hn => ?_⟩
+          have := h.words t g _ (List.mem_of_getElem? h2)
+          cases hn; omega
+        · exact ⟨calm_ok _, nofun⟩
       -- a piece that's worked out, and a row of it
       have step : ∀ {α β : Type} {x : Out α} {g : α → Out β} {P : β → Prop}, Calm x → (∀ a, x = ok a → Calm (g a) ∧ ∀ b, g a = ok b → P b) → Calm (x >>= g) ∧ ∀ b, (x >>= g) = ok b → P b := by
         intro α β x g P c1 k1
@@ -124,7 +127,7 @@ theorem any_file_does_no_harm {f : Opened} {sizes : List Nat} (h : f.Checked siz
           exact ⟨k2, k3⟩
       | texts =>
         simp only
-        refine step its fun long _ => ?_
+        refine step its.1 fun long _ => ?_
         obtain ⟨c1, k1⟩ := texts_ok (b := b) (rows := a.rows) (long := long) (to := j.words (a.rows + 2)) b16 rfl
         refine step c1 fun w hw => ?_
         obtain ⟨x, hx⟩ := k1 w hw a.place a3
@@ -138,7 +141,7 @@ theorem any_file_does_no_harm {f : Opened} {sizes : List Nat} (h : f.Checked siz
         exact step c2 fun l hl => ⟨calm_ok _, fun row hr => by cases hr; exact k2 l hl⟩
       | lists =>
         simp only
-        refine step its fun many _ => ?_
+        refine step its.1 fun many _ => ?_
         obtain ⟨c1, k1⟩ := lists_ok (b := b) (rows := a.rows) (many := many) (to := j.words (listSize b a.rows)) b16 rfl
         refine step c1 fun w hw => ?_
         obtain ⟨x, hx⟩ := k1 w hw a.place (a.place + 1) (by omega) (by omega)
@@ -158,17 +161,22 @@ theorem any_file_does_no_harm {f : Opened} {sizes : List Nat} (h : f.Checked siz
       | values =>
         simp only
         have calm : Calm (valueFar b a.rows) := calm_then (farCounts_calm b 8 0) fun _ _ => by simp only; split; exact calm_ok _; exact calm_no
+        refine step its.1 fun long hl => step (calm_of _) fun objects ho => ?_
+        have top : objects < 2 ^ 32 := by
+          cases long with
+          | none => cases ho
+          | some n => cases ho; exact its.2 _ hl
         refine step (calm_then calm fun _ _ => calm_ok _) fun size e => ?_
         obtain ⟨⟨n, end_, p⟩, h1, h2⟩ := then_ok.mp e
         have h2 := Out.ok.inj h2
-        rcases valueWork_is (b := b) (rows := a.rows) (shapes := f.shapes) (to := j.words size) h1 (by simp [Junk.words, ← h2]) b16 with ⟨no, -⟩ | ⟨w, fars, S, says, cs, q, controls, yes, -, worked⟩
+        rcases valueWork_is (b := b) (rows := a.rows) (shapes := f.shapes) (objects := objects) (to := j.words size) h1 (by simp [Junk.words, ← h2]) b16 with ⟨no, -⟩ | ⟨w, fars, S, says, cs, q, controls, yes, eo, -, worked⟩
         · rw [no]; exact ⟨nofun, nofun⟩
         · rw [yes]
           simp only [ok_then]
-          obtain ⟨found, r1, r2⟩ := valueRow_ok worked b16 h.shapes a3
+          obtain ⟨found, r1, -, r2⟩ := valueRow_ok worked b16 (by omega) h.shapes a3
           rw [r1]
           simp only [ok_then]
-          refine step (r2 id).2 fun refs _ => ?_
+          refine step (refsOn_zero _ _ _ _ ▸ ((r2 id).2 0).1) fun refs _ => ?_
           obtain ⟨c3, k3⟩ := earlierAll_ok id refs
           exact step c3 fun x hx => ⟨calm_ok _, fun row hr => by cases hr; exact k3 x hx⟩
       | consts =>

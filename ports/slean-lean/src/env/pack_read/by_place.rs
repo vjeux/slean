@@ -103,6 +103,13 @@ impl Deferred {
         }
         let entries = self.named().ok()?;
         let (row, id) = (entries.row(at).ok()?, entries.name(at).ok()?);
+        // (one that's made when somebody reads it)
+        if slean_os::late::is_late(self.array.get().as_obj().addr())
+            && let Some(region) = super::region_of(&self.path, &self.pack, 0)
+            && let Ok(Some(its)) = region.reference(slean_pack::format::Ref::Value(row))
+        {
+            return Some(Some(place.entry_at(its)));
+        }
         // (both are closed once this is back, and only then does anybody else get them)
         let made = with_own(&self.path, &self.pack, |own| {
             own.with(|b| Ok((b.value(row)?, id.map(|id| b.name(id)).transpose()?)))

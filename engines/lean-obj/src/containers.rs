@@ -305,6 +305,10 @@ impl LArray<Obj> {
     /// Whether the array has no elements and won't get any: it isn't one of [`LArray::to_fill`] that waits. (Asked without a look at who made it, so it may say no of an
     /// empty array that has room.)
     pub fn stays_empty(&self) -> bool {
+        // (one of a file's that nobody has read has some: pack_read.rs' `entries`)
+        if slean_os::late::is_late(self.obj.addr()) {
+            return false;
+        }
         // (in this order: one that's given its elements between the two has them at the second)
         !self.may_wait() && !self.filled()
     }

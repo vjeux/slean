@@ -1,2 +1,5 @@
-before	073d1a452dc68297bdf3113eeaf400b505187957
-engines/slean-oracle/src/corpora/growth.rs	KNOWN	ce5d6e07d1ee	meant: the two files of "writes to a state" are right on this version as well since `a7a694c371`, so nothing is known to be wrong, as on `main`
+before	eb47467eca8c94868d96f1f913e9d8d04234abc9
+ports/slean-lean/src/elab/command_linters.rs	run_linters_async_of	564332532112	meant: how many tasks a command's linters start goes by whether there are stateful ones since `main`'s b7195d7485
+ports/slean-lean/src/reuse/beside.rs	beside	bd9eb25fca60	meant: `beside` gets the whole `Given`, as on `main`
+ports/slean-lean/src/reuse/lints.rs	of	fa5deae11356	meant: how many tasks a command's linters start goes by whether there are stateful ones since `main`'s b7195d7485
+ports/slean-reuse/src/given.rs	given	6b88581a7b49	meant: what the stateful linters hand on comes along since `main`'s b7195d7485

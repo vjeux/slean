@@ -30,6 +30,22 @@ pub fn panic_with_pos<T: Value>(
     ))
 }
 
+/// [`panic_with_pos`], where a table that's written once for each name has something else under this one: `default` is the table as it is. Where an old command's calls are only made again to see what an edit changes, that's no fault of
+/// anybody's: a command that the edit put above has come first, and it goes on with the table without a word (spec 043 FR39).
+pub fn unless_compared<T: Value>(
+    default: T,
+    module: &str,
+    decl: &str,
+    line: u64,
+    col: u64,
+    msg: &str,
+) -> T {
+    match slean_rt::observe::is_made_again() {
+        slean_rt::observe::Again::Compared => default,
+        _ => panic_with_pos(default, module, decl, line, col, msg),
+    }
+}
+
 /// `unreachable!` at `decl` (`module:line:col`): [`panic_with_pos`].
 pub fn unreachable_at<T: Value>(default: T, module: &str, decl: &str, line: u64, col: u64) -> T {
     let msg = "unreachable code has been reached";

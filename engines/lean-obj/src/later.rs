@@ -22,8 +22,8 @@ use slean_rt::lean::{lean_ctor_obj_cptr, lean_inc};
 use std::any::Any;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering, fence};
 
-/// What a map is made of: what files say, and nothing of a run's own. It's never freed as long as the process runs: the list of the maps that wait is one more reference to it, which a program that
-/// frees the regions of an environment knows nothing of (spec 003 FR17).
+/// What a map is made of: what files say, and nothing of a run's own. The list of the maps that wait is one more reference to it, of which a program that frees the regions of an environment knows nothing
+/// (spec 003 FR17): so either it's never freed as long as the process runs, or it says that it can be ([`Later::may_be_freed`]).
 pub trait Later: Any + Send + Sync {
     /// Its size and its buckets, as Lean's own would be. Asked once a map; who comes meanwhile waits. No heartbeats are counted for it. (It may not read that map.)
     fn make(&self) -> (usize, LArray<Obj>);
@@ -42,6 +42,11 @@ pub trait Later: Any + Send + Sync {
     /// An object that has all that the map's entries have, for who looks for something in them; `None` where nobody can say without making it.
     fn made_of(&self) -> Option<&Obj> {
         None
+    }
+
+    /// Whether some of it lies where a program can free it, and write over it then (spec 003 FR17): such a map is made before that ([`before_a_free`]).
+    fn may_be_freed(&self) -> bool {
+        false
     }
 }
 
@@ -146,6 +151,18 @@ pub fn let_go() {
     kept.for_each(|kept| kept.is_listed.store(false, Ordering::Release));
     // (outside the lock: what they hold can be much)
     drop(over);
+}
+
+/// A program is about to free a region (spec 003 FR17), and may write over the file then. What nobody has any more is let go of, and what still waits and may lie there is made, and let go of: whoever has it finds it
+/// as it was, and this list reads nothing there later.
+pub fn before_a_free() {
+    let_go();
+    let all = waiting().clone();
+    let may_be_freed = |map: &&Shared<Obj>| of(map.get()).is_some_and(|of| of.may_be_freed());
+    let its = all.iter().filter(may_be_freed);
+    its.for_each(|map| made(map.get()));
+    drop(all);
+    let_go();
 }
 
 /// Whether nobody has `o` any more but whoever asks, and the maps that wait, if it's one of these: nobody is given it by them. (So a table that keeps an object for its address alone knows when to

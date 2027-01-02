@@ -6,7 +6,7 @@
 
 use crate::cuts::{Begins, Cuts};
 use slean_pack::format::SectionKind;
-use slean_pack::raw::{Error, Pack};
+use slean_pack::raw::{Error, Pack, Values};
 use slean_pack::terms::TermTables;
 use slean_term::{LevelView, NameId};
 use std::ops::Range;
@@ -24,11 +24,20 @@ pub(crate) enum Seg {
     Cells,
     /// 56 bytes for each expression: it, and the literal that it is.
     Exprs,
+    /// The values, each as long as it is ([`Values::begins`]). None of a file that has others than such as only say what they are ([`Values::are_plain`]).
+    Values,
     /// For each string its header, its text and 0 to 16 bytes.
     Strs,
 }
 
-pub(crate) const SEGS: [Seg; 5] = [Seg::Names, Seg::Levels, Seg::Cells, Seg::Exprs, Seg::Strs];
+pub(crate) const SEGS: [Seg; 6] = [
+    Seg::Names,
+    Seg::Levels,
+    Seg::Cells,
+    Seg::Exprs,
+    Seg::Values,
+    Seg::Strs,
+];
 
 pub(crate) const NAME: usize = 32;
 pub(crate) const NUMBER: usize = 32;
@@ -66,6 +75,8 @@ fn string_at(i: usize, text: usize) -> usize {
 /// A pack's tables of terms, and where their rows lie.
 pub(crate) struct Plan<'p> {
     pub(crate) terms: TermTables<'p>,
+    /// Its values, if they lie in the region.
+    pub(crate) values: Option<Values<'p>>,
     strings: Cuts<Strings<'p>>,
     level_lists: Cuts<LevelLists<'p>>,
     /// Where each stretch begins, and the last one ends.
@@ -79,11 +90,18 @@ impl<'p> Plan<'p> {
         let (n_strings, text) = terms.strings()?;
         let (n_lists, listed) = terms.level_lists()?;
         let (n_names, n_exprs) = (terms.n_names as usize, terms.n_exprs as usize);
+        let values = pack.values()?;
+        let values = values.are_plain().then_some(values);
+        let of_values = match values {
+            Some(values) => values.begins(values.len())?,
+            None => 0,
+        };
         let size = |seg: Seg| match seg {
             Seg::Names => NAME * n_names,
             Seg::Levels => LEVEL * terms.n_levels as usize,
             Seg::Cells => CELL * listed,
             Seg::Exprs => EXPR * n_exprs,
+            Seg::Values => of_values,
             Seg::Strs => string_at(n_strings as usize, text) + 8,
         };
         let mut starts = [0usize; SEGS.len() + 1];
@@ -97,6 +115,7 @@ impl<'p> Plan<'p> {
         let lists = LevelLists(terms);
         Ok(Plan {
             terms,
+            values,
             strings: Cuts::new(SectionKind::Str, strings, n_strings as usize, text)?,
             level_lists: Cuts::new(SectionKind::Levels, lists, n_lists as usize, listed)?,
             starts,
@@ -138,6 +157,16 @@ impl<'p> Plan<'p> {
     pub(crate) fn expr(&self, id: u32) -> Result<usize, Error> {
         self.terms.check_expr(id)?;
         Ok(self.start(Seg::Exprs) + EXPR * id as usize)
+    }
+
+    /// Where value `id` lies.
+    #[inline]
+    pub(crate) fn value(&self, id: u32) -> Result<usize, Error> {
+        let values = self.values.ok_or(Error::Range {
+            table: SectionKind::Value,
+            id: id.into(),
+        })?;
+        Ok(self.start(Seg::Values) + values.begins(id)?)
     }
 
     /// Where string `id` lies.

@@ -420,7 +420,7 @@ fn archives_for_others(toolchain: &Path, out: &Path) -> Result<(), String> {
             ("LEAN_AR", "llvm-ar"),
         ];
         lake(toolchain, &dir, ARCHIVES, "static.log", &target)?;
-        asks_the_runtime(&dir.join("build/lib/lean"))?;
+        asks_the_runtime(toolchain, &dir.join("build/lib/lean"))?;
         let to = archives_for(toolchain, platform);
         std::fs::create_dir_all(&to).map_err(|e| io(&to, e))?;
         for name in STATIC_ARCHIVES {
@@ -657,15 +657,32 @@ const FOR_PROGRAMS: (&str, &str) = (
     "1",
 );
 
-/// spec 015 FR120: whether the archives in `lib` ask the runtime for each function that it computes. (A program says the same without, and takes
-/// longer.)
-fn asks_the_runtime(lib: &Path) -> Result<(), String> {
+/// An error unless the archives in `lib` ask the runtime, which `toolchain` has, as they should: for each function that it computes (spec 015 FR120: a program says the same without, and takes longer), and for none by
+/// its name in C that has one of slean's own (spec 010 FR25: the C code of a program can have a function of the first).
+fn asks_the_runtime(toolchain: &Path, lib: &Path) -> Result<(), String> {
+    use crate::symbols::Library;
+    use slean_base::symbol::of_sleans_own;
+    let runtime = toolchain.join("lib/lean/libslean_rt_static.a");
+    let has = Library::read(&runtime)?.defined();
+    for archive in STATIC_ARCHIVES {
+        let archive = lib.join(archive);
+        let asked = Library::read(&archive)?.undefined();
+        let by_cs = asked.iter().filter(|s| has.contains(&of_sleans_own(s)));
+        let by_cs: Vec<&str> = by_cs.map(String::as_str).collect();
+        if !by_cs.is_empty() {
+            return Err(format!(
+                "spec 010 FR25: {} asks for {} by the name that C code can have, too",
+                archive.display(),
+                by_cs.join(", ")
+            ));
+        }
+    }
     let init = lib.join(STATIC_ARCHIVES[0]);
-    let asked = crate::symbols::Library::read(&init)?.undefined();
+    let asked = Library::read(&init)?.undefined();
     let all = slean_ir::jit::runtime_computes::COMPUTED.iter();
     let not: Vec<&str> = all
         .map(|c| c.symbol)
-        .filter(|s| !asked.contains(*s))
+        .filter(|s| !asked.contains(&of_sleans_own(s)))
         .collect();
     match not.is_empty() {
         true => Ok(()),
@@ -768,7 +785,7 @@ pub(crate) fn build_and_install(
     .map_err(|e| io(&out.join("lakefile.toml"), e))?;
     lake(toolchain, out, &["build"], "build.log", &[])?;
     lake(toolchain, out, ARCHIVES, "static.log", &[FOR_PROGRAMS])?;
-    asks_the_runtime(&build.join("lib/lean"))?;
+    asks_the_runtime(toolchain, &build.join("lib/lean"))?;
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
     let lib = toolchain.join("lib/lean");

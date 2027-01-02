@@ -108,9 +108,5 @@ pub fn heartbeats() -> u64 {
 /// Charges `n` heartbeats (Rust-native state at the Lean source's allocation points, never more
 /// than Lean).
 pub fn charge(n: u64) {
-    unsafe extern "C-unwind" {
-        fn lean_add_heartbeats(n: u64);
-    }
-    // SAFETY: the runtime's heartbeat counter, a plain add.
-    unsafe { lean_add_heartbeats(n) }
+    slean_rt::alloc::lean_add_heartbeats(n)
 }

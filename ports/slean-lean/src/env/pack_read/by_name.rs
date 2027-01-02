@@ -10,7 +10,7 @@
 //! A few hundred names are in two modules. What they are is settled at the import, in its order and by Lean's rule ([`ByName::settle`]). Any other name is one
 //! module's, so whatever is found under it is all there is.
 
-use super::{Constants, Error, bad, cmp_name, constant_at};
+use super::{Asked, Constants, Error, bad, cmp_name, constant_at};
 use crate::data::vocab::declaration::its_name;
 use crate::env::module_data::subsumes_with;
 use crate::sync::OnceLock;
@@ -176,13 +176,13 @@ impl ByName {
     /// Settles between the constant `new` and the one that `scope` has so far under its name, which has this place in `settled`.
     fn settle_one(&mut self, scope: Scope, new: At, (hash, i): (u64, usize)) -> Result<(), Not> {
         let old = self.settled[&hash][i].constants[scope as usize].expect("the first one");
-        let [one, other] = [new, old].map(|at| self.constant_at(at.file, at.row));
-        let (one, other) = (one?, other?);
+        let of = |at: At| self.constant_at(at.file, at.row, Asked::WithOthers); // (nobody has asked for it: types are compared in the files)
+        let (one, other) = (of(new)?, of(old)?);
         // (what the map has when Lean comes to the new one)
         let before = |n: &Name| {
             let hash = lean_types::computed::name_hash(n.as_obj());
             let at = self.find(scope, hash, n).ok()?.filter(|at| *at < new)?;
-            Some(self.constant_at(at.file, at.row).ok()?.clone())
+            Some(of(at).ok()?.clone())
         };
         if subsumes_with(before, one, other) {
             let its = self.settled.get_mut(&hash).expect("as above");
@@ -257,7 +257,7 @@ impl ByName {
             return Ok(Some(its));
         }
         let its = self.row(scope, n)?;
-        its.map(|(file, row)| self.constant_at(file, row))
+        its.map(|(file, row)| self.constant_at(file, row, Asked::ByName))
             .transpose()
     }
 
@@ -354,7 +354,7 @@ impl ByName {
 
     /// The constant `row` of the file `file`, made once.
     #[inline]
-    fn constant_at(&self, file: u32, row: u32) -> Result<&ConstantInfo, Not> {
+    fn constant_at(&self, file: u32, row: u32, asked: Asked) -> Result<&ConstantInfo, Not> {
         let ((path, its), pack) = (
             &self.made[file as usize],
             &self.files.files[file as usize].pack,
@@ -374,7 +374,7 @@ impl ByName {
         let made = match constants.get(row) {
             // (another thread has made it, and may still have it open, or something that it's made of: spec 003 FR33)
             Some(_) => Ok(super::closed_of(super::made_of(&pack.key()))),
-            None => constant_at(path, pack, row),
+            None => constant_at(path, pack, row, asked),
         };
         let there = || {
             let there = constants

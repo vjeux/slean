@@ -13,15 +13,16 @@ write them and those that read them stand in this package as Lean functions, eac
 2. `each_hash_is_found`: whoever looks for a name's hash in one of the two indexes gets each row that has it, all of them, its number and, of a function, its name; also where they go on from one piece to the next, and wherever the search begins (`partitionNear_is`). So does whoever looks for all hashes from one to another.
 3. `each_constant_has_its_module`: whoever asks whose a constant is gets the module that has it, and on which level.
 4. `any_bytes_do_no_harm`: whatever the bytes of a file are, opening it and asking it for any row gives an error, or a row whose parts in its own table come before it (so nobody who goes from a row to its parts goes on for ever) and of which, if it's an expression, each other number is that of a row that there is: never a
-   panic, and never anything else. `found_calm`, `hashed_calm`: nor does looking for a hash panic, or for some.
+   panic, and never anything else. `found_calm`, `hashed_calm`: nor does looking for a hash panic, or for some. `valueRow_ok`: nor does asking for a value's references from any of them on, also from behind the last one, as whoever makes a part of its object does: they're the same ones then (`refsOn_is`).
+   `refMayBe_is`: and whoever asks first whether a value can have one of some kind, and is told no, misses none.
 5. `parts_say_all`: where the heads of a module's official files are taken, the module's row says nothing that these don't: its imports, its extra names and the module system as its first one, and each constant and each entry an official file of that level has. So whoever checks a module by its official files checks all
    that an import of it goes by.
 6. `packed_comes_back`: what either way to pack gives is unpacked to what it was given, in the one room where its own bytes lie at the end; `packed_is_long_enough`: it's no shorter than a 255th, which the reader asks for before it makes room; `unpacked_ok`: and whatever is unpacked, nothing is written past the room.
 7. `it_is_written`: `of_rows` fails for nothing but a piece or a front that's too large, or a value with parts that its kind has none of (`Value.Whole`), which no store makes; `ofRows_whole`: such a one it never writes.
 8. `nameHash_right`: whoever asks for a name's hash, which no file says, gets the one that it has by its parts (`Opened.hashOf`; `written_hash`: of a file that was written, by those of the name that was written), whatever others have worked out meanwhile and in whatever order: for all that's kept is right
    (`kept_is_right`). `nameHash_calm`: it comes to an end. `textHash_is`, `hashAfter_is`: and the hash of a text is that text's own, where it was made with those of the other texts in its piece and kept, too.
-9. Where a string lies, or a list of levels, among all of them, by which `proofs/PagesMadeWhenRead.lean` places the objects that are made later: whatever a file is, each begins no earlier than the one before (`begins_go_up`), and has just as much as lies between its own begin and the next one's (`row_is_between`); and the
-   levels of all lists are found by their number among all of them (`listed_is`).
+9. Where a string lies, a list of levels or a value's object, among all of them, by which `proofs/PagesMadeWhenRead.lean` places the objects that are made later: whatever a file is, each begins no earlier than the one before (`begins_go_up`), and has just as much as lies between its own begin and the next one's (`row_is_between`): a
+   string as many bytes as it's long, a list as many levels, and a value as many words of 8 bytes as its object takes (`objectWords`). Whoever asks which value's object has a word gets the one that lies there (`valueAt_is`), and the levels of all lists are found by their number among all of them (`listed_is`).
 10. `each_module_is_found`: whoever looks for a module by its name's hash gets each that has it. `found_together`: whatever a file is, where one hash finds two modules, both are among those that are looked at for two of one name. `functionOf_is`: a function's number says which module's it is, and its place there. `nameOfConstant_is`, `partHead_is`: whoever asks for a constant's name alone, or for the first three things that an official file's head says, gets what the whole row says.
 11. A library's file is made of its modules' own files: their rows are put together, where equal ones are one, and then get other numbers. `library_says_the_same`: **whoever reads the library finds each constant of each module, all of them and in the same order, of the same kind; and what hangs from its name, its type, its value and what else it has, the
    whole term, name or value, is what hangs from these in the module's own file.** So it is with what the official files' heads and the modules' rows name. That holds for whatever files somebody gives it: where a row can't be read, or names one that isn't there, there's an error and no library (`addFile_ok`, `gathered_is_numbered`, `addFile_calm`).
@@ -57,7 +58,7 @@ A row is asked for alone here, and worked out each time. In `Form` a piece is re
 * **What `of_rows` is given (`Given.Right`, `Content.Closed`):** each row's parts come before it, and each number is that of a row. That's 11, of a library's file and of a module's own one. What's taken there is that the store's builder, `Exprs`, `ValueTable` and `ListTable` do what `intern` says: one row for one content, and an error, or the process's
   end with that word, where a table is full; and that whoever puts a row into a module's own file has the numbers that it names from there (`walk.rs`): where he hadn't, whoever asks for the row gets an error, by 4. Each index is sorted; the modules' constants follow each other (`merge::add` puts a module's behind those that are there, and moves its places by as many);
   a group's ends are no less than those of the group before (`Endings`), and all rows are numbered at the end of the last one.
-* **What fits:** a table has fewer than 2^32 rows (names no more than 2^31), a piece fewer than 2^32 bytes, all strings together and all lists of levels too, and a value no more than 2^28 references. The writer gives an error where one of these but the last isn't so (the store ends the process before it has 2^31 names or strings); a value with more is written, and
+* **What fits:** a table has fewer than 2^32 rows (names no more than 2^31), a piece fewer than 2^32 bytes, all strings together and all lists of levels too, all values' objects fewer words of 8 bytes, and a value no more than 2^28 references. The writer gives an error where one of these but the last isn't so (the store ends the process before it has 2^31 names or strings); a value with more is written, and
   whoever reads it gets an error.
 * **Of objects (13):** what the types of Rust say of a word, a tag and a number's digits (`Graph.Typed`); that who asks twice what an object is gets one answer; that a walk comes to an end (`rounds`: a loop has so many, and where they aren't enough nothing is said), which it does where no object holds itself: in a file each lies behind those that it holds (`check_child`). In memory a cell, a promise or a
   closure can hold itself, into which nobody looks here, and a task can, by way of a cell: that's an error (`Round`), and here there are never enough rounds. And that who makes a row of an object and who makes an object of the row ask the same functions for a name's hash, a level's word and an expression's (`Beside`: `slean_base::names`, `slean_base::term_data`): what they give isn't asked, but that two numbers have different digits (`proofs/big-numbers`).
@@ -108,7 +109,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `SHORT`, `LONG`, `ofKind`, `width` | `engines/slean-pack/src/form/layout.rs` `far` | `c973cd3e` |
 | `Said.class_` | `engines/slean-pack/src/form/layout.rs` `class` | `93608925` |
 | the numbers in `exprRowOf`, `exprOf`, `otherOf`; `NAME` | `engines/slean-pack/src/form/layout.rs` `expr` | `0b3f0a21` |
-| `Ref.kind`, `most`, `valueWidth`, `Shape`, `GIVEN`, `RARE`, `EACH`, `ALL`, `MIXED`, `KINDS`; 2^28 in `valueSize` | `engines/slean-pack/src/form/layout.rs` `value` | `6277052c` |
+| `Ref.kind`, `most`, `valueWidth`, `Shape`, `GIVEN`, `RARE`, `EACH`, `ALL`, `MIXED`, `KINDS`, `objectWords`; 2^28 in `valueSize` | `engines/slean-pack/src/form/layout.rs` `value` | `d63c3079` |
 | the numbers in `levelNumbers`, `levelOf` | `engines/slean-pack/src/form/layout.rs` `level` | `66a67e00` |
 | 6 columns | `engines/slean-pack/src/form/layout.rs` `constant` | `d6ffe9d1` |
 | 7 columns | `engines/slean-pack/src/form/layout.rs` `part` | `d8f3900b` |
@@ -144,18 +145,26 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `exprRow`, `exprOf` | `engines/slean-pack/src/form/rows.rs` `Exprs::row` | `eb3c633f` |
 | `REFS` | `engines/slean-pack/src/form/rows.rs` `REFS` | `4bf0c064` |
 | `PARTS` | `engines/slean-pack/src/form/rows.rs` `PARTS` | `578b70b0` |
-| `COUNTED` | `engines/slean-pack/src/form/rows.rs` `COUNTED` | `3ffe85fc` |
+| `COUNTED` | `engines/slean-pack/src/form/rows.rs` `COUNTED` | `27e90c16` |
 | `howOf` | `engines/slean-pack/src/form/rows.rs` `how` | `dc24a184` |
 | `long` | `engines/slean-pack/src/form/rows.rs` `long` | `2d3d9b99` |
 | `given` | `engines/slean-pack/src/form/rows.rs` `Counted::count` | `c6abec9f` |
-| `Counted.read` | `engines/slean-pack/src/form/rows.rs` `Counted::read` | `b80994d2` |
+| `Counted.read` | `engines/slean-pack/src/form/rows.rs` `Counted::read` | `8b6f25d0` |
 | `wordsOf` | `engines/slean-pack/src/form/rows.rs` `words` | `a2068346` |
 | `valueFar`, `farCounts` | `engines/slean-pack/src/form/rows.rs` `Values::far` | `3e8250a2` |
 | `valueSize` | `engines/slean-pack/src/form/rows.rs` `Values::size` | `404b4f88` |
-| `valueWork` | `engines/slean-pack/src/form/rows.rs` `Values::work` | `6fc30a73` |
-| `valueRow` | `engines/slean-pack/src/form/rows.rs` `Values::row` | `aa2cd2ec` |
+| `valueWork` | `engines/slean-pack/src/form/rows.rs` `Values::work` | `c92793aa` |
+| `valuesBefore`, `overRows` | `engines/slean-pack/src/form/rows.rs` `Values::before` | `075c5e0a` |
+| `valueBegins` | `engines/slean-pack/src/form/rows.rs` `Values::begins` | `876b274e` |
+| `valueHolding`, `holdingLoop` | `engines/slean-pack/src/form/rows.rs` `Values::holding` | `00d82198` |
+| `valueRow` | `engines/slean-pack/src/form/rows.rs` `Values::row` | `d31edf20` |
 | `Words.get` in `refFar` | `engines/slean-pack/src/form/rows.rs` `References::word` | `46cb590e` |
-| `refGet` | `engines/slean-pack/src/form/rows.rs` `References::get` | `c0c8d5d3` |
+| `refMayBe` | `engines/slean-pack/src/form/rows.rs` `References::may_be` | `728e4f5a` |
+| `refNumber` | `engines/slean-pack/src/form/rows.rs` `References::number_at` | `f324d293` |
+| `refGet` | `engines/slean-pack/src/form/rows.rs` `References::get` | `eb7f9db9` |
+| `refsOn`, `refsFrom`; `refsAll`: from the first one on (`refsOn_zero`) | `engines/slean-pack/src/form/rows.rs` `References::one_by_one_from` | `cc0769d1` |
+| the same, with `earlierAll`: what `each_row_is_read` says of a value's references | `engines/slean-pack/src/raw.rs` `ValueView::fields_from` | `d8d95c47` |
+| `earlierAll` | `engines/slean-pack/src/raw.rs` `ValueView::earlier` | `122ef35e` |
 | `refRead`, `refKind`, `refOf` | `engines/slean-pack/src/form/rows.rs` `References::read` | `820e5290` |
 | `nameSize`, `nameWork`, `nameAt` | `engines/slean-pack/src/form/rows.rs` `names` | `ecd7e341` |
 | `textWork`, `textBegins`, `textRow` | `engines/slean-pack/src/form/rows.rs` `texts` | `5ba155ae` |
@@ -185,7 +194,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `rowAt` | `engines/slean-pack/src/form/read.rs` `Rows::at` | `39079212` |
 | `firstOf` | `engines/slean-pack/src/form/read.rs` `Rows::first_of` | `e58244b6` |
 | `openFile`, `openFront`, `eachOnce` | `engines/slean-pack/src/form/read.rs` `Form::open` | `974f0ce6` |
-| the end of `openFront`: `beginsRight`, `modulesLoop` | `engines/slean-pack/src/form/read.rs` `Form::has_its_arrays` | `9d119446` |
+| the end of `openFront`: `beginsRight`, `modulesLoop` | `engines/slean-pack/src/form/read.rs` `Form::has_its_arrays` | `e4a8f62b` |
 | `Rows.n` | `engines/slean-pack/src/form/read.rs` `Form::rows` | `b85f550c` |
 | how many `Known.modules` are | `engines/slean-pack/src/form/read.rs` `Form::modules` | `4089bacb` |
 | `Opened.ask`: its first two lines | `engines/slean-pack/src/form/read.rs` `Form::at` | `45cfd38d` |
@@ -194,7 +203,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `readPiece`, `pieceOf` | `engines/slean-pack/src/form/read.rs` `Form::read_piece` | `c48db3e7` |
 | `Opened.ask` | `engines/slean-pack/src/form/read.rs` `Form::row` | `af66cf31` |
 | `Opened.ask`, `Opened.whole` | `engines/slean-pack/src/form/read.rs` `Form::whole` | `b66fc9c9` |
-| `Opened.ask`: `kindOf`, `Opened.its` | `engines/slean-pack/src/form/read.rs` `Form::work` | `7da0c87d` |
+| `Opened.ask`: `kindOf`, `Opened.its` | `engines/slean-pack/src/form/read.rs` `Form::work` | `f5903fcd` |
 | `nameRight` | `engines/slean-pack/src/form/read.rs` `Form::name` | `1752e459` |
 | `Opened.ask` | `engines/slean-pack/src/form/read.rs` `Form::expr` | `d8d764c5` |
 | `Opened.ask` | `engines/slean-pack/src/form/read.rs` `Form::value` | `64270253` |
@@ -214,7 +223,7 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `Opened.whole` in `Opened.foundLoop`: of the piece `firstOf` says | `engines/slean-pack/src/form/read.rs` `Form::index_rows` | `938fd2ee` |
 | `Opened.found`, `Opened.foundLoop` | `engines/slean-pack/src/form/read.rs` `Form::found` | `412f3a1e` |
 | `Opened.hashed`, `Opened.foundLoop` | `engines/slean-pack/src/form/read.rs` `Form::hashed` | `e6dfcdcc` |
-| `partition` | `engines/slean-pack/src/form/read.rs` `partition` | `773c6688` |
+| `partition` | `engines/slean-pack/src/form/read.rs` `partition` | `3fb67d37` |
 | `withHash`: of the modules, in `modulesOf` | `engines/slean-pack/src/form/read.rs` `with` | `0fc43580` |
 | `margin` | `engines/slean-pack/src/form/lz4.rs` `margin` | `4bc5aa4e` |
 | 4 in `unpackLoop` | `engines/slean-pack/src/form/lz4.rs` `SHORTEST` | `9c5a4c79` |
@@ -264,9 +273,9 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `halves`, `packPiece` | `engines/slean-pack/src/form/write.rs` `pieces` | `c87c6b50` |
 | `IN_A_GROUP` | `engines/slean-pack/src/form/write.rs` `IN_A_GROUP` | `d380c3fb` |
 | `hash` in `putFile` | `engines/slean-pack/src/form/write.rs` `identity` | `4460b648` |
-| `ofRows`: `rowsIn`, `isWhole`, `stretches`, `piecesOf`, `putFile` | `engines/slean-pack/src/form/write.rs` `of_rows` | `2505ad71` |
+| `ofRows`: `rowsIn`, `isWhole`, `stretches`, `piecesOf`, `putFile` | `engines/slean-pack/src/form/write.rs` `of_rows` | `f792b7c9` |
 | `addPiece`, `putPieceRow` | `engines/slean-pack/src/form/write.rs` `Front::piece` | `6221450b` |
-| `putRuns`, `firstRows`, `arraysOf`, `inOrder`, `putFront` | `engines/slean-pack/src/form/write.rs` `Front::bytes` | `861b52a8` |
+| `putRuns`, `firstRows`, `arraysOf`, `inOrder`, `putFront` | `engines/slean-pack/src/form/write.rs` `Front::bytes` | `04e00412` |
 | a file's length in `openFile`, `openFront` | `engines/slean-pack/src/form/read.rs` `Bytes::size` | `17a32dae` |
 | `get` of the file | `engines/slean-pack/src/form/read.rs` `Bytes::read_whole_at` | `25432daf` |
 | `held_is` | `engines/slean-pack/src/form/read.rs` `Own::has` | `f30d80cb` |
@@ -298,9 +307,13 @@ modules of Lean's library, as files of their own and as a library. And the model
 | the same: whose texts' they are, a place for each piece of texts, before those of the names | `engines/slean-pack/src/form/read.rs` `Form::room_of_text_hashes` | `34548bd6` |
 | `LONG_TEXT` | `engines/slean-pack/src/form/read.rs` `LONG` | `c664b06f` |
 | `Opened.textHash`, for who makes the names' objects | `engines/slean-pack/src/terms.rs` `TermTables::str_hash` | `58a9c00b` |
-| `Opened.beginsAt` | `engines/slean-pack/src/form/read.rs` `Form::begins` | `104c233d` |
+| `Opened.beginsAt` | `engines/slean-pack/src/form/read.rs` `Form::begins` | `ad90d94a` |
 | `Opened.beginsAt`, of the strings | `engines/slean-pack/src/form/read.rs` `Form::text_begins` | `2952cfb1` |
 | `Opened.beginsAt`, of the lists of levels | `engines/slean-pack/src/form/read.rs` `Form::level_list_begins` | `4547bdd1` |
+| `Opened.beginsAt`, of the values | `engines/slean-pack/src/form/read.rs` `Form::value_begins` | `a7d68952` |
+| `Opened.valueAt` | `engines/slean-pack/src/form/read.rs` `Form::value_at` | `7b952db5` |
+| the same, in bytes: eight times as many | `engines/slean-pack/src/raw.rs` `Values::at` | `d1099b28` |
+| `objectWords`, of a row: how long its object is | `engines/slean-pack/src/raw.rs` `ValueView::object_length` | `5eeda9f6` |
 | `Opened.listedLevel` | `engines/slean-pack/src/form/read.rs` `Form::listed_level` | `2a978cd5` |
 | `modulesOf` | `engines/slean-pack/src/form/read.rs` `Form::modules_of` | `fe59b356` |
 | `alike` | `engines/slean-pack/src/form/read.rs` `Form::alike` | `7fd4b558` |
@@ -542,10 +555,10 @@ modules of Lean's library, as files of their own and as a library. And the model
 | `ExprIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::expr` | `e0859564` |
 | `RefIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | the same | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6a5e4147` |
-| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `de673be2` |
+| `ConstIs` | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `04f4e90f` |
 | `PartIs`: the constants, their names and the extra names | `ports/slean-lean/src/env/pack_read.rs` `Builder::arrays` | `20ea4803` |
-| the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `7751c40d` |
-| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `cd233602` |
+| the same, of what an import leaves for later; and an extension's entries | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `1e505642` |
+| `PartIs`: the entries, each extension's list with its name | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `8e3d8ec3` |
 | `PartIs`: the `ModuleData` | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `96ca58ca` |
 | `infoObj`, `valObj`, `hintsObj`, `ruleObj`, for an import | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `natObj` | `engines/lean-obj/src/num.rs` `Nat::imported` | `188f8568` |
@@ -584,6 +597,7 @@ namespace RowsOfAFile
 #print axioms begins_go_up
 #print axioms row_is_between
 #print axioms listed_is
+#print axioms valueAt_is
 #print axioms beginsAt_calm
 #print axioms each_module_is_found
 #print axioms found_together
@@ -630,6 +644,9 @@ namespace RowsOfAFile
 #print axioms names_are_read
 #print axioms exprs_are_read
 #print axioms values_are_read
+#print axioms valueRow_ok
+#print axioms refsOn_is
+#print axioms refMayBe_is
 #print axioms texts_are_read
 #print axioms lists_are_read
 #print axioms levels_are_read

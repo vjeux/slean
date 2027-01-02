@@ -157,7 +157,8 @@ pub enum Array {
     Runs = 0,
     /// The pieces ([`PieceRow`]). (Its table is 0.)
     Pieces = 1,
-    /// Of [`Table::Str`] how many bytes, of [`Table::Levels`] how many levels the table's pieces before each of its pieces have, and all of them (u32).
+    /// Of [`Table::Str`] how many bytes, of [`Table::Levels`] how many levels the table's pieces before each of its pieces have, and all of them (u32); of
+    /// [`Table::Value`] how many words of 8 bytes the objects of their values take ([`value::object_words`]).
     Begins = 2,
     /// The modules ([`module`]). (Its table is 0.)
     Modules = 3,
@@ -415,6 +416,17 @@ pub mod value {
         pub scalars: u16,
         pub how: u8,
         pub kinds: [u8; 16],
+    }
+
+    /// How many words of 8 bytes the object of a value of the kind `kind` ([`crate::format::value_kind`]) takes as Lean makes it: its header (an array's and a number's has two
+    /// more than a constructor's), one for each of its `refs` references, and its `scalars` bytes.
+    #[inline(always)]
+    pub const fn object_words(kind: u8, refs: usize, scalars: usize) -> usize {
+        let head = match kind {
+            crate::format::value_kind::CTOR => 1,
+            _ => 3,
+        };
+        head + refs + scalars.div_ceil(8)
     }
 
     /// The length of a [`ShapeRow`].
