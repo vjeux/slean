@@ -504,6 +504,35 @@ pub(crate) fn open_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId])
     with_new_local_instances(chk, xs)
 }
 
+/// What [`forall_bounded_telescope`](crate::assign::forall_bounded_telescope) does with `n` variables that nobody looks at, done without them (spec 027 FR74): their names are taken from Meta's generator, and it says the number of the
+/// first one (`None`: no names are taken now). `None`, and nothing is done, where the telescope does more: it reduces to find that many binders, or a type to say whether it's a class, or the context is traced.
+///
+/// (A type's answer is the same with the variables before it in it or with their places: none of them is a class or has a value. And one whose type is a class is a local instance until the telescope ends, which is before anybody
+/// asks for one.)
+pub(crate) fn names_of_a_telescope<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    n: usize,
+) -> Option<Option<Natural>> {
+    if C::asked(chk).any() {
+        return None;
+    }
+    let mut t = ty;
+    for _ in 0..n {
+        let Shape::Pi(d, b) = chk.st.expr(t).shape() else {
+            return None;
+        };
+        if !matches!(is_class_quick(chk, d), Ok(Some(_))) {
+            return None;
+        }
+        t = b;
+    }
+    let n = u32::try_from(n).ok()?;
+    let first = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().replay_names(n);
+    Some(first)
+}
+
 /// The variable `x` entered as `withLocalDecl`, `withLetDecl` and `withExistingLocalDecls` do (`withNewFVar`): a local
 /// instance if its type is a class ([`with_new_local_instance`]).
 pub(crate) fn open_variable<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) -> R<()> {

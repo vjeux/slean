@@ -403,7 +403,14 @@ pub(crate) fn fresh_local<C: ArenaCtx>(
 pub(crate) fn take_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) {
     let idx = chk.ctx.mctx().next_name_idx();
     chk.ctx.mctx_mut().skip_name();
-    if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
+    if let Some(i) = idx {
+        note_fvar_name(chk, x, i);
+    }
+}
+
+/// The name that Meta's generator gave the variable `x` is the one with the number `i`.
+pub(crate) fn note_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, i: Natural) {
+    if let ExprView::FVar(slean_term::FVarId(k)) = chk.st.expr_view(x) {
         chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
     }
 }

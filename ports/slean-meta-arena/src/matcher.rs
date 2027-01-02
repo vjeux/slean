@@ -210,18 +210,30 @@ pub fn reduce_matcher<C: ArenaCtx>(
         chk.has_frames(frames)?;
     }
     // `forallBoundedTelescope (← inferType auxApp) numAlts`, `auxApp` the value applied to the prefix: a variable for each
-    // alternative.
+    // alternative. (Where the value has placeholders for them, nobody looks at one unless the matcher is stuck.)
+    let body = matcher.body.as_ref();
     let value = |chk: &mut Checker<'_, C>| matcher.value.at(chk, params, us);
     let at_params = (matcher.value.term, params);
-    let hs = matcher_alternatives(chk, at_params, us, value, &args[..prefix], num_alts)?;
-    let body = matcher.body.as_ref();
-    let alts = body.map_or(&hs, |b| &b.alts);
+    let hs = matcher_alternatives(
+        chk,
+        at_params,
+        us,
+        value,
+        &args[..prefix],
+        num_alts,
+        body.is_none(),
+    )?;
+    let (own, hs) = match body {
+        None => (hs.made(chk), None),
+        Some(_) => (Vec::new(), Some(hs)),
+    };
+    let alts = body.map_or(&own, |b| &b.alts);
     let at_matcher = Config {
         can_unfold_at_matcher: cfg.can_unfold_at_matcher || reducible,
         ..cfg
     };
     let r = C::with_config(chk, at_matcher, |chk| {
-        let (f, more): (_, &[ExprId]) = body.map_or((&matcher.value, &hs), |b| (&b.lam, &[]));
+        let (f, more): (_, &[ExprId]) = body.map_or((&matcher.value, &own), |b| (&b.lam, &[]));
         let has_mvar = |&a: &ExprId| chk.st.expr(a).has_expr_mvar();
         if args[..prefix].iter().any(has_mvar)
             && matcher
@@ -248,8 +260,12 @@ pub fn reduce_matcher<C: ArenaCtx>(
         return Ok(Matched::Reduced(crate::assign::head_beta(chk, res)));
     }
     // `.stuck auxApp`: who asks by name sees it with the telescope's own variables.
-    Ok(Matched::Stuck(match body {
-        Some(body) if faithful && body.alts.len() == hs.len() => {
+    Ok(Matched::Stuck(match body.zip(hs) {
+        Some((body, hs)) if faithful => {
+            let hs = hs.made(chk);
+            if body.alts.len() != hs.len() {
+                return Ok(Matched::Stuck(r));
+            }
             let r = chk.abstract_fvars(r, &body.alts);
             chk.instantiate_rev(r, &hs)
         }
